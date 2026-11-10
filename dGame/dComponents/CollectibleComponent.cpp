@@ -42,8 +42,9 @@ bool CollectibleComponent::CountsFor(const Entity& player) const {
 	}
 }
 
+// LWOCollectibleComponent::Deserialize reads the id on construction only
 void CollectibleComponent::Serialize(RakNet::BitStream& outBitStream, bool isConstruction) {
-	outBitStream.Write(GetCollectibleId());
+	if (isConstruction) outBitStream.Write(GetCollectibleId());
 }
 
 bool CollectibleComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportMsg) {
