@@ -166,6 +166,17 @@ void Trade::SetAccepted(LWOOBJID participant, bool value) {
 	}
 
 	if (m_AcceptedA && m_AcceptedB) {
+		// Live told the players the trade was about to be performed (an empty ServerTradeUpdate with
+		// bAboutToPerform); their clients show the trade as complete (LWOTradeComponent::SendMessage,
+		// "SetTradeComplete")
+		for (auto* const participant : { GetParticipantAEntity(), GetParticipantBEntity() }) {
+			if (!participant) continue;
+			GameMessages::ServerTradeUpdate aboutToPerform;
+			aboutToPerform.target = participant->GetObjectID();
+			aboutToPerform.bAboutToPerform = true;
+			aboutToPerform.Send(participant->GetSystemAddress());
+		}
+
 		auto* entityB = GetParticipantBEntity();
 
 		if (entityB != nullptr) {
@@ -417,4 +428,10 @@ void TradingManager::NewTrade(LWOOBJID participantA, LWOOBJID participantB) {
 	trades.insert_or_assign(tradeId, std::make_unique<Trade>(tradeId, participantA, participantB));
 
 	LOG("Created new trade between (%llu) <-> (%llu)", participantA, participantB);
+}
+
+eTradeInviteResult TradingManager::InviteResult(const bool inviteeFound, const Trade* const inviteeTrade, const LWOOBJID requester) {
+	if (!inviteeFound) return eTradeInviteResult::NOT_FOUND;
+	if (inviteeTrade && !inviteeTrade->IsParticipant(requester)) return eTradeInviteResult::ALREADY_TRADING;
+	return eTradeInviteResult::INVITE_SENT;
 }

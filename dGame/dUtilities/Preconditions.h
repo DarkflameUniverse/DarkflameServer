@@ -102,7 +102,9 @@ class PreconditionExpression final
 public:
 	explicit PreconditionExpression(const std::string& conditions);
 
-	bool Check(Entity* player, PreconditionContext context = PreconditionContext::None) const;
+	// Whether every group passes. With showTooltip, the player is told which preconditions of a failed group they do
+	// not meet (NotifyClientFailedPrecondition); the client's CheckUseRequirements has the same flag (bShowTooltip).
+	bool Check(Entity* player, PreconditionContext context = PreconditionContext::None, bool showTooltip = true) const;
 
 	// The item costs of the HasItem preconditions in this expression that the player meets
 	std::vector<ItemCost> GetItemCosts(Entity* player) const;

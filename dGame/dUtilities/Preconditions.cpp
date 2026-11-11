@@ -213,7 +213,10 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 	case PreconditionType::DoesNotHaveFlag:
 		return !character->GetPlayerFlag(value);
 	default:
-		return true; // There are a couple more unknown preconditions. Always return true in this case.
+		// LWOPreconditionComponent::CheckPrecondition fails a type it does not know, and logs it. No row of
+		// the table has one.
+		LOG("Precondition with unknown type %i", static_cast<int32_t>(type));
+		return false;
 	}
 }
 
@@ -286,7 +289,7 @@ std::vector<ItemCost> PreconditionExpression::GetItemCosts(Entity* player) const
 	return costs;
 }
 
-bool PreconditionExpression::Check(Entity* player, const PreconditionContext context) const {
+bool PreconditionExpression::Check(Entity* player, const PreconditionContext context, const bool showTooltip) const {
 	// LWOPreconditionComponent::msgCheckAllPreconditions: every group has to pass, a group passes with
 	// any of its alternatives, and only the alternatives of a failed group are reported
 	bool pass = true;
@@ -298,6 +301,7 @@ bool PreconditionExpression::Check(Entity* player, const PreconditionContext con
 		if (groupPasses) continue;
 
 		pass = false;
+		if (!showTooltip) continue;
 		for (const auto condition : group) {
 			GameMessages::NotifyClientFailedPrecondition failedPrecondition;
 			failedPrecondition.target = player->GetObjectID();
