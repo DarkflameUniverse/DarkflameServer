@@ -8,6 +8,8 @@
 #else
 #include <fcntl.h>
 #include <spawn.h>
+#include <unistd.h>
+#include <sys/resource.h>
 #include <sys/wait.h>
 extern char** environ;
 #endif
@@ -26,6 +28,8 @@ namespace Process {
 	}
 
 #ifdef _WIN32
+	void CloseInheritedFds(int) {}
+
 	int Run(const std::vector<std::string>& arguments, const std::string& stdoutFile, const std::string& stderrFile) {
 		if (arguments.empty()) return -1;
 		// _spawnvp takes an argument vector; cmd.exe is not involved. Output redirection is not supported here.
@@ -42,6 +46,16 @@ namespace Process {
 		return status < 0 ? -1 : static_cast<int>(status);
 	}
 #else
+	void CloseInheritedFds(int first) {
+#if defined(__GLIBC__) && (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 34))
+		if (close_range(static_cast<unsigned int>(first), ~0U, 0) == 0) return;
+#endif
+		rlimit limit{};
+		int last = 4096;
+		if (getrlimit(RLIMIT_NOFILE, &limit) == 0 && limit.rlim_cur != RLIM_INFINITY) last = static_cast<int>(std::min<rlim_t>(limit.rlim_cur, 65536));
+		for (int fd = first; fd < last; fd++) close(fd);
+	}
+
 	int Run(const std::vector<std::string>& arguments, const std::string& stdoutFile, const std::string& stderrFile) {
 		if (arguments.empty()) return -1;
 		std::vector<char*> argv;
@@ -56,6 +70,10 @@ namespace Process {
 		};
 		pid_t pid = 0;
 		int status = -1;
+#if defined(__GLIBC__) && (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 34))
+		// The program does not get this process's sockets
+		posix_spawn_file_actions_addclosefrom_np(&actions, 3);
+#endif
 		if (posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0) == 0 &&
 			redirect(1, stdoutFile) == 0 && redirect(2, stderrFile) == 0 &&
 			posix_spawnp(&pid, argv[0], &actions, nullptr, argv.data(), environ) == 0) {
