@@ -4,6 +4,7 @@
 #include "CDClientDatabase.h"
 #include "CDComponentsRegistryTable.h"
 #include "CDItemComponentTable.h"
+#include "BaseVendorComponent.h"
 #include "Character.h"
 #include "DestroyableComponent.h"
 #include "Entity.h"
@@ -134,4 +135,21 @@ TEST_F(PreconditionCheckTests, ItemsSoldToAVendorAreNotHeld) {
 	EXPECT_TRUE(Preconditions::Check(player.get(), hasFive));
 	EXPECT_FALSE(Preconditions::Check(player.get(), hasNone));
 	EXPECT_EQ(Preconditions::Get(hasFive).GetItemCost(player.get()), (ItemCost{ BRICK, 5 }));
+}
+
+// Buying from a vendor checks the item's requirements in the vendor buy context: rows without that bit (the thinking
+// hat one, 252) do not stop a purchase; the level ones (249) and the everywhere ones do
+TEST_F(PreconditionCheckTests, VendorBuyChecksTheItemsRequirementsInItsContext) {
+	const auto notAtVendors = Row(PreconditionType::HasItem, "6194", 1, 252);
+	const auto level = Row(PreconditionType::HasItem, "6194", 1, 249);
+	const auto everywhere = Row(PreconditionType::HasItem, "6194", 1, 255);
+
+	EXPECT_TRUE(BaseVendorComponent::MeetsBuyRequirements(*player, ""));
+	EXPECT_TRUE(BaseVendorComponent::MeetsBuyRequirements(*player, std::to_string(notAtVendors)));
+	EXPECT_FALSE(BaseVendorComponent::MeetsBuyRequirements(*player, std::to_string(level)));
+	EXPECT_FALSE(BaseVendorComponent::MeetsBuyRequirements(*player, std::to_string(notAtVendors) + ";" + std::to_string(everywhere)));
+
+	Give(eInventoryType::ITEMS, 1);
+	EXPECT_TRUE(BaseVendorComponent::MeetsBuyRequirements(*player, std::to_string(level)));
+	EXPECT_TRUE(BaseVendorComponent::MeetsBuyRequirements(*player, std::to_string(notAtVendors) + ";" + std::to_string(everywhere)));
 }
