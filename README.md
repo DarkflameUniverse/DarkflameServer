@@ -177,7 +177,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   * handlers for `BuildExitConfirmation`, `PropertyModerationAction` and `RequestLeaveProperty`, and cancelling a
     property launch takes the rocket off again;
   * preconditions apply only in the contexts their row names, the racing licence and no-interaction types work, and
-    items sold to a vendor no longer count as held.
+    items sold to a vendor no longer count as held; vendors check an item's requirements when it is bought, and an
+    unknown precondition type fails;
+  * cancelling at a multi-zone launch pad takes the rocket off; trade requests get the game's replies, a player
+    already trading is refused, and both sides see the trade complete.
 * **Build identifier:** every server logs its version, branch and commit at startup and sends it in its handshake
   reply, after the bytes the client reads.
 * **CDClient:** the hot lookup tables (ComponentsRegistry, ItemComponent, Objects) are read straight from the client's
