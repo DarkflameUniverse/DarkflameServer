@@ -732,7 +732,7 @@ namespace {
 		{"scripts\\equipmenttriggers\\gempack.lua", []() {return new GemPack();}},
 		{"scripts\\equipmenttriggers\\shardarmor.lua", []() {return new ShardArmor();}},
 		{"scripts\\equipmenttriggers\\coilbackpack.lua", []() {return new TeslaPack();}},
-		{"scripts\\EquipmentScripts\\stunImmunity.lua", []() {return new StunImmunity();}},
+		{"scripts\\EquipmentScripts\\StunImmunity.lua", []() {return new StunImmunity();}},
 
 		//FB
 		{"scripts\\ai\\NS\\WH\\L_ROCKHYDRANT_BROKEN.lua", []() {return new RockHydrantBroken();}},
