@@ -9,6 +9,7 @@
 #include "ObjectIDManager.h"
 #include "Game.h"
 #include "Logger.h"
+#include "Database.h"
 #include "Item.h"
 #include "Character.h"
 #include "CharacterComponent.h"
@@ -60,9 +61,19 @@ std::function<std::optional<HeldTradeItem>(LWOOBJID)> Trade::HeldIn(const Invent
 		// by that over the status the item itself carries
 		const bool hasBlueprint = item->GetLot() == BrickBuiltModelLot
 			&& BrickByBrick::ConfigObjectId(item->GetConfig(), u"blueprintid") != LWOOBJID_EMPTY;
+		bool approved = hasBlueprint || IsApproved(item->GetLot(), item->GetConfig());
+		// A pet item's sub key is its pet. The name's status is in the character's pets; one moderated since they
+		// were loaded is only in pet_names yet.
+		if (approved && item->GetSubKey() != LWOOBJID_EMPTY && inventory.IsPet(item->GetSubKey())) {
+			approved = IsPetNameTradable(inventory.GetDatabasePet(item->GetSubKey()).moderationState);
+			if (!approved) {
+				const auto moderated = Database::Get()->GetPetNameInfo(item->GetSubKey());
+				approved = moderated && IsPetNameTradable(moderated->approvalStatus);
+			}
+		}
 		return HeldTradeItem{
 			item->GetLot(), item->GetCount(), item->GetBound(), item->IsEquipped(),
-			inventory.CanDelete(*item), hasBlueprint || IsApproved(item->GetLot(), item->GetConfig())
+			inventory.CanDelete(*item), approved
 		};
 	};
 }
@@ -74,6 +85,11 @@ bool Trade::IsApproved(const LOT lot, const LwoNameValue& config) {
 	if (status == config.end() || status->second->GetValueType() != eLDFType::LDF_TYPE_S32) return false;
 
 	return static_cast<const LDFData<int32_t>*>(status->second.get())->GetValue() == ApprovedModerationStatus;
+}
+
+bool Trade::IsPetNameTradable(const int32_t moderationStatus) {
+	// As the client fills in a pet's details for its windows (moderated 1)
+	return moderationStatus == 0 || moderationStatus == 2 || moderationStatus == 5;
 }
 
 Trade::~Trade() {

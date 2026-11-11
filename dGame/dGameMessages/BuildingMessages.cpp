@@ -493,6 +493,12 @@ namespace GameMessages {
 	}
 
 	void BuildModeSet::Handle(Entity& entity, const SystemAddress& sysAddr) {
+		// The client sends it for its own character
+		auto* player = PlayerManager::GetPlayer(sysAddr);
+		if (!player || player != &entity) {
+			LOG("Object %llu of a build mode change is not the player that sent it", entity.GetObjectID());
+			return;
+		}
 		LOG("Set build mode to (%d) for (%llu)", start, entity.GetObjectID());
 
 		if (entity.GetCharacter()) {
@@ -537,8 +543,11 @@ namespace GameMessages {
 		return true;
 	}
 
+	// The brick by brick messages are about the sender's own build (the client sends them for its character)
 	void UnUseBBBModel::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		BrickByBrick::ReturnModel(entity, modelID, bHasWorldTransform, worldPos, worldRot);
+		auto* player = PlayerManager::GetPlayer(sysAddr);
+		if (!player) return;
+		BrickByBrick::ReturnModel(*player, modelID, bHasWorldTransform, worldPos, worldRot);
 	}
 
 	void BBBLoadItemRequest::Serialize(RakNet::BitStream& bitStream) const {
@@ -551,7 +560,9 @@ namespace GameMessages {
 	}
 
 	void BBBLoadItemRequest::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		const auto movedId = BrickByBrick::LoadModel(entity, itemID);
+		auto* player = PlayerManager::GetPlayer(sysAddr);
+		if (!player) return;
+		const auto movedId = BrickByBrick::LoadModel(*player, itemID);
 
 		// A live server answered with the same id: the item keeps it in MODELS_IN_BBB. Without the model the client
 		// shows BBB_ERROR_LOADING_BLUEPRINT and drops the load.
@@ -583,7 +594,9 @@ namespace GameMessages {
 	}
 
 	void BBBSaveRequest::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		BrickByBrick::Save(entity, localID, lxfmlDataCompressed);
+		auto* player = PlayerManager::GetPlayer(sysAddr);
+		if (!player) return;
+		BrickByBrick::Save(*player, localID, lxfmlDataCompressed);
 	}
 
 	void ActivateBrickMode::Serialize(RakNet::BitStream& bitStream) const {
@@ -602,7 +615,8 @@ namespace GameMessages {
 	}
 
 	void ActivateBrickMode::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		if (!enterFlag) BrickByBrick::EndSession(entity);
+		auto* player = PlayerManager::GetPlayer(sysAddr);
+		if (player && !enterFlag) BrickByBrick::EndSession(*player);
 	}
 
 	void SetBBBAutosave::Serialize(RakNet::BitStream& bitStream) const {
@@ -620,7 +634,9 @@ namespace GameMessages {
 	}
 
 	void SetBBBAutosave::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		BrickByBrick::Autosave(entity, lxfmlDataCompressed);
+		auto* player = PlayerManager::GetPlayer(sysAddr);
+		if (!player) return;
+		BrickByBrick::Autosave(*player, lxfmlDataCompressed);
 	}
 
 	void RebuildBBBAutosaveMsg::Serialize(RakNet::BitStream& bitStream) const {
@@ -718,7 +734,9 @@ namespace GameMessages {
 		response.objectID = objectID;
 		response.requestorID = requestorID;
 		response.context = context;
-		BrickByBrick::FillModelMetadata(entity, ugID, response);
+		// Looked up among the sender's own models and the placed ones
+		auto* player = PlayerManager::GetPlayer(sysAddr);
+		if (player) BrickByBrick::FillModelMetadata(*player, ugID, response);
 		response.Send(sysAddr);
 	}
 

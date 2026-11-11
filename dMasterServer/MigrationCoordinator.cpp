@@ -175,10 +175,10 @@ namespace {
 	Instance* StartTarget(Instance& source) {
 		if (source.GetIsPrivate()) {
 			source.SetIsDraining(true);
-			const auto& started = Game::im->CreatePrivateInstance(source.GetMapID(), source.GetCloneID(), source.GetPassword());
+			const auto& started = Game::im->CreatePrivateInstance(source.GetMapID(), source.GetCloneID(), source.GetPassword(), true);
 			return started ? started.get() : nullptr;
 		}
-		const auto& started = Game::im->StartNewInstance(source.GetMapID(), source.GetCloneID());
+		const auto& started = Game::im->StartNewInstance(source.GetMapID(), source.GetCloneID(), true);
 		return started ? started.get() : nullptr;
 	}
 

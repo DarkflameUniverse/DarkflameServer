@@ -21,12 +21,14 @@ namespace InstanceLimits {
 	 * @param isInZoneTable whether the ZoneTable has a row for the zone
 	 * @param runningInstances the instances that run already
 	 * @param maxInstances the most instances that may run at once, 0 for no limit
+	 * @param replacement whether it takes over from a running instance that stops once it is empty (a live update,
+	 * a world reload, an instance migration): it is not held to maxInstances, so the old one is always replaced
 	 */
-	constexpr eNewInstance CheckNewInstance(const uint32_t mapID, const bool isInZoneTable, const uint64_t runningInstances, const uint32_t maxInstances) {
+	constexpr eNewInstance CheckNewInstance(const uint32_t mapID, const bool isInZoneTable, const uint64_t runningInstances, const uint32_t maxInstances, const bool replacement = false) {
 		// Players always have to be able to reach the character select
 		if (mapID == 0) return eNewInstance::Allowed;
 		if (!isInZoneTable) return eNewInstance::UnknownZone;
-		if (maxInstances != 0 && runningInstances >= maxInstances) return eNewInstance::TooManyInstances;
+		if (!replacement && maxInstances != 0 && runningInstances >= maxInstances) return eNewInstance::TooManyInstances;
 		return eNewInstance::Allowed;
 	}
 

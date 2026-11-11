@@ -111,6 +111,16 @@ TEST(TradeOfferTest, OnlyAnApprovedBrickBuiltModelIsApproved) {
 	EXPECT_TRUE(Trade::IsApproved(Trade::BrickBuiltModelLot, config));
 }
 
+TEST(TradeOfferTest, OnlyAPetWithAnApprovedNameOrNoNameIsTradable) {
+	EXPECT_TRUE(Trade::IsPetNameTradable(0)); // no name yet
+	EXPECT_FALSE(Trade::IsPetNameTradable(1)); // waiting for moderation
+	EXPECT_TRUE(Trade::IsPetNameTradable(2)); // approved
+	EXPECT_FALSE(Trade::IsPetNameTradable(3)); // rejected
+	EXPECT_FALSE(Trade::IsPetNameTradable(4)); // has to be renamed
+	EXPECT_TRUE(Trade::IsPetNameTradable(5));
+	EXPECT_FALSE(Trade::IsPetNameTradable(-1));
+}
+
 TEST(TradeOfferTest, AnItemThatIsNotAModelHasNoModerationStatus) {
 	LwoNameValue config;
 	EXPECT_TRUE(Trade::IsApproved(1727, config));

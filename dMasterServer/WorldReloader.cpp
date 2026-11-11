@@ -210,7 +210,7 @@ namespace {
 				if (choice.action == eAction::START_THEN_STOP) {
 					// Started first: the stopped one takes nobody new meanwhile
 					instance->SetIsDraining(true);
-					const auto& started = Game::im->StartNewInstance(static_cast<LWOMAPID>(view.zoneId), 0);
+					const auto& started = Game::im->StartNewInstance(static_cast<LWOMAPID>(view.zoneId), 0, true);
 					if (started) LOG("World reload (%s): started instance %u of zone %u", by.c_str(), started->GetInstanceID(), view.zoneId);
 				}
 				// Look it up again: starting one grew the instance list
