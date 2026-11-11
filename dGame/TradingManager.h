@@ -23,7 +23,7 @@ struct HeldTradeItem {
 	// The trade window takes neither a bound item nor an equipped one
 	bool bound = false;
 	bool equipped = false;
-	// Nor an item the player may not delete, nor a brick built model that is not approved
+	// Nor an item the player may not delete, nor a brick built model or a pet name that is not approved
 	bool deletable = true;
 	bool approved = true;
 };
@@ -40,7 +40,8 @@ public:
 	 * @param findHeld gives the held item with an ID, or nothing if the player has no such item
 	 * @return the offer with every LOT taken from the held item and every count limited to the held count,
 	 * or nothing if the offer names an item the player does not hold, the same item twice, a count of 0,
-	 * a bound or equipped item, an item the player may not delete, a brick built model that is not approved,
+	 * a bound or equipped item, an item the player may not delete, a brick built model that is not approved, a pet
+	 * whose name is waiting for moderation, rejected or has to be renamed,
 	 * or more items than the trade window has slots
 	 */
 	static std::optional<std::vector<TradeItem>> ResolveOffer(
@@ -57,6 +58,13 @@ public:
 	 * the userModelMod of its config, and only an approved one is taken.
 	 */
 	static bool IsApproved(LOT lot, const LwoNameValue& config);
+
+	/**
+	 * Whether the trade window takes a pet for the moderation status of its name. The client shows a pet as
+	 * moderated (the only value the window takes) when it has no name yet, an approved one or status 5; a name
+	 * waiting for moderation, a rejected one and one that has to be renamed keep the pet out of the window.
+	 */
+	static bool IsPetNameTradable(int32_t moderationStatus);
 
 	// The item a brick built model is
 	static constexpr LOT BrickBuiltModelLot = 6662;

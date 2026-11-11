@@ -49,3 +49,14 @@ TEST(InstanceLimitsTest, TheReasonsAreTheValuesTheClientKnows) {
 	EXPECT_EQ(static_cast<uint16_t>(eTransferFailure::InstanceFull), 2);
 	EXPECT_EQ(static_cast<uint16_t>(eTransferFailure::Other), 3);
 }
+
+TEST(InstanceLimitsTest, AReplacementIsStartedPastTheLimit) {
+	// A live update, world reload or migration takes over from an instance that stops once it is empty
+	EXPECT_EQ(CheckNewInstance(1000, true, 256, 256, true), eNewInstance::Allowed);
+	EXPECT_EQ(CheckNewInstance(1000, true, 511, 256, true), eNewInstance::Allowed);
+	EXPECT_EQ(CheckNewInstance(1000, true, 1, 1, true), eNewInstance::Allowed);
+	// Still only for a zone of the ZoneTable
+	EXPECT_EQ(CheckNewInstance(31337, false, 0, 256, true), eNewInstance::UnknownZone);
+	// Other starts are held to it as before
+	EXPECT_EQ(CheckNewInstance(1000, true, 256, 256, false), eNewInstance::TooManyInstances);
+}

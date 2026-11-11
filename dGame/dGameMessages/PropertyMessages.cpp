@@ -519,8 +519,9 @@ namespace GameMessages {
 	}
 
 	void ZonePropertyModelRotated::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		User* usr = UserManager::Instance()->GetUser(sysAddr);
-		Game::entityManager->GetZoneControlEntity()->OnZonePropertyModelRotated(usr->GetLastUsedChar()->GetEntity());
+		auto* const player = PlayerManager::GetPlayer(sysAddr);
+		auto* const zoneControl = Game::entityManager->GetZoneControlEntity();
+		if (player && zoneControl) zoneControl->OnZonePropertyModelRotated(player);
 	}
 
 	void PlacePropertyModel::Serialize(RakNet::BitStream& bitStream) const {
@@ -688,7 +689,9 @@ namespace GameMessages {
 	}
 
 	void ReportOffensiveModel::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		PlayerReports::ReportOffensiveModel(&entity, description, offensiveObjectID);
+		// Reported by the sender's character
+		auto* const reporter = PlayerManager::GetPlayer(sysAddr);
+		if (reporter) PlayerReports::ReportOffensiveModel(reporter, description, offensiveObjectID);
 	}
 
 	void ReportOffensiveProperty::Serialize(RakNet::BitStream& bitStream) const {
@@ -703,7 +706,8 @@ namespace GameMessages {
 	}
 
 	void ReportOffensiveProperty::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		PlayerReports::ReportOffensiveProperty(&entity, description, propertyPlaqueObjectID);
+		auto* const reporter = PlayerManager::GetPlayer(sysAddr);
+		if (reporter) PlayerReports::ReportOffensiveProperty(reporter, description, propertyPlaqueObjectID);
 	}
 
 	ControlBehaviors::ControlBehaviors() : NetGameMsg(MessageType::Game::CONTROL_BEHAVIORS) {}

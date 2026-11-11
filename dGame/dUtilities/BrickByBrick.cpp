@@ -98,8 +98,12 @@ namespace {
 		std::string sd0{}; // the model's own sd0 compressed LXFML
 	};
 
+	// More separate models than one build is ever split into; a save that splits into more is not stored
+	constexpr size_t MAX_MODELS_PER_BUILD = 1000;
+
 	// Splits a build into its models and stores each as a new ugc row (is_optimized 0: the UGC server makes its mesh
-	// and icon). Every save makes new blueprint ids: the client caches blueprints by id.
+	// and icon). Every save makes new blueprint ids: the client caches blueprints by id. Nothing is stored when the
+	// build can't be read or split; a database error is passed on.
 	std::vector<SavedModel> StoreModels(Entity& player, const std::string& sd0Data, const std::string& debugName) {
 		std::vector<SavedModel> saved;
 		auto* character = player.GetCharacter();
@@ -108,7 +112,17 @@ namespace {
 		std::istringstream sd0Stream(sd0Data);
 		Sd0 sd0(sd0Stream);
 		const auto lxfml = sd0.GetAsStringUncompressed();
-		if (lxfml.empty()) return saved;
+		if (lxfml.empty()) {
+			LOG("The brick by brick build %s of %llu has no LXFML that can be read", debugName.c_str(), player.GetObjectID());
+			return saved;
+		}
+
+		// Each model is placed by its bricks' boxes, from the client's brickdb (read on the first save, then kept)
+		const auto parts = Lxfml::Split(lxfml, NiPoint3Constant::ZERO, BrickBounds::Get(Game::assetManager));
+		if (parts.empty() || parts.size() > MAX_MODELS_PER_BUILD) {
+			LOG("The brick by brick build %s of %llu splits into %zu models, not storing it", debugName.c_str(), player.GetObjectID(), parts.size());
+			return saved;
+		}
 
 		if (Game::config && Game::config->GetValue("save_lxfmls") == "1") {
 			std::ofstream outFile("debug_lxfml_uncompressed_" + debugName + ".lxfml");
@@ -125,8 +139,7 @@ namespace {
 		// the owner keeps editing isn't made for every save (docs/UgcServer.md)
 		const auto debounce = Game::config ? GeneralUtils::TryParse<int64_t>(Game::config->GetValue("ugc_debounce_seconds")).value_or(120) : 120;
 		const auto processAfter = UgcDebounce::ProcessAfter(std::time(nullptr), debounce);
-		// Each model is placed by its bricks' boxes, from the client's brickdb (read on the first save, then kept)
-		for (const auto& part : Lxfml::Split(lxfml, NiPoint3Constant::ZERO, BrickBounds::Get(Game::assetManager))) {
+		for (const auto& part : parts) {
 			const auto [modelId, blueprintId] = ObjectIDManager::GetNewModelIDs();
 			Sd0 model = sd0;
 			model.FromData(reinterpret_cast<const uint8_t*>(part.lxfml.data()), part.lxfml.size());
@@ -197,7 +210,8 @@ BrickByBrick::ModelRemoval BrickByBrick::PlanModelRemoval(const int32_t reason) 
 
 BrickByBrick::Recovery BrickByBrick::PlanRecovery(const std::vector<LWOOBJID>& modelsInBbb, const std::optional<IBbbAutosave::Info>& autosave) {
 	Recovery recovery;
-	recovery.rebuild = autosave.has_value() && !IsEmptyModel(autosave->lxfml);
+	// A held autosave (one the server couldn't rebuild before) is kept for staff and never rebuilt again
+	recovery.rebuild = autosave.has_value() && autosave->heldAt == 0 && !IsEmptyModel(autosave->lxfml);
 	if (recovery.rebuild) recovery.consume = autosave->sourceItems;
 	for (const auto id : modelsInBbb) {
 		if (std::ranges::find(recovery.consume, id) == recovery.consume.end()) recovery.giveBack.push_back(id);
@@ -267,7 +281,13 @@ void BrickByBrick::Save(Entity& player, const LWOOBJID localId, const std::strin
 		return;
 	}
 
-	const auto models = StoreModels(player, sd0Data, std::to_string(localId));
+	std::vector<SavedModel> models;
+	try {
+		models = StoreModels(player, sd0Data, std::to_string(localId));
+	} catch (const std::exception& ex) {
+		LOG("Couldn't store the brick by brick model %llu of %llu: %s", localId, player.GetObjectID(), ex.what());
+		models.clear();
+	}
 	if (models.empty()) {
 		// BBB_COULD_NOT_GENERATE_MODEL; the client keeps the build
 		response.reasonCode = eBlueprintSaveResponseType::ModelGenerationFailed;
@@ -406,11 +426,22 @@ uint32_t BrickByBrick::RecoverUnfinishedBuild(Entity& player) {
 	const auto autosave = Database::Get()->GetBbbAutosave(player.GetObjectID());
 	auto recovery = PlanRecovery(IdsIn(*inventory, eInventoryType::MODELS_IN_BBB), autosave);
 	const bool hadBricks = !ItemsIn(*inventory, eInventoryType::BRICKS_IN_BBB).empty();
-	if (!autosave && recovery.giveBack.empty() && !hadBricks) return 0;
+	const bool held = autosave && autosave->heldAt != 0;
+	if ((!autosave || held) && recovery.giveBack.empty() && !hadBricks) return 0;
 
 	uint32_t rebuilt = 0;
+	bool hold = false;
 	if (recovery.rebuild) {
-		for (const auto& model : StoreModels(player, autosave->lxfml, "autosave_" + std::to_string(player.GetObjectID()))) {
+		std::vector<SavedModel> models;
+		try {
+			models = StoreModels(player, autosave->lxfml, "autosave_" + std::to_string(player.GetObjectID()));
+		} catch (const std::exception& ex) {
+			LOG("Couldn't store the brick by brick autosave of %llu: %s", player.GetObjectID(), ex.what());
+			models.clear();
+		}
+		// An autosave that makes no model is kept as it is (held) and not tried again: the build's models go back
+		hold = models.empty();
+		for (const auto& model : models) {
 			inventory->ReceiveItem(LWOOBJID_EMPTY, MODEL_ITEM_LOT, 1, eLootSourceType::INVENTORY, ModelItemConfig(model.blueprintId, model.modelId), model.modelId, false,
 				{ .inventory = eInventoryType::MODELS, .showFlyingLoot = false });
 			rebuilt++;
@@ -436,7 +467,12 @@ uint32_t BrickByBrick::RecoverUnfinishedBuild(Entity& player) {
 	}
 
 	SettleBricks(*inventory, rebuilt > 0);
-	if (autosave) Database::Get()->DeleteBbbAutosave(player.GetObjectID());
+	if (hold) {
+		LOG("Holding the brick by brick autosave of %llu: it made no model, so it is kept and not rebuilt again", player.GetObjectID());
+		Database::Get()->HoldBbbAutosave(player.GetObjectID(), static_cast<int64_t>(std::time(nullptr)));
+	} else if (autosave && !held) {
+		Database::Get()->DeleteBbbAutosave(player.GetObjectID());
+	}
 
 	LOG("Recovered the brick by brick build of %llu: %u models rebuilt, %zu models given back", player.GetObjectID(), rebuilt, recovery.giveBack.size());
 	if (rebuilt > 0) {
