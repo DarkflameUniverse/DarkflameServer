@@ -500,6 +500,28 @@ namespace GameMessages {
 		}
 	}
 
+	void BuildExitConfirmation::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(playerID);
+	}
+
+	bool BuildExitConfirmation::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(playerID));
+		return true;
+	}
+
+	void BuildExitConfirmation::Handle(Entity& entity, const SystemAddress& sysAddr) {
+		const auto* const player = PlayerManager::GetPlayer(sysAddr);
+		if (!player) return;
+		if (playerID != player->GetObjectID()) {
+			LOG("Ignored BuildExitConfirmation from %llu for %llu", player->GetObjectID(), playerID);
+			return;
+		}
+
+		// The mode itself was already ended by the messages before this one (BuildModeSet, PropertyEditorEnd,
+		// DoneArrangingWithItem); live answered nothing here, so there is nothing more to do.
+		LOG_DEBUG("Player %llu confirmed leaving build mode", playerID);
+	}
+
 	void UnUseBBBModel::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bHasWorldTransform);
 		bitStream.Write(modelID);

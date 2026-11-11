@@ -82,6 +82,16 @@ public:
 	 * Returns the paths that this property has
 	 * @return the paths that this property has
 	 */
+	/**
+	 * The world a player who leaves the property goes to: the one its launch pad launches to
+	 */
+	LWOMAPID GetReturnZone() const;
+
+	/**
+	 * A player asked to leave the property (RequestLeaveProperty): they go to the return zone
+	 */
+	void OnRequestLeaveProperty(Entity& player) const;
+
 	std::vector<NiPoint3> GetPaths() const;
 
 	/**

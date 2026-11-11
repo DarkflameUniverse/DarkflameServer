@@ -30,6 +30,7 @@ json ToJson(const GameMessages::ModularBuildConvertModel& m);
 json ToJson(const GameMessages::SetBuildMode& m);
 json ToJson(const GameMessages::SetBuildModeConfirmed& m);
 json ToJson(const GameMessages::BuildModeSet& m);
+json ToJson(const GameMessages::BuildExitConfirmation& m);
 json ToJson(const GameMessages::UnUseBBBModel& m);
 json ToJson(const GameMessages::BBBLoadItemRequest& m);
 json ToJson(const GameMessages::BBBSaveRequest& m);
@@ -222,6 +223,8 @@ json ToJson(const GameMessages::UpdatePropertyOrModelForFilterCheck& m);
 json ToJson(const GameMessages::QueryPropertyData& m);
 json ToJson(const GameMessages::PropertyEditorBegin& m);
 json ToJson(const GameMessages::PropertyEditorEnd& m);
+json ToJson(const GameMessages::PropertyModerationAction& m);
+json ToJson(const GameMessages::RequestLeaveProperty& m);
 json ToJson(const GameMessages::PropertyContentsFromClient& m);
 json ToJson(const GameMessages::ZonePropertyModelEquipped& m);
 json ToJson(const GameMessages::ZonePropertyModelRotated& m);
@@ -529,6 +532,11 @@ json ToJson(const GameMessages::BuildModeSet& m) {
 	j["modeValue"] = ToJson(m.modeValue);
 	j["playerId"] = ToJson(m.playerId);
 	j["startPos"] = ToJson(m.startPos);
+	return j;
+}
+json ToJson(const GameMessages::BuildExitConfirmation& m) {
+	json j = json::object();
+	j["playerID"] = ToJson(m.playerID);
 	return j;
 }
 json ToJson(const GameMessages::UnUseBBBModel& m) {
@@ -1959,6 +1967,17 @@ json ToJson(const GameMessages::PropertyEditorEnd& m) {
 	json j = json::object();
 	return j;
 }
+json ToJson(const GameMessages::PropertyModerationAction& m) {
+	json j = json::object();
+	j["characterID"] = ToJson(m.characterID);
+	j["info"] = ToJson(m.info);
+	j["newModerationStatus"] = ToJson(m.newModerationStatus);
+	return j;
+}
+json ToJson(const GameMessages::RequestLeaveProperty& m) {
+	json j = json::object();
+	return j;
+}
 json ToJson(const GameMessages::PropertyContentsFromClient& m) {
 	json j = json::object();
 	j["queryDB"] = ToJson(m.queryDB);
@@ -2559,6 +2578,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::SET_BUILD_MODE, eDirection::TO_SERVER, "SetBuildMode", &ReadWith<GameMessages::SetBuildMode> },
 		{ MessageType::Game::SET_BUILD_MODE_CONFIRMED, eDirection::TO_CLIENT, "SetBuildModeConfirmed", &ReadWith<GameMessages::SetBuildModeConfirmed> },
 		{ MessageType::Game::BUILD_MODE_SET, eDirection::TO_SERVER, "BuildModeSet", &ReadWith<GameMessages::BuildModeSet> },
+		{ MessageType::Game::BUILD_EXIT_CONFIRMATION, eDirection::TO_SERVER, "BuildExitConfirmation", &ReadWith<GameMessages::BuildExitConfirmation> },
 		{ MessageType::Game::UN_USE_BBB_MODEL, eDirection::TO_SERVER, "UnUseBBBModel", &ReadWith<GameMessages::UnUseBBBModel> },
 		{ MessageType::Game::BBB_LOAD_ITEM_REQUEST, eDirection::TO_SERVER, "BBBLoadItemRequest", &ReadWith<GameMessages::BBBLoadItemRequest> },
 		{ MessageType::Game::BBB_SAVE_REQUEST, eDirection::TO_SERVER, "BBBSaveRequest", &ReadWith<GameMessages::BBBSaveRequest> },
@@ -2748,6 +2768,8 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::QUERY_PROPERTY_DATA, eDirection::TO_SERVER, "QueryPropertyData", &ReadWith<GameMessages::QueryPropertyData> },
 		{ MessageType::Game::PROPERTY_EDITOR_BEGIN, eDirection::TO_SERVER, "PropertyEditorBegin", &ReadWith<GameMessages::PropertyEditorBegin> },
 		{ MessageType::Game::PROPERTY_EDITOR_END, eDirection::TO_SERVER, "PropertyEditorEnd", &ReadWith<GameMessages::PropertyEditorEnd> },
+		{ MessageType::Game::PROPERTY_MODERATION_ACTION, eDirection::TO_SERVER, "PropertyModerationAction", &ReadWith<GameMessages::PropertyModerationAction> },
+		{ MessageType::Game::REQUEST_LEAVE_PROPERTY, eDirection::TO_SERVER, "RequestLeaveProperty", &ReadWith<GameMessages::RequestLeaveProperty> },
 		{ MessageType::Game::PROPERTY_CONTENTS_FROM_CLIENT, eDirection::TO_SERVER, "PropertyContentsFromClient", &ReadWith<GameMessages::PropertyContentsFromClient> },
 		{ MessageType::Game::ZONE_PROPERTY_MODEL_EQUIPPED, eDirection::TO_SERVER, "ZonePropertyModelEquipped", &ReadWith<GameMessages::ZonePropertyModelEquipped> },
 		{ MessageType::Game::ZONE_PROPERTY_MODEL_ROTATED, eDirection::TO_SERVER, "ZonePropertyModelRotated", &ReadWith<GameMessages::ZonePropertyModelRotated> },
