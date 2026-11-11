@@ -121,7 +121,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
 * **Brick-by-Brick:** server-side autosave storage, model metadata answers, and saved builds split into models with
-  every bone and rigid system moved together. See [docs/BuildWorkflow.md](docs/BuildWorkflow.md).
+  every bone and rigid system moved together; an autosave that can't be rebuilt is held (kept, never retried) and the
+  bricks go back to the backpack. Brick-mode messages act only on the sender. See [docs/BuildWorkflow.md](docs/BuildWorkflow.md).
 * **Scene ghosting** (on by default, `ghosting_scenes`): players get the objects of the scenes the client streams;
   zones without a terrain scene map keep distance ghosting.
 * **Activity matchmaking across worlds:** activity lobbies (survival, racing and the rest) are kept by the chat server,
@@ -187,7 +188,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * **World hot reload:** worlds report the zone files they loaded (`.luz`, `.lvl`, triggers, terrain, navmesh); when one
   changes on disk, or on `/reloadworld` or the dashboard's Reload, master replaces those instances with new ones and
   moves their players over; properties are kept until empty instead ([docs/WorldHotReload.md](docs/WorldHotReload.md)).
-* **Chat filter:** the block list and the allowed words cache (`.dcf`) are hashed with 64-bit FNV-1a, so a list works
+* **Chat filter:** team, guild and whisper chat are filtered like zone chat (whispers between best friends use the
+  relaxed list), and muted players get the mute notice there too. The block list and the allowed words cache (`.dcf`) are hashed with 64-bit FNV-1a, so a list works
   on every platform (before, `std::hash` values made on one system never matched on another); old files are refused
   with a log line. Servers build `blocklist.dcf` from a plain `blocklist.txt` next to them, and blocked entries can be
   phrases. See "Block list file" in [docs/Dashboard.md](docs/Dashboard.md).
