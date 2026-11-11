@@ -434,6 +434,42 @@ namespace GameMessages {
 		Game::zoneManager->GetZoneControlObject()->OnZonePropertyEditEnd();
 	}
 
+	void PropertyModerationAction::Serialize(RakNet::BitStream& bitStream) const {
+		BitStreamUtils::WriteOptional(bitStream, characterID, LWOOBJID_EMPTY);
+		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, info);
+		BitStreamUtils::WriteOptional(bitStream, newModerationStatus, -1);
+	}
+
+	bool PropertyModerationAction::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, characterID, LWOOBJID_EMPTY));
+		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, info));
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, newModerationStatus, -1));
+		return true;
+	}
+
+	void PropertyModerationAction::Handle(Entity& entity, const SystemAddress& sysAddr) {
+		auto* property = PropertyManagementComponent::Instance();
+		auto* player = PlayerManager::GetPlayer(sysAddr);
+		if (!property || !player) return;
+
+		// The client only sends it for its own character, on a property it may edit, to ask for status 0
+		if (characterID != player->GetObjectID() || !property->CanBuild(*player) || newModerationStatus != 0) {
+			LOG("Ignored PropertyModerationAction from %llu (character %llu, status %i)", player->GetObjectID(), characterID, newModerationStatus);
+			return;
+		}
+
+		// Nothing is stored here and nothing is answered: the approval of an edited property is taken back when the
+		// edit ends (PropertyManagementComponent::EndBuilding), and live sent no PropertyModerationActionResponse.
+		LOG_DEBUG("Player %llu started editing a moderated property", player->GetObjectID());
+	}
+
+	void RequestLeaveProperty::Handle(Entity& entity, const SystemAddress& sysAddr) {
+		auto* property = PropertyManagementComponent::Instance();
+		auto* player = PlayerManager::GetPlayer(sysAddr);
+		if (!property || !player) return;
+		property->OnRequestLeaveProperty(*player);
+	}
+
 	void PropertyContentsFromClient::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(queryDB);
 	}

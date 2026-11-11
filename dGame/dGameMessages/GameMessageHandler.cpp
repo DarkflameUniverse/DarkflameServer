@@ -122,6 +122,8 @@ namespace {
 		{ PROPERTY_EDITOR_BEGIN, []() { return std::make_unique<PropertyEditorBegin>(); } },
 		{ PROPERTY_EDITOR_END, []() { return std::make_unique<PropertyEditorEnd>(); } },
 		{ PROPERTY_CONTENTS_FROM_CLIENT, []() { return std::make_unique<PropertyContentsFromClient>(); } },
+		{ PROPERTY_MODERATION_ACTION, []() { return std::make_unique<PropertyModerationAction>(); } },
+		{ REQUEST_LEAVE_PROPERTY, []() { return std::make_unique<RequestLeaveProperty>(); } },
 		{ ZONE_PROPERTY_MODEL_EQUIPPED, []() { return std::make_unique<ZonePropertyModelEquipped>(); } },
 		{ ZONE_PROPERTY_MODEL_ROTATED, []() { return std::make_unique<ZonePropertyModelRotated>(); } },
 		{ PLACE_PROPERTY_MODEL, []() { return std::make_unique<PlacePropertyModel>(); } },
@@ -143,6 +145,7 @@ namespace {
 		{ MODULAR_BUILD_CONVERT_MODEL, []() { return std::make_unique<ModularBuildConvertModel>(); } },
 		{ SET_BUILD_MODE, []() { return std::make_unique<SetBuildMode>(); } },
 		{ BUILD_MODE_SET, []() { return std::make_unique<BuildModeSet>(); } },
+		{ BUILD_EXIT_CONFIRMATION, []() { return std::make_unique<BuildExitConfirmation>(); } },
 		{ UN_USE_BBB_MODEL, []() { return std::make_unique<UnUseBBBModel>(); } },
 		{ FETCH_MODEL_METADATA_REQUEST, []() { return std::make_unique<FetchModelMetadataRequest>(); } },
 		{ BBB_LOAD_ITEM_REQUEST, []() { return std::make_unique<BBBLoadItemRequest>(); } },
@@ -239,6 +242,10 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 		LOG("Failed to find a logged in user for (%llu), aborting GM: %4i, %s!", objectID, messageID, StringifiedEnum::ToString(messageID).data());
 		return;
 	}
+
+	// BuildExitConfirmation is addressed to the thinking hat the player wears, or to no object: an item is not an
+	// entity here, so the player who sent it takes it
+	if (!entity && messageID == MessageType::Game::BUILD_EXIT_CONFIRMATION) entity = Game::entityManager->GetEntity(usr->GetLoggedInChar());
 
 	if (!entity) {
 		LOG("Failed to find associated entity (%llu), aborting GM: %4i, %s!", objectID, messageID, StringifiedEnum::ToString(messageID).data());

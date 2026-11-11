@@ -47,6 +47,15 @@ public:
 	// The client dropped every object it had (it reloaded the zone in place): nothing counts as sent to it any more
 	void ForgetObservedEntities() { m_ObservedEntities.clear(); m_LimboConstructions.clear(); }
 
+	// LWOGhostComponent::LoadFromSaveData: <ghst i>, whether the GM was invisible when the save was
+	// written. The client reads the same element and hides its own character again once the scene has loaded.
+	void LoadFromSaveData(const tinyxml2::XMLDocument& doc) override;
+
+	// Writes <ghst i="1"/> while invisible. A visible character only has an element it already had set back to 0.
+	void WriteSaveData(tinyxml2::XMLDocument& doc) override;
+
+	bool IsGMInvisible() const { return m_IsGMInvisible; }
+
 	bool OnToggleGMInvis(GameMessages::ToggleGMInvisEvent& event);
 
 	bool OnGetGMInvis(GameMessages::GetGMInvis& msg);

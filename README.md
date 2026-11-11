@@ -164,7 +164,17 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * `bind_ip` for the server sockets (empty: chat, dashboard and UGC listen on loopback when master is local); servers master
   starts no longer inherit its sockets; login steps timed from auth through master to the world.
 * **Audit round 5:** mission/item preconditions read as AND-groups of OR-alternatives, waypoint delay, bounce and start
-  fixes, and the property browser friends flag.
+  fixes, and the property browser friends flag. Then, as the client expects them:
+  * the property browser's friends list holds every friend's property and those of the account's other characters
+    (closed ones show locked and still cannot be entered), and its search finds properties without a name or
+    description by the default text;
+  * a model can only be put down inside the plot (boundary path and build height); models already placed are never
+    touched;
+  * GM invisibility is kept in the character save; a client `SetFlag` for a server-only flag is ignored;
+  * handlers for `BuildExitConfirmation`, `PropertyModerationAction` and `RequestLeaveProperty`, and cancelling a
+    property launch takes the rocket off again;
+  * preconditions apply only in the contexts their row names, the racing licence and no-interaction types work, and
+    items sold to a vendor no longer count as held.
 * **Build identifier:** every server logs its version, branch and commit at startup and sends it in its handshake
   reply, after the bytes the client reads.
 * **CDClient:** the hot lookup tables (ComponentsRegistry, ItemComponent, Objects) are read straight from the client's

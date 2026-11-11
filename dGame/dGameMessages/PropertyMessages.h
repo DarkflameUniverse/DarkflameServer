@@ -227,6 +227,27 @@ namespace GameMessages {
 		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
 
+	// Client -> server, to the property plaque. The owner started editing a property whose moderation status is not
+	// 0 and asks for it to be 0 again (LWOPropertyManagementComponent). Laid out as the client writes it
+	// (PropertyModerationAction::Serialize). Live sent no answer to it (3 in the captures).
+	struct PropertyModerationAction : public NetGameMsg {
+		PropertyModerationAction() : NetGameMsg(MessageType::Game::PROPERTY_MODERATION_ACTION) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
+
+		LWOOBJID characterID{ LWOOBJID_EMPTY }; // optional
+		std::u16string info;
+		int32_t newModerationStatus{ -1 }; // optional
+	};
+
+	// Client -> server, to the property plaque, with no payload. A visitor answered the "the owner is starting to
+	// build" dialog by leaving (LWOPropertyManagementComponent::onBuildModeVisitorConfirm).
+	struct RequestLeaveProperty : public NetGameMsg {
+		RequestLeaveProperty() : NetGameMsg(MessageType::Game::REQUEST_LEAVE_PROPERTY) {}
+		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
+	};
+
 	// Client -> server.
 	struct PropertyContentsFromClient : public NetGameMsg {
 		PropertyContentsFromClient() : NetGameMsg(MessageType::Game::PROPERTY_CONTENTS_FROM_CLIENT) {}

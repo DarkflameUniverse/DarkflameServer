@@ -13,3 +13,14 @@ TEST(PropertyEntranceComponentTests, WasFriendsFollowsTheSortMethod) {
 	EXPECT_FALSE(PropertyEntranceComponent::IsFriendsSort(SORT_TYPE_REPUTATION));
 	EXPECT_FALSE(PropertyEntranceComponent::IsFriendsSort(SORT_TYPE_RECENT));
 }
+
+// The friends list shows closed properties too (the client draws a lock on them); selecting one must still go nowhere.
+// Access types: 0 private, 1 friends, 2 public.
+TEST(PropertyEntranceComponentTests, ClosedPropertiesInTheListCannotBeVisited) {
+	EXPECT_FALSE(PropertyEntranceComponent::CanVisit(0, false));
+	EXPECT_FALSE(PropertyEntranceComponent::CanVisit(0, true));
+	EXPECT_FALSE(PropertyEntranceComponent::CanVisit(1, false));
+	EXPECT_TRUE(PropertyEntranceComponent::CanVisit(1, true));
+	EXPECT_TRUE(PropertyEntranceComponent::CanVisit(2, false));
+	EXPECT_TRUE(PropertyEntranceComponent::CanVisit(2, true));
+}

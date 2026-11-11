@@ -506,3 +506,11 @@ TEST_F(BuildingMessagesTests, NotifyClientUGCModelReadyWire) {
 	ready.WritePacket(bitStream);
 	EXPECT_PACKET_EQ(FromHex("53 05 00 0c 00 00 00 00 88 77 66 55 44 33 22 11 8d 03 08 07 06 05 04 03 02 01"), FromBitStream(bitStream));
 }
+
+// A live client's BuildExitConfirmation after leaving the property editor: sent to the thinking hat the player wears,
+// with the player's id
+TEST_F(BuildingMessagesTests, BuildExitConfirmationReadsLiveCapture) {
+	const auto confirmation = FromLiveClientCapture<GameMessages::BuildExitConfirmation>("53 04 00 05 00 00 00 00 43 b4 a8 91 00 00 00 10 30 04 54 db b6 91 00 00 00 10");
+	EXPECT_EQ(confirmation.target, 1152921507050599491LL);
+	EXPECT_EQ(confirmation.playerID, 1152921507051526996LL);
+}

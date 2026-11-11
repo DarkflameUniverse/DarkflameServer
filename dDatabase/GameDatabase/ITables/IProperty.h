@@ -34,6 +34,9 @@ public:
 		uint32_t numResults{};
 		uint32_t startIndex{};
 		uint32_t playerSort{};
+		// Also match properties with no name / no description of their own, whatever the search text
+		bool includeNullName{};
+		bool includeNullDescription{};
 	};
 
 	struct PropertyEntranceResult {

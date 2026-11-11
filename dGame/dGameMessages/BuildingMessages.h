@@ -171,6 +171,19 @@ namespace GameMessages {
 		NiPoint3 startPos{ NiPoint3Constant::ZERO }; // optional
 	};
 
+	// Client -> server. The client left a build mode (a modular build or the property editor) and says so after its
+	// last message of that mode (LWOPropertyManagementComponent::DoSetBuildMode). It is addressed to the
+	// thinking hat the player wears (the item in the hair slot, when it starts builds) or to no object,
+	// and carries the player. Live sent no answer to it (10 in the captures).
+	struct BuildExitConfirmation : public NetGameMsg {
+		BuildExitConfirmation() : NetGameMsg(MessageType::Game::BUILD_EXIT_CONFIRMATION) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
+
+		LWOOBJID playerID{ LWOOBJID_EMPTY };
+	};
+
 	// Client -> server. The player put a model back from brick by brick building.
 	struct UnUseBBBModel : public NetGameMsg {
 		UnUseBBBModel() : NetGameMsg(MessageType::Game::UN_USE_BBB_MODEL) {}

@@ -6,6 +6,7 @@
 #include "User.h"
 
 #include "Amf3.h"
+#include "tinyxml2.h"
 #include "GameMessages.h"
 #include "PlayerMessages.h"
 
@@ -67,6 +68,33 @@ bool GhostComponent::IsObserved(LWOOBJID id) {
 
 void GhostComponent::GhostEntity(LWOOBJID id) {
 	m_ObservedEntities.erase(id);
+}
+
+void GhostComponent::LoadFromSaveData(const tinyxml2::XMLDocument& doc) {
+	const auto* const obj = doc.FirstChildElement("obj");
+	const auto* const ghost = obj ? obj->FirstChildElement("ghst") : nullptr;
+	// A save without the element, or with an i that is not a boolean, is a visible character
+	if (ghost) ghost->QueryBoolAttribute("i", &m_IsGMInvisible);
+}
+
+void GhostComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
+	auto* const obj = doc.FirstChildElement("obj");
+	if (!obj) return;
+
+	auto* ghost = obj->FirstChildElement("ghst");
+	if (!ghost) {
+		if (!m_IsGMInvisible) return;
+		ghost = obj->InsertNewChildElement("ghst");
+	}
+
+	// Only a value that says something else is rewritten
+	bool saved = false;
+	const bool readable = ghost->QueryBoolAttribute("i", &saved) == tinyxml2::XML_SUCCESS;
+	if (m_IsGMInvisible) {
+		if (!readable || !saved) ghost->SetAttribute("i", 1);
+	} else if (readable && saved) {
+		ghost->SetAttribute("i", 0);
+	}
 }
 
 bool GhostComponent::OnToggleGMInvis(GameMessages::ToggleGMInvisEvent& event) {
