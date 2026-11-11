@@ -255,6 +255,7 @@ public:
 	std::optional<IBbbAutosave::Info> GetBbbAutosave(const LWOOBJID characterId) override;
 	void SetBbbAutosave(const LWOOBJID characterId, const IBbbAutosave::Info& info) override;
 	void DeleteBbbAutosave(const LWOOBJID characterId) override;
+	void HoldBbbAutosave(const LWOOBJID characterId, const int64_t heldAt) override;
 
 	// IPropertyReputation
 	VisitorHistory GetPropertyVisitorHistory(LWOOBJID propertyId, uint32_t accountId, uint32_t day, uint32_t days) override;

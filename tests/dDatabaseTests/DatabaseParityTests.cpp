@@ -1922,7 +1922,7 @@ TEST_F(ParitySeeded, BbbAutosave) {
 	for (int i = 0; i < 256; i++) binary += static_cast<char>(i);
 	const auto describe = [](const std::optional<IBbbAutosave::Info>& info) {
 		if (!info) return json(nullptr);
-		return json{ info->lxfml, info->sourceItems, info->updatedAt };
+		return json{ info->lxfml, info->sourceItems, info->updatedAt, info->heldAt };
 	};
 	EXPECT_EQ(Both("GetBbbAutosave empty", [&](GameDatabase& db) { return describe(db.GetBbbAutosave(CHAR_BOB)); }), json(nullptr));
 	Both("SetBbbAutosave", [&](GameDatabase& db) {
@@ -1930,6 +1930,17 @@ TEST_F(ParitySeeded, BbbAutosave) {
 		db.SetBbbAutosave(CHAR_BOB, { binary, { 1152921510000000002LL, 1152921510000000003LL }, 1700000001 });
 		return describe(db.GetBbbAutosave(CHAR_BOB));
 	});
+	// Holding keeps the data; the next autosave replaces it and the hold
+	const auto heldAt = Both("HoldBbbAutosave", [&](GameDatabase& db) {
+		db.HoldBbbAutosave(CHAR_BOB, 1700000002);
+		return describe(db.GetBbbAutosave(CHAR_BOB));
+	});
+	EXPECT_EQ(heldAt[0], json(binary));
+	EXPECT_EQ(heldAt[3], 1700000002);
+	EXPECT_EQ(Both("SetBbbAutosave after a hold", [&](GameDatabase& db) {
+		db.SetBbbAutosave(CHAR_BOB, { "second", {}, 1700000003 });
+		return describe(db.GetBbbAutosave(CHAR_BOB))[3];
+	}), json(0));
 	EXPECT_EQ(Both("DeleteBbbAutosave", [&](GameDatabase& db) {
 		db.DeleteBbbAutosave(CHAR_BOB);
 		return describe(db.GetBbbAutosave(CHAR_BOB));

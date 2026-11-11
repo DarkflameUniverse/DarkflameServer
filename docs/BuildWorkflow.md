@@ -163,7 +163,10 @@ could be made from the LXFML and 11 (`PlacementFailed`, no message, the build st
 
 With nothing to keep (after a save, or an emptied model) it sends the bare sd0 header (5 bytes) to clear it. (The
 client also has a `BBB_SAVE` key action, 0x55; its handler was not traced.) DLU keeps the latest one per character in `bbb_autosave`, with the
-ids of the models in `MODELS_IN_BBB` at the time.
+ids of the models in `MODELS_IN_BBB` at the time. An autosave that makes no model when it is rebuilt (it can't be
+inflated or read, splits into more than 1000 models, or storing it fails) is kept with `held_at` set and is not
+rebuilt again: the models that were open go back to `MODELS` and the bricks to the backpack. The client's next autosave
+replaces it.
 
 `S->C RebuildBBBAutosaveMsg(count)` tells the client the server rebuilt `count` unfinished models from an autosave; it
 shows `BBB_AUTOSAVE_REBUILDING_SINGLE` / `_MULTIPLE` ("... tried to rebuild it for you. Any leftover bricks have been
