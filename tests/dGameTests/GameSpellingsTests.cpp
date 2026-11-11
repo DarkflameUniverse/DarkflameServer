@@ -3,6 +3,7 @@
 #include "GameDependencies.h"
 #include "Entity.h"
 #include "EffectsMessages.h"
+#include "CppScripts.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 
 #include "02_server/Map/GF/MastTeleport.h"
@@ -45,4 +46,10 @@ TEST_F(GameSpellingsTest, TheMastSwingCinematicTakesTheMastsLeadIn) {
 	ASSERT_EQ(sent.size(), 1u);
 	EXPECT_EQ(sent[0].pathName, u"MastSwing_01");
 	EXPECT_FLOAT_EQ(sent[0].leadIn, 1.0f);
+}
+
+// The summoned pets' and allies' script components (scripts\EquipmentScripts\StunImmunity.lua)
+TEST_F(GameSpellingsTest, TheStunImmunityScriptLoadsByTheGamesPath) {
+	auto* const pet = Add(0x1000, 8563);
+	EXPECT_NE(CppScripts::GetScript(pet, "scripts\\EquipmentScripts\\StunImmunity.lua"), CppScripts::GetInvalidScript());
 }
