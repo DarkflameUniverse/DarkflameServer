@@ -213,7 +213,10 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 	case PreconditionType::DoesNotHaveFlag:
 		return !character->GetPlayerFlag(value);
 	default:
-		return true; // There are a couple more unknown preconditions. Always return true in this case.
+		// LWOPreconditionComponent::CheckPrecondition fails a type it does not know, and logs it. No row of
+		// the table has one.
+		LOG("Precondition with unknown type %i", static_cast<int32_t>(type));
+		return false;
 	}
 }
 

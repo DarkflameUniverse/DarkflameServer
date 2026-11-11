@@ -153,3 +153,8 @@ TEST_F(PreconditionCheckTests, VendorBuyChecksTheItemsRequirementsInItsContext) 
 	EXPECT_TRUE(BaseVendorComponent::MeetsBuyRequirements(*player, std::to_string(level)));
 	EXPECT_TRUE(BaseVendorComponent::MeetsBuyRequirements(*player, std::to_string(notAtVendors) + ";" + std::to_string(everywhere)));
 }
+
+// A type the client does not know fails
+TEST_F(PreconditionCheckTests, AnUnknownTypeFails) {
+	EXPECT_FALSE(Preconditions::Check(player.get(), Row(static_cast<PreconditionType>(99), "1", 1, 255)));
+}
