@@ -161,7 +161,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * **Traffic:** every server counts its packets and HTTP requests and reports them for the dashboard.
 * **Databases:** MySQL/MariaDB and SQLite kept in step by parity tests; new tables for the dashboard, UGC, API keys,
   traffic and more; settings kept in the database for the dashboard, with the `.ini` files listing every setting.
-* `bind_ip` for the server sockets; login steps timed from auth through master to the world.
+* `bind_ip` for the server sockets (empty: chat, dashboard and UGC listen on loopback when master is local); servers master
+  starts no longer inherit its sockets; login steps timed from auth through master to the world.
+* **Audit round 5:** mission/item preconditions read as AND-groups of OR-alternatives, waypoint delay, bounce and start
+  fixes, and the property browser friends flag.
 * **Build identifier:** every server logs its version, branch and commit at startup and sends it in its handshake
   reply, after the bytes the client reads.
 * **CDClient:** the hot lookup tables (ComponentsRegistry, ItemComponent, Objects) are read straight from the client's
@@ -410,6 +413,8 @@ Navigate to `build/sharedconfig.ini` and fill in the following fields:
 * `masterconfig.ini` contains options related to permissions you want to run your servers with.
 * `sharedconfig.ini` contains several options that are shared across all servers
 	* `bind_ip` sets the local IPv4 address the servers listen on (empty, the default, listens on all interfaces). Players are still sent `external_ip`, so the two can differ behind NAT or a proxy.
+		* Left empty, the chat, dashboard and UGC servers (only other servers connect to their UDP sockets) listen on `127.0.0.1` when master is on the same machine, and on all interfaces when it is not, so servers on other machines still connect. A `bind_ip` set in `sharedconfig.ini` or one server's ini always wins; `0.0.0.0` forces all interfaces.
+	* Servers that master starts no longer inherit its sockets, so master's port is free the moment master stops.
 * `worldconfig.ini` contains several options to turn on Quality of Life improvements should you want them. If you would like the most vanilla experience possible, you will need to turn some of these settings off.
 
 ## Verify your setup

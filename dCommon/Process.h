@@ -20,4 +20,12 @@ namespace Process {
 	// Parentheses, spaces and backslashes are allowed: they are common in real folder names.
 	// Used to refuse suspicious paths even though Run never uses a shell.
 	bool HasShellMetacharacters(std::string_view text);
+
+	/**
+	 * For a forked child just before exec: closes every file descriptor from `first` up, so the program it starts
+	 * does not keep the parent's sockets (a listening port stays held after the parent stops otherwise).
+	 * Only calls close_range or close, so it is safe between fork and exec. Does nothing on Windows, where
+	 * CreateProcess is called without handle inheritance.
+	 */
+	void CloseInheritedFds(int first = 3);
 }

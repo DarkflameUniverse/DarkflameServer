@@ -170,6 +170,20 @@ namespace GeneralUtils {
 	[[nodiscard]] std::optional<std::string> ParseBindAddress(const std::string_view value);
 
 	/**
+	 * Whether a host name or address is this machine only: localhost, 127.0.0.0/8, ::1 or [::1].
+	 */
+	[[nodiscard]] bool IsLoopbackHost(const std::string_view host);
+
+	/**
+	 * The address a server's RakNet sockets bind to. A bind_ip that is set (anything but empty, 0.0.0.0 included)
+	 * always wins and is read like ParseBindAddress. When it is empty, a server only other servers connect to
+	 * (internalOnly) binds to 127.0.0.1 if master is on this machine (masterHost is a loopback host), and everything
+	 * else listens on all interfaces (an empty string), as it always did.
+	 * @return nullopt when bind_ip is set but not an IPv4 address
+	 */
+	[[nodiscard]] std::optional<std::string> ResolveBindAddress(const std::string_view bindIp, const bool internalOnly, const std::string_view masterHost);
+
+	/**
 	 * Transparent string hasher - used to allow string_view key lookups for maps storing std::string keys
 	 * https://www.reddit.com/r/cpp_questions/comments/12xw3sn/find_stdstring_view_in_unordered_map_with/jhki225/
 	 * https://godbolt.org/z/789xv8Eeq

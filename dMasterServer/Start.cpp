@@ -3,6 +3,7 @@
 #include "dConfig.h"
 #include "Game.h"
 #include "BinaryPathFinder.h"
+#include "Process.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -65,6 +66,8 @@ uint32_t StartChatServer() {
 		return 0;
 	} else if (chat_pid == 0) {
 		// We are the child process
+		// Not the master's sockets: they would stay open in the child and hold master's ports after master stops
+		Process::CloseInheritedFds();
 		execl(chat_path.string().c_str(), chat_path.string().c_str(), nullptr);
 		// exec failed (e.g. the binary is being rebuilt): the child must not carry on as a second master
 		perror("exec");
@@ -104,6 +107,8 @@ uint32_t StartAuthServer() {
 		return 0;
 	} else if (auth_pid == 0) {
 		// We are the child process
+		// Not the master's sockets: they would stay open in the child and hold master's ports after master stops
+		Process::CloseInheritedFds();
 		execl(auth_path.string().c_str(), auth_path.string().c_str(), nullptr);
 		// exec failed (e.g. the binary is being rebuilt): the child must not carry on as a second master
 		perror("exec");
@@ -143,6 +148,8 @@ uint32_t StartDashboardServer() {
 		return 0;
 	} else if (web_pid == 0) {
 		// We are the child process
+		// Not the master's sockets: they would stay open in the child and hold master's ports after master stops
+		Process::CloseInheritedFds();
 		execl(web_path.string().c_str(), web_path.string().c_str(), nullptr);
 		// exec failed (e.g. the binary is being rebuilt): the child must not carry on as a second master
 		perror("exec");
@@ -182,6 +189,8 @@ uint32_t StartUgcServer() {
 		return 0;
 	} else if (ugc_pid == 0) {
 		// We are the child process
+		// Not the master's sockets: they would stay open in the child and hold master's ports after master stops
+		Process::CloseInheritedFds();
 		execl(ugc_path.string().c_str(), ugc_path.string().c_str(), nullptr);
 		// exec failed (e.g. the binary is being rebuilt): the child must not carry on as a second master
 		perror("exec");
@@ -221,6 +230,8 @@ uint32_t StartWorldServer(LWOMAPID mapID, uint16_t port, LWOINSTANCEID lastInsta
 		return 0;
 	} else if (world_pid == 0) {
 		// We are the child process
+		// Not the master's sockets: they would stay open in the child and hold master's ports after master stops
+		Process::CloseInheritedFds();
 		execl(world_path.string().c_str(), world_path.string().c_str(),
 			"-zone", std::to_string(mapID).c_str(),
 			"-port", std::to_string(port).c_str(),
