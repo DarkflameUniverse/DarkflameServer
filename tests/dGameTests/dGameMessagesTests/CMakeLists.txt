@@ -7,6 +7,7 @@ SET(DGAMEMESSAGES_TESTS
 	"EffectsMessagesTests.cpp"
 	"InventoryMessagesTests.cpp"
 	"MissionMessagesTests.cpp"
+	"SetFlagServerOnlyTests.cpp"
 	"PetMessagesTests.cpp"
 	"PropertyMessagesTests.cpp"
 	"RacingMessagesTests.cpp"
