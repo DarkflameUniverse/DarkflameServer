@@ -16,7 +16,7 @@ target_link_libraries(dDatabaseTests ${COMMON_LIBRARIES} MariaDB::ConnCpp sqlite
 gtest_discover_tests(dDatabaseTests)
 
 # The chat history and chat flag tables on SQLite alone (no MariaDB/MySQL needed), so they always run.
-add_executable(dDatabaseSqliteTests "ChatHistorySqliteTests.cpp")
+add_executable(dDatabaseSqliteTests "ChatHistorySqliteTests.cpp" "PropertyListSqliteTests.cpp")
 
 target_include_directories(dDatabaseSqliteTests PRIVATE
 	"${PROJECT_SOURCE_DIR}/dDatabase/GameDatabase/MySQL"
