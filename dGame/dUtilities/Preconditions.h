@@ -55,6 +55,9 @@ public:
 	// The pick GetItemCost makes, given how many of a LOT the player has
 	static std::optional<ItemCost> PickItemCost(const std::vector<uint32_t>& lots, uint32_t count, const std::function<uint32_t(LOT)>& lotCount);
 
+	// Whether holding this many of a LOT meets a HasItem (enough) or a DoesNotHaveItem (fewer) precondition
+	static bool ItemCountPasses(PreconditionType type, uint32_t held, uint32_t count);
+
 private:
 	bool CheckValue(Entity* player, uint32_t value) const;
 

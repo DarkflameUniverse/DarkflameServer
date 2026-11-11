@@ -30,3 +30,16 @@ TEST(PreconditionItemCostTests, NotEnoughTakesNothing) {
 TEST(PreconditionItemCostTests, TakesTheFirstHeldOfSeveralLots) {
 	EXPECT_EQ(Precondition::PickItemCost({ 100, 200, 300 }, 2, Holding({ { 100, 1 }, { 200, 2 }, { 300, 9 } })), (ItemCost{ 200, 2 }));
 }
+
+// Precondition 3 (DoesNotHaveItem, LOT 2633, count 1) is met while the player holds none of the item: the client
+// negates the HasItem count check for it
+TEST(PreconditionItemCostTests, DoesNotHaveItemIsTheOppositeOfHasItem) {
+	EXPECT_TRUE(Precondition::ItemCountPasses(PreconditionType::DoesNotHaveItem, 0, 1));
+	EXPECT_FALSE(Precondition::ItemCountPasses(PreconditionType::DoesNotHaveItem, 1, 1));
+	EXPECT_FALSE(Precondition::ItemCountPasses(PreconditionType::DoesNotHaveItem, 3, 1));
+	EXPECT_TRUE(Precondition::ItemCountPasses(PreconditionType::DoesNotHaveItem, 4, 5));
+
+	EXPECT_FALSE(Precondition::ItemCountPasses(PreconditionType::HasItem, 0, 1));
+	EXPECT_TRUE(Precondition::ItemCountPasses(PreconditionType::HasItem, 1, 1));
+	EXPECT_FALSE(Precondition::ItemCountPasses(PreconditionType::HasItem, 4, 5));
+}
