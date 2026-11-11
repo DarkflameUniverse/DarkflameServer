@@ -58,6 +58,10 @@ bool PropertyEntranceComponent::OnRequestUse(GameMessages::RequestUseEvent& even
 	return true;
 }
 
+bool PropertyEntranceComponent::IsFriendsSort(const int32_t sortMethod) {
+	return sortMethod == SORT_TYPE_FEATURED || sortMethod == SORT_TYPE_FRIENDS;
+}
+
 void PropertyEntranceComponent::OnEnterProperty(Entity* entity, uint32_t index, bool returnToZone, const SystemAddress& sysAddr) {
 	LWOCLONEID cloneId = 0;
 
@@ -139,7 +143,7 @@ void PropertyEntranceComponent::OnPropertyEntranceSync(Entity* entity, bool incl
 	propertyLookup.mapId = m_MapID;
 	propertyLookup.searchString = filterText;
 	propertyLookup.sortChoice = static_cast<ePropertySortType>(sortMethod);
-	propertyLookup.playerSort = static_cast<uint32_t>(sortMethod == SORT_TYPE_FEATURED || sortMethod == SORT_TYPE_FRIENDS ? PropertyPrivacyOption::Friends : PropertyPrivacyOption::Public);
+	propertyLookup.playerSort = static_cast<uint32_t>(IsFriendsSort(sortMethod) ? PropertyPrivacyOption::Friends : PropertyPrivacyOption::Public);
 	propertyLookup.playerId = character->GetID();
 	propertyLookup.numResults = numResults;
 	propertyLookup.startIndex = startIndex;
@@ -195,7 +199,8 @@ void PropertyEntranceComponent::OnPropertyEntranceSync(Entity* entity, bool incl
 	query.thereAreMore = lookupResult.totalEntriesMatchingQuery - (startIndex + numResults) > 0;
 	query.cloneId = character->GetPropertyCloneID();
 	query.hasFeaturedProperty = false;
-	query.wasFriends = true;
+	// Live: 1 on every reply to a friends query (sort 5), 0 on the replies to sort 1 and 3
+	query.wasFriends = IsFriendsSort(sortMethod);
 	query.properties = entries;
 	query.Send(sysAddr);
 }

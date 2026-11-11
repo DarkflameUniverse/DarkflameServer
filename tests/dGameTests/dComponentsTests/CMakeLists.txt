@@ -8,6 +8,7 @@ set(DCOMPONENTS_TESTS
 	"RailActivatorComponentTests.cpp"
 	"MountControlComponentTests.cpp"
 	"ConstructionOnlyComponentTests.cpp"
+	"PropertyEntranceComponentTests.cpp"
 	"PropertyVendorComponentTests.cpp"
 	"VendorBuybackTests.cpp"
 	"RacingWrongWayTests.cpp"
