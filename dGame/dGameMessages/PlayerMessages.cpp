@@ -89,8 +89,20 @@ namespace GameMessages {
 		return true;
 	}
 
+	// The client sends these for its own character: they are only handled for the character of the sender
+	namespace {
+		CharacterComponent* SendersCharacter(Entity& entity, const SystemAddress& sysAddr) {
+			auto* const characterComponent = entity.GetComponent<CharacterComponent>();
+			if (!characterComponent || characterComponent->GetSystemAddress() != sysAddr) {
+				LOG("Object %llu is not the character of the player that sent a message for it", entity.GetObjectID());
+				return nullptr;
+			}
+			return characterComponent;
+		}
+	}
+
 	void SetTooltipFlag::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* const characterComponent = entity.GetComponent<CharacterComponent>();
+		auto* const characterComponent = SendersCharacter(entity, sysAddr);
 		if (characterComponent) characterComponent->SetTooltipFlag(iToolTip, bFlag);
 	}
 
@@ -104,7 +116,7 @@ namespace GameMessages {
 	}
 
 	void SetLastCustomBuild::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* const characterComponent = entity.GetComponent<CharacterComponent>();
+		auto* const characterComponent = SendersCharacter(entity, sysAddr);
 		if (characterComponent) characterComponent->SetLastCustomBuild(tokenizedLOTList);
 	}
 
@@ -157,7 +169,7 @@ namespace GameMessages {
 
 	void ModifyPlayerZoneStatistic::Handle(Entity& entity, const SystemAddress& sysAddr) {
 		// Notify the character component that something's changed
-		auto* characterComponent = entity.GetComponent<CharacterComponent>();
+		auto* characterComponent = SendersCharacter(entity, sysAddr);
 		if (characterComponent != nullptr) {
 			characterComponent->HandleZoneStatisticsUpdate(zoneID, statName, statValue);
 		}
@@ -175,7 +187,7 @@ namespace GameMessages {
 	}
 
 	void UpdatePlayerStatistic::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* characterComponent = entity.GetComponent<CharacterComponent>();
+		auto* characterComponent = SendersCharacter(entity, sysAddr);
 		if (characterComponent != nullptr) {
 			characterComponent->UpdatePlayerStatistic(static_cast<StatisticID>(updateID), static_cast<uint64_t>(std::max(updateValue, static_cast<int64_t>(0))), true);
 		}
@@ -226,12 +238,15 @@ namespace GameMessages {
 		reportInfo.otherPlayer = otherPlayerID;
 		reportInfo.selection = selection;
 
-		auto character = entity.GetCharacter();
+		// From the sender's character
+		auto* const reporter = PlayerManager::GetPlayer(sysAddr);
+		if (!reporter) return;
+		auto character = reporter->GetCharacter();
 		if (character) reportInfo.characterId = character->GetID();
 
 		// Report Abuse about another player sends their ID here (and "0" otherwise); that's a player report, not a bug
 		if (const auto reportedId = GeneralUtils::TryParse<LWOOBJID>(reportInfo.otherPlayer).value_or(LWOOBJID_EMPTY); reportedId != LWOOBJID_EMPTY) {
-			PlayerReports::ReportPlayer(&entity, reportedId, reportInfo.body);
+			PlayerReports::ReportPlayer(reporter, reportedId, reportInfo.body);
 			return;
 		}
 

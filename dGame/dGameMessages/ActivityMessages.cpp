@@ -64,8 +64,12 @@ namespace GameMessages {
 	void RequestActivityExit::Handle(Entity& entity, const SystemAddress& sysAddr) {
 		if (!bUserCancel) return;
 
+		// A player asks to leave the activity themselves
 		auto* player = Game::entityManager->GetEntity(userID);
-		if (!player) return;
+		if (!player || !player->IsPlayer() || player->GetSystemAddress() != sysAddr) {
+			LOG("Player %llu of an activity exit is not the player that sent it", userID);
+			return;
+		}
 		entity.RequestActivityExit(&entity, userID, bUserCancel);
 	}
 
