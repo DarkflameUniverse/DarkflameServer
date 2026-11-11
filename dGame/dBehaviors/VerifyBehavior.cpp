@@ -52,7 +52,8 @@ void VerifyBehavior::Calculate(BehaviorContext* context, RakNet::BitStream& bitS
 void VerifyBehavior::Load() {
 	this->m_rangeCheck = GetBoolean("check_range");
 
-	this->m_blockCheck = GetBoolean("check blocking");
+	// The client checks blocking unless the behavior turns it off
+	this->m_blockCheck = GetBoolean("check_blocking", true);
 
 	this->m_action = GetAction("action");
 
