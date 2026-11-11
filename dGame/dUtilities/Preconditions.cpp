@@ -189,78 +189,47 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 	}
 }
 
-PreconditionExpression::PreconditionExpression(const std::string& conditions) {
-	if (conditions.empty()) {
-		empty = true;
+std::vector<std::vector<uint32_t>> PreconditionExpression::Parse(const std::string& conditions) {
+	std::vector<std::vector<uint32_t>> groups;
+	std::vector<uint32_t> group;
+	std::string digits;
+	const auto endAlternative = [&group, &digits]() {
+		const auto id = GeneralUtils::TryParse<uint32_t>(digits);
+		if (id) group.push_back(id.value());
+		digits.clear();
+	};
+	const auto endGroup = [&groups, &group, &endAlternative]() {
+		endAlternative();
+		if (!group.empty()) groups.push_back(std::move(group));
+		group.clear();
+	};
 
-		return;
-	}
-
-	std::stringstream a;
-	std::stringstream b;
-
-	auto bor = false;
-
-	auto done = false;
-
-	for (auto i = 0u; i < conditions.size(); ++i) {
-		if (done) {
-			break;
+	for (const auto character : conditions) {
+		if (character >= '0' && character <= '9') {
+			digits.push_back(character);
+			continue;
 		}
-
-		const auto character = conditions[i];
-
 		switch (character) {
 		case '|':
-			bor = true;
-			b << conditions.substr(i + 1);
-			done = true;
-			break;
-		case ' ':
-		case ')':
+			endAlternative();
 			break;
 		case ',':
 		case '&':
 		case ';':
 		case '(':
 		case ':':
-			b << conditions.substr(i + 1);
-			done = true;
-			break;
-		case '0':
-		case '1':
-		case '2':
-		case '3':
-		case '4':
-		case '5':
-		case '6':
-		case '7':
-		case '8':
-		case '9':
-			a << character;
+			endGroup();
 			break;
 		default:
 			break;
 		}
 	}
+	endGroup();
+	return groups;
+}
 
-	this->m_or = bor;
-
-	const auto aString = a.str();
-
-	if (!aString.empty()) {
-		this->condition = std::stoul(a.str());
-	} else {
-		this->condition = 0;
-	}
-
-	const auto bString = b.str();
-
-	if (!bString.empty()) {
-		this->next = new PreconditionExpression(bString);
-	} else {
-		this->next = nullptr;
-	}
+PreconditionExpression::PreconditionExpression(const std::string& conditions) : m_Groups(Parse(conditions)) {
+	empty = m_Groups.empty();
 }
 
 
@@ -280,35 +249,36 @@ std::optional<ItemCost> Precondition::GetItemCost(Entity* player) const {
 
 std::vector<ItemCost> PreconditionExpression::GetItemCosts(Entity* player) const {
 	std::vector<ItemCost> costs;
-	for (const auto* expression = this; expression && !expression->empty; expression = expression->next) {
-		const auto cost = Preconditions::Get(expression->condition).GetItemCost(player);
-		if (cost) costs.push_back(*cost);
+	for (const auto& group : m_Groups) {
+		for (const auto condition : group) {
+			const auto cost = Preconditions::Get(condition).GetItemCost(player);
+			if (cost) costs.push_back(*cost);
+		}
 	}
 	return costs;
 }
 
 bool PreconditionExpression::Check(Entity* player) const {
-	if (empty) {
-		return true;
+	// LWOPreconditionComponent::msgCheckAllPreconditions: every group has to pass, a group passes with
+	// any of its alternatives, and only the alternatives of a failed group are reported
+	bool pass = true;
+	for (const auto& group : m_Groups) {
+		bool groupPasses = false;
+		for (const auto condition : group) {
+			if (Preconditions::Check(player, condition)) groupPasses = true;
+		}
+		if (groupPasses) continue;
+
+		pass = false;
+		for (const auto condition : group) {
+			GameMessages::NotifyClientFailedPrecondition failedPrecondition;
+			failedPrecondition.target = player->GetObjectID();
+			failedPrecondition.failedReason = u"";
+			failedPrecondition.preconditionID = condition;
+			failedPrecondition.Send(player->GetSystemAddress());
+		}
 	}
-
-	const auto a = Preconditions::Check(player, condition);
-
-	if (!a) {
-		GameMessages::NotifyClientFailedPrecondition failedPrecondition;
-		failedPrecondition.target = player->GetObjectID();
-		failedPrecondition.failedReason = u"";
-		failedPrecondition.preconditionID = condition;
-		failedPrecondition.Send(player->GetSystemAddress());
-	}
-
-	const auto b = next == nullptr ? true : next->Check(player);
-
-	return m_or ? a || b : a && b;
-}
-
-PreconditionExpression::~PreconditionExpression() {
-	delete next;
+	return pass;
 }
 
 
