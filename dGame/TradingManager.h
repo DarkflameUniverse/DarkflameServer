@@ -30,6 +30,17 @@ struct HeldTradeItem {
 
 struct LwoNameValue;
 
+// ServerTradeInitialReply's resultType: what became of a trade request, told to the player who sent it. The client
+// puts it in chat ("Trade invitation sent.", "User not in zone.", "Player out of range.", "Player already trading.";
+// LWOTradeComponent::SendMessage).
+enum class eTradeInviteResult : int32_t {
+	NOT_FOUND = 0,
+	INVITE_SENT,
+	OUT_OF_RANGE,
+	ALREADY_TRADING,
+	GENERAL_ERROR
+};
+
 class InventoryComponent;
 
 class Trade {
@@ -137,6 +148,10 @@ public:
 	const std::unique_ptr<Trade>& GetPlayerTrade(LWOOBJID playerId) const;
 	void CancelTrade(const LWOOBJID canceller, LWOOBJID tradeId, const bool sendCancelMessage = true);
 	void NewTrade(LWOOBJID participantA, LWOOBJID participantB);
+
+	// The reply to requester's trade request to an invitee who is (or is not) in this world: an invitee in a trade
+	// with someone else is already trading
+	static eTradeInviteResult InviteResult(bool inviteeFound, const Trade* inviteeTrade, LWOOBJID requester);
 
 private:
 	static TradingManager* m_Address; //For singleton method

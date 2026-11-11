@@ -136,8 +136,22 @@ namespace GameMessages {
 		}
 
 		auto* invitee = Game::entityManager->GetEntity(i64Invitee);
+		const bool inviteeFound = invitee != nullptr && invitee->IsPlayer();
 
-		if (invitee != nullptr && invitee->IsPlayer()) {
+		// Live told the requester what became of the request (ServerTradeInitialReply), also when the request
+		// accepts an invitation
+		const auto result = TradingManager::InviteResult(inviteeFound, inviteeFound ? TradingManager::Instance()->GetPlayerTrade(i64Invitee).get() : nullptr, entity.GetObjectID());
+		const auto sendReply = [&]() {
+			ServerTradeInitialReply reply;
+			reply.target = entity.GetObjectID();
+			reply.i64Invitee = i64Invitee;
+			reply.resultType = static_cast<int32_t>(result);
+			if (inviteeFound && invitee->GetCharacter()) reply.wsName = GeneralUtils::UTF8ToUTF16(invitee->GetCharacter()->GetName());
+			reply.Send(sysAddr);
+		};
+		if (result != eTradeInviteResult::INVITE_SENT) sendReply();
+
+		if (result == eTradeInviteResult::INVITE_SENT) {
 			character = invitee->GetCharacter();
 			if (!character || !character->GetParentUser()) return;
 
@@ -164,6 +178,8 @@ namespace GameMessages {
 			} else {
 				TradingManager::Instance()->NewTrade(entity.GetObjectID(), i64Invitee);
 			}
+
+			sendReply();
 
 			ServerTradeInvite invite;
 			invite.target = i64Invitee;
