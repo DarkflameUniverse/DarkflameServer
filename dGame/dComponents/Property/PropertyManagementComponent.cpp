@@ -336,6 +336,30 @@ bool PropertyManagementComponent::Claim(const LWOOBJID playerId) {
 	return true;
 }
 
+LWOMAPID PropertyManagementComponent::GetReturnZone() const {
+	LWOMAPID zoneId = 1100;
+
+	const auto entrance = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::PROPERTY_ENTRANCE);
+	if (!entrance.empty()) {
+		auto* rocketPad = entrance[0]->GetComponent<RocketLaunchpadControlComponent>();
+
+		if (rocketPad != nullptr) {
+			zoneId = rocketPad->GetDefaultZone();
+		}
+	}
+
+	return zoneId;
+}
+
+void PropertyManagementComponent::OnRequestLeaveProperty(Entity& player) const {
+	auto* const characterComponent = player.GetComponent<CharacterComponent>();
+	if (!characterComponent) return;
+
+	const auto zoneId = GetReturnZone();
+	LOG("Player %llu asked to leave the property, sending them to zone %u", player.GetObjectID(), static_cast<uint32_t>(zoneId));
+	characterComponent->SendToZone(zoneId);
+}
+
 void PropertyManagementComponent::OnStartBuilding(Entity& builder) {
 	const bool first = builders.empty();
 	if (!builders.insert(builder.GetObjectID()).second) return;
@@ -353,21 +377,11 @@ void PropertyManagementComponent::OnStartBuilding(Entity& builder) {
 
 	const auto players = PlayerManager::GetAllPlayers();
 
-	LWOMAPID zoneId = 1100;
-
-	const auto entrance = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::PROPERTY_ENTRANCE);
-
 	originalPrivacyOption = privacyOption;
 
 	SetPrivacyOption(PropertyPrivacyOption::Private); // Cant visit player which is building
 
-	if (!entrance.empty()) {
-		auto* rocketPad = entrance[0]->GetComponent<RocketLaunchpadControlComponent>();
-
-		if (rocketPad != nullptr) {
-			zoneId = rocketPad->GetDefaultZone();
-		}
-	}
+	const LWOMAPID zoneId = GetReturnZone();
 
 	// Everyone who can't build here leaves
 	for (auto* player : players) {
