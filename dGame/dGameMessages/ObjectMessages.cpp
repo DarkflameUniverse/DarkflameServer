@@ -13,6 +13,7 @@
 #include "MissionComponent.h"
 #include "MissionOfferComponent.h"
 #include "PlayerManager.h"
+#include "PropertyEntranceComponent.h"
 #include "RocketLaunchpadControlComponent.h"
 #include "ZoneMessages.h"
 #include "ZoneInstanceManager.h"
@@ -125,6 +126,12 @@ namespace GameMessages {
 				transfer.Send(sysAddr);
 				return;
 				});
+		}
+
+		// The property browser was closed without a launch, or the player died with it open
+		// (LWOPropertyEntranceComponent::onPropertyEntranceSelected)
+		if (args == u"CancelLaunch" && entity.HasComponent(eReplicaComponentType::PROPERTY_ENTRANCE)) {
+			PropertyEntranceComponent::CancelLaunch(*player);
 		}
 
 		entity.OnFireEventServerSide(sender, GeneralUtils::UTF16ToWTF8(args), param1, param2, param3);

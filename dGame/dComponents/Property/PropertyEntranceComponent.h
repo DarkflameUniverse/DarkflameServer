@@ -34,6 +34,10 @@ public:
 	 */
 	void OnEnterProperty(Entity* entity, uint32_t index, bool returnToZone, const SystemAddress& sysAddr);
 
+	// The player left the property browser without launching (FireEventServerSide "CancelLaunch"): the rocket that
+	// OnRequestUse put in their hands is taken off again
+	static void CancelLaunch(Entity& player);
+
 	// True when the property browser asked for the friends list (the reply's wasFriends says so)
 	static bool IsFriendsSort(int32_t sortMethod);
 
