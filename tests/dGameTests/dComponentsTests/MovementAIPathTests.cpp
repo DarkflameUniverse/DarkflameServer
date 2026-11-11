@@ -136,3 +136,47 @@ TEST_F(MovementAIPathTest, BouncePathReachesEachEndOnce) {
 	const std::vector<float> expectedX{ 10.0f, 20.0f, 30.0f, 20.0f, 10.0f, 20.0f, 30.0f, 20.0f, 10.0f };
 	for (size_t i = 0; i < expectedX.size(); i++) EXPECT_NEAR(reachedX[i], expectedX[i], 0.01f) << i;
 }
+
+// LWOMovementAIComponent::ProcessDelayAction: the object stands at the waypoint for the delay, and the commands after
+// the delay wait for it
+TEST_F(MovementAIPathTest, DelayCommandHoldsTheObjectAtTheWaypoint) {
+	auto path = MakePath("DelayPath", 2, PathBehavior::Once);
+	path.pathWaypoints[0].commands.push_back({ eWaypointCommandType::DELAY, "5" });
+	path.pathWaypoints[0].commands.push_back({ eWaypointCommandType::CHANGE_WAYPOINT, "AfterDelay,1" });
+	AddPath(path);
+	auto after = MakePath("AfterDelay", 2, PathBehavior::Once);
+	for (auto& waypoint : after.pathWaypoints) waypoint.position.z = 50.0f;
+	AddPath(after);
+
+	Entity entity(305, info);
+	auto* const movement = Walker(entity);
+	movement->SetPath("DelayPath");
+	while (reached.empty()) movement->Run(0.05f);
+	ASSERT_EQ(reached, (std::vector<uint32_t>{ 0 }));
+
+	// Four seconds on it has not moved: the command after the delay has not run either
+	Walk(*movement, 4.0f);
+	EXPECT_NEAR(entity.GetPosition().x, 10.0f, 0.01f);
+	EXPECT_NEAR(entity.GetPosition().z, 0.0f, 0.01f);
+	EXPECT_EQ(movement->GetVelocity(), NiPoint3Constant::ZERO);
+
+	// The delay over, the next command sends it to the other path; the waypoint is not reached a second time
+	Walk(*movement, 60.0f);
+	EXPECT_EQ(reached, (std::vector<uint32_t>{ 0, 1 }));
+	EXPECT_NEAR(entity.GetPosition().x, 20.0f, 0.01f);
+	EXPECT_NEAR(entity.GetPosition().z, 50.0f, 0.01f);
+}
+
+TEST_F(MovementAIPathTest, DelayAtEachEndOfALoopPath) {
+	auto path = MakePath("DelayLoop", 2, PathBehavior::Loop);
+	path.pathWaypoints[1].commands.push_back({ eWaypointCommandType::DELAY, "2" });
+	AddPath(path);
+
+	Entity entity(306, info);
+	auto* const movement = Walker(entity);
+	movement->SetPath("DelayLoop");
+	Walk(*movement, 120.0f);
+	ASSERT_GE(reached.size(), 4u);
+	reached.resize(4);
+	EXPECT_EQ(reached, (std::vector<uint32_t>{ 0, 1, 0, 1 }));
+}
