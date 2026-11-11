@@ -31,6 +31,7 @@ set(DGAMETEST_SOURCES
 	"PreconditionCheckTests.cpp"
 	"PreconditionItemCostTests.cpp"
 	"SpiderQueenTests.cpp"
+	"GameSpellingsTests.cpp"
 	"TacArcTests.cpp"
 	"CDFdbTests.cpp"
 	"CDClientReloadTests.cpp"
