@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "Entity.h"
+#include "eMissionState.h"
 
 
 enum class PreconditionType
@@ -71,6 +72,13 @@ public:
 
 	// Whether a precondition listing several values is met by any one of them (true) or needs every one (false)
 	static bool MetByAnyValue(PreconditionType type);
+
+	// The racing licence level the HasRacingLicence types compare their value with: 1 once the mission that makes
+	// the player a licensed racer has been completed, 0 before (LWORacingMissions::SendMessage)
+	static uint32_t RacingLicenceLevel(eMissionState licenceMission);
+
+	// That mission
+	static constexpr uint32_t RACING_LICENCE_MISSION = 637;
 
 	// Whether holding this many of a LOT meets a HasItem (enough) or a DoesNotHaveItem (fewer) precondition
 	static bool ItemCountPasses(PreconditionType type, uint32_t held, uint32_t count);

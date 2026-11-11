@@ -111,3 +111,16 @@ TEST(PreconditionItemCostTests, ValidContextsWithoutAContext) {
 	for (const uint64_t all : { 255ULL, 253ULL, 252ULL, 249ULL, 5ULL, 8ULL, ~0ULL }) EXPECT_TRUE(Precondition::AppliesIn(all, None)) << all;
 	for (const uint64_t few : { 1ULL, 2ULL, 3ULL, 4ULL }) EXPECT_FALSE(Precondition::AppliesIn(few, None)) << few;
 }
+
+// Types 16 and 17 compare their value with the player's racing licence level, which the client's mission component
+// answers (LWORacingMissions::SendMessage): 1 once mission 637 has been completed, repeatable or not
+TEST(PreconditionItemCostTests, RacingLicenceLevelFollowsTheLicenceMission) {
+	EXPECT_EQ(Precondition::RACING_LICENCE_MISSION, 637u);
+	for (const auto state : { eMissionState::UNKNOWN, eMissionState::AVAILABLE, eMissionState::ACTIVE, eMissionState::READY_TO_COMPLETE }) {
+		EXPECT_EQ(Precondition::RacingLicenceLevel(state), 0u) << static_cast<int>(state);
+	}
+	for (const auto state : { eMissionState::COMPLETE, eMissionState::COMPLETE_AVAILABLE, eMissionState::COMPLETE_ACTIVE,
+		eMissionState::COMPLETE_READY_TO_COMPLETE }) {
+		EXPECT_EQ(Precondition::RacingLicenceLevel(state), 1u) << static_cast<int>(state);
+	}
+}

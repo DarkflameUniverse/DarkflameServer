@@ -115,6 +115,13 @@ bool Precondition::MetByAnyValue(const PreconditionType type) {
 	}
 }
 
+uint32_t Precondition::RacingLicenceLevel(const eMissionState licenceMission) {
+	// The state's COMPLETE bit (UNKNOWN, -1, is no state)
+	const auto state = static_cast<int32_t>(licenceMission);
+	const bool completed = state > 0 && (state & static_cast<int32_t>(eMissionState::COMPLETE)) != 0;
+	return completed ? 1 : 0;
+}
+
 bool Precondition::ItemCountPasses(const PreconditionType type, const uint32_t held, const uint32_t count) {
 	// LWOPreconditionComponent::CheckPrecondition: type 3 is the opposite of type 2's count check
 	return type == PreconditionType::DoesNotHaveItem ? held < count : held >= count;
@@ -183,9 +190,9 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 
 		return true;
 	case PreconditionType::HasRacingLicence:
-		return false; // TODO: requires a racing licence level on the player; DLU does not track this
+		return RacingLicenceLevel(missionComponent->GetMissionState(RACING_LICENCE_MISSION)) >= value;
 	case PreconditionType::DoesNotHaveRacingLicence:
-		return false; // TODO: requires a racing licence level on the player; DLU does not track this
+		return RacingLicenceLevel(missionComponent->GetMissionState(RACING_LICENCE_MISSION)) < value;
 	case PreconditionType::LegoClubMember:
 		return true; // Live LU opened LEGO CLUB to All players at some point, so always return true
 	case PreconditionType::NoInteraction:
