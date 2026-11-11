@@ -151,6 +151,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   account's GM level for accounts at `editor_gm_level` (default 9) and up, 0 for everyone else
   ([docs/ZonePublish.md](docs/ZonePublish.md)).
 * **Zones:** level and zone files read for every version the client reads.
+* **Game spellings:** names read from game data (trigger commands, script paths, behavior parameters) match the
+  game's own spelling, misspellings included, so those features run.
 * Server-side knockback for AI-moved objects, switchable trigger volumes, missing force field, jetpack NPC and
   Skullkin volume scripts, deletion restrictions enforced, cross-world new-mail notices, pet LOTs stored with names,
   stale character saves refused, and many smaller fixes tracked in [docs/IssueTracker.md](docs/IssueTracker.md).
