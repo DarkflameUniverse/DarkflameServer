@@ -34,6 +34,9 @@ public:
 	 */
 	void OnEnterProperty(Entity* entity, uint32_t index, bool returnToZone, const SystemAddress& sysAddr);
 
+	// True when the property browser asked for the friends list (the reply's wasFriends says so)
+	static bool IsFriendsSort(int32_t sortMethod);
+
 	/**
 	 * Handles a request for information on available properties when an entity lands on the property
 	 * @param entity the entity that triggered the event
