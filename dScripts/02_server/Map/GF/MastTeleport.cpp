@@ -57,7 +57,8 @@ void MastTeleport::OnTimerDone(Entity* self, std::string timerName) {
 		GameMessages::Teleport(playerId, position, rotation, true).SendToClient(player->GetSystemAddress());
 
 		const auto cinematic = GeneralUtils::UTF16ToWTF8(self->GetVar<std::u16string>(u"Cinematic"));
-		const auto leanIn = self->GetVar<float>(u"LeanIn");
+		// The mast's config holds the lead-in as an integer (LeadIn=1:1)
+		const auto leadIn = self->GetVarAs<float>(u"LeadIn");
 
 		if (!cinematic.empty()) {
 			GameMessages::PlayCinematic playCinematic;
@@ -69,7 +70,7 @@ void MastTeleport::OnTimerDone(Entity* self, std::string timerName) {
 			playCinematic.bUseControlledObjectForAudioListener = false;
 			playCinematic.endBehavior = eEndBehavior::RETURN;
 			playCinematic.hidePlayerDuringCine = false;
-			playCinematic.leadIn = leanIn;
+			playCinematic.leadIn = leadIn;
 			playCinematic.Send(player->GetSystemAddress());
 		}
 
