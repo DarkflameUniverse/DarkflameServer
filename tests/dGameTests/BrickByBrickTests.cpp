@@ -69,6 +69,14 @@ TEST_F(BrickByBrickTests, AnEmptyAutosaveRebuildsNothing) {
 	EXPECT_EQ(recovery.giveBack, (std::vector<LWOOBJID>{ 1 }));
 }
 
+TEST_F(BrickByBrickTests, AHeldAutosaveIsNeverRebuilt) {
+	IBbbAutosave::Info autosave{ ONE_CHUNK, { 2 }, 0, 1700000000 };
+	const auto recovery = BrickByBrick::PlanRecovery({ 1, 2 }, autosave);
+	EXPECT_FALSE(recovery.rebuild);
+	EXPECT_TRUE(recovery.consume.empty());
+	EXPECT_EQ(recovery.giveBack, (std::vector<LWOOBJID>{ 1, 2 }));
+}
+
 TEST_F(BrickByBrickTests, BuildInventoriesLoadIntoTheNormalOnes) {
 	EXPECT_EQ(BrickByBrick::InventoryToLoadInto(eInventoryType::MODELS_IN_BBB), eInventoryType::MODELS);
 	EXPECT_EQ(BrickByBrick::InventoryToLoadInto(eInventoryType::BRICKS_IN_BBB), eInventoryType::BRICKS);
@@ -109,6 +117,11 @@ TEST_F(BrickByBrickTests, QuickSaveIsKeptUntilClearedWithTheBareHeader) {
 
 	BrickByBrick::Autosave(player, HEADER_ONLY);
 	EXPECT_FALSE(Database::Get()->GetBbbAutosave(player.GetObjectID()).has_value());
+
+	// A new autosave replaces a held one, and the hold with it
+	Database::Get()->SetBbbAutosave(player.GetObjectID(), { ONE_CHUNK, {}, 1, 1700000000 });
+	BrickByBrick::Autosave(player, ONE_CHUNK);
+	EXPECT_EQ(Database::Get()->GetBbbAutosave(player.GetObjectID())->heldAt, 0);
 }
 
 TEST_F(BrickByBrickTests, AReturnedModelIsNeverUsedUpByTheAutosave) {

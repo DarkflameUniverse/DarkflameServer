@@ -297,6 +297,10 @@ class TestSQLDatabase : public GameDatabase {
 	}
 	void SetBbbAutosave(const LWOOBJID characterId, const IBbbAutosave::Info& info) override { m_BbbAutosaves[characterId] = info; }
 	void DeleteBbbAutosave(const LWOOBJID characterId) override { m_BbbAutosaves.erase(characterId); }
+	void HoldBbbAutosave(const LWOOBJID characterId, const int64_t heldAt) override {
+		const auto it = m_BbbAutosaves.find(characterId);
+		if (it != m_BbbAutosaves.end()) it->second.heldAt = heldAt;
+	}
 	std::map<LWOOBJID, IBbbAutosave::Info> m_BbbAutosaves;
 
 	// IUgcLookup
