@@ -108,16 +108,26 @@ void MovementAIComponent::LoadConfigData() {
 		const auto* const path = Game::zoneManager->GetZone()->GetPath(pathName);
 		if (!path || path->pathType != PathType::Movement) return;
 	}
-	SetPath(pathName);
+	// attached_path_start is the waypoint it walks to first (LWOMovementAIComponent::LoadConfigData)
+	SetPath(pathName, m_Parent->GetVarAs<uint32_t>(u"attached_path_start"));
 }
 
-void MovementAIComponent::SetPath(const std::string pathName) {
-	m_Path = Game::zoneManager->GetZone()->GetPath(pathName);
-	if (!pathName.empty()) LOG("WARNING: %s path %s", m_Path ? "Found" : "Failed to find", pathName.c_str());
+void MovementAIComponent::SetPath(const std::string pathName, const uint32_t startWaypoint) {
+	const auto* const path = Game::zoneManager->GetZone()->GetPath(pathName);
+	if (!pathName.empty()) LOG("WARNING: %s path %s", path ? "Found" : "Failed to find", pathName.c_str());
+	SetPath(path, startWaypoint);
+}
+
+void MovementAIComponent::SetPath(const Path* const path, const uint32_t startWaypoint) {
+	m_Path = path;
 	if (!m_Path) return;
 	SetMaxSpeed(1);
 	SetCurrentSpeed(m_BaseSpeed);
-	SetPath(m_Path->pathWaypoints);
+	m_IsBounced = false;
+	const auto& waypoints = m_Path->pathWaypoints;
+	const uint32_t first = startWaypoint < waypoints.size() ? startWaypoint : 0;
+	SetPath(std::vector<PathWaypoint>(waypoints.begin() + first, waypoints.end()));
+	m_CurrentPathStart = first;
 }
 
 void MovementAIComponent::Pause() {
@@ -233,8 +243,14 @@ void MovementAIComponent::Run(const float deltaTime) {
 		// Only try to renew or continue the path if we're in the idle or spawn state and we actually have a combatAI component
 		if (!m_BaseCombatAI || (idleNotResetting)) {
 			// Check if there are more waypoints in the queue, if so set our next destination to the next waypoint
-			const auto waypointNum = m_IsBounced ? m_CurrentPath.size() : m_CurrentPathWaypointCount - m_CurrentPath.size() - 1;
+			const auto waypointNum = m_IsBounced ? m_CurrentPath.size() : m_CurrentPathStart + m_CurrentPathWaypointCount - m_CurrentPath.size() - 1;
 			RunWaypointCommands(waypointNum);
+			if (m_PathChangedByCommand) {
+				// SetPath already has it heading for the new path's start waypoint
+				m_PathChangedByCommand = false;
+				Game::entityManager->SerializeEntity(m_Parent);
+				return;
+			}
 			if (m_CurrentPath.empty()) {
 				if (m_Path) {
 					if (m_Path->pathBehavior == PathBehavior::Loop) {
@@ -366,6 +382,7 @@ void MovementAIComponent::PullToPoint(const NiPoint3& point) {
 
 void MovementAIComponent::SetPath(std::vector<PathWaypoint> path) {
 	if (path.empty()) return;
+	m_CurrentPathStart = 0;
 	while (!m_CurrentPath.empty()) m_CurrentPath.pop();
 	std::for_each(path.rbegin(), path.rend() - 1, [this](const PathWaypoint& point) {
 		this->m_CurrentPath.push(point);
@@ -549,7 +566,6 @@ void MovementAIComponent::RunWaypointCommands(uint32_t waypointNum) {
 	const auto& commands = m_Path->pathWaypoints[waypointNum].commands;
 	for (const auto& [command, data] : commands) {
 		LOG_DEBUG("%s %s %s", StringifiedEnum::ToString(command).data(), m_Path->pathName.c_str(), data.c_str());
-		const auto dataSplit = GeneralUtils::SplitString(data, ',');
 		switch (command) {
 		case eWaypointCommandType::INVALID: break;
 		case eWaypointCommandType::BOUNCE: break;
@@ -595,7 +611,18 @@ void MovementAIComponent::RunWaypointCommands(uint32_t waypointNum) {
 		case eWaypointCommandType::TELEPORT: break;
 		case eWaypointCommandType::PATH_SPEED: m_BaseSpeed = GetBaseSpeed(m_Parent->GetLOT()) * GeneralUtils::TryParse<float>(data).value_or(1.0f); break;
 		case eWaypointCommandType::REMOVE_NPC: break;
-		case eWaypointCommandType::CHANGE_WAYPOINT: SetPath(dataSplit[0]); break;
+		case eWaypointCommandType::CHANGE_WAYPOINT: {
+			// "path" or "path,waypoint", split at any of ",;:" (LWOMovementAIComponent::ProgessChangeWPAciton)
+			const auto pathEnd = data.find_first_of(",;:");
+			uint32_t startWaypoint = 0;
+			if (pathEnd != std::string::npos) {
+				const auto startEnd = data.find_first_of(",;:", pathEnd + 1);
+				startWaypoint = GeneralUtils::TryParse<uint32_t>(data.substr(pathEnd + 1, startEnd == std::string::npos ? startEnd : startEnd - pathEnd - 1)).value_or(0);
+			}
+			SetPath(data.substr(0, pathEnd), startWaypoint);
+			m_PathChangedByCommand = m_Path != nullptr;
+			break;
+		}
 		case eWaypointCommandType::DELETE_SELF: break;
 		case eWaypointCommandType::KILL_SELF: m_Parent->Smash(); break;
 		case eWaypointCommandType::SPAWN_OBJECT: break;

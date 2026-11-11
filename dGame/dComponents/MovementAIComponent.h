@@ -75,7 +75,10 @@ public:
 	void LoadDataFromTemplate() override;
 	void LoadConfigData() override;
 
-	void SetPath(const std::string pathName);
+	// Follows a level path from one of its waypoints on (PathFollowWaypointsHelper::SetCurrentPath heads for
+	// that waypoint first)
+	void SetPath(const std::string pathName, uint32_t startWaypoint = 0);
+	void SetPath(const Path* path, uint32_t startWaypoint = 0);
 
 	void Run(float deltaTime) override;
 
@@ -386,6 +389,12 @@ private:
 
 	// The number of waypoints that were on the path in the call to SetPath
 	uint32_t m_CurrentPathWaypointCount{ 0 };
+
+	// The level path's waypoint the walked waypoints start at
+	uint32_t m_CurrentPathStart{ 0 };
+
+	// A waypoint's changeWP put the object on another path: it heads for that path's start waypoint
+	bool m_PathChangedByCommand{ false };
 
 	std::vector<std::function<void(uint32_t)>> m_WaypointReachedCallbacks;
 

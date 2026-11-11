@@ -17,6 +17,7 @@ set(DCOMPONENTS_TESTS
 	"ModelComponentTests.cpp"
 	"PetComponentTests.cpp"
 	"SimplePhysicsComponentTests.cpp"
+	"MovementAIPathTests.cpp"
 	"MovementBlockerScenarioTests.cpp"
 	"SavingTests.cpp"
 	"CharacterSaveFieldsTests.cpp"
