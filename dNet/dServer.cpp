@@ -274,9 +274,12 @@ bool dServer::IsConnected(const SystemAddress& sysAddr) {
 }
 
 bool dServer::Startup() {
-	// bind_ip picks the local interface the sockets listen on; players are still sent external_ip
+	// bind_ip picks the local interface the sockets listen on; players are still sent external_ip.
+	// Left empty, the servers only other servers connect to (chat, dashboard, UGC) listen on this machine only when
+	// master is on it too; with master elsewhere they stay reachable, as before.
 	const auto bindIP = mConfig->GetValue("bind_ip");
-	const auto bindAddress = GeneralUtils::ParseBindAddress(bindIP);
+	const bool internalOnly = mServerType == ServiceType::CHAT || mServerType == ServiceType::DASHBOARD || mServerType == ServiceType::UGC;
+	const auto bindAddress = GeneralUtils::ResolveBindAddress(bindIP, internalOnly, mMasterIP);
 	if (!bindAddress) {
 		LOG("bind_ip \"%s\" is not an IPv4 address (leave it empty to listen on all interfaces)", bindIP.c_str());
 		return false;

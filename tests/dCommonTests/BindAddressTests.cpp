@@ -23,3 +23,39 @@ TEST(BindAddressTests, RejectsEverythingElse) {
 		EXPECT_FALSE(GeneralUtils::ParseBindAddress(bad).has_value()) << bad;
 	}
 }
+
+TEST(BindAddressTests, LoopbackHosts) {
+	for (const auto* host : { "localhost", "LocalHost", "127.0.0.1", "127.0.0.2", "127.255.255.254", "::1", "[::1]", " 127.0.0.1\r" }) {
+		EXPECT_TRUE(GeneralUtils::IsLoopbackHost(host)) << host;
+	}
+	for (const auto* host : { "", "0.0.0.0", "10.0.0.5", "192.168.1.20", "example.com", "128.0.0.1", "127.0.0", "127.0.0.1.5", "1127.0.0.1" }) {
+		EXPECT_FALSE(GeneralUtils::IsLoopbackHost(host)) << host;
+	}
+}
+
+TEST(BindAddressTests, InternalOnlyServersBindLoopbackWhenMasterIsLocal) {
+	EXPECT_EQ(GeneralUtils::ResolveBindAddress("", true, "localhost"), "127.0.0.1");
+	EXPECT_EQ(GeneralUtils::ResolveBindAddress("", true, "127.0.0.1"), "127.0.0.1");
+	EXPECT_EQ(GeneralUtils::ResolveBindAddress("  ", true, "::1"), "127.0.0.1");
+}
+
+TEST(BindAddressTests, InternalOnlyServersListenOnAllWhenMasterIsRemote) {
+	EXPECT_EQ(GeneralUtils::ResolveBindAddress("", true, "10.0.0.5"), std::string{});
+	EXPECT_EQ(GeneralUtils::ResolveBindAddress("", true, "master.example.com"), std::string{});
+	EXPECT_EQ(GeneralUtils::ResolveBindAddress("", true, ""), std::string{});
+}
+
+TEST(BindAddressTests, ExplicitBindIpOverridesTheDefault) {
+	EXPECT_EQ(GeneralUtils::ResolveBindAddress("127.0.0.2", true, "10.0.0.5"), "127.0.0.2");
+	EXPECT_EQ(GeneralUtils::ResolveBindAddress("192.168.1.20", true, "localhost"), "192.168.1.20");
+	// 0.0.0.0 set on purpose means all interfaces even next to a local master
+	EXPECT_EQ(GeneralUtils::ResolveBindAddress("0.0.0.0", true, "localhost"), std::string{});
+	EXPECT_EQ(GeneralUtils::ResolveBindAddress("localhost", true, "10.0.0.5"), "127.0.0.1");
+	EXPECT_FALSE(GeneralUtils::ResolveBindAddress("example.com", true, "localhost").has_value());
+}
+
+TEST(BindAddressTests, GameFacingServersAreUnchanged) {
+	EXPECT_EQ(GeneralUtils::ResolveBindAddress("", false, "localhost"), std::string{});
+	EXPECT_EQ(GeneralUtils::ResolveBindAddress("", false, "127.0.0.1"), std::string{});
+	EXPECT_EQ(GeneralUtils::ResolveBindAddress("192.168.1.20", false, "localhost"), "192.168.1.20");
+}
