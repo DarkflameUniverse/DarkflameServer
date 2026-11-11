@@ -121,3 +121,18 @@ TEST_F(MovementAIPathTest, ChangeWaypointCommandWithoutAWaypointStartsAtTheFirst
 
 	EXPECT_EQ(reached, (std::vector<uint32_t>{ 0, 0, 1, 2 }));
 }
+
+// PathFollowWaypointsHelper turns round at an end: the end waypoint is reached once, then the one before it
+TEST_F(MovementAIPathTest, BouncePathReachesEachEndOnce) {
+	AddPath(MakePath("BouncePath", 3, PathBehavior::Bounce));
+	Entity entity(304, info);
+	auto* const movement = Walker(entity);
+	movement->SetPath("BouncePath");
+	Walk(*movement, 120.0f);
+
+	ASSERT_GE(reached.size(), 9u);
+	reached.resize(9);
+	EXPECT_EQ(reached, (std::vector<uint32_t>{ 0, 1, 2, 1, 0, 1, 2, 1, 0 }));
+	const std::vector<float> expectedX{ 10.0f, 20.0f, 30.0f, 20.0f, 10.0f, 20.0f, 30.0f, 20.0f, 10.0f };
+	for (size_t i = 0; i < expectedX.size(); i++) EXPECT_NEAR(reachedX[i], expectedX[i], 0.01f) << i;
+}

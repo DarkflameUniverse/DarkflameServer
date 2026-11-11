@@ -259,7 +259,12 @@ void MovementAIComponent::Run(const float deltaTime) {
 						m_IsBounced = !m_IsBounced;
 						std::vector<PathWaypoint> waypoints = m_Path->pathWaypoints;
 						if (m_IsBounced) std::ranges::reverse(waypoints);
+						// It turns round at the end: on to the waypoint before it, not to the end again
+						// (PathFollowWaypointsHelper: waypoint 1, or count - 2)
+						const bool turns = waypoints.size() > 1;
+						if (turns) waypoints.erase(waypoints.begin());
 						SetPath(waypoints);
+						if (turns && !m_IsBounced) m_CurrentPathStart = 1;
 					} else if (m_Path->pathBehavior == PathBehavior::Once) {
 						// In this case we intended to follow a path and once we've followed it we camp there, otherwise we'd just wander home again.
 						Stop();
