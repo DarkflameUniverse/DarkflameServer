@@ -162,6 +162,19 @@ void MovementAIComponent::Run(const float deltaTime) {
 
 	if (m_Paused) return;
 
+	if (m_WaitingAtWaypoint) {
+		if (m_BaseCombatAI && m_BaseCombatAI->GetState() != AiState::idle) {
+			// A fight ends the wait
+			m_WaitingAtWaypoint = false;
+		} else {
+			m_WaypointDelay -= deltaTime;
+			if (m_WaypointDelay > 0.0f) return;
+			m_WaitingAtWaypoint = false;
+			if (RunWaypointCommands(m_DelayedWaypoint, m_DelayedCommand) && ContinuePath()) Game::entityManager->SerializeEntity(m_Parent);
+			return;
+		}
+	}
+
 	auto* const quickBuildComponent = m_Parent->GetComponent<QuickBuildComponent>();
 	if (quickBuildComponent && quickBuildComponent->GetState() != eQuickBuildState::COMPLETED) return;
 
@@ -244,56 +257,64 @@ void MovementAIComponent::Run(const float deltaTime) {
 		if (!m_BaseCombatAI || (idleNotResetting)) {
 			// Check if there are more waypoints in the queue, if so set our next destination to the next waypoint
 			const auto waypointNum = m_IsBounced ? m_CurrentPath.size() : m_CurrentPathStart + m_CurrentPathWaypointCount - m_CurrentPath.size() - 1;
-			RunWaypointCommands(waypointNum);
-			if (m_PathChangedByCommand) {
-				// SetPath already has it heading for the new path's start waypoint
-				m_PathChangedByCommand = false;
+			if (!RunWaypointCommands(waypointNum)) {
+				// A delay: it stands here, then goes on with the waypoint's other commands
 				Game::entityManager->SerializeEntity(m_Parent);
 				return;
 			}
-			if (m_CurrentPath.empty()) {
-				if (m_Path) {
-					if (m_Path->pathBehavior == PathBehavior::Loop) {
-						SetPath(m_Path->pathWaypoints);
-					} else if (m_Path->pathBehavior == PathBehavior::Bounce) {
-						m_IsBounced = !m_IsBounced;
-						std::vector<PathWaypoint> waypoints = m_Path->pathWaypoints;
-						if (m_IsBounced) std::ranges::reverse(waypoints);
-						// It turns round at the end: on to the waypoint before it, not to the end again
-						// (PathFollowWaypointsHelper: waypoint 1, or count - 2)
-						const bool turns = waypoints.size() > 1;
-						if (turns) waypoints.erase(waypoints.begin());
-						SetPath(waypoints);
-						if (turns && !m_IsBounced) m_CurrentPathStart = 1;
-					} else if (m_Path->pathBehavior == PathBehavior::Once) {
-						// In this case we intended to follow a path and once we've followed it we camp there, otherwise we'd just wander home again.
-						Stop();
-						return;
-					}
-				} else {
-					Stop();
-					if (m_FollowedTarget != LWOOBJID_EMPTY) {
-						GameMessages::GetPosition getPos;
-						if (!getPos.Send(m_FollowedTarget)) {
-							LOG("Target %llu does not exist anymore to follow", m_FollowedTarget);
-							m_FollowedTarget = LWOOBJID_EMPTY;
-						} else {
-							SetDestination(getPos.pos);
-						}
-					}
-					return;
-				}
-			} else {
-				SetDestination(m_CurrentPath.top().position);
-
-				m_CurrentPath.pop();
-			}
+			if (!ContinuePath()) return;
 		} else {
 			Stop();
 		}
 	}
 
 	Game::entityManager->SerializeEntity(m_Parent);
+}
+
+bool MovementAIComponent::ContinuePath() {
+	if (m_PathChangedByCommand) {
+		// SetPath already has it heading for the new path's start waypoint
+		m_PathChangedByCommand = false;
+		return true;
+	}
+	if (m_CurrentPath.empty()) {
+		if (m_Path) {
+			if (m_Path->pathBehavior == PathBehavior::Loop) {
+				SetPath(m_Path->pathWaypoints);
+			} else if (m_Path->pathBehavior == PathBehavior::Bounce) {
+				m_IsBounced = !m_IsBounced;
+				std::vector<PathWaypoint> waypoints = m_Path->pathWaypoints;
+				if (m_IsBounced) std::ranges::reverse(waypoints);
+				// It turns round at the end: on to the waypoint before it, not to the end again
+				// (PathFollowWaypointsHelper: waypoint 1, or count - 2)
+				const bool turns = waypoints.size() > 1;
+				if (turns) waypoints.erase(waypoints.begin());
+				SetPath(waypoints);
+				if (turns && !m_IsBounced) m_CurrentPathStart = 1;
+			} else if (m_Path->pathBehavior == PathBehavior::Once) {
+				// In this case we intended to follow a path and once we've followed it we camp there, otherwise we'd just wander home again.
+				Stop();
+				return false;
+			}
+		} else {
+			Stop();
+			if (m_FollowedTarget != LWOOBJID_EMPTY) {
+				GameMessages::GetPosition getPos;
+				if (!getPos.Send(m_FollowedTarget)) {
+					LOG("Target %llu does not exist anymore to follow", m_FollowedTarget);
+					m_FollowedTarget = LWOOBJID_EMPTY;
+				} else {
+					SetDestination(getPos.pos);
+				}
+			}
+			return false;
+		}
+	} else {
+		SetDestination(m_CurrentPath.top().position);
+
+		m_CurrentPath.pop();
+	}
+	return true;
 }
 
 const MovementAIInfo& MovementAIComponent::GetInfo() const {
@@ -388,6 +409,7 @@ void MovementAIComponent::PullToPoint(const NiPoint3& point) {
 void MovementAIComponent::SetPath(std::vector<PathWaypoint> path) {
 	if (path.empty()) return;
 	m_CurrentPathStart = 0;
+	m_WaitingAtWaypoint = false;
 	while (!m_CurrentPath.empty()) m_CurrentPath.pop();
 	std::for_each(path.rbegin(), path.rend() - 1, [this](const PathWaypoint& point) {
 		this->m_CurrentPath.push(point);
@@ -561,15 +583,18 @@ void MovementAIComponent::SetMaxSpeed(const float value) {
 	m_Acceleration = value / 5.0f;
 }
 
-void MovementAIComponent::RunWaypointCommands(uint32_t waypointNum) {
-	m_Parent->GetScript()->OnWaypointReached(m_Parent, waypointNum);
-	// A callback may add another
-	const auto callbacks = m_WaypointReachedCallbacks;
-	for (const auto& callback : callbacks) callback(waypointNum);
+bool MovementAIComponent::RunWaypointCommands(const uint32_t waypointNum, const uint32_t firstCommand) {
+	if (firstCommand == 0) {
+		m_Parent->GetScript()->OnWaypointReached(m_Parent, waypointNum);
+		// A callback may add another
+		const auto callbacks = m_WaypointReachedCallbacks;
+		for (const auto& callback : callbacks) callback(waypointNum);
+	}
 
-	if (!m_Path || waypointNum >= m_Path->pathWaypoints.size()) return;
+	if (!m_Path || waypointNum >= m_Path->pathWaypoints.size()) return true;
 	const auto& commands = m_Path->pathWaypoints[waypointNum].commands;
-	for (const auto& [command, data] : commands) {
+	for (uint32_t i = firstCommand; i < commands.size(); i++) {
+		const auto& [command, data] = commands[i];
 		LOG_DEBUG("%s %s %s", StringifiedEnum::ToString(command).data(), m_Path->pathName.c_str(), data.c_str());
 		switch (command) {
 		case eWaypointCommandType::INVALID: break;
@@ -604,8 +629,14 @@ void MovementAIComponent::RunWaypointCommands(uint32_t waypointNum) {
 			break;
 		}
 		case eWaypointCommandType::DELAY: {
-			// 	Pause(GeneralUtils::TryParse<float>(data).value_or(0.0f));
-			break;
+			// The commands after it wait until the delay is over (LWOMovementAIComponent::ProcessDelayAction
+			// sets the delay and stops LWOMovementAIComponent::msgArrived at this command)
+			m_WaypointDelay = GeneralUtils::TryParse<float>(data).value_or(0.0f);
+			m_DelayedWaypoint = waypointNum;
+			m_DelayedCommand = i + 1;
+			m_WaitingAtWaypoint = true;
+			SetVelocity(NiPoint3Constant::ZERO);
+			return false;
 		}
 		case eWaypointCommandType::EMOTE: {
 			// m_Delay = RenderComponent::GetAnimationTime(m_Parent, data);
@@ -634,6 +665,7 @@ void MovementAIComponent::RunWaypointCommands(uint32_t waypointNum) {
 		case eWaypointCommandType::PLAY_SOUND: break;
 		}
 	}
+	return true;
 }
 
 bool MovementAIComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {

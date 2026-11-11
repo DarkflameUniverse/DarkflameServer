@@ -269,10 +269,10 @@ private:
 	float GetGroundHeight(const NiPoint3& point) const;
 
 	/**
-	 * @brief
-	 * Runs the commands on a waypoint if a path exists
+	 * Runs the commands on a waypoint if a path exists, from one of them on
+	 * @return false when a delay holds the object at the waypoint; the commands after it run once it is over
 	 */
-	void RunWaypointCommands(uint32_t waypointNum);
+	bool RunWaypointCommands(uint32_t waypointNum, uint32_t firstCommand = 0);
 
 	/**
 	 * Sets the current position of the entity
@@ -392,6 +392,16 @@ private:
 
 	// The level path's waypoint the walked waypoints start at
 	uint32_t m_CurrentPathStart{ 0 };
+
+	// A waypoint's delay command: the time left, and the waypoint and command to go on with
+	bool m_WaitingAtWaypoint{ false };
+	float m_WaypointDelay{ 0.0f };
+	uint32_t m_DelayedWaypoint{ 0 };
+	uint32_t m_DelayedCommand{ 0 };
+
+	// Where to after a waypoint's commands: the next waypoint, the path again, or nowhere. False when nothing is
+	// left to serialize
+	bool ContinuePath();
 
 	// A waypoint's changeWP put the object on another path: it heads for that path's start waypoint
 	bool m_PathChangedByCommand{ false };
