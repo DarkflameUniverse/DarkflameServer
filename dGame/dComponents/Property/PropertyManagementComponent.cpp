@@ -36,6 +36,7 @@
 #include "BrickByBrick.h"
 #include "eLootSourceType.h"
 #include "eKillType.h"
+#include "PropertyBounds.h"
 #include "PropertyBuilders.h"
 #include "BuildingMessages.h"
 
@@ -211,6 +212,13 @@ std::vector<NiPoint3> PropertyManagementComponent::GetPaths() const {
 	return paths;
 }
 
+bool PropertyManagementComponent::IsInsidePlot(const NiPoint3& position) const {
+	// The same path and height DownloadPropertyData gives the client
+	const auto zoneId = Game::zoneManager->GetZone()->GetWorldID();
+	const auto propertyTemplate = CDClientManager::GetTable<CDPropertyTemplateTable>()->GetByMapID(zoneId);
+	return PropertyBounds::IsPositionInside(position, GetPaths(), propertyTemplate.maxBuildHeight);
+}
+
 PropertyPrivacyOption PropertyManagementComponent::GetPrivacyOption() const {
 	return privacyOption;
 }
@@ -328,6 +336,30 @@ bool PropertyManagementComponent::Claim(const LWOOBJID playerId) {
 	return true;
 }
 
+LWOMAPID PropertyManagementComponent::GetReturnZone() const {
+	LWOMAPID zoneId = 1100;
+
+	const auto entrance = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::PROPERTY_ENTRANCE);
+	if (!entrance.empty()) {
+		auto* rocketPad = entrance[0]->GetComponent<RocketLaunchpadControlComponent>();
+
+		if (rocketPad != nullptr) {
+			zoneId = rocketPad->GetDefaultZone();
+		}
+	}
+
+	return zoneId;
+}
+
+void PropertyManagementComponent::OnRequestLeaveProperty(Entity& player) const {
+	auto* const characterComponent = player.GetComponent<CharacterComponent>();
+	if (!characterComponent) return;
+
+	const auto zoneId = GetReturnZone();
+	LOG("Player %llu asked to leave the property, sending them to zone %u", player.GetObjectID(), static_cast<uint32_t>(zoneId));
+	characterComponent->SendToZone(zoneId);
+}
+
 void PropertyManagementComponent::OnStartBuilding(Entity& builder) {
 	const bool first = builders.empty();
 	if (!builders.insert(builder.GetObjectID()).second) return;
@@ -345,21 +377,11 @@ void PropertyManagementComponent::OnStartBuilding(Entity& builder) {
 
 	const auto players = PlayerManager::GetAllPlayers();
 
-	LWOMAPID zoneId = 1100;
-
-	const auto entrance = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::PROPERTY_ENTRANCE);
-
 	originalPrivacyOption = privacyOption;
 
 	SetPrivacyOption(PropertyPrivacyOption::Private); // Cant visit player which is building
 
-	if (!entrance.empty()) {
-		auto* rocketPad = entrance[0]->GetComponent<RocketLaunchpadControlComponent>();
-
-		if (rocketPad != nullptr) {
-			zoneId = rocketPad->GetDefaultZone();
-		}
-	}
+	const LWOMAPID zoneId = GetReturnZone();
 
 	// Everyone who can't build here leaves
 	for (auto* player : players) {
@@ -535,6 +557,20 @@ void PropertyManagementComponent::UpdateModelPosition(Entity& builder, const LWO
 	if (itemInventoryType != eInventoryType::MODELS && itemInventoryType != eInventoryType::MODELS_IN_BBB && itemInventoryType != eInventoryType::TEMP_MODELS) {
 		LOG("Item %llu (LOT %i) is not in a model inventory and can not be placed", id, item->GetLot());
 
+		return;
+	}
+
+	// Outside the plot: nothing is placed and the item stays where it is. The client shows its "outside the property
+	// bounds" message for this answer and lets go of the placement.
+	if (!IsInsidePlot(position)) {
+		LOG("Player %llu tried to place model %llu at <%f, %f, %f>, outside the plot", builder.GetObjectID(), id, position.x, position.y, position.z);
+		GameMessages::PlaceModelResponse msg;
+		msg.target = entity->GetObjectID();
+		msg.position = position;
+		msg.propertyPlaqueID = m_Parent->GetObjectID();
+		msg.response = BrickByBrick::PLACE_MODEL_OUT_OF_BOUNDS;
+		msg.rotation = rotation;
+		msg.Send(entity->GetSystemAddress());
 		return;
 	}
 

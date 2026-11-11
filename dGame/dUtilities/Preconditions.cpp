@@ -20,7 +20,7 @@ std::map<uint32_t, Precondition*> Preconditions::cache = {};
 
 Precondition::Precondition(const uint32_t condition) {
 	auto query = CDClientDatabase::CreatePreppedStmt(
-		"SELECT type, targetLOT, targetCount FROM Preconditions WHERE id = ?;");
+		"SELECT type, targetLOT, targetCount, validContexts FROM Preconditions WHERE id = ?;");
 	query.bind(1, static_cast<int>(condition));
 
 	auto result = query.execQuery();
@@ -50,11 +50,28 @@ Precondition::Precondition(const uint32_t condition) {
 
 	this->count = result.fieldIsNull("targetCount") ? 1 : result.getIntField("targetCount");
 
+	// The client reads a missing value as 0, which fails the precondition
+	this->validContexts = static_cast<uint64_t>(result.getInt64Field("validContexts", 0));
+
 	result.finalize();
 }
 
 
-bool Precondition::Check(Entity* player) const {
+bool Precondition::AppliesIn(const uint64_t validContexts, const PreconditionContext context) {
+	const auto value = static_cast<int32_t>(context);
+	if (value < 0) return validContexts == ~0ULL || validContexts >= 5;
+
+	// The client tests a 32 bit flag against the 64 bit value, sign extended
+	const auto flag = static_cast<int32_t>(1U << (value & 31));
+	return (validContexts & static_cast<uint64_t>(static_cast<int64_t>(flag))) != 0;
+}
+
+bool Precondition::Check(Entity* player, const PreconditionContext context) const {
+	// LWOPreconditionComponent::CheckPrecondition: a row with no context at all fails ("Must be set
+	// greater than zero"), and a row that is not for this context passes without being looked at
+	if (validContexts == 0) return false;
+	if (!AppliesIn(validContexts, context)) return true;
+
 	if (values.empty()) {
 		return true; // There are very few of these
 	}
@@ -98,6 +115,13 @@ bool Precondition::MetByAnyValue(const PreconditionType type) {
 	}
 }
 
+uint32_t Precondition::RacingLicenceLevel(const eMissionState licenceMission) {
+	// The state's COMPLETE bit (UNKNOWN, -1, is no state)
+	const auto state = static_cast<int32_t>(licenceMission);
+	const bool completed = state > 0 && (state & static_cast<int32_t>(eMissionState::COMPLETE)) != 0;
+	return completed ? 1 : 0;
+}
+
 bool Precondition::ItemCountPasses(const PreconditionType type, const uint32_t held, const uint32_t count) {
 	// LWOPreconditionComponent::CheckPrecondition: type 3 is the opposite of type 2's count check
 	return type == PreconditionType::DoesNotHaveItem ? held < count : held >= count;
@@ -121,7 +145,8 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 		return !inventoryComponent->IsEquipped(value);
 	case PreconditionType::HasItem:
 	case PreconditionType::DoesNotHaveItem:
-		return ItemCountPasses(type, inventoryComponent->GetLotCount(value), count);
+		// an unnamed client function counts with ignoreBuyBack set: an item sold to a vendor is no longer held
+		return ItemCountPasses(type, inventoryComponent->GetLotCountWithoutBuyBack(value), count);
 	case PreconditionType::HasAchievement:
 		if (missionComponent == nullptr) return false;
 		return missionComponent->GetMissionState(value) >= eMissionState::COMPLETE;
@@ -166,13 +191,16 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 
 		return true;
 	case PreconditionType::HasRacingLicence:
-		return false; // TODO: requires a racing licence level on the player; DLU does not track this
+		return RacingLicenceLevel(missionComponent->GetMissionState(RACING_LICENCE_MISSION)) >= value;
 	case PreconditionType::DoesNotHaveRacingLicence:
-		return false; // TODO: requires a racing licence level on the player; DLU does not track this
+		return RacingLicenceLevel(missionComponent->GetMissionState(RACING_LICENCE_MISSION)) < value;
 	case PreconditionType::LegoClubMember:
 		return true; // Live LU opened LEGO CLUB to All players at some point, so always return true
 	case PreconditionType::NoInteraction:
-		return false; // TODO: requires tracking the player's currently active interaction object; DLU does not track this
+		// Passes while the player is not interacting with anything (GetPlayerInteraction answers no object). The
+		// client keeps that itself and does not tell the server when most interactions end; taming a pet is the
+		// one the server follows from start to end.
+		return PetComponent::GetTamingPet(player->GetObjectID()) == nullptr;
 	case PreconditionType::HasLevel:
 		return levelComponent->GetLevel() >= value;
 	case PreconditionType::NotFreeTrial:
@@ -244,7 +272,7 @@ std::optional<ItemCost> Precondition::GetItemCost(Entity* player) const {
 	if (type != PreconditionType::HasItem || count == 0) return std::nullopt;
 	auto* const inventoryComponent = player->GetComponent<InventoryComponent>();
 	if (!inventoryComponent) return std::nullopt;
-	return PickItemCost(values, count, [inventoryComponent](const LOT lot) { return inventoryComponent->GetLotCount(lot); });
+	return PickItemCost(values, count, [inventoryComponent](const LOT lot) { return inventoryComponent->GetLotCountWithoutBuyBack(lot); });
 }
 
 std::vector<ItemCost> PreconditionExpression::GetItemCosts(Entity* player) const {
@@ -258,14 +286,14 @@ std::vector<ItemCost> PreconditionExpression::GetItemCosts(Entity* player) const
 	return costs;
 }
 
-bool PreconditionExpression::Check(Entity* player) const {
+bool PreconditionExpression::Check(Entity* player, const PreconditionContext context) const {
 	// LWOPreconditionComponent::msgCheckAllPreconditions: every group has to pass, a group passes with
 	// any of its alternatives, and only the alternatives of a failed group are reported
 	bool pass = true;
 	for (const auto& group : m_Groups) {
 		bool groupPasses = false;
 		for (const auto condition : group) {
-			if (Preconditions::Check(player, condition)) groupPasses = true;
+			if (Preconditions::Check(player, condition, context)) groupPasses = true;
 		}
 		if (groupPasses) continue;
 
@@ -291,8 +319,8 @@ const Precondition& Preconditions::Get(const uint32_t condition) {
 	return *precondition;
 }
 
-bool Preconditions::Check(Entity* player, const uint32_t condition) {
-	return Get(condition).Check(player);
+bool Preconditions::Check(Entity* player, const uint32_t condition, const PreconditionContext context) {
+	return Get(condition).Check(player, context);
 }
 
 

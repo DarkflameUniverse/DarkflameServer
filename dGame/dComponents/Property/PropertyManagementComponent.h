@@ -82,7 +82,23 @@ public:
 	 * Returns the paths that this property has
 	 * @return the paths that this property has
 	 */
+	/**
+	 * The world a player who leaves the property goes to: the one its launch pad launches to
+	 */
+	LWOMAPID GetReturnZone() const;
+
+	/**
+	 * A player asked to leave the property (RequestLeaveProperty): they go to the return zone
+	 */
+	void OnRequestLeaveProperty(Entity& player) const;
+
 	std::vector<NiPoint3> GetPaths() const;
+
+	/**
+	 * Whether a model may be put down at this position: inside the plot's boundary path and under its build height, as
+	 * the client tests a box against the same data (PropertyBounds). Models already placed are never tested.
+	 */
+	bool IsInsidePlot(const NiPoint3& position) const;
 
 	/**
 	 * Returns the privacy options for this property

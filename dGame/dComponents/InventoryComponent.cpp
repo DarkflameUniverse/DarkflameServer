@@ -203,6 +203,18 @@ uint32_t InventoryComponent::GetLotCount(const LOT lot) const {
 	return count;
 }
 
+uint32_t InventoryComponent::GetLotCountWithoutBuyBack(const LOT lot) const {
+	uint32_t count = 0;
+
+	for (const auto& inventory : m_Inventories) {
+		if (inventory.second->GetType() == eInventoryType::VENDOR_BUYBACK) continue;
+
+		count += inventory.second->GetLotCount(lot);
+	}
+
+	return count;
+}
+
 uint32_t InventoryComponent::GetLotCountNonTransfer(LOT lot, bool includeVault) const {
 	uint32_t count = 0;
 
@@ -1179,7 +1191,10 @@ void InventoryComponent::EquipItem(Item* item, const bool skipChecks) {
 		if (!building && (item->GetLot() == 6086 || type == eItemType::LOOT_MODEL || type == eItemType::VEHICLE)) return;
 
 		if (type != eItemType::LOOT_MODEL && type != eItemType::MODEL) {
-			if (!item->GetBound() && !item->GetPreconditionExpression()->Check(m_Parent)) {
+			// A bound item is checked in its own context (LWOItemComponent, IsItemEquippable): the requirements that
+			// are not for it, the level ones, no longer count once the item is the player's
+			const auto context = item->GetBound() ? PreconditionContext::BoundItem : PreconditionContext::None;
+			if (!item->GetPreconditionExpression()->Check(m_Parent, context)) {
 				return;
 			}
 		}

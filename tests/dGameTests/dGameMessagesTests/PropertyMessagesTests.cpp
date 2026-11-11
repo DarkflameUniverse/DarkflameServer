@@ -651,3 +651,25 @@ TEST_F(PropertyMessagesTests, RequeryPropertyModelsHasNoPayload) {
 	GameMessages::RequeryPropertyModels requery;
 	EXPECT_EQ(Payload(requery).bits, 0u);
 }
+
+// A live client's PropertyModerationAction, sent to the property plaque when its owner started editing: the character,
+// no text and status 0
+TEST_F(PropertyMessagesTests, PropertyModerationActionReadsLiveCapture) {
+	const auto action = FromLiveClientCapture<GameMessages::PropertyModerationAction>("53 04 00 05 00 00 00 00 8a 4e 00 00 00 40 00 04 93 03 aa 6d db 48 80 00 00 08 00 00 00 00 40 00 00 00 00");
+	EXPECT_EQ(action.target, 288300744895909514LL);
+	EXPECT_EQ(action.characterID, 1152921507051526996LL);
+	EXPECT_TRUE(action.info.empty());
+	EXPECT_EQ(action.newModerationStatus, 0);
+
+	// Left at their defaults, the character and the status are one bit each
+	GameMessages::PropertyModerationAction empty;
+	EXPECT_PACKET_EQ(FromHex("00 00 00 00 00", 34), Payload(empty));
+}
+
+// RequestLeaveProperty carries nothing (RequestLeaveProperty::Deserialize reads nothing)
+TEST_F(PropertyMessagesTests, RequestLeavePropertyHasNoPayload) {
+	GameMessages::RequestLeaveProperty leave;
+	EXPECT_EQ(Payload(leave).bits, 0u);
+	RakNet::BitStream bitStream;
+	EXPECT_TRUE(leave.Deserialize(bitStream));
+}

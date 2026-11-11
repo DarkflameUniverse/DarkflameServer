@@ -25,6 +25,11 @@ IProperty::PropertyEntranceResult MySQLDatabase::GetProperties(const IProperty::
 	std::string query;
 	PreparedStmtResultSet properties;
 
+	// The client sets these when the search text is part of the map's default property name / description, which it
+	// shows for a property with none of its own (LWOPropertyEntranceComponent::onRequestPropertyInfo)
+	const uint32_t includeNullName = params.includeNullName ? 1 : 0;
+	const uint32_t includeNullDescription = params.includeNullDescription ? 1 : 0;
+
 	if (params.sortChoice == SORT_TYPE_FEATURED || params.sortChoice == SORT_TYPE_FRIENDS) {
 		query = R"QUERY(
 		FROM properties as p
@@ -35,17 +40,26 @@ IProperty::PropertyEntranceResult MySQLDatabase::GetProperties(const IProperty::
 			p.description LIKE ?
 		    OR p.name LIKE ?
 		    OR ci.name LIKE ?
+		    OR (? != 0 AND p.name = '')
+		    OR (? != 0 AND p.description = '')
 		)
 		AND p.privacy_option >= ?
-		AND p.owner_id IN (
-			SELECT fr.requested_player AS player FROM (
-				SELECT CASE 
-				WHEN player_id = ? THEN friend_id 
-				WHEN friend_id = ? THEN player_id 
-				END AS requested_player FROM friends
-			) AS fr 
-			JOIN charinfo AS ci ON ci.id = fr.requested_player 
-			WHERE fr.requested_player IS NOT NULL AND fr.requested_player != ?
+		AND (
+			p.owner_id IN (
+				SELECT fr.requested_player AS player FROM (
+					SELECT CASE 
+					WHEN player_id = ? THEN friend_id 
+					WHEN friend_id = ? THEN player_id 
+					END AS requested_player FROM friends
+				) AS fr 
+				JOIN charinfo AS ci ON ci.id = fr.requested_player 
+				WHERE fr.requested_player IS NOT NULL AND fr.requested_player != ?
+			)
+			OR p.owner_id IN (
+				SELECT alt.id FROM charinfo AS alt
+				WHERE alt.id != ?
+				AND alt.account_id = (SELECT me.account_id FROM charinfo AS me WHERE me.id = ?)
+			)
 		) ORDER BY ci.name ASC
 		)QUERY";
 		const auto completeQuery = "SELECT p.* " + query + " LIMIT ? OFFSET ?;";
@@ -55,7 +69,11 @@ IProperty::PropertyEntranceResult MySQLDatabase::GetProperties(const IProperty::
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
+			includeNullName,
+			includeNullDescription,
 			params.playerSort,
+			params.playerId,
+			params.playerId,
 			params.playerId,
 			params.playerId,
 			params.playerId,
@@ -69,7 +87,11 @@ IProperty::PropertyEntranceResult MySQLDatabase::GetProperties(const IProperty::
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
+			includeNullName,
+			includeNullDescription,
 			params.playerSort,
+			params.playerId,
+			params.playerId,
 			params.playerId,
 			params.playerId,
 			params.playerId
@@ -88,6 +110,8 @@ IProperty::PropertyEntranceResult MySQLDatabase::GetProperties(const IProperty::
 				p.description LIKE ?
 			    OR p.name LIKE ?
 			    OR ci.name LIKE ?
+			    OR (? != 0 AND p.name = '')
+			    OR (? != 0 AND p.description = '')
 			)
 			AND p.privacy_option >= ?
 			ORDER BY p.reputation DESC, p.last_updated DESC 
@@ -102,6 +126,8 @@ IProperty::PropertyEntranceResult MySQLDatabase::GetProperties(const IProperty::
 				p.description LIKE ?
 			    OR p.name LIKE ?
 			    OR ci.name LIKE ?
+			    OR (? != 0 AND p.name = '')
+			    OR (? != 0 AND p.description = '')
 			)
 			AND p.privacy_option >= ?
 			ORDER BY p.last_updated DESC
@@ -114,6 +140,8 @@ IProperty::PropertyEntranceResult MySQLDatabase::GetProperties(const IProperty::
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
+			includeNullName,
+			includeNullDescription,
 			params.playerSort,
 			params.numResults,
 			params.startIndex
@@ -125,6 +153,8 @@ IProperty::PropertyEntranceResult MySQLDatabase::GetProperties(const IProperty::
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
+			includeNullName,
+			includeNullDescription,
 			params.playerSort
 		);
 		if (count->next()) {

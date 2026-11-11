@@ -1,6 +1,7 @@
 #include "MissionMessages.h"
 
 #include "BitStreamUtils.h"
+#include "CDPlayerFlagsTable.h"
 #include "Character.h"
 #include "CppScripts.h"
 #include "dConfig.h"
@@ -248,6 +249,15 @@ namespace GameMessages {
 	}
 
 	void SetFlag::Handle(Entity& entity, const SystemAddress& sysAddr) {
+		// PlayerFlags.OnlySetByServer: the client's flag component refuses to set these itself and logs "Attempted to
+		// set a flag from the client side that can only be set from the server" (LWOFlagComponent::SendMessage
+		// ), and no live client SetFlag named one (205 looked at). The saved flags are left as they are.
+		const auto flagEntry = CDPlayerFlagsTable::GetEntry(iFlagID);
+		if (flagEntry && flagEntry->onlySetByServer) {
+			LOG_DEBUG("Ignored SetFlag %i = %d from %llu: the flag can only be set by the server", iFlagID, bFlag, entity.GetObjectID());
+			return;
+		}
+
 		auto character = entity.GetCharacter();
 		if (character) character->SetPlayerFlag(iFlagID, bFlag);
 
