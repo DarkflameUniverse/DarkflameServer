@@ -85,6 +85,12 @@ public:
 	std::vector<NiPoint3> GetPaths() const;
 
 	/**
+	 * Whether a model may be put down at this position: inside the plot's boundary path and under its build height, as
+	 * the client tests a box against the same data (PropertyBounds). Models already placed are never tested.
+	 */
+	bool IsInsidePlot(const NiPoint3& position) const;
+
+	/**
 	 * Returns the privacy options for this property
 	 * @return the privacy options for this property
 	 */
