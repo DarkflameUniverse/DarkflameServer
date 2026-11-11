@@ -274,6 +274,22 @@ std::optional<std::string> GeneralUtils::ParseBindAddress(const std::string_view
 	return std::string{ trimmed };
 }
 
+bool GeneralUtils::IsLoopbackHost(const std::string_view host) {
+	const auto first = host.find_first_not_of(" \t\r\n");
+	if (first == std::string_view::npos) return false;
+	const auto trimmed = host.substr(first, host.find_last_not_of(" \t\r\n") - first + 1);
+	if (CaseInsensitiveStringCompare(trimmed, "localhost") || trimmed == "::1" || trimmed == "[::1]") return true;
+	// 127.x.y.z must be a whole, valid address
+	const auto parsed = ParseBindAddress(trimmed);
+	return parsed && parsed->rfind("127.", 0) == 0;
+}
+
+std::optional<std::string> GeneralUtils::ResolveBindAddress(const std::string_view bindIp, const bool internalOnly, const std::string_view masterHost) {
+	if (bindIp.find_first_not_of(" \t\r\n") != std::string_view::npos) return ParseBindAddress(bindIp);
+	if (internalOnly && IsLoopbackHost(masterHost)) return std::string{ "127.0.0.1" };
+	return std::string{};
+}
+
 std::vector<std::string> GeneralUtils::SplitString(const std::string_view str, const char delimiter) {
 	std::vector<std::string> vector = std::vector<std::string>();
 	std::string current = "";
