@@ -35,6 +35,15 @@ enum class PreconditionType
 };
 
 
+// The situation a precondition is checked in. A Preconditions row's validContexts has one bit for each context it
+// applies in (LWOPreconditionComponent::CheckPrecondition).
+enum class PreconditionContext : int32_t {
+	None = -1,     // using or equipping an item, and every check that is not about an item
+	VendorBuy = 0,
+	VendorList = 1,
+	BoundItem = 2  // equipping an item that is bound to the player
+};
+
 struct ItemCost {
 	LOT lot{ LOT_NULL };
 	uint32_t count{ 0 };
@@ -46,7 +55,12 @@ class Precondition final
 public:
 	explicit Precondition(uint32_t condition);
 
-	bool Check(Entity* player) const;
+	bool Check(Entity* player, PreconditionContext context = PreconditionContext::None) const;
+
+	// Whether a row with these validContexts is checked in a context; where it is not, the precondition passes.
+	// With a context, its bit has to be set. Without one, rows that only name the two vendor contexts or the bound
+	// item one (a value under 5) are left out.
+	static bool AppliesIn(uint64_t validContexts, PreconditionContext context);
 
 	// The items a HasItem precondition takes as a cost (a quickbuild's): the first of its LOTs the player has enough
 	// of, and how many. Nothing for other types or when the player has none of them.
@@ -69,6 +83,9 @@ private:
 	std::vector<uint32_t> values;
 
 	uint32_t count;
+
+	// Every context, for a row that does not say
+	uint64_t validContexts{ ~0ULL };
 };
 
 
@@ -77,7 +94,7 @@ class PreconditionExpression final
 public:
 	explicit PreconditionExpression(const std::string& conditions);
 
-	bool Check(Entity* player) const;
+	bool Check(Entity* player, PreconditionContext context = PreconditionContext::None) const;
 
 	// The item costs of the HasItem preconditions in this expression that the player meets
 	std::vector<ItemCost> GetItemCosts(Entity* player) const;
@@ -95,7 +112,7 @@ private:
 class Preconditions final
 {
 public:
-	static bool Check(Entity* player, uint32_t condition);
+	static bool Check(Entity* player, uint32_t condition, PreconditionContext context = PreconditionContext::None);
 
 	static const Precondition& Get(uint32_t condition);
 

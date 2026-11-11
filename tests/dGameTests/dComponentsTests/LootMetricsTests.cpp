@@ -217,8 +217,8 @@ TEST_F(LootMetricsTests, QuickbuildTakesItsCostAsTheSource) {
 	constexpr LOT BRICK = 6194;
 	constexpr int32_t PRECONDITION = 90099; // stands in for 99: have 5 of LOT 6194
 	RegisterLot(BRICK);
-	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Preconditions (id INTEGER, type INTEGER, targetLOT TEXT, targetCount INTEGER);");
-	CDClientDatabase::ExecuteDML("INSERT INTO Preconditions VALUES (" + std::to_string(PRECONDITION) + ", 2, '6194', 5);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Preconditions (id INTEGER, type INTEGER, targetLOT TEXT, targetCount INTEGER, validContexts INTEGER);");
+	CDClientDatabase::ExecuteDML("INSERT INTO Preconditions VALUES (" + std::to_string(PRECONDITION) + ", 2, '6194', 5, 255);");
 	inventory->AddItem(BRICK, 7, eLootSourceType::NONE);
 	// What the precondition check looks at besides the inventory
 	entity->AddComponent<MissionComponent>(-1);

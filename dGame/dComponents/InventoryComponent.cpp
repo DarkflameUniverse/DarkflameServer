@@ -1179,7 +1179,10 @@ void InventoryComponent::EquipItem(Item* item, const bool skipChecks) {
 		if (!building && (item->GetLot() == 6086 || type == eItemType::LOOT_MODEL || type == eItemType::VEHICLE)) return;
 
 		if (type != eItemType::LOOT_MODEL && type != eItemType::MODEL) {
-			if (!item->GetBound() && !item->GetPreconditionExpression()->Check(m_Parent)) {
+			// A bound item is checked in its own context (LWOItemComponent, IsItemEquippable): the requirements that
+			// are not for it, the level ones, no longer count once the item is the player's
+			const auto context = item->GetBound() ? PreconditionContext::BoundItem : PreconditionContext::None;
+			if (!item->GetPreconditionExpression()->Check(m_Parent, context)) {
 				return;
 			}
 		}
