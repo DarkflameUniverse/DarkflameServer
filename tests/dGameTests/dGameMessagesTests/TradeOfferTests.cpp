@@ -162,3 +162,17 @@ TEST_F(TradeAcceptTest, AChangedOfferTakesBothAcceptsBack) {
 	EXPECT_TRUE(trade.GetAccepted(20));
 	EXPECT_FALSE(trade.GetAccepted(10));
 }
+
+// The requester hears what became of a trade request (ServerTradeInitialReply)
+TEST_F(TradeAcceptTest, ATradeRequestIsAnsweredAsLiveAnsweredIt) {
+	EXPECT_EQ(TradingManager::InviteResult(false, nullptr, 10), eTradeInviteResult::NOT_FOUND);
+	EXPECT_EQ(TradingManager::InviteResult(true, nullptr, 10), eTradeInviteResult::INVITE_SENT);
+
+	// Accepting an invitation is a request to the player who sent it, who is in a trade with the requester
+	Trade withRequester(1, 20, 10);
+	EXPECT_EQ(TradingManager::InviteResult(true, &withRequester, 10), eTradeInviteResult::INVITE_SENT);
+
+	// An invitee in a trade with someone else stays in it
+	Trade withSomeoneElse(2, 20, 30);
+	EXPECT_EQ(TradingManager::InviteResult(true, &withSomeoneElse, 10), eTradeInviteResult::ALREADY_TRADING);
+}
