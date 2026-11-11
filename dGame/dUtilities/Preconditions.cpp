@@ -145,7 +145,8 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 		return !inventoryComponent->IsEquipped(value);
 	case PreconditionType::HasItem:
 	case PreconditionType::DoesNotHaveItem:
-		return ItemCountPasses(type, inventoryComponent->GetLotCount(value), count);
+		// an unnamed client function counts with ignoreBuyBack set: an item sold to a vendor is no longer held
+		return ItemCountPasses(type, inventoryComponent->GetLotCountWithoutBuyBack(value), count);
 	case PreconditionType::HasAchievement:
 		if (missionComponent == nullptr) return false;
 		return missionComponent->GetMissionState(value) >= eMissionState::COMPLETE;
@@ -271,7 +272,7 @@ std::optional<ItemCost> Precondition::GetItemCost(Entity* player) const {
 	if (type != PreconditionType::HasItem || count == 0) return std::nullopt;
 	auto* const inventoryComponent = player->GetComponent<InventoryComponent>();
 	if (!inventoryComponent) return std::nullopt;
-	return PickItemCost(values, count, [inventoryComponent](const LOT lot) { return inventoryComponent->GetLotCount(lot); });
+	return PickItemCost(values, count, [inventoryComponent](const LOT lot) { return inventoryComponent->GetLotCountWithoutBuyBack(lot); });
 }
 
 std::vector<ItemCost> PreconditionExpression::GetItemCosts(Entity* player) const {
