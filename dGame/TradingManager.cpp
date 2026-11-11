@@ -402,3 +402,9 @@ void TradingManager::NewTrade(LWOOBJID participantA, LWOOBJID participantB) {
 
 	LOG("Created new trade between (%llu) <-> (%llu)", participantA, participantB);
 }
+
+eTradeInviteResult TradingManager::InviteResult(const bool inviteeFound, const Trade* const inviteeTrade, const LWOOBJID requester) {
+	if (!inviteeFound) return eTradeInviteResult::NOT_FOUND;
+	if (inviteeTrade && !inviteeTrade->IsParticipant(requester)) return eTradeInviteResult::ALREADY_TRADING;
+	return eTradeInviteResult::INVITE_SENT;
+}
