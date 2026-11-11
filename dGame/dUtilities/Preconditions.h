@@ -82,16 +82,14 @@ public:
 	// The item costs of the HasItem preconditions in this expression that the player meets
 	std::vector<ItemCost> GetItemCosts(Entity* player) const;
 
-	~PreconditionExpression();
+	// The groups of a precondition list, as the client splits it: groups at any of ",;:" (all have to pass), the
+	// alternatives of a group at "|" (one has to pass)
+	static std::vector<std::vector<uint32_t>> Parse(const std::string& conditions);
 
 private:
-	uint32_t condition = 0;
-
-	bool m_or = false;
+	std::vector<std::vector<uint32_t>> m_Groups;
 
 	bool empty = false;
-
-	PreconditionExpression* next = nullptr;
 };
 
 class Preconditions final

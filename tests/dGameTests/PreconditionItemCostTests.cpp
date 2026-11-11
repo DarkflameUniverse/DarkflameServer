@@ -57,3 +57,18 @@ TEST(PreconditionItemCostTests, NotTypesNeedEveryValue) {
 		EXPECT_TRUE(Precondition::MetByAnyValue(type)) << static_cast<int>(type);
 	}
 }
+
+// LWOPreconditionComponent::msgCheckAllPreconditions splits a list at ",;:" into groups that all have to pass, and a
+// group at "|" into alternatives
+TEST(PreconditionItemCostTests, ListIsGroupsOfAlternatives) {
+	using Groups = std::vector<std::vector<uint32_t>>;
+	EXPECT_EQ(PreconditionExpression::Parse(""), Groups{});
+	EXPECT_EQ(PreconditionExpression::Parse("99"), (Groups{ { 99 } }));
+	EXPECT_EQ(PreconditionExpression::Parse("62|26"), (Groups{ { 62, 26 } }));
+	EXPECT_EQ(PreconditionExpression::Parse("110|26|62"), (Groups{ { 110, 26, 62 } }));
+	EXPECT_EQ(PreconditionExpression::Parse("228;62|26"), (Groups{ { 228 }, { 62, 26 } }));
+	// An item's "248;290|340;338": the last one is asked whatever the middle group says
+	EXPECT_EQ(PreconditionExpression::Parse("248;290|340;338"), (Groups{ { 248 }, { 290, 340 }, { 338 } }));
+	EXPECT_EQ(PreconditionExpression::Parse("1,2:3 ; 4"), (Groups{ { 1 }, { 2 }, { 3 }, { 4 } }));
+	EXPECT_EQ(PreconditionExpression::Parse(";5;"), (Groups{ { 5 } }));
+}
