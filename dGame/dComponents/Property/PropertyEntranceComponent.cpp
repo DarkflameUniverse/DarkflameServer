@@ -58,6 +58,11 @@ bool PropertyEntranceComponent::OnRequestUse(GameMessages::RequestUseEvent& even
 	return true;
 }
 
+void PropertyEntranceComponent::CancelLaunch(Entity& player) {
+	auto* const characterComponent = player.GetComponent<CharacterComponent>();
+	if (characterComponent) characterComponent->RocketUnEquip(&player);
+}
+
 bool PropertyEntranceComponent::IsFriendsSort(const int32_t sortMethod) {
 	return sortMethod == SORT_TYPE_FEATURED || sortMethod == SORT_TYPE_FRIENDS;
 }

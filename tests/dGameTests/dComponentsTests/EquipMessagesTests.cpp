@@ -17,6 +17,7 @@
 #include "InventoryComponent.h"
 #include "InventoryMessages.h"
 #include "Item.h"
+#include "PropertyEntranceComponent.h"
 #include "SkillMessages.h"
 #include "ZoneMessages.h"
 #include "eReplicaComponentType.h"
@@ -217,6 +218,27 @@ TEST_F(EquipMessagesTests, UnequippingAndSlotsWithoutAnEffect) {
 // A worn jetpack is found again after a world load, so jetpack mode can be sent again: live sent SetJetPackMode (use,
 // bypass checks, effect 167) about 100 packets after the player's own construction in 12 of 28 world loads of a player
 // with a jetpack, and constructed the player in jetpack mode in the other 16.
+// Opening a property launch pad puts the rocket in the player's hands; leaving the browser without launching (the
+// client's "CancelLaunch" event) takes it off again
+TEST_F(EquipMessagesTests, CancellingAPropertyLaunchTakesTheRocketOff) {
+	auto* const rocket = Give(ROCKET);
+	auto* const sword = Give(SWORD);
+	sword->Equip(true);
+	auto* const characterComponent = entity->GetComponent<CharacterComponent>();
+	characterComponent->SetLastRocketItemID(rocket->GetId());
+	ASSERT_EQ(characterComponent->RocketEquip(entity.get()), rocket);
+	ASSERT_TRUE(rocket->IsEquipped());
+
+	PropertyEntranceComponent::CancelLaunch(*entity);
+	EXPECT_FALSE(rocket->IsEquipped());
+	EXPECT_TRUE(sword->IsEquipped());
+
+	// Cancelling with nothing in hand changes nothing
+	PropertyEntranceComponent::CancelLaunch(*entity);
+	EXPECT_FALSE(rocket->IsEquipped());
+	EXPECT_TRUE(sword->IsEquipped());
+}
+
 TEST_F(EquipMessagesTests, AWornJetPackIsFoundAfterAWorldLoad) {
 	constexpr LOT JETPACK = 1727; // skill 306, behavior 3569 on equip
 	RegisterLot(JETPACK, "back");
