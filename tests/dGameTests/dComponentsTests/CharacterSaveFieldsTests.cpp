@@ -439,19 +439,3 @@ TEST_F(CharacterSaveFieldsTests, EditorLevelIsSerializedAfterTheGmLevel) {
 	EXPECT_EQ(gmBlock(eGameMasterLevel::CIVILIAN), (std::pair<bool, uint8_t>{ false, 0 }));
 }
 
-// GetEditorLevel's answer: one bit, then the level as 32 bits
-TEST_F(CharacterSaveFieldsTests, GetEditorLevelAnswerLayout) {
-	GameMessages::GetEditorLevel answer;
-	answer.editorEnabled = true;
-	answer.editorLevel = 9;
-	RakNet::BitStream stream;
-	answer.Serialize(stream);
-	EXPECT_EQ(stream.GetNumberOfBitsUsed(), 33u);
-	GameMessages::GetEditorLevel read;
-	ASSERT_TRUE(read.Deserialize(stream));
-	EXPECT_TRUE(read.editorEnabled);
-	EXPECT_EQ(read.editorLevel, 9);
-	// A question with nothing in it reads too
-	RakNet::BitStream empty;
-	EXPECT_TRUE(GameMessages::GetEditorLevel().Deserialize(empty));
-}

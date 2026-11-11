@@ -158,4 +158,5 @@ answered as any other: its player is here, so the world is sent to it again. The
 clients to the new instance as any world reload does; a client with its editor on loses its connection there.
 
 A character's editor level is told to the client in the character's save (`edit`), with the character (the editor
-flag and level after the GM level) and in answer to the GetEditorLevel game message.
+flag and level after the GM level). GetEditorLevel (627) is one of the client's local messages, answered by its own
+character component; it is never sent over the network.
