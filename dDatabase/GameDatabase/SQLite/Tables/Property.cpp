@@ -25,6 +25,11 @@ IProperty::PropertyEntranceResult SQLiteDatabase::GetProperties(const IProperty:
 	std::string query;
 	std::pair<CppSQLite3Statement, CppSQLite3Query> propertiesRes;
 
+	// The client sets these when the search text is part of the map's default property name / description, which it
+	// shows for a property with none of its own (LWOPropertyEntranceComponent::onRequestPropertyInfo)
+	const uint32_t includeNullName = params.includeNullName ? 1 : 0;
+	const uint32_t includeNullDescription = params.includeNullDescription ? 1 : 0;
+
 	if (params.sortChoice == SORT_TYPE_FEATURED || params.sortChoice == SORT_TYPE_FRIENDS) {
 		query = R"QUERY(
 		FROM properties as p
@@ -35,6 +40,8 @@ IProperty::PropertyEntranceResult SQLiteDatabase::GetProperties(const IProperty:
 			p.description LIKE ?
 		    OR p.name LIKE ?
 		    OR ci.name LIKE ?
+		    OR (? != 0 AND p.name = '')
+		    OR (? != 0 AND p.description = '')
 		)
 		AND p.privacy_option >= ?
 		AND (
@@ -62,6 +69,8 @@ IProperty::PropertyEntranceResult SQLiteDatabase::GetProperties(const IProperty:
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
+			includeNullName,
+			includeNullDescription,
 			params.playerSort,
 			params.playerId,
 			params.playerId,
@@ -78,6 +87,8 @@ IProperty::PropertyEntranceResult SQLiteDatabase::GetProperties(const IProperty:
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
+			includeNullName,
+			includeNullDescription,
 			params.playerSort,
 			params.playerId,
 			params.playerId,
@@ -99,6 +110,8 @@ IProperty::PropertyEntranceResult SQLiteDatabase::GetProperties(const IProperty:
 				p.description LIKE ?
 			    OR p.name LIKE ?
 			    OR ci.name LIKE ?
+			    OR (? != 0 AND p.name = '')
+			    OR (? != 0 AND p.description = '')
 			)
 			AND p.privacy_option >= ?
 			ORDER BY p.reputation DESC, p.last_updated DESC 
@@ -113,6 +126,8 @@ IProperty::PropertyEntranceResult SQLiteDatabase::GetProperties(const IProperty:
 				p.description LIKE ?
 			    OR p.name LIKE ?
 			    OR ci.name LIKE ?
+			    OR (? != 0 AND p.name = '')
+			    OR (? != 0 AND p.description = '')
 			)
 			AND p.privacy_option >= ?
 			ORDER BY p.last_updated DESC
@@ -125,6 +140,8 @@ IProperty::PropertyEntranceResult SQLiteDatabase::GetProperties(const IProperty:
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
+			includeNullName,
+			includeNullDescription,
 			params.playerSort,
 			params.numResults,
 			params.startIndex
@@ -136,6 +153,8 @@ IProperty::PropertyEntranceResult SQLiteDatabase::GetProperties(const IProperty:
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
+			includeNullName,
+			includeNullDescription,
 			params.playerSort
 		);
 		if (!count.eof()) {

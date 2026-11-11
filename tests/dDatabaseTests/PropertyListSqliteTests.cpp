@@ -107,3 +107,30 @@ TEST_F(PropertyListSqlite, PublicListsHoldPublicPropertiesOnly) {
 	EXPECT_EQ(Owners(db->GetProperties(Lookup(SORT_TYPE_RECENT, 2))), (std::set<LWOOBJID>{ P_CAROL, P_DAVE }));
 	EXPECT_EQ(Owners(db->GetProperties(Lookup(SORT_TYPE_REPUTATION, 2))), (std::set<LWOOBJID>{ P_CAROL, P_DAVE }));
 }
+
+// The client shows the map's default name and description for a property with none of its own, and sets
+// bIncludeNullAddress / bIncludeNullDescription when the search text is part of that default, so these are found.
+TEST_F(PropertyListSqlite, SearchFindsUnnamedPropertiesWhenAskedTo) {
+	auto lookup = Lookup(SORT_TYPE_RECENT, 2, "Avant");
+	EXPECT_TRUE(Owners(db->GetProperties(lookup)).empty());
+
+	lookup.includeNullName = true;
+	EXPECT_EQ(Owners(db->GetProperties(lookup)), (std::set<LWOOBJID>{ P_DAVE }));
+
+	lookup.includeNullName = false;
+	lookup.includeNullDescription = true;
+	EXPECT_EQ(Owners(db->GetProperties(lookup)), (std::set<LWOOBJID>{ P_DAVE }));
+
+	// A named property is still only found by its own text
+	lookup.searchString = "Keep";
+	EXPECT_EQ(Owners(db->GetProperties(lookup)), (std::set<LWOOBJID>{ P_CAROL, P_DAVE }));
+	lookup.includeNullDescription = false;
+	EXPECT_EQ(Owners(db->GetProperties(lookup)), (std::set<LWOOBJID>{ P_CAROL }));
+}
+
+TEST_F(PropertyListSqlite, FriendsSearchFindsUnnamedPropertiesWhenAskedTo) {
+	auto lookup = Lookup(SORT_TYPE_FRIENDS, 0, "Avant");
+	EXPECT_TRUE(Owners(db->GetProperties(lookup)).empty());
+	lookup.includeNullName = true;
+	EXPECT_EQ(Owners(db->GetProperties(lookup)), (std::set<LWOOBJID>{ P_ALICE_TWO, P_BOB }));
+}
