@@ -194,13 +194,15 @@ public:
 	const InstancePtr& FindInstance(LWOMAPID mapID, LWOINSTANCEID instanceID);
 	const InstancePtr& FindInstanceWithPrivate(LWOMAPID mapID, LWOINSTANCEID instanceID);
 
-	const InstancePtr& CreatePrivateInstance(LWOMAPID mapID, LWOCLONEID cloneID, const std::string& password);
+	// replacement: it takes over from a running instance (see InstanceLimits::CheckNewInstance)
+	const InstancePtr& CreatePrivateInstance(LWOMAPID mapID, LWOCLONEID cloneID, const std::string& password, bool replacement = false);
 	const InstancePtr& FindPrivateInstance(const std::string& password);
 	void SetIsShuttingDown(bool value) { this->m_IsShuttingDown = value; };
 	void PruneUnreadyInstances();
 
-	// Start a new public instance of a zone even when one with room is running (instance migrations)
-	const InstancePtr& StartNewInstance(LWOMAPID mapID, LWOCLONEID cloneID) { return CreateInstance(mapID, cloneID); }
+	// Start a new public instance of a zone even when one with room is running (instance migrations). replacement: it
+	// takes over from a running instance (a live update, a world reload, a migration), which max_instances doesn't stop
+	const InstancePtr& StartNewInstance(LWOMAPID mapID, LWOCLONEID cloneID, bool replacement = false) { return CreateInstance(mapID, cloneID, replacement); }
 
 	/**
 	 * Player caps and spare instances set per zone on the dashboard (zone_limits). Caps apply to public instances
@@ -224,7 +226,7 @@ public:
 	/**
 	 * Whether a new instance may be started for a zone, and why not when it may not
 	 */
-	InstanceLimits::eNewInstance CheckNewInstance(LWOMAPID mapID) const;
+	InstanceLimits::eNewInstance CheckNewInstance(LWOMAPID mapID, bool replacement = false) const;
 
 	/**
 	 * Answers a transfer request no instance was started for: an empty address, and the reason in place of the port
@@ -255,10 +257,10 @@ private:
 	/**
 	 * Whether a new instance may be started for a zone, logs the reason when it may not
 	 */
-	bool CanCreateInstance(LWOMAPID mapID, LWOCLONEID cloneID) const;
+	bool CanCreateInstance(LWOMAPID mapID, LWOCLONEID cloneID, bool replacement = false) const;
 	int GetSoftCap(LWOMAPID mapID);
 	int GetHardCap(LWOMAPID mapID);
-	const InstancePtr& CreateInstance(LWOMAPID mapID, LWOCLONEID cloneID);
+	const InstancePtr& CreateInstance(LWOMAPID mapID, LWOCLONEID cloneID, bool replacement = false);
 	// Start the world servers of property instances whose outdated predecessor is gone
 	void StartWaitingInstances();
 	std::function<void()> m_OnInstancesChanged;

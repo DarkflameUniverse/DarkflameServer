@@ -133,7 +133,7 @@ namespace {
 		}
 
 		std::optional<uint32_t> StartWorld(uint32_t zone) override {
-			const auto& started = Game::im->StartNewInstance(static_cast<LWOMAPID>(zone), 0);
+			const auto& started = Game::im->StartNewInstance(static_cast<LWOMAPID>(zone), 0, true);
 			if (!started) return std::nullopt;
 			LOG("Live update: started instance %u of zone %u", started->GetInstanceID(), zone);
 			return started->GetInstanceID();
