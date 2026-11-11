@@ -114,3 +114,24 @@ TEST_F(PreconditionCheckTests, RacingLicenceOfAPlayerWithoutTheMission) {
 	EXPECT_FALSE(Preconditions::Check(player.get(), Row(PreconditionType::HasRacingLicence, "1", 1, 253)));
 	EXPECT_TRUE(Preconditions::Check(player.get(), Row(PreconditionType::DoesNotHaveRacingLicence, "1", 1, 253)));
 }
+
+// Types 2 and 3 count the item everywhere but in the vendor buy back inventory (the client's count sets ignoreBuyBack)
+TEST_F(PreconditionCheckTests, ItemsSoldToAVendorAreNotHeld) {
+	const auto hasFive = Row(PreconditionType::HasItem, "6194", 5, 255);
+	const auto hasNone = Row(PreconditionType::DoesNotHaveItem, "6194", 1, 255);
+
+	Give(eInventoryType::VENDOR_BUYBACK, 5);
+	EXPECT_EQ(inventory->GetLotCount(BRICK), 5u);
+	EXPECT_EQ(inventory->GetLotCountWithoutBuyBack(BRICK), 0u);
+	EXPECT_FALSE(Preconditions::Check(player.get(), hasFive));
+	EXPECT_TRUE(Preconditions::Check(player.get(), hasNone));
+	// Nothing is taken as a cost from what the player no longer holds
+	EXPECT_FALSE(Preconditions::Get(hasFive).GetItemCost(player.get()).has_value());
+
+	Give(eInventoryType::ITEMS, 3);
+	Give(eInventoryType::VAULT_ITEMS, 2);
+	EXPECT_EQ(inventory->GetLotCountWithoutBuyBack(BRICK), 5u);
+	EXPECT_TRUE(Preconditions::Check(player.get(), hasFive));
+	EXPECT_FALSE(Preconditions::Check(player.get(), hasNone));
+	EXPECT_EQ(Preconditions::Get(hasFive).GetItemCost(player.get()), (ItemCost{ BRICK, 5 }));
+}

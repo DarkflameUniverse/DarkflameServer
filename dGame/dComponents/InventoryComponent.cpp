@@ -203,6 +203,18 @@ uint32_t InventoryComponent::GetLotCount(const LOT lot) const {
 	return count;
 }
 
+uint32_t InventoryComponent::GetLotCountWithoutBuyBack(const LOT lot) const {
+	uint32_t count = 0;
+
+	for (const auto& inventory : m_Inventories) {
+		if (inventory.second->GetType() == eInventoryType::VENDOR_BUYBACK) continue;
+
+		count += inventory.second->GetLotCount(lot);
+	}
+
+	return count;
+}
+
 uint32_t InventoryComponent::GetLotCountNonTransfer(LOT lot, bool includeVault) const {
 	uint32_t count = 0;
 

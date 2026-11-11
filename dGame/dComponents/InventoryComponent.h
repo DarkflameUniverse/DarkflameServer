@@ -143,6 +143,14 @@ public:
 	uint32_t GetLotCount(LOT lot) const;
 
 	/**
+	 * Returns the amount of items this entity possesses of a certain LOT, leaving out what it sold to a vendor and
+	 * can still buy back: the count the client's precondition check asks for (GetInvItemCount with ignoreBuyBack)
+	 * @param lot the lot to search for
+	 * @return the amount of items of the LOT outside the vendor buy back inventory
+	 */
+	uint32_t GetLotCountWithoutBuyBack(LOT lot) const;
+
+	/**
 	 * Returns the amount of items this entity possesses of a LOT, given that they're not in a temporary inventory
 	 * (vendor buyback, vault, etc).
 	 * @param lot the lot to search for
