@@ -793,9 +793,9 @@ TEST_F(DestroyableTest, RequestResurrectOnlyWhenDead) {
 // whatever its factions
 TEST_F(DestroyableTest, EnemyPreconditionDecidesEnemies) {
 	if (!CDClientDatabase::isConnected) CDClientDatabase::Connect(":memory:");
-	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Preconditions (id INTEGER, type INTEGER, targetLOT TEXT, targetCount INTEGER);");
-	CDClientDatabase::ExecuteDML("INSERT INTO Preconditions VALUES (90201, 2, '6194', 1);"); // has an item the asker lacks
-	CDClientDatabase::ExecuteDML("INSERT INTO Preconditions VALUES (90202, 2, '', 1);"); // always met
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Preconditions (id INTEGER, type INTEGER, targetLOT TEXT, targetCount INTEGER, validContexts INTEGER);");
+	CDClientDatabase::ExecuteDML("INSERT INTO Preconditions VALUES (90201, 2, '6194', 1, 255);"); // has an item the asker lacks
+	CDClientDatabase::ExecuteDML("INSERT INTO Preconditions VALUES (90202, 2, '', 1, 255);"); // always met
 
 	Entity target(0x0102030405060709LL, info);
 	auto* targetDestroyable = target.AddComponent<DestroyableComponent>(-1);

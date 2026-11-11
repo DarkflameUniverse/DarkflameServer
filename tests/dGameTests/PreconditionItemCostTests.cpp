@@ -72,3 +72,42 @@ TEST(PreconditionItemCostTests, ListIsGroupsOfAlternatives) {
 	EXPECT_EQ(PreconditionExpression::Parse("1,2:3 ; 4"), (Groups{ { 1 }, { 2 }, { 3 }, { 4 } }));
 	EXPECT_EQ(PreconditionExpression::Parse(";5;"), (Groups{ { 5 } }));
 }
+
+// LWOPreconditionComponent::CheckPrecondition: with a context, a row is checked when its validContexts
+// has the context's bit; where it is not checked, the precondition passes. The table holds 255, 253, 252, 249 and 3.
+TEST(PreconditionItemCostTests, ValidContextsWithAContext) {
+	using enum PreconditionContext;
+	for (const auto context : { VendorBuy, VendorList, BoundItem }) EXPECT_TRUE(Precondition::AppliesIn(255, context));
+	// 253: not while a vendor lists its items
+	EXPECT_TRUE(Precondition::AppliesIn(253, VendorBuy));
+	EXPECT_FALSE(Precondition::AppliesIn(253, VendorList));
+	EXPECT_TRUE(Precondition::AppliesIn(253, BoundItem));
+	// 252: not at a vendor (the thinking hat and build mode requirements of bricks and models)
+	EXPECT_FALSE(Precondition::AppliesIn(252, VendorBuy));
+	EXPECT_FALSE(Precondition::AppliesIn(252, VendorList));
+	EXPECT_TRUE(Precondition::AppliesIn(252, BoundItem));
+	// 249: the level requirements, which a vendor's list and an item bound to the player leave out
+	EXPECT_TRUE(Precondition::AppliesIn(249, VendorBuy));
+	EXPECT_FALSE(Precondition::AppliesIn(249, VendorList));
+	EXPECT_FALSE(Precondition::AppliesIn(249, BoundItem));
+	// 3: at a vendor only
+	EXPECT_TRUE(Precondition::AppliesIn(3, VendorBuy));
+	EXPECT_TRUE(Precondition::AppliesIn(3, VendorList));
+	EXPECT_FALSE(Precondition::AppliesIn(3, BoundItem));
+	// Every bit set
+	EXPECT_TRUE(Precondition::AppliesIn(~0ULL, BoundItem));
+	EXPECT_TRUE(Precondition::AppliesIn(~0ULL, static_cast<PreconditionContext>(40)));
+	// The flag is 32 bits wide, taken from the context's low 5 bits and sign extended
+	EXPECT_TRUE(Precondition::AppliesIn(1ULL << 31, static_cast<PreconditionContext>(31)));
+	EXPECT_TRUE(Precondition::AppliesIn(1ULL << 40, static_cast<PreconditionContext>(31)));
+	EXPECT_FALSE(Precondition::AppliesIn(1ULL << 40, static_cast<PreconditionContext>(8)));
+	EXPECT_TRUE(Precondition::AppliesIn(1ULL << 8, static_cast<PreconditionContext>(40)));
+}
+
+// Without a context every row is checked, except those that only name the vendor or bound item contexts (under 5):
+// preconditions 338 and 339 (a mission completed, validContexts 3) do not stop an item from being used
+TEST(PreconditionItemCostTests, ValidContextsWithoutAContext) {
+	using enum PreconditionContext;
+	for (const uint64_t all : { 255ULL, 253ULL, 252ULL, 249ULL, 5ULL, 8ULL, ~0ULL }) EXPECT_TRUE(Precondition::AppliesIn(all, None)) << all;
+	for (const uint64_t few : { 1ULL, 2ULL, 3ULL, 4ULL }) EXPECT_FALSE(Precondition::AppliesIn(few, None)) << few;
+}

@@ -20,7 +20,7 @@ std::map<uint32_t, Precondition*> Preconditions::cache = {};
 
 Precondition::Precondition(const uint32_t condition) {
 	auto query = CDClientDatabase::CreatePreppedStmt(
-		"SELECT type, targetLOT, targetCount FROM Preconditions WHERE id = ?;");
+		"SELECT type, targetLOT, targetCount, validContexts FROM Preconditions WHERE id = ?;");
 	query.bind(1, static_cast<int>(condition));
 
 	auto result = query.execQuery();
@@ -50,11 +50,28 @@ Precondition::Precondition(const uint32_t condition) {
 
 	this->count = result.fieldIsNull("targetCount") ? 1 : result.getIntField("targetCount");
 
+	// The client reads a missing value as 0, which fails the precondition
+	this->validContexts = static_cast<uint64_t>(result.getInt64Field("validContexts", 0));
+
 	result.finalize();
 }
 
 
-bool Precondition::Check(Entity* player) const {
+bool Precondition::AppliesIn(const uint64_t validContexts, const PreconditionContext context) {
+	const auto value = static_cast<int32_t>(context);
+	if (value < 0) return validContexts == ~0ULL || validContexts >= 5;
+
+	// The client tests a 32 bit flag against the 64 bit value, sign extended
+	const auto flag = static_cast<int32_t>(1U << (value & 31));
+	return (validContexts & static_cast<uint64_t>(static_cast<int64_t>(flag))) != 0;
+}
+
+bool Precondition::Check(Entity* player, const PreconditionContext context) const {
+	// LWOPreconditionComponent::CheckPrecondition: a row with no context at all fails ("Must be set
+	// greater than zero"), and a row that is not for this context passes without being looked at
+	if (validContexts == 0) return false;
+	if (!AppliesIn(validContexts, context)) return true;
+
 	if (values.empty()) {
 		return true; // There are very few of these
 	}
@@ -258,14 +275,14 @@ std::vector<ItemCost> PreconditionExpression::GetItemCosts(Entity* player) const
 	return costs;
 }
 
-bool PreconditionExpression::Check(Entity* player) const {
+bool PreconditionExpression::Check(Entity* player, const PreconditionContext context) const {
 	// LWOPreconditionComponent::msgCheckAllPreconditions: every group has to pass, a group passes with
 	// any of its alternatives, and only the alternatives of a failed group are reported
 	bool pass = true;
 	for (const auto& group : m_Groups) {
 		bool groupPasses = false;
 		for (const auto condition : group) {
-			if (Preconditions::Check(player, condition)) groupPasses = true;
+			if (Preconditions::Check(player, condition, context)) groupPasses = true;
 		}
 		if (groupPasses) continue;
 
@@ -291,8 +308,8 @@ const Precondition& Preconditions::Get(const uint32_t condition) {
 	return *precondition;
 }
 
-bool Preconditions::Check(Entity* player, const uint32_t condition) {
-	return Get(condition).Check(player);
+bool Preconditions::Check(Entity* player, const uint32_t condition, const PreconditionContext context) {
+	return Get(condition).Check(player, context);
 }
 
 
