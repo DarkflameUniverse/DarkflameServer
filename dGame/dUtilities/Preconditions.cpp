@@ -286,7 +286,7 @@ std::vector<ItemCost> PreconditionExpression::GetItemCosts(Entity* player) const
 	return costs;
 }
 
-bool PreconditionExpression::Check(Entity* player, const PreconditionContext context) const {
+bool PreconditionExpression::Check(Entity* player, const PreconditionContext context, const bool showTooltip) const {
 	// LWOPreconditionComponent::msgCheckAllPreconditions: every group has to pass, a group passes with
 	// any of its alternatives, and only the alternatives of a failed group are reported
 	bool pass = true;
@@ -298,6 +298,7 @@ bool PreconditionExpression::Check(Entity* player, const PreconditionContext con
 		if (groupPasses) continue;
 
 		pass = false;
+		if (!showTooltip) continue;
 		for (const auto condition : group) {
 			GameMessages::NotifyClientFailedPrecondition failedPrecondition;
 			failedPrecondition.target = player->GetObjectID();

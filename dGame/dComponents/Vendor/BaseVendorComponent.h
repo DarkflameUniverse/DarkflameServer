@@ -58,6 +58,11 @@ public:
 
 	void Buy(Entity* buyer, LOT lot, uint32_t count);
 
+	// Whether buyer meets the item's own requirements (reqPrecondition) for buying it. The vendor window checks them
+	// in the vendor buy context and greys the item out without a tooltip (an unnamed function in LWOVendorComponent,
+	// LWOItemComponent::StaticCheckUseRequirements).
+	static bool MeetsBuyRequirements(Entity& buyer, const std::string& reqPrecondition);
+
 	// SellToVendor / BuybackFromVendor from player (sent from sysAddr), for the item with object ID itemObjID.
 	void SellToVendor(Entity& player, const SystemAddress& sysAddr, LWOOBJID itemObjID, int32_t count);
 	void BuybackFromVendor(Entity& player, const SystemAddress& sysAddr, LWOOBJID itemObjID, int32_t count);

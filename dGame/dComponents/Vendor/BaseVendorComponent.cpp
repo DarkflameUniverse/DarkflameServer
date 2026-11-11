@@ -19,6 +19,7 @@
 #include "Item.h"
 #include "EconomyLedger.h"
 #include "VendorPricing.h"
+#include "Preconditions.h"
 
 #include <algorithm>
 #include <ranges>
@@ -186,6 +187,11 @@ void BaseVendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 	int itemCompID = compRegistryTable->GetByIDAndType(lot, eReplicaComponentType::ITEM);
 	CDItemComponent itemComp = itemComponentTable->GetItemComponentByID(itemCompID);
 
+	if (!MeetsBuyRequirements(*buyer, itemComp.reqPrecondition)) {
+		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
+		return;
+	}
+
 	// Extra currency that needs to be deducted in case of crafting
 	auto craftingCurrencies = CDItemComponentTable::ParseCraftingCurrencies(itemComp);
 	for (const auto& [crafintCurrencyLOT, crafintCurrencyCount]: craftingCurrencies) {
@@ -231,6 +237,11 @@ void BaseVendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 	if (coinCost > 0) metrics.currencyDelta = -static_cast<int32_t>(coinCost);
 	inventoryComponent->AddItem(lot, count, eLootSourceType::VENDOR, eInventoryType::INVALID, {}, LWOOBJID_EMPTY, true, false, LWOOBJID_EMPTY, eInventoryType::INVALID, 0, false, -1, metrics);
 	SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_SUCCESS);
+}
+
+bool BaseVendorComponent::MeetsBuyRequirements(Entity& buyer, const std::string& reqPrecondition) {
+	if (reqPrecondition.empty()) return true;
+	return PreconditionExpression(reqPrecondition).Check(&buyer, PreconditionContext::VendorBuy, false);
 }
 
 bool BaseVendorComponent::SetupItem(LOT item) {
