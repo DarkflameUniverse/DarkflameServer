@@ -154,6 +154,8 @@ void PropertyEntranceComponent::OnPropertyEntranceSync(Entity* entity, bool incl
 	IProperty::PropertyLookup propertyLookup;
 	propertyLookup.mapId = m_MapID;
 	propertyLookup.searchString = filterText;
+	propertyLookup.includeNullName = includeNullAddress;
+	propertyLookup.includeNullDescription = includeNullDescription;
 	propertyLookup.sortChoice = static_cast<ePropertySortType>(sortMethod);
 	// Live listed every property of the player's friends and of the account's other characters in the friends list,
 	// whatever its access type (64 friend entries with accessType 0 in the captured replies); the client locks the
