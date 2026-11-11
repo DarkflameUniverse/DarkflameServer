@@ -28,6 +28,7 @@ set(DGAMETEST_SOURCES
 	"SetCurrencySourceTests.cpp"
 	"LootDropPositionTests.cpp"
 	"LootActivityCoinsTests.cpp"
+	"PreconditionCheckTests.cpp"
 	"PreconditionItemCostTests.cpp"
 	"SpiderQueenTests.cpp"
 	"TacArcTests.cpp"

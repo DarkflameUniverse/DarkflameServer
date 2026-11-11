@@ -196,7 +196,10 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 	case PreconditionType::LegoClubMember:
 		return true; // Live LU opened LEGO CLUB to All players at some point, so always return true
 	case PreconditionType::NoInteraction:
-		return false; // TODO: requires tracking the player's currently active interaction object; DLU does not track this
+		// Passes while the player is not interacting with anything (GetPlayerInteraction answers no object). The
+		// client keeps that itself and does not tell the server when most interactions end; taming a pet is the
+		// one the server follows from start to end.
+		return PetComponent::GetTamingPet(player->GetObjectID()) == nullptr;
 	case PreconditionType::HasLevel:
 		return levelComponent->GetLevel() >= value;
 	case PreconditionType::NotFreeTrial:
