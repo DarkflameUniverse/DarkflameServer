@@ -118,6 +118,11 @@ bool Precondition::Check(Entity* player) const {
 }
 
 
+bool Precondition::ItemCountPasses(const PreconditionType type, const uint32_t held, const uint32_t count) {
+	// LWOPreconditionComponent::CheckPrecondition: type 3 is the opposite of type 2's count check
+	return type == PreconditionType::DoesNotHaveItem ? held < count : held >= count;
+}
+
 bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 	auto* character = player->GetCharacter();
 	auto [missionComponent, inventoryComponent, destroyableComponent, levelComponent] =
@@ -135,9 +140,8 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 	case PreconditionType::ItemNotEquipped:
 		return !inventoryComponent->IsEquipped(value);
 	case PreconditionType::HasItem:
-		return inventoryComponent->GetLotCount(value) >= count;
 	case PreconditionType::DoesNotHaveItem:
-		return inventoryComponent->IsEquipped(value) && count > 0;
+		return ItemCountPasses(type, inventoryComponent->GetLotCount(value), count);
 	case PreconditionType::HasAchievement:
 		if (missionComponent == nullptr) return false;
 		return missionComponent->GetMissionState(value) >= eMissionState::COMPLETE;
