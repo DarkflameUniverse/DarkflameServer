@@ -41,6 +41,7 @@ namespace BrickByBrick {
 	};
 
 	// PlaceModelResponse's response
+	constexpr int32_t PLACE_MODEL_OUT_OF_BOUNDS = 12; // the client's "placement bounds" refusal
 	constexpr int32_t PLACE_MODEL_PLACED = 14;
 	constexpr int32_t PLACE_MODEL_REMOVED = 16;
 

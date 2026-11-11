@@ -36,6 +36,7 @@
 #include "BrickByBrick.h"
 #include "eLootSourceType.h"
 #include "eKillType.h"
+#include "PropertyBounds.h"
 #include "PropertyBuilders.h"
 #include "BuildingMessages.h"
 
@@ -209,6 +210,13 @@ std::vector<NiPoint3> PropertyManagementComponent::GetPaths() const {
 	}
 
 	return paths;
+}
+
+bool PropertyManagementComponent::IsInsidePlot(const NiPoint3& position) const {
+	// The same path and height DownloadPropertyData gives the client
+	const auto zoneId = Game::zoneManager->GetZone()->GetWorldID();
+	const auto propertyTemplate = CDClientManager::GetTable<CDPropertyTemplateTable>()->GetByMapID(zoneId);
+	return PropertyBounds::IsPositionInside(position, GetPaths(), propertyTemplate.maxBuildHeight);
 }
 
 PropertyPrivacyOption PropertyManagementComponent::GetPrivacyOption() const {
@@ -535,6 +543,20 @@ void PropertyManagementComponent::UpdateModelPosition(Entity& builder, const LWO
 	if (itemInventoryType != eInventoryType::MODELS && itemInventoryType != eInventoryType::MODELS_IN_BBB && itemInventoryType != eInventoryType::TEMP_MODELS) {
 		LOG("Item %llu (LOT %i) is not in a model inventory and can not be placed", id, item->GetLot());
 
+		return;
+	}
+
+	// Outside the plot: nothing is placed and the item stays where it is. The client shows its "outside the property
+	// bounds" message for this answer and lets go of the placement.
+	if (!IsInsidePlot(position)) {
+		LOG("Player %llu tried to place model %llu at <%f, %f, %f>, outside the plot", builder.GetObjectID(), id, position.x, position.y, position.z);
+		GameMessages::PlaceModelResponse msg;
+		msg.target = entity->GetObjectID();
+		msg.position = position;
+		msg.propertyPlaqueID = m_Parent->GetObjectID();
+		msg.response = BrickByBrick::PLACE_MODEL_OUT_OF_BOUNDS;
+		msg.rotation = rotation;
+		msg.Send(entity->GetSystemAddress());
 		return;
 	}
 

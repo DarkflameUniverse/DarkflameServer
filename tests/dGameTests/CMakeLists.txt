@@ -18,6 +18,7 @@ set(DGAMETEST_SOURCES
 	"PowerUpStatisticTests.cpp"
 	"PlayerStatisticTests.cpp"
 	"BrickByBrickTests.cpp"
+	"PropertyBoundsTests.cpp"
 	"PropertyBuildersTests.cpp"
 	"ModularBuildTableTests.cpp"
 	"ModularBuildIdMigrationTests.cpp"
