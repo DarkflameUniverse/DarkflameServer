@@ -62,13 +62,13 @@ InstanceManager::InstanceManager(const std::string& externalIP) : mExternalIP{ e
 		GeneralUtils::TryParse<uint32_t>(Game::config->GetValue("max_instances")).value_or(InstanceLimits::DefaultMaxInstances);
 }
 
-InstanceLimits::eNewInstance InstanceManager::CheckNewInstance(const LWOMAPID mapID) const {
+InstanceLimits::eNewInstance InstanceManager::CheckNewInstance(const LWOMAPID mapID, const bool replacement) const {
 	const bool isInZoneTable = mapID != 0 && CDZoneTableTable::Query(mapID) != nullptr;
-	return InstanceLimits::CheckNewInstance(mapID, isInZoneTable, m_Instances.size(), m_MaxInstances);
+	return InstanceLimits::CheckNewInstance(mapID, isInZoneTable, m_Instances.size(), m_MaxInstances, replacement);
 }
 
-bool InstanceManager::CanCreateInstance(const LWOMAPID mapID, const LWOCLONEID cloneID) const {
-	switch (CheckNewInstance(mapID)) {
+bool InstanceManager::CanCreateInstance(const LWOMAPID mapID, const LWOCLONEID cloneID, const bool replacement) const {
+	switch (CheckNewInstance(mapID, replacement)) {
 	case InstanceLimits::eNewInstance::UnknownZone:
 		LOG("Tried to create an instance of map %i/%i, which is not in the ZoneTable.", mapID, cloneID);
 		return false;
@@ -88,7 +88,7 @@ const InstancePtr& InstanceManager::GetInstance(LWOMAPID mapID, bool isFriendTra
 	return CreateInstance(mapID, cloneID);
 }
 
-const InstancePtr& InstanceManager::CreateInstance(LWOMAPID mapID, LWOCLONEID cloneID) {
+const InstancePtr& InstanceManager::CreateInstance(LWOMAPID mapID, LWOCLONEID cloneID, const bool replacement) {
 	// If we are shutting down, return a nullptr so a new instance is not created.
 	if (m_IsShuttingDown) {
 		LOG("Tried to create a new instance map/instance/clone %i/%i/%i, but Master is shutting down.",
@@ -98,7 +98,7 @@ const InstancePtr& InstanceManager::CreateInstance(LWOMAPID mapID, LWOCLONEID cl
 		return g_Empty;
 	}
 
-	if (!CanCreateInstance(mapID, cloneID)) return g_Empty;
+	if (!CanCreateInstance(mapID, cloneID, replacement)) return g_Empty;
 
 	int softCap = 8;
 	int maxPlayers = 12;
@@ -387,7 +387,7 @@ const InstancePtr& InstanceManager::FindInstanceWithPrivate(LWOMAPID mapID, LWOI
 	return g_Empty;
 }
 
-const InstancePtr& InstanceManager::CreatePrivateInstance(LWOMAPID mapID, LWOCLONEID cloneID, const std::string& password) {
+const InstancePtr& InstanceManager::CreatePrivateInstance(LWOMAPID mapID, LWOCLONEID cloneID, const std::string& password, const bool replacement) {
 	const auto& instance = FindPrivateInstance(password);
 
 	if (instance != nullptr) {
@@ -402,7 +402,7 @@ const InstancePtr& InstanceManager::CreatePrivateInstance(LWOMAPID mapID, LWOCLO
 		return g_Empty;
 	}
 
-	if (!CanCreateInstance(mapID, cloneID)) return g_Empty;
+	if (!CanCreateInstance(mapID, cloneID, replacement)) return g_Empty;
 
 	int maxPlayers = 999;
 
