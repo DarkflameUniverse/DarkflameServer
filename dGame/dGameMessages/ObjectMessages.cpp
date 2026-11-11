@@ -128,9 +128,10 @@ namespace GameMessages {
 				});
 		}
 
-		// The property browser was closed without a launch, or the player died with it open
-		// (LWOPropertyEntranceComponent::onPropertyEntranceSelected)
-		if (args == u"CancelLaunch" && entity.HasComponent(eReplicaComponentType::PROPERTY_ENTRANCE)) {
+		// The property browser or the multi-zone menu was closed without a launch, or the player died with it open
+		// (LWOPropertyEntranceComponent::onPropertyEntranceSelected;
+		// LWOMultiZoneEntranceComponent::MultiZoneEntranceSelected, Run)
+		if (args == u"CancelLaunch" && (entity.HasComponent(eReplicaComponentType::PROPERTY_ENTRANCE) || entity.HasComponent(eReplicaComponentType::MULTI_ZONE_ENTRANCE))) {
 			PropertyEntranceComponent::CancelLaunch(*player);
 		}
 
