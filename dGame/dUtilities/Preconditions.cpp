@@ -59,42 +59,7 @@ bool Precondition::Check(Entity* player) const {
 		return true; // There are very few of these
 	}
 
-	bool any;
-
-	// Guesses
-	switch (type) {
-	case PreconditionType::HasItem:
-	case PreconditionType::ItemEquipped:
-	case PreconditionType::HasAchievement:
-	case PreconditionType::MissionAvailable:
-	case PreconditionType::OnMission:
-	case PreconditionType::MissionComplete:
-	case PreconditionType::PetDeployed:
-	case PreconditionType::HasFlag:
-	case PreconditionType::WithinShape:
-	case PreconditionType::InBuild:
-	case PreconditionType::TeamCheck:
-	case PreconditionType::IsPetTaming:
-	case PreconditionType::HasFaction:
-	case PreconditionType::DoesNotHaveFaction:
-	case PreconditionType::HasRacingLicence:
-	case PreconditionType::DoesNotHaveRacingLicence:
-	case PreconditionType::LegoClubMember:
-	case PreconditionType::NoInteraction:
-	case PreconditionType::NotFreeTrial:
-	case PreconditionType::MissionActive:
-	case PreconditionType::DoesNotHaveFlag:
-		any = true;
-		break;
-	case PreconditionType::DoesNotHaveItem:
-	case PreconditionType::ItemNotEquipped:
-	case PreconditionType::HasLevel:
-		any = false;
-		break;
-	default:
-		any = true;
-		break;
-	}
+	const bool any = MetByAnyValue(type);
 
 	auto passedAny = false;
 
@@ -117,6 +82,21 @@ bool Precondition::Check(Entity* player) const {
 	return passedAny;
 }
 
+
+bool Precondition::MetByAnyValue(const PreconditionType type) {
+	// LWOPreconditionComponent::CheckPrecondition: every list check passes on the first value that
+	// meets it, and the "not" types are the opposite of that: none of the values may meet the positive check
+	switch (type) {
+	case PreconditionType::ItemNotEquipped:
+	case PreconditionType::DoesNotHaveItem:
+	case PreconditionType::DoesNotHaveFaction:
+	case PreconditionType::DoesNotHaveRacingLicence:
+	case PreconditionType::DoesNotHaveFlag:
+		return false;
+	default:
+		return true;
+	}
+}
 
 bool Precondition::ItemCountPasses(const PreconditionType type, const uint32_t held, const uint32_t count) {
 	// LWOPreconditionComponent::CheckPrecondition: type 3 is the opposite of type 2's count check

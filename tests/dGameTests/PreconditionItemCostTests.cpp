@@ -43,3 +43,17 @@ TEST(PreconditionItemCostTests, DoesNotHaveItemIsTheOppositeOfHasItem) {
 	EXPECT_TRUE(Precondition::ItemCountPasses(PreconditionType::HasItem, 1, 1));
 	EXPECT_FALSE(Precondition::ItemCountPasses(PreconditionType::HasItem, 4, 5));
 }
+
+// The client's list checks stop at the first value that meets them; the "not" types negate that, so every value
+// has to pass. Precondition 66 (DoesNotHaveFaction "1,33") fails for a player of faction 1.
+TEST(PreconditionItemCostTests, NotTypesNeedEveryValue) {
+	for (const auto type : { PreconditionType::ItemNotEquipped, PreconditionType::DoesNotHaveItem, PreconditionType::DoesNotHaveFaction,
+		PreconditionType::DoesNotHaveRacingLicence, PreconditionType::DoesNotHaveFlag }) {
+		EXPECT_FALSE(Precondition::MetByAnyValue(type)) << static_cast<int>(type);
+	}
+	for (const auto type : { PreconditionType::ItemEquipped, PreconditionType::HasItem, PreconditionType::HasAchievement,
+		PreconditionType::MissionAvailable, PreconditionType::OnMission, PreconditionType::MissionComplete, PreconditionType::HasFlag,
+		PreconditionType::HasFaction, PreconditionType::HasRacingLicence, PreconditionType::MissionActive, PreconditionType::HasLevel }) {
+		EXPECT_TRUE(Precondition::MetByAnyValue(type)) << static_cast<int>(type);
+	}
+}
