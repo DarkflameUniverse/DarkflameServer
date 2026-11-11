@@ -62,6 +62,11 @@ bool PropertyEntranceComponent::IsFriendsSort(const int32_t sortMethod) {
 	return sortMethod == SORT_TYPE_FEATURED || sortMethod == SORT_TYPE_FRIENDS;
 }
 
+bool PropertyEntranceComponent::CanVisit(const uint32_t accessType, const bool isFriend) {
+	if (accessType >= static_cast<uint32_t>(PropertyPrivacyOption::Public)) return true;
+	return isFriend && accessType >= static_cast<uint32_t>(PropertyPrivacyOption::Friends);
+}
+
 void PropertyEntranceComponent::OnEnterProperty(Entity* entity, uint32_t index, bool returnToZone, const SystemAddress& sysAddr) {
 	LWOCLONEID cloneId = 0;
 
@@ -80,6 +85,13 @@ void PropertyEntranceComponent::OnEnterProperty(Entity* entity, uint32_t index, 
 		const auto& query = pair->second;
 
 		if (index >= query.size()) return;
+
+		// The friends list also holds properties the player may not visit (private ones, and those of the account's
+		// other characters); the client draws a lock on them. Selecting one anyway goes nowhere.
+		if (!CanVisit(query[index].accessType, query[index].isFriend)) {
+			LOG("Player %llu selected property clone %u, which is not open to them", entity->GetObjectID(), query[index].cloneId);
+			return;
+		}
 
 		cloneId = query[index].cloneId;
 	}
@@ -143,7 +155,10 @@ void PropertyEntranceComponent::OnPropertyEntranceSync(Entity* entity, bool incl
 	propertyLookup.mapId = m_MapID;
 	propertyLookup.searchString = filterText;
 	propertyLookup.sortChoice = static_cast<ePropertySortType>(sortMethod);
-	propertyLookup.playerSort = static_cast<uint32_t>(IsFriendsSort(sortMethod) ? PropertyPrivacyOption::Friends : PropertyPrivacyOption::Public);
+	// Live listed every property of the player's friends and of the account's other characters in the friends list,
+	// whatever its access type (64 friend entries with accessType 0 in the captured replies); the client locks the
+	// ones that are closed. The other lists only hold public properties.
+	propertyLookup.playerSort = static_cast<uint32_t>(IsFriendsSort(sortMethod) ? PropertyPrivacyOption::Private : PropertyPrivacyOption::Public);
 	propertyLookup.playerId = character->GetID();
 	propertyLookup.numResults = numResults;
 	propertyLookup.startIndex = startIndex;
@@ -159,7 +174,8 @@ void PropertyEntranceComponent::OnPropertyEntranceSync(Entity* entity, bool incl
 		}
 		auto& entry = entries.emplace_back();
 
-		entry.isOwned = entry.cloneId == otherCharacter->cloneId;
+		// Live: only the first entry (the player's own property) is ever marked as owned
+		entry.isOwned = false;
 		entry.ownerName = GeneralUtils::UTF8ToUTF16(otherCharacter->name);
 		entry.cloneId = propertyEntry.cloneId;
 		entry.name = GeneralUtils::UTF8ToUTF16(propertyEntry.name);

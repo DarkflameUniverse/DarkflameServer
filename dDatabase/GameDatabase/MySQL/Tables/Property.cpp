@@ -37,15 +37,22 @@ IProperty::PropertyEntranceResult MySQLDatabase::GetProperties(const IProperty::
 		    OR ci.name LIKE ?
 		)
 		AND p.privacy_option >= ?
-		AND p.owner_id IN (
-			SELECT fr.requested_player AS player FROM (
-				SELECT CASE 
-				WHEN player_id = ? THEN friend_id 
-				WHEN friend_id = ? THEN player_id 
-				END AS requested_player FROM friends
-			) AS fr 
-			JOIN charinfo AS ci ON ci.id = fr.requested_player 
-			WHERE fr.requested_player IS NOT NULL AND fr.requested_player != ?
+		AND (
+			p.owner_id IN (
+				SELECT fr.requested_player AS player FROM (
+					SELECT CASE 
+					WHEN player_id = ? THEN friend_id 
+					WHEN friend_id = ? THEN player_id 
+					END AS requested_player FROM friends
+				) AS fr 
+				JOIN charinfo AS ci ON ci.id = fr.requested_player 
+				WHERE fr.requested_player IS NOT NULL AND fr.requested_player != ?
+			)
+			OR p.owner_id IN (
+				SELECT alt.id FROM charinfo AS alt
+				WHERE alt.id != ?
+				AND alt.account_id = (SELECT me.account_id FROM charinfo AS me WHERE me.id = ?)
+			)
 		) ORDER BY ci.name ASC
 		)QUERY";
 		const auto completeQuery = "SELECT p.* " + query + " LIMIT ? OFFSET ?;";
@@ -56,6 +63,8 @@ IProperty::PropertyEntranceResult MySQLDatabase::GetProperties(const IProperty::
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
 			params.playerSort,
+			params.playerId,
+			params.playerId,
 			params.playerId,
 			params.playerId,
 			params.playerId,
@@ -70,6 +79,8 @@ IProperty::PropertyEntranceResult MySQLDatabase::GetProperties(const IProperty::
 			"%" + params.searchString + "%",
 			"%" + params.searchString + "%",
 			params.playerSort,
+			params.playerId,
+			params.playerId,
 			params.playerId,
 			params.playerId,
 			params.playerId
