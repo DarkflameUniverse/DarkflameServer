@@ -101,17 +101,16 @@ namespace GameMessages {
 	}
 
 	void RequestPlatformResync::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// A mover answers with where the server has it (live: travelling 2 with its percent and position, or waiting at
-		// a waypoint with the time waited)
+		// The client asks once for each platform of an object whose physics are ready, and live answered every one: a
+		// mover with where it was (travelling 2 with its percent and position, or waiting at a waypoint), a NJ
+		// counterweight (a simple mover) waiting at its start, and a mover without a path waiting at waypoint 0 of none.
+		// The client's simple mover takes its waypoints from the answer and is put at the first; a mover without a
+		// path does nothing with it.
 		auto* const platform = entity.GetComponent<MovingPlatformComponent>();
-		if (!platform || !platform->IsMover()) {
-			// Nothing else has waypoints to resync to: the client's simple mover reads them from its own two point path
-			// (LWOPlatformSimpleMover::Resync, a crash without one) and would set off on a travelling state
-			return;
-		}
+		if (!platform) return;
 		PlatformResync resync;
 		resync.target = entity.GetObjectID();
-		platform->FillResync(resync);
+		if (!platform->FillResync(resync)) return;
 		resync.Send(sysAddr);
 	}
 

@@ -868,22 +868,30 @@ void MovingPlatformComponent::Run(const float deltaTime) {
 	}
 }
 
-void MovingPlatformComponent::FillResync(GameMessages::PlatformResync& resync) const {
-	auto* const mover = GetSubComponent(eMoverSubComponentType::mover);
-	resync.bReverse = mover->mInReverse;
-	resync.bStopAtDesiredWaypoint = mover->mShouldStopAtDesiredWaypoint;
-	resync.eState = static_cast<eMovementPlatformState>(mover->mState);
-	resync.fIdleTimeElapsed = mover->mIdleTimeElapsed;
-	resync.fMoveTimeElapsed = mover->mMoveTimeElapsed;
-	resync.fPercentBetweenPoints = std::min(mover->mPercentBetweenPoints, 1.0f);
-	resync.iDesiredWaypointIndex = mover->mDesiredWaypointIndex;
-	resync.iIndex = static_cast<int32_t>(mover->mCurrentWaypointIndex);
-	resync.iNextIndex = static_cast<int32_t>(mover->mNextWaypointIndex);
-	resync.ptUnexpectedLocation = mover->mPosition;
-	const auto& from = mover->mPath->pathWaypoints[mover->mCurrentWaypointIndex].rotation;
-	const auto& to = mover->mPath->pathWaypoints[mover->mNextWaypointIndex].rotation;
-	const auto rotation = glm::slerp(glm::quat(from.w, from.x, from.y, from.z), glm::quat(to.w, to.x, to.y, to.z), resync.fPercentBetweenPoints);
-	resync.qUnexpectedRotation = NiQuaternion(rotation.w, rotation.x, rotation.y, rotation.z);
+// What live answered a client's request with: the state of the platform (a mover's, a simple mover's on its own path,
+// or a mover's without a path: waiting at waypoint 0 of none, at no position and with no rotation), where it is, and
+// the rotation between its two waypoints'. The client gives the message to every platform of the object; the first
+// one's state is sent.
+bool MovingPlatformComponent::FillResync(GameMessages::PlatformResync& resync) const {
+	if (m_SubComponents.empty()) return false;
+	const auto& platform = *m_SubComponents.front();
+	resync.bReverse = platform.mInReverse;
+	resync.bStopAtDesiredWaypoint = platform.mShouldStopAtDesiredWaypoint;
+	resync.eState = static_cast<eMovementPlatformState>(platform.mState);
+	resync.fIdleTimeElapsed = platform.mIdleTimeElapsed;
+	resync.fMoveTimeElapsed = platform.mMoveTimeElapsed;
+	resync.fPercentBetweenPoints = std::min(platform.mPercentBetweenPoints, 1.0f);
+	resync.iDesiredWaypointIndex = platform.mDesiredWaypointIndex;
+	resync.iIndex = static_cast<int32_t>(platform.mCurrentWaypointIndex);
+	resync.iNextIndex = static_cast<int32_t>(platform.mNextWaypointIndex);
+	resync.ptUnexpectedLocation = platform.mPosition;
+	resync.qUnexpectedRotation = QuatUtils::IDENTITY;
+	if (platform.mPath != nullptr) {
+		const auto& from = platform.mPath->pathWaypoints[platform.mCurrentWaypointIndex].rotation;
+		const auto& to = platform.mPath->pathWaypoints[platform.mNextWaypointIndex].rotation;
+		resync.qUnexpectedRotation = from == to ? from : glm::slerp(from, to, resync.fPercentBetweenPoints);
+	}
+	return true;
 }
 
 void MovingPlatformComponent::SetSerialized(bool value) {

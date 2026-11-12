@@ -113,6 +113,55 @@ TEST_F(MovingPlatformComponentTest, SimpleMoverConstructionMatchesLive) {
 	EXPECT_EQ(Bits(idle), "00");
 }
 
+// Live answered every RequestPlatformResync. A NJ counterweight (the one constructed above) got: state 9, not
+// reversing, no desired waypoint, waypoints 0 and 1, percent 0, no times, its start position and its start rotation.
+// A mover without a path got: state 9, waypoints 0 and 0, no position and no rotation.
+TEST_F(MovingPlatformComponentTest, ResyncAnswersLikeLive) {
+	info.lot = 16141;
+	info.pos = NiPoint3(Float(0xc2e02255), Float(0x436d1992), Float(0xc32347e8));
+	info.rot = NiQuaternion(Float(0x3f6fa199), 0.0f, Float(0x3eb42497), 0.0f);
+	Entity counterweight(288300744895900123, info);
+	auto* const platform = counterweight.AddComponent<MovingPlatformComponent>(41, "");
+	GameMessages::PlatformResync resync;
+	ASSERT_TRUE(platform->FillResync(resync));
+	EXPECT_EQ(static_cast<uint32_t>(resync.eState), 9u);
+	EXPECT_FALSE(resync.bReverse);
+	EXPECT_FALSE(resync.bStopAtDesiredWaypoint);
+	EXPECT_EQ(resync.iDesiredWaypointIndex, -1);
+	EXPECT_EQ(resync.iIndex, 0);
+	EXPECT_EQ(resync.iNextIndex, 1);
+	EXPECT_EQ(resync.fPercentBetweenPoints, 0.0f);
+	EXPECT_EQ(resync.fIdleTimeElapsed, 0.0f);
+	EXPECT_EQ(resync.fMoveTimeElapsed, 0.0f);
+	EXPECT_EQ(resync.ptUnexpectedLocation, info.pos);
+	EXPECT_EQ(resync.qUnexpectedRotation, info.rot);
+
+	// On its way: travelling from 0 to 1, where it is
+	platform->Run(0.11f);
+	platform->Run(0.5f);
+	GameMessages::PlatformResync travelling;
+	ASSERT_TRUE(platform->FillResync(travelling));
+	EXPECT_EQ(static_cast<uint32_t>(travelling.eState), 2u);
+	EXPECT_EQ(travelling.iIndex, 0);
+	EXPECT_EQ(travelling.iNextIndex, 1);
+	EXPECT_NEAR(travelling.fPercentBetweenPoints, 0.5f, 0.001f);
+	EXPECT_NEAR(travelling.ptUnexpectedLocation.y, info.pos.y - 1.25f, 0.001f);
+
+	info.lot = 2349;
+	info.pos = NiPoint3(10.0f, 20.0f, 30.0f);
+	Entity pathless(288300744895900124, info);
+	auto* const mover = pathless.AddComponent<MovingPlatformComponent>(-1, "");
+	GameMessages::PlatformResync none;
+	ASSERT_TRUE(mover->FillResync(none));
+	EXPECT_EQ(static_cast<uint32_t>(none.eState), 9u);
+	EXPECT_EQ(none.iDesiredWaypointIndex, -1);
+	EXPECT_EQ(none.iIndex, 0);
+	EXPECT_EQ(none.iNextIndex, 0);
+	EXPECT_EQ(none.ptUnexpectedLocation, NiPoint3(0.0f, 0.0f, 0.0f));
+	EXPECT_EQ(none.qUnexpectedRotation, QuatUtils::IDENTITY);
+	info.rot = QuatUtils::IDENTITY;
+}
+
 // A simple mover is a platform on its own two waypoint path, run once. Sent to its end it waits the shortest wait at
 // waypoint 0 (9), serializes travelling from it (2), and after platformMoveTime it has arrived: stopped at its final
 // waypoint 1 (28), moved by platformMove, and turned round
