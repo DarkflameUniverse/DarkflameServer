@@ -97,7 +97,7 @@ public:
 	bool mShouldStopAtDesiredWaypoint = false;
 	// From the current waypoint (0) to the next (1)
 	float mPercentBetweenPoints = 0;
-	// Where it is now: its object's position, which its linear velocity moves
+	// Where it is now: its object's position, which its linear velocity moves. Nowhere (0, 0, 0) without a path.
 	NiPoint3 mPosition{};
 	// The linear velocity the platform gave its object when it last set off (or last looked, between waypoints of
 	// different speeds). It is only taken away where the platform stops and at either end of the path, so through a
@@ -132,7 +132,6 @@ public:
  */
 class MoverSubComponent final : public PlatformSubComponent {
 public:
-	MoverSubComponent(const NiPoint3& startPos) { mPosition = startPos; }
 	eMoverSubComponentType GetType() const override { return eMoverSubComponentType::mover; }
 };
 
@@ -151,7 +150,6 @@ NiPoint3 CalcRotatorAngularVelocity(float rotX, float rotY, float rotZ, float ra
  */
 class RotatorSubComponent final : public PlatformSubComponent {
 public:
-	RotatorSubComponent(const NiPoint3& startPos) { mPosition = startPos; }
 	eMoverSubComponentType GetType() const override { return eMoverSubComponentType::rotater; }
 
 	// rotX, rotY and rotZ times pi, and rate (seconds)
