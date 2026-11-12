@@ -71,7 +71,7 @@ namespace ePlatformStateFlag {
  */
 std::vector<eMoverSubComponentType> ChooseSubComponentTypes(int32_t componentID, const Entity& entity);
 
-// The first of ChooseSubComponentTypes (none when there are none): the one the server runs
+// The first of ChooseSubComponentTypes (none when there are none)
 eMoverSubComponentType ChooseMoverSubComponentType(int32_t componentID, const Entity& entity);
 
 /**
@@ -298,12 +298,17 @@ public:
 	size_t GetLastWaypointIndex() const;
 
 	/**
-	 * The mover or rotator the server runs (the first subcomponent), if it is one
+	 * The subcomponent of a type, if the platform has one
+	 */
+	PlatformSubComponent* GetSubComponent(eMoverSubComponentType type) const;
+
+	/**
+	 * The mover, or without one the rotator, if the platform has one
 	 */
 	PlatformSubComponent* GetMoverSubComponent() const;
 
 	/**
-	 * Returns the simple mover sub component, if this platform is a simple mover
+	 * The simple mover, if the platform has one
 	 */
 	SimpleMoverSubComponent* GetSimpleMoverSubComponent() const;
 
@@ -335,7 +340,7 @@ private:
 	bool m_DirtyPath = false;
 
 	/**
-	 * The type of the first subcomponent, the one the server runs (none without one)
+	 * The type of the first subcomponent (none without one)
 	 */
 	eMoverSubComponentType m_MoverSubComponentType = eMoverSubComponentType::none;
 
@@ -378,8 +383,11 @@ private:
 	// Tells the scripts, then a platform that travels on waits at the waypoint
 	bool PlatformHandleWaypointArrived(PlatformSubComponent& platform, uint32_t index, bool atDesiredWaypoint, bool atLastWaypoint);
 	void PlatformGotoWaypoint(PlatformSubComponent& platform, uint32_t index, bool stopAtWaypoint);
+	void PlatformStart(PlatformSubComponent& platform);
+	void PlatformStop(PlatformSubComponent& platform);
+	void PlatformWarpToWaypoint(PlatformSubComponent& platform, size_t index);
 	// Puts the object where the platform is, without a serialization of its physics
-	void MoveObject(const PlatformSubComponent& platform);
+	void MoveObject(const PlatformSubComponent& platform, bool atWaypoint = false);
 	void SetObjectTransform(const NiPoint3& position, const NiQuaternion& rotation);
 	// A platform (mover or simple mover) on its path
 	bool RunPlatform(PlatformSubComponent& platform, float deltaTime);
@@ -394,7 +402,7 @@ public:
 	// The mover's state as a PlatformResync gives it (RequestPlatformResync)
 	void FillResync(GameMessages::PlatformResync& resync) const;
 
-	// A mover on a path, run by the server (a rotater only spins: no waypoints)
+	// Whether the platform has a mover on a path
 	bool IsMover() const;
 
 	// Whether the platform follows a path (its attached_path); a simple mover without one has no waypoints
