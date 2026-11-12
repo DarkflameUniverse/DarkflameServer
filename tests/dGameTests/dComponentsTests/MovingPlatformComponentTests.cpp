@@ -664,6 +664,75 @@ TEST_F(MovingPlatformComponentTest, RotatorTurnsItsObject) {
 	EXPECT_EQ(entity.GetPosition(), NiPoint3(1.0f, 2.0f, 3.0f));
 }
 
+// A rotator sent to a waypoint never gets there: one ahead sends it forwards, one behind backwards, as the client's
+// rotator is sent either way. Sent the way it turns it (again) travels; sent the other way it turns round and its
+// object, put in the waypoint's rotation as a resynced client's is, turns the other way.
+TEST_F(MovingPlatformComponentTest, RotatorSentToAWaypointTurnsThatWay) {
+	Path path;
+	path.pathType = PathType::MovingPlatform;
+	path.pathName = "TestRotatorWaypointPath";
+	path.pathBehavior = PathBehavior::Loop;
+	PathWaypoint first;
+	first.position = NiPoint3(1.0f, 2.0f, 3.0f);
+	PathWaypoint second = first;
+	second.position = NiPoint3(10.0f, 2.0f, 3.0f);
+	PathWaypoint third = first;
+	third.position = NiPoint3(20.0f, 2.0f, 3.0f);
+	path.pathWaypoints = { first, second, third };
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+
+	info.pos = NiPoint3(10.0f, 2.0f, 3.0f);
+	info.rot = QuatUtils::IDENTITY;
+	info.settings.Insert<bool>(u"platformIsRotater", true);
+	info.settings.Insert<float>(u"rotY", 0.5f);
+	info.settings.Insert<float>(u"rate", 2.0f);
+	info.settings.Insert<int32_t>(u"attached_path_start", 1);
+	info.settings.Insert<bool>(u"startPathingOnLoad", false);
+	Entity entity(288300744895900125, info);
+	info.settings.values.clear();
+	entity.AddComponent<SimplePhysicsComponent>(-1);
+	auto* const platform = entity.AddComponent<MovingPlatformComponent>(-1, "TestRotatorWaypointPath");
+	auto* const rotator = platform->GetSubComponent(eMoverSubComponentType::rotater);
+	ASSERT_NE(rotator, nullptr);
+	EXPECT_EQ(rotator->mState, 12u);
+	EXPECT_EQ(rotator->mCurrentWaypointIndex, 1u);
+	platform->Run(1.0f);
+	EXPECT_EQ(entity.GetRotation(), QuatUtils::IDENTITY);
+
+	// Forwards, the way it is set: it travels and turns
+	platform->GotoWaypoint(2);
+	EXPECT_EQ(rotator->mState, 2u);
+	EXPECT_FALSE(rotator->mInReverse);
+	EXPECT_EQ(rotator->mDesiredWaypointIndex, 2);
+	platform->Run(1.0f);
+	EXPECT_NEAR(entity.GetRotation().w, 0.7071f, 0.001f);
+	EXPECT_NEAR(entity.GetRotation().y, -0.7071f, 0.001f);
+	EXPECT_EQ(rotator->mCurrentWaypointIndex, 1u);
+
+	// Backwards: it turns round, from the waypoint's rotation
+	platform->GotoWaypoint(0);
+	EXPECT_EQ(rotator->mState & 7u, 2u);
+	EXPECT_TRUE(rotator->mInReverse);
+	EXPECT_EQ(entity.GetRotation(), QuatUtils::IDENTITY);
+	GameMessages::PlatformResync resync;
+	ASSERT_TRUE(platform->FillResync(resync));
+	EXPECT_TRUE(resync.bReverse);
+	EXPECT_EQ(resync.iIndex, 1);
+	platform->Run(1.0f);
+	EXPECT_NEAR(entity.GetRotation().w, 0.7071f, 0.001f);
+	EXPECT_NEAR(entity.GetRotation().y, 0.7071f, 0.001f);
+
+	// Stopped, and sent backwards again: it travels on the way it was
+	platform->StopPathing();
+	EXPECT_EQ(rotator->mState & 7u, 4u);
+	platform->GotoWaypoint(0);
+	EXPECT_EQ(rotator->mState, 2u);
+	EXPECT_TRUE(rotator->mInReverse);
+	platform->Run(1.0f);
+	EXPECT_NEAR(std::abs(entity.GetRotation().y), 1.0f, 0.001f);
+	EXPECT_EQ(entity.GetPosition(), NiPoint3(10.0f, 2.0f, 3.0f));
+}
+
 // An object with both a mover and a rotator (platformIsMover and platformIsRotater): the client makes both and runs
 // both. The mover carries the object along the path while the rotator turns it; where the mover arrives the object is
 // put in the waypoint's rotation, and the rotator turns it on from there.
