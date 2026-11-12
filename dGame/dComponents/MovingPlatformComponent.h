@@ -397,8 +397,8 @@ private:
 public:
 	void Run(float deltaTime) override;
 
-	// The mover's state as a PlatformResync gives it (RequestPlatformResync)
-	void FillResync(GameMessages::PlatformResync& resync) const;
+	// The platform's state as a PlatformResync gives it (the answer to RequestPlatformResync); false without a platform
+	bool FillResync(GameMessages::PlatformResync& resync) const;
 
 	// Whether the platform has a mover on a path
 	bool IsMover() const;
