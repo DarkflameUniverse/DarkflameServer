@@ -66,10 +66,10 @@ namespace GameMessages {
 		const bool hasRotation = qUnexpectedRotation != QuatUtils::IDENTITY;
 		bitStream.Write(hasRotation);
 		if (hasRotation) {
+			bitStream.Write(qUnexpectedRotation.w);
 			bitStream.Write(qUnexpectedRotation.x);
 			bitStream.Write(qUnexpectedRotation.y);
 			bitStream.Write(qUnexpectedRotation.z);
-			bitStream.Write(qUnexpectedRotation.w);
 		}
 	}
 
@@ -92,10 +92,10 @@ namespace GameMessages {
 		VALIDATE_READ(bitStream.Read(hasRotation));
 		qUnexpectedRotation = QuatUtils::IDENTITY;
 		if (hasRotation) {
+			VALIDATE_READ(bitStream.Read(qUnexpectedRotation.w));
 			VALIDATE_READ(bitStream.Read(qUnexpectedRotation.x));
 			VALIDATE_READ(bitStream.Read(qUnexpectedRotation.y));
 			VALIDATE_READ(bitStream.Read(qUnexpectedRotation.z));
-			VALIDATE_READ(bitStream.Read(qUnexpectedRotation.w));
 		}
 		return true;
 	}

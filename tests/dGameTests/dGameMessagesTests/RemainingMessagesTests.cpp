@@ -116,6 +116,20 @@ TEST_F(RemainingMessagesTests, StartPathingAndPlatformResyncMatchLegacy) {
 	rotated.qUnexpectedRotation = NiQuaternion(0.5f, 0.5f, -0.5f, 0.5f);
 	const auto copy = RoundTrip(rotated);
 	EXPECT_EQ(copy.qUnexpectedRotation, rotated.qUnexpectedRotation);
+
+	// The rotation goes w first, as live sent a NJ counterweight's (w 0.936, y 0.352)
+	GameMessages::PlatformResync counterweight;
+	counterweight.qUnexpectedRotation = NiQuaternion(0.936f, 0.0f, 0.352f, 0.0f);
+	RakNet::BitStream stream;
+	counterweight.Serialize(stream);
+	// two flags, nine 32 bit values, the location and the flag for a rotation
+	stream.IgnoreBits(2 + 9 * 32 + 3 * 32 + 1);
+	float first{}, second{}, third{}, fourth{};
+	ASSERT_TRUE(stream.Read(first) && stream.Read(second) && stream.Read(third) && stream.Read(fourth));
+	EXPECT_FLOAT_EQ(first, 0.936f);
+	EXPECT_FLOAT_EQ(second, 0.0f);
+	EXPECT_FLOAT_EQ(third, 0.352f);
+	EXPECT_FLOAT_EQ(fourth, 0.0f);
 }
 
 TEST_F(RemainingMessagesTests, SmallMovementMessagesMatchLegacy) {
