@@ -615,6 +615,77 @@ TEST_F(MovingPlatformComponentTest, RotatorTurnsItsObject) {
 	EXPECT_EQ(entity.GetPosition(), NiPoint3(1.0f, 2.0f, 3.0f));
 }
 
+// An object with both a mover and a rotator (platformIsMover and platformIsRotater): the client makes both and runs
+// both. The mover carries the object along the path while the rotator turns it; where the mover arrives the object is
+// put in the waypoint's rotation, and the rotator turns it on from there.
+TEST_F(MovingPlatformComponentTest, MoverAndRotatorBothRun) {
+	Path path;
+	path.pathType = PathType::MovingPlatform;
+	path.pathName = "TestMoverRotatorPath";
+	path.pathBehavior = PathBehavior::Once;
+	PathWaypoint first;
+	first.position = NiPoint3(0.0f, 0.0f, 0.0f);
+	first.speed = 5.0f;
+	PathWaypoint second = first;
+	second.position = NiPoint3(10.0f, 0.0f, 0.0f);
+	path.pathWaypoints = { first, second };
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+
+	info.pos = NiPoint3(0.0f, 0.0f, 0.0f);
+	info.rot = QuatUtils::IDENTITY;
+	info.settings.Insert<bool>(u"platformIsMover", true);
+	info.settings.Insert<bool>(u"platformIsRotater", true);
+	info.settings.Insert<float>(u"rotY", 0.5f);
+	info.settings.Insert<float>(u"rate", 2.0f);
+	Entity entity(288300744895900122, info);
+	info.settings.values.clear();
+	entity.AddComponent<SimplePhysicsComponent>(-1);
+	auto* const platform = entity.AddComponent<MovingPlatformComponent>(-1, "TestMoverRotatorPath");
+	auto* const mover = platform->GetSubComponent(eMoverSubComponentType::mover);
+	auto* const rotator = platform->GetSubComponent(eMoverSubComponentType::rotater);
+	ASSERT_NE(mover, nullptr);
+	ASSERT_NE(rotator, nullptr);
+	EXPECT_TRUE(platform->IsMover());
+	EXPECT_EQ(mover->mState, 9u);
+	EXPECT_EQ(rotator->mState, 2u);
+
+	// Both are written: the path, then type 4 and type 6 with a platform's data each
+	RakNet::BitStream stream;
+	platform->Serialize(stream, true);
+	const auto bits = Bits(stream);
+	const std::string moverType = "1" "00000100000000000000000000000000";
+	const std::string rotatorType = "1" "00000110000000000000000000000000";
+	const auto moverAt = bits.find(moverType);
+	ASSERT_NE(moverAt, std::string::npos);
+	EXPECT_NE(bits.find(rotatorType, moverAt + moverType.size()), std::string::npos);
+
+	// The mover waits its 0.1 s; the rotator turns from the start: a quarter turn a second
+	platform->Run(0.11f);
+	EXPECT_EQ(mover->mState, 2u);
+	platform->Run(0.89f);
+	EXPECT_NEAR(entity.GetPosition().x, 4.45f, 0.001f);
+	EXPECT_NEAR(entity.GetRotation().w, 0.7071f, 0.001f);
+	EXPECT_NEAR(entity.GetRotation().y, -0.7071f, 0.001f);
+
+	// At the end of the path the mover stops and the object is in the waypoint's rotation; the rotator goes on from it
+	platform->Run(1.2f);
+	EXPECT_EQ(mover->mState, 28u);
+	EXPECT_EQ(rotator->mState, 2u);
+	EXPECT_EQ(entity.GetPosition(), NiPoint3(10.0f, 0.0f, 0.0f));
+	const float angle = 1.2f * 3.14159265f / 2.0f;
+	EXPECT_NEAR(entity.GetRotation().w, std::cos(angle / 2.0f), 0.001f);
+	EXPECT_NEAR(entity.GetRotation().y, -std::sin(angle / 2.0f), 0.001f);
+	platform->Run(1.0f);
+	EXPECT_EQ(entity.GetPosition(), NiPoint3(10.0f, 0.0f, 0.0f));
+
+	// Stopped, neither goes on
+	platform->StopPathing();
+	EXPECT_EQ(rotator->mState & 7u, 4u);
+	const auto rotation = entity.GetRotation();
+	platform->Run(1.0f);
+	EXPECT_EQ(entity.GetRotation(), rotation);
+}
+
 // Live's movers at a waypoint between the ends of their path: the object is put at the waypoint and serialized waiting
 // there (9), keeps the velocity it came with for the wait (LWOPlatform::SetWaitingTime only takes it away at
 // an end or when stopped), and is serialized leaving (2) from where that took it, with the part of the next stretch it
