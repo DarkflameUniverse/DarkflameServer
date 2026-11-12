@@ -381,6 +381,8 @@ private:
 	// Tells the scripts, then a platform that travels on waits at the waypoint
 	bool PlatformHandleWaypointArrived(PlatformSubComponent& platform, uint32_t index, bool atDesiredWaypoint, bool atLastWaypoint);
 	void PlatformGotoWaypoint(PlatformSubComponent& platform, uint32_t index, bool stopAtWaypoint);
+	// Sends a rotator forwards or backwards
+	void RotatorSetMoving(RotatorSubComponent& rotator, bool reverse);
 	void PlatformStart(PlatformSubComponent& platform);
 	void PlatformStop(PlatformSubComponent& platform);
 	void PlatformWarpToWaypoint(PlatformSubComponent& platform, size_t index);

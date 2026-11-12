@@ -399,8 +399,13 @@ void MovingPlatformComponent::GotoWaypoint(uint32_t index, bool stopAtWaypoint) 
 // (the NJ falling tiles): a mover at a waypoint first waits there (9, or 25 at an end, with the desired waypoint), then
 // leaves (2).
 void MovingPlatformComponent::PlatformGotoWaypoint(PlatformSubComponent& platform, const uint32_t index, const bool stopAtWaypoint) {
-	if (platform.GetType() == eMoverSubComponentType::rotater) return;
 	if (platform.mPath == nullptr || index >= platform.mPath->pathWaypoints.size()) return;
+	if (platform.GetType() == eMoverSubComponentType::rotater) {
+		platform.mDesiredWaypointIndex = static_cast<int32_t>(index);
+		platform.mShouldStopAtDesiredWaypoint = stopAtWaypoint;
+		RotatorSetMoving(static_cast<RotatorSubComponent&>(platform), index < platform.mCurrentWaypointIndex);
+		return;
+	}
 	const auto& waypoints = platform.mPath->pathWaypoints;
 	const bool atWaypoint = (platform.mState & ReachedDesiredWaypoint) != 0;
 	if (atWaypoint && platform.mCurrentWaypointIndex == index) {
@@ -447,6 +452,32 @@ void MovingPlatformComponent::PlatformGotoWaypoint(PlatformSubComponent& platfor
 	}
 	PlatformResumeTravelling(platform, false);
 	SerializePlatform(platform);
+}
+
+// A rotator sent forwards or backwards, as the client's rotator has it (nothing in the client sends it either way: the
+// client has no handler for GoToWaypoint, the server sends platforms on). It travels; set the way it already turns
+// it starts turning, and set the other way it turns round and turns at the same rate the other way. It never gets to a
+// waypoint: one ahead of where it is on its path sends it forwards, one behind backwards.
+// The client's rotator only takes its direction from its path or from a PlatformResync, never from a serialization, so
+// a rotator that turned round is resynced: the client's platform then puts its object in the waypoint's rotation and
+// turns from there, as the object here is. An object's resync goes to all of its platforms, so one that also has a
+// mover is not resynced: its clients keep the rotator's old direction.
+void MovingPlatformComponent::RotatorSetMoving(RotatorSubComponent& rotator, const bool reverse) {
+	if (rotator.mPath == nullptr) return;
+	StartTravelling(rotator);
+	if (rotator.mInReverse != reverse) {
+		rotator.mInReverse = reverse;
+		if (m_SubComponents.size() == 1) {
+			SetObjectTransform(m_Parent->GetPosition(), rotator.mPath->pathWaypoints[rotator.mCurrentWaypointIndex].rotation);
+			GameMessages::PlatformResync resync;
+			resync.target = m_Parent->GetObjectID();
+			if (FillResync(resync)) resync.Send(UNASSIGNED_SYSTEM_ADDRESS);
+		}
+	} else {
+		// Setting off drops the two "reached" bits
+		rotator.mState &= MovementMask;
+	}
+	Game::entityManager->SerializeEntity(m_Parent);
 }
 
 void MovingPlatformComponent::StartPathing() {
