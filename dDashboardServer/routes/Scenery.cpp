@@ -279,9 +279,9 @@ namespace {
 	 * isn't drawn with newer code. 2: meshes carry their multishader tag; conversions without it drew glom parts with
 	 * the LEGO shader. 3: dark textures and the UV set each texture names. 4: the game's shaders draw the models
 	 * (manifest "techniques"), vertex colors go to them as stored. 5: an animated material alpha is its highest key. 6: flair tints are bytes over
-	 * 255 (they were over 63).
+	 * 255 (they were over 63). 7: node rotations are read row by row, so models with turned nodes are converted again.
 	 */
-	constexpr uint32_t FORMAT_VERSION = 6;
+	constexpr uint32_t FORMAT_VERSION = 7;
 
 	// A zone's lighting (WorldScene::Lighting) for the viewers' shaders
 	nlohmann::json LightingJson(const WorldScene::Lighting& lighting) {
