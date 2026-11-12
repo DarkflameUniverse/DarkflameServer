@@ -130,29 +130,13 @@ MovingPlatformComponent::MovingPlatformComponent(Entity* parent, const int32_t c
 	m_NoAutoStart = false;
 }
 
-// The subcomponents (one per type, in the client's order), and a simple mover's MovingPlatforms row
+// The subcomponents (one per type, in the client's order)
 void MovingPlatformComponent::LoadDataFromTemplate() {
 	for (const auto type : ChooseSubComponentTypes(m_ComponentID, *m_Parent)) {
 		if (type == eMoverSubComponentType::simpleMover) {
 			auto simpleMover = std::make_unique<SimpleMoverSubComponent>();
 			simpleMover->mStartPosition = m_Parent->GetDefaultPosition();
 			simpleMover->mStartRotation = m_Parent->GetDefaultRotation();
-
-			// The MovingPlatforms row, unless the object sets dbonly false
-			const bool dbOnly = m_Parent->GetVar<bool>(u"dbonly");
-			if (m_ComponentID > 0 && (!m_Parent->HasVar(u"dbonly") || dbOnly)) {
-				auto query = CDClientDatabase::CreatePreppedStmt(
-					"SELECT platformMoveX, platformMoveY, platformMoveZ, platformMoveTime, platformStartAtEnd FROM MovingPlatforms WHERE id = ?;");
-				query.bind(1, m_ComponentID);
-				auto result = query.execQuery();
-				if (!result.eof()) {
-					simpleMover->mMove = NiPoint3(result.getFloatField(0), result.getFloatField(1), result.getFloatField(2));
-					simpleMover->mMoveTime = result.getFloatField(3);
-					simpleMover->mStartAtEnd = result.getIntField(4) != 0;
-				} else {
-					LOG("LOT %i couldn't find simple mover %i in MovingPlatforms", m_Parent->GetLOT(), m_ComponentID);
-				}
-			}
 			m_SubComponents.push_back(std::move(simpleMover));
 		} else if (type == eMoverSubComponentType::rotater) {
 			m_SubComponents.push_back(std::make_unique<RotatorSubComponent>());
@@ -211,14 +195,18 @@ bool MovingPlatformComponent::StartsOnLoad() const {
 	return !m_Parent->HasVar(u"startPathingOnLoad") || m_Parent->GetVar<bool>(u"startPathingOnLoad");
 }
 
-// The object's settings go over the table's, unless it is db only. The simple mover then gets its own path, between
-// its two ends, and is at the end it starts at: a platform like any other on a path run once. Made stopped at its
-// waypoint (12), it waits there (9, as live constructed the NJ counterweights) unless startPathingOnLoad is false,
-// for the shortest wait as its waypoints have none, and sets off for its other end. Live's scripts for the NJ
-// spinners, which are simple movers that only move when used, stop them when they start up, and the simple movers
-// that wait for an event without such a script have startPathingOnLoad 0.
+// A simple mover's settings, read in the client's order: the object's own first (not its platformMove ones when it
+// has a MovingPlatforms row and is db only), then the row's platformMove and platformMoveTime over them, unless the
+// object sets dbonly false. So with a row the object's own only count with dbonly false, and without a row dbonly
+// means nothing. Whether it starts at its end only comes from the object.
+// The simple mover then gets its own path, between its two ends, and is at the end it starts at: a platform like any
+// other on a path run once. Made stopped at its waypoint (12), it waits there (9, as live constructed the NJ
+// counterweights) unless startPathingOnLoad is false, for the shortest wait as its waypoints have none, and sets off
+// for its other end. Live's scripts for the NJ spinners, which are simple movers that only move when used, stop them
+// when they start up, and the simple movers that wait for an event without such a script have startPathingOnLoad 0.
 void MovingPlatformComponent::SetupSimpleMover(SimpleMoverSubComponent& simpleMover) {
-	const bool dbOnly = m_Parent->GetVar<bool>(u"dbonly");
+	const bool hasRow = m_ComponentID > 0;
+	const bool dbOnly = hasRow && m_Parent->GetVar<bool>(u"dbonly");
 	if (m_Parent->HasVar(u"attached_path_start")) simpleMover.mStartAtEnd = m_Parent->GetVar<int32_t>(u"attached_path_start") != 0;
 	if (m_Parent->HasVar(u"platformStartAtEnd")) simpleMover.mStartAtEnd = m_Parent->GetVar<bool>(u"platformStartAtEnd");
 	if (!dbOnly) {
@@ -226,6 +214,19 @@ void MovingPlatformComponent::SetupSimpleMover(SimpleMoverSubComponent& simpleMo
 		if (m_Parent->HasVar(u"platformMoveY")) simpleMover.mMove.y = m_Parent->GetVar<float>(u"platformMoveY");
 		if (m_Parent->HasVar(u"platformMoveZ")) simpleMover.mMove.z = m_Parent->GetVar<float>(u"platformMoveZ");
 		if (m_Parent->HasVar(u"platformMoveTime")) simpleMover.mMoveTime = m_Parent->GetVar<float>(u"platformMoveTime");
+	}
+
+	if (hasRow && (!m_Parent->HasVar(u"dbonly") || dbOnly)) {
+		auto query = CDClientDatabase::CreatePreppedStmt(
+			"SELECT platformMoveX, platformMoveY, platformMoveZ, platformMoveTime FROM MovingPlatforms WHERE id = ?;");
+		query.bind(1, m_ComponentID);
+		auto result = query.execQuery();
+		if (!result.eof()) {
+			simpleMover.mMove = NiPoint3(result.getFloatField(0), result.getFloatField(1), result.getFloatField(2));
+			simpleMover.mMoveTime = result.getFloatField(3);
+		} else {
+			LOG("LOT %i couldn't find simple mover %i in MovingPlatforms", m_Parent->GetLOT(), m_ComponentID);
+		}
 	}
 
 	simpleMover.GeneratePath();
