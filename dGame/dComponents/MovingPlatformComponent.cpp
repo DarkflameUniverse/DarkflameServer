@@ -155,9 +155,9 @@ void MovingPlatformComponent::LoadDataFromTemplate() {
 			}
 			m_SubComponents.push_back(std::move(simpleMover));
 		} else if (type == eMoverSubComponentType::rotater) {
-			m_SubComponents.push_back(std::make_unique<RotatorSubComponent>(m_Parent->GetDefaultPosition()));
+			m_SubComponents.push_back(std::make_unique<RotatorSubComponent>());
 		} else {
-			m_SubComponents.push_back(std::make_unique<MoverSubComponent>(m_Parent->GetDefaultPosition()));
+			m_SubComponents.push_back(std::make_unique<MoverSubComponent>());
 		}
 	}
 	m_MoverSubComponentType = m_SubComponents.empty() ? eMoverSubComponentType::none : m_SubComponents.front()->GetType();
@@ -236,10 +236,14 @@ void MovingPlatformComponent::SetupSimpleMover(SimpleMoverSubComponent& simpleMo
 }
 
 // A mover is at its starting waypoint, stopped (12, as live constructed movers nothing had started). Unless
-// startPathingOnLoad is false it then waits the waypoint's wait and leaves (live: 9).
+// startPathingOnLoad is false it then waits the waypoint's wait and leaves (live: 9). Live constructed a mover without
+// a path waiting too (9), at waypoint 0 and at no position (0, 0, 0): it has nowhere to go.
 void MovingPlatformComponent::SetupMoverPath(PlatformSubComponent& mover) {
 	mover.mPath = m_Path != nullptr && !m_Path->pathWaypoints.empty() ? m_Path : nullptr;
-	if (mover.mPath == nullptr) return;
+	if (mover.mPath == nullptr) {
+		if (StartsOnLoad()) StartWaiting(mover);
+		return;
+	}
 	mover.mTimeBased = m_Path->movingPlatform.timeBasedMovement != 0;
 	mover.mInReverse = m_PathReverse;
 	PlatformProcessStateChange(mover, m_StartWaypoint);
@@ -281,10 +285,10 @@ bool MovingPlatformComponent::SetCurrentPath(const std::string& pathName, const 
 
 	for (auto& subComponent : m_SubComponents) {
 		if (subComponent->GetType() == eMoverSubComponentType::mover) {
-			subComponent = std::make_unique<MoverSubComponent>(m_Parent->GetPosition());
+			subComponent = std::make_unique<MoverSubComponent>();
 			SetupMoverPath(*subComponent);
 		} else if (subComponent->GetType() == eMoverSubComponentType::rotater) {
-			subComponent = std::make_unique<RotatorSubComponent>(m_Parent->GetPosition());
+			subComponent = std::make_unique<RotatorSubComponent>();
 			SetupRotator(static_cast<RotatorSubComponent&>(*subComponent));
 		}
 	}
