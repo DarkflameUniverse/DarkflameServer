@@ -113,6 +113,33 @@ TEST_F(MovingPlatformComponentTest, SimpleMoverConstructionMatchesLive) {
 	EXPECT_EQ(Bits(idle), "00");
 }
 
+// The client reads a simple mover's own settings first and its MovingPlatforms row after, so the row's platformMove
+// and platformMoveTime win unless the object sets dbonly false; db only, its own are not read at all. Without a row
+// dbonly means nothing and its own always count.
+TEST_F(MovingPlatformComponentTest, SimpleMoverSettingsInTheClientsOrder) {
+	info.lot = 16141;
+	const auto move = [this](const int32_t componentID, const LWOOBJID id) {
+		Entity entity(id, info);
+		auto* const platform = entity.AddComponent<MovingPlatformComponent>(componentID, "");
+		const auto* const simpleMover = platform->GetSimpleMoverSubComponent();
+		return simpleMover ? std::pair(simpleMover->mMove.y, simpleMover->mMoveTime) : std::pair(-1000.0f, -1000.0f);
+	};
+	info.settings.Insert<float>(u"platformMoveY", 5.0f);
+	info.settings.Insert<float>(u"platformMoveTime", 3.0f);
+	EXPECT_EQ(move(41, 288300744895900126), std::pair(-2.5f, 1.0f));
+	info.settings.Insert<bool>(u"dbonly", false);
+	EXPECT_EQ(move(41, 288300744895900127), std::pair(5.0f, 3.0f));
+	info.settings.values.clear();
+	info.settings.Insert<float>(u"platformMoveY", 5.0f);
+	info.settings.Insert<float>(u"platformMoveTime", 3.0f);
+	info.settings.Insert<bool>(u"dbonly", true);
+	EXPECT_EQ(move(41, 288300744895900128), std::pair(-2.5f, 1.0f));
+	// No row: a simple mover by its setting
+	info.settings.Insert<bool>(u"platformIsSimpleMover", true);
+	EXPECT_EQ(move(-1, 288300744895900129), std::pair(5.0f, 3.0f));
+	info.settings.values.clear();
+}
+
 // Live answered every RequestPlatformResync. A NJ counterweight (the one constructed above) got: state 9, not
 // reversing, no desired waypoint, waypoints 0 and 1, percent 0, no times, its start position and its start rotation.
 // A mover without a path got: state 9, waypoints 0 and 0, no position and no rotation.
