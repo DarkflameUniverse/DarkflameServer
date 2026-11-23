@@ -706,8 +706,26 @@ TEST_F(ReplicaConstructionTest, MovingPlatformEndsItsSubcomponentList) {
 	uint32_t type{};
 	ASSERT_TRUE(stream.Read(type));
 	EXPECT_EQ(type, 4u); // mover
-	// The mover: a 1 bit, state, desired waypoint, 2 flags, percent, position, current and next waypoint, 2 times
-	stream.IgnoreBits(1 + 32 + 32 + 2 + 32 + 96 + 32 + 32 + 32 + 32);
+	// The mover: a 1 bit, state, desired waypoint, 2 flags, percent, position, current and next waypoint, 2 times.
+	// Live constructed a mover without a path (this LOT among them) waiting (9) at waypoint 0, at no position.
+	ASSERT_TRUE(stream.Read(bit));
+	EXPECT_TRUE(bit);
+	uint32_t state{};
+	int32_t desiredWaypoint{};
+	ASSERT_TRUE(stream.Read(state));
+	EXPECT_EQ(state, 9u);
+	ASSERT_TRUE(stream.Read(desiredWaypoint));
+	EXPECT_EQ(desiredWaypoint, -1);
+	ASSERT_TRUE(stream.Read(bit));
+	EXPECT_FALSE(bit); // not stopping at the desired waypoint
+	ASSERT_TRUE(stream.Read(bit));
+	EXPECT_FALSE(bit); // not reversing
+	for (int32_t i = 0; i < 8; i++) {
+		// percent, position, current and next waypoint, time waited and travelled: all nothing
+		uint32_t value{};
+		ASSERT_TRUE(stream.Read(value));
+		EXPECT_EQ(value, 0u);
+	}
 	ASSERT_TRUE(stream.Read(bit));
 	EXPECT_FALSE(bit); // no more subcomponents
 	EXPECT_EQ(stream.GetNumberOfUnreadBits(), 0u);

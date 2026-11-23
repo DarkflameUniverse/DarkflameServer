@@ -23,7 +23,7 @@
 
 struct ObjectLoadState;
 
-class Path;
+struct Path;
 namespace GameMessages { struct PlatformResync; }
 
  /**
@@ -49,7 +49,7 @@ enum class eMoverSubComponentType : uint32_t {
 };
 
 /**
- * The client's platform state flags (LWOPlatform), as live sent them: a platform that was never started is stopped at
+ * The client's platform state flags, as live sent them: a platform that was never started is stopped at
  * its waypoint (12), one waiting out a waypoint's wait is 9 (25 at either end of its path), one on its way is 2 and
  * one that stopped at an end of a path run once is 28.
  */
@@ -59,24 +59,24 @@ namespace ePlatformStateFlag {
 	constexpr uint32_t Stopped = 4;
 	constexpr uint32_t ReachedDesiredWaypoint = 8;
 	constexpr uint32_t ReachedFinalDestination = 16;
-	// What LWOPlatform::UpdateVelocities keeps when the platform sets off (it drops the two "reached" bits)
+	// What a platform keeps when it sets off (it drops the two "reached" bits)
 	constexpr uint32_t MovementMask = Waiting | Travelling | Stopped;
 };
 
 /**
- * How the client picks the subcomponents (LWOMovingPlatformComponent::LoadConfigData and SetupPlatform): one for each
+ * How the client picks the subcomponents: one for each
  * of the platformIsMover, platformIsSimpleMover and platformIsRotater settings that is true, in that order, and when
  * none is set a mover for a platform with no registry component (set up from its attached path) or a simple mover for
  * one with a registry component.
  */
 std::vector<eMoverSubComponentType> ChooseSubComponentTypes(int32_t componentID, const Entity& entity);
 
-// The first of ChooseSubComponentTypes (none when there are none): the one the server runs
+// The first of ChooseSubComponentTypes (none when there are none)
 eMoverSubComponentType ChooseMoverSubComponentType(int32_t componentID, const Entity& entity);
 
 /**
- * The base of the platform subcomponents, as the client's LWOPlatform (mover, simple mover and rotator are built on
- * it): the platform's state between the waypoints of its path, which LWOPlatform::Deserialize reads.
+ * The base of the platform subcomponents, as the client's (mover, simple mover and rotator are built on it): the
+ * platform's state between the waypoints of its path.
  */
 class PlatformSubComponent {
 public:
@@ -84,10 +84,12 @@ public:
 
 	virtual eMoverSubComponentType GetType() const = 0;
 
-	// LWOPlatform::Deserialize: a dirty bit, the state, desired waypoint, whether to stop there, reverse, the
-	// percent between the waypoints, where it is, the current and next waypoints, the time waited and the time travelled
+	// A dirty bit, the state, desired waypoint, whether to stop there, reverse, the percent between the waypoints,
+	// where it is, the current and next waypoints, the time waited and the time travelled
 	virtual void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate);
 
+	// The path it runs on: the object's attached path, or a simple mover's own between its two ends
+	const Path* mPath = nullptr;
 	// ePlatformStateFlag bits
 	uint32_t mState = ePlatformStateFlag::Stopped | ePlatformStateFlag::ReachedDesiredWaypoint;
 	int32_t mDesiredWaypointIndex = -1;
@@ -95,23 +97,22 @@ public:
 	bool mShouldStopAtDesiredWaypoint = false;
 	// From the current waypoint (0) to the next (1)
 	float mPercentBetweenPoints = 0;
-	// Where it is now: its object's position, which its linear velocity moves
+	// Where it is now: its object's position, which its linear velocity moves. Nowhere (0, 0, 0) without a path.
 	NiPoint3 mPosition{};
-	// The linear velocity LWOPlatform::SetLinearVelocity gave its object when it last set off (or last looked,
-	// between waypoints of different speeds). It is only taken away where the platform stops and at either end of the
-	// path (SetWaitingTime), so through a wait at a waypoint in between the object goes on as it came.
+	// The linear velocity the platform gave its object when it last set off (or last looked, between waypoints of
+	// different speeds). It is only taken away where the platform stops and at either end of the path, so through a
+	// wait at a waypoint in between the object goes on as it came.
 	NiPoint3 mVelocity{};
 	uint32_t mCurrentWaypointIndex = 0;
 	uint32_t mNextWaypointIndex = 0;
-	// Time spent at the waypoint, and how long it waits there (LWOPlatform::SetWaitingTime: the waypoint's
-	// wait, at least 0.1 s); the wait only counts once it was set
+	// Time spent at the waypoint, and how long it waits there (the waypoint's wait, at least 0.1 s); the wait only
+	// counts once it was set
 	float mIdleTimeElapsed = 0;
 	float mTimeToWait = 0;
 	bool mWaitSet = false;
 	// The current waypoint's wait
 	float mWaitTime = 0;
 	// Whether it runs: a quick build's platform does not until it is built, nor while the quick build is open again
-	// (LWOPlatform::SendMessage, RebuildNotifyState)
 	bool mActive = true;
 	// Time travelled since the current waypoint (time based paths only)
 	float mMoveTimeElapsed = 0;
@@ -124,62 +125,58 @@ public:
 };
 
 /**
- * A mover along its path (4), as the client's LWOPlatformMover, run by the server as live ran it: the client's
- * LWOPlatform logic (RunPlatform, ArrivedAtWaypoint, HandleWaypointArrived,
- * ResumeTravelling, ProcessStateChange, GetNextWaypoint / GetNextReversedWaypoint
- * the speeds of GetWaypointSpeed). Live serialized it when it began waiting at a waypoint and
- * when it left one, not when it stopped (the client stops by itself).
+ * A mover along its path (4), run by the server as live ran it, with the client's platform logic: it waits at a
+ * waypoint, travels to the next, arrives, and stops or turns round as the path and what it was sent to do say. Live
+ * serialized it when it began waiting at a waypoint and when it left one, not when it stopped (the client stops by
+ * itself).
  */
 class MoverSubComponent final : public PlatformSubComponent {
 public:
-	MoverSubComponent(const NiPoint3& startPos) { mPosition = startPos; }
 	eMoverSubComponentType GetType() const override { return eMoverSubComponentType::mover; }
 };
 
 /**
- * The angular velocity of a rotator, as the client's LWOPlatformRotator::SetAngularVelocity works it out:
- * the rotation NiMatrix3::FromEulerAnglesXYZ makes of the three angles (radians; the matrix about x times
- * the one about y times the one about z, each turning the other way round than the usual right-handed one), as a
- * quaternion (NiQuaternion::FromRotation), and the velocity that turns from no rotation to it (from it to none in
- * reverse) in half the rate, by the shortest way (hkpKeyFrameUtility::KeyFrameInfo::setUsingPositionOrientationPair
- * the axis times the angle, at most half a turn, over the time). Angles that add up to whole turns give
- * no velocity. The client divides by a rate of 0; here that gives none.
+ * The angular velocity of a rotator, as the client works it out: the rotation made of the three angles (radians; the
+ * matrix about x times the one about y times the one about z, each turning the other way round than the usual
+ * right-handed one), as a quaternion, and the velocity that turns from no rotation to it (from it to none in reverse)
+ * in half the rate, by the shortest way (the axis times the angle, at most half a turn, over the time). Angles that
+ * add up to whole turns give no velocity. The client divides by a rate of 0; here that gives none.
  */
 NiPoint3 CalcRotatorAngularVelocity(float rotX, float rotY, float rotZ, float rate, bool reverse);
 
 /**
- * A rotator (6), as the client's LWOPlatformRotator: on its path it does not move, it turns at its angular velocity
- * while travelling (rotX/rotY/rotZ in half turns, at rate), and never waits or arrives (IncrementWaitingTime
- * HandleStoppedLogic); it sends the LWOPlatform data a mover sends.
+ * A rotator (6), as the client's: on its path it does not move, it turns at its angular velocity while travelling
+ * (rotX/rotY/rotZ in half turns, at rate), and never waits or arrives; it sends the data a mover sends.
  */
 class RotatorSubComponent final : public PlatformSubComponent {
 public:
-	RotatorSubComponent(const NiPoint3& startPos) { mPosition = startPos; }
 	eMoverSubComponentType GetType() const override { return eMoverSubComponentType::rotater; }
 
-	// LWOPlatformRotator::LoadConfigData: rotX, rotY and rotZ times pi, and rate (seconds)
+	// rotX, rotY and rotZ times pi, and rate (seconds)
 	float mRotationX = 0.0f;
 	float mRotationY = 0.0f;
 	float mRotationZ = 0.0f;
 	float mRate = 0.0f;
-	// Whether its object was put at its waypoint (LWOPlatform::ProcessStateChange, from SetupPath)
+	// Whether its object was put at its waypoint
 	bool mPlaced = false;
 
 	NiPoint3 GetAngularVelocity() const { return CalcRotatorAngularVelocity(mRotationX, mRotationY, mRotationZ, mRate, mInReverse); }
 };
 
 /**
- * A simple mover (5), as the client's LWOPlatformSimpleMover: between a start point and that point moved by
- * platformMove (in the start rotation), taking platformMoveTime seconds, as GenerateSimpleMoverPath builds its two
- * waypoint path. At an end it has stopped there (28), as any platform on a path run once. Like a mover it is made
- * stopped at its waypoint (12) and, unless startPathingOnLoad is false, waits there (9, as live constructed the NJ
- * counterweights) the shortest wait before it sets off for its other end, a quick build's once it is built.
+ * A simple mover (5), as the client's: a platform on a path of its own, run once, between a start point and that
+ * point moved by platformMove (in the start rotation), which takes it platformMoveTime seconds. At an end it has
+ * stopped there (28), as any platform on a path run once. Like a mover it is made stopped at its waypoint (12) and,
+ * unless startPathingOnLoad is false, waits there (9, as live constructed the NJ counterweights) the shortest wait
+ * before it sets off for its other end, a quick build's once it is built.
  */
 class SimpleMoverSubComponent final : public PlatformSubComponent {
 public:
+	SimpleMoverSubComponent();
+	~SimpleMoverSubComponent() override;
 	eMoverSubComponentType GetType() const override { return eMoverSubComponentType::simpleMover; }
 
-	// LWOPlatformSimpleMover::Deserialize: a dirty bit, then whether there is a starting point with its position and
+	// A dirty bit, then whether there is a starting point with its position and
 	// rotation (w, x, y, z); a dirty bit, then the state, the current waypoint and whether it is reversing
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
 
@@ -196,6 +193,14 @@ public:
 	 * The world position of a waypoint (0 the start, 1 the end)
 	 */
 	NiPoint3 GetWaypointPosition(int32_t index) const;
+
+	/**
+	 * Builds its path from the start point, platformMove and platformMoveTime
+	 */
+	void GeneratePath();
+
+private:
+	std::unique_ptr<Path> mOwnPath;
 };
 
 
@@ -291,12 +296,17 @@ public:
 	size_t GetLastWaypointIndex() const;
 
 	/**
-	 * The mover or rotator the server runs (the first subcomponent), if it is one
+	 * The subcomponent of a type, if the platform has one
+	 */
+	PlatformSubComponent* GetSubComponent(eMoverSubComponentType type) const;
+
+	/**
+	 * The mover, or without one the rotator, if the platform has one
 	 */
 	PlatformSubComponent* GetMoverSubComponent() const;
 
 	/**
-	 * Returns the simple mover sub component, if this platform is a simple mover
+	 * The simple mover, if the platform has one
 	 */
 	SimpleMoverSubComponent* GetSimpleMoverSubComponent() const;
 
@@ -307,12 +317,6 @@ public:
 	 * which live's scripts ask to be notified of on the NJ counterweights)
 	 */
 	void AddPlatformAtLastWaypointCallback(const std::function<void()>& callback);
-
-	/**
-	 * Called when a simple mover gets to the waypoint it was sent to: the client's LWOPlatform::ArrivedAtWaypoint
-	 * and HandleWaypointArrived (Arrived, then ArrivedAtDesiredWaypoint and PlatformAtLastWaypoint)
-	 */
-	void OnSimpleMoverArrived(int32_t index);
 
 private:
 
@@ -326,11 +330,6 @@ private:
 	 */
 	std::u16string m_PathName;
 
-	/**
-	 * Whether the platform has stopped pathing
-	 */
-	bool m_PathingStopped = false;
-
 	// The waypoint the path starts at (attached_path_start), written with the path
 	uint32_t m_StartWaypoint = 0;
 	// Whether it runs the path backwards from there (SetCurrentPath), written with the path
@@ -339,7 +338,7 @@ private:
 	bool m_DirtyPath = false;
 
 	/**
-	 * The type of the first subcomponent, the one the server runs (none without one)
+	 * The type of the first subcomponent (none without one)
 	 */
 	eMoverSubComponentType m_MoverSubComponentType = eMoverSubComponentType::none;
 
@@ -354,47 +353,56 @@ private:
 	class QuickBuildComponent* m_QuickBuild = nullptr;
 	bool m_CheckedQuickBuild = false;
 
-	/**
-	 * Counts sends so an arrival timer from an older send does nothing
-	 */
-	uint32_t m_MoveGeneration = 0;
-
-	void SimpleMoverGotoWaypoint(int32_t index);
+	// Counts the times the platforms were made anew (SetCurrentPath), so what was running one of before stops
+	uint32_t m_SetupGeneration = 0;
 
 	void FireArrivalHooks(uint32_t index, bool atDesiredWaypoint, bool atLastWaypoint);
 
-	// LWOPlatform::ProcessStateChange: index becomes the current waypoint (the next from the path's behavior and direction)
-	void MoverProcessStateChange(uint32_t index);
+	// Whether the platform starts by itself (startPathingOnLoad, true unless set false)
+	bool StartsOnLoad() const;
+	// A simple mover's settings from the level config, its path, and where it is on it
+	void SetupSimpleMover(SimpleMoverSubComponent& simpleMover);
 	// The mover at its starting waypoint on the path, started unless startPathingOnLoad is false
-	void SetupMoverPath();
-	// Puts the object where the mover is, without a serialization of its physics
-	void MoveObject();
-	// A simple mover's wait at its waypoint before it sets off by itself
-	void RunSimpleMover(float deltaTime);
+	void SetupMoverPath(PlatformSubComponent& mover);
 	// A rotator's settings from the level config, and where it is on its path
-	void SetupRotator();
+	void SetupRotator(RotatorSubComponent& rotator);
+	// Serializes the object with the platform's state
+	void SerializePlatform(PlatformSubComponent& platform);
+	// Index becomes the platform's current waypoint (the next from the path's behavior and direction)
+	void PlatformProcessStateChange(PlatformSubComponent& platform, uint32_t index);
+	// Starts a wait of at least 0.1 s
+	void PlatformSetWaitingTime(PlatformSubComponent& platform, float waitTime, float idleTimeElapsed);
+	// The velocity towards the next waypoint at the speed for where it is
+	void PlatformUpdateVelocities(PlatformSubComponent& platform);
+	// Stopped between two waypoints it travels on; at a waypoint it first waits there
+	void PlatformResumeTravelling(PlatformSubComponent& platform, bool force);
+	// Once it is at its next waypoint
+	bool PlatformArrivedAtWaypoint(PlatformSubComponent& platform);
+	// Tells the scripts, then a platform that travels on waits at the waypoint
+	bool PlatformHandleWaypointArrived(PlatformSubComponent& platform, uint32_t index, bool atDesiredWaypoint, bool atLastWaypoint);
+	void PlatformGotoWaypoint(PlatformSubComponent& platform, uint32_t index, bool stopAtWaypoint);
+	// Sends a rotator forwards or backwards
+	void RotatorSetMoving(RotatorSubComponent& rotator, bool reverse);
+	void PlatformStart(PlatformSubComponent& platform);
+	void PlatformStop(PlatformSubComponent& platform);
+	void PlatformWarpToWaypoint(PlatformSubComponent& platform, size_t index);
+	// Puts the object where the platform is, without a serialization of its physics
+	void MoveObject(const PlatformSubComponent& platform, bool atWaypoint = false);
+	void SetObjectTransform(const NiPoint3& position, const NiQuaternion& rotation);
+	// A platform (mover or simple mover) on its path
+	bool RunPlatform(PlatformSubComponent& platform, float deltaTime);
 	// Turns a travelling rotator's object by its angular velocity
-	void RunRotator(float deltaTime);
-	// LWOPlatform::SetupPath and SendMessage (RebuildNotifyState): whether the platform of a quick build runs yet
-	bool UpdateActive(PlatformSubComponent& platform);
-	// LWOPlatform::SetWaitingTime: starts a wait of at least 0.1 s
-	void MoverSetWaitingTime(float waitTime, float idleTimeElapsed);
-	// LWOPlatform::UpdateVelocities: the velocity towards the next waypoint at the speed for where it is
-	void MoverUpdateVelocities();
-	// LWOPlatform::ResumeTravelling: stopped between two waypoints it travels on; at a waypoint it first waits there
-	void MoverResumeTravelling();
-	// LWOPlatform::ArrivedAtWaypoint: once it is at its next waypoint
-	void MoverArrivedAtWaypoint();
-	// LWOPlatform::HandleWaypointArrived: tells the scripts, then a platform that travels on waits at the waypoint
-	void MoverHandleWaypointArrived(uint32_t index, bool atDesiredWaypoint, bool atLastWaypoint);
+	void RunRotator(RotatorSubComponent& rotator, float deltaTime);
+	// Whether the platforms of a quick build run yet
+	void UpdateActive();
 
 public:
 	void Run(float deltaTime) override;
 
-	// The mover's state as a PlatformResync gives it (RequestPlatformResync)
-	void FillResync(GameMessages::PlatformResync& resync) const;
+	// The platform's state as a PlatformResync gives it (the answer to RequestPlatformResync); false without a platform
+	bool FillResync(GameMessages::PlatformResync& resync) const;
 
-	// A mover on a path, run by the server (a rotater only spins: no waypoints)
+	// Whether the platform has a mover on a path
 	bool IsMover() const;
 
 	// Whether the platform follows a path (its attached_path); a simple mover without one has no waypoints

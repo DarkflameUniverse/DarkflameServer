@@ -64,7 +64,8 @@ namespace GameMessages {
 		int32_t iIndex{ 0 };
 		int32_t iNextIndex{ 1 };
 		NiPoint3 ptUnexpectedLocation{ NiPoint3Constant::ZERO };
-		// optional (default identity), written x, y, z, w
+		// optional (default identity), written w, x, y, z: the order the client reads and live sent (a NJ counterweight's
+		// resync began with its w, 0.936)
 		NiQuaternion qUnexpectedRotation{ QuatUtils::IDENTITY };
 	};
 

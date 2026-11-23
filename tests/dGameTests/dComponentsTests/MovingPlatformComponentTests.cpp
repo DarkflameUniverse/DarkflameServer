@@ -50,7 +50,7 @@ protected:
 	void TearDown() override { TearDownDependencies(); }
 };
 
-// LWOMovingPlatformComponent::LoadConfigData: no setting means a mover without a registry component, a simple mover
+// How the client chooses: no setting means a mover without a registry component, a simple mover
 // with one; the settings choose otherwise
 TEST_F(MovingPlatformComponentTest, SubcomponentTypeFromLevelConfig) {
 	Entity pathOnly(288300744895900100, info);
@@ -80,7 +80,7 @@ TEST_F(MovingPlatformComponentTest, SubcomponentTypeFromLevelConfig) {
 	info.settings.values.clear();
 }
 
-// LWOMovingPlatformComponent::SetupPlatform: one subcomponent per setting that is true, mover, simple mover, rotater
+// The client makes one subcomponent per setting that is true, mover, simple mover, rotater
 TEST_F(MovingPlatformComponentTest, OneSubcomponentPerSetting) {
 	info.settings.Insert<bool>(u"platformIsRotater", true);
 	info.settings.Insert<bool>(u"platformIsMover", true);
@@ -113,8 +113,85 @@ TEST_F(MovingPlatformComponentTest, SimpleMoverConstructionMatchesLive) {
 	EXPECT_EQ(Bits(idle), "00");
 }
 
-// Sent to its end it serializes travelling from waypoint 0, and after platformMoveTime it has arrived: stopped at its
-// desired and final waypoint 1, moved by platformMove
+// The client reads a simple mover's own settings first and its MovingPlatforms row after, so the row's platformMove
+// and platformMoveTime win unless the object sets dbonly false; db only, its own are not read at all. Without a row
+// dbonly means nothing and its own always count.
+TEST_F(MovingPlatformComponentTest, SimpleMoverSettingsInTheClientsOrder) {
+	info.lot = 16141;
+	const auto move = [this](const int32_t componentID, const LWOOBJID id) {
+		Entity entity(id, info);
+		auto* const platform = entity.AddComponent<MovingPlatformComponent>(componentID, "");
+		const auto* const simpleMover = platform->GetSimpleMoverSubComponent();
+		return simpleMover ? std::pair(simpleMover->mMove.y, simpleMover->mMoveTime) : std::pair(-1000.0f, -1000.0f);
+	};
+	info.settings.Insert<float>(u"platformMoveY", 5.0f);
+	info.settings.Insert<float>(u"platformMoveTime", 3.0f);
+	EXPECT_EQ(move(41, 288300744895900126), std::pair(-2.5f, 1.0f));
+	info.settings.Insert<bool>(u"dbonly", false);
+	EXPECT_EQ(move(41, 288300744895900127), std::pair(5.0f, 3.0f));
+	info.settings.values.clear();
+	info.settings.Insert<float>(u"platformMoveY", 5.0f);
+	info.settings.Insert<float>(u"platformMoveTime", 3.0f);
+	info.settings.Insert<bool>(u"dbonly", true);
+	EXPECT_EQ(move(41, 288300744895900128), std::pair(-2.5f, 1.0f));
+	// No row: a simple mover by its setting
+	info.settings.Insert<bool>(u"platformIsSimpleMover", true);
+	EXPECT_EQ(move(-1, 288300744895900129), std::pair(5.0f, 3.0f));
+	info.settings.values.clear();
+}
+
+// Live answered every RequestPlatformResync. A NJ counterweight (the one constructed above) got: state 9, not
+// reversing, no desired waypoint, waypoints 0 and 1, percent 0, no times, its start position and its start rotation.
+// A mover without a path got: state 9, waypoints 0 and 0, no position and no rotation.
+TEST_F(MovingPlatformComponentTest, ResyncAnswersLikeLive) {
+	info.lot = 16141;
+	info.pos = NiPoint3(Float(0xc2e02255), Float(0x436d1992), Float(0xc32347e8));
+	info.rot = NiQuaternion(Float(0x3f6fa199), 0.0f, Float(0x3eb42497), 0.0f);
+	Entity counterweight(288300744895900123, info);
+	auto* const platform = counterweight.AddComponent<MovingPlatformComponent>(41, "");
+	GameMessages::PlatformResync resync;
+	ASSERT_TRUE(platform->FillResync(resync));
+	EXPECT_EQ(static_cast<uint32_t>(resync.eState), 9u);
+	EXPECT_FALSE(resync.bReverse);
+	EXPECT_FALSE(resync.bStopAtDesiredWaypoint);
+	EXPECT_EQ(resync.iDesiredWaypointIndex, -1);
+	EXPECT_EQ(resync.iIndex, 0);
+	EXPECT_EQ(resync.iNextIndex, 1);
+	EXPECT_EQ(resync.fPercentBetweenPoints, 0.0f);
+	EXPECT_EQ(resync.fIdleTimeElapsed, 0.0f);
+	EXPECT_EQ(resync.fMoveTimeElapsed, 0.0f);
+	EXPECT_EQ(resync.ptUnexpectedLocation, info.pos);
+	EXPECT_EQ(resync.qUnexpectedRotation, info.rot);
+
+	// On its way: travelling from 0 to 1, where it is
+	platform->Run(0.11f);
+	platform->Run(0.5f);
+	GameMessages::PlatformResync travelling;
+	ASSERT_TRUE(platform->FillResync(travelling));
+	EXPECT_EQ(static_cast<uint32_t>(travelling.eState), 2u);
+	EXPECT_EQ(travelling.iIndex, 0);
+	EXPECT_EQ(travelling.iNextIndex, 1);
+	EXPECT_NEAR(travelling.fPercentBetweenPoints, 0.5f, 0.001f);
+	EXPECT_NEAR(travelling.ptUnexpectedLocation.y, info.pos.y - 1.25f, 0.001f);
+
+	info.lot = 2349;
+	info.pos = NiPoint3(10.0f, 20.0f, 30.0f);
+	Entity pathless(288300744895900124, info);
+	auto* const mover = pathless.AddComponent<MovingPlatformComponent>(-1, "");
+	GameMessages::PlatformResync none;
+	ASSERT_TRUE(mover->FillResync(none));
+	EXPECT_EQ(static_cast<uint32_t>(none.eState), 9u);
+	EXPECT_EQ(none.iDesiredWaypointIndex, -1);
+	EXPECT_EQ(none.iIndex, 0);
+	EXPECT_EQ(none.iNextIndex, 0);
+	EXPECT_EQ(none.ptUnexpectedLocation, NiPoint3(0.0f, 0.0f, 0.0f));
+	EXPECT_EQ(none.qUnexpectedRotation, QuatUtils::IDENTITY);
+	info.rot = QuatUtils::IDENTITY;
+}
+
+// A simple mover is a platform on its own two waypoint path, run once. Sent to its end it waits the shortest wait at
+// waypoint 0 (9), serializes travelling from it (2), and after platformMoveTime it has arrived: stopped at its final
+// waypoint 1 (28), moved by platformMove, and turned round
 TEST_F(MovingPlatformComponentTest, SimpleMoverTripTiming) {
 	info.lot = 16141;
 	info.pos = NiPoint3(10.0f, 20.0f, 30.0f);
@@ -123,36 +200,129 @@ TEST_F(MovingPlatformComponentTest, SimpleMoverTripTiming) {
 	counterweight.AddComponent<SimplePhysicsComponent>(-1);
 	auto* const platform = counterweight.AddComponent<MovingPlatformComponent>(41, "");
 	auto* const mover = platform->GetSimpleMoverSubComponent();
+	ASSERT_NE(mover->mPath, nullptr);
+	ASSERT_EQ(mover->mPath->pathWaypoints.size(), 2u);
+	EXPECT_EQ(mover->mPath->pathBehavior, PathBehavior::Once);
+	EXPECT_EQ(mover->mPath->pathWaypoints[1].position, NiPoint3(10.0f, 17.5f, 30.0f));
+	EXPECT_FLOAT_EQ(mover->mPath->pathWaypoints[0].speed, 2.5f);
 
 	platform->GotoWaypoint(1);
-	counterweight.Update(0.0f); // timers added now start on the next update
-	EXPECT_EQ(mover->mState, ePlatformStateFlag::Travelling);
-	EXPECT_EQ(mover->mCurrentWaypointIndex, 0);
-	EXPECT_FALSE(mover->mInReverse);
+	EXPECT_EQ(mover->mState, 9u);
+	EXPECT_EQ(mover->mDesiredWaypointIndex, 1);
+	RakNet::BitStream waiting;
+	platform->Serialize(waiting, false);
+	// 1, not dirty, 1, type 5, no starting point, the state: waiting at 0 forwards, then the ending 0
+	EXPECT_EQ(Bits(waiting), "101" "00000101000000000000000000000000" "0" "1" "00001001000000000000000000000000" "00000000000000000000000000000000" "0" "0");
 
+	platform->Run(0.11f);
+	EXPECT_EQ(mover->mState, ePlatformStateFlag::Travelling);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 0u);
+	EXPECT_FALSE(mover->mInReverse);
 	RakNet::BitStream sent;
 	platform->Serialize(sent, false);
-	// 1, not dirty, 1, type 5, no starting point, the state: travelling from 0 forwards, then the ending 0
 	EXPECT_EQ(Bits(sent), "101" "00000101000000000000000000000000" "0" "1" "00000010000000000000000000000000" "00000000000000000000000000000000" "0" "0");
 
-	counterweight.Update(0.5f);
+	platform->Run(0.5f);
 	EXPECT_EQ(mover->mState, ePlatformStateFlag::Travelling);
-	counterweight.Update(0.6f);
+	EXPECT_NEAR(counterweight.GetPosition().y, 18.75f, 0.001f);
+	EXPECT_NEAR(mover->mPercentBetweenPoints, 0.5f, 0.001f);
+	platform->Run(0.6f);
 	EXPECT_EQ(mover->mState, ePlatformStateFlag::Stopped | ePlatformStateFlag::ReachedDesiredWaypoint | ePlatformStateFlag::ReachedFinalDestination);
-	EXPECT_EQ(mover->mCurrentWaypointIndex, 1);
-	EXPECT_EQ(counterweight.GetPosition(), NiPoint3(10.0f, 17.5f, 30.0f));
-
-	// And back
-	platform->GotoWaypoint(0);
-	counterweight.Update(0.0f);
-	EXPECT_EQ(mover->mCurrentWaypointIndex, 1);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 1u);
+	EXPECT_EQ(mover->mNextWaypointIndex, 0u);
 	EXPECT_TRUE(mover->mInReverse);
-	counterweight.Update(1.1f);
-	EXPECT_EQ(mover->mCurrentWaypointIndex, 0);
+	EXPECT_EQ(mover->mDesiredWaypointIndex, -1);
+	EXPECT_EQ(counterweight.GetPosition(), NiPoint3(10.0f, 17.5f, 30.0f));
+	// Stopped there it was not serialized: each client's arrives by itself
+	RakNet::BitStream arrived;
+	platform->Serialize(arrived, false);
+	EXPECT_EQ(Bits(arrived), "00");
+
+	// And back: it waits at its end (25), reversed
+	platform->GotoWaypoint(0);
+	EXPECT_EQ(mover->mState, 25u);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 1u);
+	EXPECT_TRUE(mover->mInReverse);
+	platform->Run(0.11f);
+	EXPECT_EQ(mover->mState, 2u);
+	platform->Run(1.1f);
+	EXPECT_EQ(mover->mState, 28u);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 0u);
+	EXPECT_FALSE(mover->mInReverse);
 	EXPECT_EQ(counterweight.GetPosition(), NiPoint3(10.0f, 20.0f, 30.0f));
 }
 
-// A rotater's subcomponent is type 6 with a mover's data (LWOPlatform::Deserialize reads both)
+// The client's simple mover only turns at a waypoint. Sent back while on its way it goes on to the end it was heading
+// for, stops there, and then sets off for the waypoint it was sent to. Stopped on its way it stops at that end.
+TEST_F(MovingPlatformComponentTest, SimpleMoverOnlyTurnsAtAWaypoint) {
+	info.lot = 16141;
+	info.pos = NiPoint3(10.0f, 20.0f, 30.0f);
+	info.rot = QuatUtils::IDENTITY;
+	info.settings.Insert<bool>(u"startPathingOnLoad", false);
+	Entity counterweight(288300744895900120, info);
+	info.settings.values.clear();
+	counterweight.AddComponent<SimplePhysicsComponent>(-1);
+	auto* const platform = counterweight.AddComponent<MovingPlatformComponent>(41, "");
+	auto* const mover = platform->GetSimpleMoverSubComponent();
+	EXPECT_EQ(mover->mState, 12u);
+
+	platform->GotoWaypoint(1);
+	platform->Run(0.11f);
+	platform->Run(0.4f);
+	EXPECT_EQ(mover->mState, 2u);
+	platform->GotoWaypoint(0);
+	EXPECT_EQ(mover->mState, 2u);
+	EXPECT_FALSE(mover->mInReverse);
+	EXPECT_EQ(mover->mNextWaypointIndex, 1u);
+	platform->Run(0.4f);
+	EXPECT_NEAR(counterweight.GetPosition().y, 18.0f, 0.001f);
+	// At its end it waits to go back
+	platform->Run(0.3f);
+	EXPECT_EQ(mover->mState, 25u);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 1u);
+	EXPECT_EQ(mover->mDesiredWaypointIndex, 0);
+	platform->Run(0.11f);
+	EXPECT_EQ(mover->mState, 2u);
+	platform->Run(0.5f);
+	// Stopped on its way: it goes on to the end it was heading for
+	platform->StopPathing();
+	EXPECT_EQ(mover->mState, 2u);
+	platform->Run(0.6f);
+	EXPECT_EQ(mover->mState, 28u);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 0u);
+	EXPECT_EQ(mover->mDesiredWaypointIndex, -1);
+	EXPECT_EQ(counterweight.GetPosition(), NiPoint3(10.0f, 20.0f, 30.0f));
+	platform->Run(1.0f);
+	EXPECT_EQ(mover->mState, 28u);
+}
+
+// One that starts at its end (platformStartAtEnd) is there, turned round: the client takes the direction it is
+// constructed with, and goes back from there
+TEST_F(MovingPlatformComponentTest, SimpleMoverStartsAtItsEnd) {
+	info.lot = 16141;
+	info.pos = NiPoint3(10.0f, 20.0f, 30.0f);
+	info.rot = QuatUtils::IDENTITY;
+	info.settings.Insert<bool>(u"platformStartAtEnd", true);
+	Entity counterweight(288300744895900121, info);
+	info.settings.values.clear();
+	counterweight.AddComponent<SimplePhysicsComponent>(-1);
+	auto* const platform = counterweight.AddComponent<MovingPlatformComponent>(41, "");
+	auto* const mover = platform->GetSimpleMoverSubComponent();
+	EXPECT_EQ(mover->mState, 9u);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 1u);
+	EXPECT_EQ(mover->mNextWaypointIndex, 0u);
+	EXPECT_TRUE(mover->mInReverse);
+	platform->Run(0.05f);
+	EXPECT_EQ(counterweight.GetPosition(), NiPoint3(10.0f, 17.5f, 30.0f));
+	platform->Run(0.06f);
+	EXPECT_EQ(mover->mState, 2u);
+	platform->Run(1.1f);
+	EXPECT_EQ(mover->mState, 28u);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 0u);
+	EXPECT_EQ(counterweight.GetPosition(), NiPoint3(10.0f, 20.0f, 30.0f));
+}
+
+// A rotater's subcomponent is type 6 with a mover's data (the client reads both the same way)
 TEST_F(MovingPlatformComponentTest, RotaterIsWrittenAsTypeSix) {
 	info.settings.Insert<bool>(u"platformIsRotater", true);
 	Entity rotater(288300744895900107, info);
@@ -307,7 +477,7 @@ TEST_F(MovingPlatformComponentTest, MoverOnceLikeLiveFallingTile) {
 	EXPECT_FALSE(mover->mInReverse);
 }
 
-// The object goes with its mover on the server (LWOPlatform moves it ignoring the dirty flags), turned between the
+// The object goes with its mover on the server (the client's platform moves it ignoring the dirty flags), turned between the
 // waypoints' rotations, and its physics are not serialized for it: live sent a moving target's mover data only
 TEST_F(MovingPlatformComponentTest, MoverCarriesItsObject) {
 	Path path;
@@ -438,7 +608,7 @@ TEST_F(MovingPlatformComponentTest, BuiltSimpleMoverSetsOffLikeLive) {
 	EXPECT_EQ(Bits(arrived), "00");
 }
 
-// LWOPlatformRotator::SetAngularVelocity: the velocity that turns from no rotation to the configured one in
+// The client's rotator: the velocity that turns from no rotation to the configured one in
 // half the rate. The client's matrices about an axis turn the other way round than the usual ones, so a quarter turn
 // about x in 1 s is -pi/2 about x; in reverse it is the other way. Whole turns have no axis and give no velocity. Half
 // a turn can go either way round: the float pi is a little over pi, so the shortest way is the usual direction.
@@ -521,8 +691,148 @@ TEST_F(MovingPlatformComponentTest, RotatorTurnsItsObject) {
 	EXPECT_EQ(entity.GetPosition(), NiPoint3(1.0f, 2.0f, 3.0f));
 }
 
+// A rotator sent to a waypoint never gets there: one ahead sends it forwards, one behind backwards, as the client's
+// rotator is sent either way. Sent the way it turns it (again) travels; sent the other way it turns round and its
+// object, put in the waypoint's rotation as a resynced client's is, turns the other way.
+TEST_F(MovingPlatformComponentTest, RotatorSentToAWaypointTurnsThatWay) {
+	Path path;
+	path.pathType = PathType::MovingPlatform;
+	path.pathName = "TestRotatorWaypointPath";
+	path.pathBehavior = PathBehavior::Loop;
+	PathWaypoint first;
+	first.position = NiPoint3(1.0f, 2.0f, 3.0f);
+	PathWaypoint second = first;
+	second.position = NiPoint3(10.0f, 2.0f, 3.0f);
+	PathWaypoint third = first;
+	third.position = NiPoint3(20.0f, 2.0f, 3.0f);
+	path.pathWaypoints = { first, second, third };
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+
+	info.pos = NiPoint3(10.0f, 2.0f, 3.0f);
+	info.rot = QuatUtils::IDENTITY;
+	info.settings.Insert<bool>(u"platformIsRotater", true);
+	info.settings.Insert<float>(u"rotY", 0.5f);
+	info.settings.Insert<float>(u"rate", 2.0f);
+	info.settings.Insert<int32_t>(u"attached_path_start", 1);
+	info.settings.Insert<bool>(u"startPathingOnLoad", false);
+	Entity entity(288300744895900125, info);
+	info.settings.values.clear();
+	entity.AddComponent<SimplePhysicsComponent>(-1);
+	auto* const platform = entity.AddComponent<MovingPlatformComponent>(-1, "TestRotatorWaypointPath");
+	auto* const rotator = platform->GetSubComponent(eMoverSubComponentType::rotater);
+	ASSERT_NE(rotator, nullptr);
+	EXPECT_EQ(rotator->mState, 12u);
+	EXPECT_EQ(rotator->mCurrentWaypointIndex, 1u);
+	platform->Run(1.0f);
+	EXPECT_EQ(entity.GetRotation(), QuatUtils::IDENTITY);
+
+	// Forwards, the way it is set: it travels and turns
+	platform->GotoWaypoint(2);
+	EXPECT_EQ(rotator->mState, 2u);
+	EXPECT_FALSE(rotator->mInReverse);
+	EXPECT_EQ(rotator->mDesiredWaypointIndex, 2);
+	platform->Run(1.0f);
+	EXPECT_NEAR(entity.GetRotation().w, 0.7071f, 0.001f);
+	EXPECT_NEAR(entity.GetRotation().y, -0.7071f, 0.001f);
+	EXPECT_EQ(rotator->mCurrentWaypointIndex, 1u);
+
+	// Backwards: it turns round, from the waypoint's rotation
+	platform->GotoWaypoint(0);
+	EXPECT_EQ(rotator->mState & 7u, 2u);
+	EXPECT_TRUE(rotator->mInReverse);
+	EXPECT_EQ(entity.GetRotation(), QuatUtils::IDENTITY);
+	GameMessages::PlatformResync resync;
+	ASSERT_TRUE(platform->FillResync(resync));
+	EXPECT_TRUE(resync.bReverse);
+	EXPECT_EQ(resync.iIndex, 1);
+	platform->Run(1.0f);
+	EXPECT_NEAR(entity.GetRotation().w, 0.7071f, 0.001f);
+	EXPECT_NEAR(entity.GetRotation().y, 0.7071f, 0.001f);
+
+	// Stopped, and sent backwards again: it travels on the way it was
+	platform->StopPathing();
+	EXPECT_EQ(rotator->mState & 7u, 4u);
+	platform->GotoWaypoint(0);
+	EXPECT_EQ(rotator->mState, 2u);
+	EXPECT_TRUE(rotator->mInReverse);
+	platform->Run(1.0f);
+	EXPECT_NEAR(std::abs(entity.GetRotation().y), 1.0f, 0.001f);
+	EXPECT_EQ(entity.GetPosition(), NiPoint3(10.0f, 2.0f, 3.0f));
+}
+
+// An object with both a mover and a rotator (platformIsMover and platformIsRotater): the client makes both and runs
+// both. The mover carries the object along the path while the rotator turns it; where the mover arrives the object is
+// put in the waypoint's rotation, and the rotator turns it on from there.
+TEST_F(MovingPlatformComponentTest, MoverAndRotatorBothRun) {
+	Path path;
+	path.pathType = PathType::MovingPlatform;
+	path.pathName = "TestMoverRotatorPath";
+	path.pathBehavior = PathBehavior::Once;
+	PathWaypoint first;
+	first.position = NiPoint3(0.0f, 0.0f, 0.0f);
+	first.speed = 5.0f;
+	PathWaypoint second = first;
+	second.position = NiPoint3(10.0f, 0.0f, 0.0f);
+	path.pathWaypoints = { first, second };
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+
+	info.pos = NiPoint3(0.0f, 0.0f, 0.0f);
+	info.rot = QuatUtils::IDENTITY;
+	info.settings.Insert<bool>(u"platformIsMover", true);
+	info.settings.Insert<bool>(u"platformIsRotater", true);
+	info.settings.Insert<float>(u"rotY", 0.5f);
+	info.settings.Insert<float>(u"rate", 2.0f);
+	Entity entity(288300744895900122, info);
+	info.settings.values.clear();
+	entity.AddComponent<SimplePhysicsComponent>(-1);
+	auto* const platform = entity.AddComponent<MovingPlatformComponent>(-1, "TestMoverRotatorPath");
+	auto* const mover = platform->GetSubComponent(eMoverSubComponentType::mover);
+	auto* const rotator = platform->GetSubComponent(eMoverSubComponentType::rotater);
+	ASSERT_NE(mover, nullptr);
+	ASSERT_NE(rotator, nullptr);
+	EXPECT_TRUE(platform->IsMover());
+	EXPECT_EQ(mover->mState, 9u);
+	EXPECT_EQ(rotator->mState, 2u);
+
+	// Both are written: the path, then type 4 and type 6 with a platform's data each
+	RakNet::BitStream stream;
+	platform->Serialize(stream, true);
+	const auto bits = Bits(stream);
+	const std::string moverType = "1" "00000100000000000000000000000000";
+	const std::string rotatorType = "1" "00000110000000000000000000000000";
+	const auto moverAt = bits.find(moverType);
+	ASSERT_NE(moverAt, std::string::npos);
+	EXPECT_NE(bits.find(rotatorType, moverAt + moverType.size()), std::string::npos);
+
+	// The mover waits its 0.1 s; the rotator turns from the start: a quarter turn a second
+	platform->Run(0.11f);
+	EXPECT_EQ(mover->mState, 2u);
+	platform->Run(0.89f);
+	EXPECT_NEAR(entity.GetPosition().x, 4.45f, 0.001f);
+	EXPECT_NEAR(entity.GetRotation().w, 0.7071f, 0.001f);
+	EXPECT_NEAR(entity.GetRotation().y, -0.7071f, 0.001f);
+
+	// At the end of the path the mover stops and the object is in the waypoint's rotation; the rotator goes on from it
+	platform->Run(1.2f);
+	EXPECT_EQ(mover->mState, 28u);
+	EXPECT_EQ(rotator->mState, 2u);
+	EXPECT_EQ(entity.GetPosition(), NiPoint3(10.0f, 0.0f, 0.0f));
+	const float angle = 1.2f * 3.14159265f / 2.0f;
+	EXPECT_NEAR(entity.GetRotation().w, std::cos(angle / 2.0f), 0.001f);
+	EXPECT_NEAR(entity.GetRotation().y, -std::sin(angle / 2.0f), 0.001f);
+	platform->Run(1.0f);
+	EXPECT_EQ(entity.GetPosition(), NiPoint3(10.0f, 0.0f, 0.0f));
+
+	// Stopped, neither goes on
+	platform->StopPathing();
+	EXPECT_EQ(rotator->mState & 7u, 4u);
+	const auto rotation = entity.GetRotation();
+	platform->Run(1.0f);
+	EXPECT_EQ(entity.GetRotation(), rotation);
+}
+
 // Live's movers at a waypoint between the ends of their path: the object is put at the waypoint and serialized waiting
-// there (9), keeps the velocity it came with for the wait (LWOPlatform::SetWaitingTime only takes it away at
+// there (9), keeps the velocity it came with for the wait (the client only takes it away at
 // an end or when stopped), and is serialized leaving (2) from where that took it, with the part of the next stretch it
 // is from the waypoint: the GF shooting gallery subs (speed 15, no wait, so the shortest, 0.1 s: two of live's frames)
 // left 2 units past each waypoint. From there it goes the next stretch's direction and arrives as it passes the
@@ -641,6 +951,9 @@ TEST_F(MovingPlatformComponentTest, OnceOnlyMoverGoesOnItsSpinnersEvent) {
 	script.OnFireEventServerSide(&entity, &entity, "blades_on", 0, 0, 0);
 	EXPECT_EQ(mover->mState, 12u);
 	script.OnFireEventServerSide(&entity, &entity, "blades_off", 0, 0, 0);
+	EXPECT_EQ(mover->mState, 9u);
+	EXPECT_EQ(mover->mDesiredWaypointIndex, 1);
+	platform->Run(0.11f);
 	EXPECT_EQ(mover->mState, 2u);
 	EXPECT_EQ(mover->mCurrentWaypointIndex, 0u);
 }
