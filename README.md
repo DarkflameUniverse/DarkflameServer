@@ -143,6 +143,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   (merged 2026-11-10): the mover's states as the client and live have them, the object goes with its mover on the
   server, `SetCurrentPath`, a rotator turns its object, a mover keeps its velocity through a wait, and the scripts
   that depend on them (shooting gallery targets, the Ninjago counterweights, attic switches and fire transition rocks).
+  Round 5 (merged 2026-11-23): simple movers run as platforms on their own two-point path, every platform of an
+  object runs (a mover with a rotator), a rotator sent to a waypoint turns that way, every platform answers a client's
+  resync request as the live servers did (rotation written w first), and a mover without a path is constructed as
+  the live servers constructed it.
 * **Edited zone files (merged 2026-11-10):** an external level editor sends a zone's files through the dashboard's
   zone file API (`/api/v1/zones`), or the game client's own level editor sends them to its world server. Either way
   the set is checked whole with the server's own readers, kept in an override folder (`zone_override_dir`; the
