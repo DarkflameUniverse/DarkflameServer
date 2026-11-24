@@ -70,7 +70,8 @@ A web dashboard for running and moderating a server, started and supervised by m
 * **Economy:** economy reports, contraband list with flagging and optional removal, saved views and report emails.
 * **Public pages:** an optional public server status page and widget, and pages for players.
 * **Developer tools:** a game message inspector, a CDClient table browser, 3D views of zones and properties drawn from
-  the client's own files (scenes streamed like the game, zone lighting, hidden objects toggle).
+  the client's own files (scenes streamed like the game, zone lighting, hidden objects toggle). Model parts turned
+  inside a model stand the way the game shows them (scene pieces, canyon walls, signs).
 
 ### UGC server (`UgcServer`)
 Makes and serves player-built (Brick-by-Brick) models, so every player sees them and their icons without building them
