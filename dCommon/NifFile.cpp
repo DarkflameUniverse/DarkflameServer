@@ -337,12 +337,9 @@ namespace {
 			av.name = ReadNet(reader).name;
 			av.flags = reader.U16();
 			for (auto& value : av.transform.t) value = reader.Float();
-			// Matrix33 is stored m11, m21, m31, m12, ... (nif.xml): column by column
-			std::array<float, 9> stored{};
-			for (auto& value : stored) value = reader.Float();
-			for (int row = 0; row < 3; row++) {
-				for (int col = 0; col < 3; col++) av.transform.r[row * 3 + col] = stored[col * 3 + row];
-			}
+			// The rotation is stored row by row, the way Gamebryo keeps it in memory (the client reads the nine floats
+			// in order), for column vectors: p' = R p
+			for (auto& value : av.transform.r) value = reader.Float();
 			av.transform.s = reader.Float();
 			const auto count = reader.U32();
 			av.properties = reader.Array<int32_t>(count);

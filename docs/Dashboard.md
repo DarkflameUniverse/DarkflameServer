@@ -1530,7 +1530,7 @@ Powerups, Orb, TV Screen and Head Icon effects (drawn as LEGO or unlit), Flair's
 client's environment textures come from `/api/scenery/env/:name` (`reflection`, `polished`, `brushed`,
 `brushedNoise`). Placed player models are drawn by the viewer's own lighting.
 
-The views ask for a zone's manifest with the conversion format they're written for (`?format=6`,
+The views ask for a zone's manifest with the conversion format they're written for (`?format=7`,
 `scenery-core.js` `SCENERY_FORMAT`, which follows `Scenery.cpp` `FORMAT_VERSION`), since browsers keep manifests for up
 to a day. A manifest without `techniques` (an older server's) is drawn with the viewer's own lights and its
 `textureAlpha` table instead of guessing every shader as LEGO, which laid see-through textures over white vertex
