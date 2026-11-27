@@ -59,6 +59,7 @@ class SGCannon : public ActivityManager {
 public:
 	void OnStartup(Entity* self) override;
 	void OnPlayerLoaded(Entity* self, Entity* player) override;
+	void OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1 = 0, int32_t param2 = 0) override;
 	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) override;
 	void OnActivityStateChangeRequest(Entity* self, LWOOBJID senderID, int32_t value1, int32_t value2, const std::u16string& stringValue) override;
 	void OnMessageBoxResponse(Entity* self, Entity* sender, int32_t button, const std::u16string& identifier, const std::u16string& userData) override;
@@ -93,7 +94,6 @@ private:
 	// sg_cannon.lua (checkSpawn): a target that respawns gets its next spawn, while its wave runs
 	void CheckSpawn(Entity* self, Entity* target, const std::string& timerName);
 	// SG_TARGET.lua (onArrived at the last waypoint): the cannon spawns the next one, and the target is gone a moment later
-	void TargetFinishedPath(Entity* self, Entity* target, const std::string& timerName, const std::shared_ptr<bool>& silentDeath);
 	void UpdateStreak(Entity* self);
 	float_t GetCurrentBonus(Entity* self);
 

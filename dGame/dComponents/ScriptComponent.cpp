@@ -40,7 +40,7 @@ void ScriptComponent::LoadDataFromTemplate() {
 	m_ClientScriptName = row.client_script_name;
 }
 
-// custom_script_server replaces a missing server script; a client script (the row's or custom_script_client, or
+// custom_script_server replaces a missing (or empty) server script; a client script (the row's or custom_script_client, or
 // any object's without a server script) makes it a client script component
 void ScriptComponent::LoadConfigData() {
 	if (!m_FromObject) return;
@@ -50,7 +50,9 @@ void ScriptComponent::LoadConfigData() {
 
 	const auto customScriptServer = m_Parent->GetVarAsString(u"custom_script_server");
 	if (!m_Parent->GetVarAsString(u"custom_script_client").empty()) client = true;
-	if (!customScriptServer.empty() && m_ScriptName.empty()) m_ScriptName = customScriptServer;
+	// The client's script component takes a custom script over its row's; here it replaces the row's only where that is
+	// the empty script (the GF shooting gallery targets: the cannon gives them SG_TARGET.lua)
+	if (!customScriptServer.empty() && (m_ScriptName.empty() || m_ScriptName == "scripts\\empty.lua")) m_ScriptName = customScriptServer;
 
 	m_Client = client && m_ScriptName.empty();
 	SetScript(m_ScriptName);

@@ -16,6 +16,8 @@
 #include "MovementMessages.h"
 #include "MovingPlatformComponent.h"
 #include "02_server/Map/General/SimpleOnceOnlyMoverSpinnerEvent.h"
+#include "ai/MINIGAME/SG_GF/SERVER/SGCannon.h"
+#include "ai/MINIGAME/SG_GF/SERVER/SgTarget.h"
 #include "ScriptComponent.h"
 #include "SimplePhysicsComponent.h"
 #include "Zone.h"
@@ -1166,4 +1168,38 @@ TEST_F(MovingPlatformComponentTest, WaypointsInOnePlaceArriveAtOnce) {
 	alonePlatform->Run(0.05f);
 	EXPECT_EQ(aloneMessages.arrived, (std::vector<uint32_t>{ 0, 0, 0 }));
 	EXPECT_TRUE(aloneMessages.departed.empty());
+}
+
+// SG_TARGET.lua: a target scores its spawn data's score; at the last waypoint of its path it despawns a moment later
+// (1 s, 2 s on a moving platform) when its spawn data says so, silently (no hit); at the others it does not
+TEST_F(MovingPlatformComponentTest, ShootingGalleryTargetAtTheEndOfItsPath) {
+	Path path;
+	path.pathType = PathType::MovingPlatform;
+	path.pathName = "TestTargetPath";
+	path.pathBehavior = PathBehavior::Once;
+	PathWaypoint first;
+	first.speed = 10.0f;
+	PathWaypoint second = first;
+	second.position = NiPoint3(10.0f, 0.0f, 0.0f);
+	path.pathWaypoints = { first, second };
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+
+	SGEnemy spawnData{};
+	spawnData.score = 1500;
+	spawnData.isMovingPlatform = true;
+	spawnData.despawnOnLastWaypoint = true;
+	info.settings.Insert<std::string>(u"attached_path", "TestTargetPath");
+	Entity entity(288300744895900134, info);
+	info.settings.values.clear();
+	entity.SetVar<SGEnemy>(u"SpawnData", spawnData);
+	SgTarget script;
+	EXPECT_EQ(SgTarget::GetActivityPoints(&entity), 1500);
+
+	script.OnWaypointReached(&entity, 0);
+	entity.Update(0.0f);
+	EXPECT_FALSE(entity.HasTimer("Despawn"));
+	script.OnWaypointReached(&entity, 1);
+	entity.Update(0.0f);
+	EXPECT_TRUE(entity.HasTimer("Despawn"));
+	EXPECT_FALSE(SgTarget::DiedSilently(&entity));
 }
