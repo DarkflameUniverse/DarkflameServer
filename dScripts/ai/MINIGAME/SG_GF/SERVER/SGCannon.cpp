@@ -1,4 +1,5 @@
 #include "SGCannon.h"
+#include "SgTarget.h"
 #include "EntityManager.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -287,7 +288,7 @@ void SGCannon::DoSpawnTimerFunc(Entity* self, const std::string& name) {
 		info.pos = path->pathWaypoints[0].position;
 
 		info.settings.Insert<SGEnemy>(u"SpawnData", toSpawn);
-		info.settings.Insert<std::string>(u"custom_script_server", "scripts/ai/ACT/SG_TARGET.lua"); // never loaded (the targets have a script row): TargetFinishedPath does its part
+		info.settings.Insert<std::string>(u"custom_script_server", "scripts/ai/ACT/SG_TARGET.lua");
 		info.settings.Insert<std::string>(u"custom_script_client", "scripts/client/ai/SG_TARGET_CLIENT.lua");
 		info.settings.Insert<std::string>(u"attached_path", path->pathName);
 		info.settings.Insert<uint32_t>(u"attached_path_start", 0);
@@ -295,6 +296,10 @@ void SGCannon::DoSpawnTimerFunc(Entity* self, const std::string& name) {
 		info.settings.Insert<uint32_t>(u"wave", self->GetVar<uint32_t>(ThisWaveVariable));
 
 		auto* enemy = Game::entityManager->CreateEntity(info, nullptr, self);
+		// sg_cannon.lua (onChildLoaded) stores itself as the target's parent, which the target tells at the end of its
+		// path; the spawn timer is the one that spawns the next
+		enemy->SetVar<LWOOBJID>(u"My_Parent_ID", self->GetObjectID());
+		enemy->SetVar<std::string>(u"SpawnTimerName", name);
 
 		// sg_cannon.lua (onChildLoaded): a moving platform target gets SetPathingSpeed, which nothing on a moving platform
 		// reads, and SetCurrentPath{ pathName, startPoint = 0 }: its mover runs the path at the waypoints' speeds, as the
@@ -323,25 +328,10 @@ void SGCannon::DoSpawnTimerFunc(Entity* self, const std::string& name) {
 		}
 
 		// A hit target scores (live's cannon ball tells the cannon of its kills). One that got to the end of its path
-		// tells the cannon and dies silently a moment later (SG_TARGET.lua), which is no hit.
-		const auto silentDeath = std::make_shared<bool>(false);
-		enemy->AddDieCallback([this, self, enemy, name, silentDeath]() {
-			if (!*silentDeath) RegisterHit(self, enemy, name);
+		// tells the cannon and dies silently a moment later (its script, SG_TARGET.lua), which is no hit.
+		enemy->AddDieCallback([this, self, enemy, name]() {
+			if (!SgTarget::DiedSilently(enemy)) RegisterHit(self, enemy, name);
 			});
-
-		// SG_TARGET.lua (onArrived): the Arrived message says whether the waypoint is the path's last one, for a moving
-		// platform as for an object following waypoints (the script reads isLastPoint, which the client's PushToLua
-		// sets from the path and the waypoint)
-		const auto lastWaypoint = static_cast<uint32_t>(path->pathWaypoints.size() - 1);
-		if (movingPlatform) {
-			movingPlatform->AddPlatformAtLastWaypointCallback([this, self, enemy, name, silentDeath]() {
-				TargetFinishedPath(self, enemy, name, silentDeath);
-				});
-		} else if (movementAI) {
-			movementAI->AddWaypointReachedCallback([this, self, enemy, name, silentDeath, lastWaypoint](const uint32_t waypoint) {
-				if (waypoint == lastWaypoint) TargetFinishedPath(self, enemy, name, silentDeath);
-				});
-		}
 
 		// Save the enemy
 		if (enemy != nullptr) {
@@ -712,24 +702,9 @@ void SGCannon::CheckSpawn(Entity* self, Entity* target, const std::string& timer
 	}
 }
 
-// SG_TARGET.lua: at the last waypoint of its path a target notifies the cannon (FinishedPath: sg_cannon.lua spawns the
-// next one as after a hit, without a score) and, when it is to despawn there, dies silently 1 s later, a moving
-// platform after 2 s (so the clients' platforms get to the end of the path first).
-void SGCannon::TargetFinishedPath(Entity* self, Entity* target, const std::string& timerName, const std::shared_ptr<bool>& silentDeath) {
-	// Once: a platform sent on would tell again
-	if (target->GetVar<bool>(u"FinishedPath")) return;
-	target->SetVar<bool>(u"FinishedPath", true);
-
-	CheckSpawn(self, target, timerName);
-
-	const auto& spawnInfo = target->GetVar<SGEnemy>(u"SpawnData");
-	if (!spawnInfo.despawnOnLastWaypoint) return;
-	target->AddCallbackTimer(spawnInfo.isMovingPlatform ? 2.0f : 1.0f, [target, silentDeath]() {
-		// Hit in the meantime
-		if (target->GetIsDead()) return;
-		*silentDeath = true;
-		target->Smash(target->GetObjectID(), eKillType::SILENT);
-		});
+// sg_cannon.lua: a target at the end of its path (SG_TARGET.lua) has the next one spawned, as after a hit
+void SGCannon::OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) {
+	if (name == "FinishedPath" && sender != nullptr) CheckSpawn(self, sender, sender->GetVar<std::string>(u"SpawnTimerName"));
 }
 
 void SGCannon::RegisterHit(Entity* self, Entity* target, const std::string& timerName) {
@@ -742,7 +717,7 @@ void SGCannon::RegisterHit(Entity* self, Entity* target, const std::string& time
 
 	CheckSpawn(self, target, timerName);
 
-	int32_t score = spawnInfo.score;
+	int32_t score = SgTarget::GetActivityPoints(target);
 
 	if (score > 0) {
 		score += score * GetCurrentBonus(self);
