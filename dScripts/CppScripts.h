@@ -308,6 +308,14 @@ namespace CppScripts {
 		virtual void OnPlatformAtLastWaypoint(Entity* self) {};
 
 		/**
+		 * Invoked when a moving platform leaves a waypoint after waiting there (the Departed message, path type
+		 * "movingPlatform"), with the waypoint it leaves.
+		 *
+		 * Equivalent to 'function onDeparted(self, msg)'
+		 */
+		virtual void OnDeparted(Entity* self, uint32_t waypointIndex) {};
+
+		/**
 		 * Invoked when a player fired a skill event on self.
 		 *
 		 * Equivalent to 'function onSkillEventFired(self, msg)'

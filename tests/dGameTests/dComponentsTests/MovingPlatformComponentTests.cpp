@@ -5,6 +5,8 @@
 
 #include <bit>
 
+#include <glm/gtc/quaternion.hpp>
+
 #include "BitStream.h"
 #include "CDClientDatabase.h"
 #include "Entity.h"
@@ -14,6 +16,7 @@
 #include "MovementMessages.h"
 #include "MovingPlatformComponent.h"
 #include "02_server/Map/General/SimpleOnceOnlyMoverSpinnerEvent.h"
+#include "ScriptComponent.h"
 #include "SimplePhysicsComponent.h"
 #include "Zone.h"
 #include "dZoneManager.h"
@@ -28,6 +31,15 @@ namespace {
 		while (stream.Read(bit)) bits += bit ? '1' : '0';
 		return bits;
 	}
+
+	// Counts the platform messages its object's script is told of
+	class PlatformMessages : public CppScripts::Script {
+	public:
+		void OnWaypointReached(Entity* self, const uint32_t waypointIndex) override { arrived.push_back(waypointIndex); }
+		void OnDeparted(Entity* self, const uint32_t waypointIndex) override { departed.push_back(waypointIndex); }
+		std::vector<uint32_t> arrived;
+		std::vector<uint32_t> departed;
+	};
 
 	std::string HexBits(const std::string& hex, const uint32_t count) {
 		std::string bits;
@@ -994,4 +1006,164 @@ TEST_F(MovingPlatformComponentTest, FireTransRockGoesBackDownAfterItsHold) {
 	platform->Run(2.1f);
 	EXPECT_EQ(mover->mState, 28u);
 	EXPECT_EQ(mover->mCurrentWaypointIndex, 0u);
+}
+
+// An object with a mover and a rotator: while the rotator is stopped, the mover turns the object as the client's does.
+// Setting off from a waypoint it is put in that waypoint's rotation and gets the angular velocity that brings it to the
+// next waypoint's rotation as it gets there (here a quarter turn about y over the 2 s of the way); at the end it is put
+// in the waypoint's rotation and stops turning. A rotator that turns again wins over the mover.
+TEST_F(MovingPlatformComponentTest, MoverTurnsItsObjectWhileItsRotatorIsStopped) {
+	Path path;
+	path.pathType = PathType::MovingPlatform;
+	path.pathName = "TestMoverTurnPath";
+	path.pathBehavior = PathBehavior::Once;
+	PathWaypoint first;
+	first.position = NiPoint3(0.0f, 0.0f, 0.0f);
+	first.speed = 5.0f;
+	PathWaypoint second = first;
+	second.position = NiPoint3(10.0f, 0.0f, 0.0f);
+	second.rotation = glm::angleAxis(3.14159265f / 2.0f, glm::vec3(0.0f, 1.0f, 0.0f));
+	path.pathWaypoints = { first, second };
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+
+	info.pos = NiPoint3(0.0f, 0.0f, 0.0f);
+	info.rot = QuatUtils::IDENTITY;
+	info.settings.Insert<bool>(u"platformIsMover", true);
+	info.settings.Insert<bool>(u"platformIsRotater", true);
+	info.settings.Insert<float>(u"rotY", 0.5f);
+	info.settings.Insert<float>(u"rate", 2.0f);
+	Entity entity(288300744895900130, info);
+	info.settings.values.clear();
+	entity.AddComponent<SimplePhysicsComponent>(-1);
+	auto* const platform = entity.AddComponent<MovingPlatformComponent>(-1, "TestMoverTurnPath");
+	auto* const mover = platform->GetSubComponent(eMoverSubComponentType::mover);
+	auto* const rotator = platform->GetSubComponent(eMoverSubComponentType::rotater);
+	ASSERT_NE(rotator, nullptr);
+	// The rotator stopped at its waypoint, as one never started
+	rotator->mState = 12;
+
+	platform->Run(0.11f);
+	EXPECT_EQ(mover->mState, 2u);
+	EXPECT_NEAR(platform->GetAngularVelocity().y, 3.14159265f / 4.0f, 0.0001f);
+	platform->Run(0.89f);
+	EXPECT_NEAR(entity.GetPosition().x, 4.45f, 0.001f);
+	EXPECT_NEAR(entity.GetRotation().w, std::cos(3.14159265f / 8.0f), 0.001f);
+	EXPECT_NEAR(entity.GetRotation().y, std::sin(3.14159265f / 8.0f), 0.001f);
+
+	platform->Run(1.2f);
+	EXPECT_EQ(mover->mState, 28u);
+	EXPECT_EQ(entity.GetRotation(), second.rotation);
+	EXPECT_EQ(platform->GetAngularVelocity(), NiPoint3Constant::ZERO);
+	platform->Run(1.0f);
+	EXPECT_EQ(entity.GetRotation(), second.rotation);
+
+	// The rotator sent turning again: its angular velocity, not the mover's
+	platform->StartPathing();
+	platform->Run(0.5f);
+	EXPECT_NEAR(platform->GetAngularVelocity().y, -3.14159265f / 2.0f, 0.0001f);
+}
+
+// The client's angular velocity between two rotations: the shortest way, over the time; none without a turn or a time.
+// Its travel time speeds up or slows down evenly between the two speeds.
+TEST_F(MovingPlatformComponentTest, AngularVelocityAndTravelTimeAsTheClient) {
+	const auto quarter = glm::angleAxis(3.14159265f / 2.0f, glm::vec3(0.0f, 0.0f, 1.0f));
+	const auto velocity = CalcAngularVelocity(QuatUtils::IDENTITY, quarter, 2.0f);
+	EXPECT_NEAR(velocity.z, 3.14159265f / 4.0f, 0.0001f);
+	EXPECT_NEAR(CalcAngularVelocity(quarter, QuatUtils::IDENTITY, 2.0f).z, -3.14159265f / 4.0f, 0.0001f);
+	EXPECT_EQ(CalcAngularVelocity(quarter, quarter, 2.0f), NiPoint3Constant::ZERO);
+	EXPECT_EQ(CalcAngularVelocity(QuatUtils::IDENTITY, quarter, 0.0f), NiPoint3Constant::ZERO);
+
+	EXPECT_FLOAT_EQ(CalcPlatformTravelTime(NiPoint3(0.0f, 0.0f, 0.0f), NiPoint3(10.0f, 0.0f, 0.0f), 5.0f, 5.0f), 2.0f);
+	// From 0 to 10 over 10: the average speed 5
+	EXPECT_NEAR(CalcPlatformTravelTime(NiPoint3(0.0f, 0.0f, 0.0f), NiPoint3(10.0f, 0.0f, 0.0f), 0.0f, 10.0f), 2.0f, 0.0001f);
+	EXPECT_EQ(CalcPlatformTravelTime(NiPoint3(0.0f, 0.0f, 0.0f), NiPoint3(0.0f, 0.0f, 0.0f), 5.0f, 5.0f), 0.0f);
+}
+
+// The client's platform sends Departed as it leaves a waypoint it waited at (with that waypoint), not when it stops
+TEST_F(MovingPlatformComponentTest, MoverDepartsAfterItsWait) {
+	Path path;
+	path.pathType = PathType::MovingPlatform;
+	path.pathName = "TestDepartedPath";
+	path.pathBehavior = PathBehavior::Once;
+	PathWaypoint first;
+	first.position = NiPoint3(0.0f, 0.0f, 0.0f);
+	first.speed = 10.0f;
+	PathWaypoint second = first;
+	second.position = NiPoint3(10.0f, 0.0f, 0.0f);
+	second.movingPlatform.wait = 1.0f;
+	PathWaypoint third = first;
+	third.position = NiPoint3(20.0f, 0.0f, 0.0f);
+	path.pathWaypoints = { first, second, third };
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+
+	Entity entity(288300744895900131, info);
+	PlatformMessages messages;
+	entity.AddComponent<ScriptComponent>(-1, "", false)->SetScript(&messages);
+	auto* const platform = entity.AddComponent<MovingPlatformComponent>(-1, "TestDepartedPath");
+
+	platform->Run(0.05f);
+	EXPECT_TRUE(messages.departed.empty());
+	platform->Run(0.06f);
+	EXPECT_EQ(messages.departed, std::vector<uint32_t>{ 0 });
+	platform->Run(1.0f);
+	EXPECT_EQ(messages.arrived, std::vector<uint32_t>{ 1 });
+	platform->Run(0.5f);
+	EXPECT_EQ(messages.departed, std::vector<uint32_t>{ 0 });
+	platform->Run(0.51f);
+	EXPECT_EQ(messages.departed, (std::vector<uint32_t>{ 0, 1 }));
+	platform->Run(1.0f);
+	platform->Run(1.0f);
+	EXPECT_EQ(messages.arrived, (std::vector<uint32_t>{ 1, 2 }));
+	EXPECT_EQ(messages.departed.size(), 2u);
+}
+
+// Where the next waypoint is in the same place the client's platform is there at once: waiting at waypoint 0 it
+// arrives at waypoint 1 in the first frame, and waits there. On a path of one waypoint it arrives every frame.
+TEST_F(MovingPlatformComponentTest, WaypointsInOnePlaceArriveAtOnce) {
+	Path path;
+	path.pathType = PathType::MovingPlatform;
+	path.pathName = "TestSamePlacePath";
+	path.pathBehavior = PathBehavior::Once;
+	PathWaypoint first;
+	first.position = NiPoint3(0.0f, 0.0f, 0.0f);
+	first.speed = 10.0f;
+	PathWaypoint second = first;
+	second.movingPlatform.wait = 2.0f;
+	PathWaypoint third = first;
+	third.position = NiPoint3(10.0f, 0.0f, 0.0f);
+	path.pathWaypoints = { first, second, third };
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+
+	Entity entity(288300744895900132, info);
+	PlatformMessages messages;
+	entity.AddComponent<ScriptComponent>(-1, "", false)->SetScript(&messages);
+	auto* const platform = entity.AddComponent<MovingPlatformComponent>(-1, "TestSamePlacePath");
+	auto* const mover = platform->GetMoverSubComponent();
+	EXPECT_EQ(mover->mState, 9u);
+
+	platform->Run(0.05f);
+	EXPECT_EQ(messages.arrived, std::vector<uint32_t>{ 1 });
+	EXPECT_EQ(mover->mState, 9u);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 1u);
+	EXPECT_TRUE(messages.departed.empty());
+	platform->Run(1.0f);
+	EXPECT_EQ(mover->mState, 9u);
+	platform->Run(1.0f);
+	EXPECT_EQ(messages.departed, std::vector<uint32_t>{ 1 });
+
+	Path single;
+	single.pathType = PathType::MovingPlatform;
+	single.pathName = "TestOneWaypointPath";
+	single.pathBehavior = PathBehavior::Loop;
+	single.pathWaypoints = { first };
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(single);
+	Entity alone(288300744895900133, info);
+	PlatformMessages aloneMessages;
+	alone.AddComponent<ScriptComponent>(-1, "", false)->SetScript(&aloneMessages);
+	auto* const alonePlatform = alone.AddComponent<MovingPlatformComponent>(-1, "TestOneWaypointPath");
+	alonePlatform->Run(0.05f);
+	alonePlatform->Run(0.05f);
+	alonePlatform->Run(0.05f);
+	EXPECT_EQ(aloneMessages.arrived, (std::vector<uint32_t>{ 0, 0, 0 }));
+	EXPECT_TRUE(aloneMessages.departed.empty());
 }
