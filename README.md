@@ -148,6 +148,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   object runs (a mover with a rotator), a rotator sent to a waypoint turns that way, every platform answers a client's
   resync request as the live servers did (rotation written w first), and a mover without a path is constructed as
   the live servers constructed it.
+  Round 6 (merged 2026-11-27): a mover turns its object towards the next waypoint while the object's rotator is
+  stopped, scripts hear when a platform leaves a waypoint (`OnDeparted`), a platform arrives at once at a waypoint in
+  the same place, and the shooting gallery targets run their own script (`SG_TARGET`): they tell the cannon at the
+  end of their path and vanish without a score.
 * **Edited zone files (merged 2026-11-10):** an external level editor sends a zone's files through the dashboard's
   zone file API (`/api/v1/zones`), or the game client's own level editor sends them to its world server. Either way
   the set is checked whole with the server's own readers, kept in an override folder (`zone_override_dir`; the
