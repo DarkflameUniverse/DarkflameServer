@@ -1,3 +1,4 @@
 set(DSCRIPTS_SOURCES_AI_MINIGAME_SG_GF_SERVER 
 	"SGCannon.cpp"
+	"SgTarget.cpp"
 	PARENT_SCOPE)
