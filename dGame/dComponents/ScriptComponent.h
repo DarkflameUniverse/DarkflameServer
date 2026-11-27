@@ -58,6 +58,11 @@ public:
 	 */
 	void SetScript(const std::string& scriptName);
 
+	/**
+	 * Sets the script itself (it is not owned: scripts are shared singletons)
+	 */
+	void SetScript(CppScripts::Script* const script) { m_Script = script; }
+
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
 	// Registers a message from a script to be listened for on the parent object

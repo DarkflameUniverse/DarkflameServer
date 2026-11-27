@@ -129,6 +129,7 @@
 
 // SG Scripts
 #include "SGCannon.h"
+#include "SgTarget.h"
 #include "ZoneSGServer.h"
 
 // FV Scripts
@@ -529,6 +530,8 @@ namespace {
 
 		//SG
 		{"scripts\\ai\\MINIGAME\\SG_GF\\SERVER\\SG_CANNON.lua", []() {return new SGCannon();}},
+		// The cannon gives its targets this one, with forward slashes
+		{"scripts/ai/ACT/SG_TARGET.lua", []() {return new SgTarget();}},
 		{"scripts\\ai\\MINIGAME\\SG_GF\\L_ZONE_SG_SERVER.lua", []() {return new ZoneSGServer();}},
 
 		//PR
