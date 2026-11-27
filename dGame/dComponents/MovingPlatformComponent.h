@@ -145,6 +145,19 @@ public:
 NiPoint3 CalcRotatorAngularVelocity(float rotX, float rotY, float rotZ, float rate, bool reverse);
 
 /**
+ * The angular velocity that turns from one rotation to another in a time, as the client's physics work it out: the
+ * rotation from the first to the second, normalized, by the shortest way (at most half a turn). None without an axis
+ * (the same rotation, or whole turns) or without time.
+ */
+NiPoint3 CalcAngularVelocity(const NiQuaternion& from, const NiQuaternion& to, float time);
+
+/**
+ * The time to go from start to end, speeding up or slowing down evenly from startSpeed to endSpeed, as the client
+ * works it out (none for a way under 0.00001 or without speed)
+ */
+float CalcPlatformTravelTime(const NiPoint3& start, const NiPoint3& end, float startSpeed, float endSpeed);
+
+/**
  * A rotator (6), as the client's: on its path it does not move, it turns at its angular velocity while travelling
  * (rotX/rotY/rotZ in half turns, at rate), and never waits or arrives; it sends the data a mover sends.
  */
@@ -395,6 +408,22 @@ private:
 	void RunRotator(RotatorSubComponent& rotator, float deltaTime);
 	// Whether the platforms of a quick build run yet
 	void UpdateActive();
+	// Whether the object has a rotator on a path: then the object turns at its angular velocity
+	bool HasRotatorOnPath() const;
+	// A mover's turn towards its next waypoint's rotation, as the client's mover gives it when it sets off: put in the
+	// rotation for where it is (the waypoint's at a waypoint, else between the two unless it is within 8 degrees of
+	// that), and the angular velocity that gets it to the next waypoint's rotation as it gets there
+	void PlatformSetAngularVelocity(PlatformSubComponent& platform);
+	// Turns the object by its angular velocity
+	void TurnObject(float deltaTime);
+	// Takes away the object's linear and angular velocities
+	void ResetVelocities(PlatformSubComponent& platform);
+	// Tells the scripts the platform leaves a waypoint after waiting there; false when one put it on another path
+	bool FireDeparted(uint32_t index);
+
+	// The object's angular velocity (world), only used while it has a rotator on a path: the mover's turn towards the
+	// next waypoint's rotation, or the rotator's, which puts its own back whenever it is turning
+	NiPoint3 m_AngularVelocity{};
 
 public:
 	void Run(float deltaTime) override;
@@ -404,6 +433,9 @@ public:
 
 	// Whether the platform has a mover on a path
 	bool IsMover() const;
+
+	// The object's angular velocity while it has a rotator on a path
+	const NiPoint3& GetAngularVelocity() const { return m_AngularVelocity; }
 
 	// Whether the platform follows a path (its attached_path); a simple mover without one has no waypoints
 	bool HasPath() const { return m_Path != nullptr; }
