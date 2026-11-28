@@ -13,6 +13,7 @@ const char* LuaAI::StateName(const State state) {
 	case State::Combat: return "combat";
 	case State::Dead: return "Dead";
 	case State::WayPointEvent: return "WayPointEvent";
+	case State::Follow: return "Follow";
 	}
 	return "None";
 }
@@ -27,6 +28,8 @@ bool LuaAI::Machine::HasState(const State state) const {
 		return m_Set.movementType == MovementType::Frozen
 			|| (luaMovement && (m_Set.movementType == MovementType::Wander || m_Set.movementType == MovementType::Guard));
 	case State::WayPointEvent: return m_HasWayPointState;
+	case State::Follow:
+		return m_Set.followActive && luaMovement && (m_Set.movementType == MovementType::Wander || m_Set.movementType == MovementType::Guard);
 	default: return true;
 	}
 }
@@ -59,6 +62,7 @@ void LuaAI::Machine::EnterState(const State state) {
 		CancelTemplateTimers();
 		break;
 	case State::WayPointEvent: WayPointEventEnter(); break;
+	case State::Follow: FollowEnter(); break;
 	}
 }
 
@@ -99,13 +103,14 @@ void LuaAI::Machine::LoadOnce() {
 	m_AttachedPath = m_Set.attachedPath;
 	if (!m_Set.wayPointSet.empty()) m_AttachedPath = m_Set.wayPointSet;
 	if (!m_Set.suspendLuaMovementAI && !m_AttachedPath.empty()) FollowWaypoints();
+	m_Host.SetPointInLine(m_Host.GetObjectID(), false);
 	// SkillTime: the cooldown of the first skill, the attack heartbeat
 	const auto skills = m_Host.GetSkills();
 	if (!skills.empty() && skills.front() != 0) m_SkillTime = m_Host.GetSkillCooldown(skills.front());
 	m_Host.RestoreHealth();
 	m_InPursuit = false;
 	m_AggroTarget = 0;
-	// Set.OverRideName renames it; names come from the client's locale here, so it is not ported
+	if (m_Set.overrideName) m_Host.SetName(m_Set.name);
 	if (m_Set.overrideHealth) m_Host.SetMaxHealth(m_Set.health);
 }
 
@@ -161,6 +166,8 @@ void LuaAI::Machine::OnArrived(const Arrived& msg) {
 	case State::Aggro: DoAttack(); break;
 	case State::Tether: TetherArrived(); break;
 	case State::GoHome: GoHomeArrived(); break;
+	// Follow.onArrived does nothing
+	case State::Follow: break;
 	default: WayPointArrived(msg); break;
 	}
 }
