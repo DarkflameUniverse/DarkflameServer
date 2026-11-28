@@ -6,6 +6,8 @@
 #include "02_server/Map/General/KillCounterUtil.h"
 #include "02_server/Map/General/SpinnersVol.h"
 #include "02_server/Map/General/DoorIndicatorServer.h"
+#include "02_server/Map/General/ElementalChestsServer.h"
+#include "CDClientDatabase.h"
 
 namespace {
 	// A kill counter extension that records its limit events
@@ -93,4 +95,14 @@ TEST_F(FireTempleScriptsTest, DoorIndicatorLightsOnEitherEvent) {
 	EXPECT_FALSE(entity.GetNetworkVar<bool>(u"FlameOn"));
 	indicator.OnFireEventServerSide(&entity, &entity, "DoorClose", 0, 0, 0);
 	EXPECT_TRUE(entity.GetNetworkVar<bool>(u"FlameOn"));
+}
+
+// L_ELEMENTAL_CHESTS_SERVER: the flag set on use is the chest's precondition's target
+TEST_F(FireTempleScriptsTest, ElementalChestFlagIsItsPreconditionsTarget) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE Preconditions (id INTEGER, type INTEGER, targetLOT TEXT, targetCount INTEGER, validContexts INTEGER);");
+	CDClientDatabase::ExecuteDML("INSERT INTO Preconditions VALUES (321, 23, '2063', 1, 0);");
+	EXPECT_EQ(ElementalChestsServer::PreconditionFlag("321"), 2063u);
+	EXPECT_EQ(ElementalChestsServer::PreconditionFlag("322"), std::nullopt);
+	EXPECT_EQ(ElementalChestsServer::PreconditionFlag(""), std::nullopt);
 }
