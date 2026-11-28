@@ -17,7 +17,7 @@
 #include "MovingPlatformComponent.h"
 #include "02_server/Map/General/SimpleOnceOnlyMoverSpinnerEvent.h"
 #include "ai/MINIGAME/ShootingGallery/ShootingGalleryTypes.h"
-#include "ai/MINIGAME/SG_GF/SERVER/SgTarget.h"
+#include "ai/MINIGAME/ShootingGallery/SgTarget.h"
 #include "ScriptComponent.h"
 #include "ScriptedActivityComponent.h"
 #include "SimplePhysicsComponent.h"
