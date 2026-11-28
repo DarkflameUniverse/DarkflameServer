@@ -95,6 +95,20 @@ TEST_F(MovingPlatformComponentTest, SubcomponentTypeFromLevelConfig) {
 	Entity none(288300744895900106, info);
 	EXPECT_EQ(ChooseMoverSubComponentType(41, none), eMoverSubComponentType::none);
 
+	// All false with rotate_while_idle: a rotater when it is true, else a mover; without the type settings it does
+	// nothing
+	info.settings.Insert<bool>(u"rotate_while_idle", true);
+	Entity idleRotater(288300744895900107, info);
+	EXPECT_EQ(ChooseMoverSubComponentType(41, idleRotater), eMoverSubComponentType::rotater);
+	info.settings.values.clear();
+	info.settings.Insert<bool>(u"platformIsRotater", false);
+	info.settings.Insert<bool>(u"rotate_while_idle", false);
+	Entity idleMover(288300744895900108, info);
+	EXPECT_EQ(ChooseMoverSubComponentType(41, idleMover), eMoverSubComponentType::mover);
+	info.settings.values.clear();
+	info.settings.Insert<bool>(u"rotate_while_idle", true);
+	Entity idleOnly(288300744895900111, info);
+	EXPECT_EQ(ChooseMoverSubComponentType(41, idleOnly), eMoverSubComponentType::simpleMover);
 	info.settings.values.clear();
 }
 

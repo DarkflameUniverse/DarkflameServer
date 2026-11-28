@@ -118,6 +118,10 @@ std::vector<eMoverSubComponentType> ChooseSubComponentTypes(const int32_t compon
 	if (setMover && entity.GetVar<bool>(u"platformIsMover")) types.push_back(eMoverSubComponentType::mover);
 	if (setSimpleMover && entity.GetVar<bool>(u"platformIsSimpleMover")) types.push_back(eMoverSubComponentType::simpleMover);
 	if (setRotater && entity.GetVar<bool>(u"platformIsRotater")) types.push_back(eMoverSubComponentType::rotater);
+	// All set false: rotate_while_idle makes it a rotater, or a mover when false
+	if (types.empty() && entity.HasVar(u"rotate_while_idle")) {
+		types.push_back(entity.GetVar<bool>(u"rotate_while_idle") ? eMoverSubComponentType::rotater : eMoverSubComponentType::mover);
+	}
 	return types;
 }
 
