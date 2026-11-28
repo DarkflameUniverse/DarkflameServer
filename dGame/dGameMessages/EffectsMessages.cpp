@@ -38,6 +38,34 @@ namespace {
 }
 
 namespace GameMessages {
+	void PreloadAnimation::Serialize(RakNet::BitStream& bitStream) const {
+		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, animationID);
+		bitStream.Write(handled);
+		bitStream.Write(respondObjID);
+		bitStream.Write<uint32_t>(static_cast<uint32_t>(userData.size()));
+		if (!userData.empty()) {
+			for (const auto character : userData) bitStream.Write<uint16_t>(character);
+			bitStream.Write<uint16_t>(0);
+		}
+	}
+
+	bool PreloadAnimation::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, animationID));
+		VALIDATE_READ(bitStream.Read(handled));
+		VALIDATE_READ(bitStream.Read(respondObjID));
+		uint32_t userDataLength{};
+		VALIDATE_READ(bitStream.Read(userDataLength));
+		userData.clear();
+		if (userDataLength > 0) {
+			if (userDataLength > bitStream.GetNumberOfUnreadBits() / 16) return false;
+			userData.resize(userDataLength);
+			for (auto& character : userData) VALIDATE_READ(bitStream.Read(character));
+			uint16_t terminator{};
+			VALIDATE_READ(bitStream.Read(terminator));
+		}
+		return true;
+	}
+
 	void PlayAnimation::Serialize(RakNet::BitStream& bitStream) const {
 		const auto animationIDLength = static_cast<uint32_t>(GeneralUtils::UTF16ToWTF8(animationID).size());
 		bitStream.Write(animationIDLength);

@@ -13,6 +13,19 @@
 // billboards, UI messages, slash command feedback).
 // Field names follow the client (legouniverse.exe 1.10.64); fields are listed in wire order.
 namespace GameMessages {
+	// Server -> client: load an animation ahead of playing it. respondObjID is told when it is loaded.
+	struct PreloadAnimation : public NetGameMsg {
+		PreloadAnimation() : NetGameMsg(MessageType::Game::PRELOAD_ANIMATION) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		std::u16string animationID{};
+		bool handled{};
+		LWOOBJID respondObjID{ LWOOBJID_EMPTY };
+		// The name / value text, written with its terminating null when not empty
+		std::u16string userData{};
+	};
+
 	// Server -> client, broadcast.
 	struct PlayAnimation : public NetGameMsg {
 		PlayAnimation() : NetGameMsg(MessageType::Game::PLAY_ANIMATION) {}
