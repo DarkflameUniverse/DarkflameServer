@@ -7,7 +7,7 @@
 #include "GeneralUtils.h"
 #include "MovementAIComponent.h"
 #include "RenderComponent.h"
-#include "SGCannon.h"
+#include "ShootingGalleryTypes.h"
 #include "Zone.h"
 #include "dZoneManager.h"
 #include "eKillType.h"
@@ -18,7 +18,7 @@ void SgTarget::OnStartup(Entity* self) {
 
 int32_t SgTarget::GetActivityPoints(Entity* self) {
 	if (!self->HasVar(u"SpawnData")) return 0;
-	const int32_t points = self->GetVar<SGEnemy>(u"SpawnData").score;
+	const int32_t points = self->GetVar<ShootingGallery::SpawnData>(u"SpawnData").sdScore;
 	// SetActivityUserData{userID = zone control's GetActivityUser, typeIndex 5, value = points} on the target: only an
 	// activity takes it, and the zone control without one has no user
 	const auto* const zoneControl = Game::entityManager->GetZoneControlEntity();
@@ -66,10 +66,10 @@ void SgTarget::NotifyParentToRespawn(Entity* self) {
 		return;
 	}
 	// 2 s for a moving platform, so the clients' platforms get to the end of the path first
-	const auto& spawnData = self->GetVar<SGEnemy>(u"SpawnData");
-	if (!spawnData.despawnOnLastWaypoint) return;
+	const auto& spawnData = self->GetVar<ShootingGallery::SpawnData>(u"SpawnData");
+	if (!spawnData.sdDespawnTime) return;
 	self->CancelTimer("Despawn");
-	self->AddTimer("Despawn", spawnData.isMovingPlatform ? 2.0f : 1.0f);
+	self->AddTimer("Despawn", spawnData.sdMovingPlat ? 2.0f : 1.0f);
 }
 
 // ChangeSpeed: a speed of 1 to 4 every 5 s (the script's startup never starts this timer); Despawn: dies silently
@@ -87,9 +87,9 @@ void SgTarget::OnTimerDone(Entity* self, std::string timerName) {
 // With its spawn data's chance, a new speed between its least and most (whole numbers, as Lua's math.random)
 void SgTarget::ChangeSpeed(Entity* self) {
 	if (!self->HasVar(u"SpawnData")) return;
-	const auto& spawnData = self->GetVar<SGEnemy>(u"SpawnData");
-	if (!spawnData.changeSpeedAtWaypoint || GeneralUtils::GenerateRandomNumber<float>(0.0f, 1.0f) > spawnData.speedChangeChance) return;
-	SetPathingSpeed(self, static_cast<float>(GeneralUtils::GenerateRandomNumber<int32_t>(static_cast<int32_t>(spawnData.minSpeed), static_cast<int32_t>(spawnData.maxSpeed))));
+	const auto& spawnData = self->GetVar<ShootingGallery::SpawnData>(u"SpawnData");
+	if (!spawnData.sdChangeSpeed || GeneralUtils::GenerateRandomNumber<float>(0.0f, 1.0f) > spawnData.sdSpeedChance) return;
+	SetPathingSpeed(self, static_cast<float>(GeneralUtils::GenerateRandomNumber<int32_t>(static_cast<int32_t>(spawnData.sdMinSpeed), static_cast<int32_t>(spawnData.sdMaxSpeed))));
 }
 
 // SetPathingSpeed: only an object following waypoints takes it (a moving platform has no handler for it)

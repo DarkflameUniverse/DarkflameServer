@@ -14,7 +14,7 @@ public:
 	void OnWaypointReached(Entity* self, uint32_t waypointIndex) override;
 	void OnTimerDone(Entity* self, std::string timerName) override;
 
-	// The points a hit gives (the script's GetActivityPoints: its spawn data's score; the spawn data has no time score).
+	// The points a hit gives (the script's GetActivityPoints: its spawn data's score).
 	// Also writes them as user data 5 of the zone control's activity user on the target's own activity, if it has one.
 	static int32_t GetActivityPoints(Entity* self);
 	// The animation a waypoint's first action names when that action is PlayAim, else empty

@@ -16,7 +16,7 @@
 #include "MovementMessages.h"
 #include "MovingPlatformComponent.h"
 #include "02_server/Map/General/SimpleOnceOnlyMoverSpinnerEvent.h"
-#include "ai/MINIGAME/SG_GF/SERVER/SGCannon.h"
+#include "ai/MINIGAME/ShootingGallery/ShootingGalleryTypes.h"
 #include "ai/MINIGAME/SG_GF/SERVER/SgTarget.h"
 #include "ScriptComponent.h"
 #include "ScriptedActivityComponent.h"
@@ -1241,14 +1241,14 @@ TEST_F(MovingPlatformComponentTest, ShootingGalleryTargetAtTheEndOfItsPath) {
 	path.pathWaypoints = { first, second };
 	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
 
-	SGEnemy spawnData{};
-	spawnData.score = 1500;
-	spawnData.isMovingPlatform = true;
-	spawnData.despawnOnLastWaypoint = true;
+	ShootingGallery::SpawnData spawnData{};
+	spawnData.sdScore = 1500;
+	spawnData.sdMovingPlat = true;
+	spawnData.sdDespawnTime = true;
 	info.settings.Insert<std::string>(u"attached_path", "TestTargetPath");
 	Entity entity(288300744895900134, info);
 	info.settings.values.clear();
-	entity.SetVar<SGEnemy>(u"SpawnData", spawnData);
+	entity.SetVar<ShootingGallery::SpawnData>(u"SpawnData", spawnData);
 	SgTarget script;
 	EXPECT_EQ(SgTarget::GetActivityPoints(&entity), 1500);
 
@@ -1285,7 +1285,7 @@ TEST_F(MovingPlatformComponentTest, ShootingGalleryTargetPlayAimAction) {
 	info.settings.Insert<std::string>(u"attached_path", "TestAimPath");
 	Entity entity(288300744895900140, info);
 	info.settings.values.clear();
-	entity.SetVar<SGEnemy>(u"SpawnData", SGEnemy{});
+	entity.SetVar<ShootingGallery::SpawnData>(u"SpawnData", ShootingGallery::SpawnData{});
 	SgTarget script;
 	script.OnWaypointReached(&entity, 0);
 	entity.Update(0.0f);
@@ -1310,9 +1310,9 @@ TEST_F(MovingPlatformComponentTest, ShootingGalleryTargetChangeSpeedTimer) {
 // control's activity user (none here: no zone control)
 TEST_F(MovingPlatformComponentTest, ShootingGalleryTargetWritesItsTimeScore) {
 	Entity entity(288300744895900142, info);
-	SGEnemy spawnData{};
-	spawnData.score = 500;
-	entity.SetVar<SGEnemy>(u"SpawnData", spawnData);
+	ShootingGallery::SpawnData spawnData{};
+	spawnData.sdScore = 500;
+	entity.SetVar<ShootingGallery::SpawnData>(u"SpawnData", spawnData);
 	auto* const activity = entity.AddComponent<ScriptedActivityComponent>(-1);
 	EXPECT_EQ(SgTarget::GetActivityPoints(&entity), 500);
 	EXPECT_FLOAT_EQ(activity->GetActivityValue(LWOOBJID_EMPTY, 5), 500.0f);
