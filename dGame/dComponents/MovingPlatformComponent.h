@@ -402,8 +402,9 @@ private:
 	// Puts the object where the platform is, without a serialization of its physics
 	void MoveObject(const PlatformSubComponent& platform, bool atWaypoint = false);
 	void SetObjectTransform(const NiPoint3& position, const NiQuaternion& rotation);
-	// A platform (mover or simple mover) on its path
-	bool RunPlatform(PlatformSubComponent& platform, float deltaTime);
+	// A platform (mover or simple mover) on its path: its timers count the frame's time, its object moves by the
+	// physics steps run this frame
+	bool RunPlatform(PlatformSubComponent& platform, float deltaTime, float stepTime);
 	// Turns a travelling rotator's object by its angular velocity
 	void RunRotator(RotatorSubComponent& rotator, float deltaTime);
 	// Whether the platforms of a quick build run yet
@@ -425,7 +426,14 @@ private:
 	// next waypoint's rotation, or the rotator's, which puts its own back whenever it is turning
 	NiPoint3 m_AngularVelocity{};
 
+	// Frame time not yet run as a physics step (PhysicsStep)
+	float m_StepTimeLeft = 0.0f;
+
 public:
+	// Live's world servers moved platforms in fixed physics steps of 1/15 s whatever their loop rate (departure drift
+	// past a waypoint is always a whole number of them), while the waits count the loop's time
+	static constexpr float PhysicsStep = 1.0f / 15.0f;
+
 	void Run(float deltaTime) override;
 
 	// The platform's state as a PlatformResync gives it (the answer to RequestPlatformResync); false without a platform
