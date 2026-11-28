@@ -166,6 +166,10 @@ public:
 	 */
 	void RegisterPlayerProjectile(LWOOBJID projectileId, BehaviorContext* context, const BehaviorBranchContext& branch, LOT lot);
 
+	// The projectiles it launched that have not come back yet (a shooting gallery's cannon balls in the air: its
+	// "cannonball" group)
+	size_t GetManagedProjectileCount() const { return m_managedProjectiles.size(); }
+
 	/**
 	 * Wrapper for CalculateBehavior that mimics the call structure in scripts and helps reduce magic numbers
 	 * @param skillId the skill to cast
