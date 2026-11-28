@@ -65,6 +65,7 @@ json ToJson(const GameMessages::RemoveRunSpeedModifier& m);
 json ToJson(const GameMessages::ActivateBubbleBuff& m);
 json ToJson(const GameMessages::DeactivateBubbleBuff& m);
 json ToJson(const GameMessages::DeactivateBubbleBuffFromServer& m);
+json ToJson(const GameMessages::PreloadAnimation& m);
 json ToJson(const GameMessages::PlayAnimation& m);
 json ToJson(const GameMessages::PlayNDAudioEmitter& m);
 json ToJson(const GameMessages::PlayEmbeddedEffectOnAllClientsNearObject& m);
@@ -816,6 +817,14 @@ json ToJson(const GameMessages::DeactivateBubbleBuff& m) {
 }
 json ToJson(const GameMessages::DeactivateBubbleBuffFromServer& m) {
 	json j = json::object();
+	return j;
+}
+json ToJson(const GameMessages::PreloadAnimation& m) {
+	json j = json::object();
+	j["animationID"] = ToJson(m.animationID);
+	j["handled"] = ToJson(m.handled);
+	j["respondObjID"] = ToJson(m.respondObjID);
+	j["userData"] = ToJson(m.userData);
 	return j;
 }
 json ToJson(const GameMessages::PlayAnimation& m) {
@@ -2604,6 +2613,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::ACTIVATE_BUBBLE_BUFF, eDirection::TO_SERVER, "ActivateBubbleBuff", &ReadWith<GameMessages::ActivateBubbleBuff> },
 		{ MessageType::Game::DECTIVATE_BUBBLE_BUFF, eDirection::TO_SERVER, "DeactivateBubbleBuff", &ReadWith<GameMessages::DeactivateBubbleBuff> },
 		{ MessageType::Game::DEACTIVATE_BUBBLE_BUFF_FROM_SERVER, eDirection::TO_CLIENT, "DeactivateBubbleBuffFromServer", &ReadWith<GameMessages::DeactivateBubbleBuffFromServer> },
+		{ MessageType::Game::PRELOAD_ANIMATION, eDirection::TO_CLIENT, "PreloadAnimation", &ReadWith<GameMessages::PreloadAnimation> },
 		{ MessageType::Game::PLAY_ANIMATION, eDirection::TO_CLIENT, "PlayAnimation", &ReadWith<GameMessages::PlayAnimation> },
 		{ MessageType::Game::PLAY_ND_AUDIO_EMITTER, eDirection::TO_CLIENT, "PlayNDAudioEmitter", &ReadWith<GameMessages::PlayNDAudioEmitter> },
 		{ MessageType::Game::PLAY_EMBEDDED_EFFECT_ON_ALL_CLIENTS_NEAR_OBJECT, eDirection::TO_CLIENT, "PlayEmbeddedEffectOnAllClientsNearObject", &ReadWith<GameMessages::PlayEmbeddedEffectOnAllClientsNearObject> },
