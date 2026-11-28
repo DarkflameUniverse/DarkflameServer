@@ -164,6 +164,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   fills with its constants and targets, ready for the unreleased Nimbus Station gallery: the original's waves, timers, spawn times
   and spawn table, scores counted at the shot's end, the super charge, one activity reward roll rated by the score,
   and the wave, fire and preload animations.
+* **Medusa (merged 2026-11-27):** the Medusa (LOT 6602) and its five snake parts ported from the original scripts
+  (`dScripts/ai/WILD/WildMedusa`): it spawns the parts around it, each follows the one before it, and each death turns
+  the next part, and last the Medusa, hostile with its colour effect. Movement AI gains `FollowTarget` with a radius,
+  speed and keepFollowing, and the AI values a script's Lua AI settings override get setters.
 * **Edited zone files (merged 2026-11-10):** an external level editor sends a zone's files through the dashboard's
   zone file API (`/api/v1/zones`), or the game client's own level editor sends them to its world server. Either way
   the set is checked whole with the server's own readers, kept in an override folder (`zone_override_dir`; the
