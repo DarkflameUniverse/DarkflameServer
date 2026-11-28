@@ -1711,6 +1711,12 @@ void Entity::ProcessPositionUpdate(PositionUpdate& update) {
 		update.angularVelocity = NiPoint3Constant::ZERO;
 	}
 
+	// Standing on something (the client's local space): the server's position is that object's position here plus
+	// the offset, the way the other clients place the rider; the block is kept and written back
+	if (update.hasLocalSpaceInfo) {
+		if (const auto world = ControllablePhysicsComponent::LocalSpaceToWorld(update.localSpaceInfo)) update.position = *world;
+	}
+
 	// Handle statistics
 	auto* characterComponent = GetComponent<CharacterComponent>();
 	if (characterComponent) {
@@ -1723,6 +1729,7 @@ void Entity::ProcessPositionUpdate(PositionUpdate& update) {
 	controllablePhysicsComponent->SetIsOnRail(update.onRail);
 	controllablePhysicsComponent->SetVelocity(update.velocity);
 	controllablePhysicsComponent->SetAngularVelocity(update.angularVelocity);
+	controllablePhysicsComponent->SetLocalSpace(update.hasLocalSpaceInfo, update.localSpaceInfo);
 
 	auto* ghostComponent = GetComponent<GhostComponent>();
 	if (ghostComponent) ghostComponent->SetGhostReferencePoint(update.position);

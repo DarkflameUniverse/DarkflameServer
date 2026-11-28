@@ -9,6 +9,9 @@
 #include "NiQuaternion.h"
 #include "dpCollisionChecks.h"
 #include "eBubbleType.h"
+#include "PositionUpdate.h"
+
+#include <optional>
 
 struct ObjectLoadState;
 
@@ -310,6 +313,22 @@ public:
 	void ApplyStun(const GameMessages::SetStunned& stun);
 	bool GetStunnedFromUsingItems() const { return m_StunnedUseItemCount > 0; }
 
+	/**
+	 * The object this entity stands on and where on it, as the client's position updates give it (the client's local
+	 * space). While it is set the entity goes with that object: its world position is the object's position plus the
+	 * offset. Written back in this component's serialization, so other clients place the rider on their own view of
+	 * the object. Call it after the position is set: a later move by anything else (a teleport) takes the entity off.
+	 */
+	void SetLocalSpace(const bool hasLocalSpaceInfo, const LocalSpaceInfo& info);
+	bool GetHasLocalSpaceInfo() const noexcept { return m_HasLocalSpaceInfo; }
+	const LocalSpaceInfo& GetLocalSpaceInfo() const noexcept { return m_LocalSpaceInfo; }
+
+	/**
+	 * Where a local space position is in the world: the object's position plus the offset (not turned with the
+	 * object, as the client). Nothing when the object is not there.
+	 */
+	static std::optional<NiPoint3> LocalSpaceToWorld(const LocalSpaceInfo& info);
+
 private:
 	// The save's physics state (LoadFromSaveData), then where the character comes into the world
 	void ReadSaveData(const tinyxml2::XMLDocument& doc);
@@ -326,6 +345,12 @@ private:
 	 * The current velocity of the entity
 	 */
 	NiPoint3 m_Velocity;
+
+	// The object the entity stands on and where on it (SetLocalSpace)
+	bool m_HasLocalSpaceInfo = false;
+	LocalSpaceInfo m_LocalSpaceInfo;
+	// Where the entity was when its local space was last set or it was last carried
+	NiPoint3 m_LocalSpaceWorldPosition;
 
 	/**
 	 * The current angular velocity of the entity

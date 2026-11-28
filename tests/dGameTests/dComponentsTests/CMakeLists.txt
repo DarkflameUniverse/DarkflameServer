@@ -1,6 +1,7 @@
 set(DCOMPONENTS_TESTS
 	"DeletionRestrictionTests.cpp"
 	"MovingPlatformComponentTests.cpp"
+	"PlatformRiderTests.cpp"
 	"ScriptComponentTests.cpp"
 	"InventorySaveTests.cpp"
 	"EquipMessagesTests.cpp"

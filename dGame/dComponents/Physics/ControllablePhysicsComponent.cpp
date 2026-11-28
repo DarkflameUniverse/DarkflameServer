@@ -20,6 +20,9 @@
 #include "StringifiedEnum.h"
 #include "Amf3.h"
 #include "ObjectLoadState.h"
+#include "GhostComponent.h"
+
+#include <limits>
 
 ControllablePhysicsComponent::ControllablePhysicsComponent(Entity* entity, const int32_t componentID) : PhysicsComponent(entity, componentID) {
 	RegisterMsg(&ControllablePhysicsComponent::OnGetObjectReportInfo);
@@ -85,8 +88,36 @@ ControllablePhysicsComponent::~ControllablePhysicsComponent() {
 	}
 }
 
+// A rider goes with the object it stands on between its client's position updates, so the server's position
+// (proximity, phantom volumes, ghosting) stays on the platform. Not serialized for it: each client places the rider on
+// its own view of the object from the local space block.
 void ControllablePhysicsComponent::Run(float deltaTime) {
+	if (!m_HasLocalSpaceInfo || m_Static) return;
+	// Put somewhere else by the server since (a teleport): off the object until the client says otherwise
+	if (m_Position != m_LocalSpaceWorldPosition) {
+		SetLocalSpace(false, {});
+		return;
+	}
+	const auto world = LocalSpaceToWorld(m_LocalSpaceInfo);
+	if (!world || *world == m_Position) return;
+	const bool dirty = m_DirtyPosition;
+	SetPosition(*world);
+	m_DirtyPosition = dirty;
+	m_LocalSpaceWorldPosition = m_Position;
+	if (auto* const ghostComponent = m_Parent->GetComponent<GhostComponent>()) ghostComponent->SetGhostReferencePoint(*world);
+}
 
+void ControllablePhysicsComponent::SetLocalSpace(const bool hasLocalSpaceInfo, const LocalSpaceInfo& info) {
+	m_HasLocalSpaceInfo = hasLocalSpaceInfo;
+	m_LocalSpaceInfo = hasLocalSpaceInfo ? info : LocalSpaceInfo{};
+	m_LocalSpaceWorldPosition = m_Position;
+}
+
+std::optional<NiPoint3> ControllablePhysicsComponent::LocalSpaceToWorld(const LocalSpaceInfo& info) {
+	if (info.objectId == LWOOBJID_EMPTY || !Game::entityManager) return std::nullopt;
+	const auto* const object = Game::entityManager->GetEntity(info.objectId);
+	if (!object) return std::nullopt;
+	return object->GetPosition() + info.position;
 }
 
 void ControllablePhysicsComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) {
@@ -176,7 +207,22 @@ void ControllablePhysicsComponent::Serialize(RakNet::BitStream& outBitStream, bo
 			outBitStream.Write(m_AngularVelocity.z);
 		}
 
-		outBitStream.Write0(); // local_space_info, always zero for now.
+		// The local space block as the client writes it (velocity only when its square length is over float epsilon)
+		outBitStream.Write(m_HasLocalSpaceInfo);
+		if (m_HasLocalSpaceInfo) {
+			outBitStream.Write(m_LocalSpaceInfo.objectId);
+			outBitStream.Write(m_LocalSpaceInfo.position.x);
+			outBitStream.Write(m_LocalSpaceInfo.position.y);
+			outBitStream.Write(m_LocalSpaceInfo.position.z);
+			const auto& velocity = m_LocalSpaceInfo.linearVelocity;
+			const bool writeVelocity = velocity.SquaredLength() > std::numeric_limits<float>::epsilon();
+			outBitStream.Write(writeVelocity);
+			if (writeVelocity) {
+				outBitStream.Write(velocity.x);
+				outBitStream.Write(velocity.y);
+				outBitStream.Write(velocity.z);
+			}
+		}
 
 		if (!bIsInitialUpdate) {
 			m_DirtyPosition = false;

@@ -16,7 +16,11 @@ struct RemoteInputInfo {
 	bool m_IsModified = false;
 };
 
+// The object a character stands on (the client's local space): position and linear velocity as offsets from that
+// object's position and velocity, not turned with it
 struct LocalSpaceInfo {
+	bool operator==(const LocalSpaceInfo& other) const = default;
+
 	LWOOBJID objectId = LWOOBJID_EMPTY;
 	NiPoint3 position = NiPoint3Constant::ZERO;
 	NiPoint3 linearVelocity = NiPoint3Constant::ZERO;
@@ -29,6 +33,7 @@ struct PositionUpdate {
 	bool onRail = false;
 	NiPoint3 velocity = NiPoint3Constant::ZERO;
 	NiPoint3 angularVelocity = NiPoint3Constant::ZERO;
+	bool hasLocalSpaceInfo = false;
 	LocalSpaceInfo localSpaceInfo;
 	RemoteInputInfo remoteInputInfo;
 };
