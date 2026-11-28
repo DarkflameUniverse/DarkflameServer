@@ -158,6 +158,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   Round 8 (merged 2026-11-28): the NJ falling tiles play their shake, land and rise sounds as live did (new
   StopNDAudioEmitter message), `rotate_while_idle` picks the platform type as the client does, and the Fire Temple
   millstones are tested on their real paths (they turn the short way between waypoints, as the client turns them).
+  Fire Temple scripts (merged 2026-11-28): the kill counter (`L_KILL_COUNTER_UTIL`), the Blade and Dart Spinners
+  room volumes (cinematic, then the rail quick build's network) and the door indicators.
   Script choice (merged 2026-11-27): an object's custom server script from the level config always wins over its
   ScriptComponent row's script, as the client picks its script; an unported custom script is logged once per LOT.
   Shooting gallery target leftovers (merged 2026-11-27): SG_TARGET writes a hit's points as activity user data 5,
