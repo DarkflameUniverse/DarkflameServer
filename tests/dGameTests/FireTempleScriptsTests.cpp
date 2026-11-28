@@ -8,6 +8,8 @@
 #include "02_server/Map/General/DoorIndicatorServer.h"
 #include "02_server/Map/General/ElementalChestsServer.h"
 #include "CDClientDatabase.h"
+#include "02_server/Map/General/ZoneFireTempleServer.h"
+#include "EffectsMessages.h"
 
 namespace {
 	// A kill counter extension that records its limit events
@@ -105,4 +107,22 @@ TEST_F(FireTempleScriptsTest, ElementalChestFlagIsItsPreconditionsTarget) {
 	EXPECT_EQ(ElementalChestsServer::PreconditionFlag("321"), 2063u);
 	EXPECT_EQ(ElementalChestsServer::PreconditionFlag("322"), std::nullopt);
 	EXPECT_EQ(ElementalChestsServer::PreconditionFlag(""), std::nullopt);
+}
+
+// L_ZONE_FIRE_TEMPLE_SERVER: the close button asks once to confirm; no keeps the player here, and the box can be asked
+// for again
+TEST_F(FireTempleScriptsTest, FireTempleExitAsksToConfirm) {
+	Entity zone(288300744895900204, info);
+	Entity player(288300744895900205, info);
+	ZoneFireTempleServer script;
+	auto* const mock = static_cast<dServerMock*>(Game::server);
+	mock->ClearSentPackets();
+	script.OnMessageBoxResponse(&zone, &player, 1, u"ActivityButton", u"");
+	EXPECT_EQ(mock->GetSentPackets().size(), 1u);
+	// Asked again before answering: nothing more
+	script.OnMessageBoxResponse(&zone, &player, 1, u"ActivityButton", u"");
+	EXPECT_EQ(mock->GetSentPackets().size(), 1u);
+	script.OnMessageBoxResponse(&zone, &player, 0, u"Exit", u"");
+	script.OnMessageBoxResponse(&zone, &player, 1, u"ActivityButton", u"");
+	EXPECT_EQ(mock->GetSentPackets().size(), 2u);
 }

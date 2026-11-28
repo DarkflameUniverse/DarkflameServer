@@ -26,7 +26,8 @@ set(DSCRIPTS_SOURCES_02_SERVER_MAP_GENERAL
 	"TouchMissionUpdateServer.cpp"
 	"VisToggleNotifierServer.cpp"
 	"NTNaomiDirtServer.cpp"
-	"WishingWellServer.cpp")
+	"WishingWellServer.cpp"
+	"ZoneFireTempleServer.cpp")
 
 add_subdirectory(Ninjago)
 
