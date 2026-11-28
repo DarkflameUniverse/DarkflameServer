@@ -1551,6 +1551,7 @@ namespace {
 	struct PositionUpdatePacket final : public WorldPackets::PositionUpdate {
 		void Handle() override {
 			auto positionUpdate = update;
+			positionUpdate.hasLocalSpaceInfo = hasLocalSpaceInfo;
 
 			User* user = UserManager::Instance()->GetUser(sysAddr);
 			if (!user) {

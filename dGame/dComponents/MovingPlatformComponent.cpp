@@ -4,6 +4,9 @@
  */
 
 #include "MovingPlatformComponent.h"
+
+#include <cmath>
+
 #include "BitStream.h"
 #include "GeneralUtils.h"
 #include "dZoneManager.h"
@@ -911,7 +914,7 @@ void MovingPlatformComponent::PlatformSetAngularVelocity(PlatformSubComponent& p
 
 // A platform on its path. The client's is moved by its physics, at the velocity the platform gives its object; the
 // server moves it here by the same speed. False when a script told of an arrival put the platform on another path.
-bool MovingPlatformComponent::RunPlatform(PlatformSubComponent& platform, const float deltaTime) {
+bool MovingPlatformComponent::RunPlatform(PlatformSubComponent& platform, const float deltaTime, const float stepTime) {
 	if (platform.mPath == nullptr) return true;
 	if (!platform.mActive) {
 		// An open quick build's platform loses its velocities
@@ -922,8 +925,8 @@ bool MovingPlatformComponent::RunPlatform(PlatformSubComponent& platform, const 
 
 	const bool travelling = (platform.mState & Travelling) != 0;
 	if (platform.mTimeBased && travelling) platform.mMoveTimeElapsed += deltaTime;
-	// The object's physics: it goes at its velocity, travelling or not
-	platform.mPosition = platform.mPosition + platform.mVelocity * deltaTime;
+	// The object's physics: it goes at its velocity, travelling or not, in whole physics steps
+	platform.mPosition = platform.mPosition + platform.mVelocity * stepTime;
 
 	if (platform.mTimeBased) {
 		// mCurrentSpeed is the seconds to the next waypoint
@@ -972,16 +975,22 @@ bool MovingPlatformComponent::RunPlatform(PlatformSubComponent& platform, const 
 // Every platform of the object runs, in the client's order: a mover or simple mover moves the object, a rotator turns it
 void MovingPlatformComponent::Run(const float deltaTime) {
 	if (m_SubComponents.empty()) return;
+	// The physics steps that fall in this frame (several in a long frame, none in most short ones)
+	m_StepTimeLeft += deltaTime;
+	// (a frame of exactly one step must not lose it to rounding)
+	const float steps = std::floor(m_StepTimeLeft / PhysicsStep + 0.0001f);
+	const float stepTime = steps * PhysicsStep;
+	m_StepTimeLeft = std::max(0.0f, m_StepTimeLeft - stepTime);
 	UpdateActive();
 	const auto generation = m_SetupGeneration;
 	for (size_t i = 0; i < m_SubComponents.size(); i++) {
 		auto& platform = *m_SubComponents[i];
 		if (platform.GetType() == eMoverSubComponentType::rotater) RunRotator(static_cast<RotatorSubComponent&>(platform), deltaTime);
-		else if (!RunPlatform(platform, deltaTime)) return;
+		else if (!RunPlatform(platform, deltaTime, stepTime)) return;
 		// A script told of an arrival may have put the platforms on another path
 		if (generation != m_SetupGeneration) return;
 	}
-	if (HasRotatorOnPath()) TurnObject(deltaTime);
+	if (HasRotatorOnPath() && stepTime > 0.0f) TurnObject(stepTime);
 }
 
 // What live answered a client's request with: the state of the platform (a mover's, a simple mover's on its own path,
