@@ -269,6 +269,11 @@ public:
 	float_t GetActivityValue(LWOOBJID playerID, uint32_t index) const;
 
 	/**
+	 * The activity's user (GetActivityUser): the first player with activity data, or LWOOBJID_EMPTY when none has any
+	 */
+	LWOOBJID GetActivityUser() const;
+
+	/**
 	 * Removes activity score tracking for some entity
 	 * @param playerID the entity to remove score for
 	 */
