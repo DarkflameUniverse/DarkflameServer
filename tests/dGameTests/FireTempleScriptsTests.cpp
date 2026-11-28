@@ -10,6 +10,7 @@
 #include "CDClientDatabase.h"
 #include "02_server/Map/General/ZoneFireTempleServer.h"
 #include "EffectsMessages.h"
+#include "02_server/Map/General/EventCounterUtil.h"
 
 namespace {
 	// A kill counter extension that records its limit events
@@ -125,4 +126,20 @@ TEST_F(FireTempleScriptsTest, FireTempleExitAsksToConfirm) {
 	script.OnMessageBoxResponse(&zone, &player, 0, u"Exit", u"");
 	script.OnMessageBoxResponse(&zone, &player, 1, u"ActivityButton", u"");
 	EXPECT_EQ(mock->GetSentPackets().size(), 2u);
+}
+
+// L_EVENT_COUNTER_UTIL: max 1 by default; reaching it fires the max event at its group, once
+TEST_F(FireTempleScriptsTest, EventCounterFiresAtMax) {
+	info.settings.Insert<std::u16string>(u"hit", u"increment");
+	info.settings.Insert<std::u16string>(u"maxHit_event", u"Open");
+	info.settings.Insert<std::u16string>(u"maxHit_group", u"TestDoors");
+	Entity entity(288300744895900206, info);
+	info.settings.values.clear();
+	EventCounterUtil counter;
+	counter.OnStartup(&entity);
+	EXPECT_EQ(entity.GetVar<int32_t>(u"max"), 1);
+	counter.OnFireEventServerSide(&entity, &entity, "hit", 0, 0, 0);
+	EXPECT_EQ(entity.GetVar<int32_t>(u"counter"), 1);
+	counter.OnFireEventServerSide(&entity, &entity, "hit", 0, 0, 0);
+	EXPECT_EQ(entity.GetVar<int32_t>(u"counter"), 1);
 }
