@@ -90,6 +90,8 @@ struct PathWaypoint {
 	float speed{};
 	LwoNameValue config;
 	std::vector<WaypointCommand> commands;
+	// Every name / value pair of the waypoint as the file has it, in order (the Arrived message's actions)
+	std::vector<std::pair<std::string, std::string>> actions;
 };
 
 enum class PathType : uint32_t {

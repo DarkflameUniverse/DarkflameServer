@@ -226,6 +226,7 @@ bool ZoneFile::ReadLdfConfig(std::istream& file, PathType pathType, PathWaypoint
 
 		std::string value;
 		BinaryIO::ReadString<uint8_t>(file, value, BinaryIO::ReadType::WideString);
+		waypoint.actions.emplace_back(parameter, value);
 
 		if (pathType != PathType::Spawner) {
 			// cause NetDevil puts spaces in things that don't need spaces

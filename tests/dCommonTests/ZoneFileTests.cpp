@@ -101,6 +101,20 @@ TEST(ZoneFileTests, ReadsScenesAndPaths) {
 }
 
 // Boundary lines sit between the scenes and the terrain file's name
+// A waypoint keeps every name / value pair as the file has it, in order (names with their spaces), also on a
+// spawner path, whose pairs are LDF config
+TEST(ZoneFileTests, WaypointsKeepTheirActions) {
+	std::istringstream stream(SampleZone());
+	ZoneFile zone;
+	zone.Read(stream);
+	ASSERT_EQ(zone.paths.size(), 3u);
+	const std::vector<std::pair<std::string, std::string>> patrol{ { "de lay", " 2 " } };
+	EXPECT_EQ(zone.paths[0].pathWaypoints.at(0).actions, patrol);
+	const std::vector<std::pair<std::string, std::string>> spawner{ { "spawner_node_id", "1:4" } };
+	EXPECT_EQ(zone.paths[1].pathWaypoints.at(0).actions, spawner);
+	EXPECT_TRUE(zone.paths[2].pathWaypoints.at(0).actions.empty());
+}
+
 TEST(ZoneFileTests, ReadsZoneBoundaries) {
 	ZoneBytes w;
 	w.Put<uint32_t>(41).Put<uint32_t>(3).Put<uint32_t>(1150);
