@@ -106,6 +106,23 @@ namespace GameMessages {
 		return true;
 	}
 
+	void StopNDAudioEmitter::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(allowNativeFadeOut);
+		BitStreamUtils::WriteOptional<uint32_t>(bitStream, NDAudioEmitterID, 0);
+		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, NDAudioEventGUID);
+		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, NDAudioMetaEventName);
+		bitStream.Write(result);
+	}
+
+	bool StopNDAudioEmitter::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(allowNativeFadeOut));
+		VALIDATE_READ(BitStreamUtils::ReadOptional<uint32_t>(bitStream, NDAudioEmitterID, 0));
+		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, NDAudioEventGUID));
+		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, NDAudioMetaEventName));
+		VALIDATE_READ(bitStream.Read(result));
+		return true;
+	}
+
 	void PlayEmbeddedEffectOnAllClientsNearObject::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, effectName);
 		bitStream.Write(fromObjectID);
