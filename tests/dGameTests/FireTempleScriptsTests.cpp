@@ -11,6 +11,7 @@
 #include "02_server/Map/General/ZoneFireTempleServer.h"
 #include "EffectsMessages.h"
 #include "02_server/Map/General/EventCounterUtil.h"
+#include "02_server/Map/General/BossGarmadonTornado.h"
 
 namespace {
 	// A kill counter extension that records its limit events
@@ -142,4 +143,23 @@ TEST_F(FireTempleScriptsTest, EventCounterFiresAtMax) {
 	EXPECT_EQ(entity.GetVar<int32_t>(u"counter"), 1);
 	counter.OnFireEventServerSide(&entity, &entity, "hit", 0, 0, 0);
 	EXPECT_EQ(entity.GetVar<int32_t>(u"counter"), 1);
+}
+
+// L_BOSS_GARMADON_TORNADO: the bomb wait is a whole number of seconds from half the element's delay to all of it, and
+// the boss manager's NewElement picks the element by its place in the order
+TEST_F(FireTempleScriptsTest, TornadoBombsSoonerForLaterElements) {
+	for (int32_t i = 0; i < 50; i++) {
+		const auto earth = BossGarmadonTornado::BombDelay("earth");
+		EXPECT_GE(earth, 20);
+		EXPECT_LE(earth, 40);
+		const auto fire = BossGarmadonTornado::BombDelay("fire");
+		EXPECT_GE(fire, 14);
+		EXPECT_LE(fire, 28);
+	}
+	Entity entity(288300744895900207, info);
+	BossGarmadonTornado tornado;
+	tornado.OnNotifyObject(&entity, &entity, "NewElement", 3);
+	EXPECT_EQ(entity.GetVar<std::string>(u"CurrentElement"), "lightning");
+	tornado.OnNotifyObject(&entity, &entity, "NewElement", 0);
+	EXPECT_EQ(entity.GetVar<std::string>(u"CurrentElement"), "lightning");
 }
