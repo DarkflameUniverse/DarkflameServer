@@ -186,8 +186,9 @@ TEST_F(MovingPlatformComponentTest, ResyncAnswersLikeLive) {
 	EXPECT_EQ(static_cast<uint32_t>(travelling.eState), 2u);
 	EXPECT_EQ(travelling.iIndex, 0);
 	EXPECT_EQ(travelling.iNextIndex, 1);
-	EXPECT_NEAR(travelling.fPercentBetweenPoints, 0.5f, 0.001f);
-	EXPECT_NEAR(travelling.ptUnexpectedLocation.y, info.pos.y - 1.25f, 0.001f);
+	// 8 physics steps of 1/15 s since it left
+	EXPECT_NEAR(travelling.fPercentBetweenPoints, 8.0f / 15.0f, 0.001f);
+	EXPECT_NEAR(travelling.ptUnexpectedLocation.y, info.pos.y - 2.5f * 8.0f / 15.0f, 0.001f);
 
 	info.lot = 2349;
 	info.pos = NiPoint3(10.0f, 20.0f, 30.0f);
@@ -239,8 +240,9 @@ TEST_F(MovingPlatformComponentTest, SimpleMoverTripTiming) {
 
 	platform->Run(0.5f);
 	EXPECT_EQ(mover->mState, ePlatformStateFlag::Travelling);
-	EXPECT_NEAR(counterweight.GetPosition().y, 18.75f, 0.001f);
-	EXPECT_NEAR(mover->mPercentBetweenPoints, 0.5f, 0.001f);
+	// 8 physics steps of 1/15 s since it left
+	EXPECT_NEAR(counterweight.GetPosition().y, 20.0f - 2.5f * 8.0f / 15.0f, 0.001f);
+	EXPECT_NEAR(mover->mPercentBetweenPoints, 8.0f / 15.0f, 0.001f);
 	platform->Run(0.6f);
 	EXPECT_EQ(mover->mState, ePlatformStateFlag::Stopped | ePlatformStateFlag::ReachedDesiredWaypoint | ePlatformStateFlag::ReachedFinalDestination);
 	EXPECT_EQ(mover->mCurrentWaypointIndex, 1u);
@@ -823,7 +825,7 @@ TEST_F(MovingPlatformComponentTest, MoverAndRotatorBothRun) {
 	platform->Run(0.11f);
 	EXPECT_EQ(mover->mState, 2u);
 	platform->Run(0.89f);
-	EXPECT_NEAR(entity.GetPosition().x, 4.45f, 0.001f);
+	EXPECT_NEAR(entity.GetPosition().x, 5.0f * 14.0f / 15.0f, 0.001f); // 14 physics steps since it left
 	EXPECT_NEAR(entity.GetRotation().w, 0.7071f, 0.001f);
 	EXPECT_NEAR(entity.GetRotation().y, -0.7071f, 0.001f);
 
@@ -902,6 +904,60 @@ TEST_F(MovingPlatformComponentTest, MoverKeepsItsVelocityThroughAWaitLikeLive) {
 	platform->Run(1.0f);
 	EXPECT_EQ(mover->mPosition, NiPoint3(30.0f, 0.0f, 30.0f));
 	EXPECT_EQ(entity.GetPosition(), NiPoint3(30.0f, 0.0f, 30.0f));
+}
+
+// Live moved platforms in fixed physics steps of 1/15 s while its loop ran faster or slower: on a 60 a second loop
+// the platform moves every fourth frame, a whole step at a time, and the waypoint wait counts the loop's frames, so it
+// leaves a waypoint (after the 0.1 s wait) a whole number of steps past it: 2 here, as live's subs at speed 15 (2.0)
+TEST_F(MovingPlatformComponentTest, MoverMovesInLivesPhysicsSteps) {
+	Path path;
+	path.pathType = PathType::MovingPlatform;
+	path.pathName = "TestStepPath";
+	path.pathBehavior = PathBehavior::Once;
+	PathWaypoint first;
+	first.position = NiPoint3(0.0f, 0.0f, 0.0f);
+	first.speed = 15.0f;
+	PathWaypoint second = first;
+	second.position = NiPoint3(3.0f, 0.0f, 0.0f);
+	PathWaypoint third = first;
+	third.position = NiPoint3(3.0f, 0.0f, 30.0f);
+	path.pathWaypoints = { first, second, third };
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+
+	info.pos = NiPoint3(0.0f, 0.0f, 0.0f);
+	Entity entity(288300744895900130, info);
+	entity.AddComponent<SimplePhysicsComponent>(-1);
+	auto* const platform = entity.AddComponent<MovingPlatformComponent>(-1, "TestStepPath");
+	auto* const mover = platform->GetMoverSubComponent();
+	constexpr float frame = 1.0f / 60.0f;
+	int frames = 0;
+	while (mover->mState != 2u && frames < 60) { platform->Run(frame); frames++; }
+	ASSERT_EQ(mover->mState, 2u);
+
+	// Travelling: the object moves only on the frames a step falls in, by speed / 15
+	std::vector<float> xs;
+	for (int i = 0; i < 8; i++) {
+		platform->Run(frame);
+		xs.push_back(mover->mPosition.x);
+	}
+	int moves = 0;
+	for (size_t i = 1; i < xs.size(); i++) {
+		if (xs[i] == xs[i - 1]) continue;
+		moves++;
+		EXPECT_NEAR(xs[i] - xs[i - 1], 1.0f, 0.001f);
+	}
+	EXPECT_EQ(moves, 2);
+
+	// At waypoint 1 (3 units on): waiting, then off the next stretch's way from a whole number of steps past it
+	frames = 0;
+	while (!(mover->mState == 2u && mover->mCurrentWaypointIndex == 1u) && frames < 120) { platform->Run(frame); frames++; }
+	ASSERT_EQ(mover->mCurrentWaypointIndex, 1u);
+	ASSERT_EQ(mover->mState, 2u);
+	const float drift = mover->mPosition.x - 3.0f;
+	const float steps = drift / 1.0f;
+	EXPECT_NEAR(steps, std::round(steps), 0.001f);
+	EXPECT_GE(std::round(steps), 1.0f);
+	EXPECT_LE(std::round(steps), 3.0f);
 }
 
 // A simple mover without a quick build runs from when it is loaded, as a mover does: waiting at its waypoint (9) for the
@@ -1049,7 +1105,7 @@ TEST_F(MovingPlatformComponentTest, MoverTurnsItsObjectWhileItsRotatorIsStopped)
 	EXPECT_EQ(mover->mState, 2u);
 	EXPECT_NEAR(platform->GetAngularVelocity().y, 3.14159265f / 4.0f, 0.0001f);
 	platform->Run(0.89f);
-	EXPECT_NEAR(entity.GetPosition().x, 4.45f, 0.001f);
+	EXPECT_NEAR(entity.GetPosition().x, 5.0f * 14.0f / 15.0f, 0.001f); // 14 physics steps since it left
 	EXPECT_NEAR(entity.GetRotation().w, std::cos(3.14159265f / 8.0f), 0.001f);
 	EXPECT_NEAR(entity.GetRotation().y, std::sin(3.14159265f / 8.0f), 0.001f);
 
