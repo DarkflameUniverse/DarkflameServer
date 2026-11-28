@@ -164,6 +164,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   fills with its constants and targets, ready for the unreleased Nimbus Station gallery: the original's waves, timers, spawn times
   and spawn table, scores counted at the shot's end, the super charge, one activity reward roll rated by the score,
   and the wave, fire and preload animations.
+* **Waypoint actions (merged 2026-11-28):** path following waits at a waypoint with actions until ContinueWaypoints,
+  as the client's movement AI does; the actions run in order until one pauses, with the client's handlers for bounce,
+  stop, delay, emote, groupemote, teleport, pathspeed, removeNPC, changeWP, DeleteSelf, killself, spawnOBJ and
+  playSound. Objects on the shared Lua AI get the actions in Arrived and send ContinueWaypoints themselves.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
