@@ -5,10 +5,11 @@
 // machine, fed by the same Set table and driven through a Host, so it can be tested without an entity and bound to
 // one by LuaAIScript.
 //
-// Ported: the Idle, Meander, aggro, tether, GoHome, combat, AiDisable, AiEnable and Dead states, the aggroRadius
-// proximity, hits, the tether, the wander and aggro emotes and the attack heartbeat.
-// Not ported yet: waypoint paths (Set.WayPointSet, attached_path, groupID: o_WayPointEvents), pets (Set.Pet_Active),
-// the Follow state (Set.FollowActive), helpers (Set.Helper) and the custom state.
+// Ported: the Idle, Meander, aggro, tether, GoHome, combat, AiDisable, AiEnable, Dead and WayPointEvent states, the
+// aggroRadius proximity, hits, the tether, the wander and aggro emotes, the attack heartbeat, waypoint paths
+// (Set.WayPointSet, attached_path, groupID: o_WayPointEvents) and the template timers.
+// Not ported yet: pets (Set.Pet_Active), the Follow state (Set.FollowActive), helpers (Set.Helper) and the custom
+// state.
 
 #include "dCommonVars.h"
 #include "NiPoint3.h"
@@ -24,7 +25,7 @@ namespace LuaAI {
 	// Set['MovementType']; a script that sets none gets no movement state at all
 	enum class MovementType : uint8_t { None, Guard, Wander, Frozen };
 
-	enum class State : uint8_t { None, Idle, Meander, Aggro, Tether, GoHome, AiDisable, AiEnable, Combat, Dead };
+	enum class State : uint8_t { None, Idle, Meander, Aggro, Tether, GoHome, AiDisable, AiEnable, Combat, Dead, WayPointEvent };
 
 	const char* StateName(State state);
 
@@ -45,6 +46,25 @@ namespace LuaAI {
 		constexpr const char* AGGRO_EMOTE = "AggroEmote";
 		constexpr const char* DELAY_KILL_SELF = "DealyKillSelf";
 		constexpr const char* DELETE_OBJECT = "TimerDeleteObject";
+		// The waypoint delay and emote actions
+		constexpr const char* DELAY_ACTION = "DealyAction";
+		constexpr const char* DELAY_ACTION_EMOTE = "DelayActionEmote";
+	};
+
+	// A waypoint action of onArrived's msg.actions; a value the waypoint leaves nil is "noValue"
+	struct WaypointAction {
+		std::string name;
+		std::string value;
+	};
+	constexpr const char* NO_VALUE = "noValue";
+
+	// onArrived's msg: the arrival of a GoTo, a follow or a waypoint of a path
+	struct Arrived {
+		uint32_t wayPoint = 0;
+		std::string pathName;
+		bool isLastPoint = false;
+		// nil unless the waypoint has actions
+		std::optional<std::vector<WaypointAction>> actions;
 	};
 
 	// The Set table keys the shared AI reads. Keys a script leaves nil keep these defaults.
@@ -92,6 +112,11 @@ namespace LuaAI {
 		// SKILLS block: loadOnce
 		bool overrideHealth = false;
 		int32_t health = 1;
+
+		// WAYPOINTS: Set.WayPointSet (the path loadOnce attaches) and the object's attached_path and groupID config
+		std::string wayPointSet;
+		std::string attachedPath;
+		bool hasGroupID = false;
 	};
 
 	// What the machine needs from the object it runs on: the script API calls the shared Lua makes
@@ -135,6 +160,15 @@ namespace LuaAI {
 		virtual void DieSilently() = 0;
 		// math.random(min, max), both inclusive
 		virtual int32_t Random(int32_t min, int32_t max) = 0;
+		// self:FollowWaypoints {} on the attached path, from its waypoint start on; with a new path:
+		// FollowWaypoints { bUseNewPath = true, newPathName, newStartingPoint }
+		virtual void FollowWaypoints(const std::string& path, uint32_t start) = 0;
+		virtual void ContinueWaypoints() = 0;
+		// self:GetAnimationTime { animationID }.time
+		virtual float GetAnimationTime(const std::u16string& animation) const = 0;
+		// The waypoint actions that act on other objects or the world (bounce, groupemote, setvar, eqInvent, unInvent,
+		// teleport, pathspeed, removeNPC, DeleteSelf, removeself, spawnOBJ); the machine runs the rest
+		virtual void RunWaypointAction(const std::string& name, const std::string& value, std::optional<uint32_t> savedWayPoint) = 0;
 	};
 
 	class Machine {
@@ -155,12 +189,15 @@ namespace LuaAI {
 		bool OnStateTimerDone(const std::string& name);
 		// o_onEvent onTimerDone, the script's one unless it has its own
 		void OnTimerDone(const std::string& name);
-		void OnArrived();
+		// The state's onArrived, else the global one (o_WayPointEvents)
+		void OnArrived(const Arrived& msg = {});
 		void OnCancelled();
 		void OnLeftTetherRadius();
 		void OnDeath();
 		// o_onEvent onNotifyObject
 		void OnNotifyObject(const std::string& name);
+		// o_onEvent onFireEvent: "startpath,<path>,<waypoint>"
+		void OnFireEvent(const std::string& args);
 		// onResetScriptedAIState
 		void ResetState() { SetResetState(); }
 
@@ -181,6 +218,11 @@ namespace LuaAI {
 		bool GetAggroed() const { return m_Aggroed; }
 		bool GetAiDisabled() const { return m_AiDisabled; }
 		std::optional<float> GetSkillTime() const { return m_SkillTime; }
+		const std::string& GetAttachedPath() const { return m_AttachedPath; }
+		std::optional<uint32_t> GetSavedWayPoint() const { return m_SavedWP; }
+		const std::string& GetPathName() const { return m_PathName; }
+		int32_t GetWayPointEventNum() const { return m_WPEventNum; }
+		const std::vector<std::string>& GetTemplateTimers() const { return m_TemplateTimers; }
 
 	private:
 		bool HasState(State state) const;
@@ -212,6 +254,17 @@ namespace LuaAI {
 		bool IsAttackable(LWOOBJID object) const;
 		void AggroEmote(LWOOBJID target);
 
+		// o_WayPointEvents / o_main
+		void WayPointArrived(const Arrived& msg);
+		void WayPointEventEnter();
+		void WayPointEventFunc(const std::string& name, const std::string& value);
+		void NextWayPointEvent();
+		void FollowWaypoints();
+		void FollowNewPath(const std::string& path, uint32_t start);
+		// SetStoreTimmer / CancelTemplateTimers
+		void SetStoreTimer(float time, const std::string& name);
+		void CancelTemplateTimers();
+
 		Host& m_Host;
 		Settings m_Set;
 		State m_State = State::None;
@@ -237,5 +290,17 @@ namespace LuaAI {
 		bool m_Aggroed = false;
 		int32_t m_AggroOnce = 0;
 		std::optional<float> m_SkillTime;
+
+		// attached_path and attached_path_start; SavedWP and PathName, the last waypoint reached
+		bool m_HasWayPointState = false;
+		std::string m_AttachedPath;
+		uint32_t m_AttachedPathStart = 0;
+		std::optional<uint32_t> m_SavedWP;
+		std::string m_PathName;
+		// Act_N / Act_V and WPEvent_NUM (1-based)
+		std::vector<WaypointAction> m_Actions;
+		int32_t m_WPEventNum = 1;
+		// The Timers var: the names SetStoreTimmer started (its "blank" first entry left out)
+		std::vector<std::string> m_TemplateTimers;
 	};
 };
