@@ -152,6 +152,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   stopped, scripts hear when a platform leaves a waypoint (`OnDeparted`), a platform arrives at once at a waypoint in
   the same place, and the shooting gallery targets run their own script (`SG_TARGET`): they tell the cannon at the
   end of their path and vanish without a score.
+  Script choice (merged 2026-11-27): an object's custom server script from the level config always wins over its
+  ScriptComponent row's script, as the client picks its script; an unported custom script is logged once per LOT.
 * **Edited zone files (merged 2026-11-10):** an external level editor sends a zone's files through the dashboard's
   zone file API (`/api/v1/zones`), or the game client's own level editor sends them to its world server. Either way
   the set is checked whole with the server's own readers, kept in an override folder (`zone_override_dir`; the
