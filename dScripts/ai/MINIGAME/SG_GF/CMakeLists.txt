@@ -1,5 +1,6 @@
 set(DSCRIPTS_SOURCES_AI_MINIGAME_SG_GF
-	"ZoneSGServer.cpp")
+	"ZoneSGServer.cpp"
+	"GfShootingGalleryData.cpp")
 
 add_subdirectory(SERVER)
 

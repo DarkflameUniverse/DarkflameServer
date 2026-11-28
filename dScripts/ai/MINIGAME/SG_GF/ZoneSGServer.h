@@ -1,13 +1,11 @@
 #pragma once
-#include "CppScripts.h"
+#include "../ShootingGallery/ShootingGalleryZone.h"
 
-class ZoneSGServer : public CppScripts::Script {
+/**
+ * Gnarled Forest's shooting gallery zone (L_ZONE_SG_SERVER.lua, zone 1302): the shared zone script with GF's
+ * constants. Its own copy of the targets (targetSettings) is not ported: nothing reads it, the cannon has its own.
+ */
+class ZoneSGServer : public ShootingGalleryZone {
 public:
-	void OnStartup(Entity* self) override;
-	void OnActivityStateChangeRequest(Entity* self, LWOOBJID senderID, int32_t value1,
-		int32_t value2, const std::u16string& stringValue) override;
-	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-		int32_t param3) override;
-private:
-	std::u16string CannonIDVariable = u"CannonID";
+	const ShootingGallery::Constants& GetConstants() const override;
 };
