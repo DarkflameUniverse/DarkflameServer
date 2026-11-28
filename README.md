@@ -164,6 +164,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   fills with its constants and targets, ready for the unreleased Nimbus Station gallery: the original's waves, timers, spawn times
   and spawn table, scores counted at the shot's end, the super charge, one activity reward roll rated by the score,
   and the wave, fire and preload animations.
+* **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
+  o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
+  fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it; waypoints, pets and
+  the Follow state are not ported yet.
 * **Medusa (merged 2026-11-27):** the Medusa (LOT 6602) and its five snake parts ported from the original scripts
   (`dScripts/ai/WILD/WildMedusa`): it spawns the parts around it, each follows the one before it, and each death turns
   the next part, and last the Medusa, hostile with its colour effect. Movement AI gains `FollowTarget` with a radius,
