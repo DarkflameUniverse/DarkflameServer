@@ -33,7 +33,9 @@ namespace {
 		void AddTimer(const std::string& name, const float time) override { timers[name] = time; }
 		void CancelTimer(const std::string& name) override { timers.erase(name); }
 		void SetProximityRadius(const float radius, const std::string& name) override { proximities[name] = radius; }
-		std::vector<LWOOBJID> GetProximityObjects(const std::string& name) const override { return name == AGGRO_PROXIMITY ? inAggroRadius : std::vector<LWOOBJID>{}; }
+		std::vector<LWOOBJID> GetProximityObjects(const std::string& name) const override {
+			return name == AGGRO_PROXIMITY ? inAggroRadius : std::vector<LWOOBJID>{};
+		}
 		bool Exists(const LWOOBJID object) const override { return types.contains(object); }
 		bool IsDead(const LWOOBJID object) const override { return !Exists(object) || dead.contains(object); }
 		bool IsSelfDead() const override { return selfDead; }
@@ -47,6 +49,10 @@ namespace {
 		void SetMaxHealth(const int32_t value) override { maxHealth = value; }
 		void PlayEmote(const std::u16string& type) override { emotes.push_back(type); }
 		void DieSilently() override { diedSilently = true; }
+		void FollowWaypoints(const std::string& path, const uint32_t start) override { paths.push_back({ path, start }); }
+		void ContinueWaypoints() override { continues++; }
+		float GetAnimationTime(const std::u16string&) const override { return animationTime; }
+		void RunWaypointAction(const std::string& name, const std::string& value, std::optional<uint32_t>) override { actions.push_back({ name, value }); }
 		int32_t Random(const int32_t min, const int32_t max) override {
 			randomRanges.push_back({ min, max });
 			if (rolls.empty()) return min;
@@ -76,7 +82,31 @@ namespace {
 		bool stopped = false;
 		std::deque<int32_t> rolls;
 		std::vector<std::pair<int32_t, int32_t>> randomRanges;
+		std::vector<std::pair<std::string, uint32_t>> paths;
+		int32_t continues = 0;
+		float animationTime = 0.5f;
+		std::vector<std::pair<std::string, std::string>> actions;
 	};
+
+	// A Guard on the path "patrol"
+	Settings Patroller() {
+		Settings set{};
+		set.aggroRadius = 15.0f;
+		set.tetherRadius = 50.0f;
+		set.aggression = Aggression::Aggressive;
+		set.movementType = MovementType::Guard;
+		set.attachedPath = "patrol";
+		return set;
+	}
+
+	Arrived AtWaypoint(const uint32_t wayPoint, std::optional<std::vector<WaypointAction>> actions = std::nullopt, const bool last = false) {
+		Arrived msg{};
+		msg.wayPoint = wayPoint;
+		msg.pathName = "patrol";
+		msg.isLastPoint = last;
+		msg.actions = std::move(actions);
+		return msg;
+	}
 
 	// L_WILD_MEDUSA.lua's Set table
 	Settings Wanderer() {
@@ -422,4 +452,166 @@ TEST(LuaAITest, GoHomeAndAiDisable) {
 	machine.SetState(State::AiEnable);
 	EXPECT_FALSE(machine.GetAiDisabled());
 	EXPECT_EQ(machine.GetState(), State::Meander);
+}
+
+TEST(LuaAITest, APathIsFollowedFromLoadOnceAndOStart) {
+	FakeHost host;
+	Machine machine(host, Patroller());
+	machine.Start();
+	EXPECT_EQ(machine.GetState(), State::Idle);
+	ASSERT_EQ(host.paths.size(), 2u);
+	EXPECT_EQ(host.paths[0], std::make_pair(std::string("patrol"), 0u));
+	EXPECT_EQ(host.paths[1], host.paths[0]);
+
+	// A waypoint without actions: remembered, then on along the path
+	machine.OnArrived(AtWaypoint(2));
+	EXPECT_EQ(machine.GetSavedWayPoint(), 2u);
+	EXPECT_EQ(machine.GetPathName(), "patrol");
+	EXPECT_EQ(host.continues, 1);
+	EXPECT_EQ(machine.GetState(), State::Idle);
+}
+
+TEST(LuaAITest, SetWayPointSetAttachesItsPath) {
+	FakeHost host;
+	auto set = Patroller();
+	set.attachedPath.clear();
+	set.wayPointSet = "lua_path";
+	Machine machine(host, set);
+	machine.Start();
+	ASSERT_FALSE(host.paths.empty());
+	EXPECT_EQ(host.paths[0].first, "lua_path");
+	EXPECT_EQ(machine.GetAttachedPath(), "lua_path");
+}
+
+TEST(LuaAITest, AGroupedObjectWaitsForStartPath) {
+	FakeHost host;
+	auto set = Patroller();
+	set.attachedPath.clear();
+	set.hasGroupID = true;
+	Machine machine(host, set);
+	machine.Start();
+	EXPECT_TRUE(host.paths.empty());
+
+	machine.OnFireEvent("startpath,gate_path,3");
+	ASSERT_EQ(host.paths.size(), 1u);
+	EXPECT_EQ(host.paths[0], std::make_pair(std::string("gate_path"), 3u));
+	EXPECT_EQ(machine.GetAttachedPath(), "gate_path");
+}
+
+TEST(LuaAITest, SuspendedMovementFollowsNoPath) {
+	FakeHost host;
+	auto set = Patroller();
+	set.suspendLuaMovementAI = true;
+	Machine machine(host, set);
+	machine.Start();
+	EXPECT_TRUE(host.paths.empty());
+	machine.OnArrived(AtWaypoint(1, std::vector<WaypointAction>{ { "castskill", NO_VALUE } }));
+	EXPECT_TRUE(host.casts.empty());
+	EXPECT_EQ(machine.GetState(), State::Idle);
+}
+
+TEST(LuaAITest, WaypointActionsRunInOrderAndWaitOnDelays) {
+	FakeHost host;
+	Machine machine(host, Patroller());
+	machine.Start();
+	machine.OnArrived(AtWaypoint(1, std::vector<WaypointAction>{
+		{ "castskill", NO_VALUE }, { "femote", "wave" }, { "pathspeed", "2" }, { "delay", "3" }, { "castskill", "500" } }));
+	EXPECT_EQ(machine.GetState(), State::WayPointEvent);
+	ASSERT_EQ(host.casts.size(), 1u);
+	EXPECT_EQ(host.casts[0].first, FIRST_SKILL);
+	ASSERT_EQ(host.emotes.size(), 1u);
+	EXPECT_EQ(host.emotes[0], u"wave");
+	ASSERT_EQ(host.actions.size(), 1u);
+	EXPECT_EQ(host.actions[0], std::make_pair(std::string("pathspeed"), std::string("2")));
+	// The delay stops it and stores its timer
+	EXPECT_TRUE(host.stopped);
+	EXPECT_EQ(host.timers.at(Timers::DELAY_ACTION), 3.0f);
+	EXPECT_EQ(machine.GetWayPointEventNum(), 4);
+	EXPECT_EQ(machine.GetTemplateTimers(), std::vector<std::string>{ Timers::DELAY_ACTION });
+	EXPECT_EQ(host.continues, 0);
+
+	machine.OnTimerDone(Timers::DELAY_ACTION);
+	ASSERT_EQ(host.casts.size(), 2u);
+	EXPECT_EQ(host.casts[1].first, 500u);
+	// All run: back to the first action, on along the path
+	EXPECT_EQ(machine.GetWayPointEventNum(), 1);
+	EXPECT_EQ(host.continues, 1);
+}
+
+TEST(LuaAITest, AnEmoteActionWaitsAtLeastASecond) {
+	FakeHost host;
+	Machine machine(host, Patroller());
+	machine.Start();
+	machine.OnArrived(AtWaypoint(1, std::vector<WaypointAction>{ { "emote", "salute" } }));
+	EXPECT_EQ(host.emotes.back(), u"salute");
+	EXPECT_EQ(host.timers.at(Timers::DELAY_ACTION_EMOTE), 1.0f);
+	host.animationTime = 2.5f;
+	machine.OnTimerDone(Timers::DELAY_ACTION_EMOTE);
+	EXPECT_EQ(host.continues, 1);
+}
+
+TEST(LuaAITest, ChangeWPAndKillSelf) {
+	FakeHost host;
+	Machine machine(host, Patroller());
+	machine.Start();
+	host.paths.clear();
+	machine.OnArrived(AtWaypoint(4, std::vector<WaypointAction>{ { "changeWP", "other,3" } }));
+	ASSERT_EQ(host.paths.size(), 1u);
+	EXPECT_EQ(host.paths[0], std::make_pair(std::string("other"), 3u));
+	EXPECT_EQ(machine.GetAttachedPath(), "other");
+
+	machine.OnArrived(AtWaypoint(5, std::vector<WaypointAction>{ { "changeWP", "third" } }));
+	EXPECT_EQ(host.paths.back(), std::make_pair(std::string("third"), 0u));
+
+	machine.OnArrived(AtWaypoint(1, std::vector<WaypointAction>{ { "killself", "2" } }));
+	EXPECT_EQ(host.timers.at(Timers::DELAY_KILL_SELF), 2.0f);
+	EXPECT_FALSE(host.diedSilently);
+	machine.OnTimerDone(Timers::DELAY_KILL_SELF);
+	EXPECT_TRUE(host.diedSilently);
+}
+
+TEST(LuaAITest, TheLastWaypointDetachesThePath) {
+	FakeHost host;
+	Machine machine(host, Patroller());
+	machine.Start();
+	machine.OnArrived(AtWaypoint(3));
+	host.paths.clear();
+	// A reset goes on along the path from the waypoint after the last one
+	machine.ResetState();
+	ASSERT_EQ(host.paths.size(), 1u);
+	EXPECT_EQ(host.paths[0], std::make_pair(std::string("patrol"), 4u));
+
+	machine.OnArrived(AtWaypoint(5, std::nullopt, true));
+	EXPECT_TRUE(machine.GetAttachedPath().empty());
+	EXPECT_FALSE(machine.GetSavedWayPoint().has_value());
+	host.paths.clear();
+	machine.ResetState();
+	EXPECT_TRUE(host.paths.empty());
+	EXPECT_EQ(machine.GetState(), State::Idle);
+}
+
+TEST(LuaAITest, AFightCancelsTheWaypointTimers) {
+	FakeHost host;
+	host.types[PLAYER] = "NPC";
+	Machine machine(host, Patroller());
+	machine.Start();
+	machine.OnArrived(AtWaypoint(1, std::vector<WaypointAction>{ { "delay", "5" } }));
+	ASSERT_TRUE(host.timers.contains(Timers::DELAY_ACTION));
+	machine.OnProximityEnter(PLAYER, AGGRO_PROXIMITY);
+	EXPECT_FALSE(host.timers.contains(Timers::DELAY_ACTION));
+	EXPECT_EQ(machine.GetState(), State::Aggro);
+}
+
+TEST(LuaAITest, AStateWithItsOwnOnArrivedGetsTheWaypoints) {
+	FakeHost host;
+	auto set = Wanderer();
+	set.attachedPath = "patrol";
+	Machine machine(host, set);
+	machine.Start();
+	ASSERT_EQ(machine.GetState(), State::Meander);
+	machine.OnArrived(AtWaypoint(2, std::vector<WaypointAction>{ { "castskill", NO_VALUE } }));
+	// Meander.onArrived: the wander pause, not the waypoint actions
+	EXPECT_TRUE(host.casts.empty());
+	EXPECT_FALSE(machine.GetSavedWayPoint().has_value());
+	EXPECT_TRUE(host.timers.contains(Timers::MEANDER_PAUSE));
 }
