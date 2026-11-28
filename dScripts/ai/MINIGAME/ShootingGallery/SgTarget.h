@@ -3,7 +3,7 @@
 #include "ZoneFile.h"
 
 /**
- * A GF shooting gallery target (SG_TARGET.lua, set by the cannon as the target's custom_script_server): its explode
+ * A shooting gallery target (SG_TARGET.lua, which every gallery's cannon sets as its targets' custom_script_server): its explode
  * factor, its score, and what it does at the waypoints of its path. At the last one it tells the cannon
  * (FinishedPath, the cannon spawns the next one) and dies silently a moment later; at the others it may change speed
  * and plays the animation a PlayAim action names.
