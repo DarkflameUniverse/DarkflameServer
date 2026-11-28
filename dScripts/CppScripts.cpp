@@ -348,6 +348,7 @@
 #include "WildNinjaStudent.h"
 #include "WildNinjaSensei.h"
 #include "WildNinjaBricks.h"
+#include "WildMedusa.h"
 #include "VisToggleNotifierServer.h"
 #include "LupGenericInteract.h"
 #include "WblRobotCitizen.h"
@@ -775,6 +776,12 @@ namespace {
 		{"scripts\\ai\\WILD\\L_WILD_AMBIENT_CRAB.lua", []() {return new WildAmbientCrab();}},
 		{"scripts\\ai\\WILD\\L_WILD_PANTS.lua", []() {return new WildPants();}},
 		{"scripts\\ai\\WILD\\L_WILD_NINJA_BRICKS.lua", []() {return new WildNinjaBricks();}},
+		{"scripts\\ai\\WILD\\L_WILD_MEDUSA.lua", []() {return new WildMedusa();}},
+		{"scripts\\ai\\WILD\\L_WILD_snake_01.lua", []() {return new WildSnake();}},
+		{"scripts\\ai\\WILD\\L_WILD_snake_02.lua", []() {return new WildSnake();}},
+		{"scripts\\ai\\WILD\\L_WILD_snake_03.lua", []() {return new WildSnake();}},
+		{"scripts\\ai\\WILD\\L_WILD_snake_04.lua", []() {return new WildSnake();}},
+		{"scripts\\ai\\WILD\\L_WILD_snake_05.lua", []() {return new WildSnake();}},
 		{"scripts\\ai\\WILD\\L_WILD_NINJA_STUDENT.lua", []() {return new WildNinjaStudent();}},
 		{"scripts\\ai\\WILD\\L_WILD_NINJA_SENSEI.lua", []() {return new WildNinjaSensei();}},
 		{"scripts\\ai\\WILD\\L_LUP_generic_interact.lua", []() {return new LupGenericInteract();}},
