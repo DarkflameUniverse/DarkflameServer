@@ -847,3 +847,7 @@ CppScripts::Script* const CppScripts::GetScript(Entity* parent, const std::strin
 CppScripts::Script* const CppScripts::GetInvalidScript() {
 	return &InvalidToReturn;
 }
+
+bool CppScripts::IsPorted(const std::string& scriptName) {
+	return scriptLoader.contains(scriptName) || g_ExcludedScripts.contains(scriptName);
+}

@@ -415,4 +415,7 @@ namespace CppScripts {
 	// more cluttery to use.  Also this allows us to control where this invalid script is defined and initialized
 	// since we dont want anyone externally modifying it.
 	Script* const GetInvalidScript();
+
+	// Whether a script name has a C++ port, or is one left out on purpose (the empty script and the like)
+	bool IsPorted(const std::string& scriptName);
 };
