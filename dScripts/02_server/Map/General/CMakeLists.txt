@@ -5,6 +5,7 @@ set(DSCRIPTS_SOURCES_02_SERVER_MAP_GENERAL
 	"DoorIndicatorServer.cpp"
 	"ElementalChestsServer.cpp"
 	"EnemyClearThreat.cpp"
+	"EventCounterUtil.cpp"
 	"ExplodingAsset.cpp"
 	"FrictionVolumeServer.cpp"
 	"ForceVolumeServer.cpp"
