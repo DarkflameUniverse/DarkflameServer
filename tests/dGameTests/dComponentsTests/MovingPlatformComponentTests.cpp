@@ -7,7 +7,6 @@
 
 #include <glm/gtc/quaternion.hpp>
 
-#include "ScriptedActivityComponent.h"
 #include "BitStream.h"
 #include "CDClientDatabase.h"
 #include "Entity.h"
@@ -20,6 +19,7 @@
 #include "ai/MINIGAME/SG_GF/SERVER/SGCannon.h"
 #include "ai/MINIGAME/SG_GF/SERVER/SgTarget.h"
 #include "ScriptComponent.h"
+#include "ScriptedActivityComponent.h"
 #include "SimplePhysicsComponent.h"
 #include "Zone.h"
 #include "dZoneManager.h"
