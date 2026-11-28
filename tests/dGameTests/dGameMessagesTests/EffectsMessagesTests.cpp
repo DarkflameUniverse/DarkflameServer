@@ -121,6 +121,31 @@ TEST_F(EffectsMessagesTests, PlayNDAudioEmitterMatchesLegacy) {
 	ExpectTruncatedFails(full);
 }
 
+// As live sent it to the NJ falling tiles: fading out, no emitter id, the GUID, no meta event, no result
+TEST_F(EffectsMessagesTests, StopNDAudioEmitterLikeLive) {
+	const std::string guid = "{b7b848ad-7db0-4d51-a664-e38b386607dc}";
+	const GameMessages::StopNDAudioEmitter msg(1, guid);
+	RakNet::BitStream bitStream;
+	msg.Serialize(bitStream);
+	ASSERT_EQ(bitStream.GetNumberOfBitsUsed(), 1 + 1 + 32 + 38 * 8 + 32 + 1);
+	EXPECT_EQ(bitStream.GetData()[0], 0x89);
+	EXPECT_EQ(bitStream.GetData()[1], 0x80);
+	const auto copy = RoundTrip(msg);
+	EXPECT_TRUE(copy.allowNativeFadeOut);
+	EXPECT_EQ(copy.NDAudioEventGUID, guid);
+	GameMessages::StopNDAudioEmitter full(1, guid);
+	full.allowNativeFadeOut = false;
+	full.NDAudioEmitterID = 7;
+	full.NDAudioMetaEventName = "meta";
+	full.result = true;
+	const auto fullCopy = RoundTrip(full);
+	EXPECT_FALSE(fullCopy.allowNativeFadeOut);
+	EXPECT_EQ(fullCopy.NDAudioEmitterID, 7u);
+	EXPECT_EQ(fullCopy.NDAudioMetaEventName, "meta");
+	EXPECT_TRUE(fullCopy.result);
+	ExpectTruncatedFails(full);
+}
+
 TEST_F(EffectsMessagesTests, PlayEmbeddedEffectMatchesLegacy) {
 	for (const auto target : g_Targets) {
 		Entity entity(target, info);

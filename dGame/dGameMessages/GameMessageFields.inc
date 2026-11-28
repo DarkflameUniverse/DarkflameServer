@@ -68,6 +68,7 @@ json ToJson(const GameMessages::DeactivateBubbleBuffFromServer& m);
 json ToJson(const GameMessages::PreloadAnimation& m);
 json ToJson(const GameMessages::PlayAnimation& m);
 json ToJson(const GameMessages::PlayNDAudioEmitter& m);
+json ToJson(const GameMessages::StopNDAudioEmitter& m);
 json ToJson(const GameMessages::PlayEmbeddedEffectOnAllClientsNearObject& m);
 json ToJson(const GameMessages::PlayFXEffect& m);
 json ToJson(const GameMessages::StopFXEffect& m);
@@ -845,6 +846,15 @@ json ToJson(const GameMessages::PlayNDAudioEmitter& m) {
 	j["NDAudioMetaEventName"] = ToJson(m.NDAudioMetaEventName);
 	j["result"] = ToJson(m.result);
 	j["targetObjectIDForNDAudioCallbackMessages"] = ToJson(m.targetObjectIDForNDAudioCallbackMessages);
+	return j;
+}
+json ToJson(const GameMessages::StopNDAudioEmitter& m) {
+	json j = json::object();
+	j["allowNativeFadeOut"] = ToJson(m.allowNativeFadeOut);
+	j["NDAudioEmitterID"] = ToJson(m.NDAudioEmitterID);
+	j["NDAudioEventGUID"] = ToJson(m.NDAudioEventGUID);
+	j["NDAudioMetaEventName"] = ToJson(m.NDAudioMetaEventName);
+	j["result"] = ToJson(m.result);
 	return j;
 }
 json ToJson(const GameMessages::PlayEmbeddedEffectOnAllClientsNearObject& m) {
@@ -2616,6 +2626,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::PRELOAD_ANIMATION, eDirection::TO_CLIENT, "PreloadAnimation", &ReadWith<GameMessages::PreloadAnimation> },
 		{ MessageType::Game::PLAY_ANIMATION, eDirection::TO_CLIENT, "PlayAnimation", &ReadWith<GameMessages::PlayAnimation> },
 		{ MessageType::Game::PLAY_ND_AUDIO_EMITTER, eDirection::TO_CLIENT, "PlayNDAudioEmitter", &ReadWith<GameMessages::PlayNDAudioEmitter> },
+		{ MessageType::Game::STOP_ND_AUDIO_EMITTER, eDirection::TO_CLIENT, "StopNDAudioEmitter", &ReadWith<GameMessages::StopNDAudioEmitter> },
 		{ MessageType::Game::PLAY_EMBEDDED_EFFECT_ON_ALL_CLIENTS_NEAR_OBJECT, eDirection::TO_CLIENT, "PlayEmbeddedEffectOnAllClientsNearObject", &ReadWith<GameMessages::PlayEmbeddedEffectOnAllClientsNearObject> },
 		{ MessageType::Game::PLAY_FX_EFFECT, eDirection::TO_CLIENT, "PlayFXEffect", &ReadWith<GameMessages::PlayFXEffect> },
 		{ MessageType::Game::STOP_FX_EFFECT, eDirection::TO_CLIENT, "StopFXEffect", &ReadWith<GameMessages::StopFXEffect> },

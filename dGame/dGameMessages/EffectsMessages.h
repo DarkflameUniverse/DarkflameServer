@@ -65,6 +65,23 @@ namespace GameMessages {
 		LWOOBJID targetObjectIDForNDAudioCallbackMessages{ LWOOBJID_EMPTY }; // optional
 	};
 
+	// Server -> client, broadcast. Stops a sound PlayNDAudioEmitter started on the object (live let it fade out).
+	struct StopNDAudioEmitter : public NetGameMsg {
+		StopNDAudioEmitter() : NetGameMsg(MessageType::Game::STOP_ND_AUDIO_EMITTER) {}
+		StopNDAudioEmitter(const LWOOBJID _target, const std::string& _NDAudioEventGUID) : StopNDAudioEmitter() {
+			target = _target;
+			NDAudioEventGUID = _NDAudioEventGUID;
+		}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		bool allowNativeFadeOut{ true };
+		uint32_t NDAudioEmitterID{}; // optional
+		std::string NDAudioEventGUID{};
+		std::string NDAudioMetaEventName{};
+		bool result{};
+	};
+
 	// Server -> client, broadcast.
 	struct PlayEmbeddedEffectOnAllClientsNearObject : public NetGameMsg {
 		PlayEmbeddedEffectOnAllClientsNearObject() : NetGameMsg(MessageType::Game::PLAY_EMBEDDED_EFFECT_ON_ALL_CLIENTS_NEAR_OBJECT) {}
