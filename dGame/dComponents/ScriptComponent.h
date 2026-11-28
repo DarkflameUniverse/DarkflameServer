@@ -38,6 +38,13 @@ public:
 	void LoadDataFromTemplate() override;
 	void LoadConfigData() override;
 
+	// The server script an object runs, as the client picks its script: a non-empty custom script (the level config's
+	// custom_script_server) always wins over the ScriptComponent row's; an empty or missing one leaves the row's
+	static const std::string& ChooseServerScript(const std::string& rowScript, const std::string& customScript);
+
+	// True the first time a custom script with no C++ port replaces a row script on this LOT (logged once per LOT)
+	static bool FirstUnportedReplacement(const LOT lot);
+
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
 
 	/**

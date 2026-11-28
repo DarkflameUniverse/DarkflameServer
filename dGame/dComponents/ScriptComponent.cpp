@@ -9,8 +9,10 @@
 #include "CDScriptComponentTable.h"
 #include "GameMessages.h"
 #include "Amf3.h"
+#include "Logger.h"
 
 #include <ranges>
+#include <set>
 #include "ObjectLoadState.h"
 #include "dZoneManager.h"
 #include "CDZoneTableTable.h"
@@ -40,8 +42,17 @@ void ScriptComponent::LoadDataFromTemplate() {
 	m_ClientScriptName = row.client_script_name;
 }
 
-// custom_script_server replaces a missing (or empty) server script; a client script (the row's or custom_script_client, or
-// any object's without a server script) makes it a client script component
+const std::string& ScriptComponent::ChooseServerScript(const std::string& rowScript, const std::string& customScript) {
+	return customScript.empty() ? rowScript : customScript;
+}
+
+bool ScriptComponent::FirstUnportedReplacement(const LOT lot) {
+	static std::set<LOT> loggedLots;
+	return loggedLots.insert(lot).second;
+}
+
+// A non-empty custom_script_server replaces the row's server script; a client script (the row's or
+// custom_script_client, or any object's without a server script) makes it a client script component
 void ScriptComponent::LoadConfigData() {
 	if (!m_FromObject) return;
 	const bool isCharacter = m_Parent->GetCharacter() != nullptr;
@@ -50,9 +61,14 @@ void ScriptComponent::LoadConfigData() {
 
 	const auto customScriptServer = m_Parent->GetVarAsString(u"custom_script_server");
 	if (!m_Parent->GetVarAsString(u"custom_script_client").empty()) client = true;
-	// The client's script component takes a custom script over its row's; here it replaces the row's only where that is
-	// the empty script (the GF shooting gallery targets: the cannon gives them SG_TARGET.lua)
-	if (!customScriptServer.empty() && (m_ScriptName.empty() || m_ScriptName == "scripts\\empty.lua")) m_ScriptName = customScriptServer;
+	const auto& serverScript = ChooseServerScript(m_ScriptName, customScriptServer);
+	if (serverScript != m_ScriptName) {
+		if (!m_ScriptName.empty() && !CppScripts::IsPorted(serverScript) && FirstUnportedReplacement(m_Parent->GetLOT())) {
+			LOG_DEBUG("LOT %i: custom server script '%s' (not ported) replaces its row script '%s' (%s)", m_Parent->GetLOT(),
+				serverScript.c_str(), m_ScriptName.c_str(), CppScripts::IsPorted(m_ScriptName) ? "ported" : "not ported");
+		}
+		m_ScriptName = serverScript;
+	}
 
 	m_Client = client && m_ScriptName.empty();
 	SetScript(m_ScriptName);
