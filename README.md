@@ -159,6 +159,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   ScriptComponent row's script, as the client picks its script; an unported custom script is logged once per LOT.
   Shooting gallery target leftovers (merged 2026-11-27): SG_TARGET writes a hit's points as activity user data 5,
   plays a waypoint's PlayAim animation and has its ChangeSpeed timer; waypoints keep their raw name / value pairs.
+* **Shooting gallery (merged 2026-11-27):** Gnarled Forest's Cannon Cove cannon and zone scripts re-ported line for
+  line from the original, as shared shooting gallery scripts (`dScripts/ai/MINIGAME/ShootingGallery`) that a gallery
+  fills with its constants and targets, ready for the unreleased Nimbus Station gallery: the original's waves, timers, spawn times
+  and spawn table, scores counted at the shot's end, the super charge, one activity reward roll rated by the score,
+  and the wave, fire and preload animations.
 * **Edited zone files (merged 2026-11-10):** an external level editor sends a zone's files through the dashboard's
   zone file API (`/api/v1/zones`), or the game client's own level editor sends them to its world server. Either way
   the set is checked whole with the server's own readers, kept in an override folder (`zone_override_dir`; the
