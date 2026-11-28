@@ -194,6 +194,13 @@ void MovementAIComponent::Run(const float deltaTime) {
 		return;
 	}
 
+	// A follow with a radius halts short of the target: it walks after it again once it is out of the radius, or the
+	// follow ends there without keepFollowing
+	if (m_FollowedTarget != LWOOBJID_EMPTY && m_FollowRadius > 0.0f && AtFinalWaypoint()) {
+		if (m_KeepFollowing) ResumeFollow();
+		else m_FollowedTarget = LWOOBJID_EMPTY;
+	}
+
 	// Are we done?
 	if (AtFinalWaypoint()) return;
 
@@ -298,7 +305,10 @@ bool MovementAIComponent::ContinuePath() {
 			}
 		} else {
 			Stop();
-			if (m_FollowedTarget != LWOOBJID_EMPTY) {
+			if (m_FollowedTarget != LWOOBJID_EMPTY && !m_KeepFollowing) {
+				// It arrived: a follow that does not keep following ends here
+				m_FollowedTarget = LWOOBJID_EMPTY;
+			} else if (m_FollowedTarget != LWOOBJID_EMPTY && m_FollowRadius <= 0.0f) {
 				GameMessages::GetPosition getPos;
 				if (!getPos.Send(m_FollowedTarget)) {
 					LOG("Target %llu does not exist anymore to follow", m_FollowedTarget);
@@ -723,6 +733,15 @@ bool MovementAIComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInf
 }
 
 void MovementAIComponent::FollowTarget(const LWOOBJID target) {
+	FollowTarget(target, 0.0f, 1.0f, true);
+}
+
+void MovementAIComponent::FollowTarget(const LWOOBJID target, const float radius, const float speed, const bool keepFollowing) {
+	// The halt distance of an earlier follow with a radius goes with it
+	if (m_FollowRadius > 0.0f && radius <= 0.0f) SetHaltDistance(0.0f);
+	m_FollowRadius = radius;
+	m_FollowSpeed = speed;
+	m_KeepFollowing = keepFollowing;
 	if (target == LWOOBJID_EMPTY) {
 		m_FollowedTarget = target;
 		return;
@@ -735,8 +754,24 @@ void MovementAIComponent::FollowTarget(const LWOOBJID target) {
 	}
 
 	m_FollowedTarget = target;
-	SetMaxSpeed(1.0f);
-	m_CurrentSpeed = 1.0f;
+	if (radius > 0.0f) SetHaltDistance(radius);
+	SetMaxSpeed(speed);
+	m_CurrentSpeed = speed;
+	SetDestination(getPos.pos);
+}
+
+void MovementAIComponent::ResumeFollow() {
+	GameMessages::GetPosition getPos;
+	if (!getPos.Send(m_FollowedTarget)) {
+		LOG("Target %llu does not exist anymore to follow", m_FollowedTarget);
+		m_FollowedTarget = LWOOBJID_EMPTY;
+		return;
+	}
+	if (Vector3::DistanceSquared(m_Parent->GetPosition(), getPos.pos) <= m_FollowRadius * m_FollowRadius) return;
+
+	SetHaltDistance(m_FollowRadius);
+	SetMaxSpeed(m_FollowSpeed);
+	m_CurrentSpeed = m_FollowSpeed;
 	SetDestination(getPos.pos);
 }
 

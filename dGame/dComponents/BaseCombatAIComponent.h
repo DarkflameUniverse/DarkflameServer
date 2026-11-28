@@ -210,6 +210,16 @@ public:
 	 */
 	void SetAggroRadius(float value);
 
+	// The combat settings a script overrides (the Lua AI's Set table): tetherRadius is how far it chases from
+	// home, AggroDist how far from its target it stops to attack, and the pursuit speed the multiple of its base
+	// speed it chases at
+	void SetHardTetherRadius(const float value) { m_HardTetherRadius = value; }
+	float GetHardTetherRadius() const { return m_HardTetherRadius; }
+	void SetAttackRadius(const float value) { m_AttackRadius = value; }
+	float GetAttackRadius() const { return m_AttackRadius; }
+	void SetPursuitSpeed(const float value) { m_PursuitSpeed = value; }
+	float GetPursuitSpeed() const { return m_PursuitSpeed; }
+
 	/**
 	 * Makes the entity look at a certain point in space
 	 * @param point the point to look at
@@ -295,8 +305,8 @@ private:
 	/**
 	 * The aggro physics volumes of this entity
 	 */
-	dpEntity* m_dpEntity;
-	dpEntity* m_dpEntityEnemy;
+	dpEntity* m_dpEntity{ nullptr };
+	dpEntity* m_dpEntityEnemy{ nullptr };
 
 	/**
 	 * The max radius of this entity to an enemy allowing it to be chased
