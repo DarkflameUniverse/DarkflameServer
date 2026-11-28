@@ -1,8 +1,6 @@
 #include "WildMedusaData.h"
 
 #include "Entity.h"
-#include "BaseCombatAIComponent.h"
-#include "MovementAIComponent.h"
 
 const MedusaSnakes::Part* MedusaSnakes::GetPart(const LOT lot) {
 	for (const auto& part : PARTS) {
@@ -11,29 +9,52 @@ const MedusaSnakes::Part* MedusaSnakes::GetPart(const LOT lot) {
 	return nullptr;
 }
 
-void MedusaSnakes::LuaAi::Apply(Entity* self, const Settings& set) {
-	auto* const combat = self->GetComponent<BaseCombatAIComponent>();
-	if (combat) {
-		// oStart: the aggroRadius proximity, for an Aggressive one only
-		if (set.aggression == Aggression::Aggressive) combat->SetAggroRadius(set.aggroRadius);
-		// aggro.onEnter: SetTetherPoint { radius = tetherRadius } and
-		// FollowTarget { radius = AggroDist, speed = AggroSpeed * 2, keepFollowing = true }
-		combat->SetHardTetherRadius(set.tetherRadius);
-		combat->SetAttackRadius(set.aggroDist);
-		combat->SetPursuitSpeed(PursuitSpeed(set));
-		// tether.onEnter: GoTo { speed = tetherSpeed }
-		combat->SetTetherSpeed(set.tetherSpeed);
-	}
+const LuaAI::Settings& MedusaSnakes::MedusaAi() {
+	static const LuaAI::Settings settings = [] {
+		LuaAI::Settings set{};
+		set.aggroRadius = 15.0f;
+		set.tetherRadius = 50.0f;
+		set.tetherSpeed = 1.0f;
+		set.wanderRadius = 25;
+		set.aggression = LuaAI::Aggression::Aggressive;
+		set.aggroDist = 8.0f;
+		set.aggroSpeed = 1.0f;
+		set.aggroEmote = false;
+		set.aggroEmoteDelay = 1.0f;
+		set.movementType = LuaAI::MovementType::Wander;
+		set.wanderChance = 100;
+		set.wanderDelayMin = 1;
+		set.wanderDelayMax = 10;
+		set.wanderSpeed = 0.65f;
+		set.wanderEmote = false;
+		set.wanderEmoteWeight = 30;
+		set.wanderEmoteType1 = u"salute";
+		// Its Set['SuspendLuaAI'] = true is wiped by the Set = {} after it
+		return set;
+	}();
+	return settings;
+}
 
-	// conductRadius: no conduct proximity is made, nothing reads it
-
-	auto* const movement = self->GetComponent<MovementAIComponent>();
-	if (movement) {
-		// Meander: GoTo { speed = WanderSpeed } within wanderRadius, then a WanderDelayMin..Max pause. Only a
-		// Wander one has the Meander state; a Guard one stays put
-		movement->SetWanderRadius(set.wanderRadius);
-		movement->SetWanderSpeed(set.wanderSpeed);
-		movement->SetWanderDelay(set.wanderDelayMin, set.wanderDelayMax);
-		movement->SetWanderChance(set.movementType == MovementType::Wander ? set.wanderChance : 0.0f);
-	}
+// The same for all five parts
+const LuaAI::Settings& MedusaSnakes::SnakeAi() {
+	static const LuaAI::Settings settings = [] {
+		LuaAI::Settings set{};
+		set.aggroRadius = 50.0f;
+		set.tetherRadius = 50.0f;
+		set.tetherSpeed = 8.0f;
+		set.wanderRadius = 8;
+		set.aggression = LuaAI::Aggression::Passive;
+		set.aggroDist = 7.0f;
+		set.aggroSpeed = 3.5f;
+		set.movementType = LuaAI::MovementType::Guard;
+		set.wanderChance = 0;
+		set.wanderDelayMin = 9999;
+		set.wanderDelayMax = 9999;
+		set.wanderSpeed = 0.5f;
+		set.wanderEmote = false;
+		set.wanderEmoteWeight = 30;
+		set.wanderEmoteType1 = u"salute";
+		return set;
+	}();
+	return settings;
 }

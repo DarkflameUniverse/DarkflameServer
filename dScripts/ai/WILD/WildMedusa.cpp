@@ -39,7 +39,7 @@ void WildMedusa::OnStartup(Entity* self) {
 	}
 
 	// loadOnce, getVarables, CreateStates, oStart
-	MedusaSnakes::LuaAi::Apply(self, MedusaSnakes::LuaAi::MEDUSA);
+	StartLuaAI(self, MedusaSnakes::MedusaAi());
 }
 
 // L_WILD_MEDUSA.lua onNotifyObject
@@ -55,11 +55,11 @@ void WildSnake::OnStartup(Entity* self) {
 	if (part && part->turnsHostileOn[0] == '\0') self->AddTimer("SnakeGlow", MedusaSnakes::GLOW_TIME);
 
 	// loadOnce, getVarables, CreateStates, oStart
-	MedusaSnakes::LuaAi::Apply(self, MedusaSnakes::LuaAi::SNAKE);
+	StartLuaAI(self, MedusaSnakes::SnakeAi());
 }
 
 // L_WILD_snake_0N.lua onDie
-void WildSnake::OnDie(Entity* self, Entity* killer) {
+void WildSnake::OnLuaDie(Entity* self, Entity* killer) {
 	const auto* const part = MedusaSnakes::GetPart(self->GetLOT());
 	if (!part) return;
 	for (auto* const snake : Game::entityManager->GetEntitiesInGroup(MedusaSnakes::GROUP)) {
@@ -74,8 +74,8 @@ void WildSnake::OnNotifyObject(Entity* self, Entity* sender, const std::string& 
 	TurnHostile(self, part->hostileEffect);
 }
 
-// L_WILD_snake_0N.lua onTimerDone
-void WildSnake::OnTimerDone(Entity* self, std::string timerName) {
+// L_WILD_snake_0N.lua onTimerDone: it replaces the shared one, so a part never handles MeanderPause or AggroEmote
+void WildSnake::OnLuaTimerDone(Entity* self, const std::string& timerName) {
 	const auto* const part = MedusaSnakes::GetPart(self->GetLOT());
 	if (!part) return;
 
