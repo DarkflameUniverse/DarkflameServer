@@ -5,6 +5,7 @@
 #include "GameMessages.h"
 #include "02_server/Map/General/KillCounterUtil.h"
 #include "02_server/Map/General/SpinnersVol.h"
+#include "02_server/Map/General/DoorIndicatorServer.h"
 
 namespace {
 	// A kill counter extension that records its limit events
@@ -81,3 +82,15 @@ TEST_F(FireTempleScriptsTest, SpinnersVolStartsItsRailTimerAtMax) {
 	blades.OnTimerDone(&entity, "SpawnIceRail");
 }
 
+// L_DOOR_INDICATOR_SERVER: either named event lights the flame; any other does nothing
+TEST_F(FireTempleScriptsTest, DoorIndicatorLightsOnEitherEvent) {
+	info.settings.Insert<std::u16string>(u"name_activated_event", u"DoorOpen");
+	info.settings.Insert<std::u16string>(u"name_deactivated_event", u"DoorClose");
+	Entity entity(288300744895900203, info);
+	info.settings.values.clear();
+	DoorIndicatorServer indicator;
+	indicator.OnFireEventServerSide(&entity, &entity, "Other", 0, 0, 0);
+	EXPECT_FALSE(entity.GetNetworkVar<bool>(u"FlameOn"));
+	indicator.OnFireEventServerSide(&entity, &entity, "DoorClose", 0, 0, 0);
+	EXPECT_TRUE(entity.GetNetworkVar<bool>(u"FlameOn"));
+}
