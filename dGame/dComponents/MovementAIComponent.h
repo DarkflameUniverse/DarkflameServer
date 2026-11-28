@@ -88,6 +88,13 @@ public:
 	 */
 	const MovementAIInfo& GetInfo() const;
 
+	// The wander settings a script overrides (the Lua AI's Set table: wanderRadius, WanderSpeed, WanderChance,
+	// WanderDelayMin and WanderDelayMax), used as given
+	void SetWanderRadius(const float value) { m_Info.wanderRadius = value; }
+	void SetWanderSpeed(const float value) { m_Info.wanderSpeed = value; }
+	void SetWanderChance(const float value) { m_Info.wanderChance = value; }
+	void SetWanderDelay(const float min, const float max) { m_Info.wanderDelayMin = min; m_Info.wanderDelayMax = max; }
+
 	/**
 	 * Set a destination point for the entity to move towards
 	 * @param value the destination point to move towards
@@ -242,7 +249,20 @@ public:
 
 	bool HasPath() const { return m_Path != nullptr; }
 
+	// Follows the target at speed 1 until told otherwise, walking up to it (FollowTarget(target, 0, 1, true))
 	void FollowTarget(const LWOOBJID target);
+
+	/**
+	 * The FollowTarget game message: walks to the target at the speed (a multiple of the base speed) and stops
+	 * within the radius of it; keepFollowing walks after it again each time it gets further than the radius,
+	 * otherwise it stops following once it arrives.
+	 */
+	void FollowTarget(const LWOOBJID target, const float radius, const float speed, const bool keepFollowing);
+
+	LWOOBJID GetFollowedTarget() const { return m_FollowedTarget; }
+	float GetFollowRadius() const { return m_FollowRadius; }
+	float GetFollowSpeed() const { return m_FollowSpeed; }
+	bool GetKeepFollowing() const { return m_KeepFollowing; }
 
 	/**
 	 * Knocks this entity back the way the client knocks back the character it controls (the Knockback game
@@ -409,6 +429,12 @@ private:
 	std::vector<std::function<void(uint32_t)>> m_WaypointReachedCallbacks;
 
 	LWOOBJID m_FollowedTarget{ LWOOBJID_EMPTY };
+	float m_FollowRadius{ 0.0f };
+	float m_FollowSpeed{ 1.0f };
+	bool m_KeepFollowing{ true };
+
+	// Walks after the followed target again when it is further away than the follow radius
+	void ResumeFollow();
 
 	/**
 	 * The knockback this entity is flying through, if any
