@@ -154,6 +154,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   end of their path and vanish without a score.
   Script choice (merged 2026-11-27): an object's custom server script from the level config always wins over its
   ScriptComponent row's script, as the client picks its script; an unported custom script is logged once per LOT.
+  Shooting gallery target leftovers (merged 2026-11-27): SG_TARGET writes a hit's points as activity user data 5,
+  plays a waypoint's PlayAim animation and has its ChangeSpeed timer; waypoints keep their raw name / value pairs.
 * **Edited zone files (merged 2026-11-10):** an external level editor sends a zone's files through the dashboard's
   zone file API (`/api/v1/zones`), or the game client's own level editor sends them to its world server. Either way
   the set is checked whole with the server's own readers, kept in an override folder (`zone_override_dir`; the
