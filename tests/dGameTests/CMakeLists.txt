@@ -14,6 +14,7 @@ set(DGAMETEST_SOURCES
 	"KnockbackTests.cpp"
 	"ShootingGalleryTests.cpp"
 	"MedusaScriptsTests.cpp"
+	"LuaAITests.cpp"
 	"CollisionFilterTests.cpp"
 	"MovementBlockerTests.cpp"
 	"ItemSetPassiveAbilityTests.cpp"
