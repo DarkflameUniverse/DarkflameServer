@@ -1684,6 +1684,7 @@ json ToJson(const PositionUpdate& m) {
 	j["onRail"] = ToJson(m.onRail);
 	j["velocity"] = ToJson(m.velocity);
 	j["angularVelocity"] = ToJson(m.angularVelocity);
+	j["hasLocalSpaceInfo"] = ToJson(m.hasLocalSpaceInfo);
 	j["localSpaceInfo"] = ToJson(m.localSpaceInfo);
 	j["remoteInputInfo"] = ToJson(m.remoteInputInfo);
 	return j;
