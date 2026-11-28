@@ -198,7 +198,8 @@ void SkillComponent::SyncPlayerProjectile(const LWOOBJID projectileId, RakNet::B
 	this->m_managedProjectiles.erase(this->m_managedProjectiles.begin() + index);
 
 	GameMessages::ActivityNotify notify;
-	notify.notification.Insert<int32_t>(u"shot_done", sync_entry.skillId);
+	// The projectile's LOT: sg_cannon.lua compares it with its super charge cannon ball (6297)
+	notify.notification.Insert<int32_t>(u"shot_done", sync_entry.lot);
 	m_Parent->OnActivityNotify(notify);
 }
 
