@@ -152,6 +152,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   stopped, scripts hear when a platform leaves a waypoint (`OnDeparted`), a platform arrives at once at a waypoint in
   the same place, and the shooting gallery targets run their own script (`SG_TARGET`): they tell the cannon at the
   end of their path and vanish without a score.
+  Round 7 (merged 2026-11-27): a character standing on a moving platform keeps its place on it (the client's local
+  space block is kept, written back as live did, and the server position goes with the platform), and platforms move
+  in live's fixed 1/15 s physics steps whatever the server's frame rate.
   Script choice (merged 2026-11-27): an object's custom server script from the level config always wins over its
   ScriptComponent row's script, as the client picks its script; an unported custom script is logged once per LOT.
   Shooting gallery target leftovers (merged 2026-11-27): SG_TARGET writes a hit's points as activity user data 5,
