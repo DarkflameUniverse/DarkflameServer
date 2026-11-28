@@ -206,6 +206,35 @@ public:
 	void AddWaypointReachedCallback(const std::function<void(uint32_t)>& callback) { m_WaypointReachedCallbacks.push_back(callback); }
 
 	/**
+	 * The ContinueWaypoints game message: a waypoint with any actions holds the object there until this (from anyone;
+	 * a second one does nothing)
+	 */
+	void ContinueWaypoints();
+
+	// Waiting at a waypoint with actions for ContinueWaypoints
+	bool IsWaitingAtWaypoint() const { return m_WaypointPaused; }
+
+	/**
+	 * Runs one waypoint action as the client's LWOMovementAIComponent does (ArrivedAtWaypointLogic), for the waypoint
+	 * last reached
+	 * @return true to go on with the next action (CONTINUE), false to wait for the action delay first (PAUSE)
+	 */
+	bool RunWaypointAction(const std::string& name, const std::string& value);
+
+	// The object's script runs the waypoint actions and sends ContinueWaypoints itself (the Lua AI)
+	void SetScriptRunsWaypointActions(const bool value) { m_ScriptRunsWaypointActions = value; }
+
+	// What a waypoint's actions wait for before the next one runs
+	float GetWaypointActionDelay() const { return m_ActionDelay; }
+
+	// The bounce action's wait (LWOMovementAIComponent::ProcessBounceAction)
+	static constexpr float BOUNCE_ACTION_DELAY = 5.0f;
+	// The delete actions delete the object this long after (LWODeleteObject posted with 1 s)
+	static constexpr float DELETE_ACTION_DELAY = 1.0f;
+	// The proximity the removeNPC action deletes its faction's objects from
+	static constexpr const char* KILL_OBJECTS_PROXIMITY = "KillOBJS";
+
+	/**
 	 * Renders the entity stationary
 	 */
 	void Stop();
@@ -289,11 +318,15 @@ private:
 	 */
 	float GetGroundHeight(const NiPoint3& point) const;
 
-	/**
-	 * Runs the commands on a waypoint if a path exists, from one of them on
-	 * @return false when a delay holds the object at the waypoint; the commands after it run once it is over
-	 */
-	bool RunWaypointCommands(uint32_t waypointNum, uint32_t firstCommand = 0);
+	// The object reached a waypoint of its path: Arrived for its scripts, then its actions (msgArrived)
+	void ArriveAtWaypoint(uint32_t waypointNum);
+
+	// Runs the reached waypoint's actions from the next one on until one pauses; once all have run, ContinueWaypoints
+	// (LWOMovementAIComponent::RunWaypointActions)
+	void RunWaypointActions();
+
+	// The bounce action: thrown in an arc to the point
+	void BounceTo(const NiPoint3& destination, float speed);
 
 	/**
 	 * Sets the current position of the entity
@@ -414,18 +447,27 @@ private:
 	// The level path's waypoint the walked waypoints start at
 	uint32_t m_CurrentPathStart{ 0 };
 
-	// A waypoint's delay command: the time left, and the waypoint and command to go on with
-	bool m_WaitingAtWaypoint{ false };
-	float m_WaypointDelay{ 0.0f };
-	uint32_t m_DelayedWaypoint{ 0 };
-	uint32_t m_DelayedCommand{ 0 };
+	// Held at a waypoint with actions until ContinueWaypoints
+	bool m_WaypointPaused{ false };
+	// Inside ArriveAtWaypoint: a ContinueWaypoints there goes on once the arrival is done
+	bool m_Arriving{ false };
+	// Counts the movement orders (SetDestination, Stop): an arrival whose hooks or actions gave another does not go on
+	uint32_t m_MoveOrders{ 0 };
+
+	// The waypoint actions being run: the path and waypoint, the next action, and the delay before it
+	bool m_ActionsRunning{ false };
+	const Path* m_ActionPath{ nullptr };
+	uint32_t m_ActionWaypoint{ 0 };
+	uint32_t m_NextAction{ 0 };
+	float m_ActionDelay{ 0.0f };
+	// The last waypoint of a once path: its actions do not send ContinueWaypoints
+	bool m_ActionsEndPath{ false };
+
+	bool m_ScriptRunsWaypointActions{ false };
 
 	// Where to after a waypoint's commands: the next waypoint, the path again, or nowhere. False when nothing is
 	// left to serialize
 	bool ContinuePath();
-
-	// A waypoint's changeWP put the object on another path: it heads for that path's start waypoint
-	bool m_PathChangedByCommand{ false };
 
 	std::vector<std::function<void(uint32_t)>> m_WaypointReachedCallbacks;
 
