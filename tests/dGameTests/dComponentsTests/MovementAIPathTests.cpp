@@ -21,6 +21,8 @@ protected:
 			CDClientDatabase::Connect(":memory:");
 			CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
 		}
+		// No rows: the default gravity (the bounce action's arc)
+		CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS WorldConfig (pegravityvalue REAL);");
 		CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>().insert_or_assign(static_cast<uint64_t>(info.lot), 0);
 	}
 
@@ -90,7 +92,7 @@ TEST_F(MovementAIPathTest, StartWaypointPastTheEndWalksTheWholePath) {
 // Avant Gardens Survival sends its enemies on with "RaceTrack_01,6": the other path, from its waypoint 6
 TEST_F(MovementAIPathTest, ChangeWaypointCommandGoesToTheNamedWaypointOfTheOtherPath) {
 	auto first = MakePath("FirstPath", 2, PathBehavior::Once);
-	first.pathWaypoints[1].commands.push_back({ eWaypointCommandType::CHANGE_WAYPOINT, "SecondPath,2" });
+	first.pathWaypoints[1].actions.push_back({ "changeWP", "SecondPath,2" });
 	AddPath(first);
 	auto second = MakePath("SecondPath", 4, PathBehavior::Once);
 	for (auto& waypoint : second.pathWaypoints) waypoint.position.z = 50.0f;
@@ -110,7 +112,7 @@ TEST_F(MovementAIPathTest, ChangeWaypointCommandGoesToTheNamedWaypointOfTheOther
 
 TEST_F(MovementAIPathTest, ChangeWaypointCommandWithoutAWaypointStartsAtTheFirst) {
 	auto first = MakePath("LonePath", 1, PathBehavior::Once);
-	first.pathWaypoints[0].commands.push_back({ eWaypointCommandType::CHANGE_WAYPOINT, "OtherPath" });
+	first.pathWaypoints[0].actions.push_back({ "changeWP", "OtherPath" });
 	AddPath(first);
 	AddPath(MakePath("OtherPath", 3, PathBehavior::Once));
 
@@ -137,12 +139,12 @@ TEST_F(MovementAIPathTest, BouncePathReachesEachEndOnce) {
 	for (size_t i = 0; i < expectedX.size(); i++) EXPECT_NEAR(reachedX[i], expectedX[i], 0.01f) << i;
 }
 
-// LWOMovementAIComponent::ProcessDelayAction: the object stands at the waypoint for the delay, and the commands after
+// LWOMovementAIComponent::ProcessDelayAction: the object stands at the waypoint for the delay, and the actions after
 // the delay wait for it
 TEST_F(MovementAIPathTest, DelayCommandHoldsTheObjectAtTheWaypoint) {
 	auto path = MakePath("DelayPath", 2, PathBehavior::Once);
-	path.pathWaypoints[0].commands.push_back({ eWaypointCommandType::DELAY, "5" });
-	path.pathWaypoints[0].commands.push_back({ eWaypointCommandType::CHANGE_WAYPOINT, "AfterDelay,1" });
+	path.pathWaypoints[0].actions.push_back({ "delay", "5" });
+	path.pathWaypoints[0].actions.push_back({ "changeWP", "AfterDelay,1" });
 	AddPath(path);
 	auto after = MakePath("AfterDelay", 2, PathBehavior::Once);
 	for (auto& waypoint : after.pathWaypoints) waypoint.position.z = 50.0f;
@@ -169,7 +171,7 @@ TEST_F(MovementAIPathTest, DelayCommandHoldsTheObjectAtTheWaypoint) {
 
 TEST_F(MovementAIPathTest, DelayAtEachEndOfALoopPath) {
 	auto path = MakePath("DelayLoop", 2, PathBehavior::Loop);
-	path.pathWaypoints[1].commands.push_back({ eWaypointCommandType::DELAY, "2" });
+	path.pathWaypoints[1].actions.push_back({ "delay", "2" });
 	AddPath(path);
 
 	Entity entity(306, info);
@@ -180,3 +182,162 @@ TEST_F(MovementAIPathTest, DelayAtEachEndOfALoopPath) {
 	reached.resize(4);
 	EXPECT_EQ(reached, (std::vector<uint32_t>{ 0, 1, 0, 1 }));
 }
+
+// A waypoint with any actions holds it until ContinueWaypoints; here its script runs them (the Lua AI)
+TEST_F(MovementAIPathTest, WaypointWithActionsWaitsForContinueWaypoints) {
+	auto path = MakePath("HoldPath", 3, PathBehavior::Once);
+	path.pathWaypoints[1].actions.push_back({ "setvar", "" });
+	AddPath(path);
+	Entity entity(307, info);
+	auto* const movement = Walker(entity);
+	movement->SetScriptRunsWaypointActions(true);
+	movement->SetPath("HoldPath");
+	Walk(*movement, 30.0f);
+	ASSERT_EQ(reached, (std::vector<uint32_t>{ 0, 1 }));
+	EXPECT_TRUE(movement->IsWaitingAtWaypoint());
+	EXPECT_NEAR(entity.GetPosition().x, 20.0f, 0.01f);
+
+	movement->ContinueWaypoints();
+	// A second one does nothing
+	movement->ContinueWaypoints();
+	Walk(*movement, 30.0f);
+	EXPECT_EQ(reached, (std::vector<uint32_t>{ 0, 1, 2 }));
+	EXPECT_NEAR(entity.GetPosition().x, 30.0f, 0.01f);
+}
+
+// The movement AI runs them itself and sends ContinueWaypoints once all of them continue
+TEST_F(MovementAIPathTest, ContinuingActionsGoOnAtOnce) {
+	auto path = MakePath("ContinuePath", 3, PathBehavior::Once);
+	path.pathWaypoints[1].actions.push_back({ "setvar", "x" });
+	path.pathWaypoints[1].actions.push_back({ "castskill", "" });
+	AddPath(path);
+	Entity entity(308, info);
+	auto* const movement = Walker(entity);
+	movement->SetPath("ContinuePath");
+	Walk(*movement, 30.0f);
+	EXPECT_EQ(reached, (std::vector<uint32_t>{ 0, 1, 2 }));
+	EXPECT_FALSE(movement->IsWaitingAtWaypoint());
+}
+
+// A name the client does not know pauses the list until the next frame
+TEST_F(MovementAIPathTest, UnknownActionPausesOneFrame) {
+	Entity entity(309, info);
+	auto* const movement = Walker(entity);
+	EXPECT_FALSE(movement->RunWaypointAction("notAnAction", "1"));
+	EXPECT_FLOAT_EQ(movement->GetWaypointActionDelay(), 0.0f);
+}
+
+TEST_F(MovementAIPathTest, ActionsThatContinue) {
+	Entity entity(310, info);
+	auto* const movement = Walker(entity);
+	for (const auto* const name : { "setvar", "castskill", "eqInvent", "unInvent", "pathspeed", "removeNPC", "changeWP", "playSound", "groupemote" }) {
+		EXPECT_TRUE(movement->RunWaypointAction(name, "")) << name;
+	}
+}
+
+TEST_F(MovementAIPathTest, DelayAndEmoteActionsPause) {
+	Entity entity(311, info);
+	auto* const movement = Walker(entity);
+	EXPECT_FALSE(movement->RunWaypointAction("delay", "2.5"));
+	EXPECT_FLOAT_EQ(movement->GetWaypointActionDelay(), 2.5f);
+	// The emote's wait is its animation's time (none without a render component)
+	EXPECT_FALSE(movement->RunWaypointAction("emote", "5"));
+	EXPECT_FLOAT_EQ(movement->GetWaypointActionDelay(), 0.0f);
+	EXPECT_FALSE(movement->RunWaypointAction("femote", "5"));
+}
+
+// stop: StopMoving, and the path is not followed on
+TEST_F(MovementAIPathTest, StopActionLeavesItStanding) {
+	auto path = MakePath("StopPath", 3, PathBehavior::Once);
+	path.pathWaypoints[1].actions.push_back({ "stop", "" });
+	AddPath(path);
+	Entity entity(312, info);
+	auto* const movement = Walker(entity);
+	movement->SetPath("StopPath");
+	Walk(*movement, 30.0f);
+	EXPECT_EQ(reached, (std::vector<uint32_t>{ 0, 1 }));
+	EXPECT_TRUE(movement->AtFinalWaypoint());
+	EXPECT_NEAR(entity.GetPosition().x, 20.0f, 0.01f);
+}
+
+TEST_F(MovementAIPathTest, TeleportActionMovesIt) {
+	Entity entity(313, info);
+	auto* const movement = Walker(entity);
+	EXPECT_TRUE(movement->RunWaypointAction("teleport", "1,2;3"));
+	EXPECT_EQ(entity.GetPosition(), (NiPoint3{ 1.0f, 2.0f, 3.0f }));
+}
+
+// SetPathingSpeed: below 0 is 0, and at 0 it stands
+TEST_F(MovementAIPathTest, PathSpeedActionBelowZeroStandsIt) {
+	auto path = MakePath("SlowPath", 3, PathBehavior::Once);
+	path.pathWaypoints[0].actions.push_back({ "pathspeed", "-2" });
+	AddPath(path);
+	Entity entity(314, info);
+	auto* const movement = Walker(entity);
+	movement->SetPath("SlowPath");
+	Walk(*movement, 30.0f);
+	EXPECT_EQ(reached, (std::vector<uint32_t>{ 0 }));
+	EXPECT_NEAR(entity.GetPosition().x, 10.0f, 0.01f);
+}
+
+TEST_F(MovementAIPathTest, PathSpeedActionScalesTheSpeed) {
+	auto path = MakePath("FastPath", 2, PathBehavior::Once);
+	path.pathWaypoints[0].actions.push_back({ "pathspeed", "2" });
+	AddPath(path);
+	Entity slowEntity(315, info);
+	auto* const slow = Walker(slowEntity);
+	slow->SetPath("FastPath");
+	while (reached.empty()) slow->Run(0.05f);
+	Walk(*slow, 0.5f);
+	const auto fastX = slowEntity.GetPosition().x;
+
+	AddPath(MakePath("PlainPath", 2, PathBehavior::Once));
+	reached.clear();
+	Entity plainEntity(316, info);
+	auto* const plain = Walker(plainEntity);
+	plain->SetPath("PlainPath");
+	while (reached.empty()) plain->Run(0.05f);
+	Walk(*plain, 0.5f);
+	EXPECT_GT(fastX - 10.0f, plainEntity.GetPosition().x - 10.0f);
+}
+
+// bounce: a path of one waypoint pauses without a wait; otherwise it is thrown two waypoints on and waits 5 s
+TEST_F(MovementAIPathTest, BounceActionThrowsItTwoWaypointsOn) {
+	auto lone = MakePath("LoneBounce", 1, PathBehavior::Once);
+	lone.pathWaypoints[0].actions.push_back({ "bounce", "10" });
+	AddPath(lone);
+	Entity loneEntity(317, info);
+	auto* const loneWalker = Walker(loneEntity);
+	loneWalker->SetPath("LoneBounce");
+	while (reached.empty()) loneWalker->Run(0.05f);
+	EXPECT_FLOAT_EQ(loneWalker->GetWaypointActionDelay(), 0.0f);
+
+	auto path = MakePath("BounceAction", 4, PathBehavior::Loop);
+	path.pathWaypoints[0].actions.push_back({ "bounce", "10" });
+	AddPath(path);
+	reached.clear();
+	Entity entity(318, info);
+	auto* const movement = Walker(entity);
+	movement->SetPath("BounceAction");
+	while (reached.empty()) movement->Run(0.05f);
+	EXPECT_FLOAT_EQ(movement->GetWaypointActionDelay(), MovementAIComponent::BOUNCE_ACTION_DELAY);
+	EXPECT_TRUE(movement->IsKnockedBack());
+	while (movement->IsKnockedBack()) movement->Run(0.05f);
+	// Waypoint 2
+	EXPECT_NEAR(entity.GetPosition().x, 30.0f, 1.0f);
+}
+
+// The last waypoint of a once path: its actions do not send it on
+TEST_F(MovementAIPathTest, OncePathEndActionsStopIt) {
+	auto path = MakePath("EndPath", 2, PathBehavior::Once);
+	path.pathWaypoints[1].actions.push_back({ "delay", "1" });
+	AddPath(path);
+	Entity entity(319, info);
+	auto* const movement = Walker(entity);
+	movement->SetPath("EndPath");
+	Walk(*movement, 30.0f);
+	EXPECT_EQ(reached, (std::vector<uint32_t>{ 0, 1 }));
+	EXPECT_TRUE(movement->AtFinalWaypoint());
+	EXPECT_FALSE(movement->IsWaitingAtWaypoint());
+}
+

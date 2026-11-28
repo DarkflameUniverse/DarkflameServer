@@ -30,6 +30,13 @@
 #include "InventoryComponent.h"
 #include "Entity.h"
 #include "ObjectLoadState.h"
+#include "DestroyableComponent.h"
+#include "ProximityMonitorComponent.h"
+#include "EffectsMessages.h"
+#include "eKillType.h"
+#include "EntityInfo.h"
+
+#include <cstdlib>
 
 namespace {
 	/**
@@ -162,18 +169,20 @@ void MovementAIComponent::Run(const float deltaTime) {
 
 	if (m_Paused) return;
 
-	if (m_WaitingAtWaypoint) {
+	if (m_ActionsRunning) {
 		if (m_BaseCombatAI && m_BaseCombatAI->GetState() != AiState::idle) {
 			// A fight ends the wait
-			m_WaitingAtWaypoint = false;
+			m_ActionsRunning = false;
+			m_WaypointPaused = false;
 		} else {
-			m_WaypointDelay -= deltaTime;
-			if (m_WaypointDelay > 0.0f) return;
-			m_WaitingAtWaypoint = false;
-			if (RunWaypointCommands(m_DelayedWaypoint, m_DelayedCommand) && ContinuePath()) Game::entityManager->SerializeEntity(m_Parent);
-			return;
+			// The action delay counts down, then the actions after the one that paused run
+			if (m_ActionDelay > 0.0f) m_ActionDelay -= deltaTime;
+			if (m_ActionDelay <= 0.0f) RunWaypointActions();
 		}
 	}
+
+	// Held at a waypoint with actions until ContinueWaypoints
+	if (m_WaypointPaused) return;
 
 	auto* const quickBuildComponent = m_Parent->GetComponent<QuickBuildComponent>();
 	if (quickBuildComponent && quickBuildComponent->GetState() != eQuickBuildState::COMPLETED) return;
@@ -211,6 +220,9 @@ void MovementAIComponent::Run(const float deltaTime) {
 			return;
 		}
 	}
+
+	// A pathing speed of 0 holds it where it is
+	if (m_BaseSpeed <= 0.0f) return;
 
 	m_TimeTravelled += deltaTime;
 
@@ -264,12 +276,7 @@ void MovementAIComponent::Run(const float deltaTime) {
 		if (!m_BaseCombatAI || (idleNotResetting)) {
 			// Check if there are more waypoints in the queue, if so set our next destination to the next waypoint
 			const auto waypointNum = m_IsBounced ? m_CurrentPath.size() : m_CurrentPathStart + m_CurrentPathWaypointCount - m_CurrentPath.size() - 1;
-			if (!RunWaypointCommands(waypointNum)) {
-				// A delay: it stands here, then goes on with the waypoint's other commands
-				Game::entityManager->SerializeEntity(m_Parent);
-				return;
-			}
-			if (!ContinuePath()) return;
+			ArriveAtWaypoint(waypointNum);
 		} else {
 			Stop();
 		}
@@ -279,11 +286,6 @@ void MovementAIComponent::Run(const float deltaTime) {
 }
 
 bool MovementAIComponent::ContinuePath() {
-	if (m_PathChangedByCommand) {
-		// SetPath already has it heading for the new path's start waypoint
-		m_PathChangedByCommand = false;
-		return true;
-	}
 	if (m_CurrentPath.empty()) {
 		if (m_Path) {
 			if (m_Path->pathBehavior == PathBehavior::Loop) {
@@ -386,6 +388,9 @@ bool MovementAIComponent::Warp(const NiPoint3& point) {
 
 void MovementAIComponent::Stop() {
 	m_DestinationAfterKnockback.reset();
+	// StopPathing ends the path following, and any wait at a waypoint with it
+	m_WaypointPaused = false;
+	m_MoveOrders++;
 	if (AtFinalWaypoint()) return;
 
 	SetPosition(ApproximateLocation());
@@ -419,7 +424,6 @@ void MovementAIComponent::PullToPoint(const NiPoint3& point) {
 void MovementAIComponent::SetPath(std::vector<PathWaypoint> path) {
 	if (path.empty()) return;
 	m_CurrentPathStart = 0;
-	m_WaitingAtWaypoint = false;
 	while (!m_CurrentPath.empty()) m_CurrentPath.pop();
 	std::for_each(path.rbegin(), path.rend() - 1, [this](const PathWaypoint& point) {
 		this->m_CurrentPath.push(point);
@@ -518,6 +522,9 @@ void MovementAIComponent::SetVelocity(const NiPoint3& value) {
 
 void MovementAIComponent::SetDestination(const NiPoint3 destination) {
 	if (m_PullingToPoint) return;
+	// A new GoTo (or the next waypoint, or another path) replaces the wait at a waypoint
+	m_WaypointPaused = false;
+	m_MoveOrders++;
 	if (IsKnockedBack()) {
 		m_DestinationAfterKnockback = destination;
 		return;
@@ -593,89 +600,256 @@ void MovementAIComponent::SetMaxSpeed(const float value) {
 	m_Acceleration = value / 5.0f;
 }
 
-bool MovementAIComponent::RunWaypointCommands(const uint32_t waypointNum, const uint32_t firstCommand) {
-	if (firstCommand == 0) {
-		m_Parent->GetScript()->OnWaypointReached(m_Parent, waypointNum);
-		// A callback may add another
-		const auto callbacks = m_WaypointReachedCallbacks;
-		for (const auto& callback : callbacks) callback(waypointNum);
+void MovementAIComponent::ArriveAtWaypoint(const uint32_t waypointNum) {
+	const auto* const path = m_Path;
+	const bool hasActions = path && waypointNum < path->pathWaypoints.size() && !path->pathWaypoints[waypointNum].actions.empty();
+	m_ActionsRunning = false;
+	m_ActionPath = path;
+	m_ActionWaypoint = waypointNum;
+	m_Arriving = true;
+	// It holds here until ContinueWaypoints; a waypoint without actions never holds it
+	if (hasActions) SetVelocity(NiPoint3Constant::ZERO);
+	const auto orders = m_MoveOrders;
+	m_WaypointPaused = hasActions;
+
+	// Arrived
+	m_Parent->GetScript()->OnWaypointReached(m_Parent, waypointNum);
+	// A callback may add another
+	const auto callbacks = m_WaypointReachedCallbacks;
+	for (const auto& callback : callbacks) callback(waypointNum);
+
+	// The movement AI runs them unless the object's Lua AI does
+	if (hasActions && !m_ScriptRunsWaypointActions && m_WaypointPaused && orders == m_MoveOrders) {
+		m_NextAction = 0;
+		m_ActionDelay = 0.0f;
+		m_ActionsEndPath = path->pathBehavior == PathBehavior::Once && waypointNum + 1 == path->pathWaypoints.size();
+		m_ActionsRunning = true;
+		RunWaypointActions();
+	}
+	m_Arriving = false;
+
+	// Nothing held it here and nothing gave it somewhere else to go: on to the next waypoint
+	if (!m_WaypointPaused && orders == m_MoveOrders) ContinuePath();
+}
+
+void MovementAIComponent::RunWaypointActions() {
+	if (!m_ActionsRunning || !m_ActionPath || m_ActionWaypoint >= m_ActionPath->pathWaypoints.size()) {
+		m_ActionsRunning = false;
+		return;
+	}
+	const auto& actions = m_ActionPath->pathWaypoints[m_ActionWaypoint].actions;
+	while (m_ActionsRunning && m_NextAction < actions.size()) {
+		const auto [name, value] = actions[m_NextAction++];
+		if (!RunWaypointAction(name, value)) return;
+	}
+	if (!m_ActionsRunning) return;
+	m_ActionsRunning = false;
+	// The end of a once path has nowhere to go on to: no ContinueWaypoints, and unless an action sent it elsewhere it
+	// stops there
+	if (!m_ActionsEndPath) ContinueWaypoints();
+	else if (m_WaypointPaused) Stop();
+}
+
+void MovementAIComponent::ContinueWaypoints() {
+	if (!m_WaypointPaused) return;
+	m_WaypointPaused = false;
+	// Sent while it arrives: it goes on once the arrival is done
+	if (m_Arriving) return;
+	if (ContinuePath()) Game::entityManager->SerializeEntity(m_Parent);
+}
+
+namespace {
+	// The client's lists split at any of ",;:"
+	std::vector<std::string> SplitActionValue(const std::string& value) {
+		std::vector<std::string> parts;
+		size_t start = 0;
+		while (true) {
+			const auto end = value.find_first_of(",;:", start);
+			parts.push_back(value.substr(start, end == std::string::npos ? std::string::npos : end - start));
+			if (end == std::string::npos) break;
+			start = end + 1;
+		}
+		return parts;
 	}
 
-	if (!m_Path || waypointNum >= m_Path->pathWaypoints.size()) return true;
-	const auto& commands = m_Path->pathWaypoints[waypointNum].commands;
-	for (uint32_t i = firstCommand; i < commands.size(); i++) {
-		const auto& [command, data] = commands[i];
-		LOG_DEBUG("%s %s %s", StringifiedEnum::ToString(command).data(), m_Path->pathName.c_str(), data.c_str());
-		switch (command) {
-		case eWaypointCommandType::INVALID: break;
-		case eWaypointCommandType::BOUNCE: break;
-		case eWaypointCommandType::STOP: Pause(); break;
-		case eWaypointCommandType::GROUP_EMOTE: break;
-		case eWaypointCommandType::SET_VARIABLE: break; // Empty in the client
-		case eWaypointCommandType::CAST_SKILL: {
-			const auto skill = GeneralUtils::TryParse<uint32_t>(data);
-			if (skill) {
-				auto* const skillComponent = m_Parent->GetComponent<SkillComponent>();
-				if (skillComponent) skillComponent->CastSkill(skill.value());
+	// _wtoi and _wtof: the number at the start of the text, 0 without one
+	int32_t ToInt(const std::string& value) { return std::atoi(value.c_str()); }
+	float ToFloat(const std::string& value) { return static_cast<float>(std::atof(value.c_str())); }
+}
+
+bool MovementAIComponent::RunWaypointAction(const std::string& name, const std::string& value) {
+	LOG_DEBUG("Waypoint action %s=%s on %llu", name.c_str(), value.c_str(), m_Parent->GetObjectID());
+	const auto* const path = m_ActionPath;
+	const auto selfID = m_Parent->GetObjectID();
+
+	if (name == "bounce") {
+		if (path) {
+			const auto count = static_cast<uint32_t>(path->pathWaypoints.size());
+			// A path of one waypoint has nowhere to bounce to
+			if (count == 1) return false;
+			if (count > 1) {
+				// Two waypoints on: a loop path wraps round, a once path stops at its end; next to an end it is the
+				// waypoint on the other side
+				const auto current = m_ActionWaypoint;
+				auto target = current + 2;
+				if (path->pathBehavior == PathBehavior::Once) while (target >= count) target--;
+				if (path->pathBehavior != PathBehavior::Bounce && target >= count) target -= count;
+				if (current == count - 2) target = count - 1;
+				else if (current == count - 1) target = count - 2;
+				if (target < count) BounceTo(path->pathWaypoints[target].position, ToFloat(value));
 			}
-			break;
 		}
-		case eWaypointCommandType::EQUIP_INVENTORY: {
-			auto* const inventoryComponent = m_Parent->GetComponent<InventoryComponent>();
-			if (inventoryComponent) {
-				// items should always exist
-				auto* const item = inventoryComponent->GetInventory(eInventoryType::ITEMS)->FindItemBySlot(0);
-				if (item) inventoryComponent->EquipItem(item);
-			}
-			break;
-		}
-		case eWaypointCommandType::UNEQUIP_INVENTORY: {
-			auto* const inventoryComponent = m_Parent->GetComponent<InventoryComponent>();
-			if (inventoryComponent) {
-				// items should always exist
-				auto* const item = inventoryComponent->GetInventory(eInventoryType::ITEMS)->FindItemBySlot(0);
-				if (item) inventoryComponent->UnEquipItem(item);
-			}
-			break;
-		}
-		case eWaypointCommandType::DELAY: {
-			// The commands after it wait until the delay is over (LWOMovementAIComponent::ProcessDelayAction
-			// sets the delay and stops LWOMovementAIComponent::msgArrived at this command)
-			m_WaypointDelay = GeneralUtils::TryParse<float>(data).value_or(0.0f);
-			m_DelayedWaypoint = waypointNum;
-			m_DelayedCommand = i + 1;
-			m_WaitingAtWaypoint = true;
-			SetVelocity(NiPoint3Constant::ZERO);
-			return false;
-		}
-		case eWaypointCommandType::EMOTE: {
-			// m_Delay = RenderComponent::GetAnimationTime(m_Parent, data);
-			// const auto emoteID = GeneralUtils::TryParse<uint32_t>(data);
-			// if (emoteID) GameMessages::SendPlayEmote(m_Parent->GetObjectID(), emoteID.value(), LWOOBJID_EMPTY, UNASSIGNED_SYSTEM_ADDRESS);
-			break;
-		}
-		case eWaypointCommandType::TELEPORT: break;
-		case eWaypointCommandType::PATH_SPEED: m_BaseSpeed = GetBaseSpeed(m_Parent->GetLOT()) * GeneralUtils::TryParse<float>(data).value_or(1.0f); break;
-		case eWaypointCommandType::REMOVE_NPC: break;
-		case eWaypointCommandType::CHANGE_WAYPOINT: {
-			// "path" or "path,waypoint", split at any of ",;:" (LWOMovementAIComponent::ProgessChangeWPAciton)
-			const auto pathEnd = data.find_first_of(",;:");
-			uint32_t startWaypoint = 0;
-			if (pathEnd != std::string::npos) {
-				const auto startEnd = data.find_first_of(",;:", pathEnd + 1);
-				startWaypoint = GeneralUtils::TryParse<uint32_t>(data.substr(pathEnd + 1, startEnd == std::string::npos ? startEnd : startEnd - pathEnd - 1)).value_or(0);
-			}
-			SetPath(data.substr(0, pathEnd), startWaypoint);
-			m_PathChangedByCommand = m_Path != nullptr;
-			break;
-		}
-		case eWaypointCommandType::DELETE_SELF: break;
-		case eWaypointCommandType::KILL_SELF: m_Parent->Smash(); break;
-		case eWaypointCommandType::SPAWN_OBJECT: break;
-		case eWaypointCommandType::PLAY_SOUND: break;
-		}
+		m_ActionDelay = BOUNCE_ACTION_DELAY;
+		return false;
 	}
-	return true;
+	if (name == "stop") {
+		// StopMoving
+		Stop();
+		return false;
+	}
+	if (name == "groupemote") {
+		// "group,emoteID,LOT,LOT...": the group's objects (itself too) of one of the LOTs play the emote
+		const auto parts = SplitActionValue(value);
+		const auto emoteID = parts.size() > 1 ? ToInt(parts[1]) : 0;
+		for (auto* const member : Game::entityManager->GetEntitiesInGroup(parts[0])) {
+			for (size_t i = 2; i < parts.size(); i++) {
+				if (member->GetLOT() != ToInt(parts[i])) continue;
+				GameMessages::PlayEmote emote;
+				emote.target = member->GetObjectID();
+				emote.emoteID = emoteID;
+				emote.Send(UNASSIGNED_SYSTEM_ADDRESS);
+			}
+		}
+		return true;
+	}
+	if (name == "setvar") return true; // Empty in the client
+	if (name == "castskill") {
+		if (!value.empty()) {
+			auto* const skillComponent = m_Parent->GetComponent<SkillComponent>();
+			if (skillComponent) skillComponent->CastSkill(ToInt(value));
+		}
+		return true;
+	}
+	if (name == "eqInvent" || name == "unInvent") {
+		auto* const inventoryComponent = m_Parent->GetComponent<InventoryComponent>();
+		if (inventoryComponent) {
+			// GetInventoryItemInSlot: the value is not read
+			auto* const item = inventoryComponent->GetInventory(eInventoryType::ITEMS)->FindItemBySlot(0);
+			if (item && name == "eqInvent") inventoryComponent->EquipItem(item);
+			else if (item) inventoryComponent->UnEquipItem(item);
+		}
+		return true;
+	}
+	if (name == "delay") {
+		m_ActionDelay = ToFloat(value);
+		return false;
+	}
+	if (name == "emote" || name == "femote") {
+		// It waits for the animation of that name, and plays the emote of that number
+		m_ActionDelay = RenderComponent::GetAnimationTime(m_Parent, GeneralUtils::ASCIIToUTF16(value));
+		GameMessages::PlayEmote emote;
+		emote.target = selfID;
+		emote.emoteID = ToInt(value);
+		emote.Send(UNASSIGNED_SYSTEM_ADDRESS);
+		return false;
+	}
+	if (name == "teleport") {
+		const auto parts = SplitActionValue(value);
+		if (parts.size() >= 3) {
+			SetPosition({ ToFloat(parts[0]), ToFloat(parts[1]), ToFloat(parts[2]) });
+			m_SourcePosition = m_Parent->GetPosition();
+			Game::entityManager->SerializeEntity(m_Parent);
+		}
+		return true;
+	}
+	if (name == "pathspeed") {
+		// SetPathingSpeed: below 0 is 0
+		m_BaseSpeed = GetBaseSpeed(m_Parent->GetLOT()) * std::max(ToFloat(value), 0.0f);
+		return true;
+	}
+	if (name == "removeNPC") {
+		// The objects of the faction in its KillOBJS proximity go a second later
+		const auto* const proximity = m_Parent->GetComponent<ProximityMonitorComponent>();
+		if (!proximity) return true;
+		const auto faction = ToInt(value);
+		for (const auto objectID : proximity->GetProximityObjects(KILL_OBJECTS_PROXIMITY)) {
+			const auto* const other = Game::entityManager->GetEntity(objectID);
+			const auto* const destroyable = other ? other->GetComponent<DestroyableComponent>() : nullptr;
+			if (!destroyable || !destroyable->HasFaction(faction)) continue;
+			m_Parent->AddCallbackTimer(DELETE_ACTION_DELAY, [objectID]() {
+				auto* const target = Game::entityManager->GetEntity(objectID);
+				if (target) Game::entityManager->DestroyEntity(target);
+				});
+		}
+		return true;
+	}
+	if (name == "changeWP") {
+		// "path" or "path,waypoint" (LWOMovementAIComponent::ProgessChangeWPAciton)
+		const auto parts = SplitActionValue(value);
+		SetPath(parts[0], parts.size() > 1 ? static_cast<uint32_t>(std::max(ToInt(parts[1]), 0)) : 0);
+		return true;
+	}
+	if (name == "DeleteSelf" || name == "removeself") {
+		m_Parent->AddCallbackTimer(DELETE_ACTION_DELAY, [selfID]() {
+			auto* const self = Game::entityManager->GetEntity(selfID);
+			if (self) Game::entityManager->DestroyEntity(self);
+			});
+		return true;
+	}
+	if (name == "killself") {
+		m_Parent->Smash(selfID, eKillType::SILENT);
+		return true;
+	}
+	if (name == "spawnOBJ") {
+		// The LOT where it stands, owned by it, with its pathset and SpawnedVar; then it dies
+		EntityInfo info{};
+		info.lot = ToInt(value);
+		info.pos = m_Parent->GetPosition();
+		info.rot = m_Parent->GetRotation();
+		info.spawnerID = selfID;
+		const auto pathset = m_Parent->GetVar<std::u16string>(u"pathset");
+		if (!pathset.empty()) {
+			info.settings.Insert<std::u16string>(u"pathset", pathset);
+			info.settings.Insert<std::u16string>(u"SpawnedVar", m_Parent->GetVar<std::u16string>(u"SpawnedVar"));
+		}
+		auto* const spawned = Game::entityManager->CreateEntity(info, nullptr, m_Parent);
+		if (spawned) Game::entityManager->ConstructEntity(spawned);
+		m_Parent->Smash(selfID, eKillType::SILENT);
+		return true;
+	}
+	if (name == "playSound") {
+		GameMessages::PlayNDAudioEmitter(selfID, value).Send(UNASSIGNED_SYSTEM_ADDRESS);
+		return true;
+	}
+	// Any other name holds it until the next frame
+	return false;
+}
+
+void MovementAIComponent::BounceTo(const NiPoint3& destination, const float speed) {
+	auto gravity = Game::zoneManager ? Game::zoneManager->GetWorldConfig().peGravityValue : 0.0f;
+	if (gravity <= 0.0f) gravity = DEFAULT_GRAVITY;
+	const auto start = m_Parent->GetPosition();
+	// Up at the bounce speed, falling onto the point
+	const float up = std::max(speed, 0.0f);
+	const float drop = start.y - destination.y;
+	const float root = up * up + 2.0f * gravity * drop;
+	if (root < 0.0f || up + std::sqrt(root) <= 0.0f) {
+		SetPosition(destination);
+		return;
+	}
+	const float time = (up + std::sqrt(root)) / gravity;
+	const NiPoint3 vector{ (destination.x - start.x) / time, up, (destination.z - start.z) / time };
+
+	// The path is still followed after the landing
+	auto path = m_CurrentPath;
+	const auto count = m_CurrentPathWaypointCount;
+	const auto pathStart = m_CurrentPathStart;
+	const auto paused = m_WaypointPaused;
+	Knockback(vector);
+	m_CurrentPath = std::move(path);
+	m_CurrentPathWaypointCount = count;
+	m_CurrentPathStart = pathStart;
+	m_WaypointPaused = paused;
 }
 
 bool MovementAIComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
