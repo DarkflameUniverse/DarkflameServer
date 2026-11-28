@@ -275,6 +275,10 @@ float_t ActivityComponent::GetActivityValue(LWOOBJID playerID, uint32_t index) c
 	return value;
 }
 
+LWOOBJID ActivityComponent::GetActivityUser() const {
+	return m_ActivityPlayers.empty() ? LWOOBJID_EMPTY : m_ActivityPlayers.begin()->first;
+}
+
 void ActivityComponent::SetActivityValue(LWOOBJID playerID, uint32_t index, float_t value) {
 	auto& data = m_ActivityPlayers[playerID];
 	data[std::min(index, static_cast<uint32_t>(9))] = value;

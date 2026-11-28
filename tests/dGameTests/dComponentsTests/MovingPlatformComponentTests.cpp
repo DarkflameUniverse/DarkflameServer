@@ -19,6 +19,7 @@
 #include "ai/MINIGAME/SG_GF/SERVER/SGCannon.h"
 #include "ai/MINIGAME/SG_GF/SERVER/SgTarget.h"
 #include "ScriptComponent.h"
+#include "ScriptedActivityComponent.h"
 #include "SimplePhysicsComponent.h"
 #include "Zone.h"
 #include "dZoneManager.h"
@@ -1202,4 +1203,67 @@ TEST_F(MovingPlatformComponentTest, ShootingGalleryTargetAtTheEndOfItsPath) {
 	entity.Update(0.0f);
 	EXPECT_TRUE(entity.HasTimer("Despawn"));
 	EXPECT_FALSE(SgTarget::DiedSilently(&entity));
+}
+
+// SG_TARGET.lua's PlayAim: only a waypoint whose first action is PlayAim names an animation
+TEST_F(MovingPlatformComponentTest, ShootingGalleryTargetPlayAimAction) {
+	PathWaypoint waypoint;
+	EXPECT_EQ(SgTarget::GetPlayAimAnimation(waypoint), "");
+	waypoint.actions = { { "PlayAim", "attack" } };
+	EXPECT_EQ(SgTarget::GetPlayAimAnimation(waypoint), "attack");
+	waypoint.actions = { { "delay", "1" }, { "PlayAim", "attack" } };
+	EXPECT_EQ(SgTarget::GetPlayAimAnimation(waypoint), "");
+
+	// A target without the animation (no render component) arrives there as at any other waypoint
+	Path path;
+	path.pathType = PathType::MovingPlatform;
+	path.pathName = "TestAimPath";
+	path.pathBehavior = PathBehavior::Once;
+	PathWaypoint first;
+	first.speed = 10.0f;
+	first.actions = { { "PlayAim", "attack" } };
+	PathWaypoint second = first;
+	second.position = NiPoint3(10.0f, 0.0f, 0.0f);
+	path.pathWaypoints = { first, second };
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+	info.settings.Insert<std::string>(u"attached_path", "TestAimPath");
+	Entity entity(288300744895900140, info);
+	info.settings.values.clear();
+	entity.SetVar<SGEnemy>(u"SpawnData", SGEnemy{});
+	SgTarget script;
+	script.OnWaypointReached(&entity, 0);
+	entity.Update(0.0f);
+	EXPECT_FALSE(entity.HasTimer("Despawn"));
+}
+
+// SG_TARGET.lua's ChangeSpeed timer: it starts again every time it runs (5 s); Despawn cancels it
+TEST_F(MovingPlatformComponentTest, ShootingGalleryTargetChangeSpeedTimer) {
+	Entity entity(288300744895900141, info);
+	SgTarget script;
+	script.OnTimerDone(&entity, "ChangeSpeed");
+	entity.Update(0.0f);
+	EXPECT_TRUE(entity.HasTimer("ChangeSpeed"));
+	EXPECT_FALSE(SgTarget::DiedSilently(&entity));
+	script.OnTimerDone(&entity, "Despawn");
+	entity.Update(0.0f);
+	EXPECT_FALSE(entity.HasTimer("ChangeSpeed"));
+	EXPECT_TRUE(SgTarget::DiedSilently(&entity));
+}
+
+// SG_TARGET.lua's GetActivityPoints writes the points as user data 5 on the target's own activity, for the zone
+// control's activity user (none here: no zone control)
+TEST_F(MovingPlatformComponentTest, ShootingGalleryTargetWritesItsTimeScore) {
+	Entity entity(288300744895900142, info);
+	SGEnemy spawnData{};
+	spawnData.score = 500;
+	entity.SetVar<SGEnemy>(u"SpawnData", spawnData);
+	auto* const activity = entity.AddComponent<ScriptedActivityComponent>(-1);
+	EXPECT_EQ(SgTarget::GetActivityPoints(&entity), 500);
+	EXPECT_FLOAT_EQ(activity->GetActivityValue(LWOOBJID_EMPTY, 5), 500.0f);
+	EXPECT_FLOAT_EQ(activity->GetActivityValue(LWOOBJID_EMPTY, 0), 0.0f);
+
+	Entity noData(288300744895900143, info);
+	auto* const otherActivity = noData.AddComponent<ScriptedActivityComponent>(-1);
+	EXPECT_EQ(SgTarget::GetActivityPoints(&noData), 0);
+	EXPECT_FALSE(otherActivity->PlayerHasActivityData(LWOOBJID_EMPTY));
 }
