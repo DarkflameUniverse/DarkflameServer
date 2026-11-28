@@ -166,8 +166,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   and the wave, fire and preload animations.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
-  fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it; waypoints, pets and
-  the Follow state are not ported yet.
+  fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
+  their actions, the template timers, the Follow state, the name override, the custom state and kept FaceTarget
+  facing followed the same day; pets and helpers are left out (no original script turns them on).
 * **Medusa (merged 2026-11-27):** the Medusa (LOT 6602) and its five snake parts ported from the original scripts
   (`dScripts/ai/WILD/WildMedusa`): it spawns the parts around it, each follows the one before it, and each death turns
   the next part, and last the Medusa, hostile with its colour effect. Movement AI gains `FollowTarget` with a radius,
