@@ -10,6 +10,7 @@ void FireTransRocks::OnStartup(Entity* self) {
 
 void FireTransRocks::OnArrivedAtDesiredWaypoint(Entity* self, const uint32_t waypointIndex) {
 	if (waypointIndex == 1) {
+		self->CancelTimer("PlatHold");
 		self->AddTimer("PlatHold", 3.5f);
 		return;
 	}
