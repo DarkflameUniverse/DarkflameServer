@@ -589,7 +589,7 @@ void Entity::Subscribe(LWOOBJID scriptObjId, CppScripts::Script* scriptToAdd, co
 	} else if (notificationName == "PlayerResurrectionFinished") {
 		LOG("Subscribing to PlayerResurrectionFinished");
 		m_Subscriptions[scriptObjId][notificationName] = scriptToAdd;
-	} else if (notificationName == "FireEvent" || notificationName == "CelebrationCompleted") {
+	} else if (notificationName == "FireEvent" || notificationName == "CelebrationCompleted" || notificationName == "PlayerRailArrivedNotification") {
 		m_Subscriptions[scriptObjId][notificationName] = scriptToAdd;
 	}
 }
@@ -602,7 +602,7 @@ void Entity::Unsubscribe(LWOOBJID scriptObjId, const std::string& notificationNa
 	} else if (notificationName == "PlayerResurrectionFinished") {
 		LOG("Unsubscribing from PlayerResurrectionFinished");
 		m_Subscriptions[scriptObjId].erase(notificationName);
-	} else if (notificationName == "FireEvent" || notificationName == "CelebrationCompleted") {
+	} else if (notificationName == "FireEvent" || notificationName == "CelebrationCompleted" || notificationName == "PlayerRailArrivedNotification") {
 		m_Subscriptions[scriptObjId].erase(notificationName);
 	}
 }
@@ -1937,5 +1937,15 @@ void Entity::NotifyCelebrationCompleted() {
 		if (it == scripts.end()) continue;
 		auto* const subscriber = Game::entityManager->GetEntity(subscriberID);
 		if (subscriber) it->second->NotifyCelebrationCompleted(subscriber, this);
+	}
+}
+
+void Entity::NotifyPlayerRailArrived(const std::u16string& pathName, const int32_t waypointNumber) {
+	const auto subscriptions = m_Subscriptions;
+	for (const auto& [subscriberID, scripts] : subscriptions) {
+		const auto it = scripts.find("PlayerRailArrivedNotification");
+		if (it == scripts.end()) continue;
+		auto* const subscriber = Game::entityManager->GetEntity(subscriberID);
+		if (subscriber) it->second->NotifyPlayerRailArrived(subscriber, this, pathName, waypointNumber);
 	}
 }
