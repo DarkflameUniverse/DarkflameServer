@@ -171,6 +171,7 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   (scripts can listen to a rail activator's riders), the middle celebration, Garmadon's waves and the end bouncer.
   The boss room's rail activators (`L_FIRETEMPLE_BOSS_ACTIVATORS_SERVER`) tell the boss manager which node they were
   used at, and the Fire Temple rocks restart their timers as the Lua does.
+  A mover on a time based path turned round between waypoints restarts the stretch's clock, as the client does.
   Vendor buy and spawn on smash (merged 2026-11-28): a purchase checks coins, the alternate currency and every
   crafting item before it takes any, so a short player keeps them all; a `no_auto_spawn` spawner whose
   `spawnNetNameForSpawnGroupOnSmash` names a zone spawner network spawns when that network's crate is smashed
