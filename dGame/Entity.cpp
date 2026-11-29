@@ -589,7 +589,7 @@ void Entity::Subscribe(LWOOBJID scriptObjId, CppScripts::Script* scriptToAdd, co
 	} else if (notificationName == "PlayerResurrectionFinished") {
 		LOG("Subscribing to PlayerResurrectionFinished");
 		m_Subscriptions[scriptObjId][notificationName] = scriptToAdd;
-	} else if (notificationName == "FireEvent") {
+	} else if (notificationName == "FireEvent" || notificationName == "CelebrationCompleted") {
 		m_Subscriptions[scriptObjId][notificationName] = scriptToAdd;
 	}
 }
@@ -602,7 +602,7 @@ void Entity::Unsubscribe(LWOOBJID scriptObjId, const std::string& notificationNa
 	} else if (notificationName == "PlayerResurrectionFinished") {
 		LOG("Unsubscribing from PlayerResurrectionFinished");
 		m_Subscriptions[scriptObjId].erase(notificationName);
-	} else if (notificationName == "FireEvent") {
+	} else if (notificationName == "FireEvent" || notificationName == "CelebrationCompleted") {
 		m_Subscriptions[scriptObjId].erase(notificationName);
 	}
 }
@@ -1927,4 +1927,15 @@ bool Entity::MsgPickupItem(GameMessages::PickupItemEvent& event) {
 bool Entity::MsgChildRemoved(GameMessages::ChildRemoved& msg) {
 	GetScript()->OnChildRemoved(*this, msg);
 	return true;
+}
+
+void Entity::NotifyCelebrationCompleted() {
+	// A copy: a script may cancel its request
+	const auto subscriptions = m_Subscriptions;
+	for (const auto& [subscriberID, scripts] : subscriptions) {
+		const auto it = scripts.find("CelebrationCompleted");
+		if (it == scripts.end()) continue;
+		auto* const subscriber = Game::entityManager->GetEntity(subscriberID);
+		if (subscriber) it->second->NotifyCelebrationCompleted(subscriber, this);
+	}
 }

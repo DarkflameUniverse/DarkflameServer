@@ -200,6 +200,8 @@ public:
 
 	void Subscribe(LWOOBJID scriptObjId, CppScripts::Script* scriptToAdd, const std::string& notificationName);
 	void Unsubscribe(LWOOBJID scriptObjId, const std::string& notificationName);
+	// Tells the scripts subscribed to "CelebrationCompleted" that this player's celebration ended
+	void NotifyCelebrationCompleted();
 
 	void SetProximityRadius(float proxRadius, std::string name, uint32_t collisionGroup = 0);
 	void SetProximityRadius(dpEntity* entity, std::string name);
