@@ -460,8 +460,15 @@ void MovingPlatformComponent::PlatformGotoWaypoint(PlatformSubComponent& platfor
 			platform.mPercentBetweenPoints = 1.0f - std::min(percent, 1.0f);
 			platform.mSegmentLength = Vector3::Distance(waypoints[platform.mCurrentWaypointIndex].position, waypoints[platform.mNextWaypointIndex].position);
 			platform.mWaitTime = waypoints[platform.mCurrentWaypointIndex].movingPlatform.wait;
-			if (platform.mTimeBased) platform.mMoveTimeElapsed = platform.mCurrentSpeed * platform.mPercentBetweenPoints;
-			else std::swap(platform.mCurrentSpeed, platform.mNextSpeed);
+			if (platform.mTimeBased) {
+				// The client's turn round (ProcessStateChange of the waypoint it was heading to, not moving there) starts
+				// the stretch's clock again: from where it is, it takes the whole stretch's time at the whole stretch's
+				// speed, so it goes past the waypoint by as far as it had come
+				platform.mMoveTimeElapsed = 0.0f;
+				platform.mPercentBetweenPoints = 0.0f;
+			} else {
+				std::swap(platform.mCurrentSpeed, platform.mNextSpeed);
+			}
 		}
 	}
 	PlatformResumeTravelling(platform, false);

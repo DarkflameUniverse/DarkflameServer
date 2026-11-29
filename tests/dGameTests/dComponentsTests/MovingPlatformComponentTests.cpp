@@ -1462,3 +1462,44 @@ TEST_F(MovingPlatformComponentTest, FireTempleMillstoneTurnsTheShortWay) {
 	EXPECT_NEAR(lowest, -179.0f, 0.1f);
 	EXPECT_NEAR(highest, -1.0f, 0.1f);
 }
+
+// A mover on a time based path turned round between two waypoints starts the stretch's clock again, as the client's
+// (ProcessStateChange zeroes the time travelled): from where it is it takes the whole stretch's time at the whole
+// stretch's speed, so it goes past the waypoint it turned back to by as far as it had come
+TEST_F(MovingPlatformComponentTest, TimeBasedMoverTurnedRoundRestartsTheStretch) {
+	Path path;
+	path.pathType = PathType::MovingPlatform;
+	path.pathName = "TestTimeTurnPath";
+	path.pathBehavior = PathBehavior::Once;
+	path.movingPlatform.timeBasedMovement = 1;
+	PathWaypoint first;
+	first.position = NiPoint3(0.0f, 0.0f, 0.0f);
+	first.speed = 5.0f; // seconds to the next waypoint
+	PathWaypoint second = first;
+	second.position = NiPoint3(10.0f, 0.0f, 0.0f);
+	path.pathWaypoints = { first, second };
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+
+	info.pos = NiPoint3(0.0f, 0.0f, 0.0f);
+	Entity entity(288300744895900150, info);
+	entity.AddComponent<SimplePhysicsComponent>(-1);
+	auto* const platform = entity.AddComponent<MovingPlatformComponent>(-1, "TestTimeTurnPath");
+	auto* const mover = platform->GetMoverSubComponent();
+	platform->GotoWaypoint(1);
+	for (int32_t i = 0; i < 15 * 3; i++) platform->Run(1.0f / 15.0f);
+	ASSERT_EQ(mover->mState & 2u, 2u);
+	const float turnedAt = entity.GetPosition().x;
+	EXPECT_GT(turnedAt, 3.0f);
+	EXPECT_LT(turnedAt, 7.0f);
+
+	platform->GotoWaypoint(0);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 1u);
+	EXPECT_EQ(mover->mNextWaypointIndex, 0u);
+	EXPECT_EQ(mover->mMoveTimeElapsed, 0.0f);
+	EXPECT_EQ(mover->mPercentBetweenPoints, 0.0f);
+	// Just before the whole stretch's time is up it has gone nearly the whole stretch back, at the whole stretch's
+	// speed: past waypoint 0 by nearly as far as it had come (it arrives when the time is up)
+	for (int32_t i = 0; i < 15 * 5 - 3; i++) platform->Run(1.0f / 15.0f);
+	EXPECT_NEAR(entity.GetPosition().x, turnedAt - 10.0f * 72.0f / 75.0f, 0.75f);
+	EXPECT_LT(entity.GetPosition().x, -2.0f);
+}
