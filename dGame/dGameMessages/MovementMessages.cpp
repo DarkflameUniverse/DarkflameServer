@@ -317,7 +317,10 @@ namespace GameMessages {
 	void PlayerRailArrivedNotification::Handle(Entity& entity, const SystemAddress& sysAddr) {
 		const auto possibleRails = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RAIL_ACTIVATOR);
 		for (auto* possibleRail : possibleRails) {
-			if (possibleRail) possibleRail->GetScript()->OnPlayerRailArrived(possibleRail, &entity, pathName, waypointNumber);
+			if (!possibleRail) continue;
+			possibleRail->GetScript()->OnPlayerRailArrived(possibleRail, &entity, pathName, waypointNumber);
+			// The activator of this rail tells the scripts that asked to hear of its riders
+			if (possibleRail->GetVar<std::u16string>(u"rail_path") == pathName) possibleRail->NotifyPlayerRailArrived(pathName, waypointNumber);
 		}
 	}
 

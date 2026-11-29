@@ -208,6 +208,14 @@ namespace CppScripts {
 		virtual void NotifyCelebrationCompleted(Entity* self, Entity* player) {};
 
 		/**
+		 * Invoked when a rider of a rail activator self subscribed to ("PlayerRailArrivedNotification") reaches a
+		 * waypoint of its rail path.
+		 *
+		 * Equivalent to 'function notifyPlayerRailArrivedNotification(self, activator, msg)'
+		 */
+		virtual void NotifyPlayerRailArrived(Entity* self, Entity* activator, const std::u16string& pathName, int32_t waypointNumber) {};
+
+		/**
 		 * Invoked when a player has responsed to a mission.
 		 *
 		 * Equivalent to 'function onRespondToMission(self, msg)'

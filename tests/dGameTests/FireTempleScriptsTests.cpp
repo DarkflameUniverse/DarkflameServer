@@ -233,3 +233,30 @@ TEST_F(FireTempleScriptsTest, CelebrationCompletedReachesSubscribers) {
 	message.Handle(*player, UNASSIGNED_SYSTEM_ADDRESS);
 	EXPECT_EQ(listener.heard.size(), 1u);
 }
+
+namespace {
+	class RailListener : public CppScripts::Script {
+	public:
+		std::vector<int32_t> waypoints;
+		void NotifyPlayerRailArrived(Entity* self, Entity* activator, const std::u16string& pathName, int32_t waypointNumber) override {
+			waypoints.push_back(waypointNumber);
+		}
+	};
+}
+
+// A rail activator's subscribers hear its riders reach the waypoints of its rail
+TEST_F(FireTempleScriptsTest, RailArrivalReachesTheActivatorsSubscribers) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	auto* const manager = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900230);
+	auto* const activator = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900231);
+	RailListener listener;
+	activator->Subscribe(manager->GetObjectID(), &listener, "PlayerRailArrivedNotification");
+	activator->NotifyPlayerRailArrived(u"BossRail", 5);
+	ASSERT_EQ(listener.waypoints.size(), 1u);
+	EXPECT_EQ(listener.waypoints[0], 5);
+	activator->Unsubscribe(manager->GetObjectID(), "PlayerRailArrivedNotification");
+	activator->NotifyPlayerRailArrived(u"BossRail", 6);
+	EXPECT_EQ(listener.waypoints.size(), 1u);
+}
