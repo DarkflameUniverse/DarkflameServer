@@ -163,6 +163,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   coins, their precondition's flag), the zone script (activity close button, confirm and leave) and `L_EVENT_COUNTER_UTIL`.
   The boss's tornado (`L_BOSS_GARMADON_TORNADO`) follows random BossTornadoPath_ paths, smashes built rails it touches,
   hits players and bombs a random player in the boss room.
+  The waves room (`L_WAVES_MANAGER_SERVER`) runs its three waves off the room spinners; scripts can now listen to
+  another object's FireEvents (`Subscribe(..., "FireEvent")`, the Lua's notification request).
   Vendor buy and spawn on smash (merged 2026-11-28): a purchase checks coins, the alternate currency and every
   crafting item before it takes any, so a short player keeps them all; a `no_auto_spawn` spawner whose
   `spawnNetNameForSpawnGroupOnSmash` names a zone spawner network spawns when that network's crate is smashed
