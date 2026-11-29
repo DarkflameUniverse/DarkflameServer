@@ -94,6 +94,11 @@ public:
 	void SoftReset();
 	void SetRespawnTime(const float time);
 	void SetNumToMaintain(const int32_t value);
+	// SpawnerSpawnNewAtIndex: a new object at the node of that index (in the network's node order), whatever the counts;
+	// nothing for an index past the nodes
+	Entity* SpawnAtIndex(uint32_t index);
+	// The index of the node an object of the spawner was spawned at (a SpawnedObjectLoaded's spawnNode), or -1
+	int32_t GetNodeIndex(LWOOBJID objectID) const;
 	bool GetIsSpawnSmashGroup() const { return m_SpawnSmashFoundGroup; };
 	const std::vector<LWOOBJID> GetSpawnedObjectIDs() const;
 
