@@ -57,9 +57,14 @@ Spawner::Spawner(const SpawnerInfo& info) {
 		for (Spawner* ssSpawner : spawnSmashSpawnersN) {
 			m_SpawnSmashFoundGroup = true;
 			m_SpawnOnSmashID = ssSpawner ? ssSpawner->m_Info.spawnerID : LWOOBJID_EMPTY;
+			// A spawner that only appears on a smash (no_auto_spawn) spawns when an object of the network it names dies.
+			// Every such entry in the game's levels names a zone spawner network and has no_auto_spawn but one.
+			if (!m_Info.noAutoSpawn) {
+				LOG_DEBUG("Spawner %s (LOT %i) names network %s to spawn on smash but has no no_auto_spawn, not linked", m_Info.name.c_str(), m_EntityInfo.lot, m_Info.spawnOnSmashGroupName.c_str());
+				continue;
+			}
 			ssSpawner->AddSpawnedEntityDieCallback([=, this]() {
-				// Intentionally left as a non debug log since i have no idea how much stuff this would affect
-				LOG("WOULD HAVE SPAWNED %i", m_EntityInfo.lot);
+				Spawn();
 				});
 		}
 	}
