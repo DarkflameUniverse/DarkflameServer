@@ -167,6 +167,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   another object's FireEvents (`Subscribe(..., "FireEvent")`, the Lua's notification request).
   For the boss manager: spawners can spawn at a node by index and tell an object's node, and scripts can hear a
   player's celebration end (the client's CelebrationCompleted, no payload).
+  The boss fight (`L_BOSS_MANAGER_SERVER`): intro, the tornado, four elemental portal phases hit from the rails
+  (scripts can listen to a rail activator's riders), the middle celebration, Garmadon's waves and the end bouncer.
   Vendor buy and spawn on smash (merged 2026-11-28): a purchase checks coins, the alternate currency and every
   crafting item before it takes any, so a short player keeps them all; a `no_auto_spawn` spawner whose
   `spawnNetNameForSpawnGroupOnSmash` names a zone spawner network spawns when that network's crate is smashed
