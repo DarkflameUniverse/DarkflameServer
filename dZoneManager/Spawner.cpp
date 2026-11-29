@@ -260,3 +260,17 @@ void Spawner::Activate() {
 void Spawner::SetSpawnLot(const LOT lot) {
 	m_EntityInfo.lot = lot;
 }
+
+Entity* Spawner::SpawnAtIndex(const uint32_t index) {
+	if (index >= m_Info.nodes.size()) return nullptr;
+	return Spawn({ m_Info.nodes[index] }, true);
+}
+
+int32_t Spawner::GetNodeIndex(const LWOOBJID objectID) const {
+	const auto it = m_Entities.find(objectID);
+	if (it == m_Entities.end()) return -1;
+	for (size_t i = 0; i < m_Info.nodes.size(); i++) {
+		if (m_Info.nodes[i] == it->second) return static_cast<int32_t>(i);
+	}
+	return -1;
+}

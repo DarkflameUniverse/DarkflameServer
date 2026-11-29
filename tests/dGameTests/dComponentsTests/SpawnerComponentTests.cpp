@@ -1,6 +1,7 @@
 #include "GameDependencies.h"
 
 #include "CDClientManager.h"
+#include "CDClientDatabase.h"
 #include "CDComponentsRegistryTable.h"
 #include "Entity.h"
 #include "Spawner.h"
@@ -52,4 +53,28 @@ TEST_F(SpawnerComponentTests, TheSpawnerGoesWithItsObject) {
 	entity.reset();
 
 	EXPECT_EQ(Game::zoneManager->GetSpawner(id), nullptr);
+}
+
+// SpawnerSpawnNewAtIndex: spawns at that node even when the spawner is inactive or full, and the object's node index
+// is known (a SpawnedObjectLoaded's spawnNode)
+TEST_F(SpawnerComponentTests, SpawnAtIndexSpawnsAtThatNode) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	auto spawnerInfo = InactiveSpawner(4321);
+	spawnerInfo.templateID = info.lot;
+	spawnerInfo.amountMaintained = 0;
+	SpawnerNode first;
+	first.position = NiPoint3(1.0f, 0.0f, 0.0f);
+	SpawnerNode second;
+	second.position = NiPoint3(2.0f, 0.0f, 0.0f);
+	spawnerInfo.nodes = { &first, &second };
+	Spawner spawner(spawnerInfo);
+	EXPECT_EQ(spawner.SpawnAtIndex(2), nullptr);
+	auto* const spawned = spawner.SpawnAtIndex(1);
+	ASSERT_NE(spawned, nullptr);
+	// (no physics: the position it was made at)
+	EXPECT_EQ(spawned->GetDefaultPosition(), second.position);
+	EXPECT_EQ(spawner.GetNodeIndex(spawned->GetObjectID()), 1);
+	EXPECT_EQ(spawner.GetNodeIndex(1), -1);
 }
