@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <map>
 
 namespace VendorPricing {
 	// The most of one item a vendor sells at once, the count the client's buy dialog stops at
@@ -40,6 +41,45 @@ namespace VendorPricing {
 		const float price = std::floor((static_cast<float>(unitValue) * scalar) * count);
 		if (!(price > 0.0f)) return 0;
 		return static_cast<uint64_t>(price);
+	}
+
+	/**
+	 * Everything one purchase costs: coins, and a count of each item LOT taken from the inventory
+	 */
+	struct BuyCost {
+		uint64_t coins = 0;
+		std::map<int32_t, uint64_t> items;
+
+		// Costs that name the same LOT add up, so the check sees the whole need
+		void AddItem(const int32_t lot, const uint64_t amount) {
+			if (amount == 0) return;
+			items[lot] += amount;
+		}
+	};
+
+	/**
+	 * Whether the payer has every cost. Payer needs GetCoins() and GetLotCount(lot).
+	 */
+	template <typename Payer>
+	bool CanPay(const BuyCost& cost, const Payer& payer) {
+		const int64_t coins = payer.GetCoins();
+		if (coins < 0 || static_cast<uint64_t>(coins) < cost.coins) return false;
+		for (const auto& [lot, amount] : cost.items) {
+			if (static_cast<uint64_t>(payer.GetLotCount(lot)) < amount) return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Checks every cost first and takes them only when all are there, items before coins.
+	 * Payer also needs TakeItem(lot, amount) and TakeCoins(amount). Returns false with nothing taken.
+	 */
+	template <typename Payer>
+	bool TryPay(const BuyCost& cost, Payer& payer) {
+		if (!CanPay(cost, payer)) return false;
+		for (const auto& [lot, amount] : cost.items) payer.TakeItem(lot, amount);
+		payer.TakeCoins(cost.coins);
+		return true;
 	}
 }
 

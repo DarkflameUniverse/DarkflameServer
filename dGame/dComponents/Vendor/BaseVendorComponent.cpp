@@ -192,45 +192,41 @@ void BaseVendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 		return;
 	}
 
-	// Extra currency that needs to be deducted in case of crafting
-	auto craftingCurrencies = CDItemComponentTable::ParseCraftingCurrencies(itemComp);
-	for (const auto& [crafintCurrencyLOT, crafintCurrencyCount]: craftingCurrencies) {
-		if (inventoryComponent->GetLotCount(crafintCurrencyLOT) < (static_cast<uint64_t>(crafintCurrencyCount) * count)) {
-			SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
-			return;
-		}
-	}
-
-	bool success = true;
-	for (const auto& [crafintCurrencyLOT, crafintCurrencyCount]: craftingCurrencies) {
-		success = inventoryComponent->RemoveItem(crafintCurrencyLOT, crafintCurrencyCount * count, eInventoryType::ALL);
-		if (!success) break;
-	}
-
-	if (!success) {
-		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
-		return;
-	}
-
 	float buyScalar = GetBuyScalar();
-	const uint64_t coinCost = VendorPricing::GetPriceTotal(itemComp.baseValue, buyScalar, count);
+	VendorPricing::BuyCost cost{};
+	cost.coins = VendorPricing::GetPriceTotal(itemComp.baseValue, buyScalar, count);
+	if (Inventory::IsValidItem(itemComp.currencyLOT)) {
+		cost.AddItem(itemComp.currencyLOT, VendorPricing::GetPricePerItem(itemComp.altCurrencyCost, buyScalar, count));
+	}
+	// Extra items taken when the item is crafted
+	for (const auto& [craftingCurrencyLOT, craftingCurrencyCount] : CDItemComponentTable::ParseCraftingCurrencies(itemComp)) {
+		cost.AddItem(craftingCurrencyLOT, static_cast<uint64_t>(craftingCurrencyCount) * count);
+	}
 
 	Character* character = buyer->GetCharacter();
-	if (!character || character->GetCoins() < 0 || static_cast<uint64_t>(character->GetCoins()) < coinCost) {
+	if (!character) {
 		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
 		return;
 	}
 
-	if (Inventory::IsValidItem(itemComp.currencyLOT)) {
-		const uint64_t altCurrencyCost = VendorPricing::GetPricePerItem(itemComp.altCurrencyCost, buyScalar, count);
-		if (inventoryComponent->GetLotCount(itemComp.currencyLOT) < altCurrencyCost) {
-			SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
-			return;
+	// Every cost is checked before any is taken, so a player short on one keeps all of them
+	struct Payer {
+		Character& character;
+		InventoryComponent& inventory;
+		Entity& vendor;
+		int64_t GetCoins() const { return character.GetCoins(); }
+		uint32_t GetLotCount(const LOT lot) const { return inventory.GetLotCount(lot); }
+		void TakeItem(const LOT lot, const uint64_t amount) { inventory.RemoveItem(lot, static_cast<uint32_t>(amount), eInventoryType::ALL); }
+		void TakeCoins(const uint64_t amount) {
+			character.SetCoins(character.GetCoins() - static_cast<int64_t>(amount), eLootSourceType::VENDOR, CoinSource::Object(vendor));
 		}
-		inventoryComponent->RemoveItem(itemComp.currencyLOT, static_cast<uint32_t>(altCurrencyCost), eInventoryType::ALL);
+	} payer{ *character, *inventoryComponent, *m_Parent };
+	if (!VendorPricing::TryPay(cost, payer)) {
+		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
+		return;
 	}
+	const uint64_t coinCost = cost.coins;
 
-	character->SetCoins(character->GetCoins() - static_cast<int64_t>(coinCost), eLootSourceType::VENDOR, CoinSource::Object(*m_Parent));
 	// Live sent the vendor's LOT, and the coins paid when there were any, with the bought items
 	LootMetrics metrics{};
 	metrics.sourceLot = m_Parent->GetLOT();
