@@ -40,6 +40,7 @@ set(DCOMPONENTS_TESTS
 	"UseItemResultTests.cpp"
 	"LootMetricsTests.cpp"
 	"SpawnerComponentTests.cpp"
+	"SpawnOnSmashTests.cpp"
 	"SkillComponentTests.cpp"
 )
 
