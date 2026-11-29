@@ -78,6 +78,7 @@ json ToJson(const GameMessages::Stop2DAmbientSound& m);
 json ToJson(const GameMessages::UIMessageServerToSingleClient& m);
 json ToJson(const GameMessages::UIMessageServerToAllClients& m);
 json ToJson(const GameMessages::StartCelebrationEffect& m);
+json ToJson(const GameMessages::CelebrationCompleted& m);
 json ToJson(const GameMessages::DisplayMessageBox& m);
 json ToJson(const GameMessages::MessageBoxRespond& m);
 json ToJson(const GameMessages::ChoiceBoxRespond& m);
@@ -928,6 +929,10 @@ json ToJson(const GameMessages::StartCelebrationEffect& m) {
 	j["pathNodeName"] = ToJson(m.pathNodeName);
 	j["soundGUID"] = ToJson(m.soundGUID);
 	j["subText"] = ToJson(m.subText);
+	return j;
+}
+json ToJson(const GameMessages::CelebrationCompleted& m) {
+	json j = json::object();
 	return j;
 }
 json ToJson(const GameMessages::DisplayMessageBox& m) {
@@ -2636,6 +2641,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::UI_MESSAGE_SERVER_TO_SINGLE_CLIENT, eDirection::TO_CLIENT, "UIMessageServerToSingleClient", &ReadWith<GameMessages::UIMessageServerToSingleClient> },
 		{ MessageType::Game::UI_MESSAGE_SERVER_TO_ALL_CLIENTS, eDirection::TO_CLIENT, "UIMessageServerToAllClients", &ReadWith<GameMessages::UIMessageServerToAllClients> },
 		{ MessageType::Game::START_CELEBRATION_EFFECT, eDirection::TO_CLIENT, "StartCelebrationEffect", &ReadWith<GameMessages::StartCelebrationEffect> },
+		{ MessageType::Game::CELEBRATION_COMPLETED, eDirection::TO_SERVER, "CelebrationCompleted", &ReadWith<GameMessages::CelebrationCompleted> },
 		{ MessageType::Game::DISPLAY_MESSAGE_BOX, eDirection::TO_CLIENT, "DisplayMessageBox", &ReadWith<GameMessages::DisplayMessageBox> },
 		{ MessageType::Game::MESSAGE_BOX_RESPOND, eDirection::TO_SERVER, "MessageBoxRespond", &ReadWith<GameMessages::MessageBoxRespond> },
 		{ MessageType::Game::CHOICE_BOX_RESPOND, eDirection::TO_SERVER, "ChoiceBoxRespond", &ReadWith<GameMessages::ChoiceBoxRespond> },

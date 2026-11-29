@@ -200,6 +200,14 @@ namespace CppScripts {
 		virtual void NotifyFireEvent(Entity* self, Entity* other, const std::string& args) {};
 
 		/**
+		 * Invoked when a player self subscribed to ("CelebrationCompleted") has finished a celebration. The client's
+		 * message carries nothing, so a script that needs to know which one remembers what it started.
+		 *
+		 * Equivalent to 'function notifyCelebrationCompleted(self, player, msg)'
+		 */
+		virtual void NotifyCelebrationCompleted(Entity* self, Entity* player) {};
+
+		/**
 		 * Invoked when a player has responsed to a mission.
 		 *
 		 * Equivalent to 'function onRespondToMission(self, msg)'

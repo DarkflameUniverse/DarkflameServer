@@ -205,6 +205,14 @@ namespace GameMessages {
 	};
 
 	// Server -> client.
+	// Client -> server: the player's celebration (StartCelebrationEffect) has ended. No payload, as the client writes it.
+	struct CelebrationCompleted : public NetGameMsg {
+		CelebrationCompleted() : NetGameMsg(MessageType::Game::CELEBRATION_COMPLETED) {}
+		void Serialize(RakNet::BitStream& bitStream) const override {}
+		bool Deserialize(RakNet::BitStream& bitStream) override { return true; }
+		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
+	};
+
 	struct DisplayMessageBox : public NetGameMsg {
 		DisplayMessageBox() : NetGameMsg(MessageType::Game::DISPLAY_MESSAGE_BOX) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;

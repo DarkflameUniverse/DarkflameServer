@@ -87,6 +87,7 @@ namespace {
 		// Effects, emotes, cinematics, UI
 		{ PLAY_EMOTE, []() { return std::make_unique<PlayEmote>(); } },
 		{ MESSAGE_BOX_RESPOND, []() { return std::make_unique<MessageBoxRespond>(); } },
+		{ CELEBRATION_COMPLETED, []() { return std::make_unique<CelebrationCompleted>(); } },
 		{ CHOICE_BOX_RESPOND, []() { return std::make_unique<ChoiceBoxRespond>(); } },
 		{ CINEMATIC_UPDATE, []() { return std::make_unique<CinematicUpdate>(); } },
 

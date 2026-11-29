@@ -14,6 +14,7 @@
 #include "02_server/Map/General/BossGarmadonTornado.h"
 #include "02_server/Map/General/WavesManagerServer.h"
 #include "EntityManager.h"
+#include "BitStream.h"
 
 namespace {
 	// A kill counter extension that records its limit events
@@ -202,4 +203,33 @@ TEST_F(FireTempleScriptsTest, WavesManagerWaves) {
 	ASSERT_EQ(WavesManagerServer::Waves().size(), 3u);
 	EXPECT_EQ(WavesManagerServer::Waves()[2].size(), 8u);
 	EXPECT_EQ(WavesManagerServer::Waves()[0][0].largeNum, 3);
+}
+
+namespace {
+	class CelebrationListener : public CppScripts::Script {
+	public:
+		std::vector<LWOOBJID> heard;
+		void NotifyCelebrationCompleted(Entity* self, Entity* player) override { heard.push_back(player->GetObjectID()); }
+	};
+}
+
+// The client's CelebrationCompleted (no payload) reaches the scripts that subscribed to the player, until they cancel
+TEST_F(FireTempleScriptsTest, CelebrationCompletedReachesSubscribers) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	auto* const manager = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900220);
+	auto* const player = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900221);
+	CelebrationListener listener;
+	player->Subscribe(manager->GetObjectID(), &listener, "CelebrationCompleted");
+	GameMessages::CelebrationCompleted message;
+	RakNet::BitStream bitStream;
+	message.Serialize(bitStream);
+	EXPECT_EQ(bitStream.GetNumberOfBitsUsed(), 0u);
+	message.Handle(*player, UNASSIGNED_SYSTEM_ADDRESS);
+	ASSERT_EQ(listener.heard.size(), 1u);
+	EXPECT_EQ(listener.heard[0], player->GetObjectID());
+	player->Unsubscribe(manager->GetObjectID(), "CelebrationCompleted");
+	message.Handle(*player, UNASSIGNED_SYSTEM_ADDRESS);
+	EXPECT_EQ(listener.heard.size(), 1u);
 }
