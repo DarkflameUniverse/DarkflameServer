@@ -589,6 +589,8 @@ void Entity::Subscribe(LWOOBJID scriptObjId, CppScripts::Script* scriptToAdd, co
 	} else if (notificationName == "PlayerResurrectionFinished") {
 		LOG("Subscribing to PlayerResurrectionFinished");
 		m_Subscriptions[scriptObjId][notificationName] = scriptToAdd;
+	} else if (notificationName == "FireEvent") {
+		m_Subscriptions[scriptObjId][notificationName] = scriptToAdd;
 	}
 }
 
@@ -599,6 +601,8 @@ void Entity::Unsubscribe(LWOOBJID scriptObjId, const std::string& notificationNa
 		destroyableComponent->Unsubscribe(scriptObjId);
 	} else if (notificationName == "PlayerResurrectionFinished") {
 		LOG("Unsubscribing from PlayerResurrectionFinished");
+		m_Subscriptions[scriptObjId].erase(notificationName);
+	} else if (notificationName == "FireEvent") {
 		m_Subscriptions[scriptObjId].erase(notificationName);
 	}
 }
@@ -999,6 +1003,14 @@ void Entity::OnCollisionLeavePhantom(const LWOOBJID otherEntity) {
 
 void Entity::OnFireEventServerSide(Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
 	GetScript()->OnFireEventServerSide(this, sender, args, param1, param2, param3);
+	// The scripts that asked to hear of this object's FireEvents (a Lua notification request); a copy, as one may cancel
+	const auto subscriptions = m_Subscriptions;
+	for (const auto& [subscriberID, scripts] : subscriptions) {
+		const auto it = scripts.find("FireEvent");
+		if (it == scripts.end()) continue;
+		auto* const subscriber = Game::entityManager->GetEntity(subscriberID);
+		if (subscriber) it->second->NotifyFireEvent(subscriber, this, args);
+	}
 }
 
 void Entity::OnActivityStateChangeRequest(LWOOBJID senderID, int32_t value1, int32_t value2, const std::u16string& stringValue) {
