@@ -13,6 +13,7 @@
 #include "02_server/Map/General/EventCounterUtil.h"
 #include "02_server/Map/General/BossGarmadonTornado.h"
 #include "02_server/Map/General/WavesManagerServer.h"
+#include "02_server/Map/General/BossManagerServer.h"
 #include "EntityManager.h"
 #include "BitStream.h"
 
@@ -259,4 +260,32 @@ TEST_F(FireTempleScriptsTest, RailArrivalReachesTheActivatorsSubscribers) {
 	activator->Unsubscribe(manager->GetObjectID(), "PlayerRailArrivedNotification");
 	activator->NotifyPlayerRailArrived(u"BossRail", 6);
 	EXPECT_EQ(listener.waypoints.size(), 1u);
+}
+
+// L_BOSS_MANAGER_SERVER: a wave starts each time Garmadon loses another fifth of his health
+TEST_F(FireTempleScriptsTest, BossWavesAtEachFifthOfGarmadonsHealth) {
+	EXPECT_FALSE(BossManagerServer::ReachedWave(81.0f, 100.0f, 1));
+	EXPECT_TRUE(BossManagerServer::ReachedWave(80.0f, 100.0f, 1));
+	EXPECT_FALSE(BossManagerServer::ReachedWave(61.0f, 100.0f, 2));
+	EXPECT_TRUE(BossManagerServer::ReachedWave(20.0f, 100.0f, 4));
+}
+
+// The intro celebration's end (the last player's) starts the start camera timers; the manager knows it was the intro
+TEST_F(FireTempleScriptsTest, BossManagerBranchesOnTheCelebrationItStarted) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	auto* const manager = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900240);
+	auto* const player = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900241);
+	BossManagerServer boss;
+	manager->SetVar<int32_t>(u"CurrentCelebration", 26);
+	manager->SetVar<int32_t>(u"PlayersInCutscene", 1);
+	player->Subscribe(manager->GetObjectID(), &boss, "CelebrationCompleted");
+	player->NotifyCelebrationCompleted();
+	manager->Update(0.0f);
+	EXPECT_TRUE(manager->HasTimer("KillStartingPortal"));
+	EXPECT_TRUE(manager->HasTimer("UnstunTornado"));
+	// No longer subscribed
+	player->NotifyCelebrationCompleted();
+	EXPECT_EQ(manager->GetVar<int32_t>(u"PlayersInCutscene"), 0);
 }

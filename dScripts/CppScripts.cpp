@@ -284,6 +284,7 @@
 #include "EventCounterUtil.h"
 #include "BossGarmadonTornado.h"
 #include "WavesManagerServer.h"
+#include "BossManagerServer.h"
 #include "SimpleOnceOnlyMoverSpinnerEvent.h"
 #include "ImaginationShrineServer.h"
 #include "Lieutenant.h"
@@ -705,6 +706,7 @@ namespace {
 		{"scripts\\02_server\\Map\\firetemple\\L_ELEMENTAL_CHESTS_SERVER.lua", []() {return new ElementalChestsServer();}},
 		{"scripts\\02_server\\Map\\firetemple\\L_ZONE_FIRE_TEMPLE_SERVER.lua", []() {return new ZoneFireTempleServer();}},
 		{"scripts\\02_server\\Map\\firetemple\\L_WAVES_MANAGER_SERVER.lua", []() {return new WavesManagerServer();}},
+		{"scripts\\02_server\\Map\\firetemple\\L_BOSS_MANAGER_SERVER.lua", []() {return new BossManagerServer();}},
 		// (the CDServer row writes this path with forward slashes)
 		{"scripts/02_server/Map/firetemple/L_BOSS_GARMADON_TORNADO.lua", []() {return new BossGarmadonTornado();}},
 		{"scripts\\02_server\\Map\\General\\L_KILL_COUNTER_UTIL.lua", []() {return new KillCounterUtil();}},

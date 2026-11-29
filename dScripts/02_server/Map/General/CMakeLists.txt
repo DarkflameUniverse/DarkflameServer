@@ -3,6 +3,7 @@ set(DSCRIPTS_SOURCES_02_SERVER_MAP_GENERAL
 	"BaseInteractDropLootServer.cpp"
 	"Binoculars.cpp"
 	"BossGarmadonTornado.cpp"
+	"BossManagerServer.cpp"
 	"DoorIndicatorServer.cpp"
 	"ElementalChestsServer.cpp"
 	"EnemyClearThreat.cpp"
