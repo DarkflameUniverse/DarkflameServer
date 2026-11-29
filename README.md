@@ -161,6 +161,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   Fire Temple scripts (merged 2026-11-28): the kill counter (`L_KILL_COUNTER_UTIL`), the Blade and Dart Spinners
   room volumes (cinematic, then the rail quick build's network), the door indicators, the elemental chests (loot,
   coins, their precondition's flag), the zone script (activity close button, confirm and leave) and `L_EVENT_COUNTER_UTIL`.
+  Vendor buy and spawn on smash (merged 2026-11-28): a purchase checks coins, the alternate currency and every
+  crafting item before it takes any, so a short player keeps them all; a `no_auto_spawn` spawner whose
+  `spawnNetNameForSpawnGroupOnSmash` names a zone spawner network spawns when that network's crate is smashed
+  (Fire Temple room and waves quick builds, Aura Mar bouncers).
   Script choice (merged 2026-11-27): an object's custom server script from the level config always wins over its
   ScriptComponent row's script, as the client picks its script; an unported custom script is logged once per LOT.
   Shooting gallery target leftovers (merged 2026-11-27): SG_TARGET writes a hit's points as activity user data 5,
