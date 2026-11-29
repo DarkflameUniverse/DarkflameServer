@@ -7,6 +7,7 @@
 #include "MovingPlatformComponent.h"
 
 void FireTransRocksManager::OnStartup(Entity* self) {
+	self->CancelTimer("check");
 	self->AddTimer("check", 5.0f);
 	if (!self->HasVar(u"RockGroup")) self->SetVar<std::u16string>(u"RockGroup", u"FireTransRocks");
 	if (!self->HasVar(u"NumberOfRocks")) self->SetVar<int32_t>(u"NumberOfRocks", 3);
@@ -16,9 +17,11 @@ void FireTransRocksManager::CheckForRocks(Entity* self) {
 	const auto rocks = Game::entityManager->GetEntitiesInGroup(self->GetVarAsString(u"RockGroup"));
 	// Not all there yet: look again in a second
 	if (static_cast<int32_t>(rocks.size()) < self->GetVarAs<int32_t>(u"NumberOfRocks")) {
+		self->CancelTimer("check");
 		self->AddTimer("check", 1.0f);
 		return;
 	}
+	self->CancelTimer("StartPlatforms");
 	self->AddTimer("StartPlatforms", 5.0f);
 }
 
@@ -32,6 +35,7 @@ void FireTransRocksManager::OnNotifyObject(Entity* self, Entity* sender, const s
 		return;
 	}
 	// All of them are down
+	self->CancelTimer("restartPlatforms");
 	self->AddTimer("restartPlatforms", 1.0f);
 }
 
