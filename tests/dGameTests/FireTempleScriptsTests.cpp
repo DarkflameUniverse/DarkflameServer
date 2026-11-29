@@ -14,6 +14,8 @@
 #include "02_server/Map/General/BossGarmadonTornado.h"
 #include "02_server/Map/General/WavesManagerServer.h"
 #include "02_server/Map/General/BossManagerServer.h"
+#include "02_server/Map/General/Ninjago/FireTempleBossActivatorsServer.h"
+#include "ScriptComponent.h"
 #include "EntityManager.h"
 #include "BitStream.h"
 
@@ -288,4 +290,33 @@ TEST_F(FireTempleScriptsTest, BossManagerBranchesOnTheCelebrationItStarted) {
 	// No longer subscribed
 	player->NotifyCelebrationCompleted();
 	EXPECT_EQ(manager->GetVar<int32_t>(u"PlayersInCutscene"), 0);
+}
+
+namespace {
+	class ActivatorListener : public CppScripts::Script {
+	public:
+		std::vector<int32_t> nodes;
+		void OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) override {
+			if (name == "ActivatorUsed") nodes.push_back(param1);
+		}
+	};
+}
+
+// L_FIRETEMPLE_BOSS_ACTIVATORS_SERVER: used (no quick build to wait for), it tells the boss manager its spawner node
+TEST_F(FireTempleScriptsTest, BossActivatorTellsTheManagerItsNode) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	auto* const manager = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900250);
+	ActivatorListener listener;
+	manager->AddComponent<ScriptComponent>(-1, "", false)->SetScript(&listener);
+	manager->AddToGroup("BossManager");
+	auto activatorInfo = info;
+	activatorInfo.settings.Insert<int32_t>(u"spawner_node_id", 3);
+	auto* const activator = Game::entityManager->CreateEntity(activatorInfo, nullptr, nullptr, false, 288300744895900251);
+	auto* const player = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900252);
+	FireTempleBossActivatorsServer script;
+	script.OnUse(activator, player);
+	ASSERT_EQ(listener.nodes.size(), 1u);
+	EXPECT_EQ(listener.nodes[0], 3);
 }
