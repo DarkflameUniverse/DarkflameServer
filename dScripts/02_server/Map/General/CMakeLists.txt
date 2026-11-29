@@ -8,6 +8,7 @@ set(DSCRIPTS_SOURCES_02_SERVER_MAP_GENERAL
 	"EnemyClearThreat.cpp"
 	"EventCounterUtil.cpp"
 	"ExplodingAsset.cpp"
+	"FireTempleCinematics.cpp"
 	"FrictionVolumeServer.cpp"
 	"ForceVolumeServer.cpp"
 	"GrowingFlower.cpp"
@@ -28,6 +29,7 @@ set(DSCRIPTS_SOURCES_02_SERVER_MAP_GENERAL
 	"TouchMissionUpdateServer.cpp"
 	"VisToggleNotifierServer.cpp"
 	"NTNaomiDirtServer.cpp"
+	"WavesManagerServer.cpp"
 	"WishingWellServer.cpp"
 	"ZoneFireTempleServer.cpp")
 

@@ -12,6 +12,8 @@
 #include "EffectsMessages.h"
 #include "02_server/Map/General/EventCounterUtil.h"
 #include "02_server/Map/General/BossGarmadonTornado.h"
+#include "02_server/Map/General/WavesManagerServer.h"
+#include "EntityManager.h"
 
 namespace {
 	// A kill counter extension that records its limit events
@@ -162,4 +164,42 @@ TEST_F(FireTempleScriptsTest, TornadoBombsSoonerForLaterElements) {
 	EXPECT_EQ(entity.GetVar<std::string>(u"CurrentElement"), "lightning");
 	tornado.OnNotifyObject(&entity, &entity, "NewElement", 0);
 	EXPECT_EQ(entity.GetVar<std::string>(u"CurrentElement"), "lightning");
+}
+
+// L_WAVES_MANAGER_SERVER: it hears its spinners being sent SpawnedEnemiesDead (a FireEvent subscription), stops
+// listening to each, and when the last is done waits a moment and shows the door
+TEST_F(FireTempleScriptsTest, WavesManagerHearsItsSpinnersFinish) {
+	// Creating an entity looks its LOT up in the CDClient
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	auto* const manager = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900210);
+	auto* const first = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900211);
+	auto* const second = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900212);
+	WavesManagerServer waves;
+	manager->SetVar<int32_t>(u"SpinnersActive", 2);
+	first->Subscribe(manager->GetObjectID(), &waves, "FireEvent");
+	second->Subscribe(manager->GetObjectID(), &waves, "FireEvent");
+
+	first->OnFireEventServerSide(first, "SomethingElse");
+	EXPECT_EQ(manager->GetVar<int32_t>(u"SpinnersActive"), 2);
+	first->OnFireEventServerSide(first, "SpawnedEnemiesDead");
+	EXPECT_EQ(manager->GetVar<int32_t>(u"SpinnersActive"), 1);
+	// No longer listening to the first
+	first->OnFireEventServerSide(first, "SpawnedEnemiesDead");
+	EXPECT_EQ(manager->GetVar<int32_t>(u"SpinnersActive"), 1);
+	manager->Update(0.0f);
+	EXPECT_FALSE(manager->HasTimer("ShowDoor"));
+
+	second->OnFireEventServerSide(second, "SpawnedEnemiesDead");
+	EXPECT_EQ(manager->GetVar<int32_t>(u"SpinnersActive"), 0);
+	manager->Update(0.0f);
+	EXPECT_TRUE(manager->HasTimer("ShowDoor"));
+}
+
+// The waves as the Lua has them: three, the last with eight kinds
+TEST_F(FireTempleScriptsTest, WavesManagerWaves) {
+	ASSERT_EQ(WavesManagerServer::Waves().size(), 3u);
+	EXPECT_EQ(WavesManagerServer::Waves()[2].size(), 8u);
+	EXPECT_EQ(WavesManagerServer::Waves()[0][0].largeNum, 3);
 }

@@ -193,6 +193,13 @@ namespace CppScripts {
 		virtual void NotifyPlayerResurrectionFinished(Entity& self, GameMessages::PlayerResurrectionFinished& msg) {};
 
 		/**
+		 * Invoked when an object self subscribed to ("FireEvent") was sent a FireEvent.
+		 *
+		 * Equivalent to 'function notifyFireEvent(self, other, msg)'
+		 */
+		virtual void NotifyFireEvent(Entity* self, Entity* other, const std::string& args) {};
+
+		/**
 		 * Invoked when a player has responsed to a mission.
 		 *
 		 * Equivalent to 'function onRespondToMission(self, msg)'
