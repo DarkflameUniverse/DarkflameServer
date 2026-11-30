@@ -1,16 +1,25 @@
 #include "NjRailActivatorsServer.h"
+#include "BaseCombatAIComponent.h"
+#include "EntityManager.h"
 #include "QuickBuildComponent.h"
 #include "Character.h"
+#include "eReplicaComponentType.h"
 
+// L_RAIL_ACTIVATORS_SERVER ActivatorUse: a quick build rail works once built; the rider leaves every threat list
+// and, when the activator has a RailFlagNum, gets that flag
 void NjRailActivatorsServer::OnUse(Entity* self, Entity* user) {
-	const auto flag = self->GetVar<int32_t>(u"RailFlagNum");
 	auto* quickBuildComponent = self->GetComponent<QuickBuildComponent>();
+	if (quickBuildComponent != nullptr && quickBuildComponent->GetState() != eQuickBuildState::COMPLETED) return;
 
-	// Only allow use if this is not a quick build or the quick build is built
-	if (quickBuildComponent == nullptr || quickBuildComponent->GetState() == eQuickBuildState::COMPLETED) {
-		auto* character = user->GetCharacter();
-		if (character != nullptr) {
-			character->SetPlayerFlag(flag, true);
-		}
+	const auto userID = user->GetObjectID();
+	for (auto* enemy : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::BASE_COMBAT_AI)) {
+		auto* combatAI = enemy ? enemy->GetComponent<BaseCombatAIComponent>() : nullptr;
+		if (!combatAI) continue;
+		combatAI->SetThreat(userID, 0.0f);
+		if (combatAI->GetTarget() == userID) combatAI->SetTarget(LWOOBJID_EMPTY);
 	}
+
+	if (!self->HasVar(u"RailFlagNum")) return;
+	auto* character = user->GetCharacter();
+	if (character != nullptr) character->SetPlayerFlag(self->GetVar<int32_t>(u"RailFlagNum"), true);
 }
