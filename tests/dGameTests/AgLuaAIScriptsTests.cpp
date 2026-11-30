@@ -14,6 +14,7 @@
 #include "eQuickBuildState.h"
 #include "ai/AG/AgSentinelGuard.h"
 #include "ai/AG/AgTurret.h"
+#include "ai/AG/AgDarklingMech.h"
 
 #include <gtest/gtest.h>
 
@@ -159,3 +160,22 @@ TEST_F(AgLuaAIScriptsTest, CancelledBuildPutsATurretBack) {
 	EXPECT_TRUE(Game::entityManager->GetEntitiesByLOT(8432).size() == 1);
 }
 
+// onTemplateDie: the AI off, and a quick build turret where it fell for its killer, with the original's config
+TEST_F(AgLuaAIScriptsTest, MechLeavesATurretForItsKiller) {
+	auto* const mech = Make(8222, "scripts\\ai\\AG\\L_AG_DARKLING_MECH.lua");
+	ASSERT_NE(dynamic_cast<AgDarklingMech*>(mech->GetScript()), nullptr);
+	mech->GetScript()->OnStartup(mech);
+	EXPECT_EQ(mech->GetComponent<DestroyableComponent>()->GetFactionIDs(), (std::vector<int32_t>{ AgDarklingMech::FACTION }));
+
+	auto killerInfo = info;
+	killerInfo.lot = 1;
+	auto* const killer = Game::entityManager->CreateEntity(killerInfo, nullptr, nullptr, false, nextID++);
+	mech->GetScript()->OnDie(mech, killer);
+	EXPECT_TRUE(LuaAIScript::GetMachine(mech)->GetAiDisabled());
+	const auto turrets = Game::entityManager->GetEntitiesByLOT(AgDarklingMech::QUICKBUILD_TURRET_LOT);
+	ASSERT_EQ(turrets.size(), 1u);
+	EXPECT_EQ(turrets[0]->GetSpawnerID(), killer->GetObjectID());
+	EXPECT_EQ(turrets[0]->GetVar<int32_t>(u"currentTime"), 0);
+	EXPECT_EQ(turrets[0]->GetVar<std::u16string>(u"CheckPrecondition"), u"21");
+	EXPECT_EQ(turrets[0]->GetVar<int32_t>(u"respawn"), 100000);
+}

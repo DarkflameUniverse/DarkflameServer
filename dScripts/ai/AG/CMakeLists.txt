@@ -9,6 +9,7 @@ set(DSCRIPTS_SOURCES_AI_AG
 	"AgBusDoor.cpp"
 	"AgTurret.cpp"
 	"AgSentinelGuard.cpp"
+	"AgDarklingMech.cpp"
 	"AgFans.cpp"
 	"AgSalutingNpcs.cpp"
 	"AgJetEffectServer.cpp"
