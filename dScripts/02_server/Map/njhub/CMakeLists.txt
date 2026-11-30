@@ -3,6 +3,7 @@ set(DSCRIPTS_SOURCES_02_SERVER_MAP_NJHUB
 	"CatapultBaseServer.cpp"
 	"CatapultBouncerServer.cpp"
 	"CavePrisonCage.cpp"
+	"EarthTransPillars.cpp"
 	"EnemySkeletonSpawner.cpp"
 	"FallingTile.cpp"
 	"FireTransRocks.cpp"
