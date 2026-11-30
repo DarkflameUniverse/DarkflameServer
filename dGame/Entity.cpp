@@ -442,6 +442,21 @@ void Entity::LoadTemplateData() {
 }
 
 // The client erases interaction_distance from the config once read; server scripts still read it, so it stays
+void Entity::ScheduleScriptStartup() {
+	// Hacky way to trigger these when the object has had a chance to get constructed
+	m_ScriptStartupPending = true;
+	AddCallbackTimer(0, [this]() {
+		m_ScriptStartupPending = false;
+		this->GetScript()->OnStartup(this);
+		if (this->m_ParentEntity) {
+			GameMessages::ChildLoaded childLoaded;
+			childLoaded.childID = this->m_ObjectID;
+			childLoaded.templateID = this->GetLOT();
+			this->m_ParentEntity->OnChildLoaded(childLoaded);
+		}
+		});
+}
+
 void Entity::LoadConfigData() {
 	if (HasVar(u"interaction_distance")) m_InteractionDistance = GetVarAs<float>(u"interaction_distance");
 	if (HasVar(u"objectWorldState")) m_ObjectWorldState = GetVarAs<int32_t>(u"objectWorldState");
@@ -495,18 +510,7 @@ void Entity::Initialize() {
 	for (auto* const component : m_ComponentList) component->Startup();
 	m_ComponentsStarted = true;
 
-	// Hacky way to trigger these when the object has had a chance to get constructed
-	m_ScriptStartupPending = true;
-	AddCallbackTimer(0, [this]() {
-		m_ScriptStartupPending = false;
-		this->GetScript()->OnStartup(this);
-		if (this->m_ParentEntity) {
-			GameMessages::ChildLoaded childLoaded;
-			childLoaded.childID = this->m_ObjectID;
-			childLoaded.templateID = this->GetLOT();
-			this->m_ParentEntity->OnChildLoaded(childLoaded);
-		}
-		});
+	ScheduleScriptStartup();
 
 	if (!m_Character && Game::entityManager->GetGhostingEnabled()) {
 		// Don't ghost what is likely large scene elements
