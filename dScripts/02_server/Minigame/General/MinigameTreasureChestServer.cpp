@@ -14,6 +14,8 @@ void MinigameTreasureChestServer::OnUse(Entity* self, Entity* user) {
 	if (self->GetVar<bool>(u"used"))
 		return;
 	self->SetVar<bool>(u"used", true);
+	// L_MINIGAME_TREASURE_CHEST_SERVER: bUsed opens the chest on the client and turns off its interact icon
+	self->SetNetworkVar<bool>(u"bUsed", true);
 
 	if (!IsPlayerInActivity(self, user->GetObjectID()))
 		UpdatePlayer(self, user->GetObjectID());
@@ -30,6 +32,8 @@ void MinigameTreasureChestServer::OnUse(Entity* self, Entity* user) {
 		zoneControl->OnFireEventServerSide(self, "Survival_Update", 0);
 	}
 
+	// A chest set to stay in the world (the Fire Temple's) is left open; the client only hides the others
+	if (self->GetVar<bool>(u"StaysInWorld")) return;
 	self->Smash(self->GetObjectID());
 }
 
