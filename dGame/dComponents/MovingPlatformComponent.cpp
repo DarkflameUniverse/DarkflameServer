@@ -26,6 +26,7 @@
 #include "QuickBuildComponent.h"
 #include "PhantomPhysicsComponent.h"
 #include "eQuickBuildState.h"
+#include "eTriggerEventType.h"
 
 void PlatformSubComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) {
 	outBitStream.Write<bool>(true);
@@ -1111,11 +1112,17 @@ SimpleMoverSubComponent* MovingPlatformComponent::GetSimpleMoverSubComponent() c
 // The client's arrival messages: Arrived, then ArrivedAtDesiredWaypoint at the waypoint it was sent to, then
 // PlatformAtLastWaypoint at the last waypoint of the path
 void MovingPlatformComponent::FireArrivalHooks(const uint32_t index, const bool atDesiredWaypoint, const bool atLastWaypoint) {
+	// The object's triggers hear the same messages: OnArrived, OnArrivedAtDesiredWaypoint, OnArrivedAtEndOfPath
 	auto* const script = m_Parent->GetScript();
 	script->OnWaypointReached(m_Parent, index);
-	if (atDesiredWaypoint) script->OnArrivedAtDesiredWaypoint(m_Parent, index);
+	m_Parent->TriggerEvent(eTriggerEventType::ARRIVED, m_Parent);
+	if (atDesiredWaypoint) {
+		script->OnArrivedAtDesiredWaypoint(m_Parent, index);
+		m_Parent->TriggerEvent(eTriggerEventType::ARRIVED_AT_DESIRED_WAYPOINT, m_Parent);
+	}
 	if (atLastWaypoint) {
 		script->OnPlatformAtLastWaypoint(m_Parent);
+		m_Parent->TriggerEvent(eTriggerEventType::ARRIVED_AT_END_OF_PATH, m_Parent);
 		// A callback may add another
 		const auto callbacks = m_AtLastWaypointCallbacks;
 		for (const auto& callback : callbacks) callback();
