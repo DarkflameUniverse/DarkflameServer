@@ -761,38 +761,34 @@ void Entity::WriteBaseReplicaData(RakNet::BitStream& outBitStream, eReplicaPacke
 
 namespace {
 	/**
-	 * The order the client reads components in (it builds an object's component list in this order in
-	 * ObjectLoader2::DoObjectComponentLoad). CHARACTER is preceded by POSSESSOR, LEVEL_PROGRESSION and
-	 * PLAYER_FORCED_MOVEMENT, which WriteComponents writes with it.
-	 *
-	 * LWOGameObject::Deserialize calls each component's Deserialize in the order of the object's component
-	 * list, which DoObjectComponentLoad fills in the order of ObjectLoader2::FillComponentOrder
-	 *. From that list: ROLLER (105) comes after SHOOTING_GALLERY (19) and before SCRIPTED_ACTIVITY (39) and
-	 * MOVING_PLATFORM (25); CHOICE_BUILD (52) after MOVING_PLATFORM and before LUP_EXHIBIT (75) and MODEL (42); CHEST (22)
-	 * after MINI_GAME_CONTROL (50) and before RENDER (2). They are placed here against the components their objects
-	 * have (roller: physics, script, skill, inventory, moving platform, render; choice build: physics, destroyable,
-	 * script, render; chest: phantom physics, render).
+	 * The order the client reads components in: LWOGameObject::Deserialize calls each component's Deserialize in the
+	 * order of the object's component list, which ObjectLoader2::DoObjectComponentLoad fills in the order of
+	 * ObjectLoader2::FillComponentOrder. This is that list, with the components the server writes. CHARACTER is
+	 * preceded by POSSESSOR, LEVEL_PROGRESSION and PLAYER_FORCED_MOVEMENT, which WriteComponents writes with it; BUFF
+	 * travels with DESTROYABLE.
 	 */
 	constexpr auto SERIALIZATION_ORDER = [] {
 		using enum eReplicaComponentType;
 		return std::array{
-			POSSESSABLE, MODULE_ASSEMBLY, CONTROLLABLE_PHYSICS, SIMPLE_PHYSICS, RIGID_BODY_PHANTOM_PHYSICS, HAVOK_VEHICLE_PHYSICS,
-			PHANTOM_PHYSICS, SOUND_TRIGGER, RACING_SOUND_TRIGGER, BUFF, DESTROYABLE, COLLECTIBLE, PET, PLAYER_FORCED_MOVEMENT, CHARACTER,
-			INVENTORY,
-			SCRIPT, SKILL, BASE_COMBAT_AI, ITEM, QUICK_BUILD, ROLLER, MOVING_PLATFORM, SWITCH, VENDOR, DONATION_VENDOR, ACHIEVEMENT_VENDOR,
-			BOUNCER, SCRIPTED_ACTIVITY, SHOOTING_GALLERY, RACING_CONTROL, CHOICE_BUILD, LUP_EXHIBIT, MODEL, CHEST, RENDER, MINI_GAME_CONTROL, BBB,
+			POSSESSABLE, MODULE_ASSEMBLY, CONTROLLABLE_PHYSICS, HAVOK_VEHICLE_PHYSICS, RIGID_BODY_PHANTOM_PHYSICS, SIMPLE_PHYSICS,
+			PHANTOM_PHYSICS, BUFF, DESTROYABLE, CHARACTER, PLAYER_FORCED_MOVEMENT, PET, INVENTORY, SCRIPT, SKILL, BASE_COMBAT_AI, ITEM,
+			QUICK_BUILD, VENDOR, DONATION_VENDOR, ACHIEVEMENT_VENDOR, SHOOTING_GALLERY, ROLLER, SCRIPTED_ACTIVITY, COLLECTIBLE,
+			MOVING_PLATFORM, CHOICE_BUILD, LUP_EXHIBIT, MODEL, BOUNCER, SWITCH, MINI_GAME_CONTROL, CHEST, RENDER, SOUND_TRIGGER,
+			RACING_SOUND_TRIGGER, RACING_CONTROL, BBB,
 		};
 	}();
 
-	// The component in SERIALIZATION_ORDER the destroyable is written in front of (DESTROYABLE: at its own place)
+	// The component in SERIALIZATION_ORDER the destroyable is written in front of (DESTROYABLE: at its own place,
+	// INVALID: after all of them)
 	eReplicaComponentType DestroyableSerializationSlot(const Entity& entity) {
 		using enum eReplicaComponentType;
-		// A DESTROYABLE registry entry puts the destroyable (with the buff in front of it) at its own place. Collectibles
-		// and quick builds without one get theirs right before themselves, which for a collectible is the same place.
-		if (entity.HasComponent(BUFF) || entity.HasComponent(COLLECTIBLE)) return DESTROYABLE;
+		// A DESTROYABLE registry entry puts the destroyable (with the buff in front of it) at its own place. The client
+		// makes collectibles and quick builds without one theirs right before themselves.
+		if (entity.HasComponent(BUFF)) return DESTROYABLE;
+		if (entity.HasComponent(COLLECTIBLE)) return COLLECTIBLE;
 		if (entity.HasComponent(QUICK_BUILD)) return QUICK_BUILD;
 		// Anything else that has one (is_smashable objects, models) writes it after the others
-		return MINI_GAME_CONTROL;
+		return INVALID;
 	}
 }
 
@@ -822,6 +818,7 @@ void Entity::WriteComponents(RakNet::BitStream& outBitStream, eReplicaPacketType
 		}
 		component->Serialize(outBitStream, bIsInitialUpdate);
 	}
+	if (destroyableSlot == INVALID && destroyableComponent) destroyableComponent->Serialize(outBitStream, bIsInitialUpdate);
 
 	// The client makes the trigger component of an object whose header sets the trigger bit after the others, so it is
 	// read last. LWOTriggerComponent::Deserialize: a flag and the pick type; live constructions carried
