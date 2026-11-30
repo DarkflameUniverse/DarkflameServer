@@ -5,6 +5,7 @@
 #include "RenderComponent.h"
 #include "EntityManager.h"
 #include "eReplicaComponentType.h"
+#include "ProximityMonitorComponent.h"
 
 void GfCampfire::OnStartup(Entity* self) {
 	self->SetI32(u"counter", static_cast<int32_t>(0));
@@ -78,18 +79,21 @@ void GfCampfire::OnSkillEventFired(Entity* self, Entity* caster, const std::stri
 
 void GfCampfire::OnTimerDone(Entity* self, std::string timerName) {
 	if (timerName == "TimeBetweenCast") {
-		/*
+		// L_SPECIAL_FIREPIT: while someone stands in the fire it burns again every FIRE_COOLDOWN seconds and every
+		// character still in range gets the mission 440 progress
 		self->AddTimer("TimeBetweenCast", FIRE_COOLDOWN);
 
-		const auto targetId = self->GetVar<LWOOBJID>("target");
+		auto* skill = self->GetComponent<SkillComponent>();
+		if (skill) skill->CastSkill(m_skillCastId);
 
-		auto* entering = Game::entityManager->GetEntity(targetId);
-
-		if (entering == nullptr)
-		{
-
+		auto* proximity = self->GetComponent<ProximityMonitorComponent>();
+		if (!proximity) return;
+		for (const auto objectID : proximity->GetProximityObjects("placeholder")) {
+			auto* object = Game::entityManager->GetEntity(objectID);
+			if (!object || !object->GetCharacter()) continue;
+			auto* missionComponent = object->GetComponent<MissionComponent>();
+			if (missionComponent) missionComponent->ForceProgress(440, 658, 1);
 		}
-		*/
 	} else if (timerName == "FireRestart" && !self->GetVar<bool>(u"isBurning")) {
 		auto* renderComponent = self->GetComponent<RenderComponent>();
 		if (renderComponent != nullptr) {
