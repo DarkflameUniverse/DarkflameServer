@@ -1,4 +1,6 @@
 #include "MovementMessages.h"
+
+#include <algorithm>
 #include "MovingPlatformComponent.h"
 
 #include "BitStreamUtils.h"
@@ -316,11 +318,17 @@ namespace GameMessages {
 
 	void PlayerRailArrivedNotification::Handle(Entity& entity, const SystemAddress& sysAddr) {
 		const auto possibleRails = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RAIL_ACTIVATOR);
+		// The notification goes to the activator the player is riding, not to every activator: two ice rails with
+		// different break points would otherwise both act on one rider's waypoint
 		for (auto* possibleRail : possibleRails) {
 			if (!possibleRail) continue;
+			const auto* const railComponent = possibleRail->GetComponent<RailActivatorComponent>();
+			if (!railComponent) continue;
+			const auto& riders = railComponent->GetEntitiesOnRail();
+			if (std::find(riders.begin(), riders.end(), entity.GetObjectID()) == riders.end()) continue;
 			possibleRail->GetScript()->OnPlayerRailArrived(possibleRail, &entity, pathName, waypointNumber);
 			// The activator of this rail tells the scripts that asked to hear of its riders
-			if (possibleRail->GetVar<std::u16string>(u"rail_path") == pathName) possibleRail->NotifyPlayerRailArrived(pathName, waypointNumber);
+			possibleRail->NotifyPlayerRailArrived(pathName, waypointNumber);
 		}
 	}
 
