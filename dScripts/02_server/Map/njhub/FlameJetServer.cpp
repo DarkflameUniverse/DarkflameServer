@@ -46,7 +46,13 @@ void FlameJetServer::OnCollisionPhantom(Entity* self, Entity* target) {
 void FlameJetServer::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
 	LOG("Event: %s", args.c_str());
 
-	if (args == "OnActivated") {
+	// To work with spinners: their events turn the flame off (name_deactivated_event, the Fire Temple's flamesoff)
+	// or on (name_activated_event)
+	if (self->HasVar(u"name_deactivated_event") && args == self->GetVarAsString(u"name_deactivated_event")) {
+		self->SetNetworkVar<bool>(u"FlameOn", false);
+	} else if (self->HasVar(u"name_activated_event") && args == self->GetVarAsString(u"name_activated_event")) {
+		self->SetNetworkVar<bool>(u"FlameOn", true);
+	} else if (args == "OnActivated") {
 		self->SetNetworkVar<bool>(u"FlameOn", false);
 	} else if (args == "OnDectivated") {
 		self->SetNetworkVar<bool>(u"FlameOn", true);
