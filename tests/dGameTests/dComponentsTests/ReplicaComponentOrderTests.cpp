@@ -354,6 +354,30 @@ protected:
 
 	// Serializes an entity built by `build` with the old and the new code (each on its own copy, as serializing
 	// clears dirty flags) and expects the same bits, for the construction and a serialization.
+	// WriteComponents writes the components in `order`, the order the client reads them in
+	// (ObjectLoader2::FillComponentOrder): the same bits as each component's own Serialize in that order
+	void ExpectClientOrder(const std::function<void(Entity&)>& build, const std::vector<eReplicaComponentType>& order) {
+		for (const auto packetType : { eReplicaPacketType::CONSTRUCTION, eReplicaPacketType::SERIALIZATION }) {
+			const bool construction = packetType == eReplicaPacketType::CONSTRUCTION;
+			Entity entity(15, info);
+			Entity copy(15, info);
+			Game::randomEngine.seed(1);
+			build(entity);
+			Game::randomEngine.seed(1);
+			build(copy);
+			RakNet::BitStream actual;
+			entity.WriteComponents(actual, packetType);
+			RakNet::BitStream expected;
+			for (const auto type : order) {
+				auto* const component = copy.GetComponent(type);
+				ASSERT_NE(component, nullptr) << static_cast<int32_t>(type);
+				component->Serialize(expected, construction);
+			}
+			EXPECT_EQ(actual.GetNumberOfBitsUsed(), expected.GetNumberOfBitsUsed()) << "packet type " << static_cast<int>(packetType);
+			EXPECT_EQ(Bytes(actual), Bytes(expected)) << "packet type " << static_cast<int>(packetType);
+		}
+	}
+
 	void ExpectSameBytes(const std::function<void(Entity&)>& build) {
 		for (const auto packetType : { eReplicaPacketType::CONSTRUCTION, eReplicaPacketType::SERIALIZATION }) {
 			Entity oldEntity(15, info);
@@ -425,8 +449,9 @@ TEST_F(ReplicaComponentOrderTest, SmashableWithDestructibleRow) {
 }
 
 TEST_F(ReplicaComponentOrderTest, IsSmashableWithoutRegistryEntry) {
-	// Written after the render component
-	ExpectSameBytes([](Entity& entity) {
+	// Written after every listed component (AddDestroyableComponent runs after the component walk)
+	using enum eReplicaComponentType;
+	ExpectClientOrder([](Entity& entity) {
 		entity.AddComponent<SimplePhysicsComponent>(-1);
 		entity.AddComponent<ScriptComponent>(-1, "", true);
 		auto* destroyable = entity.AddComponent<DestroyableComponent>(-1);
@@ -435,7 +460,7 @@ TEST_F(ReplicaComponentOrderTest, IsSmashableWithoutRegistryEntry) {
 		destroyable->SetHealth(1);
 		entity.AddComponent<RenderComponent>(-1);
 		entity.AddComponent<MiniGameControlComponent>(-1);
-	});
+	}, { SIMPLE_PHYSICS, SCRIPT, MINI_GAME_CONTROL, RENDER, DESTROYABLE });
 }
 
 TEST_F(ReplicaComponentOrderTest, QuickBuildWithoutDestroyable) {
@@ -472,13 +497,15 @@ TEST_F(ReplicaComponentOrderTest, QuickBuildWithRegistryEntry) {
 }
 
 TEST_F(ReplicaComponentOrderTest, CollectibleWithoutRegistryEntry) {
-	ExpectSameBytes([](Entity& entity) {
+	// The destroyable the client makes for it comes right before the collectible, after the script
+	using enum eReplicaComponentType;
+	ExpectClientOrder([](Entity& entity) {
 		entity.AddComponent<SimplePhysicsComponent>(-1);
 		entity.AddComponent<DestroyableComponent>(-1);
 		entity.AddComponent<CollectibleComponent>(-1, 12);
 		entity.AddComponent<ScriptComponent>(-1, "", true);
 		entity.AddComponent<RenderComponent>(-1);
-	});
+	}, { SIMPLE_PHYSICS, SCRIPT, DESTROYABLE, COLLECTIBLE, RENDER });
 }
 
 TEST_F(ReplicaComponentOrderTest, CollectibleWithRegistryEntry) {
@@ -491,8 +518,10 @@ TEST_F(ReplicaComponentOrderTest, CollectibleWithRegistryEntry) {
 	});
 }
 
+// The client reads a bouncer (6) before a switch (49)
 TEST_F(ReplicaComponentOrderTest, Npc) {
-	ExpectSameBytes([](Entity& entity) {
+	using enum eReplicaComponentType;
+	ExpectClientOrder([](Entity& entity) {
 		entity.AddComponent<ControllablePhysicsComponent>(-1);
 		entity.AddComponent<BuffComponent>(-1);
 		entity.AddComponent<DestroyableComponent>(-1);
@@ -502,7 +531,7 @@ TEST_F(ReplicaComponentOrderTest, Npc) {
 		entity.AddComponent<SwitchComponent>(-1);
 		entity.AddComponent<BouncerComponent>(-1);
 		entity.AddComponent<RenderComponent>(-1);
-	});
+	}, { CONTROLLABLE_PHYSICS, BUFF, DESTROYABLE, INVENTORY, SCRIPT, SKILL, BOUNCER, SWITCH, RENDER });
 }
 
 TEST_F(ReplicaComponentOrderTest, Pet) {
@@ -537,8 +566,10 @@ TEST_F(ReplicaComponentOrderTest, Model) {
 	});
 }
 
+// Every component the server writes, in the order of the client's list
 TEST_F(ReplicaComponentOrderTest, EveryListedComponent) {
-	ExpectSameBytes([](Entity& entity) {
+	using enum eReplicaComponentType;
+	ExpectClientOrder([](Entity& entity) {
 		entity.AddComponent<PossessableComponent>(-1);
 		entity.AddComponent<ModuleAssemblyComponent>(-1);
 		entity.AddComponent<ControllablePhysicsComponent>(-1);
@@ -562,7 +593,9 @@ TEST_F(ReplicaComponentOrderTest, EveryListedComponent) {
 		entity.AddComponent<ModelComponent>(-1);
 		entity.AddComponent<RenderComponent>(-1);
 		entity.AddComponent<MiniGameControlComponent>(-1);
-	});
+	}, { POSSESSABLE, MODULE_ASSEMBLY, CONTROLLABLE_PHYSICS, HAVOK_VEHICLE_PHYSICS, RIGID_BODY_PHANTOM_PHYSICS, SIMPLE_PHYSICS,
+		PHANTOM_PHYSICS, BUFF, DESTROYABLE, INVENTORY, SCRIPT, SKILL, ITEM, QUICK_BUILD, SCRIPTED_ACTIVITY, COLLECTIBLE, LUP_EXHIBIT,
+		MODEL, BOUNCER, SWITCH, MINI_GAME_CONTROL, RENDER, SOUND_TRIGGER });
 }
 
 namespace {
@@ -662,4 +695,75 @@ TEST_F(ReplicaComponentOrderTest, RollerIsWrittenBeforeTheMovingPlatform) {
 		copy.GetComponent<RenderComponent>()->Serialize(expected, construction);
 		ExpectStartsWith(actual, expected);
 	}
+}
+
+// The NJ and Fire Temple spinner traps (LOTs 14382, 14385, 16213 and others): the client reads the scripted activity
+// (39) before the moving platform (25). Written the other way round, the client read the platform's bits as the
+// activity's players and ran out of data at the render component.
+TEST_F(ReplicaComponentOrderTest, SpinnerTrapWritesItsActivityBeforeItsPlatform) {
+	using enum eReplicaComponentType;
+	ExpectClientOrder([](Entity& entity) {
+		entity.AddComponent<SimplePhysicsComponent>(-1);
+		entity.AddComponent<ScriptComponent>(-1, "", true);
+		entity.AddComponent<SkillComponent>(-1);
+		entity.AddComponent<MovingPlatformComponent>(-1, "");
+		entity.AddComponent<ScriptedActivityComponent>(-1);
+		entity.AddComponent<RenderComponent>(-1);
+	}, { SIMPLE_PHYSICS, SCRIPT, SKILL, SCRIPTED_ACTIVITY, MOVING_PLATFORM, RENDER });
+}
+
+// A sound trigger (77, 79) is read after render (2). LOTs 9741 and 9862: phantom physics, render, sound trigger.
+TEST_F(ReplicaComponentOrderTest, SoundTriggerIsWrittenAfterRender) {
+	using enum eReplicaComponentType;
+	ExpectClientOrder([](Entity& entity) {
+		entity.AddComponent<PhantomPhysicsComponent>(-1);
+		entity.AddComponent<SoundTriggerComponent>(-1);
+		entity.AddComponent<RenderComponent>(-1);
+	}, { PHANTOM_PHYSICS, RENDER, SOUND_TRIGGER });
+	ExpectClientOrder([](Entity& entity) {
+		entity.AddComponent<RigidbodyPhantomPhysicsComponent>(-1);
+		entity.AddComponent<RacingSoundTriggerComponent>(-1);
+		entity.AddComponent<RenderComponent>(-1);
+	}, { RIGID_BODY_PHANTOM_PHYSICS, RENDER, RACING_SOUND_TRIGGER });
+}
+
+// A collectible without a destroyable in its registry (LOT 2889: phantom physics, collectible, script, render) gets one
+// right before the collectible, which the client reads after the script
+TEST_F(ReplicaComponentOrderTest, CollectibleIsWrittenAfterItsScript) {
+	using enum eReplicaComponentType;
+	ExpectClientOrder([](Entity& entity) {
+		entity.AddComponent<PhantomPhysicsComponent>(-1);
+		entity.AddComponent<DestroyableComponent>(-1);
+		entity.AddComponent<CollectibleComponent>(-1, 1);
+		entity.AddComponent<ScriptComponent>(-1, "", true);
+		entity.AddComponent<RenderComponent>(-1);
+	}, { PHANTOM_PHYSICS, SCRIPT, DESTROYABLE, COLLECTIBLE, RENDER });
+}
+
+// Minigame control (50) is read before render (LOT 4627: script, minigame control, render); a rigid body phantom
+// physics (20) before simple physics (3) (LOT 9904)
+TEST_F(ReplicaComponentOrderTest, MiniGameControlIsWrittenBeforeRender) {
+	using enum eReplicaComponentType;
+	ExpectClientOrder([](Entity& entity) {
+		entity.AddComponent<ScriptComponent>(-1, "", true);
+		entity.AddComponent<MiniGameControlComponent>(-1);
+		entity.AddComponent<RenderComponent>(-1);
+	}, { SCRIPT, MINI_GAME_CONTROL, RENDER });
+	ExpectClientOrder([](Entity& entity) {
+		entity.AddComponent<SimplePhysicsComponent>(-1);
+		entity.AddComponent<RigidbodyPhantomPhysicsComponent>(-1);
+		entity.AddComponent<RenderComponent>(-1);
+	}, { RIGID_BODY_PHANTOM_PHYSICS, SIMPLE_PHYSICS, RENDER });
+}
+
+// An is_smashable object's destroyable (no registry entry) is made after all the listed components, so it comes after
+// a sound trigger too
+TEST_F(ReplicaComponentOrderTest, SmashableDestroyableIsWrittenLast) {
+	using enum eReplicaComponentType;
+	ExpectClientOrder([](Entity& entity) {
+		entity.AddComponent<PhantomPhysicsComponent>(-1);
+		entity.AddComponent<SoundTriggerComponent>(-1);
+		entity.AddComponent<RenderComponent>(-1);
+		entity.AddComponent<DestroyableComponent>(-1)->SetIsSmashable(true);
+	}, { PHANTOM_PHYSICS, RENDER, SOUND_TRIGGER, DESTROYABLE });
 }
