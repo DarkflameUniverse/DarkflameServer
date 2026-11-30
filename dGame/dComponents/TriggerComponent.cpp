@@ -16,6 +16,7 @@
 #include "Game.h"
 #include "EntityManager.h"
 #include "MovementAIComponent.h"
+#include "MovingPlatformComponent.h"
 
 #include <glm/gtc/quaternion.hpp>
 #include "EffectsMessages.h"
@@ -213,7 +214,8 @@ std::vector<Entity*> TriggerComponent::GatherTargets(LUTriggers::Command* comman
 }
 
 void TriggerComponent::HandleFireEvent(Entity* targetEntity, std::string args) {
-	targetEntity->GetScript()->OnFireEventServerSide(targetEntity, m_Parent, args, 0, 0, 0);
+	// A FireEvent to the target: its scripts, whatever listens for its events and its own OnCustomEvent triggers
+	targetEntity->OnFireEventServerSide(m_Parent, args, 0, 0, 0);
 }
 
 void TriggerComponent::HandleDestroyObject(Entity* targetEntity, std::string args) {
@@ -492,12 +494,17 @@ void TriggerComponent::HandleGoBackwardOnPath(Entity* targetEntity) {
 	// if (!movementAIComponent->GetIsInReverse()) movementAIComponent->ReversePath();
 }
 
+// A moving platform stops or starts (the NJ Fire Temple millstones and doors)
 void TriggerComponent::HandleStopPathing(Entity* targetEntity) {
 	auto* movementAIComponent = targetEntity->GetComponent<MovementAIComponent>();
 	// if (movementAIComponent) movementAIComponent->Pause();
+	auto* const platform = targetEntity->GetComponent<MovingPlatformComponent>();
+	if (platform) platform->StopPathing();
 }
 
 void TriggerComponent::HandleStartPathing(Entity* targetEntity) {
 	auto* movementAIComponent = targetEntity->GetComponent<MovementAIComponent>();
 	// if (movementAIComponent) movementAIComponent->Resume();
+	auto* const platform = targetEntity->GetComponent<MovingPlatformComponent>();
+	if (platform) platform->StartPathing();
 }
