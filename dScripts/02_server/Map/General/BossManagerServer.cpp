@@ -332,7 +332,9 @@ int32_t BossManagerServer::GetNewNode(Entity* self, const int32_t totalNodes) {
 
 void BossManagerServer::UpdateMission(Entity* self) {
 	for (auto* const player : GetPlayersInRange(self)) {
-		if (auto* const missions = player->GetComponent<MissionComponent>()) missions->CompleteMission(DestroyPortalMission);
+		// UpdateMissionTask{ taskType = "complete" }: the mission's script task (target the manager, 14510), not the
+		// whole mission (it still needs Garmadon smashed)
+		if (auto* const missions = player->GetComponent<MissionComponent>()) missions->ForceProgressTaskType(DestroyPortalMission, 1, 1, false);
 	}
 }
 
