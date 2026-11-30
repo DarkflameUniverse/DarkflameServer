@@ -1001,7 +1001,10 @@ bool MovingPlatformComponent::RunPlatform(PlatformSubComponent& platform, const 
 
 // Every platform of the object runs, in the client's order: a mover or simple mover moves the object, a rotator turns it
 void MovingPlatformComponent::Run(const float deltaTime) {
-	if (m_SubComponents.empty()) return;
+	// The client's objects start their scripts as they load, before any platform moves: a platform here waits for its
+	// object's OnStartup (the next frame), so a script that stops it there (the NJ spinners) finds it still waiting at
+	// its first waypoint, however long the frame it was made in took
+	if (m_SubComponents.empty() || m_Parent->IsScriptStartupPending()) return;
 	// The physics steps that fall in this frame (several in a long frame, none in most short ones)
 	m_StepTimeLeft += deltaTime;
 	// (a frame of exactly one step must not lose it to rounding)

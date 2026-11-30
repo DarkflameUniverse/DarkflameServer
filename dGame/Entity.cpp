@@ -496,7 +496,9 @@ void Entity::Initialize() {
 	m_ComponentsStarted = true;
 
 	// Hacky way to trigger these when the object has had a chance to get constructed
+	m_ScriptStartupPending = true;
 	AddCallbackTimer(0, [this]() {
+		m_ScriptStartupPending = false;
 		this->GetScript()->OnStartup(this);
 		if (this->m_ParentEntity) {
 			GameMessages::ChildLoaded childLoaded;
@@ -1336,6 +1338,8 @@ bool Entity::HasTimer(const std::string& name) {
 }
 
 void Entity::CancelCallbackTimers() {
+	// The script's OnStartup was one of them: it will not come
+	m_ScriptStartupPending = false;
 	m_CallbackTimers.clear();
 	m_PendingCallbackTimers.clear();
 }
@@ -1356,6 +1360,8 @@ void Entity::CancelTimer(const std::string& name) {
 }
 
 void Entity::CancelAllTimers() {
+	// The script's OnStartup was one of them: it will not come
+	m_ScriptStartupPending = false;
 	m_Timers.clear();
 	m_PendingTimers.clear();
 	m_CallbackTimers.clear();
