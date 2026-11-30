@@ -80,11 +80,13 @@ TEST_F(MovingPlatformComponentTest, SubcomponentTypeFromLevelConfig) {
 	EXPECT_EQ(ChooseMoverSubComponentType(41, mover), eMoverSubComponentType::mover);
 
 	info.settings.values.clear();
+	info.settings.Insert<bool>(u"platformIsMover", false);
 	info.settings.Insert<bool>(u"platformIsSimpleMover", true);
 	Entity simple(288300744895900102, info);
 	EXPECT_EQ(ChooseMoverSubComponentType(-1, simple), eMoverSubComponentType::simpleMover);
 
 	info.settings.values.clear();
+	info.settings.Insert<bool>(u"platformIsMover", false);
 	info.settings.Insert<bool>(u"platformIsRotater", true);
 	Entity rotater(288300744895900105, info);
 	EXPECT_EQ(ChooseMoverSubComponentType(0, rotater), eMoverSubComponentType::rotater);
@@ -120,6 +122,29 @@ TEST_F(MovingPlatformComponentTest, OneSubcomponentPerSetting) {
 	const std::vector expected{ eMoverSubComponentType::mover, eMoverSubComponentType::rotater };
 	EXPECT_EQ(ChooseSubComponentTypes(-1, both), expected);
 	EXPECT_EQ(ChooseMoverSubComponentType(-1, both), eMoverSubComponentType::mover);
+	info.settings.values.clear();
+}
+
+// The client starts as a mover: a setting that is not there leaves the mover on, so a lone platformIsSimpleMover or
+// platformIsRotater adds to it. Any type counts, on when its number is not 0.
+TEST_F(MovingPlatformComponentTest, MissingSettingsKeepTheClientsDefaults) {
+	info.settings.Insert<bool>(u"platformIsSimpleMover", true);
+	Entity simple(288300744895900120, info);
+	const std::vector moverAndSimple{ eMoverSubComponentType::mover, eMoverSubComponentType::simpleMover };
+	EXPECT_EQ(ChooseSubComponentTypes(41, simple), moverAndSimple);
+	info.settings.values.clear();
+
+	info.settings.Insert<bool>(u"platformIsRotater", true);
+	Entity rotater(288300744895900121, info);
+	const std::vector moverAndRotater{ eMoverSubComponentType::mover, eMoverSubComponentType::rotater };
+	EXPECT_EQ(ChooseSubComponentTypes(-1, rotater), moverAndRotater);
+	info.settings.values.clear();
+
+	info.settings.Insert<int32_t>(u"platformIsMover", 0);
+	info.settings.Insert<int32_t>(u"platformIsSimpleMover", 1);
+	Entity numbers(288300744895900122, info);
+	const std::vector simpleOnly{ eMoverSubComponentType::simpleMover };
+	EXPECT_EQ(ChooseSubComponentTypes(-1, numbers), simpleOnly);
 	info.settings.values.clear();
 }
 
@@ -358,6 +383,7 @@ TEST_F(MovingPlatformComponentTest, SimpleMoverStartsAtItsEnd) {
 
 // A rotater's subcomponent is type 6 with a mover's data (the client reads both the same way)
 TEST_F(MovingPlatformComponentTest, RotaterIsWrittenAsTypeSix) {
+	info.settings.Insert<bool>(u"platformIsMover", false);
 	info.settings.Insert<bool>(u"platformIsRotater", true);
 	Entity rotater(288300744895900107, info);
 	info.settings.values.clear();
@@ -692,6 +718,7 @@ TEST_F(MovingPlatformComponentTest, RotatorTurnsItsObject) {
 
 	info.pos = NiPoint3(1.0f, 2.0f, 3.0f);
 	info.rot = QuatUtils::IDENTITY;
+	info.settings.Insert<bool>(u"platformIsMover", false);
 	info.settings.Insert<bool>(u"platformIsRotater", true);
 	info.settings.Insert<float>(u"rotY", 0.5f);
 	info.settings.Insert<float>(u"rate", 2.0f);
@@ -744,6 +771,7 @@ TEST_F(MovingPlatformComponentTest, RotatorSentToAWaypointTurnsThatWay) {
 
 	info.pos = NiPoint3(10.0f, 2.0f, 3.0f);
 	info.rot = QuatUtils::IDENTITY;
+	info.settings.Insert<bool>(u"platformIsMover", false);
 	info.settings.Insert<bool>(u"platformIsRotater", true);
 	info.settings.Insert<float>(u"rotY", 0.5f);
 	info.settings.Insert<float>(u"rate", 2.0f);

@@ -64,10 +64,11 @@ namespace ePlatformStateFlag {
 };
 
 /**
- * How the client picks the subcomponents: one for each
- * of the platformIsMover, platformIsSimpleMover and platformIsRotater settings that is true, in that order, and when
- * none is set a mover for a platform with no registry component (set up from its attached path) or a simple mover for
- * one with a registry component.
+ * How the client picks the subcomponents: one for each of mover, simple mover and rotater that is on, in that order.
+ * They start as a mover only; each of the platformIsMover, platformIsSimpleMover and platformIsRotater settings that
+ * is there (any type, on when its number is not 0) replaces its own. When none is there it is a mover for a platform
+ * with no registry component (set up from its attached path) or a simple mover for one with a registry component.
+ * When all are off, rotate_while_idle makes it a rotater, or a mover when it is false.
  */
 std::vector<eMoverSubComponentType> ChooseSubComponentTypes(int32_t componentID, const Entity& entity);
 
