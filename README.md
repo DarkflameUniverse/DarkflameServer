@@ -176,6 +176,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   its moving platform: the Fire Temple spinner traps crashed the client), and an object spawned by a zone spawner with
   a custom script sends its script component's bit, as the client makes one from the spawner's config ("Bad FX
   Unserialize" on the AG bus door, AG walls and NJ movers).
+  Monastery platform audit (merged 2026-11-30): the earth transition pillars (`L_EARTH_TRANS_PILLARS`) sink while a
+  player stands on them and rise when the last one is off; they had no server script and never moved.
   Vendor buy and spawn on smash (merged 2026-11-28): a purchase checks coins, the alternate currency and every
   crafting item before it takes any, so a short player keeps them all; a `no_auto_spawn` spawner whose
   `spawnNetNameForSpawnGroupOnSmash` names a zone spawner network spawns when that network's crate is smashed
