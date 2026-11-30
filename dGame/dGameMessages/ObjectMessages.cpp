@@ -135,7 +135,7 @@ namespace GameMessages {
 			PropertyEntranceComponent::CancelLaunch(*player);
 		}
 
-		entity.OnFireEventServerSide(sender, GeneralUtils::UTF16ToWTF8(args), param1, param2, param3);
+		entity.OnFireEventServerSide(sender, GeneralUtils::UTF16ToWTF8(args), param1, param2, param3, true);
 	}
 
 	namespace {
