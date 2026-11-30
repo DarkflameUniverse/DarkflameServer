@@ -11,6 +11,7 @@
 #include "CDClientDatabase.h"
 #include "Entity.h"
 #include "GameMessages.h"
+#include "02_server/Map/njhub/EarthTransPillars.h"
 #include "02_server/Map/njhub/FireTransRocks.h"
 #include "02_server/Map/njhub/FallingTile.h"
 #include "EffectsMessages.h"
@@ -1110,6 +1111,72 @@ TEST_F(MovingPlatformComponentTest, FireTransRockGoesBackDownAfterItsHold) {
 	platform->Run(2.1f);
 	EXPECT_EQ(mover->mState, 28u);
 	EXPECT_EQ(mover->mCurrentWaypointIndex, 0u);
+}
+
+// L_EARTH_TRANS_PILLARS: a player getting on sinks the pillar to waypoint 1, where it stops; getting off sends it back
+// up. A second player on it keeps it down until both are off, and the 5 s check takes off a player who no longer
+// exists (here neither player is in the entity manager).
+TEST_F(MovingPlatformComponentTest, EarthTransPillarSinksWithAPlayerOnIt) {
+	Path path;
+	path.pathType = PathType::MovingPlatform;
+	path.pathName = "TestPillarPath";
+	path.pathBehavior = PathBehavior::Once;
+	PathWaypoint top;
+	top.position = NiPoint3(0.0f, 10.0f, 0.0f);
+	top.speed = 10.0f;
+	PathWaypoint bottom = top;
+	bottom.position = NiPoint3(0.0f, 0.0f, 0.0f);
+	path.pathWaypoints = { top, bottom };
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+
+	info.settings.Insert<bool>(u"startPathingOnLoad", false);
+	Entity pillar(288300744895900120, info);
+	info.settings.values.clear();
+	Entity player(288300744895900121, info);
+	Entity other(288300744895900122, info);
+	auto* const platform = pillar.AddComponent<MovingPlatformComponent>(-1, "TestPillarPath");
+	auto* const mover = platform->GetMoverSubComponent();
+	EarthTransPillars script;
+
+	// Nothing happens until someone is on it
+	platform->Run(1.0f);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 0u);
+	EXPECT_NE(mover->mState & ePlatformStateFlag::Stopped, 0u);
+
+	script.OnFireEventServerSide(&pillar, &player, "PlayerOnPillar", 0, 0, 0);
+	script.OnFireEventServerSide(&pillar, &other, "PlayerOnPillar", 0, 0, 0);
+	EXPECT_TRUE(pillar.GetVar<bool>(u"Moving"));
+	EXPECT_EQ(pillar.GetVar<std::vector<LWOOBJID>>(u"pTable").size(), 2u);
+	EXPECT_EQ(mover->mDesiredWaypointIndex, 1);
+	platform->Run(0.11f);
+	platform->Run(1.1f);
+	EXPECT_EQ(mover->mState, 28u);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 1u);
+
+	// One gets off: it stays down
+	script.OnFireEventServerSide(&pillar, &player, "PlayerOffPillar", 0, 0, 0);
+	EXPECT_TRUE(pillar.GetVar<bool>(u"Moving"));
+	EXPECT_EQ(mover->mDesiredWaypointIndex, -1);
+
+	// The check finds the other gone: it rises
+	script.OnTimerDone(&pillar, "CheckOnPlayers");
+	EXPECT_FALSE(pillar.GetVar<bool>(u"Moving"));
+	EXPECT_TRUE(pillar.GetVar<std::vector<LWOOBJID>>(u"pTable").empty());
+	EXPECT_EQ(mover->mDesiredWaypointIndex, 0);
+	platform->Run(0.11f);
+	platform->Run(1.1f);
+	EXPECT_EQ(mover->mState, 28u);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 0u);
+
+	// On and straight off again before it has left the top: it stays there
+	script.OnFireEventServerSide(&pillar, &player, "PlayerOnPillar", 0, 0, 0);
+	EXPECT_EQ(mover->mDesiredWaypointIndex, 1);
+	script.OnFireEventServerSide(&pillar, &player, "PlayerOffPillar", 0, 0, 0);
+	EXPECT_FALSE(pillar.GetVar<bool>(u"Moving"));
+	EXPECT_EQ(mover->mDesiredWaypointIndex, -1);
+	platform->Run(1.0f);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 0u);
+	EXPECT_NE(mover->mState & ePlatformStateFlag::Stopped, 0u);
 }
 
 // An object with a mover and a rotator: while the rotator is stopped, the mover turns the object as the client's does.
