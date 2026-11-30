@@ -304,6 +304,9 @@ public:
 	void Wake() const;
 	bool IsSleeping() const;
 
+	// Whether the object's script is still to have its OnStartup (from Initialize to the next frame)
+	bool IsScriptStartupPending() const { return m_ScriptStartupPending; }
+
 	/*
 	 * Utility
 	 */
@@ -473,6 +476,8 @@ private:
 
 	// Every component has had its Startup (the end of Initialize)
 	bool m_ComponentsStarted = false;
+	// Initialize has set the script's OnStartup going (for the next frame) and it has not run yet
+	bool m_ScriptStartupPending = false;
 	// Initialize is making the components (DoObjectComponentLoad); their config and save load after
 	bool m_LoadingComponents = false;
 	// The components in the order they were made (the client's componentList)
