@@ -5,6 +5,7 @@
 #include "Game.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
+#include "ObjectMessages.h"
 #include "CDClientManager.h"
 #include "CDObjectsTable.h"
 #include "CDObjectSkillsTable.h"
@@ -193,9 +194,14 @@ namespace {
 
 		LWOOBJID GetObjectID() const override { return m_Self->GetObjectID(); }
 
-		// SetName (game message 72) has no DLU message yet, and names otherwise come from the locale
+		// SetName: the client's object takes the name (and redraws its billboard); the name is also kept for the
+		// construction of clients that load the object later
 		void SetName(const std::u16string& name) override {
-			LOG_DEBUG("Lua AI SetName %s on %llu is not sent", GeneralUtils::UTF16ToWTF8(name).c_str(), m_Self->GetObjectID());
+			m_Self->SetVar<std::string>(u"npcName", GeneralUtils::UTF16ToWTF8(name));
+			GameMessages::SetName setName;
+			setName.target = m_Self->GetObjectID();
+			setName.name = name;
+			setName.Send(UNASSIGNED_SYSTEM_ADDRESS);
 		}
 
 		bool BelongsToFaction(const LWOOBJID object, const int32_t faction) const override {
