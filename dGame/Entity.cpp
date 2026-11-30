@@ -1006,8 +1006,10 @@ void Entity::OnCollisionLeavePhantom(const LWOOBJID otherEntity) {
 	m_TargetsInPhantom.erase(index);
 }
 
-void Entity::OnFireEventServerSide(Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void Entity::OnFireEventServerSide(Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3, bool fromClient) {
 	GetScript()->OnFireEventServerSide(this, sender, args, param1, param2, param3);
+	// The client's triggers take OnCustomEvent from the FireEvent message (the NJ Fire Temple doors start pathing on one)
+	if (!fromClient) TriggerEvent(eTriggerEventType::CUSTOM_EVENT, sender);
 	// The scripts that asked to hear of this object's FireEvents (a Lua notification request); a copy, as one may cancel
 	const auto subscriptions = m_Subscriptions;
 	for (const auto& [subscriberID, scripts] : subscriptions) {
