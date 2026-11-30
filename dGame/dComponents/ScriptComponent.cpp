@@ -74,11 +74,9 @@ void ScriptComponent::LoadConfigData() {
 	SetScript(m_ScriptName);
 
 	// Sent only when the client makes a script component too: its registry script (not one with id 0), or a custom
-	// script in the config the client gets (ApplyScriptComponentIfHasScript, LOT 176 never; the
-	// allocator). A character's and a server-only custom script stay on the server.
-	const auto clientCustomScript = [this](const std::u16string& key) {
-		return m_Parent->IsVarSentToClient(key) && !m_Parent->GetVarAsString(key).empty();
-	};
+	// script key, even an empty one, in the config the client has (ObjectLoader2::AddCustomScriptComponent, LOT 176
+	// never): one sent with the construction or its zone spawner's. A character's script stays on the server.
+	const auto clientCustomScript = [this](const std::u16string& key) { return m_Parent->IsVarKnownToClient(key); };
 	m_Serialized = (m_ComponentID > 0 && !isCharacter)
 		|| (m_Parent->GetLOT() != 176 && (clientCustomScript(u"custom_script_server") || clientCustomScript(u"custom_script_client")));
 }
@@ -137,12 +135,14 @@ void ScriptComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 	CDScriptComponentTable* const scriptCompTable = CDClientManager::GetTable<CDScriptComponentTable>();
 	const int32_t scriptComponentID = state.GetComponentID(eReplicaComponentType::SCRIPT, -1);
 	const bool hasCustomScript = !entity.GetVarAsString(u"custom_script_server").empty() || !entity.GetVarAsString(u"custom_script_client").empty();
-	if (scriptComponentID >= 0 || entity.GetCharacter() || hasCustomScript) {
+	// The client makes one for a custom script key in the config it has, even an empty one (AddCustomScriptComponent)
+	const auto clientCustomScript = [&entity](const std::u16string& key) { return entity.IsVarKnownToClient(key); };
+	const bool clientHasCustomScript = entity.GetLOT() != 176 && (clientCustomScript(u"custom_script_server") || clientCustomScript(u"custom_script_client"));
+	if (scriptComponentID >= 0 || entity.GetCharacter() || hasCustomScript || clientHasCustomScript) {
 		entity.AddComponent<ScriptComponent>(scriptComponentID);
 		// The client's script allocator adds these only when it makes a script component: a registry script with a
-		// non-zero id or a custom script in the config it is sent (a character's script is the server's own)
-		const auto clientCustomScript = [&entity](const std::u16string& key) { return entity.IsVarSentToClient(key) && !entity.GetVarAsString(key).empty(); };
-		if (scriptComponentID > 0 || (entity.GetLOT() != 176 && (clientCustomScript(u"custom_script_server") || clientCustomScript(u"custom_script_client")))) {
+		// non-zero id or a custom script in the config it has (a character's script is the server's own)
+		if (scriptComponentID > 0 || clientHasCustomScript) {
 			ObjectLoadState::AddProximityAndPathfinding(entity);
 		}
 	}

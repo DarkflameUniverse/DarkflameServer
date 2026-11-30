@@ -648,6 +648,12 @@ bool Entity::IsVarSentToClient(const std::u16string& name) const {
 	return std::ranges::find(syncLDF, name) != syncLDF.end();
 }
 
+bool Entity::IsVarKnownToClient(const std::u16string& name) const {
+	if (IsVarSentToClient(name)) return true;
+	// A spawner placed in the zone's scenes: the client finds its config (spawners from paths or scripts have no scene)
+	return m_SpawnerID != 0 && m_Scene >= 0 && HasVar(name);
+}
+
 void Entity::WriteLDFData(const LwoNameValue& ldf, RakNet::BitStream& outBitStream) const {
 	RakNet::BitStream settingStream;
 	int32_t numberOfValidKeys = ldf.values.size();

@@ -362,6 +362,10 @@ public:
 	// Whether the construction sends this level config key to the client (a model's settings, or syncLDF)
 	bool IsVarSentToClient(const std::u16string& name) const;
 
+	// Whether the client has this config key: sent with the construction, or in the config of the zone spawner that
+	// spawned the object, which the client copies into the object's (ObjectLoader2::DoObjectPreLoad)
+	bool IsVarKnownToClient(const std::u16string& name) const;
+
 	/*
 	 * Collision
 	 */
