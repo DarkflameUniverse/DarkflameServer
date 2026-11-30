@@ -49,6 +49,7 @@ private:
 	void HandleGoBackwardOnPath(Entity* targetEntity);
 	void HandleStopPathing(Entity* targetEntity);
 	void HandleStartPathing(Entity* targetEntity);
+	void HandleGoToWaypoint(Entity* targetEntity, const std::vector<std::string>& argArray);
 	void HandleSetPath(Entity* targetEntity, std::vector<std::string> argArray);
 
 	LUTriggers::Trigger* m_Trigger;

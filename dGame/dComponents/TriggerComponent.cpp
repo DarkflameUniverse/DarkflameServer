@@ -161,7 +161,9 @@ void TriggerComponent::HandleTriggerCommand(LUTriggers::Command* command, Entity
 		case eTriggerCommandType::DESTROY_SPAWNER_NETWORK_OBJECTS:
 			HandleDestroySpawnerNetworkObjects(command->args);
 			break;
-		case eTriggerCommandType::GO_TO_WAYPOINT: break;
+		case eTriggerCommandType::GO_TO_WAYPOINT:
+			HandleGoToWaypoint(targetEntity, argArray);
+			break;
 		case eTriggerCommandType::ACTIVATE_PHYSICS:
 			HandleActivatePhysics(targetEntity, command->args);
 			break;
@@ -507,4 +509,15 @@ void TriggerComponent::HandleStartPathing(Entity* targetEntity) {
 	// if (movementAIComponent) movementAIComponent->Resume();
 	auto* const platform = targetEntity->GetComponent<MovingPlatformComponent>();
 	if (platform) platform->StartPathing();
+}
+
+// The client's Go_To_Waypoint: "[Waypoint index],(allow direction change),(stop at waypoint)", the last two "true" or
+// "false" and true when left out, as GoToWaypoint's own defaults (the Fire Temple 8 Spinners gate, the FV tree platform)
+void TriggerComponent::HandleGoToWaypoint(Entity* targetEntity, const std::vector<std::string>& argArray) {
+	if (argArray.empty()) return;
+	const auto index = GeneralUtils::TryParse<uint32_t>(argArray[0]);
+	if (!index) return;
+	const bool stopAtWaypoint = argArray.size() < 3 || argArray[2] != "false";
+	auto* const platform = targetEntity->GetComponent<MovingPlatformComponent>();
+	if (platform) platform->GotoWaypoint(index.value(), stopAtWaypoint);
 }
