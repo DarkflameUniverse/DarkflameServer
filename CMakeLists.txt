@@ -225,7 +225,10 @@ file(REMOVE ${PROJECT_BINARY_DIR}/navmeshes.zip)
 set(VANITY_FILES "CREDITS.md" "INFO.md" "TESTAMENT.md" "root.xml" "dev-tribute.xml" "atm.xml" "demo.xml")
 
 foreach(file ${VANITY_FILES})
-	configure_file("${CMAKE_SOURCE_DIR}/vanity/${file}" "${CMAKE_BINARY_DIR}/vanity/${file}" COPYONLY)
+	# Only when missing, so a server's own vanity edits (root.xml switches and the like) survive a rebuild
+	if(NOT EXISTS "${CMAKE_BINARY_DIR}/vanity/${file}")
+		configure_file("${CMAKE_SOURCE_DIR}/vanity/${file}" "${CMAKE_BINARY_DIR}/vanity/${file}" COPYONLY)
+	endif()
 endforeach()
 
 # Move our migrations for MasterServer to run
