@@ -106,22 +106,38 @@ void SimpleMoverSubComponent::GeneratePath() {
 }
 
 std::vector<eMoverSubComponentType> ChooseSubComponentTypes(const int32_t componentID, const Entity& entity) {
-	const bool setRotater = entity.HasVar(u"platformIsRotater");
-	const bool setMover = entity.HasVar(u"platformIsMover");
-	const bool setSimpleMover = entity.HasVar(u"platformIsSimpleMover");
+	// As the client: a mover unless the settings say otherwise, each setting that is there (of any type, true when
+	// its number is not 0) replacing its own default
+	bool isRotater = false;
+	bool isMover = true;
+	bool isSimpleMover = false;
+	bool hasMoverType = false;
+	const auto read = [&entity, &hasMoverType](const std::u16string& name, bool& value) {
+		if (!entity.HasVar(name)) return;
+		value = entity.GetVarAs<int32_t>(name) != 0;
+		hasMoverType = true;
+	};
+	read(u"platformIsRotater", isRotater);
+	read(u"platformIsMover", isMover);
+	read(u"platformIsSimpleMover", isSimpleMover);
 
-	if (!setRotater && !setMover && !setSimpleMover) {
-		return { componentID < 1 ? eMoverSubComponentType::mover : eMoverSubComponentType::simpleMover };
+	// None set: a simple mover for a platform with a registry component, a mover for one without
+	if (!hasMoverType) {
+		isRotater = false;
+		isMover = componentID < 1;
+		isSimpleMover = componentID >= 1;
+	}
+
+	// All false: rotate_while_idle makes it a rotater, or a mover when false
+	if (entity.HasVar(u"rotate_while_idle") && !isRotater && !isMover && !isSimpleMover) {
+		if (entity.GetVarAs<int32_t>(u"rotate_while_idle") != 0) isRotater = true;
+		else isMover = true;
 	}
 
 	std::vector<eMoverSubComponentType> types;
-	if (setMover && entity.GetVar<bool>(u"platformIsMover")) types.push_back(eMoverSubComponentType::mover);
-	if (setSimpleMover && entity.GetVar<bool>(u"platformIsSimpleMover")) types.push_back(eMoverSubComponentType::simpleMover);
-	if (setRotater && entity.GetVar<bool>(u"platformIsRotater")) types.push_back(eMoverSubComponentType::rotater);
-	// All set false: rotate_while_idle makes it a rotater, or a mover when false
-	if (types.empty() && entity.HasVar(u"rotate_while_idle")) {
-		types.push_back(entity.GetVar<bool>(u"rotate_while_idle") ? eMoverSubComponentType::rotater : eMoverSubComponentType::mover);
-	}
+	if (isMover) types.push_back(eMoverSubComponentType::mover);
+	if (isSimpleMover) types.push_back(eMoverSubComponentType::simpleMover);
+	if (isRotater) types.push_back(eMoverSubComponentType::rotater);
 	return types;
 }
 
