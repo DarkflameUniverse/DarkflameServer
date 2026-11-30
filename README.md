@@ -172,6 +172,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   The boss room's rail activators (`L_FIRETEMPLE_BOSS_ACTIVATORS_SERVER`) tell the boss manager which node they were
   used at, and the Fire Temple rocks restart their timers as the Lua does.
   A mover on a time based path turned round between waypoints restarts the stretch's clock, as the client does.
+  Construction fix (merged 2026-11-30): components are written in the client's read order (a scripted activity before
+  its moving platform: the Fire Temple spinner traps crashed the client), and an object spawned by a zone spawner with
+  a custom script sends its script component's bit, as the client makes one from the spawner's config ("Bad FX
+  Unserialize" on the AG bus door, AG walls and NJ movers).
   Vendor buy and spawn on smash (merged 2026-11-28): a purchase checks coins, the alternate currency and every
   crafting item before it takes any, so a short player keeps them all; a `no_auto_spawn` spawner whose
   `spawnNetNameForSpawnGroupOnSmash` names a zone spawner network spawns when that network's crate is smashed
