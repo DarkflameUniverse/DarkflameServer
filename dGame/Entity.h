@@ -308,6 +308,8 @@ public:
 
 	// Whether the object's script is still to have its OnStartup (from Initialize to the next frame)
 	bool IsScriptStartupPending() const { return m_ScriptStartupPending; }
+	// Initialize's last step: the script's OnStartup at the start of the next frame
+	void ScheduleScriptStartup();
 
 	/*
 	 * Utility

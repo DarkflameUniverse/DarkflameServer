@@ -1009,6 +1009,47 @@ TEST_F(MovingPlatformComponentTest, MoverMovesInLivesPhysicsSteps) {
 // A simple mover without a quick build runs from when it is loaded, as a mover does: waiting at its waypoint (9) for the
 // shortest wait, then off to its other end, where it has stopped (28). With startPathingOnLoad false it stays as it was
 // made (12), and so does one its script stops when it starts up (live's NJ spinner script, L_NJ_SPINNER_SERVER).
+// The client starts an object's scripts before its platforms move: a long first frame (a zone's first spawns) must not
+// carry a spinner off its first waypoint before its script's startup stops it there (the Fire Temple entrance
+// elevator spinners stood at the wrong end, and a player who used one stayed frozen as it never arrived)
+TEST_F(MovingPlatformComponentTest, PlatformWaitsForItsScriptStartup) {
+	info.lot = 16141;
+	info.pos = NiPoint3(10.0f, 20.0f, 30.0f);
+	info.rot = QuatUtils::IDENTITY;
+	for (const bool startAtEnd : { false, true }) {
+		info.settings.Insert<bool>(u"platformStartAtEnd", startAtEnd);
+		Entity spinner(startAtEnd ? 288300744895900131 : 288300744895900130, info);
+		info.settings.values.clear();
+		spinner.AddComponent<SimplePhysicsComponent>(-1);
+		auto* const platform = spinner.AddComponent<MovingPlatformComponent>(41, "");
+		auto* const mover = platform->GetSimpleMoverSubComponent();
+		const uint32_t start = startAtEnd ? 1 : 0;
+		spinner.ScheduleScriptStartup();
+		EXPECT_TRUE(spinner.IsScriptStartupPending());
+
+		// The frame it was made in took a second: it is still waiting at its waypoint
+		spinner.Update(1.0f);
+		EXPECT_EQ(mover->mState, 9u);
+		EXPECT_EQ(mover->mCurrentWaypointIndex, start);
+
+		// The next frame its script starts up first (the spinners stop their platform there), then the platform runs
+		spinner.Update(0.0f);
+		EXPECT_FALSE(spinner.IsScriptStartupPending());
+		platform->StopPathing();
+		EXPECT_EQ(mover->mState, 12u);
+		spinner.Update(1.0f);
+		spinner.Update(1.0f);
+		EXPECT_EQ(mover->mState, 12u);
+		EXPECT_EQ(mover->mCurrentWaypointIndex, start);
+
+		// Used, it goes to its other end and arrives there
+		platform->GotoWaypoint(1 - start, true);
+		for (int i = 0; i < 4; i++) spinner.Update(1.0f);
+		EXPECT_EQ(mover->mCurrentWaypointIndex, 1 - start);
+		EXPECT_NE(mover->mState & ePlatformStateFlag::ReachedDesiredWaypoint, 0u);
+	}
+}
+
 TEST_F(MovingPlatformComponentTest, SimpleMoverSetsOffOnLoadUnlessToldNotTo) {
 	info.lot = 16141;
 	info.pos = NiPoint3(10.0f, 20.0f, 30.0f);
