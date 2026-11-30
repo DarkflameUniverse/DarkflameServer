@@ -2,6 +2,7 @@
 // always wins over the ScriptComponent row's; an empty or missing one leaves the row's.
 #include "GameDependencies.h"
 
+#include "BitStream.h"
 #include "GameMessages.h"
 #include "CDClientManager.h"
 #include "CDScriptComponentTable.h"
@@ -98,4 +99,34 @@ TEST_F(ScriptComponentTests, CustomScriptWithoutARowScript) {
 TEST_F(ScriptComponentTests, UnportedCustomScriptStillWins) {
 	entity->SetVar<std::string>(u"custom_script_server", std::string("scripts\\no\\such\\script.lua"));
 	EXPECT_EQ(Load(90001), CppScripts::GetInvalidScript());
+}
+
+namespace {
+	// The construction bits of the script component of an object with a custom server script and no script row
+	uint32_t ScriptConstructionBits(EntityInfo info, const LWOOBJID spawnerID, const int32_t scene) {
+		info.spawnerID = spawnerID;
+		info.scene = scene;
+		info.settings.Insert<std::string>(u"custom_script_server", "scripts\\02_server\\Map\\AG\\L_NPC_AG_COURSE_STARTER.lua");
+		Entity entity(2, info);
+		ScriptComponent component(&entity, -1);
+		component.LoadDataFromTemplate();
+		component.LoadConfigData();
+		RakNet::BitStream stream;
+		component.Serialize(stream, true);
+		return stream.GetNumberOfBitsUsed();
+	}
+}
+
+// The client copies the config of a zone spawner into what it spawns, makes a script component for its custom script
+// and reads the network settings bit (AG course starter, LOT 4967; the AG bus door and the NJ movers). Without the bit
+// the rest of the construction was a bit out and the client logged "Bad FX Unserialize" or ran out of data.
+TEST_F(ScriptComponentTests, ZoneSpawnerCustomScriptIsSent) {
+	EXPECT_EQ(ScriptConstructionBits(info, 0x10000000000001LL, 0), 1u);
+}
+
+// A spawner made by a script or from a path has no config the client can find, and a placed object's construction
+// does not carry its config: no script component on the client
+TEST_F(ScriptComponentTests, CustomScriptTheClientDoesNotHaveIsNotSent) {
+	EXPECT_EQ(ScriptConstructionBits(info, 0x10000000000001LL, -1), 0u);
+	EXPECT_EQ(ScriptConstructionBits(info, 0, 0), 0u);
 }
