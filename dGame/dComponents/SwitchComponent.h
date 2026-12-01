@@ -9,6 +9,7 @@
 #include "BouncerComponent.h"
 #include <algorithm>
 #include <functional>
+#include <set>
 #include "Component.h"
 #include "eReplicaComponentType.h"
 
@@ -79,6 +80,12 @@ public:
 	 */
 	void AddActivationCallback(const std::function<void(bool)>& callback) { m_ActivationCallbacks.push_back(callback); }
 
+	/**
+	 * Whether the switch is held down by the users standing on it (a pressure switch that does not deactivate with a
+	 * timer) rather than reset by its timer
+	 */
+	bool IsHeldByPressure() const { return m_IsPressureSwitch && !m_IsTimedSwitch; }
+
 	const std::vector<int32_t>& GetFactionsToRespondTo() const {
 		return m_FactionsToRespondTo;
 	}
@@ -118,6 +125,27 @@ private:
 	 * Attached pet bouncer
 	 */
 	BouncerComponent* m_PetBouncer = nullptr;
+
+	/**
+	 * Turns the switch off: the deactivated trigger event, the activation callbacks and the switch's group
+	 */
+	void Deactivate();
+
+	/**
+	 * The level config's is_pressure_switch and is_timed_switch
+	 */
+	bool m_IsPressureSwitch = false;
+	bool m_IsTimedSwitch = false;
+
+	/**
+	 * The level config's switch_users_required: how many users a pressure switch needs standing on it
+	 */
+	uint32_t m_UsersRequired = 1;
+
+	/**
+	 * The users (of a faction the switch responds to) standing on a pressure switch
+	 */
+	std::set<LWOOBJID> m_UsersOnSwitch;
 
 	std::vector<int32_t> m_FactionsToRespondTo{};
 

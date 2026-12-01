@@ -18,6 +18,11 @@ SwitchComponent::SwitchComponent(Entity* parent, const int32_t componentID) : Co
 // The level config: the reset time and the factions this responds to
 void SwitchComponent::LoadConfigData() {
 	m_ResetTime = m_Parent->GetVarAs<int32_t>(u"switch_reset_time");
+	// Happy Flower's switch settings: "Activates by pressure" (is_pressure_switch) with "Users required to activate"
+	// (switch_users_required), and "Deactivates with a timer?" (is_timed_switch), which alone shows the timer duration
+	m_IsPressureSwitch = m_Parent->GetVar<bool>(u"is_pressure_switch");
+	m_IsTimedSwitch = m_Parent->GetVar<bool>(u"is_timed_switch");
+	if (m_Parent->HasVar(u"switch_users_required")) m_UsersRequired = std::max<uint32_t>(m_Parent->GetVarAs<uint32_t>(u"switch_users_required"), 1);
 
 
 	const auto factions = GeneralUtils::SplitString(m_Parent->GetVar<std::u16string>(u"respond_to_faction"), u':');
@@ -45,6 +50,10 @@ void SwitchComponent::EnterIfResponding(Entity* originator) {
 	if (!destroyableComponent) return;
 	for (const auto faction : m_FactionsToRespondTo) {
 		if (destroyableComponent->HasFaction(faction)) {
+			if (IsHeldByPressure()) {
+				m_UsersOnSwitch.insert(originator->GetObjectID());
+				if (m_UsersOnSwitch.size() < m_UsersRequired) return;
+			}
 			EntityEnter(originator);
 			break;
 		}
@@ -103,36 +112,47 @@ void SwitchComponent::EntityEnter(Entity* entity) {
 	}
 }
 
+// A pressure switch without a timer stays pressed while enough users stand on it and lets go when they step off
 void SwitchComponent::EntityLeave(Entity* entity) {
-
+	if (!IsHeldByPressure() || m_UsersOnSwitch.erase(entity->GetObjectID()) == 0) return;
+	if (m_Active && m_UsersOnSwitch.size() < m_UsersRequired) Deactivate();
 }
 
 void SwitchComponent::Run(float deltaTime) {
+	if (IsHeldByPressure()) {
+		// A user that is gone from the world without stepping off no longer holds the switch down
+		const auto before = m_UsersOnSwitch.size();
+		std::erase_if(m_UsersOnSwitch, [](const LWOOBJID id) { return Game::entityManager->GetEntity(id) == nullptr; });
+		if (m_Active && m_UsersOnSwitch.size() != before && m_UsersOnSwitch.size() < m_UsersRequired) Deactivate();
+		return;
+	}
 	if (m_Active) {
 		m_Timer -= deltaTime;
 
-		if (m_Timer <= 0.0f) {
-			m_Active = false;
-			if (!m_Parent) return;
-			m_Parent->TriggerEvent(eTriggerEventType::DEACTIVATED, m_Parent);
-			for (const auto& callback : std::vector(m_ActivationCallbacks)) callback(false);
+		if (m_Timer <= 0.0f) Deactivate();
+	}
+}
 
-			const auto grpName = m_Parent->GetVarAsString(u"grp_name");
+void SwitchComponent::Deactivate() {
+	m_Active = false;
+	if (!m_Parent) return;
+	m_Parent->TriggerEvent(eTriggerEventType::DEACTIVATED, m_Parent);
+	for (const auto& callback : std::vector(m_ActivationCallbacks)) callback(false);
 
-			if (!grpName.empty()) {
-				const auto entities = Game::entityManager->GetEntitiesInGroup(grpName);
+	const auto grpName = m_Parent->GetVarAsString(u"grp_name");
 
-				for (auto* entity : entities) {
-					entity->OnFireEventServerSide(entity, "OnDectivated");
-				}
-			}
+	if (!grpName.empty()) {
+		const auto entities = Game::entityManager->GetEntitiesInGroup(grpName);
 
-			if (m_PetBouncer != nullptr) {
-				m_PetBouncer->SetPetBouncerEnabled(false);
-			} else {
-				Game::entityManager->SerializeEntity(m_Parent);
-			}
+		for (auto* entity : entities) {
+			entity->OnFireEventServerSide(entity, "OnDectivated");
 		}
+	}
+
+	if (m_PetBouncer != nullptr) {
+		m_PetBouncer->SetPetBouncerEnabled(false);
+	} else {
+		Game::entityManager->SerializeEntity(m_Parent);
 	}
 }
 
