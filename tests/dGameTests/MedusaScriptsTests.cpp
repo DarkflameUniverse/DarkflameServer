@@ -186,39 +186,36 @@ TEST_F(MedusaScriptsTest, FollowHaltsWithinTheRadiusAndKeepsFollowing) {
 	EXPECT_EQ(movement->GetFollowedTarget(), LWOOBJID_EMPTY);
 }
 
-// The Set tables, put on the combat and movement AI as the Lua AI's states use them
-TEST_F(MedusaScriptsTest, LuaAiSettingsAreApplied) {
-	Entity medusaEntity(0x4000000000c0101LL, info);
-	auto* const medusa = &medusaEntity;
-	medusa->AddComponent<SimplePhysicsComponent>(-1);
-	auto* const combat = medusa->AddComponent<BaseCombatAIComponent>(-1);
+// onStartup ends with loadOnce, getVarables, CreateStates and oStart: the shared Lua AI with each Set table
+TEST_F(MedusaScriptsTest, TheyRunTheSharedLuaAi) {
+	auto* const medusa = Make(MEDUSA_LOT);
+	medusa->AddComponent<SimplePhysicsComponent>(-1)->SetPosition({ 100.0f, 10.0f, -50.0f });
 	auto* const movement = medusa->AddComponent<MovementAIComponent>(0, MovementAIInfo{});
-	LuaAi::Apply(medusa, LuaAi::MEDUSA);
-	EXPECT_FLOAT_EQ(combat->GetAggroRadius(), 15.0f);
-	EXPECT_FLOAT_EQ(combat->GetHardTetherRadius(), 50.0f);
-	EXPECT_FLOAT_EQ(combat->GetTetherSpeed(), 1.0f);
-	EXPECT_FLOAT_EQ(combat->GetAttackRadius(), 8.0f);
-	EXPECT_FLOAT_EQ(combat->GetPursuitSpeed(), 2.0f);
-	EXPECT_FLOAT_EQ(movement->GetInfo().wanderRadius, 25.0f);
-	EXPECT_FLOAT_EQ(movement->GetInfo().wanderSpeed, 0.65f);
-	EXPECT_FLOAT_EQ(movement->GetInfo().wanderChance, 100.0f);
-	EXPECT_FLOAT_EQ(movement->GetInfo().wanderDelayMin, 1.0f);
-	EXPECT_FLOAT_EQ(movement->GetInfo().wanderDelayMax, 10.0f);
+	medusa->GetScript()->OnStartup(medusa);
+	const auto* const machine = LuaAIScript::GetMachine(medusa);
+	ASSERT_NE(machine, nullptr);
+	// An Aggressive wanderer: off to a point within 25 of where it spawned
+	EXPECT_EQ(machine->GetState(), LuaAI::State::Meander);
+	EXPECT_EQ(machine->GetSettings().aggression, LuaAI::Aggression::Aggressive);
+	EXPECT_FLOAT_EQ(machine->GetSettings().aggroRadius, 15.0f);
+	EXPECT_FALSE(movement->AtFinalWaypoint());
+	const auto destination = movement->GetDestination();
+	EXPECT_LE(std::abs(destination.x - 100.0f), 25.0f);
+	EXPECT_LE(std::abs(destination.z + 50.0f), 25.0f);
 
-	// A Passive Guard: no aggro proximity (its aggro radius stays), no wandering
-	Entity snakeEntity(0x4000000000c0102LL, info);
-	auto* const snake = &snakeEntity;
+	// A Passive guard that still runs its own timers
+	auto* const snake = Make(PARTS[0].lot);
 	snake->AddComponent<SimplePhysicsComponent>(-1);
-	auto* const snakeCombat = snake->AddComponent<BaseCombatAIComponent>(-1);
-	auto* const snakeMovement = snake->AddComponent<MovementAIComponent>(0, MovementAIInfo{});
-	const float aggroBefore = snakeCombat->GetAggroRadius();
-	LuaAi::Apply(snake, LuaAi::SNAKE);
-	EXPECT_FLOAT_EQ(snakeCombat->GetAggroRadius(), aggroBefore);
-	EXPECT_FLOAT_EQ(snakeCombat->GetHardTetherRadius(), 50.0f);
-	EXPECT_FLOAT_EQ(snakeCombat->GetTetherSpeed(), 8.0f);
-	EXPECT_FLOAT_EQ(snakeCombat->GetAttackRadius(), 7.0f);
-	EXPECT_FLOAT_EQ(snakeCombat->GetPursuitSpeed(), 7.0f);
-	EXPECT_FLOAT_EQ(snakeMovement->GetInfo().wanderRadius, 8.0f);
-	EXPECT_FLOAT_EQ(snakeMovement->GetInfo().wanderChance, 0.0f);
-	EXPECT_FLOAT_EQ(snakeMovement->GetInfo().wanderDelayMin, 9999.0f);
+	snake->AddComponent<MovementAIComponent>(0, MovementAIInfo{});
+	snake->GetScript()->OnStartup(snake);
+	const auto* const snakeMachine = LuaAIScript::GetMachine(snake);
+	ASSERT_NE(snakeMachine, nullptr);
+	EXPECT_EQ(snakeMachine->GetState(), LuaAI::State::Idle);
+	EXPECT_EQ(snakeMachine->GetSettings().aggression, LuaAI::Aggression::Passive);
+	EXPECT_FLOAT_EQ(snakeMachine->GetSettings().tetherSpeed, 8.0f);
+	snake->GetScript()->OnTimerDone(snake, "SnakeFollow");
+	EXPECT_EQ(snake->GetComponent<MovementAIComponent>()->GetFollowedTarget(), medusa->GetObjectID());
+	// A death enters the Dead state before the part's own onDie
+	snake->GetScript()->OnDie(snake, nullptr);
+	EXPECT_EQ(snakeMachine->GetState(), LuaAI::State::Dead);
 }
