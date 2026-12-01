@@ -32,7 +32,6 @@
 #include "AgCagedBricksServer.h"
 #include "NpcEpsilonServer.h"
 #include "AgTurret.h"
-#include "AgSentinelGuard.h"
 #include "AgMonumentBirds.h"
 #include "AgLaserSensorServer.h"
 #include "AgMonumentLaserServer.h"
@@ -412,7 +411,6 @@ namespace {
 		{"scripts\\02_server\\Map\\AG\\L_NPC_WISP_SERVER.lua", []() { return new NpcWispServer();} },
 		{"scripts\\02_server\\Map\\AG\\L_NPC_EPSILON_SERVER.lua", []() { return new NpcEpsilonServer();} },
 		{"scripts\\ai\\AG\\L_AG_TURRET.lua", []() {return new AgTurret();}},
-		{"scripts\\ai\\AG\\L_AG_SENTINEL_GUARD.lua", []() {return new AgSentinelGuard();}},
 		{"scripts\\ai\\AG\\L_AG_TURRET_FOR_SHIP.lua", []() { return new AgTurret();}},
 		{"scripts\\02_server\\Map\\AG\\L_AG_LASER_SENSOR_SERVER.lua", []() {return new AgLaserSensorServer();}},
 		{"scripts\\02_server\\Map\\AG\\L_AG_MONUMENT_LASER_SERVER.lua", []() {return new AgMonumentLaserServer();}},
@@ -835,6 +833,7 @@ namespace {
 
 	std::set<std::string> g_ExcludedScripts = {
 		"scripts\\02_server\\Enemy\\General\\L_SUSPEND_LUA_AI.lua",
+		"scripts\\ai\\AG\\L_AG_SENTINEL_GUARD.lua",
 		"scripts\\ai\\FV\\L_ACT_NINJA_STUDENT.lua",
 		"scripts\\ai\\WILD\\L_WILD_GF_FROG.lua",
 		"scripts\\empty.lua",
