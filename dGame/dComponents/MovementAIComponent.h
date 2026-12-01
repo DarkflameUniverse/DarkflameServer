@@ -221,9 +221,6 @@ public:
 	 */
 	bool RunWaypointAction(const std::string& name, const std::string& value);
 
-	// The object's script runs the waypoint actions and sends ContinueWaypoints itself (the Lua AI)
-	void SetScriptRunsWaypointActions(const bool value) { m_ScriptRunsWaypointActions = value; }
-
 	// What a waypoint's actions wait for before the next one runs
 	float GetWaypointActionDelay() const { return m_ActionDelay; }
 
@@ -461,8 +458,6 @@ private:
 	float m_ActionDelay{ 0.0f };
 	// The last waypoint of a once path: its actions do not send ContinueWaypoints
 	bool m_ActionsEndPath{ false };
-
-	bool m_ScriptRunsWaypointActions{ false };
 
 	// Where to after a waypoint's commands: the next waypoint, the path again, or nowhere. False when nothing is
 	// left to serialize

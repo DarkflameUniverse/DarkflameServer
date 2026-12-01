@@ -185,14 +185,13 @@ TEST_F(MovementAIPathTest, DelayAtEachEndOfALoopPath) {
 	EXPECT_EQ(reached, (std::vector<uint32_t>{ 0, 1, 0, 1 }));
 }
 
-// A waypoint with any actions holds it until ContinueWaypoints; here its script runs them (the Lua AI)
+// A waypoint with any actions holds it until ContinueWaypoints; here a long delay holds it and a script sends it early
 TEST_F(MovementAIPathTest, WaypointWithActionsWaitsForContinueWaypoints) {
 	auto path = MakePath("HoldPath", 3, PathBehavior::Once);
-	path.pathWaypoints[1].actions.push_back({ "setvar", "" });
+	path.pathWaypoints[1].actions.push_back({ "delay", "1000" });
 	AddPath(path);
 	Entity entity(307, info);
 	auto* const movement = Walker(entity);
-	movement->SetScriptRunsWaypointActions(true);
 	movement->SetPath("HoldPath");
 	Walk(*movement, 30.0f);
 	ASSERT_EQ(reached, (std::vector<uint32_t>{ 0, 1 }));
