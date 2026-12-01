@@ -966,6 +966,10 @@ void Entity::OnCollisionPhantom(const LWOOBJID otherEntity) {
 		switchComp->EnterIfResponding(other);
 	}
 
+	// The players a pet bouncer bounces
+	auto* const bouncerComp = GetComponent<BouncerComponent>();
+	if (bouncerComp && other->IsPlayer()) bouncerComp->PlayerEnter(other);
+
 	TriggerEvent(eTriggerEventType::ENTER, other);
 
 	// POI system
@@ -1002,6 +1006,9 @@ void Entity::OnCollisionLeavePhantom(const LWOOBJID otherEntity) {
 	if (switchComp) {
 		switchComp->EntityLeave(other);
 	}
+
+	auto* const bouncerComp = GetComponent<BouncerComponent>();
+	if (bouncerComp) bouncerComp->PlayerLeave(other);
 
 	const auto index = std::ranges::find(m_TargetsInPhantom, otherEntity);
 

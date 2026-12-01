@@ -30,11 +30,25 @@ public:
 	void SetPetEnabled(bool value);
 
 	/**
-	 * Sets whether or not this bouncer is currently being activated by a pet, allowing entities to bounce off of it,
-	 * also displays FX accordingly.
+	 * Turns the pet bouncer on or off on the clients (BouncerActiveStatus); a client bounces a player that touches an
+	 * active bouncer
 	 * @param value whether or not this bouncer is activated by a pet
 	 */
 	void SetPetBouncerEnabled(bool value);
+
+	/**
+	 * The pet bouncer's bounce once the pet that jumped on its switch lands, all in one server tick as live: the bouncer
+	 * turns on, each player in its volume is asked to bounce (RequestClientBounce), it plays its bounce effect and
+	 * turns off again.
+	 */
+	void PetBounce();
+
+	// A player entered or left the bouncer's volume
+	void PlayerEnter(const Entity* player);
+	void PlayerLeave(const Entity* player);
+
+	// The players in the bouncer's volume, in the order they entered
+	const std::vector<LWOOBJID>& GetPlayersInVolume() const { return m_PlayersInVolume; }
 
 	/**
 	 * Gets whether this bouncer should be enabled using pets
@@ -100,6 +114,9 @@ private:
 
 	// The cinematic path to play during the bounce
 	std::string m_CinematicPath{};
+
+	// The players in the bouncer's volume
+	std::vector<LWOOBJID> m_PlayersInVolume;
 };
 
 #endif // BOUNCERCOMPONENT_H

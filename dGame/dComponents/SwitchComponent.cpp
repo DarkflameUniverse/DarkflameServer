@@ -5,6 +5,7 @@
 #include "RenderComponent.h"
 #include "DestroyableComponent.h"
 #include "EffectsMessages.h"
+#include "PetComponent.h"
 
 std::vector<SwitchComponent*> SwitchComponent::petSwitches;
 
@@ -45,19 +46,21 @@ void SwitchComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInitial
 	outBitStream.Write(m_Active);
 }
 
+bool SwitchComponent::RespondsTo(const Entity* entity) const {
+	const auto* const destroyableComponent = entity->GetComponent<DestroyableComponent>();
+	if (!destroyableComponent) return false;
+	return std::ranges::any_of(m_FactionsToRespondTo, [destroyableComponent](const int32_t faction) {
+		return destroyableComponent->HasFaction(faction);
+		});
+}
+
 void SwitchComponent::EnterIfResponding(Entity* originator) {
-	const auto* const destroyableComponent = originator->GetComponent<DestroyableComponent>();
-	if (!destroyableComponent) return;
-	for (const auto faction : m_FactionsToRespondTo) {
-		if (destroyableComponent->HasFaction(faction)) {
-			if (IsHeldByPressure()) {
-				m_UsersOnSwitch.insert(originator->GetObjectID());
-				if (m_UsersOnSwitch.size() < m_UsersRequired) return;
-			}
-			EntityEnter(originator);
-			break;
-		}
+	if (m_PetBouncer || !RespondsTo(originator)) return;
+	if (IsHeldByPressure()) {
+		m_UsersOnSwitch.insert(originator->GetObjectID());
+		if (m_UsersOnSwitch.size() < m_UsersRequired) return;
 	}
+	EntityEnter(originator);
 }
 
 bool SwitchComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
@@ -79,37 +82,53 @@ bool SwitchComponent::GetActive() const {
 }
 
 void SwitchComponent::EntityEnter(Entity* entity) {
-	if (!m_Active) {
-		if (m_QuickBuild) {
-			if (m_QuickBuild->GetState() != eQuickBuildState::COMPLETED) return;
+	if (m_Active || !Activate(entity)) return;
+	m_Timer = m_ResetTime;
+	Game::entityManager->SerializeEntity(m_Parent);
+}
+
+bool SwitchComponent::Activate(Entity* entity) {
+	if (m_QuickBuild && m_QuickBuild->GetState() != eQuickBuildState::COMPLETED) return false;
+	m_Active = true;
+	if (!m_Parent) return true;
+	m_Parent->TriggerEvent(eTriggerEventType::ACTIVATED, entity);
+	for (const auto& callback : std::vector(m_ActivationCallbacks)) callback(true);
+
+	const auto grpName = m_Parent->GetVarAsString(u"grp_name");
+
+	if (!grpName.empty()) {
+		const auto entities = Game::entityManager->GetEntitiesInGroup(grpName);
+
+		for (auto* entity : entities) {
+			entity->OnFireEventServerSide(entity, "OnActivated");
 		}
-		m_Active = true;
-		if (!m_Parent) return;
-		m_Parent->TriggerEvent(eTriggerEventType::ACTIVATED, entity);
-		for (const auto& callback : std::vector(m_ActivationCallbacks)) callback(true);
-
-		const auto grpName = m_Parent->GetVarAsString(u"grp_name");
-
-		if (!grpName.empty()) {
-			const auto entities = Game::entityManager->GetEntitiesInGroup(grpName);
-
-			for (auto* entity : entities) {
-				entity->OnFireEventServerSide(entity, "OnActivated");
-			}
-		}
-
-		m_Timer = m_ResetTime;
-
-		if (m_PetBouncer != nullptr) {
-			GameMessages::PlayFXEffect(m_Parent->GetObjectID(), 2602, u"pettriggeractive", "BounceEffect").Send(UNASSIGNED_SYSTEM_ADDRESS);
-			// Live played "launch" here; "engaged" is played when a pet arrives on the switch
-			RenderComponent::PlayAnimation(m_Parent, u"launch");
-			m_PetBouncer->SetPetBouncerEnabled(true);
-		} else {
-			Game::entityManager->SerializeEntity(m_Parent);
-		}
-
 	}
+
+	if (m_PetBouncer) m_PetBouncer->GetParentEntity()->TriggerEvent(eTriggerEventType::PET_ON_SWITCH, m_PetBouncer->GetParentEntity());
+	return true;
+}
+
+void SwitchComponent::PetJumped(Entity* pet, const float landingTime) {
+	if (!m_PetBouncer || !RespondsTo(pet)) return;
+
+	GameMessages::PlayFXEffect(m_Parent->GetObjectID(), 2602, u"pettriggeractive", "BounceEffect").Send(UNASSIGNED_SYSTEM_ADDRESS);
+	RenderComponent::PlayAnimation(m_Parent, u"launch");
+	m_PendingPetBounces.push_back({ pet->GetObjectID(), landingTime });
+
+	if (!m_Active) Activate(pet);
+}
+
+void SwitchComponent::ReleasePetBounce(const LWOOBJID petID) {
+	RenderComponent::PlayAnimation(m_Parent, u"engaged");
+	if (m_PetBouncer) m_PetBouncer->PetBounce();
+
+	// Live sent the switch up for each bounce
+	if (m_Active) Deactivate();
+	else Game::entityManager->SerializeEntity(m_Parent);
+
+	auto* const pet = Game::entityManager->GetEntity(petID);
+	auto* const petComponent = pet ? pet->GetComponent<PetComponent>() : nullptr;
+	if (petComponent) petComponent->OnPetBounced();
 }
 
 // A pressure switch without a timer stays pressed while enough users stand on it and lets go when they step off
@@ -119,6 +138,16 @@ void SwitchComponent::EntityLeave(Entity* entity) {
 }
 
 void SwitchComponent::Run(float deltaTime) {
+	if (!m_PendingPetBounces.empty()) {
+		std::vector<LWOOBJID> landed;
+		for (auto& pending : m_PendingPetBounces) {
+			pending.timeLeft -= deltaTime;
+			if (pending.timeLeft <= 0.0f) landed.push_back(pending.pet);
+		}
+		std::erase_if(m_PendingPetBounces, [](const PendingPetBounce& pending) { return pending.timeLeft <= 0.0f; });
+		for (const auto pet : landed) ReleasePetBounce(pet);
+	}
+
 	if (IsHeldByPressure()) {
 		// A user that is gone from the world without stepping off no longer holds the switch down
 		const auto before = m_UsersOnSwitch.size();
@@ -151,11 +180,8 @@ void SwitchComponent::Deactivate() {
 		}
 	}
 
-	if (m_PetBouncer != nullptr) {
-		m_PetBouncer->SetPetBouncerEnabled(false);
-	} else {
-		Game::entityManager->SerializeEntity(m_Parent);
-	}
+	if (m_PetBouncer) m_PetBouncer->GetParentEntity()->TriggerEvent(eTriggerEventType::PET_OFF_SWITCH, m_PetBouncer->GetParentEntity());
+	Game::entityManager->SerializeEntity(m_Parent);
 }
 
 Entity* SwitchComponent::GetParentEntity() const {

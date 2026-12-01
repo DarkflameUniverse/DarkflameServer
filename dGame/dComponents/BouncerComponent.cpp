@@ -66,17 +66,40 @@ void BouncerComponent::SetPetBouncerEnabled(bool value) {
 	msg.target = m_Parent->GetObjectID();
 	msg.bActive = value;
 	msg.Send(UNASSIGNED_SYSTEM_ADDRESS);
+}
 
-	Game::entityManager->SerializeEntity(m_Parent);
+void BouncerComponent::PetBounce() {
+	SetPetBouncerEnabled(true);
 
-	if (value) {
-		m_Parent->TriggerEvent(eTriggerEventType::PET_ON_SWITCH, m_Parent);
-		GameMessages::PlayFXEffect(m_Parent->GetObjectID(), 1513, u"create", "PetOnSwitch").Send(UNASSIGNED_SYSTEM_ADDRESS);
-	} else {
-		m_Parent->TriggerEvent(eTriggerEventType::PET_OFF_SWITCH, m_Parent);
-		GameMessages::StopFXEffect(m_Parent->GetObjectID(), true, "PetOnSwitch").Send(UNASSIGNED_SYSTEM_ADDRESS);
+	// Live asked only the bounced player's client, with no position or velocity and no client override
+	for (const auto playerID : std::vector(m_PlayersInVolume)) {
+		const auto* const player = Game::entityManager->GetEntity(playerID);
+		if (!player) {
+			std::erase(m_PlayersInVolume, playerID);
+			continue;
+		}
+
+		GameMessages::RequestClientBounce bounce;
+		bounce.target = m_Parent->GetObjectID();
+		bounce.BounceTargetID = playerID;
+		bounce.RequestSourceID = m_Parent->GetObjectID();
+		bounce.bAllBounced = true;
+		bounce.bAllowClientOverride = false;
+		bounce.Send(player->GetSystemAddress());
 	}
 
+	GameMessages::PlayFXEffect(m_Parent->GetObjectID(), -1, u"onbounce", "BounceEffect").Send(UNASSIGNED_SYSTEM_ADDRESS);
+
+	SetPetBouncerEnabled(false);
+}
+
+void BouncerComponent::PlayerEnter(const Entity* player) {
+	const auto id = player->GetObjectID();
+	if (std::ranges::find(m_PlayersInVolume, id) == m_PlayersInVolume.end()) m_PlayersInVolume.push_back(id);
+}
+
+void BouncerComponent::PlayerLeave(const Entity* player) {
+	std::erase(m_PlayersInVolume, player->GetObjectID());
 }
 
 bool BouncerComponent::GetPetEnabled() const {

@@ -319,6 +319,13 @@ void PetComponent::Run(float deltaTime) {
 		return;
 	}
 
+	// On a pet bouncer's switch until it lands (the switch tells it); it lets go if the switch is gone
+	if (m_Status & PET_STATE_JUMPING_ON_SWITCH) {
+		if (Game::entityManager->GetEntity(m_AbilityObject)) return;
+		SetStatus(m_Status & ~PET_STATE_JUMPING_ON_SWITCH);
+		SetAbilityObject(nullptr, ePetAbilityType::Invalid, false);
+	}
+
 	if (m_TreasureTime > 0) {
 		auto* treasure = Game::entityManager->GetEntity(m_AbilityObject);
 
@@ -379,7 +386,8 @@ void PetComponent::Run(float deltaTime) {
 	auto objectAbility = ePetAbilityType::Invalid;
 	bool atAbilityObject = false;
 
-	if (closestSwitch != nullptr && !closestSwitch->GetActive()) {
+	// Live let a pet go to a pet switch another pet had just jumped on (two pets jumped on one within a second)
+	if (closestSwitch != nullptr) {
 		NiPoint3 switchPosition = closestSwitch->GetParentEntity()->GetPosition();
 		float distance = Vector3::DistanceSquared(position, switchPosition);
 		if (distance < 20 * 20) {
@@ -1080,6 +1088,7 @@ void PetComponent::Deactivate() {
 	m_Despawning = true;
 
 	GameMessages::PlayFXEffect(m_Parent->GetObjectID(), -1, u"despawn", "").Send(UNASSIGNED_SYSTEM_ADDRESS);
+	if (m_Status & PET_STATE_AT_ABILITY_OBJECT) SetPetOnSwitchEffect(Game::entityManager->GetEntity(m_AbilityObject), false);
 
 	activePets.erase(m_Owner);
 
@@ -1177,11 +1186,13 @@ void PetComponent::Command(const NiPoint3& position, const LWOOBJID source, cons
 
 void PetComponent::SetAbilityObject(Entity* object, const ePetAbilityType ability, const bool atObject) {
 	const auto objectId = object ? object->GetObjectID() : LWOOBJID_EMPTY;
-	const auto status = m_Status & ~(PET_STATE_AT_ABILITY_OBJECT | PET_STATE_USING_ABILITY | PET_STATE_GOING_TO_ABILITY_OBJECT);
+	const auto status = m_Status & ~(PET_STATE_AT_ABILITY_OBJECT | PET_STATE_USING_ABILITY | PET_STATE_GOING_TO_ABILITY_OBJECT | PET_STATE_JUMPING_ON_SWITCH);
 
 	// What live did (2014 captures): on the way the pet has state 0x500 and the Go To Object ability, the tutorial
 	// for the object is shown; at the object it has 0x120 and the object's ability, and the owner gets the button.
 	if (objectId != m_AbilityObject) {
+		// Off the pet switch it was on
+		if (m_Status & PET_STATE_AT_ABILITY_OBJECT) SetPetOnSwitchEffect(Game::entityManager->GetEntity(m_AbilityObject), false);
 		HideAbilityButton();
 		m_AbilityObject = objectId;
 
@@ -1207,21 +1218,49 @@ void PetComponent::SetAbilityObject(Entity* object, const ePetAbilityType abilit
 	Game::entityManager->SerializeEntity(m_Parent);
 
 	if (ability == ePetAbilityType::JumpOnObject) {
-		// On the pet switch, as live did: the pet gets excited and the switch engages
+		// On the pet switch, as live did: the pet gets excited, its bouncer shows the pet on the switch and the switch
+		// engages
 		RenderComponent::PlayAnimation(m_Parent, u"excited");
+		SetPetOnSwitchEffect(object, true);
 		RenderComponent::PlayAnimation(object, u"engaged");
 		SendHelp(eHelpType::PR_BOUNCER_TUTORIAL_03);
 	}
 
+	ShowAbilityButton();
+}
+
+void PetComponent::ShowAbilityButton() {
 	auto* const owner = GetOwner();
 	if (!owner) return;
 
 	GameMessages::ShowPetActionButton msg;
 	msg.target = m_Owner;
-	msg.ButtonLabel = ability;
+	msg.ButtonLabel = m_Ability;
 	msg.bShow = true;
 	msg.Send(owner->GetSystemAddress());
 	m_AbilityButtonShown = true;
+}
+
+void PetComponent::SetPetOnSwitchEffect(const Entity* object, const bool play) {
+	const auto* const switchComponent = object ? object->GetComponent<SwitchComponent>() : nullptr;
+	const auto* const bouncer = switchComponent ? switchComponent->GetPetBouncer() : nullptr;
+	if (!bouncer) return;
+
+	const auto bouncerID = bouncer->GetParentEntity()->GetObjectID();
+	if (play) GameMessages::PlayFXEffect(bouncerID, 1513, u"create", "PetOnSwitch").Send(UNASSIGNED_SYSTEM_ADDRESS);
+	else GameMessages::StopFXEffect(bouncerID, false, "PetOnSwitch").Send(UNASSIGNED_SYSTEM_ADDRESS);
+}
+
+void PetComponent::OnPetBounced() {
+	if (!(m_Status & PET_STATE_JUMPING_ON_SWITCH)) return;
+
+	// Live, in the bounce's tick: the pet is back at the switch (0x120), gets excited and the owner gets the button
+	// and the tooltip again
+	SetStatus(m_Status & ~PET_STATE_JUMPING_ON_SWITCH);
+	Game::entityManager->SerializeEntity(m_Parent);
+	RenderComponent::PlayAnimation(m_Parent, u"excited");
+	ShowAbilityButton();
+	SendHelp(eHelpType::PR_BOUNCER_TUTORIAL_03);
 }
 
 void PetComponent::UseAbility() {
@@ -1240,7 +1279,9 @@ void PetComponent::UseAbility() {
 	destroyableComponent->Imagine(-cost);
 
 	const auto ability = m_Ability;
-	HideAbilityButton();
+	// Live did not take the button away when the pet jumped on a switch (the client hides it once used)
+	if (ability == ePetAbilityType::JumpOnObject) m_AbilityButtonShown = false;
+	else HideAbilityButton();
 
 	if (ability == ePetAbilityType::DigAtPosition) {
 		SendHelp(eHelpType::PR_DIG_TUTORIAL_03);
@@ -1254,17 +1295,17 @@ void PetComponent::UseAbility() {
 
 		m_TreasureTime = 2;
 	} else if (ability == ePetAbilityType::JumpOnObject) {
-		// The pet jumps on the switch, which turns its bouncer on; the pet is done with the switch then
-		m_Ability = ePetAbilityType::Invalid;
-		m_AbilityObject = LWOOBJID_EMPTY;
-		SetStatus(m_Status & ~(PET_STATE_AT_ABILITY_OBJECT | PET_STATE_USING_ABILITY | PET_STATE_GOING_TO_ABILITY_OBJECT));
+		// The pet jumps on the switch and stays on it (0x128) until it lands, the length of its jump animation; the
+		// switch's bouncer bounces then
+		SetStatus(m_Status | PET_STATE_JUMPING_ON_SWITCH);
 		Game::entityManager->SerializeEntity(m_Parent);
 
-		RenderComponent::PlayAnimation(m_Parent, u"jump");
-		SendHelp(eHelpType::PR_TOOLTIP_1ST_PET_JUMPED_ON_SWITCH);
+		const auto landingTime = RenderComponent::PlayAnimation(m_Parent, u"jump");
 
 		auto* const switchComponent = object->GetComponent<SwitchComponent>();
-		if (switchComponent) switchComponent->EnterIfResponding(m_Parent);
+		if (switchComponent) switchComponent->PetJumped(m_Parent, landingTime);
+
+		SendHelp(eHelpType::PR_TOOLTIP_1ST_PET_JUMPED_ON_SWITCH);
 	}
 }
 
