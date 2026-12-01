@@ -33,6 +33,7 @@
 #include "NpcEpsilonServer.h"
 #include "AgTurret.h"
 #include "AgSentinelGuard.h"
+#include "AgDarklingMech.h"
 #include "AgMonumentBirds.h"
 #include "AgLaserSensorServer.h"
 #include "AgMonumentLaserServer.h"
@@ -436,7 +437,7 @@ namespace {
 		{"scripts\\02_server\\Map\\AG\\L_NPC_COWBOY_SERVER.lua", []() {return new NpcCowboyServer();}},
 		{"scripts\\02_server\\Map\\Property\\AG_Med\\L_ZONE_AG_MED_PROPERTY.lua", []() {return new ZoneAgMedProperty();}},
 		{"scripts\\ai\\AG\\L_AG_STROMBIE_PROPERTY.lua", []() {return new AgStromlingProperty();}},
-		{"scripts\\ai\\AG\\L_AG_DARKLING_MECH.lua", []() {return new BaseEnemyMech();}},
+		{"scripts\\ai\\AG\\L_AG_DARKLING_MECH.lua", []() {return new AgDarklingMech();}},
 		{"scripts\\ai\\AG\\L_AG_DARK_SPIDERLING.lua", []() {return new AgDarkSpiderling();}},
 		{"scripts\\ai\\PROPERTY\\L_PROP_GUARDS.lua", []() {return new AgPropguards();}},
 		{"scripts\\ai\\PROPERTY\\L_PROPERTY_FX_DAMAGE.lua", []() {return new PropertyFXDamage();}},
