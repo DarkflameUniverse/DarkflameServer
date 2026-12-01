@@ -97,3 +97,39 @@ TEST_F(SwitchComponentTests, OtherFactionsDoNotPress) {
 	switchComponent->EnterIfResponding(&enemy);
 	EXPECT_FALSE(switchComponent->GetActive());
 }
+
+// Neither is_pressure_switch nor is_timed_switch: switch_reset_time (5 on every placed switch) does not apply, and the
+// switch stays down after its user steps off
+TEST_F(SwitchComponentTests, UntimedSwitchStaysDown) {
+	MakeSwitch(false, false, 1);
+	switchComponent->EnterIfResponding(first);
+	EXPECT_TRUE(switchComponent->GetActive());
+	switchComponent->EntityLeave(first);
+	switchComponent->Run(5.5f);
+	switchComponent->Run(60.0f);
+	EXPECT_TRUE(switchComponent->GetActive());
+	EXPECT_EQ(notified, (std::vector<bool>{ true }));
+}
+
+// The Pet Cove partner switch (LOT 7643): timed, reset after 1 second
+TEST_F(SwitchComponentTests, TimedSwitchUsesItsResetTime) {
+	MakeSwitch(false, true, 1);
+	switchEntity->SetVar<int32_t>(u"switch_reset_time", 1);
+	switchComponent->LoadConfigData();
+	switchComponent->EnterIfResponding(first);
+	switchComponent->Run(0.9f);
+	EXPECT_TRUE(switchComponent->GetActive());
+	switchComponent->Run(0.2f);
+	EXPECT_FALSE(switchComponent->GetActive());
+	EXPECT_EQ(notified, (std::vector<bool>{ true, false }));
+}
+
+// The Ninjago cave prison buttons (LOT 16144): not pickable and without a phantom volume, nothing presses them and
+// L_CAVE_PRISON_CAGE animates them; their switch is never pressed by time passing
+TEST_F(SwitchComponentTests, CavePrisonButtonIsLeftAlone) {
+	MakeSwitch(false, false, 1);
+	switchComponent->Run(5.5f);
+	switchComponent->Run(60.0f);
+	EXPECT_FALSE(switchComponent->GetActive());
+	EXPECT_TRUE(notified.empty());
+}

@@ -126,7 +126,9 @@ void SwitchComponent::Run(float deltaTime) {
 		if (m_Active && m_UsersOnSwitch.size() != before && m_UsersOnSwitch.size() < m_UsersRequired) Deactivate();
 		return;
 	}
-	if (m_Active) {
+	// Only a switch that "Deactivates with a timer?" (is_timed_switch) resets after switch_reset_time; one without
+	// stays down until something lets it go
+	if (m_Active && m_IsTimedSwitch) {
 		m_Timer -= deltaTime;
 
 		if (m_Timer <= 0.0f) Deactivate();
