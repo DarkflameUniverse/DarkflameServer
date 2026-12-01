@@ -23,7 +23,10 @@ private:
 	void LoadWorldConfig();
 
 public:
-	void Initialize(const LWOZONEID& zoneID);
+	// launchPlayers: the player count of the match this instance was started for (0: none). Once the zone is loaded,
+	// the world server gives it to the zone control object's script as ZoneLoadedInfo's maxPlayersSoft.
+	void Initialize(const LWOZONEID& zoneID, uint32_t launchPlayers = 0);
+	uint32_t GetLaunchPlayers() const { return m_LaunchPlayers; }
 	~dZoneManager();
 
 	/* Gets a pointer to the currently loaded zone. */
@@ -108,6 +111,7 @@ private:
 	std::optional<WorldConfig> m_WorldConfig = std::nullopt;
 
 	Entity* m_ZoneControlObject = nullptr;
+	uint32_t m_LaunchPlayers = 0;
 
 	/**
 	 * Scene graph adjacency list: maps each scene ID to a list of scenes it can transition to

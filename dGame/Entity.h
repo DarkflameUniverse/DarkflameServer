@@ -32,6 +32,7 @@ namespace GameMessages {
 	struct PickupItem;
 	struct RequestUse;
 	struct ChildRemoved;
+	struct ZoneLoadedInfo;
 };
 
 namespace MessageType {
@@ -248,6 +249,8 @@ public:
 	// fromClient: a client's FireEventServerSide, which only goes to the scripts; a FireEvent sent on the server also
 	// sets off the object's OnCustomEvent triggers
 	void OnFireEventServerSide(Entity* sender, std::string args, int32_t param1 = -1, int32_t param2 = -1, int32_t param3 = -1, bool fromClient = false);
+	// The zone is loaded (the zone control object; maxPlayersSoft: how many players the instance was started for)
+	void OnZoneLoadedInfo(const GameMessages::ZoneLoadedInfo& info);
 	void OnActivityStateChangeRequest(const LWOOBJID senderID, const int32_t value1, const int32_t value2,
 		const std::u16string& stringValue);
 	void OnCinematicUpdate(Entity* self, Entity* sender, eCinematicEvent event, const std::u16string& pathName,

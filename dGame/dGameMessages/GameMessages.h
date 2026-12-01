@@ -132,7 +132,8 @@ namespace GameMessages {
 
 	struct ZoneLoadedInfo : public GameMsg {
 		ZoneLoadedInfo() : GameMsg(MessageType::Game::ZONE_LOADED_INFO) {}
-		int32_t maxPlayers{};
+		// How many players the instance was started for (the match's player count; 0 when not started for one)
+		int32_t maxPlayersSoft{};
 	};
 
 	struct ConfigureRacingControl : public GameMsg {

@@ -20,8 +20,9 @@
 
 #include "ObjectIDManager.h"
 
-void dZoneManager::Initialize(const LWOZONEID& zoneID) {
+void dZoneManager::Initialize(const LWOZONEID& zoneID, const uint32_t launchPlayers) {
 	LOG("Preparing zone: %i/%i/%i", zoneID.GetMapID(), zoneID.GetInstanceID(), zoneID.GetCloneID());
+	m_LaunchPlayers = launchPlayers;
 
 	int64_t startTime = 0;
 	int64_t endTime = 0;

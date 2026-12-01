@@ -7,7 +7,7 @@
 #include "Amf3.h"
 
 void ZoneFireTempleServer::OnZoneLoadedInfo(Entity* self, const GameMessages::ZoneLoadedInfo& info) {
-	self->SetVar<int32_t>(u"initialPlayerCount", info.maxPlayers);
+	self->SetVar<int32_t>(u"initialPlayerCount", info.maxPlayersSoft);
 }
 
 void ZoneFireTempleServer::ToggleActivityCloseButton(Entity* player, const bool show) {

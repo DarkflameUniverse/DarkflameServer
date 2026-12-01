@@ -245,6 +245,7 @@ int main(int argc, char** argv) {
 	uint32_t cloneID = 0;
 	uint32_t maxClients = 8;
 	uint32_t ourPort = 2007;
+	uint32_t launchPlayers = 0; // the player count of the match master started this instance for (0: none)
 
 	//Check our arguments:
 	for (int32_t i = 0; (i + 1) < argc; i++) {
@@ -259,6 +260,7 @@ int main(int argc, char** argv) {
 		else if (argument == "-clone") cloneID = valOptional.value_or(0);
 		else if (argument == "-maxclients") maxClients = valOptional.value_or(8);
 		else if (argument == "-port") ourPort = valOptional.value_or(2007);
+		else if (argument == "-launchplayers") launchPlayers = valOptional.value_or(0);
 	}
 
 	Game::config = new dConfig("worldconfig.ini");
@@ -427,7 +429,14 @@ int main(int argc, char** argv) {
 			Profiler::Scope navmesh("Navmesh and physics load", Profiler::Phase::PHYSICS);
 			dpWorld::Initialize(zoneID);
 		}
-		Game::zoneManager->Initialize(LWOZONEID(zoneID, g_InstanceID, cloneID));
+		Game::zoneManager->Initialize(LWOZONEID(zoneID, g_InstanceID, cloneID), launchPlayers);
+		// The zone is loaded: the zone control object learns how many players the instance was started for
+		auto* const zoneControl = Game::zoneManager->GetZoneControlObject();
+		if (zoneControl) {
+			GameMessages::ZoneLoadedInfo zoneLoadedInfo;
+			zoneLoadedInfo.maxPlayersSoft = static_cast<int32_t>(launchPlayers);
+			zoneControl->OnZoneLoadedInfo(zoneLoadedInfo);
+		}
 		PacketCapture::SetClone(cloneID);
 		g_CloneID = cloneID;
 	} else {
