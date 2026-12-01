@@ -32,7 +32,8 @@ namespace {
 	/**
 	 * Assets whose collision the server stands in for with a box: the bounds of all the parts of the asset's collision
 	 * shape in the client's physics files (res/physics), by file name in lower case. They are the navmesh carvers of
-	 * Robot City (hedges, greebles, robot statues) and the Ninjago Monastery (benches).
+	 * Robot City (hedges, greebles, robot statues) and the Ninjago Monastery (benches), and the volume of the pet
+	 * bouncers (LOT 7625) the players a bouncer bounces stand in.
 	 * The hedge corner is an L: its box also covers the inside of the corner.
 	 */
 	const std::map<std::string, KnownBox> KNOWN_BOXES = {
@@ -44,6 +45,7 @@ namespace {
 		{ "robot_statue_01.hkx", { { 1.8642f, 3.1844f, 1.67f }, { 0.4f, 0.01f, -0.275f } } },
 		{ "robot_statue_02.hkx", { { 3.0994f, 4.1242f, 1.9228f }, { 0.0165f, 0.0117f, 0.0967f } } },
 		{ "env_won_gnar_ninja-bench.hkx", { { 6.4f, 0.9796f, 1.6f }, { 0.0f, -0.0052f, 0.0005f } } },
+		{ "env_won_gnar_ninja-bouncer-small-secondary.hkx", { { 6.5395f, 1.9447f, 6.4671f }, { -0.0087f, 1.9256f, 0.0230f } } },
 	};
 }
 
