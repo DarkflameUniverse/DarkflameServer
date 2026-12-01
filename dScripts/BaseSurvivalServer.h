@@ -60,6 +60,8 @@ struct SpawnerNetworks {
 class BaseSurvivalServer : public ActivityManager {
 public:
 	void OnStartup(Entity* self) override { SetGameVariables(self); BaseStartup(self); };
+	// The game waits for as many players as the instance was started for (the match's player count)
+	void OnZoneLoadedInfo(Entity* self, const GameMessages::ZoneLoadedInfo& info) override;
 	void OnPlayerLoaded(Entity* self, Entity* player) override { BasePlayerLoaded(self, player); };
 	void OnPlayerExit(Entity* self, Entity* player) override { BasePlayerExit(self, player); };
 	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
