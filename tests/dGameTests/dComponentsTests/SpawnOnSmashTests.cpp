@@ -113,3 +113,34 @@ TEST_F(SpawnOnSmashTests, WithoutNoAutoSpawnTheSmashSpawnsNothing) {
 
 	EXPECT_TRUE(quickBuild->GetSpawnedObjectIDs().empty());
 }
+
+// A quickbuild that falls apart while its crate is still there leaves the crate as it is and does not come back
+TEST_F(SpawnOnSmashTests, AQuickBuildGoingWithItsCrateThereLeavesTheCrate) {
+	auto* const crates = MakeCrateNetwork();
+	auto* const quickBuild = MakeQuickBuild(true);
+	auto* const crate = crates->Spawn();
+	ASSERT_NE(crate, nullptr);
+	auto* const built = quickBuild->Spawn();
+	ASSERT_NE(built, nullptr);
+
+	quickBuild->NotifyOfEntityDeath(built->GetObjectID());
+
+	EXPECT_EQ(crates->GetSpawnedObjectIDs(), std::vector<LWOOBJID>{ crate->GetObjectID() });
+	EXPECT_TRUE(quickBuild->GetSpawnedObjectIDs().empty());
+}
+
+// A quickbuild that falls apart after its crate was smashed brings the crate back, and only the crate
+TEST_F(SpawnOnSmashTests, AQuickBuildGoingAfterTheSmashBringsTheCrateBack) {
+	auto* const crates = MakeCrateNetwork();
+	auto* const quickBuild = MakeQuickBuild(true);
+	crates->Activate();
+	SmashCrate(*crates);
+	const auto spawned = quickBuild->GetSpawnedObjectIDs();
+	ASSERT_EQ(spawned.size(), 1);
+
+	quickBuild->NotifyOfEntityDeath(spawned[0]);
+	crates->Update(0.0f);
+
+	EXPECT_EQ(crates->GetSpawnedObjectIDs().size(), 1);
+	EXPECT_TRUE(quickBuild->GetSpawnedObjectIDs().empty());
+}
