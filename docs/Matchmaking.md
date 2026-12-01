@@ -25,6 +25,12 @@ service's message list has `MATCH_REQUEST` (52), the world to chat message for t
    `REQUEST_ZONE_TRANSFER` with a random clone ID) and sends each world that has players of the match
    `MATCH_TRANSFER` (DLU, chat id 71) with the instance's zone, address and that world's players. The world checks
    each player's activity cost, records the activity instance and sends them `TransferToWorld`.
+   The request carries the match's player count (`launchPlayers`); master starts the instance's world server with
+   `-launchplayers <count>` (again when it starts a waiting instance or a replacement), and once that world has
+   loaded its zone it gives the zone control object's script `ZoneLoadedInfo` with `maxPlayersSoft` = the count (0
+   for an instance not started for a match). The activity zone scripts read it as the number of players to expect:
+   Fire Temple's `initialPlayerCount` (large-team rules above 2), Frakjaw's `ProjectedPlayerLoad`, survival and
+   waves' `NumberOfPlayers`, the racing imagination spawners.
 5. Chat makes the players a team when there are 2 to 3 of them (as the world did before: `CreateTeam` holds at most
    3 members).
 
