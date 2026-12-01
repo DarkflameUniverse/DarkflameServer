@@ -747,7 +747,7 @@ namespace {
 			LOG("Shutdown sequence has been started.  Not creating a new zone.");
 			return;
 		}
-		const auto& in = Game::im->GetInstance(zoneID, false, zoneClone);
+		const auto& in = Game::im->GetInstance(zoneID, false, zoneClone, request.launchPlayers);
 		if (!in) {
 			// An empty address tells the world server there is no instance, the port is the reason
 			const auto failure = InstanceLimits::TransferFailure(Game::im->CheckNewInstance(zoneID));
