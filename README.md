@@ -229,6 +229,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   facing followed the same day; pets and helpers are left out (no original script turns them on).
   Switch-over (2026-11-30): the name override sends SetName, and the Avant Gardens Sentinel camp guards, quick build
   turrets (Avant Gardens and the ship) and property darkling mechs run on it as their original scripts.
+  Removed and restored (2026-12-01): the original scripts show the Medusa fought through it (it has no combat AI
+  component), while the guards hand their fights to the combat AI (SuspendLuaAI).
+* **Combat AI aggro sensor (2026-12-01):** the aggro sensor sees enemies as well as players again, so AI that fights
+  enemies (the Avant Gardens Sentinel camp guards against the stromlings) finds its targets; targets are still picked
+  by faction.
 * **Medusa (merged 2026-11-27):** the Medusa (LOT 6602) and its five snake parts ported from the original scripts
   (`dScripts/ai/WILD/WildMedusa`): it spawns the parts around it, each follows the one before it, and each death turns
   the next part, and last the Medusa, hostile with its colour effect. Movement AI gains `FollowTarget` with a radius,
