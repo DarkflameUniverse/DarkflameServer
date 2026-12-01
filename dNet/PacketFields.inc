@@ -985,6 +985,7 @@ json ToJson(const MasterPackets::RequestZoneTransfer& m) {
 	j["zoneID"] = ToJson(m.zoneID);
 	j["cloneID"] = ToJson(m.cloneID);
 	j["stamps"] = ToJson(m.stamps);
+	j["launchPlayers"] = ToJson(m.launchPlayers);
 	return j;
 }
 json ToJson(const MasterPackets::RequestZoneTransferResponse& m) {

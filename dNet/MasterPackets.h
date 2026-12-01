@@ -45,6 +45,10 @@ namespace MasterPackets {
 		// The login stamps travelling with the request (see Stamps.h); empty unless auth asks for a world during a
 		// login. Read leniently: a request without them reads as empty.
 		Stamps stamps{};
+		// How many players the match that asks for this instance has (0: not a match). A new instance started for
+		// the request gets it as its launch size (the zone control's ZoneLoadedInfo maxPlayersSoft). Read leniently
+		// like the stamps: a request without it reads as 0.
+		uint32_t launchPlayers{};
 
 		RequestZoneTransfer() : LUBitStream(ServiceType::MASTER, MessageType::Master::REQUEST_ZONE_TRANSFER) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;

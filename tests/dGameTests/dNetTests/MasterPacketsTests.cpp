@@ -72,7 +72,8 @@ TEST(MasterPacketsTests, ZoneTransferMatchesLegacy) {
 				request.zoneID = zone;
 				request.cloneID = zone ^ 0x5555;
 				request.stamps = stamps;
-				EXPECT_PACKET_EQ(Written([&](RakNet::BitStream& b) { LegacyMaster::SendZoneTransferRequest(b, requestID, mythranShift, zone, zone ^ 0x5555, stamps); }), StructPacket(request));
+				// (the launch size comes after what the legacy writer wrote)
+				EXPECT_PACKET_EQ(Written([&](RakNet::BitStream& b) { LegacyMaster::SendZoneTransferRequest(b, requestID, mythranShift, zone, zone ^ 0x5555, stamps); b.Write<uint32_t>(0); }), StructPacket(request));
 
 				RakNet::BitStream stream; LoadPayload(stream, request);
 				const auto legacy = LegacyMaster::ReadZoneTransferRequest(stream);
@@ -134,6 +135,29 @@ TEST(MasterPacketsTests, ZoneTransferStampsAreOptional) {
 		MasterPackets::RequestZoneTransfer copy;
 		EXPECT_FALSE(copy.Deserialize(prefix)) << bits;
 	}
+}
+
+// A match's request carries its player count; requests without it (older senders) read as 0
+TEST(MasterPacketsTests, ZoneTransferLaunchPlayers) {
+	MasterPackets::RequestZoneTransfer request;
+	request.requestID = 9;
+	request.zoneID = 2100;
+	request.cloneID = 77;
+	request.launchPlayers = 4;
+	const auto copy = RoundTrip(request);
+	EXPECT_EQ(copy.launchPlayers, 4u);
+	EXPECT_EQ(copy.cloneID, 77u);
+
+	RakNet::BitStream withoutIt;
+	withoutIt.Write<uint64_t>(9);
+	withoutIt.Write<uint8_t>(0);
+	withoutIt.Write<uint32_t>(2100);
+	withoutIt.Write<uint32_t>(77);
+	Stamps{}.Serialize(withoutIt);
+	MasterPackets::RequestZoneTransfer old;
+	old.launchPlayers = 5;
+	ASSERT_TRUE(old.Deserialize(withoutIt));
+	EXPECT_EQ(old.launchPlayers, 0u);
 }
 
 TEST(MasterPacketsTests, ServerInfoMatchesLegacy) {
