@@ -730,10 +730,6 @@ void RacingControlComponent::Run(float deltaTime) {
 					}
 				}
 
-				GameMessages::ZoneLoadedInfo zoneLoadInfo{};
-				zoneLoadInfo.maxPlayersSoft = m_LoadedPlayers;
-				m_Parent->GetScript()->OnZoneLoadedInfo(m_Parent, zoneLoadInfo);
-
 				// Reset players to their start location, without smashing them
 				for (auto& player : m_RacingPlayers) {
 					auto* vehicleEntity =
