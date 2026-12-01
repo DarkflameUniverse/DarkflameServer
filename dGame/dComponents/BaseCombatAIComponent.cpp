@@ -34,9 +34,6 @@
 #include "ObjectLoadState.h"
 
 namespace {
-	// The collision groups of players and enemies in PhysicsComponent
-	constexpr uint32_t PLAYER_COLLISION_GROUP = 10;
-	constexpr uint32_t ENEMY_COLLISION_GROUP = 12;
 	// standard_enemy.hkx's radius
 	constexpr float DEFAULT_BODY_RADIUS = 1.7f;
 }
@@ -147,11 +144,11 @@ void BaseCombatAIComponent::LoadConfigData() {
 		}
 	}
 
-	// The aggro sensor only needs to see players, as before; targets are picked by faction afterwards
+	// The aggro sensor sees players and enemies; targets are picked by faction afterwards
 	m_dpEntity = new dpEntity(m_Parent->GetObjectID(), m_AggroRadius);
 	m_dpEntityEnemy = new dpEntity(m_Parent->GetObjectID(), bodyRadius, false);
 
-	m_dpEntity->SetCollisionGroup(dpCollisionFilter::GROUP_MASK | (1u << (PLAYER_COLLISION_GROUP - 1)));
+	m_dpEntity->SetCollisionGroup(AGGRO_SENSOR_FILTER);
 	m_dpEntityEnemy->SetCollisionGroup(collisionGroup);
 
 	m_dpEntity->SetPosition(m_Parent->GetPosition());

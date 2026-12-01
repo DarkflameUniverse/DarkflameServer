@@ -9,11 +9,16 @@
 #include "dpEntity.h"
 #include "Component.h"
 #include "eReplicaComponentType.h"
+#include "dpCollisionFilter.h"
 
 #include <vector>
 #include <map>
 
 struct ObjectLoadState;
+
+namespace GameMessages {
+	struct GetObjectReportInfo;
+};
 
 class MovementAIComponent;
 class Entity;
@@ -52,6 +57,16 @@ struct AiSkillEntry
 class BaseCombatAIComponent final : public Component {
 public:
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::BASE_COMBAT_AI;
+
+	// The collision groups of players and enemies in PhysicsComponent
+	static constexpr uint32_t PLAYER_COLLISION_GROUP = 10;
+	static constexpr uint32_t ENEMY_COLLISION_GROUP = 12;
+
+	// The aggro sensor's filter: it sees the bodies of players and enemies, targets are then picked by faction.
+	// Seeing only players left AI that fights enemies (the AG Sentinel camp guards, faction 55 against the
+	// stromlings) with nothing to target.
+	static constexpr uint32_t AGGRO_SENSOR_FILTER = dpCollisionFilter::GROUP_MASK
+		| (1u << (PLAYER_COLLISION_GROUP - 1)) | (1u << (ENEMY_COLLISION_GROUP - 1));
 
 	// The client's allocator for this type (ObjectLoader2::DoObjectComponentLoad calls it in load order)
 	static void Allocator(Entity& entity, ObjectLoadState& state);
