@@ -1,12 +1,11 @@
 #pragma once
 
 // The Medusa (L_WILD_MEDUSA.lua) and its five snake parts (L_WILD_snake_01..05.lua): the parts it spawns, the
-// chain of notifications that turns each one hostile when the one before it dies, and the Set tables they run the
-// shared Lua AI with.
+// chain of notifications that turns each one hostile when the one before it dies, and the Lua AI settings (the
+// scripts' Set tables) they run with.
 
 #include "dCommonVars.h"
 #include "NiPoint3.h"
-#include "LuaAIMachine.h"
 
 #include <array>
 #include <string>
@@ -60,7 +59,35 @@ namespace MedusaSnakes {
 	// The part with this LOT, or nullptr
 	const Part* GetPart(LOT lot);
 
-	// The scripts' Set tables, for the shared Lua AI
-	const LuaAI::Settings& MedusaAi();
-	const LuaAI::Settings& SnakeAi();
+	// The Lua AI settings of the scripts' Set tables that change the server's AI
+	namespace LuaAi {
+		enum class Aggression { Aggressive, Neutral, Passive, PassiveAggres };
+		enum class MovementType { Guard, Wander };
+
+		struct Settings {
+			float aggroRadius;
+			// Read only by the conduct proximity, which oStart never makes: no effect
+			float conductRadius;
+			float tetherRadius;
+			float tetherSpeed;
+			float wanderRadius;
+			Aggression aggression;
+			float aggroDist;
+			float aggroSpeed;
+			MovementType movementType;
+			float wanderChance;
+			float wanderDelayMin;
+			float wanderDelayMax;
+			float wanderSpeed;
+		};
+
+		constexpr Settings MEDUSA{ 15.0f, 15.0f, 50.0f, 1.0f, 25.0f, Aggression::Aggressive, 8.0f, 1.0f, MovementType::Wander, 100.0f, 1.0f, 10.0f, 0.65f };
+		constexpr Settings SNAKE{ 50.0f, 15.0f, 50.0f, 8.0f, 8.0f, Aggression::Passive, 7.0f, 3.5f, MovementType::Guard, 0.0f, 9999.0f, 9999.0f, 0.5f };
+
+		// The aggro state's FollowTarget speed: AggroSpeed * 2
+		constexpr float PursuitSpeed(const Settings& set) { return set.aggroSpeed * 2.0f; }
+
+		// oStart and the states it makes: puts the settings on the entity's combat and movement AI, where it has them
+		void Apply(Entity* self, const Settings& set);
+	};
 };
