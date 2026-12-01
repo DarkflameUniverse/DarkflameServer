@@ -80,15 +80,15 @@ bool InstanceManager::CanCreateInstance(const LWOMAPID mapID, const LWOCLONEID c
 	}
 }
 
-const InstancePtr& InstanceManager::GetInstance(LWOMAPID mapID, bool isFriendTransfer, LWOCLONEID cloneID) {
+const InstancePtr& InstanceManager::GetInstance(LWOMAPID mapID, bool isFriendTransfer, LWOCLONEID cloneID, const uint32_t launchPlayers) {
 	LOG("Searching for an instance for mapID %i/%i", mapID, cloneID);
 	auto& instance = FindInstance(mapID, isFriendTransfer, cloneID);
 	if (instance) return instance;
 
-	return CreateInstance(mapID, cloneID);
+	return CreateInstance(mapID, cloneID, false, launchPlayers);
 }
 
-const InstancePtr& InstanceManager::CreateInstance(LWOMAPID mapID, LWOCLONEID cloneID, const bool replacement) {
+const InstancePtr& InstanceManager::CreateInstance(LWOMAPID mapID, LWOCLONEID cloneID, const bool replacement, const uint32_t launchPlayers) {
 	// If we are shutting down, return a nullptr so a new instance is not created.
 	if (m_IsShuttingDown) {
 		LOG("Tried to create a new instance map/instance/clone %i/%i/%i, but Master is shutting down.",
@@ -113,6 +113,7 @@ const InstancePtr& InstanceManager::CreateInstance(LWOMAPID mapID, LWOCLONEID cl
 
 	uint32_t port = GetFreePort();
 	auto newInstance = make_unique<Instance>(mExternalIP, port, mapID, ++m_LastInstanceID, cloneID, softCap, maxPlayers);
+	newInstance->SetLaunchPlayers(launchPlayers);
 
 	// A property whose old instance still runs: its world server starts once that one is gone (never two instances
 	// saving the same property). Requests for it wait meanwhile.
@@ -125,14 +126,14 @@ const InstancePtr& InstanceManager::CreateInstance(LWOMAPID mapID, LWOCLONEID cl
 		LOG("Instance %i/%i/%i waits for the old instance of the property to stop before it starts", mapID, m_LastInstanceID, cloneID);
 	} else {
 		//Start the actual process:
-		StartWorldServer(mapID, port, m_LastInstanceID, maxPlayers, cloneID);
+		StartWorldServer(mapID, port, m_LastInstanceID, maxPlayers, cloneID, launchPlayers);
 	}
 
 	m_Instances.push_back(std::move(newInstance));
 	if (m_OnInstancesChanged) m_OnInstancesChanged();
 
 	if (m_Instances.back()) {
-		LOG("Created new instance: %i/%i/%i with min/max %i/%i", mapID, m_LastInstanceID, cloneID, softCap, maxPlayers);
+		LOG("Created new instance: %i/%i/%i with min/max %i/%i, launched for %u players", mapID, m_LastInstanceID, cloneID, softCap, maxPlayers, launchPlayers);
 		return m_Instances.back();
 	} else LOG("Failed to create a new instance!");
 
@@ -225,7 +226,7 @@ void InstanceManager::StartWaitingInstances() {
 		if (OutdatedInstances::MustWaitForOld(views, instance->GetMapID(), instance->GetCloneID())) continue;
 		instance->SetIsWaitingForOld(false);
 		LOG("The old instance of property %i/%i is gone; starting instance %i", instance->GetMapID(), instance->GetCloneID(), instance->GetInstanceID());
-		StartWorldServer(instance->GetMapID(), instance->GetPort(), instance->GetInstanceID(), instance->GetHardCap(), instance->GetCloneID());
+		StartWorldServer(instance->GetMapID(), instance->GetPort(), instance->GetInstanceID(), instance->GetHardCap(), instance->GetCloneID(), instance->GetLaunchPlayers());
 	}
 }
 
@@ -327,7 +328,8 @@ void InstanceManager::RedirectPendingRequests(const InstancePtr& instance) {
 	const auto& zoneId = instance->GetZoneID();
 
 	for (const auto& request : instance->GetPendingAffirmations()) {
-		const auto& in = Game::im->GetInstance(zoneId.GetMapID(), false, zoneId.GetCloneID());
+		// (a replacement for a match's instance is launched for the same match)
+		const auto& in = Game::im->GetInstance(zoneId.GetMapID(), false, zoneId.GetCloneID(), instance->GetLaunchPlayers());
 
 		if (!in) {
 			// No instance takes the place of the one that is gone, so the transfer fails

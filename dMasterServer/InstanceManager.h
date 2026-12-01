@@ -84,6 +84,9 @@ public:
 	std::vector<PendingInstanceRequest>& GetPendingAffirmations() { return m_PendingAffirmations; }
 
 	int GetHardCap() const { return m_MaxClientsHardCap; }
+	// How many players the match it was started for has (0: not started for a match); its world server gets it
+	uint32_t GetLaunchPlayers() const { return m_LaunchPlayers; }
+	void SetLaunchPlayers(uint32_t value) { m_LaunchPlayers = value; }
 	int GetSoftCap() const { return m_MaxClientsSoftCap; }
 	int GetCurrentClientCount() const { return m_CurrentClientCount; }
 
@@ -139,6 +142,7 @@ private:
 	int m_MaxClientsSoftCap{};
 	int m_MaxClientsHardCap{};
 	int m_StartedHardCap{}; // the -maxclients its world server was started with
+	uint32_t m_LaunchPlayers{}; // the -launchplayers its world server was started with
 	int m_CurrentClientCount{};
 	std::vector<Player> m_Players{};
 	SystemAddress m_SysAddr{};
@@ -168,7 +172,8 @@ class InstanceManager {
 public:
 	InstanceManager(const std::string& externalIP);
 
-	const InstancePtr& GetInstance(LWOMAPID mapID, bool isFriendTransfer, LWOCLONEID cloneID); //Creates an instance if none found
+	// Creates an instance if none found; launchPlayers is the player count of the match a new one is for (0: none)
+	const InstancePtr& GetInstance(LWOMAPID mapID, bool isFriendTransfer, LWOCLONEID cloneID, uint32_t launchPlayers = 0);
 	bool IsPortInUse(uint32_t port);
 	uint32_t GetFreePort();
 
@@ -260,7 +265,7 @@ private:
 	bool CanCreateInstance(LWOMAPID mapID, LWOCLONEID cloneID, bool replacement = false) const;
 	int GetSoftCap(LWOMAPID mapID);
 	int GetHardCap(LWOMAPID mapID);
-	const InstancePtr& CreateInstance(LWOMAPID mapID, LWOCLONEID cloneID, bool replacement = false);
+	const InstancePtr& CreateInstance(LWOMAPID mapID, LWOCLONEID cloneID, bool replacement = false, uint32_t launchPlayers = 0);
 	// Start the world servers of property instances whose outdated predecessor is gone
 	void StartWaitingInstances();
 	std::function<void()> m_OnInstancesChanged;
