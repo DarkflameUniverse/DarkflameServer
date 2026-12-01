@@ -116,9 +116,11 @@ namespace ChatMatchmaking {
 	}
 
 	void StartMatch(const Matchmaking::Match& match) {
-		// A clone no other instance has: master starts a new instance of the zone for this match alone
+		// A clone no other instance has: master starts a new instance of the zone for this match alone, launched for
+		// the match's players (the zone control's ZoneLoadedInfo maxPlayersSoft)
 		const auto cloneID = GeneralUtils::GenerateRandomNumber<uint32_t>(1, UINT32_MAX);
-		ZoneInstanceManager::Instance()->RequestZoneTransfer(Game::server, match.settings.instanceMapID, cloneID, false,
+		const auto launchPlayers = static_cast<uint32_t>(match.players.size());
+		ZoneInstanceManager::Instance()->RequestMatchInstance(Game::server, match.settings.instanceMapID, cloneID, launchPlayers,
 			[match](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
 				SendToInstance(match, mythranShift, zoneID, zoneInstance, zoneClone, serverIP, serverPort);
 			});

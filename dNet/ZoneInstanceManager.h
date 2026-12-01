@@ -31,6 +31,8 @@ private:
 	std::map<uint64_t, StampedTransferCallback> requests; //!< The zone transfer requests
 	uint64_t currentRequestID;              //!< The current request ID
 
+	void SendTransferRequest(dServer* server, uint32_t zoneID, uint32_t zoneClone, bool mythranShift, const Stamps& stamps, uint32_t launchPlayers, StampedTransferCallback callback);
+
 public:
 
 	//! The singleton method
@@ -54,6 +56,10 @@ public:
 
 	//! Requests a zone transfer for a login: the stamps travel to master, which adds its own, and come back to the callback
 	void RequestZoneTransfer(dServer* server, uint32_t zoneID, uint32_t zoneClone, bool mythranShift, const Stamps& stamps, StampedTransferCallback callback);
+
+	//! Requests the instance for a match of launchPlayers players: a new instance master starts for it gets that as its
+	//! launch size
+	void RequestMatchInstance(dServer* server, uint32_t zoneID, uint32_t zoneClone, uint32_t launchPlayers, TransferCallback callback);
 
 	//! Handles a zone transfer response
 	/*!
