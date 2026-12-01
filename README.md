@@ -184,6 +184,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   smashed (the Blades bouncer kept respawning); riding a rail clears threat; the Garmadon chest sends `bUsed` and
   stays; fire pits keep burning; flame jets go out on `flamesoff`; lava kills enemies too; the boss portal progresses
   mission 2094's script task.
+  Relog location (merged 2026-11-30): `save_property_location` keeps the location on properties only; an activity's
+  own instance (the Fire Temple) never saves it, so logging back in goes to the world before it.
   Pet bouncers (merged 2026-11-30): a pet's jump on a pet bouncer switch bounces the players on the bouncer when the
   pet lands (its jump animation, 1.2 seconds), in one tick as live: the bouncer turns on, sends `RequestClientBounce`
   to each player in its volume, plays its bounce effect and turns off, and the switch lets go; two pets jumping bounce
