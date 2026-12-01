@@ -34,10 +34,4 @@ protected:
 	virtual void OnLuaTimerDone(Entity* self, const std::string& timerName);
 	// The global onDie: o_main's does nothing
 	virtual void OnLuaDie(Entity* self, Entity* killer) {}
-
-public:
-	// onTemplateCustomStateEnter / onTemplateCustomStateArrived: a script with either sets
-	// Settings::hasCustomState and overrides them
-	virtual void OnTemplateCustomStateEnter(Entity* self) {}
-	virtual void OnTemplateCustomStateArrived(Entity* self) {}
 };

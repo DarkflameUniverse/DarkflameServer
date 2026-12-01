@@ -62,8 +62,6 @@ namespace {
 		void SetPointInLine(const LWOOBJID object, const bool value) override { if (value) pointInLine.insert(object); else pointInLine.erase(object); }
 		bool IsFollowingDone(const LWOOBJID object) const override { return followingDone.contains(object); }
 		void SetImFollowing() override { imFollowing = true; }
-		void CustomStateEnter() override { customEnters++; }
-		void CustomStateArrived() override { customArrivals++; }
 		int32_t Random(const int32_t min, const int32_t max) override {
 			randomRanges.push_back({ min, max });
 			if (rolls.empty()) return min;
@@ -103,8 +101,6 @@ namespace {
 		std::set<LWOOBJID> pointInLine;
 		std::set<LWOOBJID> followingDone;
 		bool imFollowing = false;
-		int32_t customEnters = 0;
-		int32_t customArrivals = 0;
 	};
 
 	// A Guard on the path "patrol"
@@ -702,25 +698,4 @@ TEST(LuaAITest, OverRideNameRenamesItOnLoad) {
 	Machine machine(host, set);
 	machine.Start();
 	EXPECT_EQ(host.names, std::vector<std::u16string>{ u"Bob" });
-}
-
-TEST(LuaAITest, TheCustomStateRunsTheScriptsHooks) {
-	FakeHost host;
-	Machine plain(host, Wanderer());
-	plain.Start();
-	plain.SetState(State::CustomState);
-	EXPECT_EQ(plain.GetState(), State::Meander);
-	EXPECT_EQ(host.customEnters, 0);
-
-	auto set = Wanderer();
-	set.hasCustomState = true;
-	Machine machine(host, set);
-	machine.Start();
-	machine.SetState(State::CustomState);
-	EXPECT_EQ(machine.GetState(), State::CustomState);
-	EXPECT_EQ(host.customEnters, 1);
-	// Its onArrived, not the waypoints
-	machine.OnArrived(AtWaypoint(1));
-	EXPECT_EQ(host.customArrivals, 1);
-	EXPECT_FALSE(machine.GetSavedWayPoint().has_value());
 }

@@ -14,7 +14,6 @@ const char* LuaAI::StateName(const State state) {
 	case State::Dead: return "Dead";
 	case State::WayPointEvent: return "WayPointEvent";
 	case State::Follow: return "Follow";
-	case State::CustomState: return "customState";
 	}
 	return "None";
 }
@@ -29,7 +28,6 @@ bool LuaAI::Machine::HasState(const State state) const {
 		return m_Set.movementType == MovementType::Frozen
 			|| (luaMovement && (m_Set.movementType == MovementType::Wander || m_Set.movementType == MovementType::Guard));
 	case State::WayPointEvent: return m_HasWayPointState;
-	case State::CustomState: return m_Set.hasCustomState;
 	case State::Follow:
 		return m_Set.followActive && luaMovement && (m_Set.movementType == MovementType::Wander || m_Set.movementType == MovementType::Guard);
 	default: return true;
@@ -65,7 +63,6 @@ void LuaAI::Machine::EnterState(const State state) {
 		break;
 	case State::WayPointEvent: WayPointEventEnter(); break;
 	case State::Follow: FollowEnter(); break;
-	case State::CustomState: m_Host.CustomStateEnter(); break;
 	}
 }
 
@@ -171,7 +168,6 @@ void LuaAI::Machine::OnArrived(const Arrived& msg) {
 	case State::GoHome: GoHomeArrived(); break;
 	// Follow.onArrived does nothing
 	case State::Follow: break;
-	case State::CustomState: m_Host.CustomStateArrived(); break;
 	default: WayPointArrived(msg); break;
 	}
 }
