@@ -222,10 +222,14 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   as the client's movement AI does; the actions run in order until one pauses, with the client's handlers for bounce,
   stop, delay, emote, groupemote, teleport, pathspeed, removeNPC, changeWP, DeleteSelf, killself, spawnOBJ and
   playSound.
+* **Shared Lua AI removed (2026-12-01):** the port of the original scripts' shared AI state machine
+  (`dScripts/ai/LuaAI`) is reverted as incorrect. The Avant Gardens Sentinel guards, quick build turrets and property
+  darkling mechs are back on their earlier scripts with the server's own combat and movement AI, the Medusa and its
+  snake parts on their own port, and the movement AI runs waypoint actions for every object.
 * **Medusa (merged 2026-11-27):** the Medusa (LOT 6602) and its five snake parts ported from the original scripts
   (`dScripts/ai/WILD/WildMedusa`): it spawns the parts around it, each follows the one before it, and each death turns
   the next part, and last the Medusa, hostile with its colour effect. Movement AI gains `FollowTarget` with a radius,
-  speed and keepFollowing, and the AI values a script's Lua AI settings override get setters.
+  speed and keepFollowing, and the combat and wander values the scripts' settings override get setters.
 * **Edited zone files (merged 2026-11-10):** an external level editor sends a zone's files through the dashboard's
   zone file API (`/api/v1/zones`), or the game client's own level editor sends them to its world server. Either way
   the set is checked whole with the server's own readers, kept in an override folder (`zone_override_dir`; the
