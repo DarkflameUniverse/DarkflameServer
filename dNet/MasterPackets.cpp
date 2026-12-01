@@ -44,6 +44,7 @@ namespace MasterPackets {
 		bitStream.Write(zoneID);
 		bitStream.Write(cloneID);
 		stamps.Serialize(bitStream);
+		bitStream.Write(launchPlayers);
 	}
 
 	bool RequestZoneTransfer::Deserialize(RakNet::BitStream& bitStream) {
@@ -51,7 +52,11 @@ namespace MasterPackets {
 		VALIDATE_READ(bitStream.Read(mythranShift));
 		VALIDATE_READ(bitStream.Read(zoneID));
 		VALIDATE_READ(bitStream.Read(cloneID));
-		if (!stamps.Deserialize(bitStream)) stamps = {};
+		if (!stamps.Deserialize(bitStream)) {
+			stamps = {};
+			return true;
+		}
+		if (!bitStream.Read(launchPlayers)) launchPlayers = 0;
 		return true;
 	}
 
