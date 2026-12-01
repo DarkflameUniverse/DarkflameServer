@@ -6,6 +6,7 @@ set(DPHYSICS_SOURCES "dpCollisionChecks.cpp"
 	"dpMovementBlockers.cpp"
 	"dpShapeBase.cpp"
 	"dpShapeBox.cpp"
+	"dpShapeCylinder.cpp"
 	"dpShapeSphere.cpp"
 	"dpWorld.cpp")
 

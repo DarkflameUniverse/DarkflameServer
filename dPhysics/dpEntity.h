@@ -19,6 +19,8 @@ public:
 	dpEntity(const LWOOBJID& objectID, NiPoint3 boxDimensions, bool isStatic = true);
 	dpEntity(const LWOOBJID& objectID, float width, float height, float depth, bool isStatic = true);
 	dpEntity(const LWOOBJID& objectID, float radius, bool isStatic = true);
+	// An upright cylinder (dpShapeCylinder), static
+	static dpEntity* NewCylinder(const LWOOBJID& objectID, float radius, float height, float heightOffset);
 
 	~dpEntity();
 

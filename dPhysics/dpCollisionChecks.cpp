@@ -3,9 +3,11 @@
 #include "dpShapeBase.h"
 #include "dpShapeSphere.h"
 #include "dpShapeBox.h"
+#include "dpShapeCylinder.h"
 
 #include <iostream>
 #include <algorithm>
+#include <cmath>
 
 using namespace dpCollisionChecks;
 
@@ -104,4 +106,23 @@ bool dpCollisionChecks::CheckSphereBox(dpEntity* a, dpEntity* b) {
 	const float radius = sphere->GetRadius();
 
 	return distanceSquared < radius* radius;
+}
+
+bool dpCollisionChecks::CheckSphereCylinder(dpEntity* sphereEntity, dpEntity* cylinderEntity) {
+	if (!sphereEntity || !cylinderEntity) return false;
+	const auto* const sphere = static_cast<const dpShapeSphere*>(sphereEntity->GetShape());
+	const auto* const cylinder = static_cast<const dpShapeCylinder*>(cylinderEntity->GetShape());
+	const auto& center = sphereEntity->GetPosition();
+	const auto& base = cylinderEntity->GetPosition();
+
+	// How far the sphere's center is outside the cylinder around its axis, and above or below it
+	const float dx = center.x - base.x;
+	const float dz = center.z - base.z;
+	const float outward = std::max(0.0f, std::sqrt(dx * dx + dz * dz) - cylinder->GetRadius());
+	const float height = center.y - base.y;
+	const float above = height > cylinder->GetTop() ? height - cylinder->GetTop() : 0.0f;
+	const float below = height < cylinder->GetBottom() ? cylinder->GetBottom() - height : 0.0f;
+	const float vertical = above + below;
+	const float radius = sphere->GetRadius();
+	return outward * outward + vertical * vertical <= radius * radius;
 }
