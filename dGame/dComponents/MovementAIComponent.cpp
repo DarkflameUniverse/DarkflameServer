@@ -618,8 +618,8 @@ void MovementAIComponent::ArriveAtWaypoint(const uint32_t waypointNum) {
 	const auto callbacks = m_WaypointReachedCallbacks;
 	for (const auto& callback : callbacks) callback(waypointNum);
 
-	// The movement AI runs them
-	if (hasActions && m_WaypointPaused && orders == m_MoveOrders) {
+	// The movement AI runs them unless the object's Lua AI does
+	if (hasActions && !m_ScriptRunsWaypointActions && m_WaypointPaused && orders == m_MoveOrders) {
 		m_NextAction = 0;
 		m_ActionDelay = 0.0f;
 		m_ActionsEndPath = path->pathBehavior == PathBehavior::Once && waypointNum + 1 == path->pathWaypoints.size();
