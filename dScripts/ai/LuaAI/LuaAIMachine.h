@@ -8,8 +8,8 @@
 // Ported: the Idle, Meander, aggro, tether, GoHome, combat, AiDisable, AiEnable, Dead and WayPointEvent states, the
 // aggroRadius proximity, hits, the tether, the wander and aggro emotes, the attack heartbeat, waypoint paths
 // (Set.WayPointSet, attached_path, groupID: o_WayPointEvents), the template timers, the Follow state
-// (Set.FollowActive) and the name override (Set.OverRideName).
-// Not ported yet: pets (Set.Pet_Active), helpers (Set.Helper) and the custom state.
+// (Set.FollowActive), the name override (Set.OverRideName) and the custom state.
+// Not ported: pets (Set.Pet_Active) and helpers (Set.Helper), which no original script turns on.
 
 #include "dCommonVars.h"
 #include "NiPoint3.h"
@@ -25,7 +25,7 @@ namespace LuaAI {
 	// Set['MovementType']; a script that sets none gets no movement state at all
 	enum class MovementType : uint8_t { None, Guard, Wander, Frozen };
 
-	enum class State : uint8_t { None, Idle, Meander, Aggro, Tether, GoHome, AiDisable, AiEnable, Combat, Dead, WayPointEvent, Follow };
+	enum class State : uint8_t { None, Idle, Meander, Aggro, Tether, GoHome, AiDisable, AiEnable, Combat, Dead, WayPointEvent, Follow, CustomState };
 
 	const char* StateName(State state);
 
@@ -131,6 +131,9 @@ namespace LuaAI {
 		// Set.OverRideName / Set.Name
 		bool overrideName = false;
 		std::u16string name;
+
+		// The script defines onTemplateCustomStateEnter or onTemplateCustomStateArrived: the customState state
+		bool hasCustomState = false;
 	};
 
 	// What the machine needs from the object it runs on: the script API calls the shared Lua makes
@@ -195,6 +198,9 @@ namespace LuaAI {
 		virtual bool IsFollowingDone(LWOOBJID object) const = 0;
 		// self:SetVar("Imfollowing", true)
 		virtual void SetImFollowing() = 0;
+		// The script's onTemplateCustomStateEnter and onTemplateCustomStateArrived
+		virtual void CustomStateEnter() = 0;
+		virtual void CustomStateArrived() = 0;
 	};
 
 	class Machine {

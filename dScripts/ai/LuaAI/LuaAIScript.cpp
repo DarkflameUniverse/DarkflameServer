@@ -198,6 +198,16 @@ namespace {
 
 		void SetImFollowing() override { m_Self->SetVar<std::u16string>(u"Imfollowing", u"true"); }
 
+		void CustomStateEnter() override {
+			auto* const script = dynamic_cast<LuaAIScript*>(m_Self->GetScript());
+			if (script) script->OnTemplateCustomStateEnter(m_Self);
+		}
+
+		void CustomStateArrived() override {
+			auto* const script = dynamic_cast<LuaAIScript*>(m_Self->GetScript());
+			if (script) script->OnTemplateCustomStateArrived(m_Self);
+		}
+
 		// A GoTo or FollowTarget is under way: the arrival is the first frame its movement is done
 		bool moving = false;
 
