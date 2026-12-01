@@ -242,8 +242,11 @@ void Spawner::NotifyOfEntityDeath(const LWOOBJID& objectID) {
 
 	m_Entities.erase(objectID);
 
+	// The network this one spawns on the smash of comes back once this object is gone, when none of its objects is
+	// left: resetting one that is still there would kill it, and that death spawns this one again (a quickbuild there
+	// from the start, the Fire Temple's Blades bouncer, came back every time it fell apart and left one dying under it)
 	auto* const spawnOnSmash = Game::zoneManager->GetSpawner(m_SpawnOnSmashID);
-	if (spawnOnSmash) {
+	if (spawnOnSmash && spawnOnSmash->m_Entities.empty()) {
 		spawnOnSmash->Reset();
 	}
 }
