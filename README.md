@@ -178,8 +178,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   Fire Temple audit (merged 2026-11-30): a moving platform waits for its object's script to start up (the entrance
   elevator spinner stood up at load). Triggers: a FireEvent sets off OnCustomEvent, `startPathing`, `stopPathing` and
   `Go_To_Waypoint` move platforms, and a platform's arrivals set off OnArrived triggers (the 4 Statues, 8 Spinners and
-  Waves doors, the millstones, the 8 Spinners gate). A rail arrival goes only to the ridden activator; the ice rail
-  breaks one block after its explode animation; riding a rail clears threat; the Garmadon chest sends `bUsed` and
+  Waves doors, the millstones, the 8 Spinners gate). A rail arrival goes to the activator the client sends it to,
+  from one of that rail's riders (the ice blocks had stopped breaking); the ice rail breaks one block, smashed
+  violently after its explode animation; riding a rail clears threat; the Garmadon chest sends `bUsed` and
   stays; fire pits keep burning; flame jets go out on `flamesoff`; lava kills enemies too; the boss portal progresses
   mission 2094's script task.
   Pet bouncers (merged 2026-11-30): a pet's jump on a pet bouncer switch bounces the players on the bouncer when the
