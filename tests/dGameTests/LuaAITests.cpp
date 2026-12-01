@@ -15,6 +15,7 @@ namespace {
 	constexpr LWOOBJID PLAYER = 100;
 	constexpr LWOOBJID OTHER_PLAYER = 101;
 	constexpr LWOOBJID FRIEND = 102;
+	constexpr LWOOBJID SELF = 103;
 	constexpr uint32_t FIRST_SKILL = 11;
 	constexpr uint32_t LAST_SKILL = 239;
 
@@ -34,6 +35,7 @@ namespace {
 		void CancelTimer(const std::string& name) override { timers.erase(name); }
 		void SetProximityRadius(const float radius, const std::string& name) override { proximities[name] = radius; }
 		std::vector<LWOOBJID> GetProximityObjects(const std::string& name) const override {
+			if (name == FOLLOWERS_PROXIMITY) return followers;
 			return name == AGGRO_PROXIMITY ? inAggroRadius : std::vector<LWOOBJID>{};
 		}
 		bool Exists(const LWOOBJID object) const override { return types.contains(object); }
@@ -53,6 +55,13 @@ namespace {
 		void ContinueWaypoints() override { continues++; }
 		float GetAnimationTime(const std::u16string&) const override { return animationTime; }
 		void RunWaypointAction(const std::string& name, const std::string& value, std::optional<uint32_t>) override { actions.push_back({ name, value }); }
+		LWOOBJID GetObjectID() const override { return SELF; }
+		void SetName(const std::u16string& value) override { names.push_back(value); }
+		bool BelongsToFaction(const LWOOBJID object, const int32_t faction) const override { return faction == FOLLOW_FACTION && lineFaction.contains(object); }
+		bool GetPointInLine(const LWOOBJID object) const override { return pointInLine.contains(object); }
+		void SetPointInLine(const LWOOBJID object, const bool value) override { if (value) pointInLine.insert(object); else pointInLine.erase(object); }
+		bool IsFollowingDone(const LWOOBJID object) const override { return followingDone.contains(object); }
+		void SetImFollowing() override { imFollowing = true; }
 		int32_t Random(const int32_t min, const int32_t max) override {
 			randomRanges.push_back({ min, max });
 			if (rolls.empty()) return min;
@@ -86,6 +95,12 @@ namespace {
 		int32_t continues = 0;
 		float animationTime = 0.5f;
 		std::vector<std::pair<std::string, std::string>> actions;
+		std::vector<std::u16string> names;
+		std::vector<LWOOBJID> followers;
+		std::set<LWOOBJID> lineFaction;
+		std::set<LWOOBJID> pointInLine;
+		std::set<LWOOBJID> followingDone;
+		bool imFollowing = false;
 	};
 
 	// A Guard on the path "patrol"
@@ -614,4 +629,73 @@ TEST(LuaAITest, AStateWithItsOwnOnArrivedGetsTheWaypoints) {
 	EXPECT_TRUE(host.casts.empty());
 	EXPECT_FALSE(machine.GetSavedWayPoint().has_value());
 	EXPECT_TRUE(host.timers.contains(Timers::MEANDER_PAUSE));
+}
+
+TEST(LuaAITest, FollowWithoutALineBecomesItsEnd) {
+	FakeHost host;
+	auto set = Patroller();
+	set.attachedPath.clear();
+	set.followActive = true;
+	Machine machine(host, set);
+	machine.Start();
+	EXPECT_FALSE(host.pointInLine.contains(SELF));
+	machine.SetState(State::Follow);
+	EXPECT_EQ(machine.GetState(), State::Follow);
+	EXPECT_EQ(host.names, std::vector<std::u16string>{ FOLLOW_NAME });
+	EXPECT_EQ(host.emotes, std::vector<std::u16string>{ FOLLOW_EMOTE });
+	EXPECT_TRUE(host.pointInLine.contains(SELF));
+	EXPECT_TRUE(host.imFollowing);
+	ASSERT_EQ(host.follows.size(), 1u);
+	EXPECT_EQ(host.follows[0].target, LWOOBJID_EMPTY);
+	EXPECT_EQ(host.follows[0].radius, FOLLOW_RADIUS);
+	EXPECT_EQ(host.follows[0].speed, FOLLOW_SPEED);
+	EXPECT_TRUE(host.follows[0].keepFollowing);
+	// Follow.onArrived does nothing: no waypoint bookkeeping
+	machine.OnArrived(AtWaypoint(1));
+	EXPECT_EQ(host.continues, 0);
+}
+
+TEST(LuaAITest, FollowTakesOverTheEndOfTheLine) {
+	FakeHost host;
+	auto set = Patroller();
+	set.attachedPath.clear();
+	set.followActive = true;
+	Machine machine(host, set);
+	machine.Start();
+	host.followers = { OTHER_PLAYER, FRIEND };
+	host.lineFaction = { FRIEND };
+	host.pointInLine = { OTHER_PLAYER, FRIEND };
+	machine.SetState(State::Follow);
+	// Only the faction 7 object counts
+	EXPECT_TRUE(host.pointInLine.contains(SELF));
+	EXPECT_FALSE(host.pointInLine.contains(FRIEND));
+	EXPECT_TRUE(host.pointInLine.contains(OTHER_PLAYER));
+	ASSERT_EQ(host.follows.size(), 1u);
+	EXPECT_EQ(host.follows[0].target, FRIEND);
+
+	// The end of the line it found stays, even once it is done following
+	host.followers.clear();
+	host.followingDone = { FRIEND };
+	machine.SetState(State::Follow);
+	ASSERT_EQ(host.follows.size(), 2u);
+	EXPECT_EQ(host.follows[1].target, LWOOBJID_EMPTY);
+}
+
+TEST(LuaAITest, FollowNeedsFollowActive) {
+	FakeHost host;
+	Machine machine(host, Patroller());
+	machine.Start();
+	machine.SetState(State::Follow);
+	EXPECT_EQ(machine.GetState(), State::Idle);
+	EXPECT_TRUE(host.follows.empty());
+}
+
+TEST(LuaAITest, OverRideNameRenamesItOnLoad) {
+	FakeHost host;
+	auto set = Wanderer();
+	set.overrideName = true;
+	set.name = u"Bob";
+	Machine machine(host, set);
+	machine.Start();
+	EXPECT_EQ(host.names, std::vector<std::u16string>{ u"Bob" });
 }
