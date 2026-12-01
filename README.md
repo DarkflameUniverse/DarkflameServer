@@ -179,6 +179,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   breaks one block after its explode animation; riding a rail clears threat; the Garmadon chest sends `bUsed` and
   stays; fire pits keep burning; flame jets go out on `flamesoff`; lava kills enemies too; the boss portal progresses
   mission 2094's script task.
+  Switches and NJ pets (merged 2026-11-30): a pressure switch (`is_pressure_switch` without `is_timed_switch`) stays
+  pressed while `switch_users_required` users stand on it and lets go when they step off, with no reset timer (the
+  Ninjago Monastery attic platforms no longer turn back after 5 seconds). `L_LIGHTNING_PET_SERVER` is ported (a wild
+  lightning dragon needs a Shock-o-Taco).
   Construction fix (merged 2026-11-30): components are written in the client's read order (a scripted activity before
   its moving platform: the Fire Temple spinner traps crashed the client), and an object spawned by a zone spawner with
   a custom script sends its script component's bit, as the client makes one from the spawner's config ("Bad FX
