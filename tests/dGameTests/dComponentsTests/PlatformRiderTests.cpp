@@ -47,6 +47,9 @@ protected:
 		auto* const platform = Game::entityManager->CreateEntity(platformInfo, nullptr, nullptr, false, 0x40040000000aa01LL);
 		platform->AddComponent<SimplePhysicsComponent>(-1);
 		platform->AddComponent<MovingPlatformComponent>(-1, "RiderTestPath");
+		// Its script starts up the frame after it is made, and only then does the platform run
+		platform->Update(0.0f);
+		platform->Update(0.0f);
 		return platform;
 	}
 
