@@ -1,4 +1,6 @@
 #include "Character.h"
+#include "CDClientManager.h"
+#include "CDPropertyTemplateTable.h"
 #include "DashboardNotify.h"
 #include "User.h"
 #include "Database.h"
@@ -690,6 +692,10 @@ void Character::SetBillboardVisible(bool visible) {
 bool Character::SavesLocationInThisZone() {
 	const auto zoneInfo = Game::zoneManager->GetZone()->GetZoneID();
 	if (zoneInfo.GetMapID() == 0 || Game::zoneManager->GetDisableSaveLocation()) return false;
-	// By default logging in from a property goes to the last world before it
-	return zoneInfo.GetCloneID() == 0 || (Game::config && Game::config->GetValue("save_property_location") == "1");
+	if (zoneInfo.GetCloneID() == 0) return true;
+	// A clone is a property or an activity's own instance (the Fire Temple). Logging in from an activity instance goes
+	// to the world before it, always; from a property too, unless save_property_location keeps the property
+	const auto mapID = zoneInfo.GetMapID();
+	const bool isProperty = CDClientManager::GetTable<CDPropertyTemplateTable>()->GetByMapID(mapID).mapID == mapID;
+	return isProperty && Game::config && Game::config->GetValue("save_property_location") == "1";
 }
