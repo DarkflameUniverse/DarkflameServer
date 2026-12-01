@@ -16,6 +16,7 @@ set(DGAMETEST_SOURCES
 	"MedusaScriptsTests.cpp"
 	"FireTempleScriptsTests.cpp"
 	"SaveLocationTests.cpp"
+	"NjSpinnerTests.cpp"
 	"LuaAITests.cpp"
 	"CollisionFilterTests.cpp"
 	"MovementBlockerTests.cpp"
