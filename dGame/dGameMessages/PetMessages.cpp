@@ -189,6 +189,25 @@ namespace GameMessages {
 		return true;
 	}
 
+	void RequestClientBounce::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(BounceTargetID);
+		bitStream.Write(BounceTargetPosOnServer);
+		bitStream.Write(BouncedObjLinVel);
+		bitStream.Write(RequestSourceID);
+		bitStream.Write(bAllBounced);
+		bitStream.Write(bAllowClientOverride);
+	}
+
+	bool RequestClientBounce::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(BounceTargetID));
+		VALIDATE_READ(bitStream.Read(BounceTargetPosOnServer));
+		VALIDATE_READ(bitStream.Read(BouncedObjLinVel));
+		VALIDATE_READ(bitStream.Read(RequestSourceID));
+		VALIDATE_READ(bitStream.Read(bAllBounced));
+		VALIDATE_READ(bitStream.Read(bAllowClientOverride));
+		return true;
+	}
+
 	void RequestSetPetName::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, name);
 	}

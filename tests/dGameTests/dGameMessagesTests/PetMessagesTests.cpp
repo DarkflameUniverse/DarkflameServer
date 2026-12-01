@@ -349,3 +349,28 @@ TEST_F(PetMessagesTests, GoldenBytes) {
 	despawn.bDeletePet = true;
 	EXPECT_PACKET_EQ(FromHex("80", 1), Payload(despawn));
 }
+
+// A pet bouncer's request (Pet Cove, 2014): the player, no position or velocity, every target bounced, no client override
+TEST_F(PetMessagesTests, RequestClientBounceMatchesLive) {
+	const auto pet = FromLiveCapture<GameMessages::RequestClientBounce>(
+		"5305000c00000000a900000000400004a60354dbb69100000010000000000000000000000000000000000000000000000000a90000000040000480");
+	EXPECT_EQ(pet.target, 288300744895889577);
+	EXPECT_EQ(pet.BounceTargetID, 1152921507051526996);
+	EXPECT_EQ(pet.BounceTargetPosOnServer, NiPoint3Constant::ZERO);
+	EXPECT_EQ(pet.BouncedObjLinVel, NiPoint3Constant::ZERO);
+	EXPECT_EQ(pet.RequestSourceID, 288300744895889577);
+	EXPECT_TRUE(pet.bAllBounced);
+	EXPECT_FALSE(pet.bAllowClientOverride);
+
+	// Another bouncer's: where the server saw the player, and the client may override
+	const auto other = FromLiveCapture<GameMessages::RequestClientBounce>(
+		"5305000c00000000b200000000400004a60354dbb69100000010250da5423aa76043d09bbcc3000000000000000000000000b20000000040000440");
+	EXPECT_EQ(other.RequestSourceID, 288300744895889586);
+	EXPECT_FLOAT_EQ(other.BounceTargetPosOnServer.x, 82.52567f);
+	EXPECT_FLOAT_EQ(other.BounceTargetPosOnServer.y, 224.65323f);
+	EXPECT_FLOAT_EQ(other.BounceTargetPosOnServer.z, -377.2173f);
+	EXPECT_FALSE(other.bAllBounced);
+	EXPECT_TRUE(other.bAllowClientOverride);
+
+	ExpectTruncatedFails(pet);
+}
