@@ -127,7 +127,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * **Scene ghosting** (on by default, `ghosting_scenes`): players get the objects of the scenes the client streams;
   zones without a terrain scene map keep distance ghosting.
 * **Activity matchmaking across worlds:** activity lobbies (survival, racing and the rest) are kept by the chat server,
-  so players on different instances of a zone are matched into the same activity instance, as on live. See
+  so players on different instances of a zone are matched into the same activity instance, as on live. The match's
+  player count reaches the instance (merged 2026-11-30): its zone script gets `ZoneLoadedInfo` with it, so Fire
+  Temple's large-team rules (3+ players: more enemies, Garmadon's health doubled) apply, Frakjaw, survival and waves
+  wait for the players they were started for, and the racing imagination spawners go by it. See
   [docs/Matchmaking.md](docs/Matchmaking.md).
 * **Guilds:** create, invite, ranks, kick, disband and guild chat (`/g`), enabled with a login event
   (`event_N=guilds`). See [docs/Guilds.md](docs/Guilds.md).
