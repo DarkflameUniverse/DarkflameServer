@@ -7,9 +7,9 @@
 //
 // Ported: the Idle, Meander, aggro, tether, GoHome, combat, AiDisable, AiEnable, Dead and WayPointEvent states, the
 // aggroRadius proximity, hits, the tether, the wander and aggro emotes, the attack heartbeat, waypoint paths
-// (Set.WayPointSet, attached_path, groupID: o_WayPointEvents), the template timers, the Follow state
-// (Set.FollowActive) and the name override (Set.OverRideName).
-// Not ported yet: pets (Set.Pet_Active), helpers (Set.Helper) and the custom state.
+// (Set.WayPointSet, attached_path, groupID: o_WayPointEvents) and the template timers.
+// Not ported yet: pets (Set.Pet_Active), the Follow state (Set.FollowActive), helpers (Set.Helper) and the custom
+// state.
 
 #include "dCommonVars.h"
 #include "NiPoint3.h"
@@ -25,20 +25,12 @@ namespace LuaAI {
 	// Set['MovementType']; a script that sets none gets no movement state at all
 	enum class MovementType : uint8_t { None, Guard, Wander, Frozen };
 
-	enum class State : uint8_t { None, Idle, Meander, Aggro, Tether, GoHome, AiDisable, AiEnable, Combat, Dead, WayPointEvent, Follow };
+	enum class State : uint8_t { None, Idle, Meander, Aggro, Tether, GoHome, AiDisable, AiEnable, Combat, Dead, WayPointEvent };
 
 	const char* StateName(State state);
 
 	// The proximity oStart makes for an Aggressive one
 	constexpr const char* AGGRO_PROXIMITY = "aggroRadius";
-	// The proximity Follow.onEnter looks in for the end of the line (a script of its own makes it)
-	constexpr const char* FOLLOWERS_PROXIMITY = "Followers";
-	// Follow.onEnter: the faction whose objects are the line, its FollowTarget and the name it takes
-	constexpr int32_t FOLLOW_FACTION = 7;
-	constexpr float FOLLOW_RADIUS = 3.0f;
-	constexpr float FOLLOW_SPEED = 3.0f;
-	constexpr const char16_t* FOLLOW_NAME = u"scared";
-	constexpr const char16_t* FOLLOW_EMOTE = u"flip";
 	// aggro.onEnter: INITIAL_ATTACK_TIME
 	constexpr float INITIAL_ATTACK_TIME = 1.0f;
 	// The FollowTarget of the aggro state without AggroDist and AggroSpeed
@@ -125,12 +117,6 @@ namespace LuaAI {
 		std::string wayPointSet;
 		std::string attachedPath;
 		bool hasGroupID = false;
-
-		// Set.FollowActive: the Follow state
-		bool followActive = false;
-		// Set.OverRideName / Set.Name
-		bool overrideName = false;
-		std::u16string name;
 	};
 
 	// What the machine needs from the object it runs on: the script API calls the shared Lua makes
@@ -183,18 +169,6 @@ namespace LuaAI {
 		// The waypoint actions that act on other objects or the world (bounce, groupemote, setvar, eqInvent, unInvent,
 		// teleport, pathspeed, removeNPC, DeleteSelf, removeself, spawnOBJ); the machine runs the rest
 		virtual void RunWaypointAction(const std::string& name, const std::string& value, std::optional<uint32_t> savedWayPoint) = 0;
-		virtual LWOOBJID GetObjectID() const = 0;
-		// self:SetName { name }
-		virtual void SetName(const std::u16string& name) = 0;
-		// obj:BelongsToFaction { factionID }.bIsInFaction
-		virtual bool BelongsToFaction(LWOOBJID object, int32_t faction) const = 0;
-		// The PointInLine and Imfollowing vars of the Follow state, which other objects of the line read and set
-		virtual bool GetPointInLine(LWOOBJID object) const = 0;
-		virtual void SetPointInLine(LWOOBJID object, bool pointInLine) = 0;
-		// obj:GetVar("Imfollowing") == "done"
-		virtual bool IsFollowingDone(LWOOBJID object) const = 0;
-		// self:SetVar("Imfollowing", true)
-		virtual void SetImFollowing() = 0;
 	};
 
 	class Machine {
@@ -270,7 +244,6 @@ namespace LuaAI {
 		void GoHomeArrived();
 		void AiDisableEnter();
 		void AiEnableEnter();
-		void FollowEnter();
 
 		// o_main / o_onEvent
 		void AggroEnter();
@@ -329,8 +302,5 @@ namespace LuaAI {
 		int32_t m_WPEventNum = 1;
 		// The Timers var: the names SetStoreTimmer started (its "blank" first entry left out)
 		std::vector<std::string> m_TemplateTimers;
-
-		// EndOfLineTarget: the object of the line Follow.onEnter found last
-		LWOOBJID m_EndOfLineTarget = LWOOBJID_EMPTY;
 	};
 };

@@ -168,35 +168,6 @@ namespace {
 			LOG_DEBUG("Lua AI waypoint action %s on %llu is run by the movement AI", name.c_str(), m_Self->GetObjectID());
 		}
 
-		LWOOBJID GetObjectID() const override { return m_Self->GetObjectID(); }
-
-		// SetName (game message 72) has no DLU message yet, and names otherwise come from the locale
-		void SetName(const std::u16string& name) override {
-			LOG_DEBUG("Lua AI SetName %s on %llu is not sent", GeneralUtils::UTF16ToWTF8(name).c_str(), m_Self->GetObjectID());
-		}
-
-		bool BelongsToFaction(const LWOOBJID object, const int32_t faction) const override {
-			const auto* const other = Game::entityManager->GetEntity(object);
-			const auto* const destroyable = other ? other->GetComponent<DestroyableComponent>() : nullptr;
-			return destroyable && destroyable->HasFaction(faction);
-		}
-
-		bool GetPointInLine(const LWOOBJID object) const override {
-			const auto* const other = Game::entityManager->GetEntity(object);
-			return other && other->GetVar<bool>(u"PointInLine");
-		}
-
-		void SetPointInLine(const LWOOBJID object, const bool pointInLine) override {
-			auto* const other = object == m_Self->GetObjectID() ? m_Self : Game::entityManager->GetEntity(object);
-			if (other) other->SetVar<bool>(u"PointInLine", pointInLine);
-		}
-
-		bool IsFollowingDone(const LWOOBJID object) const override {
-			const auto* const other = Game::entityManager->GetEntity(object);
-			return other && other->GetVarAsString(u"Imfollowing") == "done";
-		}
-
-		void SetImFollowing() override { m_Self->SetVar<std::u16string>(u"Imfollowing", u"true"); }
 
 		// A GoTo or FollowTarget is under way: the arrival is the first frame its movement is done
 		bool moving = false;

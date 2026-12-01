@@ -35,35 +35,6 @@ void LuaAI::Machine::MeanderArrived() {
 	}
 }
 
-// Follow.onEnter: follow the end of the line of faction 7 objects in the Followers proximity, or be its end
-void LuaAI::Machine::FollowEnter() {
-	const auto self = m_Host.GetObjectID();
-	for (const auto object : m_Host.GetProximityObjects(FOLLOWERS_PROXIMITY)) {
-		if (!m_Host.BelongsToFaction(object, FOLLOW_FACTION) || !m_Host.GetPointInLine(object)) continue;
-		m_Host.SetPointInLine(self, true);
-		m_Host.SetPointInLine(object, false);
-		m_EndOfLineTarget = object;
-	}
-	m_Host.SetName(FOLLOW_NAME);
-	// getMyTarget: the myTarget var, which only o_Proximity (not part of this AI) sets, so nil here
-	constexpr LWOOBJID myTarget = LWOOBJID_EMPTY;
-	if (m_EndOfLineTarget != LWOOBJID_EMPTY) {
-		m_Host.SetImFollowing();
-		m_Host.PlayEmote(FOLLOW_EMOTE);
-		if (!m_Host.IsFollowingDone(m_EndOfLineTarget)) {
-			m_Host.FollowTarget(m_EndOfLineTarget, FOLLOW_RADIUS, FOLLOW_SPEED, true);
-		} else {
-			m_Host.SetImFollowing();
-			m_Host.FollowTarget(myTarget, FOLLOW_RADIUS, FOLLOW_SPEED, true);
-		}
-	} else {
-		m_Host.PlayEmote(FOLLOW_EMOTE);
-		m_Host.SetPointInLine(self, true);
-		m_Host.SetImFollowing();
-		m_Host.FollowTarget(myTarget, FOLLOW_RADIUS, FOLLOW_SPEED, true);
-	}
-}
-
 void LuaAI::Machine::TetherEnter() {
 	m_AggroTarget = 2;
 	m_Host.SetImmunity(true);
