@@ -17,6 +17,7 @@ set(DGAMETEST_SOURCES
 	"FireTempleScriptsTests.cpp"
 	"SaveLocationTests.cpp"
 	"NjSpinnerTests.cpp"
+	"LuaAITests.cpp"
 	"CollisionFilterTests.cpp"
 	"MovementBlockerTests.cpp"
 	"ItemSetPassiveAbilityTests.cpp"
