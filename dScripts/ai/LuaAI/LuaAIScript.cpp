@@ -11,8 +11,6 @@
 #include "CDSkillBehaviorTable.h"
 #include "DestroyableComponent.h"
 #include "MovementAIComponent.h"
-#include "RenderComponent.h"
-#include "ZoneFile.h"
 #include "ProximityMonitorComponent.h"
 #include "SkillComponent.h"
 #include "eKillType.h"
@@ -151,24 +149,6 @@ namespace {
 			return std::uniform_int_distribution<int32_t>(min, max)(Game::randomEngine);
 		}
 
-		void FollowWaypoints(const std::string& path, const uint32_t start) override {
-			auto* const movement = m_Self->GetComponent<MovementAIComponent>();
-			if (movement && !path.empty()) movement->SetPath(path, start);
-		}
-
-		// MovementAIComponent goes on along the path by itself
-		void ContinueWaypoints() override {}
-
-		float GetAnimationTime(const std::u16string& animation) const override {
-			return RenderComponent::GetAnimationTime(m_Self, animation);
-		}
-
-		// MovementAIComponent runs the waypoint commands itself, so the waypoints this binding reports have no actions
-		void RunWaypointAction(const std::string& name, const std::string&, std::optional<uint32_t>) override {
-			LOG_DEBUG("Lua AI waypoint action %s on %llu is run by the movement AI", name.c_str(), m_Self->GetObjectID());
-		}
-
-
 		// A GoTo or FollowTarget is under way: the arrival is the first frame its movement is done
 		bool moving = false;
 
@@ -201,12 +181,8 @@ void LuaAIScript::StartLuaAI(Entity* self, const LuaAI::Settings& settings) {
 	// The machines of entities that have since gone
 	std::erase_if(g_Brains, [](const auto& entry) { return entry.second->managed && !Game::entityManager->GetEntity(entry.first); });
 	const bool managed = Game::entityManager->GetEntity(self->GetObjectID()) == self;
-	// The object's own path config, next to the Set table
-	auto withConfig = settings;
-	withConfig.attachedPath = self->GetVarAsString(u"attached_path");
-	withConfig.hasGroupID = !self->GetVarAsString(u"groupID").empty();
 	auto& brain = g_Brains[self->GetObjectID()];
-	brain = std::make_unique<Brain>(self, withConfig, managed);
+	brain = std::make_unique<Brain>(self, settings, managed);
 	brain->machine.Start();
 }
 
@@ -240,28 +216,6 @@ void LuaAIScript::OnDie(Entity* self, Entity* killer) {
 void LuaAIScript::OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) {
 	auto* const brain = GetBrain(self);
 	if (brain) brain->machine.OnNotifyObject(name);
-}
-
-void LuaAIScript::OnWaypointReached(Entity* self, const uint32_t waypointIndex) {
-	auto* const brain = GetBrain(self);
-	if (!brain) return;
-	const auto* const movement = self->GetComponent<MovementAIComponent>();
-	const auto* const path = movement ? movement->GetPath() : nullptr;
-	LuaAI::Arrived msg{};
-	msg.wayPoint = waypointIndex;
-	if (path) {
-		msg.pathName = path->pathName;
-		// Loop and bounce paths have no end
-		msg.isLastPoint = path->pathBehavior == PathBehavior::Once && waypointIndex + 1 >= path->pathWaypoints.size();
-	}
-	// The end of the path is this arrival, not another one once the movement is done
-	brain->host.moving = false;
-	brain->machine.OnArrived(msg);
-}
-
-void LuaAIScript::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
-	auto* const brain = GetBrain(self);
-	if (brain) brain->machine.OnFireEvent(args);
 }
 
 void LuaAIScript::OnUpdate(Entity* self) {

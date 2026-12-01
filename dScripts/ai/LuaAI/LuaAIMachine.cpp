@@ -12,7 +12,6 @@ const char* LuaAI::StateName(const State state) {
 	case State::AiEnable: return "AiEnable";
 	case State::Combat: return "combat";
 	case State::Dead: return "Dead";
-	case State::WayPointEvent: return "WayPointEvent";
 	}
 	return "None";
 }
@@ -26,7 +25,6 @@ bool LuaAI::Machine::HasState(const State state) const {
 	case State::Aggro:
 		return m_Set.movementType == MovementType::Frozen
 			|| (luaMovement && (m_Set.movementType == MovementType::Wander || m_Set.movementType == MovementType::Guard));
-	case State::WayPointEvent: return m_HasWayPointState;
 	default: return true;
 	}
 }
@@ -55,10 +53,9 @@ void LuaAI::Machine::EnterState(const State state) {
 		m_Host.CancelTimer(Timers::MEANDER_PAUSE);
 		break;
 	case State::Dead:
+		// Dead.onEnter: getVarables and CancelTemplateTimers (only the waypoint timers are template timers)
 		GetVarables();
-		CancelTemplateTimers();
 		break;
-	case State::WayPointEvent: WayPointEventEnter(); break;
 	}
 }
 
@@ -86,19 +83,10 @@ void LuaAI::Machine::Start() {
 		SetState(State::Idle);
 	}
 	if (m_Set.movementType == MovementType::Frozen) SetState(State::Idle);
-	// Way Point Event: attached_path is the one loadOnce took from Set.WayPointSet
-	if ((!m_Set.wayPointSet.empty() || !m_AttachedPath.empty() || m_Set.hasGroupID) && !m_Set.suspendLuaMovementAI) {
-		m_HasWayPointState = true;
-		// A grouped object waits for a startpath event; the path loadOnce started is followed again
-		if (!m_Set.hasGroupID) FollowWaypoints();
-	}
 }
 
 void LuaAI::Machine::LoadOnce() {
 	m_AttackingTarget = LWOOBJID_EMPTY;
-	m_AttachedPath = m_Set.attachedPath;
-	if (!m_Set.wayPointSet.empty()) m_AttachedPath = m_Set.wayPointSet;
-	if (!m_Set.suspendLuaMovementAI && !m_AttachedPath.empty()) FollowWaypoints();
 	// SkillTime: the cooldown of the first skill, the attack heartbeat
 	const auto skills = m_Host.GetSkills();
 	if (!skills.empty() && skills.front() != 0) m_SkillTime = m_Host.GetSkillCooldown(skills.front());
@@ -111,7 +99,6 @@ void LuaAI::Machine::LoadOnce() {
 
 void LuaAI::Machine::GetVarables() {
 	m_ReadyToAttack = true;
-	m_WPEventNum = 1;
 	m_AggroEmoteDelay = true;
 	m_AggroTarget = 0;
 	m_InPursuit = false;
@@ -123,15 +110,9 @@ void LuaAI::Machine::SetResetState() {
 	m_InPursuit = false;
 	m_AttackingTarget = LWOOBJID_EMPTY;
 	SetTetherPoint(m_Host.GetPosition(), 0.0f);
-	if (!m_Set.suspendLuaMovementAI) {
-		if (!m_AttachedPath.empty()) {
-			FollowWaypoints();
-			return;
-		}
-		if (m_Set.movementType == MovementType::Wander) {
-			SetState(State::Meander);
-			return;
-		}
+	if (!m_Set.suspendLuaMovementAI && m_Set.movementType == MovementType::Wander) {
+		SetState(State::Meander);
+		return;
 	}
 	if (m_Set.movementType == MovementType::Guard) SetState(State::Idle);
 }
@@ -155,13 +136,14 @@ void LuaAI::Machine::Update() {
 	if (left) OnLeftTetherRadius();
 }
 
-void LuaAI::Machine::OnArrived(const Arrived& msg) {
+void LuaAI::Machine::OnArrived() {
 	switch (m_State) {
 	case State::Meander: MeanderArrived(); break;
 	case State::Aggro: DoAttack(); break;
 	case State::Tether: TetherArrived(); break;
 	case State::GoHome: GoHomeArrived(); break;
-	default: WayPointArrived(msg); break;
+	// The global onArrived only handles waypoint paths
+	default: break;
 	}
 }
 
@@ -187,14 +169,11 @@ void LuaAI::Machine::OnTimerDone(const std::string& name) {
 		SetState(m_Set.suspendLuaAI ? State::Combat : State::Aggro);
 	} else if (name == Timers::MEANDER_PAUSE) {
 		if (!m_Set.suspendLuaMovementAI) SetState(State::Meander);
-	} else if (name == Timers::DELAY_ACTION || name == Timers::DELAY_ACTION_EMOTE) {
-		if (!m_Set.suspendLuaMovementAI) NextWayPointEvent();
 	}
 }
 
 void LuaAI::Machine::OnLeftTetherRadius() {
 	m_AttackingTarget = LWOOBJID_EMPTY;
-	CancelTemplateTimers();
 	GetVarables();
 	m_Host.RestoreHealth();
 	SetState(State::Tether);
@@ -211,7 +190,6 @@ void LuaAI::Machine::OnNotifyObject(const std::string& name) {
 void LuaAI::Machine::AiDisableEnter() {
 	StoreHomePoint();
 	SetTetherPoint(m_Host.GetPosition(), 0.0f);
-	CancelTemplateTimers();
 	m_AiDisabled = true;
 	m_Host.StopPathing();
 }

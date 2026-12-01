@@ -277,7 +277,6 @@ public:
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
 	bool HasPath() const { return m_Path != nullptr; }
-	const Path* GetPath() const { return m_Path; }
 
 	// Follows the target at speed 1 until told otherwise, walking up to it (FollowTarget(target, 0, 1, true))
 	void FollowTarget(const LWOOBJID target);
