@@ -24,9 +24,10 @@ void NjIceRailActivator::OnPlayerRailArrived(Entity* self, Entity* sender, const
 		if (animTime <= 0.0f) animTime = 0.5f;
 
 		const auto blockID = block->GetObjectID();
-		self->AddCallbackTimer(animTime, [self, blockID]() {
+		self->AddCallbackTimer(animTime, [blockID]() {
 			auto* block = Game::entityManager->GetEntity(blockID);
-			if (block) block->Kill(self, eKillType::VIOLENT);
+			// RequestDie with no killer: the block dies through its destroyable, so the client is sent the violent Die
+			if (block) block->Smash(LWOOBJID_EMPTY, eKillType::VIOLENT);
 			});
 		break;
 	}
