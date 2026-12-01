@@ -221,7 +221,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * **Waypoint actions (merged 2026-11-28):** path following waits at a waypoint with actions until ContinueWaypoints,
   as the client's movement AI does; the actions run in order until one pauses, with the client's handlers for bounce,
   stop, delay, emote, groupemote, teleport, pathspeed, removeNPC, changeWP, DeleteSelf, killself, spawnOBJ and
-  playSound.
+  playSound. Objects on the shared Lua AI get the actions in Arrived and send ContinueWaypoints themselves.
+* **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
+  o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
+  fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it; waypoints, pets and
+  the Follow state are not ported yet.
 * **Medusa (merged 2026-11-27):** the Medusa (LOT 6602) and its five snake parts ported from the original scripts
   (`dScripts/ai/WILD/WildMedusa`): it spawns the parts around it, each follows the one before it, and each death turns
   the next part, and last the Medusa, hostile with its colour effect. Movement AI gains `FollowTarget` with a radius,
