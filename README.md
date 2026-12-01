@@ -172,6 +172,13 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   The boss room's rail activators (`L_FIRETEMPLE_BOSS_ACTIVATORS_SERVER`) tell the boss manager which node they were
   used at, and the Fire Temple rocks restart their timers as the Lua does.
   A mover on a time based path turned round between waypoints restarts the stretch's clock, as the client does.
+  Fire Temple audit (merged 2026-11-30): a moving platform waits for its object's script to start up (the entrance
+  elevator spinner stood up at load). Triggers: a FireEvent sets off OnCustomEvent, `startPathing`, `stopPathing` and
+  `Go_To_Waypoint` move platforms, and a platform's arrivals set off OnArrived triggers (the 4 Statues, 8 Spinners and
+  Waves doors, the millstones, the 8 Spinners gate). A rail arrival goes only to the ridden activator; the ice rail
+  breaks one block after its explode animation; riding a rail clears threat; the Garmadon chest sends `bUsed` and
+  stays; fire pits keep burning; flame jets go out on `flamesoff`; lava kills enemies too; the boss portal progresses
+  mission 2094's script task.
   Construction fix (merged 2026-11-30): components are written in the client's read order (a scripted activity before
   its moving platform: the Fire Temple spinner traps crashed the client), and an object spawned by a zone spawner with
   a custom script sends its script component's bit, as the client makes one from the spawner's config ("Bad FX
