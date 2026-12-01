@@ -1,6 +1,4 @@
 #include "MovementMessages.h"
-
-#include <algorithm>
 #include "MovingPlatformComponent.h"
 
 #include "BitStreamUtils.h"
@@ -317,19 +315,20 @@ namespace GameMessages {
 	}
 
 	void PlayerRailArrivedNotification::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		const auto possibleRails = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RAIL_ACTIVATOR);
-		// The notification goes to the activator the player is riding, not to every activator: two ice rails with
-		// different break points would otherwise both act on one rider's waypoint
-		for (auto* possibleRail : possibleRails) {
-			if (!possibleRail) continue;
-			const auto* const railComponent = possibleRail->GetComponent<RailActivatorComponent>();
-			if (!railComponent) continue;
-			const auto& riders = railComponent->GetEntitiesOnRail();
-			if (std::find(riders.begin(), riders.end(), entity.GetObjectID()) == riders.end()) continue;
-			possibleRail->GetScript()->OnPlayerRailArrived(possibleRail, &entity, pathName, waypointNumber);
-			// The activator of this rail tells the scripts that asked to hear of its riders
-			possibleRail->NotifyPlayerRailArrived(pathName, waypointNumber);
+		// The client sends this to the rail activator that started its rail, when that activator asked to be told
+		// (LWOPlayerForcedMovementComponent::msgArrived), so entity is the activator and the sender is the rider
+		// (the rider is the one of its riders whose client sent it)
+		const auto* const rail = entity.GetComponent<RailActivatorComponent>();
+		if (!rail) return;
+		Entity* rider = nullptr;
+		for (const auto riderID : rail->GetEntitiesOnRail()) {
+			auto* const onRail = Game::entityManager->GetEntity(riderID);
+			if (onRail && onRail->GetSystemAddress() == sysAddr) rider = onRail;
 		}
+		if (!rider) return;
+		entity.GetScript()->OnPlayerRailArrived(&entity, rider, pathName, waypointNumber);
+		// The activator tells the scripts that asked to hear of its riders
+		entity.NotifyPlayerRailArrived(pathName, waypointNumber);
 	}
 
 	void SetMountInventoryID::Serialize(RakNet::BitStream& bitStream) const {
