@@ -1010,6 +1010,10 @@ void Entity::OnCollisionLeavePhantom(const LWOOBJID otherEntity) {
 	m_TargetsInPhantom.erase(index);
 }
 
+void Entity::OnZoneLoadedInfo(const GameMessages::ZoneLoadedInfo& info) {
+	GetScript()->OnZoneLoadedInfo(this, info);
+}
+
 void Entity::OnFireEventServerSide(Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3, bool fromClient) {
 	GetScript()->OnFireEventServerSide(this, sender, args, param1, param2, param3);
 	// The client's triggers take OnCustomEvent from the FireEvent message (the NJ Fire Temple doors start pathing on one)
