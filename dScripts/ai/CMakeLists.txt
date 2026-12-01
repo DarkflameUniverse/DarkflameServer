@@ -5,6 +5,7 @@ add_subdirectory(AG)
 add_subdirectory(FV)
 add_subdirectory(GENERAL)
 add_subdirectory(GF)
+add_subdirectory(LuaAI)
 add_subdirectory(MINIGAME)
 add_subdirectory(NP)
 add_subdirectory(NS)
@@ -21,6 +22,7 @@ target_sources(dScriptsAI INTERFACE
 	$<TARGET_OBJECTS:dScriptsAiFV>
 	$<TARGET_OBJECTS:dScriptsAiGeneral>
 	$<TARGET_OBJECTS:dScriptsAiGF>
+	$<TARGET_OBJECTS:dScriptsAiLuaAI>
 	$<TARGET_OBJECTS:dScriptsAiMinigame>
 	$<TARGET_OBJECTS:dScriptsAiNP>
 	$<TARGET_OBJECTS:dScriptsAiNS>
@@ -37,6 +39,7 @@ target_include_directories(dScriptsAI INTERFACE
 	$<TARGET_PROPERTY:dScriptsAiFV,INTERFACE_INCLUDE_DIRECTORIES>
 	$<TARGET_PROPERTY:dScriptsAiGeneral,INTERFACE_INCLUDE_DIRECTORIES>
 	$<TARGET_PROPERTY:dScriptsAiGF,INTERFACE_INCLUDE_DIRECTORIES>
+	$<TARGET_PROPERTY:dScriptsAiLuaAI,INTERFACE_INCLUDE_DIRECTORIES>
 	$<TARGET_PROPERTY:dScriptsAiMinigame,INTERFACE_INCLUDE_DIRECTORIES>
 	$<TARGET_PROPERTY:dScriptsAiNP,INTERFACE_INCLUDE_DIRECTORIES>
 	$<TARGET_PROPERTY:dScriptsAiNS,INTERFACE_INCLUDE_DIRECTORIES>
