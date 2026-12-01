@@ -135,6 +135,28 @@ TEST_F(FireTempleScriptsTest, FireTempleExitAsksToConfirm) {
 	EXPECT_EQ(mock->GetSentPackets().size(), 2u);
 }
 
+// L_ZONE_FIRE_TEMPLE_SERVER keeps ZoneLoadedInfo's player count (the match the instance was started for) as
+// initialPlayerCount; the waves manager plays a large team's waves above 2
+TEST_F(FireTempleScriptsTest, LaunchSizePicksLargeTeam) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	auto* const zone = Game::entityManager->CreateEntity(info, nullptr, nullptr, true, 0x3FFF'FFFFFFFELL);
+	ASSERT_EQ(Game::entityManager->GetZoneControlEntity(), zone);
+	ZoneFireTempleServer zoneScript;
+	WavesManagerServer waves;
+	for (const auto [players, large] : { std::pair{ 0, false }, std::pair{ 2, false }, std::pair{ 3, true }, std::pair{ 4, true } }) {
+		GameMessages::ZoneLoadedInfo loaded;
+		loaded.maxPlayersSoft = players;
+		zoneScript.OnZoneLoadedInfo(zone, loaded);
+		EXPECT_EQ(zone->GetVar<int32_t>(u"initialPlayerCount"), players);
+
+		Entity manager(288300744895900220 + players, info);
+		waves.OnCollisionPhantom(&manager, &manager);
+		EXPECT_EQ(manager.GetVar<bool>(u"LargeTeam"), large) << players;
+	}
+}
+
 // L_EVENT_COUNTER_UTIL: max 1 by default; reaching it fires the max event at its group, once
 TEST_F(FireTempleScriptsTest, EventCounterFiresAtMax) {
 	info.settings.Insert<std::u16string>(u"hit", u"increment");
