@@ -147,7 +147,7 @@ namespace LuaAI {
 		virtual void GoTo(const NiPoint3& target, float speed) = 0;
 		// self:FollowTarget { targetID, radius, speed, keepFollowing }
 		virtual void FollowTarget(LWOOBJID target, float radius, float speed, bool keepFollowing) = 0;
-		// self:FaceTarget { target, degreesOff = 5, keepFacingTarget = true }: it keeps facing it until it moves
+		// self:FaceTarget { target, keepFacingTarget = true }
 		virtual void FaceTarget(LWOOBJID target) = 0;
 		virtual void StopPathing() = 0;
 		virtual void AddTimer(const std::string& name, float time) = 0;
