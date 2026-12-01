@@ -18,6 +18,16 @@
 #include "ScriptComponent.h"
 #include "EntityManager.h"
 #include "BitStream.h"
+#include "02_server/Map/General/Ninjago/NjIceRailActivator.h"
+#include "Character.h"
+#include "CharacterComponent.h"
+#include "CombatMessages.h"
+#include "DestroyableComponent.h"
+#include "MovementMessages.h"
+#include "ObjectMessages.h"
+#include "RailActivatorComponent.h"
+#include "eKillType.h"
+#include "dGameMessagesTests/GameMessageTestUtils.h"
 
 namespace {
 	// A kill counter extension that records its limit events
@@ -341,4 +351,133 @@ TEST_F(FireTempleScriptsTest, BossActivatorTellsTheManagerItsNode) {
 	script.OnUse(activator, player);
 	ASSERT_EQ(listener.nodes.size(), 1u);
 	EXPECT_EQ(listener.nodes[0], 3);
+}
+
+namespace {
+	// The game messages with this ID among captured packets, read into T
+	template<typename T>
+	std::vector<T> SentGameMessages(const std::vector<CapturedPacket>& packets, const MessageType::Game id) {
+		std::vector<T> found;
+		for (const auto& packet : packets) {
+			RakNet::BitStream bitStream(const_cast<unsigned char*>(packet.bytes.data()), packet.bytes.size(), false);
+			bitStream.IgnoreBytes(8); // CLIENT GAME_MSG header
+			LWOOBJID target{};
+			MessageType::Game messageID{};
+			if (!bitStream.Read(target) || !bitStream.Read(messageID) || messageID != id) continue;
+			T msg;
+			if (!msg.Deserialize(bitStream)) continue;
+			msg.target = target;
+			found.push_back(msg);
+		}
+		return found;
+	}
+}
+
+// L_ICE_RAIL_ACTIVATOR_SERVER end to end: the rider uses the ice rail, its client tells the activator (the message's
+// object) of each waypoint; at the break point the block of BlockGroup (level groups end in ';') plays explode at
+// once and, when the animation is done (half a second without one), dies violently
+TEST_F(FireTempleScriptsTest, IceRailBreaksItsBlockAtTheBreakPoint) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+
+	auto activatorInfo = info;
+	activatorInfo.settings.Insert<int32_t>(u"BreakPoint", 4);
+	activatorInfo.settings.Insert<std::u16string>(u"BlockGroup", u"4StatuesIceBlock01");
+	activatorInfo.settings.Insert<std::u16string>(u"rail_path", u"4Statues_I_Rail1");
+	activatorInfo.settings.Insert<bool>(u"rail_notify_activator_arrived", true);
+	auto* const activator = Game::entityManager->CreateEntity(activatorInfo, nullptr, nullptr, false, 288300744895900260);
+	NjIceRailActivator script;
+	activator->AddComponent<ScriptComponent>(-1, "", false)->SetScript(&script);
+	auto* const rail = activator->AddComponent<RailActivatorComponent>(-1);
+
+	auto blockInfo = info;
+	blockInfo.lot = 13186;
+	blockInfo.settings.Insert<std::u16string>(u"groupID", u"4StatuesIceBlock01;");
+	auto* const block = Game::entityManager->CreateEntity(blockInfo, nullptr, nullptr, false, 288300744895900261);
+	auto* const blockDestroyable = block->AddComponent<DestroyableComponent>(-1);
+	blockDestroyable->SetMaxHealth(1.0f);
+	blockDestroyable->SetHealth(1);
+	const auto blockID = block->GetObjectID();
+
+	auto* const rider = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900262);
+	auto character = std::make_unique<Character>(1, nullptr);
+	rider->SetCharacter(character.get());
+	rider->AddComponent<CharacterComponent>(-1, character.get(), GameMessageTestUtils::ClientAddress());
+
+	GameMessages::RequestUse use;
+	GameMessages::RequestUseEvent event(use, *rider);
+	rail->OnRequestUse(event);
+	ASSERT_EQ(rail->GetEntitiesOnRail(), std::vector<LWOOBJID>{ rider->GetObjectID() });
+
+	GameMessages::PlayerRailArrivedNotification arrived;
+	arrived.target = activator->GetObjectID();
+	arrived.pathName = u"4Statues_I_Rail1";
+
+	// Before the break point nothing happens
+	arrived.waypointNumber = 3;
+	auto sent = PacketTestUtils::Capture([&] { arrived.Handle(*activator, GameMessageTestUtils::ClientAddress()); });
+	EXPECT_TRUE(SentGameMessages<GameMessages::PlayAnimation>(sent, MessageType::Game::PLAY_ANIMATION).empty());
+
+	// From a client that is not riding this rail, nothing happens
+	arrived.waypointNumber = 4;
+	sent = PacketTestUtils::Capture([&] { arrived.Handle(*activator, UNASSIGNED_SYSTEM_ADDRESS); });
+	EXPECT_TRUE(SentGameMessages<GameMessages::PlayAnimation>(sent, MessageType::Game::PLAY_ANIMATION).empty());
+
+	// At the break point the block plays explode at once
+	sent = PacketTestUtils::Capture([&] { arrived.Handle(*activator, GameMessageTestUtils::ClientAddress()); });
+	const auto animations = SentGameMessages<GameMessages::PlayAnimation>(sent, MessageType::Game::PLAY_ANIMATION);
+	ASSERT_EQ(animations.size(), 1u);
+	EXPECT_EQ(animations[0].target, blockID);
+	EXPECT_EQ(animations[0].animationID, u"explode");
+	EXPECT_TRUE(animations[0].bPlayImmediate);
+	EXPECT_FALSE(blockDestroyable->GetIsDead());
+
+	// Not before the animation is done (a new timer starts on the next tick)
+	sent = PacketTestUtils::Capture([&] { activator->Update(0.0f); activator->Update(0.4f); });
+	EXPECT_TRUE(SentGameMessages<GameMessages::Die>(sent, MessageType::Game::DIE).empty());
+
+	// Then it dies violently, with no killer (RequestDie names none)
+	sent = PacketTestUtils::Capture([&] { activator->Update(0.2f); });
+	const auto deaths = SentGameMessages<GameMessages::Die>(sent, MessageType::Game::DIE);
+	ASSERT_EQ(deaths.size(), 1u);
+	EXPECT_EQ(deaths[0].target, blockID);
+	EXPECT_EQ(deaths[0].killType, eKillType::VIOLENT);
+	EXPECT_EQ(deaths[0].killerID, LWOOBJID_EMPTY);
+
+	rider->SetCharacter(nullptr);
+}
+
+// A rail activator's subscribers hear a rider's arrival sent to that activator, and only from its riders
+TEST_F(FireTempleScriptsTest, RailArrivalFromTheRiderReachesSubscribers) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	auto* const manager = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900263);
+	auto* const activator = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900264);
+	auto* const rail = activator->AddComponent<RailActivatorComponent>(-1);
+	RailListener listener;
+	activator->Subscribe(manager->GetObjectID(), &listener, "PlayerRailArrivedNotification");
+
+	auto* const rider = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900265);
+	auto character = std::make_unique<Character>(1, nullptr);
+	rider->SetCharacter(character.get());
+	rider->AddComponent<CharacterComponent>(-1, character.get(), GameMessageTestUtils::ClientAddress());
+
+	GameMessages::PlayerRailArrivedNotification arrived;
+	arrived.pathName = u"BossRail";
+	arrived.waypointNumber = 5;
+	// Not riding yet
+	arrived.Handle(*activator, GameMessageTestUtils::ClientAddress());
+	EXPECT_TRUE(listener.waypoints.empty());
+
+	GameMessages::RequestUse use;
+	GameMessages::RequestUseEvent event(use, *rider);
+	rail->OnRequestUse(event);
+	arrived.Handle(*activator, GameMessageTestUtils::ClientAddress());
+	ASSERT_EQ(listener.waypoints.size(), 1u);
+	EXPECT_EQ(listener.waypoints[0], 5);
+
+	activator->Unsubscribe(manager->GetObjectID(), "PlayerRailArrivedNotification");
+	rider->SetCharacter(nullptr);
 }
