@@ -16,6 +16,10 @@ public:
 	void OnTimerDone(Entity* self, std::string timerName) final;
 	void OnDie(Entity* self, Entity* killer) final;
 	void OnUpdate(Entity* self) override;
+	// The waypoints of its path: the global onArrived (o_WayPointEvents)
+	void OnWaypointReached(Entity* self, uint32_t waypointIndex) override;
+	// o_onEvent onFireEvent: startpath
+	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) override;
 	// o_onEvent onNotifyObject: GoHome
 	void OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1 = 0, int32_t param2 = 0) override;
 
