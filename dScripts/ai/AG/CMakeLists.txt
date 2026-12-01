@@ -8,7 +8,6 @@ set(DSCRIPTS_SOURCES_AI_AG
 	"ActSharkPlayerDeathTrigger.cpp"
 	"AgBusDoor.cpp"
 	"AgTurret.cpp"
-	"AgSentinelGuard.cpp"
 	"AgFans.cpp"
 	"AgSalutingNpcs.cpp"
 	"AgJetEffectServer.cpp"
@@ -20,5 +19,5 @@ set(DSCRIPTS_SOURCES_AI_AG
 	"AgQbWall.cpp")
 
 add_library(dScriptsAiAG OBJECT ${DSCRIPTS_SOURCES_AI_AG})
-target_include_directories(dScriptsAiAG PUBLIC "." "${CMAKE_CURRENT_SOURCE_DIR}/../LuaAI")
+target_include_directories(dScriptsAiAG PUBLIC ".")
 target_precompile_headers(dScriptsAiAG REUSE_FROM dScriptsBase)
