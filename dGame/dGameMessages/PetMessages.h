@@ -153,6 +153,21 @@ namespace GameMessages {
 		bool bActive{};
 	};
 
+	// Server -> client. Asks the client to bounce a player off a bouncer (the client works out the trajectory). A pet
+	// bouncer sends it with the position and velocity zero, bAllBounced set and no client override, as live did.
+	struct RequestClientBounce : public NetGameMsg {
+		RequestClientBounce() : NetGameMsg(MessageType::Game::REQUEST_CLIENT_BOUNCE) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		LWOOBJID BounceTargetID{};
+		NiPoint3 BounceTargetPosOnServer{};
+		NiPoint3 BouncedObjLinVel{}; // only springpads use it
+		LWOOBJID RequestSourceID{}; // the bouncer: only that bouncer's copy on the client takes the request
+		bool bAllBounced{}; // the client does not play the bouncer's effect itself
+		bool bAllowClientOverride{}; // the client only bounces if it is near BounceTargetPosOnServer
+	};
+
 	// Client -> server.
 	struct RequestSetPetName : public NetGameMsg {
 		RequestSetPetName() : NetGameMsg(MessageType::Game::REQUEST_SET_PET_NAME) {}
