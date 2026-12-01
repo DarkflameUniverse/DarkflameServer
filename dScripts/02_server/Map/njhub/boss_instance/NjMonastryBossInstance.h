@@ -25,6 +25,8 @@ struct FrakjawWaveEnemy {
 class NjMonastryBossInstance : public ActivityManager {
 public:
 	void OnStartup(Entity* self) override;
+	// How many players the instance was started for (the match's player count)
+	void OnZoneLoadedInfo(Entity* self, const GameMessages::ZoneLoadedInfo& info) override;
 	void OnPlayerLoaded(Entity* self, Entity* player) override;
 	void OnPlayerExit(Entity* self, Entity* player) override;
 	void OnActivityTimerDone(Entity* self, const std::string& name) override;
@@ -95,6 +97,7 @@ private:
 	// Variables
 	const std::u16string TotalPlayersLoadedVariable = u"TotalPlayersLoaded";
 	const std::u16string LargeTeamVariable = u"LargeTeam";
+	const std::u16string ProjectedPlayerLoadVariable = u"ProjectedPlayerLoad";
 	const std::u16string FightStartedVariable = u"FightStarted";
 	const std::u16string LedgeFrakjawVariable = u"LedgeFrakjaw";
 	const std::u16string LowerFrakjawVariable = u"LowerFrakjaw";

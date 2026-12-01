@@ -11,7 +11,6 @@
 #include "BaseCombatAIComponent.h"
 #include "BuffComponent.h"
 #include "SkillComponent.h"
-#include "TeamManager.h"
 #include <algorithm>
 #include "RenderComponent.h"
 
@@ -48,6 +47,10 @@ void NjMonastryBossInstance::OnStartup(Entity* self) {
 	}
 }
 
+void NjMonastryBossInstance::OnZoneLoadedInfo(Entity* self, const GameMessages::ZoneLoadedInfo& info) {
+	self->SetVar<int32_t>(ProjectedPlayerLoadVariable, info.maxPlayersSoft);
+}
+
 void NjMonastryBossInstance::OnPlayerLoaded(Entity* self, Entity* player) {
 	ActivityTimerStop(self, WaitingForPlayersTimer);
 
@@ -77,9 +80,8 @@ void NjMonastryBossInstance::OnPlayerLoaded(Entity* self, Entity* player) {
 	if (totalPlayersLoaded.size() >= 3)
 		self->SetVar<bool>(LargeTeamVariable, true);
 
-	// Start the game if all players in the team have loaded
-	auto* team = TeamManager::Instance()->GetTeam(player->GetObjectID());
-	if (team == nullptr || totalPlayersLoaded.size() == team->members.size()) {
+	// Start the game once every player the instance was started for has loaded (else the 45 second timer starts it)
+	if (totalPlayersLoaded.size() == static_cast<size_t>(self->GetVar<int32_t>(ProjectedPlayerLoadVariable))) {
 		StartFight(self);
 		return;
 	}
