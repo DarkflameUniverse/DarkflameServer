@@ -9,8 +9,7 @@
  * end: up is active (a blade spinner hurts players near it with skill 971, an arrow one shoots skill 972 every
  * skill_pulse_time, a spawn one activates its spawner networks), down is inactive. The variant scripts only pick
  * defaults for type, element_type and the audio.
- * Not as live: the proximities are spheres (live: cylinders of a height), and use is checked when used rather than
- * by the client's use requirements.
+ * Not as live: use is checked when used rather than by the client's use requirements.
  */
 class NjSpinnerServer : public CppScripts::Script {
 public:

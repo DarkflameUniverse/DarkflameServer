@@ -12,11 +12,16 @@
 #include "SkillComponent.h"
 #include "Spawner.h"
 #include "dZoneManager.h"
+#include "dpEntity.h"
 
 namespace {
 	// L_NJ_SPINNER_SERVER's defaults when the level config sets nothing
 	constexpr float DefaultSpinDistance = 3.5f;
 	constexpr float DefaultDamageRadius = 8.0f;
+	constexpr float DefaultDamageHeight = -4.0f;
+	// (the Lua reads damage_offset but always passes this one)
+	constexpr float DefaultDamageVertOffset = -2.0f;
+	constexpr float SpinDistanceHeight = 5.0f;
 	constexpr float DefaultPulseTime = 1.0f;
 	constexpr float DefaultResetTime = 0.0f;
 	constexpr float DamageStartDelay = 1.0f; // after reaching the active position, before the damage proximity starts
@@ -75,7 +80,8 @@ void NjSpinnerServer::OnStartup(Entity* self) {
 		return;
 	}
 
-	self->SetProximityRadius(Number(self, u"spin_distance", DefaultSpinDistance), "spin_distance");
+	// SetProximityRadius{ shapeType = "CYLINDER", height = 5 }
+	self->SetProximityRadius(dpEntity::NewCylinder(self->GetObjectID(), Number(self, u"spin_distance", DefaultSpinDistance), SpinDistanceHeight, 0.0f), "spin_distance");
 
 	if (auto* const platform = self->GetComponent<MovingPlatformComponent>()) platform->StopPathing();
 
@@ -205,7 +211,8 @@ void NjSpinnerServer::OnSpawnedDied(Entity* self, const std::string& network) {
 	self->SetVar<int32_t>(u"TotalSpawnedAlive", alive);
 
 	for (auto* const spawner : Game::zoneManager->GetSpawnersByName(network)) {
-		if (spawner->GetAmountSpawned() == 0) {
+		// SpawnerGetCurrentSpawned: none of its objects is left
+		if (spawner->GetSpawnedObjectIDs().empty()) {
 			spawner->Deactivate();
 			spawner->Reset();
 		}
@@ -275,7 +282,10 @@ void NjSpinnerServer::ToggleDamageProx(Entity* self, const bool on) {
 	if (Text(self, u"type") != "blade") return;
 	const auto audio = Audio(self, u"audioSpinningGUID", m_Defaults.audioSpinning, AudioSpinning);
 	if (on) {
-		self->SetProximityRadius(Number(self, u"damage_radius", DefaultDamageRadius), "damage");
+		// SetProximityRadius{ shapeType = "CYLINDER", radius = damage_radius, height = damage_height,
+		// heightOffset = defaultDamageVertOffset }
+		self->SetProximityRadius(dpEntity::NewCylinder(self->GetObjectID(), Number(self, u"damage_radius", DefaultDamageRadius),
+			Number(self, u"damage_height", DefaultDamageHeight), DefaultDamageVertOffset), "damage");
 		self->SetNetworkVar<std::string>(u"StopAudio2", "");
 		self->SetNetworkVar<std::string>(u"PlayAudio2", audio);
 	} else {
