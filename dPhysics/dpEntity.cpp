@@ -1,6 +1,7 @@
 #include "dpEntity.h"
 #include "dpShapeSphere.h"
 #include "dpShapeBox.h"
+#include "dpShapeCylinder.h"
 #include "dpGrid.h"
 
 dpEntity::dpEntity(const LWOOBJID& objectID, dpShapeType shapeType, bool isStatic) {
@@ -52,6 +53,13 @@ dpEntity::dpEntity(const LWOOBJID& objectID, float radius, bool isStatic) {
 	m_CollisionGroup = 0;
 
 	m_CollisionShape = new dpShapeSphere(this, radius);
+}
+
+dpEntity* dpEntity::NewCylinder(const LWOOBJID& objectID, const float radius, const float height, const float heightOffset) {
+	auto* const entity = new dpEntity(objectID, radius, true);
+	delete entity->m_CollisionShape;
+	entity->m_CollisionShape = new dpShapeCylinder(entity, radius, height, heightOffset);
+	return entity;
 }
 
 dpEntity::~dpEntity() {

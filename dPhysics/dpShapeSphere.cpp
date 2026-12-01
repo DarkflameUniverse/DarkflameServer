@@ -23,6 +23,9 @@ bool dpShapeSphere::IsColliding(dpShapeBase* other) {
 	case dpShapeType::Box:
 		return dpCollisionChecks::CheckSphereBox(m_ParentEntity, other->GetParentEntity());
 
+	case dpShapeType::Cylinder:
+		return dpCollisionChecks::CheckSphereCylinder(m_ParentEntity, other->GetParentEntity());
+
 	default:
 		LOG("No collision detection for: %i-to-%i collision!", static_cast<int32_t>(m_ShapeType), static_cast<int32_t>(other->GetShapeType()));
 	}
