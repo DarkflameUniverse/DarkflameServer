@@ -219,28 +219,28 @@ const std::vector<LWOOBJID> Spawner::GetSpawnedObjectIDs() const {
 }
 
 void Spawner::NotifyOfEntityDeath(const LWOOBJID& objectID) {
-	for (const auto& cb : m_SpawnedEntityDieCallbacks) {
+	m_NeedsUpdate = true;
+	m_WaitTimes.push_back(0.0f);
+
+	// The object is no longer one of ours before anyone hears of its death: a listener asking how many are left
+	// (SpawnerGetCurrentSpawned in the Ninjago spinners) gets 0 when the last one dies
+	auto it = m_Entities.find(objectID);
+	SpawnerNode* const node = it != m_Entities.end() ? it->second : nullptr;
+	if (node) {
+		for (size_t i = 0; i < node->entities.size();) {
+			if (node->entities[i] && node->entities[i] == objectID)
+				node->entities.erase(node->entities.begin() + i);
+			else
+				i++;
+		}
+	}
+	if (it != m_Entities.end()) m_Entities.erase(it);
+
+	for (const auto& cb : std::vector(m_SpawnedEntityDieCallbacks)) {
 		cb();
 	}
 
-	m_NeedsUpdate = true;
-	m_WaitTimes.push_back(0.0f);
-	SpawnerNode* node;
-
-	auto it = m_Entities.find(objectID);
-	if (it != m_Entities.end()) node = it->second;
-	else return;
-
 	if (!node) return;
-
-	for (size_t i = 0; i < node->entities.size();) {
-		if (node->entities[i] && node->entities[i] == objectID)
-			node->entities.erase(node->entities.begin() + i);
-		else
-			i++;
-	}
-
-	m_Entities.erase(objectID);
 
 	// The network this one spawns on the smash of comes back once this object is gone, when none of its objects is
 	// left: resetting one that is still there would kill it, and that death spawns this one again (a quickbuild there
