@@ -180,7 +180,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   `Go_To_Waypoint` move platforms, and a platform's arrivals set off OnArrived triggers (the 4 Statues, 8 Spinners and
   Waves doors, the millstones, the 8 Spinners gate). A rail arrival goes to the activator the client sends it to,
   from one of that rail's riders (the ice blocks had stopped breaking); the ice rail breaks one block, smashed
-  violently after its explode animation; riding a rail clears threat; the Garmadon chest sends `bUsed` and
+  violently after its explode animation; a quickbuild falling apart brings back its crate only when the crate was
+  smashed (the Blades bouncer kept respawning); riding a rail clears threat; the Garmadon chest sends `bUsed` and
   stays; fire pits keep burning; flame jets go out on `flamesoff`; lava kills enemies too; the boss portal progresses
   mission 2094's script task.
   Pet bouncers (merged 2026-11-30): a pet's jump on a pet bouncer switch bounces the players on the bouncer when the
