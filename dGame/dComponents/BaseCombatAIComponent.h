@@ -225,7 +225,7 @@ public:
 	 */
 	void SetAggroRadius(float value);
 
-	// The combat settings a script overrides (an original script's Set table): tetherRadius is how far it chases from
+	// The combat settings a script overrides (the Lua AI's Set table): tetherRadius is how far it chases from
 	// home, AggroDist how far from its target it stops to attack, and the pursuit speed the multiple of its base
 	// speed it chases at
 	void SetHardTetherRadius(const float value) { m_HardTetherRadius = value; }

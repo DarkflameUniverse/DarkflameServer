@@ -88,7 +88,7 @@ public:
 	 */
 	const MovementAIInfo& GetInfo() const;
 
-	// The wander settings a script overrides (an original script's Set table: wanderRadius, WanderSpeed, WanderChance,
+	// The wander settings a script overrides (the Lua AI's Set table: wanderRadius, WanderSpeed, WanderChance,
 	// WanderDelayMin and WanderDelayMax), used as given
 	void SetWanderRadius(const float value) { m_Info.wanderRadius = value; }
 	void SetWanderSpeed(const float value) { m_Info.wanderSpeed = value; }
