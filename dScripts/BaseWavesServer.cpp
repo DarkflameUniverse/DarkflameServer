@@ -14,6 +14,10 @@
 #include "MissionComponent.h"
 #include "Character.h"
 
+void BaseWavesServer::OnZoneLoadedInfo(Entity* self, const GameMessages::ZoneLoadedInfo& info) {
+	self->SetNetworkVar<uint32_t>(NumberOfPlayersVariable, static_cast<uint32_t>(std::max(info.maxPlayersSoft, 0)));
+}
+
 // Done
 void BaseWavesServer::SetGameVariables(Entity* self) {
 	this->constants = std::move(GetConstants());
@@ -35,7 +39,6 @@ void BaseWavesServer::BasePlayerLoaded(Entity* self, Entity* player) {
 	state.waitingPlayers.push_back(player->GetObjectID());
 	state.players.push_back(player->GetObjectID());
 
-	self->SetNetworkVar<uint32_t>(NumberOfPlayersVariable, self->GetNetworkVar<uint32_t>(NumberOfPlayersVariable) + 1);
 	self->SetNetworkVar<std::string>(DefinePlayerToUIVariable, std::to_string(player->GetObjectID()), player->GetSystemAddress());
 
 	// Notify the players of all other players
@@ -104,8 +107,9 @@ void BaseWavesServer::BasePlayerExit(Entity* self, Entity* player) {
 	SetActivityValue(self, player->GetObjectID(), 1, 0);
 	SetActivityValue(self, player->GetObjectID(), 2, 0);
 
-	self->SetNetworkVar<uint32_t>(NumberOfPlayersVariable,
-		std::min(static_cast<uint32_t>(0), self->GetNetworkVar<uint32_t>(NumberOfPlayersVariable) - 1));
+	// One player fewer to wait for
+	const auto numberOfPlayers = self->GetNetworkVar<uint32_t>(NumberOfPlayersVariable);
+	self->SetNetworkVar<uint32_t>(NumberOfPlayersVariable, numberOfPlayers > 0 ? numberOfPlayers - 1 : 0);
 }
 
 // Done
