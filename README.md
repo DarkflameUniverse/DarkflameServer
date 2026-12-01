@@ -184,6 +184,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   smashed (the Blades bouncer kept respawning); riding a rail clears threat; the Garmadon chest sends `bUsed` and
   stays; fire pits keep burning; flame jets go out on `flamesoff`; lava kills enemies too; the boss portal progresses
   mission 2094's script task.
+  Spinners and chests (merged 2026-11-30): the Ninjago spinners' proximities are the Lua's cylinders (a new upright
+  cylinder shape), and a spawn spinner resets its network when its enemies are dead, so it spawns again next time
+  (a spawner's death listeners now run after the dead object has left it). The treasure chest rewards the user's
+  whole team for the team's size and is never removed by the server.
   Relog location (merged 2026-11-30): `save_property_location` keeps the location on properties only; an activity's
   own instance (the Fire Temple) never saves it, so logging back in goes to the world before it.
   Pet bouncers (merged 2026-11-30): a pet's jump on a pet bouncer switch bounces the players on the bouncer when the
