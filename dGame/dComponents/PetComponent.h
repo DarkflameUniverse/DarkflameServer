@@ -34,6 +34,10 @@ public:
 	// State 6: the pet is at the object of its ability (a pet switch or a dig) and waits for its owner to use it.
 	static constexpr uint32_t PET_STATE_AT_ABILITY_OBJECT = 1 << 5;
 
+	// State 4: the pet jumped on a pet bouncer's switch and has not landed yet (live set it from the jump until the
+	// bounce: 0x128 at the switch, then 0x120 again).
+	static constexpr uint32_t PET_STATE_JUMPING_ON_SWITCH = 1 << 3;
+
 	// State 9: the pet is on its way to, or waiting at, the object of its ability (the client's IsPetUsingAbility
 	// checks it).
 	static constexpr uint32_t PET_STATE_USING_ABILITY = 1 << 8;
@@ -42,6 +46,12 @@ public:
 	static constexpr uint32_t PET_STATE_GOING_TO_ABILITY_OBJECT = 1 << 10;
 
 	explicit PetComponent(Entity* parentEntity, const int32_t componentID);
+
+	/**
+	 * The pet landed from its jump on a pet bouncer's switch and the bouncer bounced: it waits on the switch again and
+	 * its owner gets the action button back
+	 */
+	void OnPetBounced();
 
 	void LoadDataFromTemplate() override;
 	void LoadConfigData() override;
@@ -254,9 +264,19 @@ private:
 	void UseAbility();
 
 	/**
+	 * Gives the owner the action button for the pet's ability
+	 */
+	void ShowAbilityButton();
+
+	/**
 	 * Takes the action button away from the owner, if they have it
 	 */
 	void HideAbilityButton();
+
+	/**
+	 * Plays or stops the PetOnSwitch effect on the bouncer of the pet switch object (if it is one)
+	 */
+	static void SetPetOnSwitchEffect(const Entity* object, bool play);
 
 	/**
 	 * Shows the owner a one-time tutorial tooltip

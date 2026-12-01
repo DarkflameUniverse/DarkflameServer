@@ -28,8 +28,18 @@ public:
 	void Run(float deltaTime) override;
 	bool OnRequestUse(GameMessages::RequestUseEvent& event);
 
-	// Enters the switch if entity has one of the factions it responds to (a use, a touch or a pet on it)
+	// Enters the switch if entity has one of the factions it responds to (a use or a touch); a pet bouncer's switch is
+	// only pressed by a pet jumping on it (PetJumped)
 	void EnterIfResponding(Entity* entity);
+
+	/**
+	 * A pet (of a faction the switch responds to) jumped on this pet bouncer's switch. The switch plays its effect and
+	 * animation and is pressed (live never sent it pressed: the clients are not told); once the pet lands, after
+	 * landingTime, the bouncer bounces and the switch lets go, in one server tick. Each jump gets its own bounce.
+	 * @param pet the pet
+	 * @param landingTime seconds until the pet lands: the length of its jump animation
+	 */
+	void PetJumped(Entity* pet, float landingTime);
 
 	Entity* GetParentEntity() const;
 
@@ -127,9 +137,29 @@ private:
 	BouncerComponent* m_PetBouncer = nullptr;
 
 	/**
+	 * Turns the switch on: the activated trigger event, the activation callbacks and the switch's group. A switch that
+	 * is quick built is only turned on once built.
+	 * @return whether it was turned on
+	 */
+	bool Activate(Entity* entity);
+
+	/**
 	 * Turns the switch off: the deactivated trigger event, the activation callbacks and the switch's group
 	 */
 	void Deactivate();
+
+	// Whether entity has one of the factions the switch responds to
+	bool RespondsTo(const Entity* entity) const;
+
+	// The pet landed: the bouncer bounces, the switch lets go and the pet can jump again
+	void ReleasePetBounce(LWOOBJID petID);
+
+	// A pet's jump on a pet bouncer's switch, until it lands
+	struct PendingPetBounce {
+		LWOOBJID pet = LWOOBJID_EMPTY;
+		float timeLeft = 0.0f;
+	};
+	std::vector<PendingPetBounce> m_PendingPetBounces;
 
 	/**
 	 * The level config's is_pressure_switch and is_timed_switch
