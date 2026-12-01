@@ -182,6 +182,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   breaks one block after its explode animation; riding a rail clears threat; the Garmadon chest sends `bUsed` and
   stays; fire pits keep burning; flame jets go out on `flamesoff`; lava kills enemies too; the boss portal progresses
   mission 2094's script task.
+  Pet bouncers (merged 2026-11-30): a pet's jump on a pet bouncer switch bounces the players on the bouncer when the
+  pet lands (its jump animation, 1.2 seconds), in one tick as live: the bouncer turns on, sends `RequestClientBounce`
+  to each player in its volume, plays its bounce effect and turns off, and the switch lets go; two pets jumping bounce
+  twice. Only a switch with `is_timed_switch` resets after `switch_reset_time`; one with neither that nor
+  `is_pressure_switch` stays down until something lets it go.
   Switches and NJ pets (merged 2026-11-30): a pressure switch (`is_pressure_switch` without `is_timed_switch`) stays
   pressed while `switch_users_required` users stand on it and lets go when they step off, with no reset timer (the
   Ninjago Monastery attic platforms no longer turn back after 5 seconds). `L_LIGHTNING_PET_SERVER` is ported (a wild
