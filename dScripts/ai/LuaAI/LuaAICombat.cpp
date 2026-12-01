@@ -33,7 +33,6 @@ void LuaAI::Machine::OnProximityEnter(const LWOOBJID object, const std::string& 
 		SetState(State::Combat);
 		return;
 	}
-	CancelTemplateTimers();
 	m_AttackingTarget = object;
 	StoreHomePoint();
 	// The original reads "tetherRadius", not "Set.tetherRadius": nil, so no tether until aggro.onEnter sets one
@@ -52,7 +51,6 @@ void LuaAI::Machine::ProximityPuls() {
 	m_AttackingTarget = LWOOBJID_EMPTY;
 	for (const auto object : m_Host.GetProximityObjects(AGGRO_PROXIMITY)) {
 		if (!IsAttackable(object)) continue;
-		CancelTemplateTimers();
 		m_AttackingTarget = object;
 		m_AggroTarget = 1;
 		if (m_Set.aggroEmote && m_AggroEmoteDelay) {
@@ -78,7 +76,6 @@ void LuaAI::Machine::OnHit(const LWOOBJID attacker) {
 		if (m_GlobalMyPos) SetTetherPoint(*m_GlobalMyPos, m_Set.tetherRadius);
 	}
 	if (!m_Host.IsEnemy(attacker) || m_Host.IsDead(attacker) || m_Host.IsSelfDead()) return;
-	CancelTemplateTimers();
 	if (m_AggroTarget != 2) SetState(State::Aggro);
 }
 
