@@ -4,42 +4,51 @@
 #include "EntityManager.h"
 #include "dZoneManager.h"
 #include "Loot.h"
-#include "dServer.h"
 
 void MinigameTreasureChestServer::OnUse(Entity* self, Entity* user) {
 	auto* sac = self->GetComponent<ScriptedActivityComponent>();
 	if (sac == nullptr)
 		return;
 
-	if (self->GetVar<bool>(u"used"))
+	// onCheckUseRequirements: once bUsed is set nobody can use it again
+	if (self->GetNetworkVar<bool>(u"bUsed"))
 		return;
-	self->SetVar<bool>(u"used", true);
-	// L_MINIGAME_TREASURE_CHEST_SERVER: bUsed opens the chest on the client and turns off its interact icon
 	self->SetNetworkVar<bool>(u"bUsed", true);
 
 	if (!IsPlayerInActivity(self, user->GetObjectID()))
 		UpdatePlayer(self, user->GetObjectID());
 
-	auto* team = TeamManager::Instance()->GetTeam(user->GetObjectID());
-	uint32_t activityRating = CalculateActivityRating(self, user->GetObjectID());
-	if (self->GetLOT() == frakjawChestId || Game::server->GetZoneID() == 1204) activityRating = team != nullptr ? team->members.size() : 1;
-	Loot::DropActivityLoot(user, self->GetObjectID(), sac->GetActivityID(), activityRating);
+	// DistributeActivityRewards{ userID = player, bUseTeam = true }
+	const auto activityRating = CalculateActivityRating(self, user->GetObjectID());
+	for (auto* const player : Rewarded(user)) {
+		Loot::DropActivityLoot(player, self->GetObjectID(), sac->GetActivityID(), activityRating);
+	}
 
 	sac->PlayerRemove(user->GetObjectID());
 
+	// NotifyObject{ name = "Survival_Update", param1 = 0 } to the zone control (the waves managers take it as an event)
 	auto* zoneControl = Game::zoneManager->GetZoneControlObject();
 	if (zoneControl != nullptr) {
 		zoneControl->OnFireEventServerSide(self, "Survival_Update", 0);
 	}
+}
 
-	// A chest set to stay in the world (the Fire Temple's) is left open; the client only hides the others
-	if (self->GetVar<bool>(u"StaysInWorld")) return;
-	self->Smash(self->GetObjectID());
+std::vector<Entity*> MinigameTreasureChestServer::Rewarded(Entity* user) {
+	std::vector<Entity*> players;
+	auto* const team = TeamManager::Instance()->GetTeam(user->GetObjectID());
+	if (team) {
+		for (const auto memberID : team->members) {
+			if (auto* const member = Game::entityManager->GetEntity(memberID)) players.push_back(member);
+		}
+	}
+	if (players.empty()) players.push_back(user);
+	return players;
 }
 
 uint32_t MinigameTreasureChestServer::CalculateActivityRating(Entity* self, LWOOBJID playerID) {
 	auto* team = TeamManager::Instance()->GetTeam(playerID);
-	return team != nullptr ? team->members.size() * 100 : ActivityManager::CalculateActivityRating(self, playerID) * 100;
+	const auto size = team != nullptr ? static_cast<uint32_t>(team->members.size()) : 0;
+	return size == 0 ? 1 : size;
 }
 
 void MinigameTreasureChestServer::OnStartup(Entity* self) {
