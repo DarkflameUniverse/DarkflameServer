@@ -3,6 +3,7 @@
 #include "dpCollisionFilter.h"
 #include "dpEntity.h"
 #include "dpShapeBox.h"
+#include "BaseCombatAIComponent.h"
 
 using namespace dpCollisionFilter;
 
@@ -107,4 +108,16 @@ TEST(CollisionFilterTests, DetachedVolumesStopColliding) {
 
 	grid.Delete(volume);
 	grid.Delete(player);
+}
+
+TEST(CollisionFilterTests, AggroSensorSeesPlayersAndEnemies) {
+	// Enemies are targets too: the AG Sentinel camp guards (faction 55) fight the stromlings (group 12)
+	constexpr auto sensor = BaseCombatAIComponent::AGGRO_SENSOR_FILTER;
+	EXPECT_TRUE(ShouldCollide(sensor, PLAYER));
+	EXPECT_TRUE(ShouldCollide(sensor, ENEMY));
+	EXPECT_TRUE(ShouldCollide(PLAYER, sensor));
+	EXPECT_TRUE(ShouldCollide(ENEMY, sensor));
+	// Still not trigger walls (group 1) or the guards' own bodies (group 3)
+	EXPECT_FALSE(ShouldCollide(sensor, 1));
+	EXPECT_FALSE(ShouldCollide(sensor, 3));
 }
