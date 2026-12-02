@@ -94,7 +94,7 @@ void BasePropertyServer::BasePlayerLoaded(Entity* self, Entity* player) {
 
 		const auto& mapID = Game::zoneManager->GetZone()->GetZoneID();
 
-		if (propertyOwner > 0) {
+		if (propertyOwner > 0 && player->GetObjectID() != propertyOwner) {
 			auto* missionComponent = player->GetComponent<MissionComponent>();
 
 			if (missionComponent != nullptr) {
