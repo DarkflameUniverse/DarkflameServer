@@ -248,6 +248,30 @@ TEST(LxfmlTests, SplitComplexGroupingFile) {
 	EXPECT_GT(groupCount, 1) << "Should contain multiple groups (all merged into one split)";
 }
 
+TEST(LxfmlTests, SplitSkipsEmptyGroup) {
+	// File has 3 groups, the last with partRefs="", and 2 ungrouped rigid systems
+	std::string data = ReadFile("empty_group.lxfml");
+	ASSERT_FALSE(data.empty()) << "Failed to read empty_group.lxfml from build directory";
+
+	auto results = Lxfml::Split(data);
+	ASSERT_EQ(results.size(), 3);
+
+	size_t totalBricks = 0;
+	for (const auto& res : results) {
+		tinyxml2::XMLDocument doc;
+		ASSERT_EQ(doc.Parse(res.lxfml.c_str()), tinyxml2::XML_SUCCESS);
+		auto* bricks = doc.FirstChildElement("LXFML")->FirstChildElement("Bricks");
+		ASSERT_NE(bricks, nullptr);
+
+		size_t brickCount = 0;
+		for (auto* brick = bricks->FirstChildElement("Brick"); brick; brick = brick->NextSiblingElement("Brick")) brickCount++;
+		EXPECT_GT(brickCount, 0) << "Split produced an empty model";
+		EXPECT_LE(res.center.y, Lxfml::MAX_VALID_Y);
+		totalBricks += brickCount;
+	}
+	EXPECT_EQ(totalBricks, 51);
+}
+
 // Tests for invalid input handling - now working with the improved Split function
 
 TEST(LxfmlTests, InvalidLxfmlHandling) {

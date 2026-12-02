@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -94,9 +95,12 @@ public:
 
 	void SetLogDebugStatements(bool logDebugStatements) { m_logDebugStatements = logDebugStatements; }
 
+	const std::filesystem::path& GetLogDirectory() const { return m_LogDirectory; }
+
 private:
 	void vLog(const char* format, va_list args);
 
 	bool m_logDebugStatements;
+	std::filesystem::path m_LogDirectory;
 	std::vector<std::unique_ptr<Writer>> m_Writers;
 };

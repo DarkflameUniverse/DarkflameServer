@@ -70,7 +70,7 @@ Lxfml::Result Lxfml::NormalizePosition(const std::string_view data, const NiPoin
 	}
 
 	// These points are well out of bounds for an actual player
-	NiPoint3 lowest{ 10'000.0f, 10'000.0f, 10'000.0f };
+	NiPoint3 lowest{ 10'000.0f, INVALID_Y, 10'000.0f };
 	NiPoint3 highest{ -10'000.0f, -10'000.0f, -10'000.0f };
 
 	NiPoint3 delta = NiPoint3Constant::ZERO;
@@ -460,6 +460,9 @@ std::vector<Lxfml::Result> Lxfml::Split(const std::string_view data, const NiPoi
 			// The file is likely malformed, so just skip further processing
 			return results;
 		}		
+		// Groups with no bricks (e.g. partRefs="") would produce an empty model
+		if (bricksIncluded.empty()) continue;
+
 		// include bricks from bricksIncluded into used set
 		for (const auto& b : bricksIncluded) usedBrickRefs.insert(b);
 

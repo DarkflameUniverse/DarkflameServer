@@ -45,6 +45,8 @@
 #include "ModelComponent.h"
 
 #include <sstream>
+#include <ctime>
+#include <fstream>
 #include <future>
 #include <chrono>
 #include <ranges>
@@ -2540,6 +2542,20 @@ void GameMessages::HandleBBBSaveRequest(RakNet::BitStream& inStream, Entity* ent
 
 	auto splitLxfmls = Lxfml::Split(asStr);
 	LOG_DEBUG("Split into %zu models", splitLxfmls.size());
+
+	bool hasInvalidModel = false;
+	for (size_t i = 0; i < splitLxfmls.size(); ++i) {
+		if (splitLxfmls[i].center.y <= Lxfml::MAX_VALID_Y) continue;
+		LOG("ERROR: Split model %zu of %zu from character %llu has an invalid y of %f", i, splitLxfmls.size(), entity->GetObjectID(), splitLxfmls[i].center.y);
+		hasInvalidModel = true;
+	}
+
+	if (hasInvalidModel) {
+		const auto badLxfmlPath = Game::logger->GetLogDirectory() / ("invalid_lxfml_" + std::to_string(entity->GetObjectID()) + "_" + std::to_string(std::time(nullptr)) + ".lxfml");
+		std::ofstream badLxfmlFile(badLxfmlPath, std::ios::out | std::ios::binary);
+		badLxfmlFile << asStr;
+		LOG("ERROR: Saved pre-split lxfml that produced an invalid model to %s", badLxfmlPath.string().c_str());
+	}
 
 	CBITSTREAM;
 	BitStreamUtils::WriteHeader(bitStream, ServiceType::CLIENT, MessageType::Client::BLUEPRINT_SAVE_RESPONSE);
