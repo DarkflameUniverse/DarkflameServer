@@ -491,6 +491,9 @@ std::vector<Lxfml::Result> Lxfml::Split(const std::string_view data, const NiPoi
 				}
 			}
 		}
+		// Rigid systems whose boneRefs map to no bricks would produce an empty model
+		if (bricksIncluded.empty()) continue;
+
 		// mark used
 		for (const auto& b : bricksIncluded) usedBrickRefs.insert(b);
 		usedRigidSystems.insert(rs);

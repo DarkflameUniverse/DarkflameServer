@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<LXFML versionMajor="5" versionMinor="0">
+    <Meta>
+        <Application name="LEGO Universe" versionMajor="0" versionMinor="0"/>
+        <Brand name="LEGOUniverse"/>
+        <BrickSet version="457"/>
+    </Meta>
+    <Bricks>
+        <Brick refID="0" designID="3001">
+            <Part refID="0" designID="3001" materials="23">
+                <Bone refID="0" transformation="1,0,0,0,1,0,0,0,1,0,0,0"/>
+            </Part>
+        </Brick>
+        <Brick refID="1" designID="3001">
+            <Part refID="1" designID="3001" materials="23">
+                <Bone refID="1" transformation="1,0,0,0,1,0,0,0,1,0,0.96,0"/>
+            </Part>
+        </Brick>
+    </Bricks>
+    <RigidSystems>
+        <RigidSystem>
+            <Rigid refID="0" transformation="1,0,0,0,1,0,0,0,1,0,0,0" boneRefs="0,1"/>
+        </RigidSystem>
+        <RigidSystem>
+            <Rigid refID="1" transformation="1,0,0,0,1,0,0,0,1,0,0,0" boneRefs="98,99"/>
+        </RigidSystem>
+        <RigidSystem>
+            <Rigid refID="2" transformation="1,0,0,0,1,0,0,0,1,0,0,0"/>
+        </RigidSystem>
+    </RigidSystems>
+    <GroupSystems>
+        <GroupSystem>
+        </GroupSystem>
+    </GroupSystems>
+</LXFML>

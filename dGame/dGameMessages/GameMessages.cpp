@@ -2546,15 +2546,20 @@ void GameMessages::HandleBBBSaveRequest(RakNet::BitStream& inStream, Entity* ent
 	bool hasInvalidModel = false;
 	for (size_t i = 0; i < splitLxfmls.size(); ++i) {
 		if (splitLxfmls[i].center.y <= Lxfml::MAX_VALID_Y) continue;
-		LOG("ERROR: Split model %zu of %zu from character %llu has an invalid y of %f", i, splitLxfmls.size(), entity->GetObjectID(), splitLxfmls[i].center.y);
+		LOG("ERROR: Split model %zu of %zu from character %llu has an invalid y of %f, discarding it", i, splitLxfmls.size(), entity->GetObjectID(), splitLxfmls[i].center.y);
 		hasInvalidModel = true;
 	}
 
 	if (hasInvalidModel) {
-		const auto badLxfmlPath = Game::logger->GetLogDirectory() / ("invalid_lxfml_" + std::to_string(entity->GetObjectID()) + "_" + std::to_string(std::time(nullptr)) + ".lxfml");
+		std::erase_if(splitLxfmls, [](const Lxfml::Result& result) { return result.center.y > Lxfml::MAX_VALID_Y; });
+
+		const auto badLxfmlPath = Game::logger->GetLogDirectory() / ("invalid_lxfml_" + std::to_string(entity->GetObjectID()) + "_" + std::to_string(localId) + "_" + std::to_string(std::time(nullptr)) + ".lxfml");
 		std::ofstream badLxfmlFile(badLxfmlPath, std::ios::out | std::ios::binary);
-		badLxfmlFile << asStr;
-		LOG("ERROR: Saved pre-split lxfml that produced an invalid model to %s", badLxfmlPath.string().c_str());
+		if (badLxfmlFile << asStr) {
+			LOG("ERROR: Saved pre-split lxfml that produced an invalid model to %s", badLxfmlPath.string().c_str());
+		} else {
+			LOG("ERROR: Failed to save pre-split lxfml that produced an invalid model to %s", badLxfmlPath.string().c_str());
+		}
 	}
 
 	CBITSTREAM;

@@ -272,6 +272,16 @@ TEST(LxfmlTests, SplitSkipsEmptyGroup) {
 	EXPECT_EQ(totalBricks, 51);
 }
 
+TEST(LxfmlTests, SplitSkipsEmptyRigidSystem) {
+	// One valid rigid system, one referencing nonexistent bones, and one with no boneRefs
+	std::string data = ReadFile("empty_rigid_system.lxfml");
+	ASSERT_FALSE(data.empty()) << "Failed to read empty_rigid_system.lxfml from build directory";
+
+	auto results = Lxfml::Split(data);
+	ASSERT_EQ(results.size(), 1);
+	EXPECT_LE(results[0].center.y, Lxfml::MAX_VALID_Y);
+}
+
 // Tests for invalid input handling - now working with the improved Split function
 
 TEST(LxfmlTests, InvalidLxfmlHandling) {
