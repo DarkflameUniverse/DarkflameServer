@@ -4,7 +4,7 @@ std::vector<IPropertyContents::Model> MySQLDatabase::GetPropertyModels(const LWO
 	auto result = ExecuteSelect(
 		"SELECT id, lot, x, y, z, rx, ry, rz, rw, ugc_id, "
 		"behavior_1, behavior_2, behavior_3, behavior_4, behavior_5 "
-		"FROM properties_contents WHERE property_id = ?;", propertyId);
+		"FROM properties_contents WHERE property_id = ? ORDER BY ugc_id, id;", propertyId);
 
 	std::vector<IPropertyContents::Model> toReturn;
 	toReturn.reserve(result->rowsCount());

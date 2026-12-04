@@ -10,6 +10,8 @@ set(LXFMLTESTFILES
     "too_few_values.lxfml"
     "group_issue.lxfml"
     "complex_grouping.lxfml"
+    "empty_group.lxfml"
+    "empty_rigid_system.lxfml"
 )
 
 # Get the folder name and prepend it to the files above
