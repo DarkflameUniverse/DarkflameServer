@@ -20,6 +20,7 @@ set(DWEBTESTS_SOURCES
 	"BehaviorXmlTests.cpp"
 	"CharacterXmlTests.cpp"
 	"CharacterXmlCheckTests.cpp"
+	"RescueLocationTests.cpp"
 	"CharacterRestoreTests.cpp"
 	"ZonePathsTests.cpp"
 	"RawTerrainTests.cpp"
