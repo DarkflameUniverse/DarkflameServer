@@ -133,6 +133,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   3, 4 and 5), so unequipping one of two items with the same buff keeps it; every count down is sent, adding a buff
   again re-sends AddBuff and restarts its timer. A saved buff an item adds again while loading counts once. A dead
   object takes no new buff unless a teammate added it, and leaving a team takes the player's copies of team buffs.
+* **Racing messages as live (2026-12-08):** a racer's car stops taking input when they finish, every racer is told the
+  leaderboard changed (the rewards screen refreshes), a racer who leaves is removed from the others' race, and the
+  start sends ActivityStart before unlocking each car for its own driver. Possession was checked against the client
+  and already matched.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
