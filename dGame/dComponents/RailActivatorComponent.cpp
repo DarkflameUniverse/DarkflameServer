@@ -13,6 +13,7 @@
 #include "Game.h"
 #include "Logger.h"
 #include "RenderComponent.h"
+#include "PlayerForcedMovementComponent.h"
 #include "EntityManager.h"
 #include "eStateChangeType.h"
 
@@ -163,7 +164,17 @@ void RailActivatorComponent::OnRailMovementReady(Entity* originator) const {
 		setRail.railActivatorComponentID = m_ComponentID;
 		setRail.railActivatorObjectID = m_Parent->GetObjectID();
 		setRail.Send(originator->GetSystemAddress());
+		SetRiderOnRail(*originator, true);
 	}
+}
+
+void RailActivatorComponent::SetRiderOnRail(Entity& rider, const bool onRail) {
+	// Live serialized the rider as on the rail once the rail movement was set, and off it when their client said
+	// the movement was over, so other clients (and ones that see the rider later) know
+	auto* const forcedMovement = rider.GetComponent<PlayerForcedMovementComponent>();
+	if (!forcedMovement || forcedMovement->GetPlayerOnRail() == onRail) return;
+	forcedMovement->SetPlayerOnRail(onRail);
+	Game::entityManager->SerializeEntity(rider);
 }
 
 void RailActivatorComponent::OnCancelRailMovement(Entity* originator) {
@@ -205,5 +216,6 @@ void RailActivatorComponent::OnCancelRailMovement(Entity* originator) {
 		// Remove the player after they've signalled they're done railing
 		m_EntitiesOnRail.erase(std::remove(m_EntitiesOnRail.begin(), m_EntitiesOnRail.end(),
 			originator->GetObjectID()), m_EntitiesOnRail.end());
+		SetRiderOnRail(*originator, false);
 	}
 }
