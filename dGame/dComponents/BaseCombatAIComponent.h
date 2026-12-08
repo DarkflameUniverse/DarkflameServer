@@ -11,6 +11,7 @@
 #include "eReplicaComponentType.h"
 #include "dpCollisionFilter.h"
 
+#include <optional>
 #include <vector>
 #include <map>
 
@@ -78,6 +79,20 @@ public:
 
 	// The tether speed a BaseCombatAIComponent row gives (4 without one), before the component exists
 	static float TetherSpeedOf(int32_t componentID);
+
+	// The aggro and tether radii, resolved as the client's LWOBaseCombatAiComponent does
+	struct Radii {
+		float aggro{};
+		float hardTether{};
+		float softTether{};
+	};
+
+	// The BaseCombatAIComponent row's radii over the current ones: negative values are ignored, the soft tether
+	// defaults to the hard one, and neither tether is smaller than the aggro radius
+	static Radii ResolveTemplateRadii(Radii current, std::optional<float> aggro, std::optional<float> hardTether, std::optional<float> softTether);
+
+	// The level config's radii: tetherRadius sets both tethers, softtetherRadius the soft one, aggroRadius the aggro one
+	static Radii ResolveConfigRadii(Radii current, std::optional<float> tether, std::optional<float> softTether, std::optional<float> aggro);
 	~BaseCombatAIComponent() override;
 
 	void Run(float deltaTime) override;

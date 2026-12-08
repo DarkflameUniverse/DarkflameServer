@@ -45,6 +45,24 @@ float BaseCombatAIComponent::TetherSpeedOf(const int32_t componentID) {
 	return !result.eof() && !result.fieldIsNull("tetherSpeed") ? result.getFloatField("tetherSpeed") : 4.0f;
 }
 
+BaseCombatAIComponent::Radii BaseCombatAIComponent::ResolveTemplateRadii(Radii current, const std::optional<float> aggro,
+	const std::optional<float> hardTether, const std::optional<float> softTether) {
+	if (aggro && *aggro >= 0.0f) current.aggro = *aggro;
+	if (hardTether && *hardTether >= 0.0f) current.hardTether = *hardTether;
+	if (current.hardTether < current.aggro) current.hardTether = current.aggro;
+	current.softTether = softTether && *softTether >= 0.0f ? *softTether : current.hardTether;
+	if (current.softTether < current.aggro) current.softTether = current.aggro;
+	return current;
+}
+
+BaseCombatAIComponent::Radii BaseCombatAIComponent::ResolveConfigRadii(Radii current, const std::optional<float> tether,
+	const std::optional<float> softTether, const std::optional<float> aggro) {
+	if (tether) current.hardTether = current.softTether = *tether;
+	if (softTether) current.softTether = *softTether;
+	if (aggro) current.aggro = *aggro;
+	return current;
+}
+
 BaseCombatAIComponent::BaseCombatAIComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&BaseCombatAIComponent::MsgGetObjectReportInfo);
 	m_Target = LWOOBJID_EMPTY;
@@ -69,20 +87,21 @@ void BaseCombatAIComponent::LoadDataFromTemplate() {
 	auto componentResult = componentQuery.execQuery();
 
 	if (!componentResult.eof()) {
-		if (!componentResult.fieldIsNull("aggroRadius"))
-			m_AggroRadius = componentResult.getFloatField("aggroRadius");
+		const auto optionalFloat = [&componentResult](const char* column) -> std::optional<float> {
+			if (componentResult.fieldIsNull(column)) return std::nullopt;
+			return componentResult.getFloatField(column);
+		};
+		const auto radii = ResolveTemplateRadii({ m_AggroRadius, m_HardTetherRadius, m_SoftTetherRadius },
+			optionalFloat("aggroRadius"), optionalFloat("hardTetherRadius"), optionalFloat("softTetherRadius"));
+		m_AggroRadius = radii.aggro;
+		m_HardTetherRadius = radii.hardTether;
+		m_SoftTetherRadius = radii.softTether;
 
 		if (!componentResult.fieldIsNull("tetherSpeed"))
 			m_TetherSpeed = componentResult.getFloatField("tetherSpeed");
 
 		if (!componentResult.fieldIsNull("pursuitSpeed"))
 			m_PursuitSpeed = componentResult.getFloatField("pursuitSpeed");
-
-		if (!componentResult.fieldIsNull("softTetherRadius"))
-			m_SoftTetherRadius = componentResult.getFloatField("softTetherRadius");
-
-		if (!componentResult.fieldIsNull("hardTetherRadius"))
-			m_HardTetherRadius = componentResult.getFloatField("hardTetherRadius");
 
 		m_MinRoundLength = componentResult.getFloatField("minRoundLength");
 		m_MaxRoundLength = componentResult.getFloatField("maxRoundLength");
@@ -114,10 +133,16 @@ void BaseCombatAIComponent::LoadDataFromTemplate() {
 
 // The level config's radii, then the stun and the physics that use them
 void BaseCombatAIComponent::LoadConfigData() {
-	// Get aggro and tether radius from settings and use this if it is present.  Only overwrite the
-	// radii if it is greater than the one in the database.
-	m_AggroRadius = m_Parent->HasVar(u"aggroRadius") ? m_Parent->GetVar<float>(u"aggroRadius") : m_AggroRadius;
-	m_HardTetherRadius = m_Parent->HasVar(u"tetherRadius") ? m_Parent->GetVar<float>(u"tetherRadius") : m_HardTetherRadius;
+	// The level config's radii replace the row's
+	const auto configFloat = [this](const std::u16string& key) -> std::optional<float> {
+		if (!m_Parent->HasVar(key)) return std::nullopt;
+		return m_Parent->GetVar<float>(key);
+	};
+	const auto radii = ResolveConfigRadii({ m_AggroRadius, m_HardTetherRadius, m_SoftTetherRadius },
+		configFloat(u"tetherRadius"), configFloat(u"softtetherRadius"), configFloat(u"aggroRadius"));
+	m_AggroRadius = radii.aggro;
+	m_HardTetherRadius = radii.hardTether;
+	m_SoftTetherRadius = radii.softTether;
 
 	Stun(1.0f);
 
