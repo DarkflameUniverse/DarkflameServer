@@ -35,6 +35,7 @@ A web dashboard for running and moderating a server, started and supervised by m
 * **Update check:** the About page and master's log show whether this is a release or a local development build
   (commit, uncommitted changes), the newest release and how many commits behind; checked on GitHub every few hours,
   never updates by itself (`update_check_*` settings).
+* **Rescue of an offline character:** rewrites the whole saved location (zone, instance, clone, last world, position), not only the world id, so the character never loads with two different locations.
 * **Accounts and sign-in:** staff and player accounts, permissions per rank, two-factor login,
   password resets and registration by email (SMTP or OAuth2), locking after failed sign-ins, scoped API keys with rate
   limits and quotas ([API](docs/DasshboardWebAPI.yaml)).
