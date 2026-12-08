@@ -370,7 +370,7 @@ TEST_F(ReplicaConstructionTest, AConstructionKeepsPendingLevelAndForcedMovementC
 	expected.Write<uint32_t>(7);
 	expected.Write1();
 	expected.Write1(); // on rail
-	expected.Write0(); // show billboard
+	expected.Write1(); // show billboard
 	ExpectSameBits(update, expected);
 
 	RakNet::BitStream again;
@@ -928,4 +928,18 @@ TEST_F(InventoryConstructionTest, PlayerItemsLikeLive) {
 	ExpectSameBits(construction, expected);
 
 	player.SetCharacter(nullptr);
+}
+
+// A player's construction: not on a rail, billboard shown, as every live construction off a rail (Ninjago capture,
+// 172 constructions); a client reading the billboard unset detaches the player's shadow
+TEST_F(ReplicaConstructionTest, APlayersForcedMovementStartsWithItsBillboardShown) {
+	Entity player(1152921506064087009, info);
+	auto* const forcedMovement = player.AddComponent<PlayerForcedMovementComponent>(-1);
+	RakNet::BitStream construction;
+	forcedMovement->Serialize(construction, true);
+	RakNet::BitStream expected;
+	expected.Write1();
+	expected.Write0(); // on rail
+	expected.Write1(); // show billboard
+	ExpectSameBits(construction, expected);
 }

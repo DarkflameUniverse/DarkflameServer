@@ -68,8 +68,9 @@ private:
 	bool m_PlayerOnRail = false;
 
 	/**
-	 * whether the billboard should be showing
+	 * whether the billboard should be showing; shown unless a rail hides it (the client starts it shown, live wrote
+	 * it set, and a client hearing it unset detaches the player's shadow)
 	 */
-	bool m_ShowBillboard = false;
+	bool m_ShowBillboard = true;
 
 };
