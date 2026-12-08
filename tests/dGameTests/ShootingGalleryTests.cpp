@@ -324,3 +324,24 @@ TEST_F(ShootingGalleryTest, TheAimIsSerializedAsLive) {
 	EXPECT_EQ(written, GameMessageTestUtils::FromHex(
 		"800000000010302000000000000044a00000000000001f207bc44861cf22b6a186829920003de25f0000000000000000000000000f8a3dad808000080000405fb333352100").bytes);
 }
+
+// The game's end: the cannon's serialization carries the player's score, streak and accuracy as activity values
+// (live: SetActivityUserData 0, 1 and 2, then the cannon serialized with them; Cannon Cove, 206000 points, streak 20)
+TEST_F(ShootingGalleryTest, TheGamesEndValuesAreSerializedAsLive) {
+	Entity cannon(288300744895891889, info);
+	auto* const shootingGallery = cannon.AddComponent<ShootingGalleryComponent>(-1);
+	shootingGallery->SetCurrentPlayerID(1152921510436607007);
+	shootingGallery->SetActivityValue(1152921510436607007, 0, 206000.0f);
+	shootingGallery->SetActivityValue(1152921510436607007, 1, 20.0f);
+	shootingGallery->SetActivityValue(1152921510436607007, 2, 1.0f);
+
+	RakNet::BitStream out;
+	shootingGallery->Serialize(out, false);
+	constexpr uint32_t activityBits = 1 + 32 + 64 + 10 * 32;
+	ASSERT_GE(out.GetNumberOfBitsUsed(), activityBits);
+	// All but the block's last bit (the last value's lowest, 0 in both), so the comparison ends on a byte
+	std::vector<uint8_t> written((activityBits - 1) / 8);
+	ASSERT_TRUE(out.ReadBits(written.data(), activityBits - 1, false));
+	EXPECT_EQ(written, GameMessageTestUtils::FromHex(
+		"808000000f8a3dad80800008001624a4000050208000401f80000000000000000000000000000000000000000000000000000000").bytes);
+}

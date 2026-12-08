@@ -285,6 +285,17 @@ public:
 	 */
 	void SetInstanceMapID(uint32_t mapID) { m_ActivityInfo.instanceMapID = mapID; };
 
+protected:
+	/**
+	 * Writes the activity's players and their values (the block after the activity's dirty flag)
+	 */
+	void WriteActivityPlayers(RakNet::BitStream& outBitStream) const;
+
+	/**
+	 * Adds the player to the activity's players with no values, if they are not in it yet
+	 */
+	void AddActivityPlayerData(LWOOBJID playerID);
+
 private:
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& msg);
 	/**

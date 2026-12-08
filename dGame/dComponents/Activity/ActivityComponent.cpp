@@ -85,17 +85,23 @@ void ActivityComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsIniti
 	const bool writeActivityInfo = m_DirtyActivityInfo || bIsInitialUpdate;
 	outBitStream.Write(writeActivityInfo);
 	if (writeActivityInfo) {
-		outBitStream.Write<uint32_t>(m_ActivityPlayers.size());
-		if (!m_ActivityPlayers.empty()) {
-			for (const auto& [playerID, values] : m_ActivityPlayers) {
-				outBitStream.Write<LWOOBJID>(playerID);
-				for (const auto& activityValue : values) {
-					outBitStream.Write<float_t>(activityValue);
-				}
-			}
-		}
+		WriteActivityPlayers(outBitStream);
 		if (!bIsInitialUpdate) m_DirtyActivityInfo = false;
 	}
+}
+
+void ActivityComponent::WriteActivityPlayers(RakNet::BitStream& outBitStream) const {
+	outBitStream.Write<uint32_t>(m_ActivityPlayers.size());
+	for (const auto& [playerID, values] : m_ActivityPlayers) {
+		outBitStream.Write<LWOOBJID>(playerID);
+		for (const auto& activityValue : values) {
+			outBitStream.Write<float_t>(activityValue);
+		}
+	}
+}
+
+void ActivityComponent::AddActivityPlayerData(const LWOOBJID playerID) {
+	if (m_ActivityPlayers.try_emplace(playerID).second) m_DirtyActivityInfo = true;
 }
 
 void ActivityComponent::ReloadConfig() {
