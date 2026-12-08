@@ -59,15 +59,9 @@ void BuffComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUp
 			outBitStream.Write(buff.cancelOnUnequip);
 			outBitStream.Write0(); // Cancel on Damage Absorb Ran Out. Generally false from what I can tell
 
-			auto* team = TeamManager::Instance()->GetTeam(buff.source);
-			bool addedByTeammate = false;
-			if (team) {
-				addedByTeammate = std::count(team->members.begin(), team->members.end(), m_Parent->GetObjectID()) > 0;
-			}
-
-			outBitStream.Write(addedByTeammate); // Added by teammate. If source is in the same team as the target, this is true. Otherwise, false.
+			outBitStream.Write(buff.addedByTeammate);
 			outBitStream.Write(buff.applyOnTeammates);
-			if (addedByTeammate) outBitStream.Write(buff.source);
+			if (buff.addedByTeammate) outBitStream.Write(buff.source);
 
 			outBitStream.Write<uint32_t>(buff.refCount);
 		}
@@ -150,18 +144,12 @@ void BuffComponent::RemoveBuffFx(uint32_t buffId, const BuffParameter& buff) {
 
 void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOOBJID source, bool addImmunity,
 	bool cancelOnDamaged, bool cancelOnDeath, bool cancelOnLogout, bool cancelOnRemoveBuff,
-	bool cancelOnUi, bool cancelOnUnequip, bool cancelOnZone, bool applyOnTeammates) {
+	bool cancelOnUi, bool cancelOnUnequip, bool cancelOnZone, bool applyOnTeammates, bool addedByTeammate) {
 	// Prevent buffs from stacking.
 	if (HasBuff(id)) {
 		m_Buffs[id].refCount++;
 		m_Buffs[id].time = duration;
 		return;
-	}
-
-	auto* team = TeamManager::Instance()->GetTeam(source);
-	bool addedByTeammate = false;
-	if (team) {
-		addedByTeammate = std::count(team->members.begin(), team->members.end(), m_Parent->GetObjectID()) > 0;
 	}
 
 	GameMessages::AddBuff addBuff;
@@ -176,7 +164,8 @@ void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOO
 	addBuff.bCancelOnUnEquip = cancelOnUnequip;
 	addBuff.bCancelOnZone = cancelOnZone;
 	addBuff.bIsImmunity = addImmunity;
-	addBuff.i64AddedBy = source;
+	// Live named the source only on a teammate's copy of a team buff
+	addBuff.i64AddedBy = addedByTeammate ? source : LWOOBJID_EMPTY;
 	addBuff.uiBuffID = static_cast<uint32_t>(id);
 	addBuff.uiDurationMS = DurationMs(duration);
 	addBuff.Send(UNASSIGNED_SYSTEM_ADDRESS);
@@ -214,6 +203,8 @@ void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOO
 	buff.cancelOnUi = cancelOnUi;
 	buff.cancelOnUnequip = cancelOnUnequip;
 	buff.cancelOnZone = cancelOnZone;
+	buff.applyOnTeammates = applyOnTeammates;
+	buff.addedByTeammate = addedByTeammate;
 	buff.refCount = 1;
 
 	m_Buffs.emplace(id, buff);
