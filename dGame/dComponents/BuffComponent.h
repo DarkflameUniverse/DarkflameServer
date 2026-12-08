@@ -43,7 +43,14 @@ struct Buff {
 	bool applyOnTeammates = false;
 	// A teammate's copy of a team buff (source is the teammate whose buff it is); not saved
 	bool addedByTeammate = false;
-	uint32_t refCount = 0;
+	// How many times it was added and not yet removed; it goes when this drops below 1. Signed like the client's,
+	// so a count of 0 (saves from before the count was saved) still drops on one removal.
+	int32_t refCount = 0;
+	// The duration it was added with; adding it again restarts this (0: no time limit)
+	float duration = 0;
+	// Loaded from the save and not yet added again while the character loads: the first add takes it over with a
+	// fresh count, as equipped items add their buffs again on every load (see SettleSavedBuffs)
+	bool fromSave = false;
 };
 
 /**
@@ -95,6 +102,15 @@ public:
 	 * @param removeImmunity whether or not to remove immunity on removing the buff
 	 */
 	void RemoveBuff(int32_t id, bool fromUnEquip = false, bool removeImmunity = false, bool ignoreRefCount = false);
+
+	/**
+	 * Called once a loading character's equipment has added its buffs again, before its construction is sent.
+	 * Saved buffs nothing added again stay as saved.
+	 */
+	void SettleSavedBuffs();
+
+	// The count of a buff the entity has, 0 without it
+	int32_t GetRefCount(int32_t id) const;
 
 	/**
 	 * Returns whether or not the entity has a buff identified by `id`

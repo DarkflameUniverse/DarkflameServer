@@ -11,6 +11,7 @@
 #include "PacketTestUtils.h"
 #include "EntityManager.h"
 #include "TeamManager.h"
+#include "tinyxml2.h"
 
 class BuffComponentTest : public GameDependenciesTest {
 protected:
@@ -141,4 +142,78 @@ TEST_F(BuffComponentTest, OwnBuffStaysOnItsTarget) {
 
 	EXPECT_EQ(sent.size(), 1u);
 	EXPECT_FALSE(teammateBuffs->HasBuff(8));
+}
+
+namespace {
+	// A character's save with the given <buff> children
+	std::unique_ptr<tinyxml2::XMLDocument> SaveWithBuffs(const char* buffs) {
+		auto doc = std::make_unique<tinyxml2::XMLDocument>();
+		const std::string xml = std::string("<obj><dest><buff>") + buffs + "</buff></dest></obj>";
+		doc->Parse(xml.c_str());
+		return doc;
+	}
+}
+
+// An equipped item adds its buff again on every load: with the saved buff that must not count 2
+TEST_F(BuffComponentTest, ItemAddingASavedBuffAgainWhileLoadingCountsOnce) {
+	const auto save = SaveWithBuffs(R"(<b id="3" t="0" tk="0" tt="0" s="0" sr="0" b="0" refCount="1" cancelOnDamaged="0" cancelOnDeath="0" cancelOnLogout="1" cancelOnRemoveBuff="1" cancelOnUi="0" cancelOnUnequip="1" cancelOnZone="0" applyOnTeammates="0"/>)");
+	buffs->LoadFromSaveData(*save);
+	ASSERT_EQ(buffs->GetRefCount(3), 1);
+
+	buffs->ApplyBuff(3, 0.0f, target->GetObjectID(), false, false, false, true, true, false, true);
+	buffs->SettleSavedBuffs();
+	EXPECT_EQ(buffs->GetRefCount(3), 1);
+
+	buffs->RemoveBuff(3, true);
+	EXPECT_FALSE(buffs->HasBuff(3));
+}
+
+// A count the save got wrong (or none, from before counts were saved) is replaced by the item's add
+TEST_F(BuffComponentTest, SavedCountIsReplacedWhileLoading) {
+	const auto save = SaveWithBuffs(R"(<b id="3" t="0" tk="0" tt="0" s="0" sr="0" b="0" refCount="5" cancelOnUnequip="1" cancelOnRemoveBuff="1"/><b id="4" t="0" tk="0" s="0" sr="0" b="0"/>)");
+	buffs->LoadFromSaveData(*save);
+	EXPECT_EQ(buffs->GetRefCount(3), 5);
+	EXPECT_EQ(buffs->GetRefCount(4), 0);
+	EXPECT_TRUE(buffs->HasBuff(4));
+
+	buffs->ApplyBuff(3, 0.0f, target->GetObjectID(), false, false, false, true, true, false, true);
+	buffs->ApplyBuff(4, 0.0f, target->GetObjectID(), false, false, false, true, true, false, true);
+	buffs->SettleSavedBuffs();
+	EXPECT_EQ(buffs->GetRefCount(3), 1);
+	EXPECT_EQ(buffs->GetRefCount(4), 1);
+}
+
+// A saved buff nothing adds again while loading stays as saved
+TEST_F(BuffComponentTest, SavedBuffNothingAddsStays) {
+	const auto save = SaveWithBuffs(R"(<b id="55" t="0" tk="0" tt="0" s="0" sr="0" b="0" refCount="1" cancelOnRemoveBuff="1"/>)");
+	buffs->LoadFromSaveData(*save);
+	buffs->SettleSavedBuffs();
+	EXPECT_EQ(buffs->GetRefCount(55), 1);
+
+	RakNet::BitStream construction;
+	buffs->Serialize(construction, true);
+	bool hasBuffs{}; uint32_t count{}, id{};
+	ASSERT_TRUE(construction.Read(hasBuffs) && hasBuffs && construction.Read(count) && construction.Read(id));
+	EXPECT_EQ(count, 1u);
+	EXPECT_EQ(id, 55u);
+}
+
+// Loading unequips and equips the items again: a buff counted down to nothing and added again in the same frame
+// is a new buff, not one the end of the frame takes away
+TEST_F(BuffComponentTest, BuffRemovedAndAddedInOneFrameStays) {
+	buffs->ApplyBuff(3, 0.0f, target->GetObjectID(), false, false, false, true, true, false, true);
+	buffs->RemoveBuff(3, true);
+	EXPECT_FALSE(buffs->HasBuff(3));
+
+	RakNet::BitStream construction;
+	buffs->Serialize(construction, true);
+	bool hasBuffs = true;
+	ASSERT_TRUE(construction.Read(hasBuffs));
+	EXPECT_FALSE(hasBuffs);
+
+	const auto sent = AddBuffs([&] { buffs->ApplyBuff(3, 0.0f, target->GetObjectID(), false, false, false, true, true, false, true); });
+	EXPECT_EQ(sent.size(), 1u);
+	buffs->Run(0.016f);
+	EXPECT_TRUE(buffs->HasBuff(3));
+	EXPECT_EQ(buffs->GetRefCount(3), 1);
 }
