@@ -84,3 +84,17 @@ TEST_F(RacingControlMessagesTests, ARacerLeavingBeforeTheFinishHasNoFinalRank) {
 	EXPECT_EQ(notices[1].paramObj, playerID);
 	EXPECT_EQ(notices[1].singleClient, LWOOBJID_EMPTY);
 }
+
+// The start: ActivityStart to everyone first, then the racer's own vehicle unlocked on the racer's client only (live
+// sent bLockWheels set, the message's default; the client ignores it on an unlock)
+TEST_F(RacingControlMessagesTests, TheStartUnlocksEachVehicleForItsDriver) {
+	RacingControlComponent::SendRaceStart(raceID, { { vehicleID, ClientAddress() } });
+	const auto& sent = Sent();
+	ASSERT_EQ(GameMessageTestUtils::SentGameMessageIds(sent),
+		(std::vector{ MessageType::Game::ACTIVITY_START, MessageType::Game::VEHICLE_UNLOCK_INPUT }));
+	EXPECT_TRUE(sent[0].broadcast);
+	EXPECT_FALSE(sent[1].broadcast);
+	EXPECT_EQ(sent[1].sysAddr, ClientAddress());
+	EXPECT_EQ(FromCapture(sent[0]).bytes, FromHex("5305000c00000000feffffffff3f00009701").bytes);
+	EXPECT_EQ(FromCapture(sent[1]).bytes, FromHex("5305000c0000000006ce010000400004cf0480").bytes);
+}
