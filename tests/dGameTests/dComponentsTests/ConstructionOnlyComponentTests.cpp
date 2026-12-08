@@ -7,6 +7,7 @@
 #include "ChestComponent.h"
 #include "ChoiceBuildComponent.h"
 #include "Entity.h"
+#include "ModuleAssemblyComponent.h"
 #include "RollerComponent.h"
 
 #include <gtest/gtest.h>
@@ -110,4 +111,28 @@ TEST_F(ConstructionOnlyComponentTests, RollerCameraComesFromTheLevel) {
 	EXPECT_EQ(bits, 225u);
 	// 1.0f little endian, the first look-at number
 	EXPECT_EQ(Bytes(*roller, true)[12 + 3], 0x3f);
+}
+
+// A race car as live built it (Dragonmaw and Nimbus Station races): an info flag, no assembly id, no optional parts,
+// then the modules from the car item's "1:8129+1:8130+..." with ';' after each one. Nothing in an update.
+TEST_F(ConstructionOnlyComponentTests, ARaceCarHasItsModulesButNoAssemblyId) {
+	Entity entity(8092, info);
+	auto* const assembly = entity.AddComponent<ModuleAssemblyComponent>(0);
+	assembly->SetUseOptionalParts(false);
+	assembly->SetAssemblyPartsLOTs(u"1:8129+1:8130+1:9330+1:9320+1:9355+1:9365+1:9345");
+	const std::u16string live = u"1:8129;1:8130;1:9330;1:9320;1:9355;1:9365;1:9345;";
+	EXPECT_EQ(assembly->GetAssemblyPartsLOTs(), live);
+
+	RakNet::BitStream expected;
+	expected.Write1(); // info
+	expected.Write0(); // no assembly id
+	expected.Write0(); // no optional parts
+	expected.Write<uint16_t>(live.size());
+	for (const auto character : live) expected.Write(character);
+	uint32_t bits{};
+	EXPECT_EQ(Bytes(*assembly, true, &bits), (std::vector<uint8_t>{ expected.GetData(), expected.GetData() + expected.GetNumberOfBytesUsed() }));
+	EXPECT_EQ(bits, 3u + 16u + 16u * 49u);
+
+	EXPECT_TRUE(Bytes(*assembly, false, &bits).empty());
+	EXPECT_EQ(bits, 0u);
 }
