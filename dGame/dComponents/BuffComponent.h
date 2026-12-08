@@ -11,6 +11,10 @@
 
 class Entity;
 
+namespace GameMessages {
+	struct RemoveTeamBuffs;
+}
+
 /**
  * Extra information on effects to apply after applying a buff, for example whether to buff armor, imag or health and by how much
  */
@@ -111,6 +115,12 @@ public:
 		bool fromRemoveBehavior = false);
 
 	/**
+	 * The player's team broke up for them: their copies of teammates' team buffs count down, as the client does on
+	 * its own (RemoveTeamBuffs is a local message there, so nothing is sent)
+	 */
+	bool OnRemoveTeamBuffs(GameMessages::RemoveTeamBuffs& msg);
+
+	/**
 	 * Called once a loading character's equipment has added its buffs again, before its construction is sent.
 	 * Saved buffs nothing added again stay as saved. The construction does not carry use_ref_count, so, like the
 	 * client, no buff counts up when added again until it is removed and added anew.
@@ -165,6 +175,9 @@ public:
 	static uint32_t DurationMs(float durationSecs);
 
 private:
+	void RemoveBuff(int32_t id, bool fromUnEquip, bool removeImmunity, bool ignoreRefCount, bool fromRemoveBehavior,
+		bool notifyClients);
+
 	/**
 	 * The currently active buffs
 	 */

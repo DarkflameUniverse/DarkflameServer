@@ -249,6 +249,12 @@ namespace GameMessages {
 		bool bDead{};
 	};
 
+	// Local only, as on the client (which sends it to itself when its team breaks up): the player's copies of
+	// teammates' team buffs count down
+	struct RemoveTeamBuffs : public GameMsg {
+		RemoveTeamBuffs() : GameMsg(MessageType::Game::REMOVE_TEAM_BUFFS) {}
+	};
+
 
 	struct GetGMInvis : public GameMsg {
 		GetGMInvis() : GameMsg(MessageType::Game::GET_GM_INVIS) {}
