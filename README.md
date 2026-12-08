@@ -119,6 +119,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   level, GM level and launch precondition, a rail its state and preconditions, a property rent the level's mission.
   Run speed modifiers stack as the client's do, a worn jetpack works again after a world change, and a player with
   PVP on is not its own enemy.
+* **Component audit, buffs and combat AI (merged 2026-12-08):** a buff's duration keeps fractions of a second, a
+  buff with apply_on_teammates also goes to the target's teammates in the world (as live), and the team flags in a
+  buff's construction and AddBuff are as live. Enemies resolve their aggro and tether radii as the client does: a
+  tether is never smaller than the aggro radius, tetherRadius in the level config sets both tethers and
+  softtetherRadius is read.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
