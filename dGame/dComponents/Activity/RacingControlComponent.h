@@ -147,7 +147,7 @@ public:
 
 	/**
 	 * A racer finishing, as live: their vehicle's input is locked on their own client, without braking, then every
-	 * client is told the race's leaderboard changed for them (a client showing the rewards shows it again).
+	 * client is told the race's leaderboard changed for them, four times in a row (a client showing the rewards shows it again).
 	 */
 	static void SendPlayerFinished(LWOOBJID raceID, const RacingPlayerInfo& player, const SystemAddress& driver);
 
