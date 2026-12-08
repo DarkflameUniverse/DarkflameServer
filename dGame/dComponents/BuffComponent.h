@@ -41,6 +41,8 @@ struct Buff {
 	bool cancelOnUnequip = false;
 	bool cancelOnZone = false;
 	bool applyOnTeammates = false;
+	// A teammate's copy of a team buff (source is the teammate whose buff it is); not saved
+	bool addedByTeammate = false;
 	uint32_t refCount = 0;
 };
 
@@ -81,7 +83,8 @@ public:
 	 */
 	void ApplyBuff(int32_t id, float duration, LWOOBJID source, bool addImmunity = false, bool cancelOnDamaged = false,
 		bool cancelOnDeath = true, bool cancelOnLogout = false, bool cancelOnRemoveBuff = true,
-		bool cancelOnUi = false, bool cancelOnUnequip = false, bool cancelOnZone = false, bool applyOnTeammates = false);
+		bool cancelOnUi = false, bool cancelOnUnequip = false, bool cancelOnZone = false, bool applyOnTeammates = false,
+		bool addedByTeammate = false);
 
 	void ApplyBuffFx(uint32_t buffId, const BuffParameter& buffName);
 	void RemoveBuffFx(uint32_t buffId, const BuffParameter& buffName);

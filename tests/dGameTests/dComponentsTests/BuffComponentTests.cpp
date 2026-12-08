@@ -43,3 +43,54 @@ TEST_F(BuffComponentTest, AddBuffKeepsFractionsOfASecond) {
 	ASSERT_EQ(sent.size(), 1u);
 	EXPECT_EQ(sent[0].uiDurationMS, 1500u);
 }
+
+// Live: a buff's own AddBuff has no addedBy, apply_on_teammates is kept and the construction carries it
+TEST_F(BuffComponentTest, OwnBuffHasNoAddedByAndKeepsApplyOnTeammates) {
+	constexpr LWOOBJID caster = 0x1000000000000001LL;
+	const auto sent = AddBuffs([&] {
+		buffs->ApplyBuff(10, 60.0f, caster, false, false, true, false, true, false, false, false, true);
+	});
+	ASSERT_EQ(sent.size(), 1u);
+	EXPECT_FALSE(sent[0].bAddedByTeammate);
+	EXPECT_TRUE(sent[0].bApplyOnTeammates);
+	EXPECT_EQ(sent[0].i64AddedBy, LWOOBJID_EMPTY);
+
+	RakNet::BitStream construction;
+	buffs->Serialize(construction, true);
+	bool hasBuffs{}; uint32_t count{}, id{}; bool hasTime{}; uint32_t ms{};
+	ASSERT_TRUE(construction.Read(hasBuffs) && hasBuffs);
+	ASSERT_TRUE(construction.Read(count) && count == 1u);
+	ASSERT_TRUE(construction.Read(id) && construction.Read(hasTime) && hasTime && construction.Read(ms));
+	EXPECT_EQ(id, 10u);
+	bool flags[8]{};
+	for (auto& flag : flags) ASSERT_TRUE(construction.Read(flag));
+	bool addedByTeammate{}, applyOnTeammates{};
+	ASSERT_TRUE(construction.Read(addedByTeammate) && construction.Read(applyOnTeammates));
+	EXPECT_FALSE(addedByTeammate);
+	EXPECT_TRUE(applyOnTeammates);
+}
+
+// A teammate's copy names its source, in the AddBuff and in the construction
+TEST_F(BuffComponentTest, TeammateCopyNamesItsSource) {
+	constexpr LWOOBJID caster = 0x1000000000000001LL;
+	const auto sent = AddBuffs([&] {
+		buffs->ApplyBuff(10, 60.0f, caster, false, false, true, false, true, false, false, false, false, true);
+	});
+	ASSERT_EQ(sent.size(), 1u);
+	EXPECT_TRUE(sent[0].bAddedByTeammate);
+	EXPECT_FALSE(sent[0].bApplyOnTeammates);
+	EXPECT_EQ(sent[0].i64AddedBy, caster);
+
+	RakNet::BitStream construction;
+	buffs->Serialize(construction, true);
+	bool hasBuffs{}; uint32_t count{}, id{}; bool hasTime{}; uint32_t ms{};
+	ASSERT_TRUE(construction.Read(hasBuffs) && construction.Read(count) && construction.Read(id));
+	ASSERT_TRUE(construction.Read(hasTime) && construction.Read(ms));
+	bool flags[8]{};
+	for (auto& flag : flags) ASSERT_TRUE(construction.Read(flag));
+	bool addedByTeammate{}, applyOnTeammates{};
+	LWOOBJID addedBy{};
+	ASSERT_TRUE(construction.Read(addedByTeammate) && construction.Read(applyOnTeammates) && construction.Read(addedBy));
+	EXPECT_TRUE(addedByTeammate);
+	EXPECT_EQ(addedBy, caster);
+}
