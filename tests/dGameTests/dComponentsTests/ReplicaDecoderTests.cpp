@@ -3,6 +3,7 @@
 // and read back. A component whose Serialize changes without its reader fails here.
 #include "GameDependencies.h"
 #include <gtest/gtest.h>
+#include <optional>
 
 #include "BitStream.h"
 #include "BuffComponent.h"
@@ -366,6 +367,8 @@ TEST_F(ReplicaDecoderTest, LiveModelOutsideAProperty) {
 	EXPECT_FALSE(constructed.contains("(layout did not match)")) << constructed.dump();
 	EXPECT_EQ(Names(constructed), "SIMPLE_PHYSICS ITEM MODEL RENDER DESTROYABLE ");
 	EXPECT_FALSE(FieldsOf(constructed, "MODEL")->contains("behaviors"));
+	// Its config has modelType 0, and so does its model block
+	EXPECT_EQ((*FieldsOf(constructed, "MODEL"))["modelType"], 0u);
 }
 
 // DLU's models: a property model (propertyObjectID in its settings) writes its behaviors, which the client reads with
@@ -387,6 +390,27 @@ TEST_F(ReplicaDecoderTest, ModelBehaviorsOnlyOnPropertyModels) {
 		const auto* fields = FieldsOf(*constructed, onProperty ? "MUTABLE_MODEL_BEHAVIORS" : "MODEL");
 		ASSERT_TRUE(fields) << Names(*constructed);
 		EXPECT_EQ(fields->contains("behaviors"), onProperty);
+	}
+	info.settings.values.clear();
+}
+
+// The model block's model type is the config's modelType (live: equal on every model; -1 on premade property models
+// never given a type, 0 ground, 2 standard); a model without one writes standard
+TEST_F(ReplicaDecoderTest, ModelTypeIsTheConfigModelType) {
+	const ReplicaDecoder::ComponentTable table{ { 6002, { SIMPLE_PHYSICS, ITEM, MODEL } } };
+	for (const auto& [config, written] : std::vector<std::pair<std::optional<int32_t>, uint32_t>>{ { std::nullopt, 2u }, { -1, 0xFFFFFFFFu }, { 0, 0u }, { 2, 2u } }) {
+		info.lot = 6002;
+		info.settings.values.clear();
+		if (config) info.settings.Insert<int32_t>(u"modelType", *config);
+		Entity model(288300744895900220, info);
+		model.AddComponent<SimplePhysicsComponent>(-1);
+		model.AddComponent<ItemComponent>(-1);
+		model.AddComponent<ModelComponent>(-1)->LoadBehaviors();
+		ReplicaDecoder::Session session(table);
+		const auto constructed = session.Decode(Construction(model, 4), 1);
+		ASSERT_TRUE(constructed);
+		EXPECT_FALSE(constructed->contains("(layout did not match)")) << constructed->dump();
+		EXPECT_EQ((*FieldsOf(*constructed, "MODEL"))["modelType"], written);
 	}
 	info.settings.values.clear();
 }
@@ -433,4 +457,6 @@ TEST_F(ReplicaDecoderTest, LivePlacedModel) {
 	EXPECT_NEAR(position[2].get<float>(), -49.6f, 0.001f);
 	EXPECT_EQ((*FieldsOf(*constructed, "ITEM"))["ugID"], "12504");
 	EXPECT_EQ((*FieldsOf(*constructed, "MUTABLE_MODEL_BEHAVIORS"))["behaviors"], 0);
+	EXPECT_NE(config.find("modelType=1:2"), std::string::npos) << config;
+	EXPECT_EQ((*FieldsOf(*constructed, "MUTABLE_MODEL_BEHAVIORS"))["modelType"], 2u);
 }
