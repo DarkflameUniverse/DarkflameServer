@@ -159,9 +159,10 @@ public:
 
 	/**
 	 * A racer's car being ready, as live: every client is told the racer and their vehicle are loaded (live sent this
-	 * at car load, before the racer's client said it was ready), then the vehicle is given its race.
+	 * at car load, before the racer's client said it was ready), then the vehicle is given its race. The wheels are
+	 * not locked from here; live never sent the wheel lock state from the server.
 	 */
-	static void SendVehicleLoaded(LWOOBJID raceID, LWOOBJID playerID, LWOOBJID vehicleID, bool lockWheels);
+	static void SendVehicleLoaded(LWOOBJID raceID, LWOOBJID playerID, LWOOBJID vehicleID);
 
 	/**
 	 * Every racer being ready, as live: every client is told the countdown starts (ACTIVITY_START). Nobody's car is

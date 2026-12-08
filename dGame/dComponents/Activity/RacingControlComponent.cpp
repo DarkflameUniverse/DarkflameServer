@@ -253,7 +253,7 @@ void RacingControlComponent::LoadPlayerVehicle(Entity* player,
 	jetPackMode.Send(UNASSIGNED_SYSTEM_ADDRESS);
 	if (auto* const physics = player->GetComponent<ControllablePhysicsComponent>()) physics->SetJetPackMode(jetPackMode.bUse, jetPackMode.effectID, jetPackMode.bBypassChecks);
 
-	SendVehicleLoaded(m_Parent->GetObjectID(), player->GetObjectID(), carEntity->GetObjectID(), initialLoad);
+	SendVehicleLoaded(m_Parent->GetObjectID(), player->GetObjectID(), carEntity->GetObjectID());
 
 	// Make sure everything has the correct position.
 	GameMessages::Teleport(player->GetObjectID(), startPosition, startRotation, true).SendToClient(player->GetSystemAddress());
@@ -880,7 +880,7 @@ void RacingControlComponent::SendCountdownStart(const LWOOBJID raceID) {
 	notifyRacingClient.Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
-void RacingControlComponent::SendVehicleLoaded(const LWOOBJID raceID, const LWOOBJID playerID, const LWOOBJID vehicleID, const bool lockWheels) {
+void RacingControlComponent::SendVehicleLoaded(const LWOOBJID raceID, const LWOOBJID playerID, const LWOOBJID vehicleID) {
 	GameMessages::RacingPlayerLoaded playerLoaded;
 	playerLoaded.target = raceID;
 	playerLoaded.playerID = playerID;
@@ -891,12 +891,6 @@ void RacingControlComponent::SendVehicleLoaded(const LWOOBJID raceID, const LWOO
 	notifyVehicle.target = vehicleID;
 	notifyVehicle.racingObjectID = raceID;
 	notifyVehicle.Send(UNASSIGNED_SYSTEM_ADDRESS);
-
-	GameMessages::VehicleSetWheelLockState wheelLockState;
-	wheelLockState.target = vehicleID;
-	wheelLockState.bExtraFriction = false;
-	wheelLockState.bLocked = lockWheels;
-	wheelLockState.Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
 void RacingControlComponent::SendRaceStart(const LWOOBJID raceID, const std::vector<std::pair<LWOOBJID, SystemAddress>>& drivers) {
