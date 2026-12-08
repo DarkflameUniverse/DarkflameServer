@@ -885,8 +885,17 @@ void ShootingGalleryCannon::RemovePlayerFromZone(Entity* player) {
 void ShootingGalleryCannon::OnRequestActivityExit(Entity* self, const LWOOBJID player, const bool canceled) {
 	if (canceled) {
 		StopGame(self, canceled);
-		RemovePlayerFromZone(Game::entityManager->GetEntity(player));
+		auto* const playerEntity = Game::entityManager->GetEntity(player);
+		// The activity's part: live sent ActivityExit right after the script's ActivityStop
+		if (playerEntity != nullptr) SendActivityExit(self->GetObjectID(), playerEntity->GetSystemAddress());
+		RemovePlayerFromZone(playerEntity);
 	}
+}
+
+void ShootingGalleryCannon::SendActivityExit(const LWOOBJID cannonID, const SystemAddress& player) {
+	GameMessages::ActivityExit activityExit;
+	activityExit.target = cannonID;
+	activityExit.Send(player);
 }
 
 // --------------------------------------------------------------
