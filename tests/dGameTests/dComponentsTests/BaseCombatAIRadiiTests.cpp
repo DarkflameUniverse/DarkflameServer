@@ -19,11 +19,22 @@ TEST(BaseCombatAIRadii, SoftTetherGrowsAlone) {
 	EXPECT_EQ(radii.softTether, 90.0f);
 }
 
-TEST(BaseCombatAIRadii, NegativeAndMissingValuesKeepTheCurrentOnes) {
+TEST(BaseCombatAIRadii, NegativeValuesKeepTheCurrentOnes) {
 	const auto radii = BaseCombatAIComponent::ResolveTemplateRadii({ 25.0f, 100.0f, 25.0f }, -1.0f, std::nullopt, std::nullopt);
 	EXPECT_EQ(radii.aggro, 25.0f);
 	EXPECT_EQ(radii.hardTether, 100.0f);
 	EXPECT_EQ(radii.softTether, 100.0f); // no soft tether: the hard one
+}
+
+// A NULL aggroRadius (36 rows, e.g. 8 and 61) is 0 as the client reads it; a level config radius still applies
+TEST(BaseCombatAIRadii, NullAggroRadiusIsZeroUnlessTheLevelConfigSetsOne) {
+	auto radii = BaseCombatAIComponent::ResolveTemplateRadii({ 25.0f, 100.0f, 25.0f }, std::nullopt, 50.0f, 40.0f);
+	EXPECT_EQ(radii.aggro, 0.0f);
+	EXPECT_EQ(radii.hardTether, 50.0f);
+	EXPECT_EQ(radii.softTether, 40.0f);
+
+	radii = BaseCombatAIComponent::ResolveConfigRadii(radii, std::nullopt, std::nullopt, 19.0f);
+	EXPECT_EQ(radii.aggro, 19.0f);
 }
 
 // QbSpawner's enemies: aggroRadius 70, softtetherRadius 80, tetherRadius 90
