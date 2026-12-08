@@ -15,6 +15,8 @@
 #include "CDSkillBehaviorTable.h"
 #include "TeamManager.h"
 
+#include <cmath>
+
 std::unordered_map<int32_t, std::vector<BuffParameter>> BuffComponent::m_Cache{};
 
 namespace {
@@ -26,6 +28,10 @@ namespace {
 		{ "speed", "SPEED_" },
 		{ "loot", "LOOT_" }
 	};
+}
+
+uint32_t BuffComponent::DurationMs(const float durationSecs) {
+	return durationSecs > 0.0f ? static_cast<uint32_t>(std::lround(durationSecs * 1000.0f)) : 0;
 }
 
 BuffComponent::BuffComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
@@ -172,7 +178,7 @@ void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOO
 	addBuff.bIsImmunity = addImmunity;
 	addBuff.i64AddedBy = source;
 	addBuff.uiBuffID = static_cast<uint32_t>(id);
-	addBuff.uiDurationMS = static_cast<uint32_t>(duration) * 1000;
+	addBuff.uiDurationMS = DurationMs(duration);
 	addBuff.Send(UNASSIGNED_SYSTEM_ADDRESS);
 
 	float tick = 0;
