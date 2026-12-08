@@ -8,6 +8,7 @@
 #include "ObjectMessages.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "RailActivatorComponent.h"
+#include "PlayerForcedMovementComponent.h"
 
 #include <gtest/gtest.h>
 
@@ -103,4 +104,34 @@ TEST_F(RailActivatorComponentTests, ARailThatIsOnIsUsed) {
 	GameMessages::RequestUseEvent event(use, user);
 	EXPECT_TRUE(rail->OnRequestUse(event));
 	EXPECT_EQ(rail->GetEntitiesOnRail(), std::vector<LWOOBJID>{ 78 });
+}
+
+// The rider is on the rail from the SetRailMovement until their client cancels the movement at the end (live,
+// Ninjago: the rider serialized with player_on_rail set right after SetRailMovement, and unset after their
+// CancelRailMovement)
+TEST_F(RailActivatorComponentTests, TheRiderIsOnTheRailUntilTheMovementEnds) {
+	auto* const rail = entity->AddComponent<RailActivatorComponent>(COMPONENT_ID);
+	Entity user(79, info);
+	auto* const forcedMovement = user.AddComponent<PlayerForcedMovementComponent>(-1);
+	GameMessages::RequestUse use;
+	GameMessages::RequestUseEvent event(use, user);
+	ASSERT_TRUE(rail->OnRequestUse(event));
+	EXPECT_FALSE(forcedMovement->GetPlayerOnRail());
+
+	rail->OnRailMovementReady(&user);
+	EXPECT_TRUE(forcedMovement->GetPlayerOnRail());
+	EXPECT_TRUE(forcedMovement->GetShowBillboard());
+
+	rail->OnCancelRailMovement(&user);
+	EXPECT_FALSE(forcedMovement->GetPlayerOnRail());
+}
+
+// A cancel from a player who is not riding this rail leaves their flag alone
+TEST_F(RailActivatorComponentTests, ACancelFromSomeoneNotOnTheRailChangesNothing) {
+	auto* const rail = entity->AddComponent<RailActivatorComponent>(COMPONENT_ID);
+	Entity user(80, info);
+	auto* const forcedMovement = user.AddComponent<PlayerForcedMovementComponent>(-1);
+	forcedMovement->SetPlayerOnRail(true);
+	rail->OnCancelRailMovement(&user);
+	EXPECT_TRUE(forcedMovement->GetPlayerOnRail());
 }
