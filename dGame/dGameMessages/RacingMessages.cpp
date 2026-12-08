@@ -71,6 +71,21 @@ namespace GameMessages {
 		return true;
 	}
 
+	void VehicleLockInput::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(bLockWheels);
+		bitStream.Write(bLockedPowerslide);
+		BitStreamUtils::WriteOptional(bitStream, fLockedX, 0.0f);
+		BitStreamUtils::WriteOptional(bitStream, fLockedY, 0.0f);
+	}
+
+	bool VehicleLockInput::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(bLockWheels));
+		VALIDATE_READ(bitStream.Read(bLockedPowerslide));
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, fLockedX, 0.0f));
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, fLockedY, 0.0f));
+		return true;
+	}
+
 	void VehicleUnlockInput::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bLockWheels);
 	}

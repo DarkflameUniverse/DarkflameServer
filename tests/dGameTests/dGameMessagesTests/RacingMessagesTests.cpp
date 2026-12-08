@@ -318,3 +318,21 @@ TEST_F(RacingMessagesTests, InboundReadsLikeLegacy) {
 		ExpectTruncatedFails(msg);
 	}
 }
+
+// Live: the lock a racer's vehicle got when it finished (no brakes, nothing held), read and written back
+TEST_F(RacingMessagesTests, VehicleLockInputMatchesLive) {
+	const auto msg = FromLiveCapture<GameMessages::VehicleLockInput>("5305000c0000000006ce010000400004ce0400");
+	EXPECT_EQ(msg.target, 288300744896007686);
+	EXPECT_FALSE(msg.bLockWheels);
+	EXPECT_FALSE(msg.bLockedPowerslide);
+	EXPECT_EQ(msg.fLockedX, 0.0f);
+	EXPECT_EQ(msg.fLockedY, 0.0f);
+	GameMessages::VehicleLockInput held;
+	held.bLockWheels = true;
+	held.fLockedX = 0.5f;
+	held.fLockedY = -1.0f;
+	const auto copy = RoundTrip(held);
+	EXPECT_EQ(copy.fLockedX, 0.5f);
+	EXPECT_EQ(copy.fLockedY, -1.0f);
+	ExpectTruncatedFails(held);
+}

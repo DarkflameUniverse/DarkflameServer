@@ -252,6 +252,7 @@ json ToJson(const GameMessages::ModuleAssemblyQueryData& m);
 json ToJson(const GameMessages::ModularAssemblyNIFCompleted& m);
 json ToJson(const GameMessages::NotifyVehicleOfRacingObject& m);
 json ToJson(const GameMessages::RacingPlayerLoaded& m);
+json ToJson(const GameMessages::VehicleLockInput& m);
 json ToJson(const GameMessages::VehicleUnlockInput& m);
 json ToJson(const GameMessages::VehicleSetWheelLockState& m);
 json ToJson(const GameMessages::RacingSetPlayerResetInfo& m);
@@ -2160,6 +2161,14 @@ json ToJson(const GameMessages::RacingPlayerLoaded& m) {
 	j["vehicleID"] = ToJson(m.vehicleID);
 	return j;
 }
+json ToJson(const GameMessages::VehicleLockInput& m) {
+	json j = json::object();
+	j["bLockWheels"] = ToJson(m.bLockWheels);
+	j["bLockedPowerslide"] = ToJson(m.bLockedPowerslide);
+	j["fLockedX"] = ToJson(m.fLockedX);
+	j["fLockedY"] = ToJson(m.fLockedY);
+	return j;
+}
 json ToJson(const GameMessages::VehicleUnlockInput& m) {
 	json j = json::object();
 	j["bLockWheels"] = ToJson(m.bLockWheels);
@@ -2824,6 +2833,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::MODULAR_ASSEMBLY_NIF_COMPLETED, eDirection::TO_CLIENT, "ModularAssemblyNIFCompleted", &ReadWith<GameMessages::ModularAssemblyNIFCompleted> },
 		{ MessageType::Game::NOTIFY_VEHICLE_OF_RACING_OBJECT, eDirection::TO_CLIENT, "NotifyVehicleOfRacingObject", &ReadWith<GameMessages::NotifyVehicleOfRacingObject> },
 		{ MessageType::Game::RACING_PLAYER_LOADED, eDirection::TO_CLIENT, "RacingPlayerLoaded", &ReadWith<GameMessages::RacingPlayerLoaded> },
+		{ MessageType::Game::VEHICLE_LOCK_INPUT, eDirection::TO_CLIENT, "VehicleLockInput", &ReadWith<GameMessages::VehicleLockInput> },
 		{ MessageType::Game::VEHICLE_UNLOCK_INPUT, eDirection::TO_CLIENT, "VehicleUnlockInput", &ReadWith<GameMessages::VehicleUnlockInput> },
 		{ MessageType::Game::VEHICLE_SET_WHEEL_LOCK_STATE, eDirection::TO_CLIENT, "VehicleSetWheelLockState", &ReadWith<GameMessages::VehicleSetWheelLockState> },
 		{ MessageType::Game::RACING_SET_PLAYER_RESET_INFO, eDirection::TO_CLIENT, "RacingSetPlayerResetInfo", &ReadWith<GameMessages::RacingSetPlayerResetInfo> },
