@@ -39,6 +39,16 @@ protected:
 	std::vector<GameMessages::AddBuff> AddBuffs(const std::function<void()>& send) {
 		return GameMessageTestUtils::SentGameMessages<GameMessages::AddBuff>(PacketTestUtils::Capture(send));
 	}
+
+	std::vector<GameMessages::RemoveBuff> RemoveBuffs(const std::function<void()>& send) {
+		return GameMessageTestUtils::SentGameMessages<GameMessages::RemoveBuff>(PacketTestUtils::Capture(send));
+	}
+
+	// An item's stacking buff as live sent it (buffs 3, 4 and 5): cancel on logout, remove buff and unequip
+	void AddItemBuff(const int32_t id, const float duration = 0.0f) {
+		buffs->ApplyBuff(id, duration, target->GetObjectID(), false, false, false, true, true, false, true, false, false,
+			false, true);
+	}
 };
 
 // Live sent buff 33's 1.5 s as 1500 ms; whole seconds only would make it 1000
@@ -215,5 +225,77 @@ TEST_F(BuffComponentTest, BuffRemovedAndAddedInOneFrameStays) {
 	EXPECT_EQ(sent.size(), 1u);
 	buffs->Run(0.016f);
 	EXPECT_TRUE(buffs->HasBuff(3));
+	EXPECT_EQ(buffs->GetRefCount(3), 1);
+}
+
+// Two items with the same stacking buff: unequipping one keeps it, on the server as on the client
+TEST_F(BuffComponentTest, StackingBuffCountsEachItem) {
+	const auto added = AddBuffs([&] { AddItemBuff(3); AddItemBuff(3); });
+	ASSERT_EQ(added.size(), 2u);
+	EXPECT_TRUE(added[0].bUseRefCount);
+	EXPECT_TRUE(added[1].bUseRefCount);
+	EXPECT_EQ(buffs->GetRefCount(3), 2);
+
+	auto removed = RemoveBuffs([&] { buffs->RemoveBuff(3, true); });
+	ASSERT_EQ(removed.size(), 1u);
+	EXPECT_TRUE(removed[0].bFromUnEquip);
+	EXPECT_TRUE(buffs->HasBuff(3));
+	EXPECT_EQ(buffs->GetRefCount(3), 1);
+
+	removed = RemoveBuffs([&] { buffs->RemoveBuff(3, true); });
+	EXPECT_EQ(removed.size(), 1u);
+	EXPECT_FALSE(buffs->HasBuff(3));
+}
+
+// Without use_ref_count adding it again sends an AddBuff but counts 1, so one removal takes it
+TEST_F(BuffComponentTest, BuffWithoutRefCountDoesNotStack) {
+	const auto added = AddBuffs([&] {
+		buffs->ApplyBuff(32, 0.0f, target->GetObjectID());
+		buffs->ApplyBuff(32, 0.0f, target->GetObjectID());
+	});
+	ASSERT_EQ(added.size(), 2u);
+	EXPECT_FALSE(added[1].bUseRefCount);
+	EXPECT_EQ(buffs->GetRefCount(32), 1);
+
+	buffs->RemoveBuff(32);
+	EXPECT_FALSE(buffs->HasBuff(32));
+}
+
+// Adding it again starts the timer over with the duration it was first added with
+TEST_F(BuffComponentTest, AddingAgainRestartsTheFirstDuration) {
+	buffs->ApplyBuff(33, 10.0f, target->GetObjectID());
+	buffs->Run(6.0f);
+	buffs->ApplyBuff(33, 20.0f, target->GetObjectID());
+	buffs->Run(9.0f);
+	EXPECT_TRUE(buffs->HasBuff(33));
+	buffs->Run(2.0f);
+	EXPECT_FALSE(buffs->HasBuff(33));
+}
+
+// A buff runs out whatever its count
+TEST_F(BuffComponentTest, StackedBuffRunsOut) {
+	AddItemBuff(3, 1.0f);
+	AddItemBuff(3, 1.0f);
+	buffs->Run(1.5f);
+	buffs->Run(0.0f);
+	EXPECT_FALSE(buffs->HasBuff(3));
+}
+
+// A RemoveBuff behavior only counts down a buff added with cancel_on_remove_buff
+TEST_F(BuffComponentTest, RemoveBehaviorOnlyCountsDownCancelOnRemoveBuff) {
+	buffs->ApplyBuff(7, 0.0f, target->GetObjectID(), false, false, true, false, false);
+	const auto removed = RemoveBuffs([&] { buffs->RemoveBuff(7, false, false, false, true); });
+	EXPECT_TRUE(removed.empty());
+	EXPECT_TRUE(buffs->HasBuff(7));
+
+	buffs->RemoveBuff(7);
+	EXPECT_FALSE(buffs->HasBuff(7));
+}
+
+// The construction has no use_ref_count, so after loading a buff the client got in it does not stack
+TEST_F(BuffComponentTest, BuffInTheConstructionDoesNotStack) {
+	AddItemBuff(3);
+	buffs->SettleSavedBuffs();
+	AddItemBuff(3);
 	EXPECT_EQ(buffs->GetRefCount(3), 1);
 }

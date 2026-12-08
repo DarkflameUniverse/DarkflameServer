@@ -46,6 +46,9 @@ struct Buff {
 	// How many times it was added and not yet removed; it goes when this drops below 1. Signed like the client's,
 	// so a count of 0 (saves from before the count was saved) still drops on one removal.
 	int32_t refCount = 0;
+	// Added with use_ref_count: adding it again counts up. Not saved and not in the construction, as the client
+	// only has it from an AddBuff
+	bool useRefCount = false;
 	// The duration it was added with; adding it again restarts this (0: no time limit)
 	float duration = 0;
 	// Loaded from the save and not yet added again while the character loads: the first add takes it over with a
@@ -91,21 +94,26 @@ public:
 	void ApplyBuff(int32_t id, float duration, LWOOBJID source, bool addImmunity = false, bool cancelOnDamaged = false,
 		bool cancelOnDeath = true, bool cancelOnLogout = false, bool cancelOnRemoveBuff = true,
 		bool cancelOnUi = false, bool cancelOnUnequip = false, bool cancelOnZone = false, bool applyOnTeammates = false,
-		bool addedByTeammate = false);
+		bool addedByTeammate = false, bool useRefCount = false);
 
 	void ApplyBuffFx(uint32_t buffId, const BuffParameter& buffName);
 	void RemoveBuffFx(uint32_t buffId, const BuffParameter& buffName);
 
 	/**
-	 * Removes a buff from the parent entity, reversing its effects
+	 * Counts a buff down and removes it, reversing its effects, once its count drops below 1
 	 * @param id the id of the buff to remove
+	 * @param fromUnEquip an item was unequipped: only a buff added with cancelOnUnequip counts down
 	 * @param removeImmunity whether or not to remove immunity on removing the buff
+	 * @param ignoreRefCount remove it whatever its count (death, expiry)
+	 * @param fromRemoveBehavior a RemoveBuff behavior: only a buff added with cancelOnRemoveBuff counts down
 	 */
-	void RemoveBuff(int32_t id, bool fromUnEquip = false, bool removeImmunity = false, bool ignoreRefCount = false);
+	void RemoveBuff(int32_t id, bool fromUnEquip = false, bool removeImmunity = false, bool ignoreRefCount = false,
+		bool fromRemoveBehavior = false);
 
 	/**
 	 * Called once a loading character's equipment has added its buffs again, before its construction is sent.
-	 * Saved buffs nothing added again stay as saved.
+	 * Saved buffs nothing added again stay as saved. The construction does not carry use_ref_count, so, like the
+	 * client, no buff counts up when added again until it is removed and added anew.
 	 */
 	void SettleSavedBuffs();
 

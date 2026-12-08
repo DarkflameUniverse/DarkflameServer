@@ -33,4 +33,6 @@ public:
 	void Load() override;
 private:
 	bool m_ApplyOnTeammates;
+	// Adding the buff again counts up (live: buffs 3, 4 and 5)
+	bool m_UseRefCount;
 };

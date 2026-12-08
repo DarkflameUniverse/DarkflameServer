@@ -99,8 +99,9 @@ void BuffComponent::Run(float deltaTime) {
 
 		buff.second.time -= deltaTime;
 
+		// Runs out whatever its count, as on the client
 		if (buff.second.time <= 0.0f) {
-			RemoveBuff(buff.first);
+			RemoveBuff(buff.first, false, false, true);
 		}
 	}
 
@@ -148,18 +149,40 @@ void BuffComponent::RemoveBuffFx(uint32_t buffId, const BuffParameter& buff) {
 
 void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOOBJID source, bool addImmunity,
 	bool cancelOnDamaged, bool cancelOnDeath, bool cancelOnLogout, bool cancelOnRemoveBuff,
-	bool cancelOnUi, bool cancelOnUnequip, bool cancelOnZone, bool applyOnTeammates, bool addedByTeammate) {
+	bool cancelOnUi, bool cancelOnUnequip, bool cancelOnZone, bool applyOnTeammates, bool addedByTeammate,
+	bool useRefCount) {
+	// Live sent an AddBuff for every add, also of a buff the target already had
+	GameMessages::AddBuff addBuff;
+	addBuff.target = m_Parent->GetObjectID();
+	addBuff.bAddedByTeammate = addedByTeammate;
+	addBuff.bApplyOnTeammates = applyOnTeammates;
+	addBuff.bCancelOnDamaged = cancelOnDamaged;
+	addBuff.bCancelOnDeath = cancelOnDeath;
+	addBuff.bCancelOnLogOut = cancelOnLogout;
+	addBuff.bCancelOnRemoveBuff = cancelOnRemoveBuff;
+	addBuff.bCancelOnUI = cancelOnUi;
+	addBuff.bCancelOnUnEquip = cancelOnUnequip;
+	addBuff.bCancelOnZone = cancelOnZone;
+	addBuff.bIsImmunity = addImmunity;
+	addBuff.bUseRefCount = useRefCount;
+	// Live named the source only on a teammate's copy of a team buff
+	addBuff.i64AddedBy = addedByTeammate ? source : LWOOBJID_EMPTY;
+	addBuff.uiBuffID = static_cast<uint32_t>(id);
+	addBuff.uiDurationMS = DurationMs(duration);
+
 	const auto existing = m_Buffs.find(id);
 	// A buff counted down to nothing stays in m_Buffs until the end of the frame: adding it again adds it anew
 	const bool removing = m_BuffsToRemove.erase(id) > 0;
 	if (existing != m_Buffs.end() && !removing) {
 		auto& buff = existing->second;
+		addBuff.Send(UNASSIGNED_SYSTEM_ADDRESS);
 		if (buff.fromSave) {
 			// Loading: the save still has this buff, and an equipped item (or anything else) adds it again. The add
 			// takes the saved one over with a fresh count, so a saved buff and its item's add don't count 2.
 			// Its effects were applied with the other saved buffs.
 			buff.fromSave = false;
 			buff.refCount = 1;
+			buff.useRefCount = useRefCount;
 			buff.time = duration;
 			buff.duration = duration;
 			buff.source = source;
@@ -174,27 +197,13 @@ void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOO
 			buff.addedByTeammate = addedByTeammate;
 			return;
 		}
-		buff.refCount++;
-		buff.time = duration;
+		// As the client: the timer starts over with the duration it was first added with, and the count goes up
+		// only when it was first added with use_ref_count (live: buffs 3, 4 and 5)
+		if (buff.duration != 0.0f) buff.time = buff.duration;
+		if (buff.useRefCount) buff.refCount++;
 		return;
 	}
 
-	GameMessages::AddBuff addBuff;
-	addBuff.target = m_Parent->GetObjectID();
-	addBuff.bAddedByTeammate = addedByTeammate;
-	addBuff.bApplyOnTeammates = applyOnTeammates;
-	addBuff.bCancelOnDamaged = cancelOnDamaged;
-	addBuff.bCancelOnDeath = cancelOnDeath;
-	addBuff.bCancelOnLogOut = cancelOnLogout;
-	addBuff.bCancelOnRemoveBuff = cancelOnRemoveBuff;
-	addBuff.bCancelOnUI = cancelOnUi;
-	addBuff.bCancelOnUnEquip = cancelOnUnequip;
-	addBuff.bCancelOnZone = cancelOnZone;
-	addBuff.bIsImmunity = addImmunity;
-	// Live named the source only on a teammate's copy of a team buff
-	addBuff.i64AddedBy = addedByTeammate ? source : LWOOBJID_EMPTY;
-	addBuff.uiBuffID = static_cast<uint32_t>(id);
-	addBuff.uiDurationMS = DurationMs(duration);
 	addBuff.Send(UNASSIGNED_SYSTEM_ADDRESS);
 
 	float tick = 0;
@@ -233,6 +242,7 @@ void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOO
 	buff.applyOnTeammates = applyOnTeammates;
 	buff.addedByTeammate = addedByTeammate;
 	buff.refCount = 1;
+	buff.useRefCount = useRefCount;
 	buff.duration = duration;
 
 	// In place: Run may be walking m_Buffs
@@ -248,7 +258,7 @@ void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOO
 			auto* const teammateBuffs = teammate ? teammate->GetComponent<BuffComponent>() : nullptr;
 			if (!teammateBuffs) continue;
 			teammateBuffs->ApplyBuff(id, duration, m_Parent->GetObjectID(), addImmunity, cancelOnDamaged, cancelOnDeath,
-				cancelOnLogout, cancelOnRemoveBuff, cancelOnUi, cancelOnUnequip, cancelOnZone, false, true);
+				cancelOnLogout, cancelOnRemoveBuff, cancelOnUi, cancelOnUnequip, cancelOnZone, false, true, useRefCount);
 		}
 	}
 
@@ -263,30 +273,31 @@ void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOO
 		});
 }
 
-void BuffComponent::RemoveBuff(int32_t id, bool fromUnEquip, bool removeImmunity, bool ignoreRefCount) {
-	const auto& iter = m_Buffs.find(id);
+void BuffComponent::RemoveBuff(const int32_t id, const bool fromUnEquip, const bool removeImmunity, const bool ignoreRefCount,
+	const bool fromRemoveBehavior) {
+	const auto iter = m_Buffs.find(id);
 
 	// If the buff is already scheduled to be removed, don't do it again
 	if (iter == m_Buffs.end() || m_BuffsToRemove.contains(id)) return;
+	auto& buff = iter->second;
 
-	// The client only removes a buff for an unequip when it was applied with cancelOnUnequip
-	// (LWOBuffComponent::RemoveBuffIcon in 1.10.64); keep the server's copy in step with it.
-	if (fromUnEquip && !iter->second.cancelOnUnequip) return;
+	// As the client: an unequip or a RemoveBuff behavior only counts down a buff added to end that way
+	if (fromUnEquip && !buff.cancelOnUnequip) return;
+	if (fromRemoveBehavior && !buff.cancelOnRemoveBuff) return;
 
-	if (!ignoreRefCount && !iter->second.cancelOnRemoveBuff) {
-		iter->second.refCount--;
-		LOG_DEBUG("refCount for buff %i is now %i", id, iter->second.refCount);
-		if (iter->second.refCount > 0) {
-			return;
-		}
-	}
-
+	// Every count down goes to the clients, which count down the same way
 	GameMessages::RemoveBuff removeBuff;
 	removeBuff.target = m_Parent->GetObjectID();
+	removeBuff.bFromRemoveBehavior = fromRemoveBehavior;
 	removeBuff.bFromUnEquip = fromUnEquip;
 	removeBuff.bRemoveImmunity = removeImmunity;
 	removeBuff.uiBuffID = static_cast<uint32_t>(id);
 	removeBuff.Send(UNASSIGNED_SYSTEM_ADDRESS);
+
+	if (!ignoreRefCount && --buff.refCount >= 1) {
+		LOG_DEBUG("refCount for buff %i is now %i", id, buff.refCount);
+		return;
+	}
 
 	m_BuffsToRemove.insert(id);
 
@@ -303,7 +314,10 @@ int32_t BuffComponent::GetRefCount(const int32_t id) const {
 }
 
 void BuffComponent::SettleSavedBuffs() {
-	for (auto& [id, buff] : m_Buffs) buff.fromSave = false;
+	for (auto& [id, buff] : m_Buffs) {
+		buff.fromSave = false;
+		buff.useRefCount = false;
+	}
 }
 
 void BuffComponent::ApplyBuffEffect(int32_t id) {
