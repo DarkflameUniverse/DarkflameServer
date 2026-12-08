@@ -138,7 +138,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   start sends ActivityStart before unlocking each car for its own driver. Possession was checked against the client
   and already matched. Batch 3: every racer hears a racer is loaded when their car is ready (and again when their
   client says it is ready), cars are reset only after a smash, the server no longer sends the wheel lock state at
-  car load, and a finish sends the leaderboard update four times, as live.
+  car load, and a finish sends the leaderboard update four times, as live. A race car
+  carries its modules but no assembly id, as live.
 * **Shooting gallery and rails on the wire as live (2026-12-08):** the cannon's aim from the player is serialized to
   the clients, the cannon carries the player's score, streak and accuracy after a game and drops the player when
   they leave, quitting sends ActivityExit, and ActivityStop never carries the cancel. A player's name billboard
