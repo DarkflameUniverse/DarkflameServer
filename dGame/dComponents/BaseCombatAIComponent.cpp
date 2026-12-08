@@ -47,7 +47,9 @@ float BaseCombatAIComponent::TetherSpeedOf(const int32_t componentID) {
 
 BaseCombatAIComponent::Radii BaseCombatAIComponent::ResolveTemplateRadii(Radii current, const std::optional<float> aggro,
 	const std::optional<float> hardTether, const std::optional<float> softTether) {
-	if (aggro && *aggro >= 0.0f) current.aggro = *aggro;
+	// A NULL aggro radius is 0 as the client reads it: no proximity aggro unless the level config or a script sets one
+	if (!aggro) current.aggro = 0.0f;
+	else if (*aggro >= 0.0f) current.aggro = *aggro;
 	if (hardTether && *hardTether >= 0.0f) current.hardTether = *hardTether;
 	if (current.hardTether < current.aggro) current.hardTether = current.aggro;
 	current.softTether = softTether && *softTether >= 0.0f ? *softTether : current.hardTether;

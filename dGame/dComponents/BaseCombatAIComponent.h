@@ -88,7 +88,7 @@ public:
 	};
 
 	// The BaseCombatAIComponent row's radii over the current ones: negative values are ignored, the soft tether
-	// defaults to the hard one, and neither tether is smaller than the aggro radius
+	// defaults to the hard one, and neither tether is smaller than the aggro radius; a missing (NULL) aggro radius is 0
 	static Radii ResolveTemplateRadii(Radii current, std::optional<float> aggro, std::optional<float> hardTether, std::optional<float> softTether);
 
 	// The level config's radii: tetherRadius sets both tethers, softtetherRadius the soft one, aggroRadius the aggro one

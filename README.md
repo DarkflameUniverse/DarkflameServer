@@ -124,6 +124,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   buff's construction and AddBuff are as live. Enemies resolve their aggro and tether radii as the client does: a
   tether is never smaller than the aggro radius, tetherRadius in the level config sets both tethers and
   softtetherRadius is read.
+* **NULL aggro radius is 0 (2026-12-08):** a combat AI row with no aggroRadius (36 rows) gives no proximity aggro, as in
+  the client, unless the level config or a script sets one (DLU used 25). Nine LOTs that the original scripts would have
+  covered are not placed or script-covered here and will not aggro on proximity until those scripts are ported: Banana
+  Cluster 6718, Headless Siren 6686, Space Marauder Seeker 9272, Summoner Critters 9475 and 9476, Summoner Scratch 9644,
+  the NS medium property Stromling Admiral 10379, property Dark Spiderling 12575 and Sunflower Plant 13296.
 * **Buffs counted as the client (merged 2026-12-08):** a buff stacks only when added with use_ref_count (item buffs
   3, 4 and 5), so unequipping one of two items with the same buff keeps it; every count down is sent, adding a buff
   again re-sends AddBuff and restarts its timer. A saved buff an item adds again while loading counts once. A dead
