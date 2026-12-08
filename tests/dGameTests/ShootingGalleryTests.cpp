@@ -9,6 +9,9 @@
 #include "ai/MINIGAME/SG_GF/GfShootingGalleryData.h"
 #include "ai/MINIGAME/SG_GF/SERVER/SGCannon.h"
 #include "ai/MINIGAME/ShootingGallery/ShootingGalleryLogic.h"
+#include "ai/MINIGAME/ShootingGallery/ShootingGalleryCannon.h"
+#include "ActivityMessages.h"
+#include "dGameMessagesTests/GameMessageTestUtils.h"
 
 #include <gtest/gtest.h>
 
@@ -267,4 +270,14 @@ TEST_F(ShootingGalleryTest, SuperChargeTimerPausesBetweenWaves) {
 	EXPECT_TRUE(state.Super_Charge_Paused);
 	EXPECT_EQ(state.Current_Super_Charged_Time, 4.0f);
 	EXPECT_FLOAT_EQ(script.ActivityTimerGetRemainingTime(&cannon, "Super_Charge_Timer"), 0.0f);
+}
+
+// The game's end on the wire, as live (Gnarled Forest Cannon Cove): ActivityStop with bUserCancel false, also when the
+// player quit through RequestActivityExit with bUserCancel set
+TEST_F(ShootingGalleryTest, ActivityStopNeverCarriesTheCancel) {
+	ShootingGalleryCannon::SendActivityStop(288300744895891889, GameMessageTestUtils::ClientAddress(), false);
+	const auto& sent = static_cast<dServerMock*>(Game::server)->GetSentPackets();
+	ASSERT_EQ(GameMessageTestUtils::SentGameMessageIds(sent), (std::vector{ MessageType::Game::ACTIVITY_STOP }));
+	EXPECT_EQ(sent[0].sysAddr, GameMessageTestUtils::ClientAddress());
+	EXPECT_EQ(GameMessageTestUtils::FromCapture(sent[0]).bytes, GameMessageTestUtils::FromHex("5305000c00000000b109000000400004980100").bytes);
 }
