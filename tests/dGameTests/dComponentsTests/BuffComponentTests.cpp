@@ -352,3 +352,21 @@ TEST_F(BuffComponentTest, LeavingATeamTakesTheTeamBuffCopies) {
 	EXPECT_TRUE(casterBuffs->HasBuff(10));
 	TeamManager::Instance()->DeleteTeam(teamID);
 }
+
+// A character saved with 0 health and 0 armor is not in the death state while it loads: its items' buffs go on
+TEST_F(BuffComponentTest, CharacterLoadedWithNoHealthTakesItsItemBuffs) {
+	auto* const destroyable = target->AddComponent<DestroyableComponent>(-1);
+	destroyable->SetMaxHealth(4);
+	destroyable->SetHealth(0);
+	destroyable->SetArmor(0);
+	ASSERT_FALSE(destroyable->GetIsDead());
+
+	const auto save = SaveWithBuffs(R"(<b id="3" t="0" tk="0" tt="0" s="0" sr="0" b="0" refCount="1" cancelOnLogout="1" cancelOnRemoveBuff="1" cancelOnUnequip="1"/>)");
+	buffs->LoadFromSaveData(*save);
+	buffs->RemoveBuff(3, true);
+	const auto sent = AddBuffs([&] { AddItemBuff(3); AddItemBuff(4); });
+	buffs->SettleSavedBuffs();
+	EXPECT_EQ(sent.size(), 2u);
+	EXPECT_EQ(buffs->GetRefCount(3), 1);
+	EXPECT_EQ(buffs->GetRefCount(4), 1);
+}

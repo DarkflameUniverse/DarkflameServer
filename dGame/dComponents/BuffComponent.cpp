@@ -152,11 +152,12 @@ void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOO
 	bool cancelOnDamaged, bool cancelOnDeath, bool cancelOnLogout, bool cancelOnRemoveBuff,
 	bool cancelOnUi, bool cancelOnUnequip, bool cancelOnZone, bool applyOnTeammates, bool addedByTeammate,
 	bool useRefCount) {
-	// As the client: a dead object takes no buffs, other than a teammate's copy of a team buff
+	// As the client: a dead object takes no buffs, other than a teammate's copy of a team buff. Dead is the death
+	// state (smashed and not yet resurrected), not 0 health: a character saved with 0 health is not dead while it
+	// loads, so its items add their buffs.
 	if (!addedByTeammate) {
-		GameMessages::IsDead isDead{};
-		isDead.target = m_Parent->GetObjectID();
-		if (m_Parent->HandleMsg(isDead) && isDead.bDead) return;
+		const auto* const destroyable = m_Parent->GetComponent<DestroyableComponent>();
+		if (destroyable && destroyable->GetIsDead()) return;
 	}
 
 	// Live sent an AddBuff for every add, also of a buff the target already had
