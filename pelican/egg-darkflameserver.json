@@ -1,0 +1,208 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PANEL",
+    "meta": {
+        "version": "PLCN_v3",
+        "update_url": null
+    },
+    "exported_at": "2026-12-08T00:00:00+00:00",
+    "name": "DarkflameServer",
+    "author": "eggs@example.com",
+    "uuid": "d5fb8127-680c-4e85-907f-4b378edc6186",
+    "description": "DarkflameServer (DLU), a LEGO Universe server emulator. Installs the official Linux release build. Needs an unpacked LEGO Universe client (CLIENT_LOCATION). The primary allocation is the auth port (clients use 1001 unless patched); world instances use WORLD_PORT_START, +3, +6, ... (one allocation each).",
+    "tags": [
+        "lego",
+        "lego-universe",
+        "mmo"
+    ],
+    "features": [],
+    "docker_images": {
+        "Debian 13": "ghcr.io/pelican-eggs/yolks:debian"
+    },
+    "file_denylist": [],
+    "startup_commands": {
+        "Default": "AUTH_SERVER_PORT={{SERVER_PORT}} DLU_CONFIG_DIR=/home/container/configs/ LD_LIBRARY_PATH=/home/container ./MasterServer"
+    },
+    "config": {
+        "files": "{}",
+        "startup": "{\n    \"done\": \"Received AUTH server info\"\n}",
+        "logs": "[]",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# DarkflameServer (DLU) install script for Pelican.\n# Runs in ghcr.io/pelican-eggs/installers:debian with the server's files at /mnt/server.\n# Downloads the official Linux release build from GitHub and lays it out so that\n# MasterServer, its child servers, libmariadbcpp.so, navmeshes, migrations and vanity\n# sit side by side. Config files go to configs/ and are never overwritten on reinstall.\nset -euo pipefail\n\nREPO=\"DarkflameUniverse/DarkflameServer\"\nASSET=\"darkflame-universe-linux.zip\"\n\nmkdir -p /mnt/server\ncd /mnt/server\n\nif [ -z \"${DLU_VERSION:-}\" ] || [ \"${DLU_VERSION}\" == \"latest\" ]; then\n    TAG=$(curl -fsSL \"https://api.github.com/repos/${REPO}/releases/latest\" | jq -r '.tag_name')\nelse\n    TAG=\"${DLU_VERSION}\"\nfi\nif [ -z \"${TAG}\" ] || [ \"${TAG}\" == \"null\" ]; then\n    echo \"Could not determine the DarkflameServer release to install\"\n    exit 1\nfi\nURL=\"https://github.com/${REPO}/releases/download/${TAG}/${ASSET}\"\necho \"Installing DarkflameServer ${TAG} from ${URL}\"\n\n# work in the server folder: the installer's /tmp is a small tmpfs (100 MB by default)\nWORK=/mnt/server/.install-tmp\nrm -rf \"${WORK}\"\nmkdir -p \"${WORK}\"\ncurl -fSL --retry 3 -o \"${WORK}/dlu.zip\" \"${URL}\"\nunzip -qo \"${WORK}/dlu.zip\" -x \"*.a\" -d \"${WORK}/x\" </dev/null\nBUILD=$(dirname \"$(find \"${WORK}/x\" -type f -name MasterServer | head -n 1)\")\nif [ -z \"${BUILD}\" ] || [ ! -f \"${BUILD}/MasterServer\" ]; then\n    echo \"MasterServer not found in ${ASSET}\"\n    exit 1\nfi\n\n# binaries and the files they read from their own folder (replaced on every install)\nfor f in MasterServer AuthServer ChatServer WorldServer libmariadbcpp.so; do\n    install -m 0755 \"${BUILD}/${f}\" \"/mnt/server/${f}\"\ndone\ncp -f \"${BUILD}\"/*.dcf /mnt/server/ 2>/dev/null || true\nfor d in navmeshes migrations; do\n    rm -rf \"/mnt/server/${d}\"\n    cp -r \"${BUILD}/${d}\" \"/mnt/server/${d}\"\ndone\n\n# stock configs: kept as defaults/, copied to configs/ only when missing\nmkdir -p /mnt/server/configs /mnt/server/default-configs /mnt/server/vanity\ncp -f \"${BUILD}\"/*.ini /mnt/server/default-configs/\ncp -n \"${BUILD}\"/*.ini /mnt/server/configs/\ncp -rn \"${BUILD}\"/vanity/. /mnt/server/vanity/\n\n# data folders: resServer (SQLite database, CDServer.sqlite), logs, dump, client (for an uploaded client)\nmkdir -p /mnt/server/resServer /mnt/server/logs /mnt/server/client\necho \"${TAG}\" > /mnt/server/.dlu-version\n\nrm -rf \"${WORK}\"\necho \"-----------------------------------------\"\necho \"DarkflameServer ${TAG} installed.\"\necho \"Point CLIENT_LOCATION at an unpacked LEGO Universe client (the folder holding res/).\"\necho \"-----------------------------------------\"\n",
+            "container": "ghcr.io/pelican-eggs/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Server version",
+            "description": "Release tag to install from github.com/DarkflameUniverse/DarkflameServer/releases (for example v3.3.1), or latest. Reinstall the server to change it.",
+            "env_variable": "DLU_VERSION",
+            "default_value": "latest",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "string",
+                "max:64"
+            ],
+            "sort": 1
+        },
+        {
+            "name": "External IP / host name",
+            "description": "The address players' clients reach this server at (sent to clients for world servers). Use the LAN IP for LAN play or the public IP/host name for internet play.",
+            "env_variable": "EXTERNAL_IP",
+            "default_value": "localhost",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "string",
+                "max:255"
+            ],
+            "sort": 2
+        },
+        {
+            "name": "Client location",
+            "description": "Folder holding an unpacked LEGO Universe client (the folder that contains res/). Upload one to client/ or set this to a read-only Pelican mount.",
+            "env_variable": "CLIENT_LOCATION",
+            "default_value": "/home/container/client",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "string",
+                "max:255"
+            ],
+            "sort": 3
+        },
+        {
+            "name": "World port start",
+            "description": "First world server port. Each world instance takes the next free port in steps of 3 (start, start+3, start+6, ...); give the server one allocation for each.",
+            "env_variable": "WORLD_PORT_START",
+            "default_value": "3000",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "integer",
+                "between:1024,65535"
+            ],
+            "sort": 4
+        },
+        {
+            "name": "Database type",
+            "description": "sqlite keeps the database in the server's files (SQLite database path). mariadb uses the MySQL/MariaDB settings below.",
+            "env_variable": "DATABASE_TYPE",
+            "default_value": "sqlite",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "string",
+                "in:sqlite,mariadb"
+            ],
+            "sort": 5
+        },
+        {
+            "name": "SQLite database path",
+            "description": "SQLite database file, relative to the server folder.",
+            "env_variable": "SQLITE_DATABASE_PATH",
+            "default_value": "resServer/dlu.sqlite",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "string",
+                "max:255"
+            ],
+            "sort": 6
+        },
+        {
+            "name": "MySQL/MariaDB host",
+            "description": "Only for the mariadb database type. host or host:port.",
+            "env_variable": "MYSQL_HOST",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string",
+                "max:255"
+            ],
+            "sort": 7
+        },
+        {
+            "name": "MySQL/MariaDB database",
+            "description": "Only for the mariadb database type.",
+            "env_variable": "MYSQL_DATABASE",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string",
+                "max:64"
+            ],
+            "sort": 8
+        },
+        {
+            "name": "MySQL/MariaDB user",
+            "description": "Only for the mariadb database type.",
+            "env_variable": "MYSQL_USERNAME",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string",
+                "max:64"
+            ],
+            "sort": 9
+        },
+        {
+            "name": "MySQL/MariaDB password",
+            "description": "Only for the mariadb database type.",
+            "env_variable": "MYSQL_PASSWORD",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string",
+                "max:255"
+            ],
+            "sort": 10
+        },
+        {
+            "name": "Max clients",
+            "description": "Most connections each server process accepts.",
+            "env_variable": "MAX_CLIENTS",
+            "default_value": "999",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "integer",
+                "between:1,9999"
+            ],
+            "sort": 11
+        },
+        {
+            "name": "Skip first account prompt",
+            "description": "0: while the database has no accounts, MasterServer asks for the first (admin) account in the console at start; type the answers there; MasterServer then exits, so start it again. 1: don't ask.",
+            "env_variable": "SKIP_ACCOUNT_CREATION",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "string",
+                "in:0,1"
+            ],
+            "sort": 12
+        }
+    ]
+}
