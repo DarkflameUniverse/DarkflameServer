@@ -84,6 +84,7 @@
 #include "TeamManager.h"
 #include "SkillComponent.h"
 #include "QuickBuildComponent.h"
+#include "BuffComponent.h"
 #include "DestroyableComponent.h"
 #include "Game.h"
 #include "PropertyManagementComponent.h"
@@ -1212,6 +1213,9 @@ void LoadPlayer(const SystemAddress& sysAddr) {
 			if (destroyableComponent != nullptr) {
 				destroyableComponent->FixStats();
 			}
+
+			// The equipment has added its buffs again: saved buffs nothing added stay as saved
+			if (auto* const buffComponent = player->GetComponent<BuffComponent>()) buffComponent->SettleSavedBuffs();
 
 			ClientPackets::CreateCharacter createCharacter;
 			createCharacter.objectID = player->GetObjectID();

@@ -15,6 +15,7 @@
 #include "CDSkillBehaviorTable.h"
 #include "TeamManager.h"
 
+#include <algorithm>
 #include <cmath>
 
 std::unordered_map<int32_t, std::vector<BuffParameter>> BuffComponent::m_Cache{};
@@ -42,11 +43,14 @@ BuffComponent::~BuffComponent() {
 
 void BuffComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) {
 	if (!bIsInitialUpdate) return;
-	outBitStream.Write(!m_Buffs.empty());
-	if (!m_Buffs.empty()) {
-		outBitStream.Write<uint32_t>(m_Buffs.size());
+	// Buffs counted down to nothing this frame are gone
+	const auto count = std::ranges::count_if(m_Buffs, [this](const auto& pair) { return !m_BuffsToRemove.contains(pair.first); });
+	outBitStream.Write(count != 0);
+	if (count != 0) {
+		outBitStream.Write(static_cast<uint32_t>(count));
 
 		for (const auto& [id, buff] : m_Buffs) {
+			if (m_BuffsToRemove.contains(id)) continue;
 			outBitStream.Write<uint32_t>(id);
 			outBitStream.Write(buff.time != 0.0f);
 			if (buff.time != 0.0f) outBitStream.Write<uint32_t>(buff.time * 1000.0f);
@@ -145,10 +149,33 @@ void BuffComponent::RemoveBuffFx(uint32_t buffId, const BuffParameter& buff) {
 void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOOBJID source, bool addImmunity,
 	bool cancelOnDamaged, bool cancelOnDeath, bool cancelOnLogout, bool cancelOnRemoveBuff,
 	bool cancelOnUi, bool cancelOnUnequip, bool cancelOnZone, bool applyOnTeammates, bool addedByTeammate) {
-	// Prevent buffs from stacking.
-	if (HasBuff(id)) {
-		m_Buffs[id].refCount++;
-		m_Buffs[id].time = duration;
+	const auto existing = m_Buffs.find(id);
+	// A buff counted down to nothing stays in m_Buffs until the end of the frame: adding it again adds it anew
+	const bool removing = m_BuffsToRemove.erase(id) > 0;
+	if (existing != m_Buffs.end() && !removing) {
+		auto& buff = existing->second;
+		if (buff.fromSave) {
+			// Loading: the save still has this buff, and an equipped item (or anything else) adds it again. The add
+			// takes the saved one over with a fresh count, so a saved buff and its item's add don't count 2.
+			// Its effects were applied with the other saved buffs.
+			buff.fromSave = false;
+			buff.refCount = 1;
+			buff.time = duration;
+			buff.duration = duration;
+			buff.source = source;
+			buff.cancelOnDamaged = cancelOnDamaged;
+			buff.cancelOnDeath = cancelOnDeath;
+			buff.cancelOnLogout = cancelOnLogout;
+			buff.cancelOnRemoveBuff = cancelOnRemoveBuff;
+			buff.cancelOnUi = cancelOnUi;
+			buff.cancelOnUnequip = cancelOnUnequip;
+			buff.cancelOnZone = cancelOnZone;
+			buff.applyOnTeammates = applyOnTeammates;
+			buff.addedByTeammate = addedByTeammate;
+			return;
+		}
+		buff.refCount++;
+		buff.time = duration;
 		return;
 	}
 
@@ -206,8 +233,10 @@ void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOO
 	buff.applyOnTeammates = applyOnTeammates;
 	buff.addedByTeammate = addedByTeammate;
 	buff.refCount = 1;
+	buff.duration = duration;
 
-	m_Buffs.emplace(id, buff);
+	// In place: Run may be walking m_Buffs
+	m_Buffs.insert_or_assign(id, buff);
 
 	// Live gave a team buff to each teammate too, as their copy: addedByTeammate, this object as the source,
 	// apply_on_teammates off (buffs 9 and 10 in the 2014 captures)
@@ -265,7 +294,16 @@ void BuffComponent::RemoveBuff(int32_t id, bool fromUnEquip, bool removeImmunity
 }
 
 bool BuffComponent::HasBuff(int32_t id) {
-	return m_Buffs.find(id) != m_Buffs.end();
+	return m_Buffs.contains(id) && !m_BuffsToRemove.contains(id);
+}
+
+int32_t BuffComponent::GetRefCount(const int32_t id) const {
+	const auto it = m_Buffs.find(id);
+	return it == m_Buffs.end() || m_BuffsToRemove.contains(id) ? 0 : it->second.refCount;
+}
+
+void BuffComponent::SettleSavedBuffs() {
+	for (auto& [id, buff] : m_Buffs) buff.fromSave = false;
 }
 
 void BuffComponent::ApplyBuffEffect(int32_t id) {
@@ -356,6 +394,7 @@ void BuffComponent::Reset() {
 
 void BuffComponent::ReApplyBuffs() {
 	for (const auto& buff : m_Buffs) {
+		if (m_BuffsToRemove.contains(buff.first)) continue;
 		ApplyBuffEffect(buff.first);
 	}
 }
@@ -407,6 +446,9 @@ void BuffComponent::LoadFromSaveData(const tinyxml2::XMLDocument& doc) {
 		buff.behaviorID = b;
 		buff.refCount = refCount;
 		buff.tickTime = tt;
+		// What was left of it when saved, as the construction gives the client
+		buff.duration = t;
+		buff.fromSave = true;
 
 		buff.cancelOnDamaged = cancelOnDamaged;
 		buff.cancelOnDeath = cancelOnDeath;
