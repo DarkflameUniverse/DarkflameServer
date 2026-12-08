@@ -21,6 +21,13 @@ void ShootingGalleryComponent::SetCurrentPlayerID(const LWOOBJID playerID) {
 	m_Dirty = true;
 }
 
+void ShootingGalleryComponent::RemoveCurrentPlayer() {
+	if (m_CurrentPlayerID != LWOOBJID_EMPTY) RemoveActivityPlayerData(m_CurrentPlayerID);
+	m_CurrentPlayerID = LWOOBJID_EMPTY;
+	m_Dirty = true;
+	Game::entityManager->SerializeEntity(m_Parent);
+}
+
 void ShootingGalleryComponent::SetAim(const float angle, const NiPoint3& facing, const NiPoint3& muzzlePosition) {
 	m_DynamicParams.cannonAngle = angle;
 	m_DynamicParams.facing = facing;

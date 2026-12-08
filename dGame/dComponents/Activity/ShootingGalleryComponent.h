@@ -121,6 +121,9 @@ public:
 	 * @return the player that's currently playing the shooting gallery
 	 */
 	LWOOBJID GetCurrentPlayerID() const { return m_CurrentPlayerID; };
+
+	// The player leaving the cannon: no longer its user or one of its activity players (live, after ActivityExit)
+	void RemoveCurrentPlayer();
 private:
 
 	/**

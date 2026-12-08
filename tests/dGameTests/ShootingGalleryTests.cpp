@@ -345,3 +345,30 @@ TEST_F(ShootingGalleryTest, TheGamesEndValuesAreSerializedAsLive) {
 	EXPECT_EQ(written, GameMessageTestUtils::FromHex(
 		"808000000f8a3dad80800008001624a4000050208000401f80000000000000000000000000000000000000000000000000000000").bytes);
 }
+
+// Leaving the cannon: live serialized it with no activity players and no user afterwards
+TEST_F(ShootingGalleryTest, ThePlayerLeavingTheCannonIsNoLongerItsUser) {
+	Entity cannon(288300744895891890, info);
+	auto* const shootingGallery = cannon.AddComponent<ShootingGalleryComponent>(-1);
+	shootingGallery->SetCurrentPlayerID(1152921510436607007);
+	shootingGallery->SetActivityValue(1152921510436607007, 0, 206000.0f);
+	shootingGallery->RemoveCurrentPlayer();
+	EXPECT_EQ(shootingGallery->GetCurrentPlayerID(), LWOOBJID_EMPTY);
+	EXPECT_FALSE(shootingGallery->PlayerHasActivityData(1152921510436607007));
+
+	RakNet::BitStream out;
+	shootingGallery->Serialize(out, false);
+	bool activityFlag = false;
+	uint32_t players = 1;
+	ASSERT_TRUE(out.Read(activityFlag));
+	ASSERT_TRUE(out.Read(players));
+	EXPECT_TRUE(activityFlag);
+	EXPECT_EQ(players, 0u);
+	bool dirty = false;
+	ASSERT_TRUE(out.Read(dirty));
+	ASSERT_TRUE(dirty);
+	out.IgnoreBits(3 * 64 + 7 * 32);
+	LWOOBJID user = 1;
+	ASSERT_TRUE(out.Read(user));
+	EXPECT_EQ(user, LWOOBJID_EMPTY);
+}
