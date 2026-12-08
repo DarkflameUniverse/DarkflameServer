@@ -54,6 +54,19 @@ namespace GameMessages {
 		LWOOBJID vehicleID{};
 	};
 
+	// Server -> client. Locks a vehicle's controls (the client brakes it when bLockWheels is set); the locked steering
+	// and powerslide are what the vehicle keeps doing. A float of 0 is written as a single 0 bit.
+	struct VehicleLockInput : public NetGameMsg {
+		VehicleLockInput() : NetGameMsg(MessageType::Game::VEHICLE_LOCK_INPUT) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		bool bLockWheels{ true };
+		bool bLockedPowerslide{};
+		float fLockedX{};
+		float fLockedY{};
+	};
+
 	// Server -> client.
 	struct VehicleUnlockInput : public NetGameMsg {
 		VehicleUnlockInput() : NetGameMsg(MessageType::Game::VEHICLE_UNLOCK_INPUT) {}

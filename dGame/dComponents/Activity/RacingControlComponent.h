@@ -151,6 +151,11 @@ public:
 	static void StepResetPlanes(RacingPlayerInfo& player, const std::vector<PathWaypoint>& waypoints, const NiPoint3& position);
 
 	/**
+	 * A racer finishing, as live: their vehicle's input is locked on their own client, without braking.
+	 */
+	static void SendPlayerFinished(const RacingPlayerInfo& player, const SystemAddress& driver);
+
+	/**
 	 * Initalize the player's vehicle.
 	 *
 	 * @param player The player who's vehicle to initialize.
