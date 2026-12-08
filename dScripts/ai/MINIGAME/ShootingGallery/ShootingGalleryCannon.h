@@ -41,6 +41,10 @@ public:
 	// notifyObjectLoaded (from the zone control)
 	void NotifyObjectLoaded(Entity* self, LWOOBJID objectID, LOT templateID);
 
+	// ActivityStop to the player as live sent it: bUserCancel always false (the Lua's ActivityStop names the field
+	// bUserCanceled, so the message never carried it)
+	static void SendActivityStop(LWOOBJID cannonID, const SystemAddress& player, bool bExit);
+
 	// onDoCalculateActivityRating: the last game's score
 	uint32_t CalculateActivityRating(Entity* self, LWOOBJID playerID) override;
 

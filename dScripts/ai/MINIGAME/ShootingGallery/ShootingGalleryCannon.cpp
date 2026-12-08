@@ -116,11 +116,15 @@ void ShootingGalleryCannon::ActivityStop(Entity* self, Entity* player, const boo
 		Loot::GiveActivityLoot(player, self->GetObjectID(), GetGameID(self), static_cast<int32_t>(CalculateActivityRating(self, player->GetObjectID())));
 	}
 
+	SendActivityStop(self->GetObjectID(), player->GetSystemAddress(), bExit);
+}
+
+void ShootingGalleryCannon::SendActivityStop(const LWOOBJID cannonID, const SystemAddress& player, const bool bExit) {
 	GameMessages::ActivityStop activityStop;
-	activityStop.target = self->GetObjectID();
+	activityStop.target = cannonID;
 	activityStop.bExit = bExit;
-	activityStop.bUserCancel = bUserCanceled;
-	activityStop.Send(player->GetSystemAddress());
+	activityStop.bUserCancel = false;
+	activityStop.Send(player);
 }
 
 // --------------------------------------------------------------
