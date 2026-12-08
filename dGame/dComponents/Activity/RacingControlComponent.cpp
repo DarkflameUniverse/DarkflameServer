@@ -851,11 +851,12 @@ void RacingControlComponent::SendPlayerFinished(const LWOOBJID raceID, const Rac
 	lockInput.bLockWheels = false;
 	lockInput.Send(driver);
 
+	// Live sent this four times in a row for each finisher
 	GameMessages::NotifyRacingClient leaderboardUpdated;
 	leaderboardUpdated.target = raceID;
 	leaderboardUpdated.eventType = eRacingClientNotificationType::LEADERBOARD_UPDATED;
 	leaderboardUpdated.singleClient = player.playerID;
-	leaderboardUpdated.Send(UNASSIGNED_SYSTEM_ADDRESS);
+	for (int32_t i = 0; i < 4; i++) leaderboardUpdated.Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
 void RacingControlComponent::SendPlayerExit(const LWOOBJID raceID, const RacingPlayerInfo& player) {

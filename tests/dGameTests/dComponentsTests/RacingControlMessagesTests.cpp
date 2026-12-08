@@ -47,17 +47,23 @@ TEST_F(RacingControlMessagesTests, FinishingLocksTheRacersVehicleOnTheirClient) 
 	EXPECT_EQ(StructPacket(locks[0]).bytes, FromHex("5305000c0000000006ce010000400004ce0400").bytes);
 }
 
-// Then everyone hears the leaderboard changed for the finisher (live: event 6, single client = the finisher)
+// Then everyone hears the leaderboard changed for the finisher, four times (live: event 6, single client = the
+// finisher, four in a row for each of the finishers in the Nimbus Station capture)
 TEST_F(RacingControlMessagesTests, FinishingTellsEveryoneTheLeaderboardChanged) {
 	RacingControlComponent::SendPlayerFinished(raceID, player, ClientAddress());
 	const auto& sent = Sent();
+	// Live: the lock, then four identical notices back to back
 	ASSERT_EQ(GameMessageTestUtils::SentGameMessageIds(sent),
-		(std::vector{ MessageType::Game::VEHICLE_LOCK_INPUT, MessageType::Game::NOTIFY_RACING_CLIENT }));
-	EXPECT_TRUE(sent[1].broadcast);
+		(std::vector{ MessageType::Game::VEHICLE_LOCK_INPUT, MessageType::Game::NOTIFY_RACING_CLIENT,
+			MessageType::Game::NOTIFY_RACING_CLIENT, MessageType::Game::NOTIFY_RACING_CLIENT,
+			MessageType::Game::NOTIFY_RACING_CLIENT }));
 	const auto notices = SentGameMessages<GameMessages::NotifyRacingClient>(sent);
-	ASSERT_EQ(notices.size(), 1u);
-	EXPECT_EQ(StructPacket(notices[0]).bytes,
-		FromHex("5305000c00000000feffffffff3f00006e0583000000000000000000000000000000000000000f8a3dad8080000800").bytes);
+	ASSERT_EQ(notices.size(), 4u);
+	for (size_t i = 0; i < notices.size(); i++) {
+		EXPECT_TRUE(sent[i + 1].broadcast);
+		EXPECT_EQ(StructPacket(notices[i]).bytes,
+			FromHex("5305000c00000000feffffffff3f00006e0583000000000000000000000000000000000000000f8a3dad8080000800").bytes);
+	}
 }
 
 // Leaving: EXIT for the racer, then REMOVE_PLAYER for everyone with the racer as the object; live sent param1 1 for
