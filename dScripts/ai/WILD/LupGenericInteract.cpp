@@ -2,6 +2,36 @@
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 
+const LuaAI::Settings& LupGenericInteract::Settings() {
+	static const LuaAI::Settings settings = [] {
+		LuaAI::Settings set{};
+		set.aggroRadius = 20.0f;
+		set.tetherRadius = 30.0f;
+		set.tetherSpeed = 0.75f;
+		set.wanderRadius = 10;
+		set.aggression = LuaAI::Aggression::Passive;
+		set.aggroDist = 5.0f;
+		set.aggroSpeed = 1.0f;
+		set.aggroEmote = false;
+		set.aggroEmoteDelay = 1.0f;
+		set.movementType = LuaAI::MovementType::Wander;
+		set.wanderChance = 100;
+		set.wanderDelayMin = 5;
+		set.wanderDelayMax = 15;
+		set.wanderSpeed = 0.5f;
+		set.wanderEmote = false;
+		set.wanderEmoteWeight = 30;
+		set.wanderEmoteType1 = u"salute";
+		return set;
+	}();
+	return settings;
+}
+
+// onStartup: loadOnce, getVarables, CreateStates, oStart
+void LupGenericInteract::OnStartup(Entity* self) {
+	StartLuaAI(self, Settings());
+}
+
 void LupGenericInteract::OnUse(Entity* self, Entity* user) {
 	GameMessages::PlayAnimation(self->GetObjectID(), u"interact").Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
