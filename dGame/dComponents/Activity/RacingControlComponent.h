@@ -163,6 +163,12 @@ public:
 	static void SendPlayerExit(LWOOBJID raceID, const RacingPlayerInfo& player);
 
 	/**
+	 * A racer's car being ready, as live: every client is told the racer and their vehicle are loaded (live sent this
+	 * at car load, before the racer's client said it was ready), then the vehicle is given its race.
+	 */
+	static void SendVehicleLoaded(LWOOBJID raceID, LWOOBJID playerID, LWOOBJID vehicleID, bool lockWheels);
+
+	/**
 	 * The race starting, as live: ActivityStart to everyone, then each racer's vehicle unlocked on the racer's own
 	 * client. drivers: each vehicle with its driver's address.
 	 */
