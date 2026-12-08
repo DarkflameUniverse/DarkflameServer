@@ -98,3 +98,19 @@ TEST_F(RacingControlMessagesTests, TheStartUnlocksEachVehicleForItsDriver) {
 	EXPECT_EQ(FromCapture(sent[0]).bytes, FromHex("5305000c00000000feffffffff3f00009701").bytes);
 	EXPECT_EQ(FromCapture(sent[1]).bytes, FromHex("5305000c0000000006ce010000400004cf0480").bytes);
 }
+
+// A car being ready: every client hears the racer and their vehicle are loaded, then the vehicle gets its race (live
+// Dragonmaw race; RacingPlayerLoaded came at car load, before the racer's RacingClientReady)
+TEST_F(RacingControlMessagesTests, ACarBeingReadyTellsEveryoneTheRacerIsLoaded) {
+	static constexpr LWOOBJID livePlayer = 1152921509091422791;
+	static constexpr LWOOBJID liveVehicle = 288300744895890182;
+	RacingControlComponent::SendVehicleLoaded(raceID, livePlayer, liveVehicle, true);
+	const auto& sent = Sent();
+	ASSERT_GE(sent.size(), 2u);
+	EXPECT_EQ(SentGameMessageIds(sent)[0], MessageType::Game::RACING_PLAYER_LOADED);
+	EXPECT_EQ(SentGameMessageIds(sent)[1], MessageType::Game::NOTIFY_VEHICLE_OF_RACING_OBJECT);
+	EXPECT_TRUE(sent[0].broadcast);
+	EXPECT_TRUE(sent[1].broadcast);
+	EXPECT_EQ(FromCapture(sent[0]).bytes, FromHex("5305000c00000000feffffffff3f0000700547324d0b010000100603000000400004").bytes);
+	EXPECT_EQ(FromCapture(sent[1]).bytes, FromHex("5305000c000000000603000000400004fc04ff7fffffff9f800000").bytes);
+}
