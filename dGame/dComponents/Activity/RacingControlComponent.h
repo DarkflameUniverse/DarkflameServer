@@ -86,11 +86,6 @@ struct RacingPlayerInfo {
 	uint32_t smashedTimes = 0;
 
 	/**
-	 * Whether or not the player should be smashed if the game is reloaded
-	 */
-	bool noSmashOnReload = false;
-
-	/**
 	 * Whether or not this player has collected their rewards from completing the race
 	 */
 	bool collectedRewards = false;
@@ -167,6 +162,12 @@ public:
 	 * at car load, before the racer's client said it was ready), then the vehicle is given its race.
 	 */
 	static void SendVehicleLoaded(LWOOBJID raceID, LWOOBJID playerID, LWOOBJID vehicleID, bool lockWheels);
+
+	/**
+	 * Every racer being ready, as live: every client is told the countdown starts (ACTIVITY_START). Nobody's car is
+	 * reset here; live reset a car only after it was smashed.
+	 */
+	static void SendCountdownStart(LWOOBJID raceID);
 
 	/**
 	 * The race starting, as live: ActivityStart to everyone, then each racer's vehicle unlocked on the racer's own
