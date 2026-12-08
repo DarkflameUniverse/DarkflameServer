@@ -165,7 +165,9 @@ void ModelComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInitialU
 	//actual model component:
 	outBitStream.Write1(); // Yes we are writing model info
 	outBitStream.Write(m_NumListeningInteract > 0); // Is pickable
-	outBitStream.Write<uint32_t>(2); // Physics type
+	// The model type, as in the object's config (live: the same value in both on every model, -1 on premade property
+	// models never given a type, 0 ground, 2 standard); the client turns animation on for any type but standard
+	outBitStream.Write<int32_t>(m_Parent->HasVar(u"modelType") ? m_Parent->GetVarAs<int32_t>(u"modelType") : 2);
 	outBitStream.Write(m_OriginalPosition); // Original position
 	outBitStream.Write(m_OriginalRotation); // Original rotation
 
