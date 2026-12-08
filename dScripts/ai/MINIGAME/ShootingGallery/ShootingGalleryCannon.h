@@ -45,6 +45,10 @@ public:
 	// bUserCanceled, so the message never carried it)
 	static void SendActivityStop(LWOOBJID cannonID, const SystemAddress& player, bool bExit);
 
+	// ActivityExit to the player: the activity letting them go after the script's onRequestActivityExit, as live
+	// (the client leaves the cannon's camera, input and UI)
+	static void SendActivityExit(LWOOBJID cannonID, const SystemAddress& player);
+
 	// onDoCalculateActivityRating: the last game's score
 	uint32_t CalculateActivityRating(Entity* self, LWOOBJID playerID) override;
 

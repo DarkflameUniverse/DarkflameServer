@@ -281,3 +281,12 @@ TEST_F(ShootingGalleryTest, ActivityStopNeverCarriesTheCancel) {
 	EXPECT_EQ(sent[0].sysAddr, GameMessageTestUtils::ClientAddress());
 	EXPECT_EQ(GameMessageTestUtils::FromCapture(sent[0]).bytes, GameMessageTestUtils::FromHex("5305000c00000000b109000000400004980100").bytes);
 }
+
+// Quitting the gallery: the activity lets the player go with ActivityExit after the ActivityStop (live)
+TEST_F(ShootingGalleryTest, QuittingSendsActivityExit) {
+	ShootingGalleryCannon::SendActivityExit(288300744895891889, GameMessageTestUtils::ClientAddress());
+	const auto& sent = static_cast<dServerMock*>(Game::server)->GetSentPackets();
+	ASSERT_EQ(GameMessageTestUtils::SentGameMessageIds(sent), (std::vector{ MessageType::Game::ACTIVITY_EXIT }));
+	EXPECT_EQ(sent[0].sysAddr, GameMessageTestUtils::ClientAddress());
+	EXPECT_EQ(GameMessageTestUtils::FromCapture(sent[0]).bytes, GameMessageTestUtils::FromHex("5305000c00000000b1090000004000049601").bytes);
+}
