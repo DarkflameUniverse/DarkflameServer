@@ -157,6 +157,12 @@ public:
 	static void SendPlayerFinished(LWOOBJID raceID, const RacingPlayerInfo& player, const SystemAddress& driver);
 
 	/**
+	 * A racer leaving the race, as live: EXIT for them, then every client removes them from the race (param1: they
+	 * have a final rank, i.e. they finished).
+	 */
+	static void SendPlayerExit(LWOOBJID raceID, const RacingPlayerInfo& player);
+
+	/**
 	 * Initalize the player's vehicle.
 	 *
 	 * @param player The player who's vehicle to initialize.

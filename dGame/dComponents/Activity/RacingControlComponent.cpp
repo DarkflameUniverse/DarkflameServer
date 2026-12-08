@@ -477,11 +477,7 @@ void RacingControlComponent::HandleMessageBoxResponse(Entity* player, int32_t bu
 		}
 
 		// Exiting race
-		GameMessages::NotifyRacingClient notifyRacingClient;
-		notifyRacingClient.target = m_Parent->GetObjectID();
-		notifyRacingClient.eventType = eRacingClientNotificationType::EXIT;
-		notifyRacingClient.singleClient = player->GetObjectID();
-		notifyRacingClient.Send(UNASSIGNED_SYSTEM_ADDRESS);
+		SendPlayerExit(m_Parent->GetObjectID(), *data);
 
 		auto* characterComponent = player->GetComponent<CharacterComponent>();
 
@@ -957,6 +953,21 @@ void RacingControlComponent::SendPlayerFinished(const LWOOBJID raceID, const Rac
 	leaderboardUpdated.eventType = eRacingClientNotificationType::LEADERBOARD_UPDATED;
 	leaderboardUpdated.singleClient = player.playerID;
 	leaderboardUpdated.Send(UNASSIGNED_SYSTEM_ADDRESS);
+}
+
+void RacingControlComponent::SendPlayerExit(const LWOOBJID raceID, const RacingPlayerInfo& player) {
+	GameMessages::NotifyRacingClient exit;
+	exit.target = raceID;
+	exit.eventType = eRacingClientNotificationType::EXIT;
+	exit.singleClient = player.playerID;
+	exit.Send(UNASSIGNED_SYSTEM_ADDRESS);
+
+	GameMessages::NotifyRacingClient removePlayer;
+	removePlayer.target = raceID;
+	removePlayer.eventType = eRacingClientNotificationType::REMOVE_PLAYER;
+	removePlayer.param1 = player.finished != 0 ? 1 : 0;
+	removePlayer.paramObj = player.playerID;
+	removePlayer.Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
 bool RacingControlComponent::MsgConfigureRacingControl(const GameMessages::ConfigureRacingControl& msg) {

@@ -59,3 +59,28 @@ TEST_F(RacingControlMessagesTests, FinishingTellsEveryoneTheLeaderboardChanged) 
 	EXPECT_EQ(StructPacket(notices[0]).bytes,
 		FromHex("5305000c00000000feffffffff3f00006e0583000000000000000000000000000000000000000f8a3dad8080000800").bytes);
 }
+
+// Leaving: EXIT for the racer, then REMOVE_PLAYER for everyone with the racer as the object; live sent param1 1 for
+// racers that had finished
+TEST_F(RacingControlMessagesTests, ExitingRemovesTheRacerFromEveryClientsRace) {
+	// The live packet's racer
+	player.playerID = 1152921510069476995;
+	player.finished = 2;
+	RacingControlComponent::SendPlayerExit(raceID, player);
+	const auto notices = SentGameMessages<GameMessages::NotifyRacingClient>(Sent());
+	ASSERT_EQ(notices.size(), 2u);
+	EXPECT_EQ(notices[0].eventType, eRacingClientNotificationType::EXIT);
+	EXPECT_EQ(notices[0].singleClient, player.playerID);
+	EXPECT_EQ(notices[1].eventType, eRacingClientNotificationType::REMOVE_PLAYER);
+	EXPECT_EQ(StructPacket(notices[1]).bytes,
+		FromHex("5305000c00000000feffffffff3f00006e058280000000800000418f4ca28080000800000000000000000000000000").bytes);
+}
+
+TEST_F(RacingControlMessagesTests, ARacerLeavingBeforeTheFinishHasNoFinalRank) {
+	RacingControlComponent::SendPlayerExit(raceID, player);
+	const auto notices = SentGameMessages<GameMessages::NotifyRacingClient>(Sent());
+	ASSERT_EQ(notices.size(), 2u);
+	EXPECT_EQ(notices[1].param1, 0);
+	EXPECT_EQ(notices[1].paramObj, playerID);
+	EXPECT_EQ(notices[1].singleClient, LWOOBJID_EMPTY);
+}
