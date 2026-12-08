@@ -26,5 +26,6 @@ target_include_directories(dScriptsZone PUBLIC "."
 	"PROPERTY"
 	"PROPERTY/FV"
 	"PROPERTY/GF"
-	"PROPERTY/NS")
+	"PROPERTY/NS"
+	"${CMAKE_CURRENT_SOURCE_DIR}/../ai/LuaAI")
 target_precompile_headers(dScriptsZone REUSE_FROM dScriptsBase)
