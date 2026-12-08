@@ -127,6 +127,7 @@ TEST_F(BuffComponentTest, TeamBuffGoesToTeammates) {
 	const auto sent = AddBuffs([&] {
 		casterBuffs->ApplyBuff(10, 60.0f, caster->GetObjectID(), false, false, true, false, true, false, false, false, true);
 	});
+	EXPECT_TRUE(teammateBuffs->HasBuff(10));
 	TeamManager::Instance()->DeleteTeam(teamID);
 
 	ASSERT_EQ(sent.size(), 2u);
@@ -136,7 +137,6 @@ TEST_F(BuffComponentTest, TeamBuffGoesToTeammates) {
 	EXPECT_TRUE(sent[1].bAddedByTeammate);
 	EXPECT_FALSE(sent[1].bApplyOnTeammates);
 	EXPECT_EQ(sent[1].i64AddedBy, caster->GetObjectID());
-	EXPECT_TRUE(teammateBuffs->HasBuff(10));
 }
 
 // Without apply_on_teammates the buff stays on its target
@@ -322,4 +322,33 @@ TEST_F(BuffComponentTest, DeadObjectOnlyTakesATeammatesCopy) {
 	destroyable->SetIsDead(false);
 	buffs->ApplyBuff(33, 10.0f, target->GetObjectID());
 	EXPECT_TRUE(buffs->HasBuff(33));
+}
+
+// Leaving a team takes the player's copies of teammates' team buffs (nothing is sent: the client does it itself);
+// their own team buff and the teammates' copies stay while the team lasts
+TEST_F(BuffComponentTest, LeavingATeamTakesTheTeamBuffCopies) {
+	auto* const caster = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900320);
+	auto* const leaver = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900321);
+	auto* const stayer = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900322);
+	auto* const casterBuffs = caster->AddComponent<BuffComponent>(-1);
+	auto* const leaverBuffs = leaver->AddComponent<BuffComponent>(-1);
+	auto* const stayerBuffs = stayer->AddComponent<BuffComponent>(-1);
+	constexpr LWOOBJID teamID = 80;
+	TeamManager::Instance()->UpdateTeam(teamID, 0, { caster->GetObjectID(), leaver->GetObjectID(), stayer->GetObjectID() });
+	casterBuffs->ApplyBuff(10, 60.0f, caster->GetObjectID(), false, false, true, false, true, false, false, false, true);
+	ASSERT_TRUE(leaverBuffs->HasBuff(10));
+
+	const auto removed = RemoveBuffs([&] {
+		TeamManager::Instance()->UpdateTeam(teamID, 0, { caster->GetObjectID(), stayer->GetObjectID() });
+	});
+	EXPECT_TRUE(removed.empty());
+	EXPECT_FALSE(leaverBuffs->HasBuff(10));
+	EXPECT_TRUE(stayerBuffs->HasBuff(10));
+	EXPECT_TRUE(casterBuffs->HasBuff(10));
+
+	// Down to one: the team is gone for everyone
+	TeamManager::Instance()->UpdateTeam(teamID, 0, { caster->GetObjectID() });
+	EXPECT_FALSE(stayerBuffs->HasBuff(10));
+	EXPECT_TRUE(casterBuffs->HasBuff(10));
+	TeamManager::Instance()->DeleteTeam(teamID);
 }

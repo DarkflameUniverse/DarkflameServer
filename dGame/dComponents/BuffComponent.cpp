@@ -36,6 +36,7 @@ uint32_t BuffComponent::DurationMs(const float durationSecs) {
 }
 
 BuffComponent::BuffComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
+	RegisterMsg(&BuffComponent::OnRemoveTeamBuffs);
 }
 
 BuffComponent::~BuffComponent() {
@@ -282,6 +283,11 @@ void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOO
 
 void BuffComponent::RemoveBuff(const int32_t id, const bool fromUnEquip, const bool removeImmunity, const bool ignoreRefCount,
 	const bool fromRemoveBehavior) {
+	RemoveBuff(id, fromUnEquip, removeImmunity, ignoreRefCount, fromRemoveBehavior, true);
+}
+
+void BuffComponent::RemoveBuff(const int32_t id, const bool fromUnEquip, const bool removeImmunity, const bool ignoreRefCount,
+	const bool fromRemoveBehavior, const bool notifyClients) {
 	const auto iter = m_Buffs.find(id);
 
 	// If the buff is already scheduled to be removed, don't do it again
@@ -299,7 +305,7 @@ void BuffComponent::RemoveBuff(const int32_t id, const bool fromUnEquip, const b
 	removeBuff.bFromUnEquip = fromUnEquip;
 	removeBuff.bRemoveImmunity = removeImmunity;
 	removeBuff.uiBuffID = static_cast<uint32_t>(id);
-	removeBuff.Send(UNASSIGNED_SYSTEM_ADDRESS);
+	if (notifyClients) removeBuff.Send(UNASSIGNED_SYSTEM_ADDRESS);
 
 	if (!ignoreRefCount && --buff.refCount >= 1) {
 		LOG_DEBUG("refCount for buff %i is now %i", id, buff.refCount);
@@ -313,6 +319,15 @@ void BuffComponent::RemoveBuff(const int32_t id, const bool fromUnEquip, const b
 
 bool BuffComponent::HasBuff(int32_t id) {
 	return m_Buffs.contains(id) && !m_BuffsToRemove.contains(id);
+}
+
+bool BuffComponent::OnRemoveTeamBuffs(GameMessages::RemoveTeamBuffs& msg) {
+	std::vector<int32_t> copies;
+	for (const auto& [id, buff] : m_Buffs) {
+		if (buff.addedByTeammate) copies.push_back(id);
+	}
+	for (const auto id : copies) RemoveBuff(id, false, false, false, false, false);
+	return true;
 }
 
 int32_t BuffComponent::GetRefCount(const int32_t id) const {

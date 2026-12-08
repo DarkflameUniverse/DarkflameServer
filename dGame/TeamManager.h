@@ -31,6 +31,9 @@ public:
 	~TeamManager();
 
 private:
+	// Sends RemoveTeamBuffs to each of members in this world who is not in remaining
+	static void RemoveTeamBuffs(const std::vector<LWOOBJID>& members, const std::vector<LWOOBJID>& remaining);
+
 	static TeamManager* m_Address; //For singleton method
 	std::unordered_map<LWOOBJID, Team*> m_Teams{};
 };
