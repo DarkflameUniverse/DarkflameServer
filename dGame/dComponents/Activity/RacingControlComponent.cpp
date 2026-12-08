@@ -908,7 +908,7 @@ void RacingControlComponent::Run(float deltaTime) {
 						LOG("Completed time %llums %fs", raceTime.count(), raceTime.count() / 1000.0f);
 
 						LeaderboardManager::SaveScore(playerEntity->GetObjectID(), m_ActivityID, static_cast<float>(player.raceTime.count()) / 1000, static_cast<float>(player.bestLapTime.count()) / 1000, static_cast<float>(player.finished == 1));
-						SendPlayerFinished(player, playerEntity->GetSystemAddress());
+						SendPlayerFinished(m_Parent->GetObjectID(), player, playerEntity->GetSystemAddress());
 						// Entire race time
 						missionComponent->Progress(eMissionTaskType::RACING, player.raceTime.count(), static_cast<LWOOBJID>(eRacingTaskParam::TOTAL_TRACK_TIME));
 
@@ -946,11 +946,17 @@ void RacingControlComponent::Run(float deltaTime) {
 	}
 }
 
-void RacingControlComponent::SendPlayerFinished(const RacingPlayerInfo& player, const SystemAddress& driver) {
+void RacingControlComponent::SendPlayerFinished(const LWOOBJID raceID, const RacingPlayerInfo& player, const SystemAddress& driver) {
 	GameMessages::VehicleLockInput lockInput;
 	lockInput.target = player.vehicleID;
 	lockInput.bLockWheels = false;
 	lockInput.Send(driver);
+
+	GameMessages::NotifyRacingClient leaderboardUpdated;
+	leaderboardUpdated.target = raceID;
+	leaderboardUpdated.eventType = eRacingClientNotificationType::LEADERBOARD_UPDATED;
+	leaderboardUpdated.singleClient = player.playerID;
+	leaderboardUpdated.Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
 bool RacingControlComponent::MsgConfigureRacingControl(const GameMessages::ConfigureRacingControl& msg) {

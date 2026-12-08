@@ -35,9 +35,9 @@ protected:
 };
 
 TEST_F(RacingControlMessagesTests, FinishingLocksTheRacersVehicleOnTheirClient) {
-	RacingControlComponent::SendPlayerFinished(player, ClientAddress());
+	RacingControlComponent::SendPlayerFinished(raceID, player, ClientAddress());
 	const auto& sent = Sent();
-	ASSERT_EQ(sent.size(), 1u);
+	ASSERT_GE(sent.size(), 1u);
 	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
 	EXPECT_FALSE(sent[0].broadcast);
 	const auto locks = SentGameMessages<GameMessages::VehicleLockInput>(sent);
@@ -45,4 +45,17 @@ TEST_F(RacingControlMessagesTests, FinishingLocksTheRacersVehicleOnTheirClient) 
 	EXPECT_EQ(locks[0].target, vehicleID);
 	EXPECT_FALSE(locks[0].bLockWheels);
 	EXPECT_EQ(StructPacket(locks[0]).bytes, FromHex("5305000c0000000006ce010000400004ce0400").bytes);
+}
+
+// Then everyone hears the leaderboard changed for the finisher (live: event 6, single client = the finisher)
+TEST_F(RacingControlMessagesTests, FinishingTellsEveryoneTheLeaderboardChanged) {
+	RacingControlComponent::SendPlayerFinished(raceID, player, ClientAddress());
+	const auto& sent = Sent();
+	ASSERT_EQ(GameMessageTestUtils::SentGameMessageIds(sent),
+		(std::vector{ MessageType::Game::VEHICLE_LOCK_INPUT, MessageType::Game::NOTIFY_RACING_CLIENT }));
+	EXPECT_TRUE(sent[1].broadcast);
+	const auto notices = SentGameMessages<GameMessages::NotifyRacingClient>(sent);
+	ASSERT_EQ(notices.size(), 1u);
+	EXPECT_EQ(StructPacket(notices[0]).bytes,
+		FromHex("5305000c00000000feffffffff3f00006e0583000000000000000000000000000000000000000f8a3dad8080000800").bytes);
 }

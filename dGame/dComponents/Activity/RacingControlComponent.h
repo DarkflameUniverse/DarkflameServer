@@ -151,9 +151,10 @@ public:
 	static void StepResetPlanes(RacingPlayerInfo& player, const std::vector<PathWaypoint>& waypoints, const NiPoint3& position);
 
 	/**
-	 * A racer finishing, as live: their vehicle's input is locked on their own client, without braking.
+	 * A racer finishing, as live: their vehicle's input is locked on their own client, without braking, then every
+	 * client is told the race's leaderboard changed for them (a client showing the rewards shows it again).
 	 */
-	static void SendPlayerFinished(const RacingPlayerInfo& player, const SystemAddress& driver);
+	static void SendPlayerFinished(LWOOBJID raceID, const RacingPlayerInfo& player, const SystemAddress& driver);
 
 	/**
 	 * Initalize the player's vehicle.
