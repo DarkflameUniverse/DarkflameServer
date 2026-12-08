@@ -3,10 +3,14 @@
 
 #include "BuffComponent.h"
 #include "CDClientDatabase.h"
+#include "CDClientManager.h"
+#include "CDComponentsRegistryTable.h"
 #include "CombatMessages.h"
 #include "Entity.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "PacketTestUtils.h"
+#include "EntityManager.h"
+#include "TeamManager.h"
 
 class BuffComponentTest : public GameDependenciesTest {
 protected:
@@ -18,6 +22,10 @@ protected:
 		if (!CDClientDatabase::isConnected) CDClientDatabase::Connect(":memory:");
 		// No rows: buffs without parameters (no effects, no FX)
 		CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS BuffParameters (BuffID INTEGER, ParameterName TEXT, NumberValue REAL, StringValue TEXT, EffectID INTEGER);");
+		// Teammates are made through the entity manager
+		CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+		CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>().insert_or_assign(static_cast<uint64_t>(info.lot), 0);
 		target = std::make_unique<Entity>(0x0102030405060708LL, info);
 		buffs = target->AddComponent<BuffComponent>(-1);
 	}
@@ -93,4 +101,44 @@ TEST_F(BuffComponentTest, TeammateCopyNamesItsSource) {
 	ASSERT_TRUE(construction.Read(addedByTeammate) && construction.Read(applyOnTeammates) && construction.Read(addedBy));
 	EXPECT_TRUE(addedByTeammate);
 	EXPECT_EQ(addedBy, caster);
+}
+
+// Live: a team buff goes to each teammate in the world as their copy, named after the caster
+TEST_F(BuffComponentTest, TeamBuffGoesToTeammates) {
+	auto* const caster = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900310);
+	auto* const teammate = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900311);
+	auto* const casterBuffs = caster->AddComponent<BuffComponent>(-1);
+	auto* const teammateBuffs = teammate->AddComponent<BuffComponent>(-1);
+	constexpr LWOOBJID teamID = 78;
+	TeamManager::Instance()->UpdateTeam(teamID, 0, { caster->GetObjectID(), teammate->GetObjectID(), 288300744895900399 });
+
+	const auto sent = AddBuffs([&] {
+		casterBuffs->ApplyBuff(10, 60.0f, caster->GetObjectID(), false, false, true, false, true, false, false, false, true);
+	});
+	TeamManager::Instance()->DeleteTeam(teamID);
+
+	ASSERT_EQ(sent.size(), 2u);
+	EXPECT_EQ(sent[0].target, caster->GetObjectID());
+	EXPECT_FALSE(sent[0].bAddedByTeammate);
+	EXPECT_EQ(sent[1].target, teammate->GetObjectID());
+	EXPECT_TRUE(sent[1].bAddedByTeammate);
+	EXPECT_FALSE(sent[1].bApplyOnTeammates);
+	EXPECT_EQ(sent[1].i64AddedBy, caster->GetObjectID());
+	EXPECT_TRUE(teammateBuffs->HasBuff(10));
+}
+
+// Without apply_on_teammates the buff stays on its target
+TEST_F(BuffComponentTest, OwnBuffStaysOnItsTarget) {
+	auto* const caster = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900312);
+	auto* const teammate = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900313);
+	auto* const casterBuffs = caster->AddComponent<BuffComponent>(-1);
+	auto* const teammateBuffs = teammate->AddComponent<BuffComponent>(-1);
+	constexpr LWOOBJID teamID = 79;
+	TeamManager::Instance()->UpdateTeam(teamID, 0, { caster->GetObjectID(), teammate->GetObjectID() });
+
+	const auto sent = AddBuffs([&] { casterBuffs->ApplyBuff(8, 60.0f, caster->GetObjectID()); });
+	TeamManager::Instance()->DeleteTeam(teamID);
+
+	EXPECT_EQ(sent.size(), 1u);
+	EXPECT_FALSE(teammateBuffs->HasBuff(8));
 }

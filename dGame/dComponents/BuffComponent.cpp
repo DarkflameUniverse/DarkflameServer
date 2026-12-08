@@ -209,6 +209,20 @@ void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOO
 
 	m_Buffs.emplace(id, buff);
 
+	// Live gave a team buff to each teammate too, as their copy: addedByTeammate, this object as the source,
+	// apply_on_teammates off (buffs 9 and 10 in the 2014 captures)
+	if (applyOnTeammates && !addedByTeammate) {
+		const auto* const team = TeamManager::Instance()->GetTeam(m_Parent->GetObjectID());
+		for (const auto member : team ? team->members : std::vector<LWOOBJID>{}) {
+			if (member == m_Parent->GetObjectID()) continue;
+			auto* const teammate = Game::entityManager->GetEntity(member);
+			auto* const teammateBuffs = teammate ? teammate->GetComponent<BuffComponent>() : nullptr;
+			if (!teammateBuffs) continue;
+			teammateBuffs->ApplyBuff(id, duration, m_Parent->GetObjectID(), addImmunity, cancelOnDamaged, cancelOnDeath,
+				cancelOnLogout, cancelOnRemoveBuff, cancelOnUi, cancelOnUnequip, cancelOnZone, false, true);
+		}
+	}
+
 	auto* parent = GetParent();
 	if (!cancelOnDeath) return;
 
