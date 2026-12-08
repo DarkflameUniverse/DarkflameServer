@@ -893,6 +893,7 @@ void ShootingGalleryCannon::OnRequestActivityExit(Entity* self, const LWOOBJID p
 		auto* const playerEntity = Game::entityManager->GetEntity(player);
 		// The activity's part: live sent ActivityExit right after the script's ActivityStop
 		if (playerEntity != nullptr) SendActivityExit(self->GetObjectID(), playerEntity->GetSystemAddress());
+		if (auto* const shootingGallery = self->GetComponent<ShootingGalleryComponent>()) shootingGallery->RemoveCurrentPlayer();
 		RemovePlayerFromZone(playerEntity);
 	}
 }
