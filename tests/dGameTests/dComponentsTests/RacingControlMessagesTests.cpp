@@ -114,3 +114,14 @@ TEST_F(RacingControlMessagesTests, ACarBeingReadyTellsEveryoneTheRacerIsLoaded) 
 	EXPECT_EQ(FromCapture(sent[0]).bytes, FromHex("5305000c00000000feffffffff3f0000700547324d0b010000100603000000400004").bytes);
 	EXPECT_EQ(FromCapture(sent[1]).bytes, FromHex("5305000c000000000603000000400004fc04ff7fffffff9f800000").bytes);
 }
+
+// Every racer ready: only the countdown notice goes out (live: ACTIVITY_START, single client 0, and no reset of any
+// car until one is smashed)
+TEST_F(RacingControlMessagesTests, TheCountdownStartsWithoutResettingAnyCar) {
+	RacingControlComponent::SendCountdownStart(raceID);
+	const auto& sent = Sent();
+	ASSERT_EQ(SentGameMessageIds(sent), (std::vector{ MessageType::Game::NOTIFY_RACING_CLIENT }));
+	EXPECT_TRUE(sent[0].broadcast);
+	EXPECT_EQ(FromCapture(sent[0]).bytes,
+		FromHex("5305000c00000000feffffffff3f00006e058080000000000000000000000000000000000000000000000000000000").bytes);
+}

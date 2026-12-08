@@ -247,32 +247,6 @@ void RacingControlComponent::LoadPlayerVehicle(Entity* player,
 	Game::entityManager->SerializeEntity(player);
 	Game::entityManager->SerializeEntity(m_Parent);
 
-	GameMessages::RacingSetPlayerResetInfo resetInfo;
-	resetInfo.target = m_Parent->GetObjectID();
-	resetInfo.currentLap = 0;
-	resetInfo.furthestResetPlane = 0;
-	resetInfo.playerID = player->GetObjectID();
-	resetInfo.respawnPos = startPosition;
-	resetInfo.upcomingPlane = 1;
-	resetInfo.Send(UNASSIGNED_SYSTEM_ADDRESS);
-
-	const auto playerID = player->GetObjectID();
-
-	// Reset the player to the start position during downtime, in case something
-	// went wrong.
-	m_Parent->AddCallbackTimer(1, [this, playerID]() {
-		auto* player = Game::entityManager->GetEntity(playerID);
-
-		if (player == nullptr) {
-			return;
-		}
-
-		GameMessages::RacingResetPlayerToLastReset resetPlayer;
-		resetPlayer.target = m_Parent->GetObjectID();
-		resetPlayer.playerID = playerID;
-		resetPlayer.Send(UNASSIGNED_SYSTEM_ADDRESS);
-		});
-
 	GameMessages::SetJetPackMode jetPackMode;
 	jetPackMode.target = player->GetObjectID();
 	jetPackMode.bUse = false;
@@ -326,71 +300,42 @@ void RacingControlComponent::OnRequestDie(Entity* player, const std::u16string& 
 
 		if (!vehicle) return;
 
-		if (!racingPlayer.noSmashOnReload) {
-			racingPlayer.smashedTimes++;
-			LOG("Death type %s", GeneralUtils::UTF16ToWTF8(deathType).c_str());
-			GameMessages::Die die;
-			die.target = vehicle->GetObjectID();
-			die.bClientDeath = false;
-			die.bSpawnLoot = true;
-			die.deathType = deathType;
-			die.directionRelative_Force = 90.0f;
-			die.killerID = vehicle->GetObjectID();
-			die.Send(UNASSIGNED_SYSTEM_ADDRESS);
+		racingPlayer.smashedTimes++;
+		LOG("Death type %s", GeneralUtils::UTF16ToWTF8(deathType).c_str());
+		GameMessages::Die die;
+		die.target = vehicle->GetObjectID();
+		die.bClientDeath = false;
+		die.bSpawnLoot = true;
+		die.deathType = deathType;
+		die.directionRelative_Force = 90.0f;
+		die.killerID = vehicle->GetObjectID();
+		die.Send(UNASSIGNED_SYSTEM_ADDRESS);
 
-			auto* destroyableComponent = vehicle->GetComponent<DestroyableComponent>();
-			int32_t respawnImagination = 0;
-			// Reset imagination to half its current value, rounded up to the nearest value divisible by 10, as it was done in live.
-			// Do not actually change the value yet.  Do that on respawn.
-			if (destroyableComponent) {
-				respawnImagination = static_cast<int32_t>(ceil(destroyableComponent->GetImagination() / 2.0f / 10.0f)) * 10.0f;
-				GameMessages::SetResurrectRestoreValues restoreValues;
-				restoreValues.target = vehicle->GetObjectID();
-				restoreValues.iImaginationRestore = respawnImagination;
-				restoreValues.Send(UNASSIGNED_SYSTEM_ADDRESS);
-			}
+		auto* destroyableComponent = vehicle->GetComponent<DestroyableComponent>();
+		int32_t respawnImagination = 0;
+		// Reset imagination to half its current value, rounded up to the nearest value divisible by 10, as it was done in live.
+		// Do not actually change the value yet.  Do that on respawn.
+		if (destroyableComponent) {
+			respawnImagination = static_cast<int32_t>(ceil(destroyableComponent->GetImagination() / 2.0f / 10.0f)) * 10.0f;
+			GameMessages::SetResurrectRestoreValues restoreValues;
+			restoreValues.target = vehicle->GetObjectID();
+			restoreValues.iImaginationRestore = respawnImagination;
+			restoreValues.Send(UNASSIGNED_SYSTEM_ADDRESS);
+		}
 
-			// Respawn the player in 2 seconds, as was done in live.  Not sure if this value is in a setting somewhere else...
-			vehicle->AddCallbackTimer(2.0f, [=, this]() {
-				if (!vehicle || !this->m_Parent) return;
-				GameMessages::RacingResetPlayerToLastReset resetPlayer;
-				resetPlayer.target = m_Parent->GetObjectID();
-				resetPlayer.playerID = racingPlayer.playerID;
-				resetPlayer.Send(UNASSIGNED_SYSTEM_ADDRESS);
+		// Respawn the player in 2 seconds, as was done in live.  Not sure if this value is in a setting somewhere else...
+		vehicle->AddCallbackTimer(2.0f, [=, this]() {
+			if (!vehicle || !this->m_Parent) return;
+			GameMessages::RacingResetPlayerToLastReset resetPlayer;
+			resetPlayer.target = m_Parent->GetObjectID();
+			resetPlayer.playerID = racingPlayer.playerID;
+			resetPlayer.Send(UNASSIGNED_SYSTEM_ADDRESS);
 
-				GameMessages::VehicleStopBoost stopBoost;
-				stopBoost.target = vehicle->GetObjectID();
-				stopBoost.bAffectPassive = true;
-				stopBoost.Send(UNASSIGNED_SYSTEM_ADDRESS); // always a broadcast, as before
+			GameMessages::VehicleStopBoost stopBoost;
+			stopBoost.target = vehicle->GetObjectID();
+			stopBoost.bAffectPassive = true;
+			stopBoost.Send(UNASSIGNED_SYSTEM_ADDRESS); // always a broadcast, as before
 
-				GameMessages::RacingSetPlayerResetInfo resetInfo;
-				resetInfo.target = m_Parent->GetObjectID();
-				resetInfo.currentLap = static_cast<int32_t>(racingPlayer.lap);
-				resetInfo.furthestResetPlane = racingPlayer.respawnIndex;
-				resetInfo.playerID = player->GetObjectID();
-				resetInfo.respawnPos = racingPlayer.respawnPosition;
-				resetInfo.upcomingPlane = racingPlayer.respawnIndex + 1;
-				resetInfo.Send(UNASSIGNED_SYSTEM_ADDRESS);
-				for (auto& current : m_RacingPlayers) {
-					if (current.playerID != racingPlayer.playerID) continue;
-					current.lastPlane = resetInfo.furthestResetPlane;
-					current.upcomingPlane = resetInfo.upcomingPlane;
-					current.wrongWayCount = 0;
-					current.wrongWayTime = -1.0f;
-				}
-
-				DestroyableComponent::Resurrect(*vehicle);
-				auto* destroyableComponent = vehicle->GetComponent<DestroyableComponent>();
-				// Reset imagination to half its current value, rounded up to the nearest value divisible by 10, as it was done in live.
-				if (destroyableComponent) destroyableComponent->SetImagination(respawnImagination);
-				Game::entityManager->SerializeEntity(vehicle);
-				});
-
-			auto* characterComponent = player->GetComponent<CharacterComponent>();
-			if (characterComponent != nullptr) {
-				characterComponent->UpdatePlayerStatistic(RacingTimesWrecked);
-			}
-		} else {
 			GameMessages::RacingSetPlayerResetInfo resetInfo;
 			resetInfo.target = m_Parent->GetObjectID();
 			resetInfo.currentLap = static_cast<int32_t>(racingPlayer.lap);
@@ -399,38 +344,30 @@ void RacingControlComponent::OnRequestDie(Entity* player, const std::u16string& 
 			resetInfo.respawnPos = racingPlayer.respawnPosition;
 			resetInfo.upcomingPlane = racingPlayer.respawnIndex + 1;
 			resetInfo.Send(UNASSIGNED_SYSTEM_ADDRESS);
-			racingPlayer.lastPlane = resetInfo.furthestResetPlane;
-			racingPlayer.upcomingPlane = resetInfo.upcomingPlane;
-			racingPlayer.wrongWayCount = 0;
-			racingPlayer.wrongWayTime = -1.0f;
+			for (auto& current : m_RacingPlayers) {
+				if (current.playerID != racingPlayer.playerID) continue;
+				current.lastPlane = resetInfo.furthestResetPlane;
+				current.upcomingPlane = resetInfo.upcomingPlane;
+				current.wrongWayCount = 0;
+				current.wrongWayTime = -1.0f;
+			}
 
-			GameMessages::RacingResetPlayerToLastReset resetPlayer;
-			resetPlayer.target = m_Parent->GetObjectID();
-			resetPlayer.playerID = racingPlayer.playerID;
-			resetPlayer.Send(UNASSIGNED_SYSTEM_ADDRESS);
+			DestroyableComponent::Resurrect(*vehicle);
+			auto* destroyableComponent = vehicle->GetComponent<DestroyableComponent>();
+			// Reset imagination to half its current value, rounded up to the nearest value divisible by 10, as it was done in live.
+			if (destroyableComponent) destroyableComponent->SetImagination(respawnImagination);
+			Game::entityManager->SerializeEntity(vehicle);
+			});
+
+		auto* characterComponent = player->GetComponent<CharacterComponent>();
+		if (characterComponent != nullptr) {
+			characterComponent->UpdatePlayerStatistic(RacingTimesWrecked);
 		}
 	}
 }
 
-void RacingControlComponent::OnRacingPlayerInfoResetFinished(Entity* player) {
-	// When the player has respawned.
-
-	for (auto& racingPlayer : m_RacingPlayers) {
-		if (racingPlayer.playerID != player->GetObjectID()) {
-			continue;
-		}
-
-		auto* vehicle =
-			Game::entityManager->GetEntity(racingPlayer.vehicleID);
-
-		if (vehicle == nullptr) {
-			return;
-		}
-
-		racingPlayer.noSmashOnReload = false;
-
-		return;
-	}
+void RacingControlComponent::OnRacingPlayerInfoResetFinished(Entity*) {
+	// The player's car is back on the track after a reset; nothing to do on the server.
 }
 
 void RacingControlComponent::HandleMessageBoxResponse(Entity* player, int32_t button, const std::string& id) {
@@ -687,10 +624,7 @@ void RacingControlComponent::Run(float deltaTime) {
 		if (readyPlayers >= m_LoadedPlayers) {
 			// Setup for racing
 			if (m_StartTimer == 0) {
-				GameMessages::NotifyRacingClient notifyRacingClient;
-				notifyRacingClient.target = m_Parent->GetObjectID();
-				notifyRacingClient.eventType = eRacingClientNotificationType::ACTIVITY_START;
-				notifyRacingClient.Send(UNASSIGNED_SYSTEM_ADDRESS);
+				SendCountdownStart(m_Parent->GetObjectID());
 
 				for (const auto& player : m_RacingPlayers) {
 					auto* vehicle =
@@ -715,22 +649,6 @@ void RacingControlComponent::Run(float deltaTime) {
 						Game::entityManager->SerializeEntity(
 							playerEntity);
 					}
-				}
-
-				// Reset players to their start location, without smashing them
-				for (auto& player : m_RacingPlayers) {
-					auto* vehicleEntity =
-						Game::entityManager->GetEntity(player.vehicleID);
-					auto* playerEntity =
-						Game::entityManager->GetEntity(player.playerID);
-
-					if (vehicleEntity == nullptr || playerEntity == nullptr) {
-						continue;
-					}
-
-					player.noSmashOnReload = true;
-
-					OnRequestDie(playerEntity);
 				}
 			}
 			// This 6 seconds seems to be hardcoded in the client, start race
@@ -953,6 +871,13 @@ void RacingControlComponent::SendPlayerExit(const LWOOBJID raceID, const RacingP
 	removePlayer.param1 = player.finished != 0 ? 1 : 0;
 	removePlayer.paramObj = player.playerID;
 	removePlayer.Send(UNASSIGNED_SYSTEM_ADDRESS);
+}
+
+void RacingControlComponent::SendCountdownStart(const LWOOBJID raceID) {
+	GameMessages::NotifyRacingClient notifyRacingClient;
+	notifyRacingClient.target = raceID;
+	notifyRacingClient.eventType = eRacingClientNotificationType::ACTIVITY_START;
+	notifyRacingClient.Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
 void RacingControlComponent::SendVehicleLoaded(const LWOOBJID raceID, const LWOOBJID playerID, const LWOOBJID vehicleID, const bool lockWheels) {
