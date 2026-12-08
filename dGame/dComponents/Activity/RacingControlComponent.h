@@ -163,6 +163,12 @@ public:
 	static void SendPlayerExit(LWOOBJID raceID, const RacingPlayerInfo& player);
 
 	/**
+	 * The race starting, as live: ActivityStart to everyone, then each racer's vehicle unlocked on the racer's own
+	 * client. drivers: each vehicle with its driver's address.
+	 */
+	static void SendRaceStart(LWOOBJID raceID, const std::vector<std::pair<LWOOBJID, SystemAddress>>& drivers);
+
+	/**
 	 * Initalize the player's vehicle.
 	 *
 	 * @param player The player who's vehicle to initialize.

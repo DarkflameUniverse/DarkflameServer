@@ -745,7 +745,8 @@ void RacingControlComponent::Run(float deltaTime) {
 			// This 6 seconds seems to be hardcoded in the client, start race
 			// after that amount of time
 			else if (m_StartTimer >= 6) {
-				// Activate the players movement
+				// Start the race and activate the players movement
+				std::vector<std::pair<LWOOBJID, SystemAddress>> drivers;
 				for (auto& player : m_RacingPlayers) {
 					auto* vehicleEntity =
 						Game::entityManager->GetEntity(player.vehicleID);
@@ -756,16 +757,9 @@ void RacingControlComponent::Run(float deltaTime) {
 						continue;
 					}
 
-					GameMessages::VehicleUnlockInput unlockInput;
-					unlockInput.target = player.vehicleID;
-					unlockInput.bLockWheels = false;
-					unlockInput.Send(UNASSIGNED_SYSTEM_ADDRESS);
+					drivers.emplace_back(player.vehicleID, playerEntity->GetSystemAddress());
 				}
-
-				// Start the race
-				GameMessages::ActivityStart activityStart;
-				activityStart.target = m_Parent->GetObjectID();
-				activityStart.Send(UNASSIGNED_SYSTEM_ADDRESS);
+				SendRaceStart(m_Parent->GetObjectID(), drivers);
 
 				m_Started = true;
 
@@ -968,6 +962,19 @@ void RacingControlComponent::SendPlayerExit(const LWOOBJID raceID, const RacingP
 	removePlayer.param1 = player.finished != 0 ? 1 : 0;
 	removePlayer.paramObj = player.playerID;
 	removePlayer.Send(UNASSIGNED_SYSTEM_ADDRESS);
+}
+
+void RacingControlComponent::SendRaceStart(const LWOOBJID raceID, const std::vector<std::pair<LWOOBJID, SystemAddress>>& drivers) {
+	GameMessages::ActivityStart activityStart;
+	activityStart.target = raceID;
+	activityStart.Send(UNASSIGNED_SYSTEM_ADDRESS);
+
+	for (const auto& [vehicleID, driver] : drivers) {
+		GameMessages::VehicleUnlockInput unlockInput;
+		unlockInput.target = vehicleID;
+		unlockInput.bLockWheels = true;
+		unlockInput.Send(driver);
+	}
 }
 
 bool RacingControlComponent::MsgConfigureRacingControl(const GameMessages::ConfigureRacingControl& msg) {
