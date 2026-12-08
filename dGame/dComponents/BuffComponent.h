@@ -134,6 +134,9 @@ public:
 	 */
 	const std::vector<BuffParameter>& GetBuffParameters(int32_t buffId);
 
+	// A buff's duration in whole milliseconds for AddBuff (1.5 s is 1500 ms), 0 for a buff without one
+	static uint32_t DurationMs(float durationSecs);
+
 private:
 	/**
 	 * The currently active buffs
