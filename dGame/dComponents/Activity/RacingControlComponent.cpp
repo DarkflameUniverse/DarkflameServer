@@ -194,12 +194,12 @@ void RacingControlComponent::LoadPlayerVehicle(Entity* player,
 		possessableComponent->SetPossessor(player->GetObjectID());
 	}
 
-	// Load the vehicle's assemblyPartLOTs for display.
+	// Load the vehicle's assemblyPartLOTs for display. Live wrote no assembly id on a race car (the car item's subkey
+	// stays on the item) and no optional parts.
 	auto* moduleAssemblyComponent =
 		carEntity->GetComponent<ModuleAssemblyComponent>();
 
 	if (moduleAssemblyComponent) {
-		moduleAssemblyComponent->SetSubKey(item->GetSubKey());
 		moduleAssemblyComponent->SetUseOptionalParts(false);
 
 		const auto& lnv = item->GetConfig().values;
