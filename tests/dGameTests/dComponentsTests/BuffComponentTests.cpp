@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 #include "BuffComponent.h"
+#include "DestroyableComponent.h"
 #include "CDClientDatabase.h"
 #include "CDClientManager.h"
 #include "CDComponentsRegistryTable.h"
@@ -298,4 +299,27 @@ TEST_F(BuffComponentTest, BuffInTheConstructionDoesNotStack) {
 	buffs->SettleSavedBuffs();
 	AddItemBuff(3);
 	EXPECT_EQ(buffs->GetRefCount(3), 1);
+}
+
+// As the client: a dead object takes no new buff, but a teammate's copy of a team buff still goes on
+TEST_F(BuffComponentTest, DeadObjectOnlyTakesATeammatesCopy) {
+	auto* const destroyable = target->AddComponent<DestroyableComponent>(-1);
+	destroyable->SetMaxHealth(4);
+	destroyable->SetHealth(4);
+	destroyable->SetIsDead(true);
+
+	const auto ignored = AddBuffs([&] { buffs->ApplyBuff(33, 10.0f, target->GetObjectID()); });
+	EXPECT_TRUE(ignored.empty());
+	EXPECT_FALSE(buffs->HasBuff(33));
+
+	constexpr LWOOBJID teammate = 0x1000000000000002LL;
+	const auto copy = AddBuffs([&] {
+		buffs->ApplyBuff(10, 60.0f, teammate, false, false, true, false, true, false, false, false, false, true);
+	});
+	EXPECT_EQ(copy.size(), 1u);
+	EXPECT_TRUE(buffs->HasBuff(10));
+
+	destroyable->SetIsDead(false);
+	buffs->ApplyBuff(33, 10.0f, target->GetObjectID());
+	EXPECT_TRUE(buffs->HasBuff(33));
 }

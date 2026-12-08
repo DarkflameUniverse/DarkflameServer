@@ -151,6 +151,13 @@ void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOO
 	bool cancelOnDamaged, bool cancelOnDeath, bool cancelOnLogout, bool cancelOnRemoveBuff,
 	bool cancelOnUi, bool cancelOnUnequip, bool cancelOnZone, bool applyOnTeammates, bool addedByTeammate,
 	bool useRefCount) {
+	// As the client: a dead object takes no buffs, other than a teammate's copy of a team buff
+	if (!addedByTeammate) {
+		GameMessages::IsDead isDead{};
+		isDead.target = m_Parent->GetObjectID();
+		if (m_Parent->HandleMsg(isDead) && isDead.bDead) return;
+	}
+
 	// Live sent an AddBuff for every add, also of a buff the target already had
 	GameMessages::AddBuff addBuff;
 	addBuff.target = m_Parent->GetObjectID();
