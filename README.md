@@ -136,7 +136,14 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * **Racing messages as live (2026-12-08):** a racer's car stops taking input when they finish, every racer is told the
   leaderboard changed (the rewards screen refreshes), a racer who leaves is removed from the others' race, and the
   start sends ActivityStart before unlocking each car for its own driver. Possession was checked against the client
-  and already matched.
+  and already matched. Batch 3: every racer hears a racer is loaded when their car is ready (and again when their
+  client says it is ready), cars are reset only after a smash, the server no longer sends the wheel lock state at
+  car load, and a finish sends the leaderboard update four times, as live.
+* **Shooting gallery and rails on the wire as live (2026-12-08):** the cannon's aim from the player is serialized to
+  the clients, the cannon carries the player's score, streak and accuracy after a game and drops the player when
+  they leave, quitting sends ActivityExit, and ActivityStop never carries the cancel. A player's name billboard
+  starts shown (a client that read it hidden detached the player's shadow) and a rider is serialized as on the rail
+  for the ride.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
