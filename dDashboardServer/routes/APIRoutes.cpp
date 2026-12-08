@@ -16,6 +16,7 @@
 #include "ClientAssets.h"
 #include "CharacterXml.h"
 #include "CharacterXmlCheck.h"
+#include "RescueLocation.h"
 #include "Scenery.h"
 #include "Workers.h"
 #include "LiveWorld.h"
@@ -290,12 +291,7 @@ namespace {
 
 		auto* charEl = doc.FirstChildElement("obj") ? doc.FirstChildElement("obj")->FirstChildElement("char") : nullptr;
 		if (!charEl) return false;
-		// Zeroed position makes the world server use the zone's default spawn point
-		charEl->SetAttribute("lwid", zoneId);
-		for (const char* attr : { "lzx", "lzy", "lzz", "lzrx", "lzry", "lzrz" }) charEl->SetAttribute(attr, "0");
-		charEl->SetAttribute("lzrw", "1");
-		// The world puts an arriving character on the spawn point its target scene names (Entity::Initialize)
-		charEl->SetAttribute("tscene", spawnPoint.c_str());
+		RescueLocation::Apply(*charEl, zoneId, spawnPoint);
 
 		tinyxml2::XMLPrinter printer;
 		doc.Print(&printer);
