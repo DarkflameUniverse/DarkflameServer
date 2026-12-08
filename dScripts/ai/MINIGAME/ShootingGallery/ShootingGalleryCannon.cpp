@@ -792,6 +792,11 @@ void ShootingGalleryCannon::StopGame(Entity* self, const bool bCanceling) {
 
 		// SetActivityUserData 0 / 1 / 2 and UpdateActivityLeaderboard: the leaderboard stores them
 		const float percentage = ShootingGallery::Logic::GetAccuracy(fired, misses);
+		if (auto* const shootingGallery = self->GetComponent<ShootingGalleryComponent>()) {
+			shootingGallery->SetActivityValue(player->GetObjectID(), 0, static_cast<float>(state.m_totalScore));
+			shootingGallery->SetActivityValue(player->GetObjectID(), 1, static_cast<float>(streak));
+			shootingGallery->SetActivityValue(player->GetObjectID(), 2, percentage);
+		}
 		SaveScore(self, player->GetObjectID(), static_cast<float>(state.m_totalScore), static_cast<float>(streak), percentage);
 
 		state.Mym_totalScore = state.m_totalScore;

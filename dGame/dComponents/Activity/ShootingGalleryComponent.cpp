@@ -15,6 +15,12 @@ void ShootingGalleryComponent::SetDynamicParams(const DynamicShootingGalleryPara
 	Game::entityManager->SerializeEntity(m_Parent);
 }
 
+void ShootingGalleryComponent::SetCurrentPlayerID(const LWOOBJID playerID) {
+	m_CurrentPlayerID = playerID;
+	if (playerID != LWOOBJID_EMPTY) AddActivityPlayerData(playerID);
+	m_Dirty = true;
+}
+
 void ShootingGalleryComponent::SetAim(const float angle, const NiPoint3& facing, const NiPoint3& muzzlePosition) {
 	m_DynamicParams.cannonAngle = angle;
 	m_DynamicParams.facing = facing;
@@ -24,19 +30,9 @@ void ShootingGalleryComponent::SetAim(const float angle, const NiPoint3& facing,
 }
 
 void ShootingGalleryComponent::Serialize(RakNet::BitStream& outBitStream, bool isInitialUpdate) {
-	// Start ScriptedActivityComponent
+	// The activity's players with their values; live wrote them with every serialization of the cannon
 	outBitStream.Write<bool>(true);
-	if (m_CurrentPlayerID == LWOOBJID_EMPTY) {
-		outBitStream.Write<uint32_t>(0);
-	} else {
-		outBitStream.Write<uint32_t>(1);
-		outBitStream.Write<LWOOBJID>(m_CurrentPlayerID);
-		for (size_t i = 0; i < 10; i++) {
-			outBitStream.Write<float_t>(0.0f);
-		}
-
-	}
-	// End ScriptedActivityComponent
+	WriteActivityPlayers(outBitStream);
 
 	if (isInitialUpdate) {
 		outBitStream.Write<float_t>(m_StaticParams.cameraPosition.GetX());

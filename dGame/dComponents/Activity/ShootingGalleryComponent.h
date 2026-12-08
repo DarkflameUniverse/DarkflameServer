@@ -113,7 +113,8 @@ public:
 	 */
 	void SetAim(float angle, const NiPoint3& facing, const NiPoint3& muzzlePosition);
 
-	void SetCurrentPlayerID(LWOOBJID playerID) { m_CurrentPlayerID = playerID; m_Dirty = true; };
+	// The player in the cannon, also one of the activity's players (live serialized them with their values)
+	void SetCurrentPlayerID(LWOOBJID playerID);
 
 	/**
 	 * Returns the player that's currently playing the shooting gallery
