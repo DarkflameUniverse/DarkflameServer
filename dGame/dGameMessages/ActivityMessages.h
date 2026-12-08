@@ -157,11 +157,12 @@ namespace GameMessages {
 		NiPoint3 targetPos{};
 	};
 
-	// Client -> server. Nothing is done with it.
+	// Client -> server. The player in the cannon's aim, which the cannon's shooting gallery component sends on.
 	struct UpdateShootingGalleryRotation : public NetGameMsg {
 		UpdateShootingGalleryRotation() : NetGameMsg(MessageType::Game::UPDATE_SHOOTING_GALLERY_ROTATION) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
+		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		float angle{};
 		NiPoint3 facing{};

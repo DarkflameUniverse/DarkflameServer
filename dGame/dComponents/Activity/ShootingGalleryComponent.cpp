@@ -15,6 +15,14 @@ void ShootingGalleryComponent::SetDynamicParams(const DynamicShootingGalleryPara
 	Game::entityManager->SerializeEntity(m_Parent);
 }
 
+void ShootingGalleryComponent::SetAim(const float angle, const NiPoint3& facing, const NiPoint3& muzzlePosition) {
+	m_DynamicParams.cannonAngle = angle;
+	m_DynamicParams.facing = facing;
+	m_DynamicParams.cameraBarrelOffset = muzzlePosition;
+	m_Dirty = true;
+	Game::entityManager->SerializeEntity(m_Parent);
+}
+
 void ShootingGalleryComponent::Serialize(RakNet::BitStream& outBitStream, bool isInitialUpdate) {
 	// Start ScriptedActivityComponent
 	outBitStream.Write<bool>(true);

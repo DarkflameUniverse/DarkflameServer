@@ -10,6 +10,7 @@
 #include "ai/MINIGAME/SG_GF/SERVER/SGCannon.h"
 #include "ai/MINIGAME/ShootingGallery/ShootingGalleryLogic.h"
 #include "ai/MINIGAME/ShootingGallery/ShootingGalleryCannon.h"
+#include "ShootingGalleryComponent.h"
 #include "ActivityMessages.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 
@@ -289,4 +290,37 @@ TEST_F(ShootingGalleryTest, QuittingSendsActivityExit) {
 	ASSERT_EQ(GameMessageTestUtils::SentGameMessageIds(sent), (std::vector{ MessageType::Game::ACTIVITY_EXIT }));
 	EXPECT_EQ(sent[0].sysAddr, GameMessageTestUtils::ClientAddress());
 	EXPECT_EQ(GameMessageTestUtils::FromCapture(sent[0]).bytes, GameMessageTestUtils::FromHex("5305000c00000000b1090000004000049601").bytes);
+}
+
+// The player's aim goes to the clients through the cannon's serialization, as live: a Cannon Cove
+// UpdateShootingGalleryRotation, and the cannon serialization live sent after it (from its dirty flag on)
+TEST_F(ShootingGalleryTest, TheAimIsSerializedAsLive) {
+	const auto rotation = GameMessageTestUtils::FromLiveClientCapture<GameMessages::UpdateShootingGalleryRotation>(
+		"5304000500000000b109000000400004c001007bc4be000000000000000000000000f78890c39e456d430d053240");
+
+	Entity cannon(288300744895891889, info);
+	auto* const shootingGallery = cannon.AddComponent<ShootingGalleryComponent>(-1);
+	DynamicShootingGalleryParams params{};
+	params.cameraBarrelOffset = NiPoint3(0.0f, 4.3f, 9.0f);
+	params.cannonVelocity = 129.0;
+	params.cannonRefireRate = 800.0;
+	params.cannonMinDistance = 30.0;
+	params.cannonTimeout = -1.0f;
+	params.cannonFOV = 58.6f;
+	shootingGallery->SetDynamicParams(params);
+	shootingGallery->SetCurrentPlayerID(1152921510436607007);
+	shootingGallery->SetAim(rotation.angle, rotation.facing, rotation.muzzlePos);
+
+	RakNet::BitStream out;
+	shootingGallery->Serialize(out, false);
+	// The activity part with one player: flag, count, player, 10 values
+	constexpr uint32_t activityBits = 1 + 32 + 64 + 10 * 32;
+	// dirty flag, velocity, cooldown, minimum distance, muzzle, angle, facing, player, time limit, field of view
+	constexpr uint32_t galleryBits = 1 + 3 * 64 + 7 * 32 + 64 + 2 * 32;
+	ASSERT_EQ(out.GetNumberOfBitsUsed(), activityBits + galleryBits);
+	out.SetReadOffset(activityBits);
+	std::vector<uint8_t> written((galleryBits + 7) / 8);
+	ASSERT_TRUE(out.ReadBits(written.data(), galleryBits, false));
+	EXPECT_EQ(written, GameMessageTestUtils::FromHex(
+		"800000000010302000000000000044a00000000000001f207bc44861cf22b6a186829920003de25f0000000000000000000000000f8a3dad808000080000405fb333352100").bytes);
 }

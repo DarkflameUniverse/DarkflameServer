@@ -107,6 +107,12 @@ public:
 	 * Sets the entity that's currently playing the shooting gallery
 	 * @param playerID the entity to set
 	 */
+	/**
+	 * The player's aim, from their UpdateShootingGalleryRotation: the cannon's angle, facing and muzzle position, sent
+	 * to the clients (live serialized the cannon with each one; a client not in the cannon turns it to match).
+	 */
+	void SetAim(float angle, const NiPoint3& facing, const NiPoint3& muzzlePosition);
+
 	void SetCurrentPlayerID(LWOOBJID playerID) { m_CurrentPlayerID = playerID; m_Dirty = true; };
 
 	/**

@@ -7,6 +7,7 @@
 #include "LeaderboardManager.h"
 #include "Logger.h"
 #include "ScriptedActivityComponent.h"
+#include "ShootingGalleryComponent.h"
 #include "eReplicaComponentType.h"
 
 namespace GameMessages {
@@ -224,6 +225,16 @@ namespace GameMessages {
 		VALIDATE_READ(ReadPoint(bitStream, facing));
 		VALIDATE_READ(ReadPoint(bitStream, muzzlePos));
 		return true;
+	}
+
+	void UpdateShootingGalleryRotation::Handle(Entity& entity, const SystemAddress& sysAddr) {
+		auto* const shootingGallery = entity.GetComponent<ShootingGalleryComponent>();
+		if (!shootingGallery) return;
+
+		// Only the player in the cannon aims it
+		const auto* const player = Game::entityManager->GetEntity(shootingGallery->GetCurrentPlayerID());
+		if (!player || player->GetSystemAddress() != sysAddr) return;
+		shootingGallery->SetAim(angle, facing, muzzlePos);
 	}
 
 	void ShootingGalleryFire::Serialize(RakNet::BitStream& bitStream) const {
