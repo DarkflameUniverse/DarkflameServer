@@ -231,6 +231,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   turrets (Avant Gardens and the ship) and property darkling mechs run on it as their original scripts.
   Removed and restored (2026-12-01): the original scripts show the Medusa fought through it (it has no combat AI
   component), while the guards hand their fights to the combat AI (SuspendLuaAI).
+  Robot City intro LUP (2026-12-08): the lawnbot and the construction bot (and the other LUPs' penguins and gonk, the
+  same script) wander on it as their original scripts do. Its two enemies keep only their combat AI for now.
 * **Combat AI aggro sensor (2026-12-01):** the aggro sensor sees enemies as well as players again, so AI that fights
   enemies (the Avant Gardens Sentinel camp guards against the stromlings) finds its targets; targets are still picked
   by faction.
