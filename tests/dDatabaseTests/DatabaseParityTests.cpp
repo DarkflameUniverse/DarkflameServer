@@ -706,6 +706,22 @@ TEST_F(ParitySeeded, Properties) {
 		out.push_back(owners ? json{ owners->id, owners->placedBy } : json());
 		return out;
 	});
+	Both("Model type", [](GameDatabase& db) {
+		// NULL model_type (never typed) reads back as none; an inserted or updated type reads back as itself
+		IPropertyContents::Model model;
+		model.id = 1152921510000400004LL; model.lot = 6326; model.modelType = 0;
+		db.InsertNewPropertyModel(PROP1, model, "Objects_6326_name");
+		db.UpdateModelType(1152921510000400003LL, -1);
+		json out = json::array();
+		for (const auto id : { 1152921510000400001LL, 1152921510000400003LL, 1152921510000400004LL }) {
+			const auto one = db.GetModel(id);
+			out.push_back(one && one->modelType ? json(*one->modelType) : json());
+		}
+		auto models = db.GetPropertyModels(PROP1);
+		std::ranges::sort(models, {}, &IPropertyContents::Model::id);
+		for (const auto& placed : models) out.push_back(placed.modelType ? json(*placed.modelType) : json());
+		return out;
+	});
 	Both("GetModelPropertyId", [](GameDatabase& db) { return json{ db.GetModelPropertyId(1152921510000400001LL), db.GetModelPropertyId(1) }; });
 	for (const auto sort : { IProperty::ShowcaseSort::REPUTATION, IProperty::ShowcaseSort::NEWEST, IProperty::ShowcaseSort::NAME }) {
 		Both("GetShowcaseProperties " + std::to_string(static_cast<int>(sort)), [&](GameDatabase& db) {

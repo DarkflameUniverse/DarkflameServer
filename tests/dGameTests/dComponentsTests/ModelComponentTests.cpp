@@ -167,3 +167,14 @@ TEST_F(ModelComponentTests, PhysicsFollowsModelBehaviors) {
 		}
 	}
 }
+
+// A model type the behavior editor gave the model (saved in properties_contents.model_type) wins over the default
+TEST_F(ModelComponentTests, SavedModelTypeIsSent) {
+	for (const LOT lot : { 14, 12504 }) {
+		for (const int32_t saved : { -1, 0, 1, 2 }) {
+			LwoNameValue config;
+			PropertyManagementComponent::InsertModelConfig(config, lot, 1, saved);
+			EXPECT_EQ(config.find(u"modelType")->second->GetValueAsString(), std::to_string(saved)) << lot;
+		}
+	}
+}

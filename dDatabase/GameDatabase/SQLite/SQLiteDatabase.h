@@ -80,6 +80,7 @@ public:
 	void RemoveUnreferencedUgcModels() override;
 	void InsertNewPropertyModel(const LWOOBJID& propertyId, const IPropertyContents::Model& model, const std::string_view name) override;
 	void UpdateModel(const LWOOBJID& modelID, const NiPoint3& position, const NiQuaternion& rotation, const std::array<std::pair<LWOOBJID, std::string>, 5>& behaviors) override;
+	void UpdateModelType(const LWOOBJID modelId, const int32_t modelType) override;
 	void RemoveModel(const LWOOBJID& modelId) override;
 	void UpdatePerformanceCost(const LWOZONEID& zoneId, const float performanceCost) override;
 	void InsertNewBugReport(const IBugReports::Info& info) override;
@@ -652,6 +653,17 @@ inline void SetParam(PreppedStmtRef stmt, const int index, const std::istream* p
 	std::stringstream stream;
 	stream << param->rdbuf();
 	stmt.bind(index, reinterpret_cast<const unsigned char*>(stream.str().c_str()), stream.str().size());
+}
+
+template<>
+inline void SetParam(PreppedStmtRef stmt, const int index, const std::optional<int32_t> param) {
+	if (param) {
+		LOG_DEBUG("%d", param.value());
+		stmt.bind(index, param.value());
+	} else {
+		LOG_DEBUG("Null");
+		stmt.bindNull(index);
+	}
 }
 
 template<>

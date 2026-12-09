@@ -450,10 +450,10 @@ int32_t PropertyManagementComponent::DefaultModelType(const LOT lot) {
 	return lot == BrickByBrick::MODEL_OBJECT_LOT ? 2 : -1;
 }
 
-void PropertyManagementComponent::InsertModelConfig(LwoNameValue& config, const LOT lot, const LWOOBJID modelId) {
+void PropertyManagementComponent::InsertModelConfig(LwoNameValue& config, const LOT lot, const LWOOBJID modelId, const std::optional<int32_t> modelType) {
 	// Every placed model: a model object whose UGID is its property model id (GetModelsOnProperty pairs the two)
 	config.Insert<LWOOBJID>(u"userModelID", modelId);
-	config.Insert<int32_t>(u"modelType", DefaultModelType(lot));
+	config.Insert<int32_t>(u"modelType", modelType.value_or(DefaultModelType(lot)));
 	config.Insert<bool>(u"propertyObjectID", true);
 	config.Insert<int32_t>(u"componentWhitelist", 1);
 	// Live: the behavior count, only on models with behaviors (premade and brick built alike)
@@ -461,6 +461,14 @@ void PropertyManagementComponent::InsertModelConfig(LwoNameValue& config, const 
 	const uint32_t behaviorCount = behaviors != config.end() && behaviors->second ? BehaviorCount(behaviors->second->GetValueAsString()) : 0;
 	if (behaviorCount > 0) config.Insert<uint32_t>(u"modelBehaviors", behaviorCount);
 	else config.Erase(u"modelBehaviors");
+}
+
+void PropertyManagementComponent::SetModelType(Entity& model, const int32_t modelType) {
+	model.SetVar<int32_t>(u"modelType", modelType);
+	// Handed off to a new instance (live update): nothing is saved here any more
+	if (frozen) return;
+	const auto modelId = model.GetVarAs<LWOOBJID>(u"userModelID");
+	if (modelId != LWOOBJID_EMPTY) Database::Get()->UpdateModelType(modelId, modelType);
 }
 
 uint32_t PropertyManagementComponent::BehaviorCount(const std::string& userModelBehaviors) {
@@ -807,7 +815,7 @@ void PropertyManagementComponent::Load() {
 		}
 
 		settings.Insert<std::string>(u"userModelBehaviors", userModelBehavior.str());
-		InsertModelConfig(settings, databaseModel.lot, databaseModel.id);
+		InsertModelConfig(settings, databaseModel.lot, databaseModel.id, databaseModel.modelType);
 
 		const auto spawnerId = Game::zoneManager->MakeSpawner(info);
 
@@ -875,6 +883,9 @@ void PropertyManagementComponent::Save() {
 				model.behaviors[i] = modelBehaviors[i].first;
 			}
 			model.placedBy = placer;
+			// Given a type before its first save (the default type is not saved)
+			const auto modelType = entity->GetVarAs<int32_t>(u"modelType");
+			if (entity->HasVar(u"modelType") && modelType != DefaultModelType(model.lot)) model.modelType = modelType;
 
 			Database::Get()->InsertNewPropertyModel(propertyId, model, "Objects_" + std::to_string(model.lot) + "_name");
 		} else {
