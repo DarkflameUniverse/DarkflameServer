@@ -96,10 +96,12 @@ protected:
 
 	void TearDown() override {
 		for (auto* const p : { &a, &b, &c }) {
-			TradeComponent::OnPlayerRemoved(*p->entity);
-			Game::entityManager->_removeEntity(p->entity->GetObjectID());
-			p->entity->SetCharacter(nullptr);
-			p->entity.reset();
+			if (p->entity) {
+				TradeComponent::OnPlayerRemoved(*p->entity);
+				Game::entityManager->_removeEntity(p->entity->GetObjectID());
+				p->entity->SetCharacter(nullptr);
+				p->entity.reset();
+			}
 			p->character.reset();
 			p->user.reset();
 		}
@@ -352,6 +354,7 @@ TEST_F(TradeReceivedTests, APlayerLeavingMidTradeEndsItWithNothingMoved) {
 	Accept(a, true);
 	Accept(b, true);
 	Accept(a, false);
+	const auto before = Together();
 
 	// B disconnects before their final accept
 	auto sent = Capture([&] { TradeComponent::OnPlayerRemoved(*b.entity); });
@@ -365,6 +368,7 @@ TEST_F(TradeReceivedTests, APlayerLeavingMidTradeEndsItWithNothingMoved) {
 	EXPECT_TRUE(Holds(a, SWORD, 1));
 	EXPECT_TRUE(Holds(b, BRICK, 10));
 	EXPECT_TRUE(Holds(b, SWORD, 0));
+	EXPECT_EQ(Together(), before);
 
 	// A's final accept after that finds no trade
 	GameMessages::ClientTradeAccept accept;
@@ -614,4 +618,122 @@ TEST_F(TradeReceivedTests, ARequestToSomeoneElseEndsTheOldTrade) {
 	EXPECT_TRUE(SentGameMessages<GameMessages::ServerTradeCancel>(sent).empty());
 	EXPECT_EQ(TradeOf(A)->GetTradeId(), tradeId);
 	EXPECT_EQ(TradeOf(C)->GetTradeId(), tradeId);
+}
+
+// A player who disconnects before anyone accepted: the partner is told, nothing changes hands
+TEST_F(TradeReceivedTests, APlayerLeavingBeforeAnyAcceptEndsTheTrade) {
+	Begin(A, B);
+	a.character->SetCoins(500, eLootSourceType::NONE);
+	auto* const sword = Give(a, SWORD);
+	auto* const bricks = Give(b, BRICK, 10);
+	EXPECT_TRUE(Deliver(Offer(200, { { sword, 1 } }), a, a.entity.get()));
+	EXPECT_TRUE(Deliver(Offer(0, { { bricks, 4 } }), b, b.entity.get()));
+	const auto before = Together();
+	auto sent = Capture([&] { TradeComponent::OnPlayerRemoved(*a.entity); });
+	const auto cancelled = SentGameMessages<GameMessages::ServerTradeCancel>(sent);
+	ASSERT_EQ(cancelled.size(), 1u);
+	EXPECT_EQ(cancelled[0].target, B);
+	EXPECT_FALSE(InTrade(A));
+	EXPECT_FALSE(InTrade(B));
+	EXPECT_EQ(Together(), before);
+	EXPECT_TRUE(Holds(a, SWORD, 1));
+	EXPECT_TRUE(Holds(b, BRICK, 10));
+
+	// B's accepts after that find no trade
+	GameMessages::ClientTradeAccept accept;
+	accept.bFirst = false;
+	EXPECT_FALSE(Deliver(accept, b, b.entity.get()));
+	EXPECT_EQ(Together(), before);
+}
+
+// The player's object going away (a disconnect or a zone change deletes it) ends the trade, with the partner told
+TEST_F(TradeReceivedTests, APlayersObjectGoingAwayEndsTheTrade) {
+	Begin(A, B);
+	b.character->SetCoins(300, eLootSourceType::NONE);
+	auto* const bricks = Give(b, BRICK, 10);
+	auto* const sword = Give(a, SWORD);
+	EXPECT_TRUE(Deliver(Offer(100, { { bricks, 4 } }), b, b.entity.get()));
+	EXPECT_TRUE(Deliver(Offer(0, { { sword, 1 } }), a, a.entity.get()));
+	Accept(b, true);
+	Accept(a, true);
+	Accept(b, false);
+	const auto aCoins = a.character->GetCoins();
+
+	auto sent = Capture([&] {
+		Game::entityManager->_removeEntity(B);
+		b.entity->SetCharacter(nullptr);
+		b.entity.reset();
+	});
+	const auto cancelled = SentGameMessages<GameMessages::ServerTradeCancel>(sent);
+	ASSERT_EQ(cancelled.size(), 1u);
+	EXPECT_EQ(cancelled[0].target, A);
+	EXPECT_FALSE(InTrade(A));
+	EXPECT_EQ(a.character->GetCoins(), aCoins);
+	EXPECT_TRUE(Holds(a, SWORD, 1));
+	EXPECT_TRUE(Holds(a, BRICK, 0));
+
+	// A's final accept finds no trade
+	GameMessages::ClientTradeAccept accept;
+	accept.bFirst = false;
+	EXPECT_FALSE(Deliver(accept, a, a.entity.get()));
+	EXPECT_TRUE(Holds(a, SWORD, 1));
+}
+
+// A zone change ends the trade as the world sends the player on (the partner is told) before the player is saved
+TEST_F(TradeReceivedTests, AZoneChangeMidTradeEndsItWithNothingMoved) {
+	Begin(A, B);
+	a.character->SetCoins(500, eLootSourceType::NONE);
+	auto* const sword = Give(a, SWORD);
+	auto* const bricks = Give(b, BRICK, 10);
+	EXPECT_TRUE(Deliver(Offer(200, { { sword, 1 } }), a, a.entity.get()));
+	EXPECT_TRUE(Deliver(Offer(0, { { bricks, 4 } }), b, b.entity.get()));
+	Accept(a, true);
+	Accept(b, true);
+	const auto before = Together();
+
+	// what the world does for a player it sends to another zone
+	auto sent = Capture([&] { TradeOf(A)->CancelTrade(A); });
+	const auto cancelled = SentGameMessages<GameMessages::ServerTradeCancel>(sent);
+	ASSERT_EQ(cancelled.size(), 1u);
+	EXPECT_EQ(cancelled[0].target, B);
+	EXPECT_FALSE(InTrade(A));
+	EXPECT_FALSE(InTrade(B));
+	EXPECT_EQ(Together(), before);
+	EXPECT_TRUE(Holds(a, SWORD, 1));
+	EXPECT_TRUE(Holds(b, BRICK, 10));
+	EXPECT_EQ(a.character->GetCoins(), 500);
+}
+
+// The invited player leaving before they answer frees the one who asked
+TEST_F(TradeReceivedTests, TheInviteeLeavingBeforeAnsweringFreesTheRequester) {
+	Begin(A, B);
+	auto sent = Capture([&] { TradeComponent::OnPlayerRemoved(*b.entity); });
+	const auto cancelled = SentGameMessages<GameMessages::ServerTradeCancel>(sent);
+	ASSERT_EQ(cancelled.size(), 1u);
+	EXPECT_EQ(cancelled[0].target, A);
+	EXPECT_FALSE(InTrade(A));
+
+	// A can ask C at once
+	GameMessages::ClientTradeRequest request;
+	request.i64Invitee = C;
+	sent = Capture([&] { EXPECT_TRUE(Deliver(request, a, a.entity.get())); });
+	EXPECT_EQ(SentGameMessages<GameMessages::ServerTradeInvite>(sent).size(), 1u);
+	EXPECT_EQ(TradeOf(C)->GetPartner(), A);
+}
+
+// A partner no longer in the world ends the trade when the player next makes an offer or accepts
+TEST_F(TradeReceivedTests, APartnerNoLongerInTheWorldEndsTheTrade) {
+	Begin(A, B);
+	auto* const sword = Give(a, SWORD);
+	Game::entityManager->_removeEntity(B);
+	GameMessages::ClientTradeAccept accept;
+	accept.bFirst = false;
+	auto sent = Capture([&] { EXPECT_FALSE(Deliver(accept, a, a.entity.get())); });
+	const auto cancelled = SentGameMessages<GameMessages::ServerTradeCancel>(sent);
+	ASSERT_EQ(cancelled.size(), 1u);
+	EXPECT_EQ(cancelled[0].target, A);
+	EXPECT_FALSE(InTrade(A));
+	EXPECT_FALSE(Deliver(Offer(0, { { sword, 1 } }), a, a.entity.get()));
+	EXPECT_TRUE(Holds(a, SWORD, 1));
+	Game::entityManager->_addEntity(b.entity.get());
 }

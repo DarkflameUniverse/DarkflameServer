@@ -125,6 +125,9 @@ public:
 	// partner is told, so nothing is left half done
 	static void OnPlayerRemoved(const Entity& player);
 
+	// The player's object is going away: the trade ends as when the player leaves
+	void Shutdown() override;
+
 	// Whether the player is in a trade: one they asked for, or one they were invited to and have not turned down
 	bool IsTrading() const { return m_Partner != LWOOBJID_EMPTY; }
 
