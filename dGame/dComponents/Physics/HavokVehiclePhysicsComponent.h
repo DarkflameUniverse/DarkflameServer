@@ -79,6 +79,11 @@ public:
 
 	void SetRemoteInputInfo(const RemoteInputInfo&);
 
+	/**
+	 * The driver's ping (the lowest the connection has measured, as live wrote it: one value for most of a race)
+	 */
+	void SetRemoteInputPing(const float ping) { m_RemoteInputPing = ping; }
+
 	// The client of the player driving the vehicle tells the server it drove through an imagination pickup of the
 	// race track: only the player that drives the vehicle can report for it. The driver gets the imagination
 	// power-up, and the pickup is used up.
@@ -102,4 +107,5 @@ private:
 	float m_SoftUpdate = 0;
 	uint32_t m_EndBehavior;
 	RemoteInputInfo m_RemoteInputInfo;
+	float m_RemoteInputPing = 0.0f;
 };

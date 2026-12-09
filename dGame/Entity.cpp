@@ -1711,6 +1711,7 @@ void Entity::ProcessPositionUpdate(PositionUpdate& update) {
 				havokVehiclePhysicsComponent->SetVelocity(update.velocity);
 				havokVehiclePhysicsComponent->SetAngularVelocity(update.angularVelocity);
 				havokVehiclePhysicsComponent->SetRemoteInputInfo(update.remoteInputInfo);
+				havokVehiclePhysicsComponent->SetRemoteInputPing(static_cast<float>(Game::server->GetLatestPing(GetSystemAddress())));
 			} else {
 				// Need to get the mount's controllable physics
 				auto* possessedControllablePhysicsComponent = possassableEntity->GetComponent<ControllablePhysicsComponent>();

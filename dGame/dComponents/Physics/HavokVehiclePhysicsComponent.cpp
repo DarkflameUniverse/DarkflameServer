@@ -102,7 +102,8 @@ void HavokVehiclePhysicsComponent::Serialize(RakNet::BitStream& outBitStream, bo
 		outBitStream.Write(m_RemoteInputInfo.m_IsModified);
 
 
-		outBitStream.Write(125.0f); // remote_input_ping TODO: Figure out how this should be calculated as it seems to be constant through the whole race.
+		// The driver's ping in milliseconds; live wrote 0 in every construction
+		outBitStream.Write(bIsInitialUpdate ? 0.0f : m_RemoteInputPing);
 
 		if (!bIsInitialUpdate) {
 			outBitStream.Write0();
