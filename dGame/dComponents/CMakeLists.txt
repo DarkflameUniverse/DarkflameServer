@@ -13,6 +13,8 @@ set(DGAME_DCOMPONENTS_SOURCES
 	"DestroyableComponent.cpp"
 	"Vendor/DonationVendorComponent.cpp"
 	"Character/FlagComponent.cpp"
+	"Character/PetControlComponent.cpp"
+	"Character/PlayerPetTamingComponent.cpp"
 	"Character/GhostComponent.cpp"
 	"InventoryComponent.cpp"
 	"ItemComponent.cpp"
