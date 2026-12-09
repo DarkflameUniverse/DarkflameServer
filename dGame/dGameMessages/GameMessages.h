@@ -117,7 +117,14 @@ namespace GameMessages {
 		NetGameMsgEvent() : GameMsg(Msg{}.msgId) {}
 		NetGameMsgEvent(const Msg& message) : GameMsg(message.msgId), msg{ message } { target = message.target; }
 
+		// True when a client sent the message (a server-internal send leaves sender and sysAddr unset)
+		bool IsFromClient() const { return sysAddr != UNASSIGNED_SYSTEM_ADDRESS; }
+
 		Msg msg;
+
+		// The client that sent it: its address, and the player it plays (nullptr when the address has none)
+		SystemAddress sysAddr{ UNASSIGNED_SYSTEM_ADDRESS };
+		Entity* sender{};
 	};
 
 	// Delivers a copy of a network message to the local handlers registered on msg.target (never to a client).
