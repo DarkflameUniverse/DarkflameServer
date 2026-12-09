@@ -1,4 +1,5 @@
 #include "EnemySpiderSpawner.h"
+#include "GeneralUtils.h"
 #include "ObjectMessages.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -10,8 +11,17 @@
 //----------------------------------------------
 //--Initiate egg hatching on call
 //----------------------------------------------
-void EnemySpiderSpawner::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1,
-	int32_t param2, int32_t param3) {
+void EnemySpiderSpawner::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&EnemySpiderSpawner::OnFireEventServerSide>();
+	registrar.Register<&EnemySpiderSpawner::OnTimerDone>();
+}
+
+void EnemySpiderSpawner::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	if (args == "prepEgg") {
 		// Highlight eggs about to hatch with Maelstrom effect
 		GameMessages::PlayFXEffect(self->GetObjectID(), 2856, u"maelstrom", "test").Send(UNASSIGNED_SYSTEM_ADDRESS);
@@ -35,7 +45,8 @@ void EnemySpiderSpawner::OnFireEventServerSide(Entity* self, Entity* sender, std
 //----------------------------------------------------------------
 //--Called when timers are done
 //----------------------------------------------------------------
-void EnemySpiderSpawner::OnTimerDone(Entity* self, std::string timerName) {
+void EnemySpiderSpawner::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "StartSpawnTime") {
 		SpawnSpiderling(self);
 	} else if (timerName == "SpawnSpiderling") {

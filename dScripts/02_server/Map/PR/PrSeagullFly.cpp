@@ -6,7 +6,14 @@ void PrSeagullFly::OnStartup(Entity* self) {
 	self->SetProximityRadius(15, "birdMonitor");
 }
 
-void PrSeagullFly::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void PrSeagullFly::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&PrSeagullFly::OnProximityUpdate>();
+}
+
+void PrSeagullFly::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (!entering->IsPlayer()) return;
 
 	if (status == "ENTER") {

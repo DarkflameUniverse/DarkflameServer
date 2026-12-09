@@ -1,4 +1,5 @@
 #include "VeMissionConsole.h"
+#include "GeneralUtils.h"
 #include "InventoryComponent.h"
 #include "Character.h"
 #include "GameMessages.h"
@@ -6,7 +7,12 @@
 #include "Loot.h"
 #include "eTerminateType.h"
 
-void VeMissionConsole::OnUse(Entity* self, Entity* user) {
+void VeMissionConsole::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&VeMissionConsole::OnUse>();
+}
+
+void VeMissionConsole::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	// No live samples of this drop: kept sourced from the console
 	Loot::DropActivityLoot(user, self->GetObjectID(), 12551, 0, false);
 

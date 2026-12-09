@@ -1,4 +1,5 @@
 #include "PropertyBankInteract.h"
+#include "GeneralUtils.h"
 #include "EntityManager.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -13,14 +14,22 @@ void PropertyBankInteract::OnStartup(Entity* self) {
 	}
 }
 
-void PropertyBankInteract::OnPlayerLoaded(Entity* self, Entity* player) {
+void PropertyBankInteract::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&PropertyBankInteract::OnPlayerLoaded>();
+	registrar.Register<&PropertyBankInteract::OnUse>();
+	registrar.Register<&PropertyBankInteract::OnFireEventServerSide>();
+}
+
+void PropertyBankInteract::OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event) {
+	[[maybe_unused]] Entity* player = event.sender;
 	auto* zoneControl = Game::entityManager->GetZoneControlEntity();
 	if (zoneControl != nullptr) {
 		zoneControl->OnFireEventServerSide(self, "CheckForPropertyOwner");
 	}
 }
 
-void PropertyBankInteract::OnUse(Entity* self, Entity* user) {
+void PropertyBankInteract::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 
 	AMFArrayValue args;
 
@@ -35,8 +44,12 @@ void PropertyBankInteract::OnUse(Entity* self, Entity* user) {
 	GameMessages::NotifyClientObject(self->GetObjectID(), u"OpenBank", 0, 0, LWOOBJID_EMPTY, "").Send(user->GetSystemAddress());
 }
 
-void PropertyBankInteract::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1,
-	int32_t param2, int32_t param3) {
+void PropertyBankInteract::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	if (args == "ToggleBank") {
 		AMFArrayValue amfArgs;
 

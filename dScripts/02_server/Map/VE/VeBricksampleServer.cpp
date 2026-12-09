@@ -6,7 +6,12 @@
 #include "ObjectMessages.h"
 #include "eMissionState.h"
 
-void VeBricksampleServer::OnUse(Entity* self, Entity* user) {
+void VeBricksampleServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&VeBricksampleServer::OnUse>();
+}
+
+void VeBricksampleServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* missionComponent = user->GetComponent<MissionComponent>();
 	if (missionComponent != nullptr && missionComponent->GetMissionState(1183) == eMissionState::ACTIVE) {
 		const auto loot = self->GetVar<int32_t>(m_LootVariable);
