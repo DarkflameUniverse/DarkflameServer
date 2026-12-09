@@ -191,6 +191,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   zone, levelling up, ghosting, the developer's object info) are now handled by the player's components, with a new
   flag component for the player's flags. A client's message only acts for its own player; before, a bug report, a
   flag, a statistic or a ghost reference could be aimed at any object that was not another player.
+* **Game messages are checked against the sender (2026-12-08):** the messages a client only sends for its own
+  player (inventory, skills, missions, building, pet taming, trades, rails and more, 77 in all) are checked in one place
+  before any handler runs, and taken only for the sender's own player or the vehicle or mount it drives.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
