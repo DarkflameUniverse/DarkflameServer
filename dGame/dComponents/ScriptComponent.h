@@ -22,6 +22,8 @@ namespace GameMessages {
 	struct ChoiceBoxRespond;
 	struct ZonePropertyModelEquipped;
 	struct ZonePropertyModelRotated;
+	struct ActivityStateChangeRequest;
+	struct CinematicUpdate;
 }
 
 class Entity;
@@ -88,6 +90,14 @@ public:
 	// answered (not for an answer to another player's box).
 	bool MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event);
 	bool MsgChoiceBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::ChoiceBoxRespond>& event);
+
+	// A player's activity state change (OnActivityStateChangeRequest): a client's only for its own player; the player's
+	// CharacterComponent passes it on to the shooting galleries first (a server send).
+	bool MsgActivityStateChangeRequest(GameMessages::NetGameMsgEvent<GameMessages::ActivityStateChangeRequest>& event);
+
+	// A player's cinematic moved on (OnCinematicUpdate with the player as sender): only as the player's
+	// CharacterComponent passes it on to every scripted object (a server send naming the player as sender).
+	bool MsgCinematicUpdate(GameMessages::NetGameMsgEvent<GameMessages::CinematicUpdate>& event);
 
 	// A builder equipped or rotated a model on the property: the zone control's script hears of it
 	// (OnZonePropertyModelEquipped, OnZonePropertyModelRotated with the player). A client's message must go to the zone

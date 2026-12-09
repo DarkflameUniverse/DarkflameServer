@@ -197,3 +197,17 @@ TEST_F(BoxReceivedTests, CinematicUpdateIsOnlyHandledForTheSender) {
 	EXPECT_EQ(script.lastUser, PLAYER);
 	EXPECT_EQ(script.lastIdentifier, u"intro");
 }
+
+// Every scripted object's script hears of the cinematic once, the sending player's own too, with that player
+TEST_F(BoxReceivedTests, CinematicUpdateReachesEveryScriptOnce) {
+	BoxProbe playerScript;
+	entity->AddComponent<ScriptComponent>(-1)->SetScript(&playerScript);
+	GameMessages::CinematicUpdate msg;
+	msg.pathName = u"intro";
+	EXPECT_TRUE(Deliver(*entity, msg, entity.get()));
+	EXPECT_EQ(playerScript.cinematics, 1);
+	EXPECT_EQ(playerScript.lastUser, PLAYER);
+	EXPECT_EQ(script.cinematics, 1);
+	EXPECT_EQ(otherScript.cinematics, 1);
+	EXPECT_EQ(otherScript.lastUser, PLAYER);
+}

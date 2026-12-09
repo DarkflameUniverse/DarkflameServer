@@ -1561,21 +1561,26 @@ bool CharacterComponent::MsgActivityStateChangeRequest(GameMessages::NetGameMsgE
 
 	LOG("%s [%i, %i] from %i to %i", GeneralUtils::UTF16ToWTF8(msg.stringValue).c_str(), msg.value1, msg.value2, m_Parent->GetLOT(), assosiate != nullptr ? assosiate->GetLOT() : 0);
 
+	// The shooting galleries' scripts hear of it first (a server send to each), then the player's own script (its
+	// ScriptComponent, registered after this component)
 	std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SHOOTING_GALLERY);
 	for (Entity* scriptEntity : scriptedActs) {
-		scriptEntity->OnActivityStateChangeRequest(msg.objectID, msg.value1, msg.value2, msg.stringValue);
+		GameMessages::NetGameMsgEvent<GameMessages::ActivityStateChangeRequest> forward(msg);
+		scriptEntity->HandleMsg(forward);
 	}
-
-	m_Parent->OnActivityStateChangeRequest(msg.objectID, msg.value1, msg.value2, msg.stringValue);
 	return true;
 }
 
 bool CharacterComponent::MsgCinematicUpdate(GameMessages::NetGameMsgEvent<GameMessages::CinematicUpdate>& event) {
-	if (!event.SenderIsTarget(m_Parent)) return false;
+	// Only a client's: what this passes on to the scripts (this player's too) is a server send
+	if (!event.IsFromClient() || !event.SenderIsTarget(m_Parent)) return false;
 	const auto& msg = event.msg;
+	// Every scripted object's script hears of it with the player (a server send to each, naming the player)
 	std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPT);
 	for (Entity* scriptEntity : scriptedActs) {
-		scriptEntity->OnCinematicUpdate(scriptEntity, m_Parent, msg.event, msg.pathName, msg.pathTime, msg.overallTime, msg.waypoint);
+		GameMessages::NetGameMsgEvent<GameMessages::CinematicUpdate> forward(msg);
+		forward.sender = m_Parent;
+		scriptEntity->HandleMsg(forward);
 	}
 	return true;
 }

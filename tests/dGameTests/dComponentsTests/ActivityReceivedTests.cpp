@@ -22,12 +22,15 @@ namespace {
 	public:
 		int stateChanges = 0;
 		std::u16string lastChange;
+		std::vector<std::string>* order{};
+		const char* name = "";
 		int shots = 0;
 		int exits = 0;
 		LWOOBJID lastExit = LWOOBJID_EMPTY;
 		void OnActivityStateChangeRequest(Entity* self, const LWOOBJID senderID, const int32_t value1, const int32_t value2, const std::u16string& stringValue) override {
 			++stateChanges;
 			lastChange = stringValue;
+			if (order) order->push_back(name);
 		}
 		void OnShootingGalleryFire(Entity& self, GameMessages::ShootingGalleryFire& fire) override { ++shots; }
 		void OnRequestActivityExit(Entity* sender, LWOOBJID player, bool canceled) override {
@@ -204,3 +207,36 @@ TEST_F(ActivityReceivedTests, TheCannonOnlyTakesThePlayerInIt) {
 	Game::entityManager->_removeEntity(ACTIVITY + 2);
 }
 
+
+// The galleries' scripts hear of a state change first, then the player's own script (its script component, after its
+// character component); a gallery addressed directly by a client does not hear of it, a server send to it does
+TEST_F(ActivityReceivedTests, ActivityStateChangeReachesTheGalleriesThenThePlayersScript) {
+	std::vector<std::string> order;
+	ActivityProbe galleryScript;
+	galleryScript.order = &order;
+	galleryScript.name = "gallery";
+	ActivityProbe playerScript;
+	playerScript.order = &order;
+	playerScript.name = "player";
+	auto gallery = std::make_unique<Entity>(ACTIVITY + 1, info);
+	gallery->AddComponent<ShootingGalleryComponent>(-1);
+	gallery->AddComponent<ScriptComponent>(-1)->SetScript(&galleryScript);
+	Game::entityManager->_addEntity(gallery.get());
+	entity->AddComponent<ScriptComponent>(-1)->SetScript(&playerScript);
+
+	GameMessages::ActivityStateChangeRequest msg;
+	msg.stringValue = u"start";
+	EXPECT_FALSE(Deliver(*gallery, msg, entity.get()));
+	EXPECT_TRUE(order.empty());
+	EXPECT_FALSE(Deliver(*entity, msg, other.get()));
+	EXPECT_TRUE(order.empty());
+
+	EXPECT_TRUE(Deliver(*entity, msg, entity.get()));
+	EXPECT_EQ(order, (std::vector<std::string>{ "gallery", "player" }));
+	EXPECT_EQ(playerScript.lastChange, u"start");
+
+	GameMessages::NetGameMsgEvent<GameMessages::ActivityStateChangeRequest> internal(msg);
+	EXPECT_TRUE(gallery->HandleMsg(internal));
+	EXPECT_EQ(galleryScript.stateChanges, 2);
+	Game::entityManager->_removeEntity(ACTIVITY + 1);
+}
