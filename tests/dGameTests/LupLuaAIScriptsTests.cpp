@@ -115,7 +115,9 @@ TEST_F(LupLuaAIScriptsTest, TheyWanderRoundWhereTheySpawned) {
 		// It stays in Meander, paused, until MeanderPause is done
 		machine->OnArrived();
 		EXPECT_EQ(machine->GetState(), LuaAI::State::Meander) << script;
-		entity->GetScript()->OnTimerDone(entity, LuaAI::Timers::MEANDER_PAUSE);
+		GameMessages::TimerDone pause;
+		pause.name = LuaAI::Timers::MEANDER_PAUSE;
+		entity->HandleMsg(pause);
 		EXPECT_EQ(machine->GetState(), LuaAI::State::Meander) << script;
 		ExpectWandersWithin(entity, radius);
 	}
@@ -128,14 +130,20 @@ TEST_F(LupLuaAIScriptsTest, TheyDoNotPickFights) {
 	auto attackerInfo = info;
 	attackerInfo.lot = 1;
 	auto* const attacker = Game::entityManager->CreateEntity(attackerInfo, nullptr, nullptr, false, nextID++);
-	bot->GetScript()->OnHit(bot, attacker);
+	GameMessages::OnHit hit;
+	hit.attacker = attacker;
+	bot->HandleMsg(hit);
 	const auto* const machine = LuaAIScript::GetMachine(bot);
 	EXPECT_EQ(machine->GetState(), LuaAI::State::Meander);
 	EXPECT_EQ(machine->GetAttackingTarget(), LWOOBJID_EMPTY);
 
 	auto* const robotanist = Make(12925, ROBOTANIST);
 	robotanist->GetScript()->OnStartup(robotanist);
-	robotanist->GetScript()->OnProximityUpdate(robotanist, attacker, LuaAI::AGGRO_PROXIMITY, "ENTER");
+	GameMessages::ProximityUpdate enter;
+	enter.other = attacker;
+	enter.name = LuaAI::AGGRO_PROXIMITY;
+	enter.status = "ENTER";
+	robotanist->HandleMsg(enter);
 	EXPECT_EQ(LuaAIScript::GetMachine(robotanist)->GetState(), LuaAI::State::Meander);
 	const auto* const proximity = robotanist->GetComponent<ProximityMonitorComponent>();
 	EXPECT_TRUE(!proximity || !proximity->GetProximitiesData().contains(LuaAI::AGGRO_PROXIMITY));

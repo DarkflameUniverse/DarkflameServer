@@ -1,4 +1,5 @@
 #include "LuaAIScript.h"
+#include "GeneralUtils.h"
 
 #include "Entity.h"
 #include "EntityManager.h"
@@ -283,17 +284,31 @@ void LuaAIScript::StartLuaAI(Entity* self, const LuaAI::Settings& settings) {
 	brain->machine.Start();
 }
 
-void LuaAIScript::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void LuaAIScript::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&LuaAIScript::OnProximityUpdate>();
+	registrar.Register<&LuaAIScript::OnHit>();
+	registrar.Register<&LuaAIScript::OnTimerDone>();
+	registrar.Register<&LuaAIScript::OnDie>();
+	registrar.Register<&LuaAIScript::OnNotifyObject>();
+	registrar.Register<&LuaAIScript::OnFireEventServerSide>();
+}
+
+void LuaAIScript::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	auto* const brain = GetBrain(self);
 	if (brain && entering && status == "ENTER") brain->machine.OnProximityEnter(entering->GetObjectID(), name);
 }
 
-void LuaAIScript::OnHit(Entity* self, Entity* attacker) {
+void LuaAIScript::OnHit(Entity* self, GameMessages::OnHit& msg) {
+	[[maybe_unused]] Entity* attacker = msg.attacker;
 	auto* const brain = GetBrain(self);
 	if (brain && attacker) brain->machine.OnHit(attacker->GetObjectID());
 }
 
-void LuaAIScript::OnTimerDone(Entity* self, std::string timerName) {
+void LuaAIScript::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	auto* const brain = GetBrain(self);
 	if (brain && brain->machine.OnStateTimerDone(timerName)) return;
 	OnLuaTimerDone(self, timerName);
@@ -304,13 +319,18 @@ void LuaAIScript::OnLuaTimerDone(Entity* self, const std::string& timerName) {
 	if (brain) brain->machine.OnTimerDone(timerName);
 }
 
-void LuaAIScript::OnDie(Entity* self, Entity* killer) {
+void LuaAIScript::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	auto* const brain = GetBrain(self);
 	if (brain) brain->machine.OnDeath();
 	OnLuaDie(self, killer);
 }
 
-void LuaAIScript::OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) {
+void LuaAIScript::OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] const std::string& name = GeneralUtils::UTF16ToWTF8(event.msg.name);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
 	auto* const brain = GetBrain(self);
 	if (brain) brain->machine.OnNotifyObject(name);
 }
@@ -338,7 +358,12 @@ void LuaAIScript::OnWaypointReached(Entity* self, const uint32_t waypointIndex) 
 	brain->machine.OnArrived(msg);
 }
 
-void LuaAIScript::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void LuaAIScript::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	auto* const brain = GetBrain(self);
 	if (brain) brain->machine.OnFireEvent(args);
 }

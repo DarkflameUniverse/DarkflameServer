@@ -63,7 +63,11 @@ protected:
 	}
 
 	static void Tick(Entity* turret, const int32_t times) {
-		for (int32_t i = 0; i < times; i++) turret->GetScript()->OnTimerDone(turret, "TickTime");
+		for (int32_t i = 0; i < times; i++) {
+			GameMessages::TimerDone tick;
+			tick.name = "TickTime";
+			turret->HandleMsg(tick);
+		}
 	}
 
 	LWOOBJID nextID = 0x4000000000d0001LL;
@@ -183,7 +187,9 @@ TEST_F(AgLuaAIScriptsTest, MechLeavesATurretForItsKiller) {
 	auto killerInfo = info;
 	killerInfo.lot = 1;
 	auto* const killer = Game::entityManager->CreateEntity(killerInfo, nullptr, nullptr, false, nextID++);
-	mech->GetScript()->OnDie(mech, killer);
+	GameMessages::DieEvent die;
+	die.sender = killer;
+	mech->HandleMsg(die);
 	EXPECT_TRUE(LuaAIScript::GetMachine(mech)->GetAiDisabled());
 	const auto turrets = Game::entityManager->GetEntitiesByLOT(AgDarklingMech::QUICKBUILD_TURRET_LOT);
 	ASSERT_EQ(turrets.size(), 1u);
