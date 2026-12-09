@@ -115,7 +115,9 @@ void HavokVehiclePhysicsComponent::Serialize(RakNet::BitStream& outBitStream, bo
 		outBitStream.Write1(); // is input locked?
 	}
 
-	outBitStream.Write0();
+	// The wheel lock the driver's client last reported, and while locked its extra friction
+	outBitStream.Write(m_WheelLocked);
+	if (m_WheelLocked) outBitStream.Write(m_WheelLockExtraFriction);
 }
 
 bool HavokVehiclePhysicsComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
@@ -200,8 +202,18 @@ bool HavokVehiclePhysicsComponent::MsgVehicleNotifyHitImaginationServer(GameMess
 	return true;
 }
 
-bool HavokVehiclePhysicsComponent::MsgVehicleSetWheelLockState(GameMessages::NetGameMsgEvent<GameMessages::VehicleSetWheelLockState>&) {
+bool HavokVehiclePhysicsComponent::MsgVehicleSetWheelLockState(GameMessages::NetGameMsgEvent<GameMessages::VehicleSetWheelLockState>& event) {
+	// Only the driver's client reports its wheels
+	if (event.IsFromClient() && !CheatDetection::IsSendersPlayer(m_Parent->GetObjectID(), event.sysAddr)) return false;
+	SetWheelLock(event.msg.bLocked, event.msg.bExtraFriction);
 	return true;
+}
+
+void HavokVehiclePhysicsComponent::SetWheelLock(const bool locked, const bool extraFriction) {
+	if (locked == m_WheelLocked && extraFriction == m_WheelLockExtraFriction) return;
+	m_WheelLocked = locked;
+	m_WheelLockExtraFriction = extraFriction;
+	Game::entityManager->SerializeEntity(m_Parent);
 }
 
 bool HavokVehiclePhysicsComponent::MsgVehicleNotifyServerAddPassiveBoostAction(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyServerAddPassiveBoostAction>&) {

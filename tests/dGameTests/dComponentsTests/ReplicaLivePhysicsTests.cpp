@@ -183,3 +183,19 @@ TEST_F(ReplicaLivePhysicsTest, VehicleFrameCarriesTheDriversPing) {
 	physics->SetRemoteInputInfo(input);
 	EXPECT_EQ(Serialized(*physics), FromHex("a42e83623a44b721f3b13ba1b470f59ca6836c1efbbc8c9e8f323f1fd58fbc441ce04f23e0513db42dcdc0ddeb7e4439f0629215f20001017e9b38ff7c000051210", 523));
 }
+
+// Live (GruntMonkey, Velocity Lane orbs; LOT 8092): the driver's client said its wheels were locked with extra friction
+// (VehicleSetWheelLockState) and the car's updates wrote the wheel lock option and its extra friction (idx 1901, no new
+// frame) until it said they were unlocked; a construction while locked (idx 1845) ends with them too
+TEST_F(ReplicaLivePhysicsTest, VehicleWheelLockIsLive) {
+	ConnectRegistry();
+	info.lot = 8092;
+	Entity car(288300744896007686, info);
+	auto* const physics = car.AddComponent<HavokVehiclePhysicsComponent>(-1);
+	Serialized(*physics);
+	physics->SetWheelLock(true, true);
+	EXPECT_EQ(Serialized(*physics), "011");
+	EXPECT_TRUE(Serialized(*physics, true).ends_with("111"));
+	physics->SetWheelLock(false, true);
+	EXPECT_EQ(Serialized(*physics), "00");
+}

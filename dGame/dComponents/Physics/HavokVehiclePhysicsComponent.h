@@ -89,9 +89,14 @@ public:
 	// power-up, and the pickup is used up.
 	bool MsgVehicleNotifyHitImaginationServer(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyHitImaginationServer>& event);
 
-	// The driver's client tells the server about its wheels and boosts; the server does nothing about them (live
-	// never answered them)
+	// The driver's client tells the server about its wheels and boosts. Live answered none of them; the wheel lock it
+	// wrote in the vehicle's updates for the other clients.
 	bool MsgVehicleSetWheelLockState(GameMessages::NetGameMsgEvent<GameMessages::VehicleSetWheelLockState>& event);
+
+	/**
+	 * Sets the wheel lock (and its extra friction) written in the vehicle's updates
+	 */
+	void SetWheelLock(bool locked, bool extraFriction);
 	bool MsgVehicleNotifyServerAddPassiveBoostAction(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyServerAddPassiveBoostAction>& event);
 	bool MsgVehicleNotifyServerRemovePassiveBoostAction(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyServerRemovePassiveBoostAction>& event);
 
@@ -108,4 +113,6 @@ private:
 	uint32_t m_EndBehavior;
 	RemoteInputInfo m_RemoteInputInfo;
 	float m_RemoteInputPing = 0.0f;
+	bool m_WheelLocked = false;
+	bool m_WheelLockExtraFriction = true;
 };
