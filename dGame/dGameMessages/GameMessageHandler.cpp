@@ -69,13 +69,13 @@ namespace {
 
 		// Racing
 		{ MODULE_ASSEMBLY_QUERY_DATA, []() { return std::make_unique<ModuleAssemblyQueryData>(); } },
-		{ VEHICLE_SET_WHEEL_LOCK_STATE, []() { return std::make_unique<VehicleSetWheelLockState>(); } },
+		{ VEHICLE_SET_WHEEL_LOCK_STATE, []() { return std::make_unique<Received<VehicleSetWheelLockState>>(); } },
 		{ MODULAR_ASSEMBLY_NIF_COMPLETED, []() { return std::make_unique<ModularAssemblyNIFCompleted>(); } },
 		{ RACING_CLIENT_READY, []() { return std::make_unique<Received<RacingClientReady>>(); } },
-		{ NOTIFY_SERVER_VEHICLE_ADD_PASSIVE_BOOST_ACTION, []() { return std::make_unique<VehicleNotifyServerAddPassiveBoostAction>(); } },
-		{ NOTIFY_SERVER_VEHICLE_REMOVE_PASSIVE_BOOST_ACTION, []() { return std::make_unique<VehicleNotifyServerRemovePassiveBoostAction>(); } },
+		{ NOTIFY_SERVER_VEHICLE_ADD_PASSIVE_BOOST_ACTION, []() { return std::make_unique<Received<VehicleNotifyServerAddPassiveBoostAction>>(); } },
+		{ NOTIFY_SERVER_VEHICLE_REMOVE_PASSIVE_BOOST_ACTION, []() { return std::make_unique<Received<VehicleNotifyServerRemovePassiveBoostAction>>(); } },
 		{ RACING_PLAYER_INFO_RESET_FINISHED, []() { return std::make_unique<Received<RacingPlayerInfoResetFinished>>(); } },
-		{ VEHICLE_NOTIFY_HIT_IMAGINATION_SERVER, []() { return std::make_unique<VehicleNotifyHitImaginationServer>(); } },
+		{ VEHICLE_NOTIFY_HIT_IMAGINATION_SERVER, []() { return std::make_unique<Received<VehicleNotifyHitImaginationServer>>(); } },
 
 		// Missions, flags, collectibles
 		{ RESPOND_TO_MISSION, []() { return std::make_unique<Received<RespondToMission>>(); } },

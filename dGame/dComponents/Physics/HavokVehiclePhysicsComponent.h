@@ -8,6 +8,13 @@
 
 struct ObjectLoadState;
 
+namespace GameMessages {
+	struct VehicleNotifyHitImaginationServer;
+	struct VehicleSetWheelLockState;
+	struct VehicleNotifyServerAddPassiveBoostAction;
+	struct VehicleNotifyServerRemovePassiveBoostAction;
+}
+
 /**
  * Physics component for vehicles.
  */
@@ -71,6 +78,17 @@ public:
 	const bool GetIsOnRail() const { return m_IsOnRail; }
 
 	void SetRemoteInputInfo(const RemoteInputInfo&);
+
+	// The client of the player driving the vehicle tells the server it drove through an imagination pickup of the
+	// race track: only the player that drives the vehicle can report for it. The driver gets the imagination
+	// power-up, and the pickup is used up.
+	bool MsgVehicleNotifyHitImaginationServer(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyHitImaginationServer>& event);
+
+	// The driver's client tells the server about its wheels and boosts; the server does nothing about them (live
+	// never answered them)
+	bool MsgVehicleSetWheelLockState(GameMessages::NetGameMsgEvent<GameMessages::VehicleSetWheelLockState>& event);
+	bool MsgVehicleNotifyServerAddPassiveBoostAction(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyServerAddPassiveBoostAction>& event);
+	bool MsgVehicleNotifyServerRemovePassiveBoostAction(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyServerRemovePassiveBoostAction>& event);
 
 private:
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);

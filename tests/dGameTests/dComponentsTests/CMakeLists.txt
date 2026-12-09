@@ -13,6 +13,7 @@ set(DCOMPONENTS_TESTS
 	"BoxReceivedTests.cpp"
 	"PossessionReceivedTests.cpp"
 	"RacingReceivedTests.cpp"
+	"VehicleReceivedTests.cpp"
 	"DestroyableLevelConfigTests.cpp"
 	"ProximityMonitorComponentTests.cpp"
 	"SwitchComponentTests.cpp"

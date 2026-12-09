@@ -4,9 +4,21 @@
 #include "Entity.h"
 #include "ObjectLoadState.h"
 #include "SimplePhysicsComponent.h"
+#include "CharacterComponent.h"
+#include "CheatDetection.h"
+#include "Game.h"
+#include "Logger.h"
+#include "PossessableComponent.h"
+#include "PossessorComponent.h"
+#include "RacingControlComponent.h"
+#include "RacingMessages.h"
 
 HavokVehiclePhysicsComponent::HavokVehiclePhysicsComponent(Entity* parent, const int32_t componentID) : PhysicsComponent(parent, componentID) {
 	RegisterMsg(&HavokVehiclePhysicsComponent::OnGetObjectReportInfo);
+	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleNotifyHitImaginationServer);
+	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleSetWheelLockState);
+	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleNotifyServerAddPassiveBoostAction);
+	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleNotifyServerRemovePassiveBoostAction);
 
 	m_Velocity = NiPoint3Constant::ZERO;
 	m_AngularVelocity = NiPoint3Constant::ZERO;
@@ -139,4 +151,62 @@ void HavokVehiclePhysicsComponent::Allocator(Entity& entity, ObjectLoadState& st
 		havokVehiclePhysicsComponent->SetPosition(entity.GetDefaultPosition());
 		havokVehiclePhysicsComponent->SetRotation(entity.GetDefaultRotation());
 	}
+}
+
+bool HavokVehiclePhysicsComponent::MsgVehicleNotifyHitImaginationServer(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyHitImaginationServer>& event) {
+	auto& vehicle = *m_Parent;
+	auto* pickup = Game::entityManager->GetEntity(event.msg.pickupObjID);
+
+	if (pickup == nullptr) {
+		return false;
+	}
+
+	// A player reports the pickups their own vehicle drove through
+	if (event.IsFromClient() && !CheatDetection::IsSendersPlayer(vehicle.GetObjectID(), event.sysAddr)) {
+		LOG("Object %llu (LOT %i) is not the vehicle of the player that reported a pickup for it", vehicle.GetObjectID(), vehicle.GetLOT());
+		return false;
+	}
+
+	// Pickups are objects of a race track, and never a player, a vehicle or the zone's own object
+	const auto* const zoneControl = Game::entityManager->GetZoneControlEntity();
+	if (!zoneControl || !zoneControl->GetComponent<RacingControlComponent>()
+		|| pickup == zoneControl || pickup->IsPlayer()
+		|| pickup->GetComponent<PossessableComponent>() || pickup->GetComponent<PossessorComponent>()) {
+		LOG("Object %llu (LOT %i) is not a pickup of a race track", event.msg.pickupObjID, pickup->GetLOT());
+		return false;
+	}
+
+	// The sender is the vehicle; credit its driver if it has one.
+	Entity* entity = &vehicle;
+	auto* possessableComponent = entity->GetComponent<PossessableComponent>();
+
+	if (possessableComponent != nullptr) {
+		entity = Game::entityManager->GetEntity(possessableComponent->GetPossessor());
+
+		if (entity == nullptr) {
+			return true;
+		}
+	}
+
+	auto* characterComponent = entity->GetComponent<CharacterComponent>();
+	if (characterComponent != nullptr) {
+		characterComponent->UpdatePlayerStatistic(RacingImaginationPowerUpsCollected);
+	}
+
+	pickup->OnFireEventServerSide(entity, "powerup");
+
+	pickup->Kill(entity);
+	return true;
+}
+
+bool HavokVehiclePhysicsComponent::MsgVehicleSetWheelLockState(GameMessages::NetGameMsgEvent<GameMessages::VehicleSetWheelLockState>&) {
+	return true;
+}
+
+bool HavokVehiclePhysicsComponent::MsgVehicleNotifyServerAddPassiveBoostAction(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyServerAddPassiveBoostAction>&) {
+	return true;
+}
+
+bool HavokVehiclePhysicsComponent::MsgVehicleNotifyServerRemovePassiveBoostAction(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyServerRemovePassiveBoostAction>&) {
+	return true;
 }
