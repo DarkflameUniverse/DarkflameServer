@@ -39,6 +39,19 @@ protected:
 		TearDownDependencies();
 	}
 
+	void NotifyBoss(Entity* const sender) {
+		GameMessages::NotifyObjectEvent notify;
+		notify.sender = sender;
+		notify.msg.name = u"SpiderlingDied";
+		bossScript.OnNotifyObject(boss, notify);
+	}
+
+	void CastSkill(const uint32_t skillID) {
+		GameMessages::CastSkill cast;
+		cast.skillID = skillID;
+		bossScript.OnSkillCast(boss, cast);
+	}
+
 	Entity* Add(const LWOOBJID id, const LOT lot, const std::vector<std::string>& groups) {
 		info.lot = lot;
 		auto* const entity = entities.emplace_back(std::make_unique<Entity>(id, info)).get();
@@ -79,7 +92,7 @@ TEST_F(SpiderQueenTest, ASpiderlingDeathMakesTheBossScreamFromTheMountain) {
 	boss->SetVar<LWOOBJID>(u"ScreamEmitter", SCREAM_EMITTER);
 	auto* const spiderling = Add(SPIDERLING, 16197, { "BabySpider" });
 
-	const auto packets = Capture([&] { bossScript.OnNotifyObject(boss, spiderling, "SpiderlingDied", 0, 0); });
+	const auto packets = Capture([&] { NotifyBoss(spiderling); });
 	const auto sent = SentGameMessages<GameMessages::NotifyClientObject>(packets);
 	ASSERT_EQ(sent.size(), 1u);
 	EXPECT_EQ(sent[0].target, BOSS);
@@ -90,15 +103,15 @@ TEST_F(SpiderQueenTest, ASpiderlingDeathMakesTheBossScreamFromTheMountain) {
 
 TEST_F(SpiderQueenTest, OnlySpiderlingsMakeTheBossScream) {
 	auto* const other = Add(SPIDERLING, 16196, {});
-	const auto packets = Capture([&] { bossScript.OnNotifyObject(boss, other, "SpiderlingDied", 0, 0); });
+	const auto packets = Capture([&] { NotifyBoss(other); });
 	EXPECT_TRUE(packets.empty());
 }
 
 TEST_F(SpiderQueenTest, TheMeleeSmashLocksTheSpecialsForItsLength) {
-	bossScript.OnSkillCast(boss, 303);
+	CastSkill(303);
 	EXPECT_FALSE(boss->GetBoolean(u"bSpecialLock"));
 
-	bossScript.OnSkillCast(boss, 322);
+	CastSkill(322);
 	EXPECT_TRUE(boss->GetBoolean(u"bSpecialLock"));
 	boss->Update(0.0f);
 	EXPECT_TRUE(boss->HasTimer("UnlockSpecials"));
@@ -107,7 +120,9 @@ TEST_F(SpiderQueenTest, TheMeleeSmashLocksTheSpecialsForItsLength) {
 	bossScript.SpiderSkillManager(boss, true);
 	EXPECT_TRUE(boss->GetBoolean(u"bSpecialQueued"));
 
-	bossScript.OnTimerDone(boss, "UnlockSpecials");
+	GameMessages::TimerDone unlock;
+	unlock.name = "UnlockSpecials";
+	bossScript.OnTimerDone(boss, unlock);
 	EXPECT_FALSE(boss->GetBoolean(u"bSpecialLock"));
 	EXPECT_FALSE(boss->GetBoolean(u"bSpecialQueued"));
 }

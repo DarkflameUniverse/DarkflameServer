@@ -57,7 +57,20 @@ void BossSpiderQueenEnemyServer::OnStartup(Entity* self) {
 	// Obtain faction and collision group to save for subsequent resets
 }
 
-void BossSpiderQueenEnemyServer::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void BossSpiderQueenEnemyServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&BossSpiderQueenEnemyServer::OnProximityUpdate>();
+	registrar.Register<&BossSpiderQueenEnemyServer::OnFireEventServerSide>();
+	registrar.Register<&BossSpiderQueenEnemyServer::OnNotifyObject>();
+	registrar.Register<&BossSpiderQueenEnemyServer::OnDie>();
+	registrar.Register<&BossSpiderQueenEnemyServer::OnSkillCast>();
+	registrar.Register<&BossSpiderQueenEnemyServer::OnTimerDone>();
+	registrar.Register<&BossSpiderQueenEnemyServer::OnHitOrHealResult>();
+}
+
+void BossSpiderQueenEnemyServer::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (name != "AggroRadius" || !entering || !entering->IsPlayer()) return;
 
 	auto playerCount = self->GetVar<int32_t>(u"player_count");
@@ -76,7 +89,12 @@ void BossSpiderQueenEnemyServer::OnProximityUpdate(Entity* self, Entity* enterin
 	self->SetVar<int32_t>(u"player_count", playerCount);
 }
 
-void BossSpiderQueenEnemyServer::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void BossSpiderQueenEnemyServer::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	if (args != "QueryZoneScript") return;
 
 	// The zone script sets SpiderEggNetworkID, LandingTarget and ScreamEmitter on the boss
@@ -84,14 +102,19 @@ void BossSpiderQueenEnemyServer::OnFireEventServerSide(Entity* self, Entity* sen
 	if (zoneControl) zoneControl->OnFireEventServerSide(self, "RetrieveZoneData");
 }
 
-void BossSpiderQueenEnemyServer::OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) {
+void BossSpiderQueenEnemyServer::OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] const std::string& name = GeneralUtils::UTF16ToWTF8(event.msg.name);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
 	if (name != "SpiderlingDied" || !sender || sender->GetLOT() != SpiderlingID) return;
 
 	// The boss's client script plays the mountain scream from the emitter it is given
 	GameMessages::NotifyClientObject(self->GetObjectID(), u"EmitScream", 0, 0, self->GetVar<LWOOBJID>(u"ScreamEmitter"), "").Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
-void BossSpiderQueenEnemyServer::OnDie(Entity* self, Entity* killer) {
+void BossSpiderQueenEnemyServer::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	if (Game::zoneManager->GetZoneID().GetMapID() == instanceZoneID && killer) {
 		for (const auto& player : PlayerManager::GetAllPlayers()) {
 			auto* missionComponent = player->GetComponent<MissionComponent>();
@@ -339,7 +362,8 @@ void BossSpiderQueenEnemyServer::SpiderSkillManager(Entity* self, const bool act
 	}
 }
 
-void BossSpiderQueenEnemyServer::OnSkillCast(Entity* self, const uint32_t skillID) {
+void BossSpiderQueenEnemyServer::OnSkillCast(Entity* self, GameMessages::CastSkill& msg) {
+	[[maybe_unused]] const uint32_t skillID = msg.skillID;
 	if (skillID != bossSmashSkill) return;
 
 	// The melee smash locks the specials for as long as it lasts
@@ -522,7 +546,8 @@ void BossSpiderQueenEnemyServer::OnZoneVolumeEntered(Entity* self, Entity* playe
 	inZoneTable[player->GetObjectID()] = volumeGroup == "TeleVol" ? defaultFacingZone : volumeGroup;
 }
 
-void BossSpiderQueenEnemyServer::OnTimerDone(Entity* self, const std::string timerName) {
+void BossSpiderQueenEnemyServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] const std::string timerName = msg.name;
 	if (timerName == "PollSpiderWaveManager") {
 		//Call the manager again to attempt to finish prepping a Spiderling wave
 		//Run the wave manager
@@ -675,7 +700,9 @@ void BossSpiderQueenEnemyServer::OnTimerDone(Entity* self, const std::string tim
 	}
 }
 
-void BossSpiderQueenEnemyServer::OnHitOrHealResult(Entity* self, Entity* attacker, int32_t damage) {
+void BossSpiderQueenEnemyServer::OnHitOrHealResult(Entity* self, GameMessages::HitOrHealResult& msg) {
+	[[maybe_unused]] Entity* attacker = msg.attacker;
+	[[maybe_unused]] int32_t damage = msg.damage;
 	if (m_CurrentBossStage > ThresholdTable.size()) {
 		return;
 	}

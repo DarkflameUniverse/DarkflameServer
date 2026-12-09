@@ -8,7 +8,12 @@ void TreasureChestDragonServer::OnStartup(Entity* self) {
 
 }
 
-void TreasureChestDragonServer::OnUse(Entity* self, Entity* user) {
+void TreasureChestDragonServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&TreasureChestDragonServer::OnUse>();
+}
+
+void TreasureChestDragonServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	if (self->GetVar<bool>(u"bUsed")) {
 		return;
 	}

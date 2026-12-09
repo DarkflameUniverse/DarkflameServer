@@ -8,7 +8,12 @@ void GfApeSmashingQB::OnStartup(Entity* self) {
 	self->SetNetworkVar<LWOOBJID>(u"lootTagOwner", self->GetVar<LWOOBJID>(u"lootTagOwner"));
 }
 
-void GfApeSmashingQB::OnTimerDone(Entity* self, std::string timerName) {
+void GfApeSmashingQB::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&GfApeSmashingQB::OnTimerDone>();
+}
+
+void GfApeSmashingQB::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "anchorBreakTime") {
 		self->Smash();
 	}

@@ -2,7 +2,13 @@
 #include "DestroyableComponent.h"
 #include "SkillComponent.h"
 
-void AmSkeletonEngineer::OnHit(Entity* self, Entity* attacker) {
+void AmSkeletonEngineer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	EnemyNjBuff::RegisterMessages(registrar);
+	registrar.Register<&AmSkeletonEngineer::OnHit>();
+}
+
+void AmSkeletonEngineer::OnHit(Entity* self, GameMessages::OnHit& msg) {
+	[[maybe_unused]] Entity* attacker = msg.attacker;
 	auto* destroyableComponent = self->GetComponent<DestroyableComponent>();
 	auto* skillComponent = self->GetComponent<SkillComponent>();
 
