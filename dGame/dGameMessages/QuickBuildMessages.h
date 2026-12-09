@@ -38,11 +38,11 @@ namespace GameMessages {
 		RebuildCancel() : NetGameMsg(MessageType::Game::REBUILD_CANCEL) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bEarlyRelease{};
 		LWOOBJID userID{};
 	};
+	using RebuildCancelEvent = NetGameMsgEvent<RebuildCancel>;
 }
 
 #endif // QUICKBUILDMESSAGES_H

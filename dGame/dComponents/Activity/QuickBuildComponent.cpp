@@ -33,9 +33,11 @@
 #include "Amf3.h"
 #include "EconomyLedger.h"
 #include "ObjectLoadState.h"
+#include "QuickBuildMessages.h"
 
 QuickBuildComponent::QuickBuildComponent(Entity* const entity, const int32_t componentID) : ActivityComponent{ entity, componentID } {
 	RegisterMsg(&QuickBuildComponent::OnRequestUse);
+	RegisterMsg(&QuickBuildComponent::MsgRebuildCancel);
 	RegisterMsg(&QuickBuildComponent::OnGetObjectReportInfo);
 }
 
@@ -795,3 +797,15 @@ void QuickBuildComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 		}
 	}
 }
+
+bool QuickBuildComponent::MsgRebuildCancel(GameMessages::NetGameMsgEvent<GameMessages::RebuildCancel>& event) {
+	auto* const player = Game::entityManager->GetEntity(event.msg.userID);
+	// A client lets go of its own build: the player it names is the player that sent it
+	if (event.IsFromClient() && (!player || player != event.sender)) return false;
+	// A build another player is doing is theirs to cancel (a cancel after the build is done, or when no one builds, goes on as before)
+	if (event.IsFromClient() && m_Builder != LWOOBJID_EMPTY && m_Builder != event.msg.userID) return false;
+
+	CancelQuickBuild(player, eQuickBuildFailReason::CANCELED_EARLY);
+	return true;
+}
+

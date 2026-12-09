@@ -10,6 +10,8 @@
 #include "ObjectMessages.h"
 #include "QuickBuildComponent.h"
 #include "QuickBuildMessages.h"
+#include "TriggerComponent.h"
+#include "ZoneMessages.h"
 #include "eQuickBuildState.h"
 
 #include <algorithm>
@@ -125,3 +127,62 @@ TEST_F(QuickBuildCompleteTests, AchievementZoneStatisticMatchesLive) {
 		"53 05 00 0c 00 00 00 00 01 00 00 00 00 00 00 10 16 04 0a 80 00 00 20 80 31 80 34 00 34 80 32 80 3b 00 32 80 36 80 "
 		"32 80 37 00 3a 00 39 80 21 80 37 80 36 80 38 00 36 00 32 80 3a 00 32 80 32 00 40 40 00 00 29 a0 80", 563), FromCapture(sent[0]));
 }
+
+// A client lets go of a quickbuild: only the player that sent it, and not a build another player is doing.
+TEST_F(QuickBuildCompleteTests, CancelIsOnlyForTheBuilderThatSentIt) {
+	auto otherInfo = info;
+	otherInfo.lot = 1;
+	Entity other(0x1000000000000002LL, otherInfo);
+	Character otherCharacter(2, nullptr);
+	other.SetCharacter(&otherCharacter);
+	other.AddComponent<CharacterComponent>(-1, &otherCharacter, ClientAddress());
+	Game::entityManager->_addEntity(&other);
+
+	auto deliver = [&](const LWOOBJID named, Entity* const sender) {
+		GameMessages::RebuildCancel msg;
+		msg.target = build->GetObjectID();
+		msg.userID = named;
+		GameMessages::NetGameMsgEvent<GameMessages::RebuildCancel> event(msg);
+		event.sysAddr = ClientAddress();
+		event.sender = sender;
+		return build->HandleMsg(event);
+	};
+	{ GameMessages::RequestUseEvent use(GameMessages::RequestUse{}, *player); quickBuild->OnRequestUse(use); }
+	ASSERT_EQ(quickBuild->GetState(), eQuickBuildState::BUILDING);
+
+	// Another player naming the builder, naming themselves, the sender naming another player, no player
+	EXPECT_FALSE(deliver(player->GetObjectID(), &other));
+	EXPECT_FALSE(deliver(other.GetObjectID(), &other));
+	EXPECT_FALSE(deliver(other.GetObjectID(), player.get()));
+	EXPECT_FALSE(deliver(player->GetObjectID(), nullptr));
+	EXPECT_EQ(quickBuild->GetState(), eQuickBuildState::BUILDING);
+
+	EXPECT_TRUE(deliver(player->GetObjectID(), player.get()));
+	EXPECT_EQ(quickBuild->GetState(), eQuickBuildState::INCOMPLETE);
+
+	// Nobody is building: the player's cancel goes on as before
+	EXPECT_TRUE(deliver(player->GetObjectID(), player.get()));
+	Game::entityManager->_removeEntity(other.GetObjectID());
+	other.SetCharacter(nullptr);
+}
+
+// The zone summary names no player in every live message; one it names must be the sender.
+TEST_F(QuickBuildCompleteTests, ZoneSummaryDismissedIsOnlyForTheSender) {
+	auto* const trigger = build->AddComponent<TriggerComponent>(-1, "0:0");
+	(void)trigger;
+	auto deliver = [&](const LWOOBJID named, Entity* const sender) {
+		GameMessages::ZoneSummaryDismissed msg;
+		msg.target = build->GetObjectID();
+		msg.playerID = named;
+		GameMessages::NetGameMsgEvent<GameMessages::ZoneSummaryDismissed> event(msg);
+		event.sysAddr = ClientAddress();
+		event.sender = sender;
+		return build->HandleMsg(event);
+	};
+	EXPECT_FALSE(deliver(LWOOBJID_EMPTY, nullptr));
+	EXPECT_FALSE(deliver(player->GetObjectID(), nullptr));
+	EXPECT_FALSE(deliver(0x7777, player.get()));
+	EXPECT_TRUE(deliver(LWOOBJID_EMPTY, player.get()));
+	EXPECT_TRUE(deliver(player->GetObjectID(), player.get()));
+}
+
