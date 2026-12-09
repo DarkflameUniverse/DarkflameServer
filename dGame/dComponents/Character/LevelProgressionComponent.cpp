@@ -44,7 +44,8 @@ void LevelProgressionComponent::LoadFromSaveData(const tinyxml2::XMLDocument& do
 	}
 	level->QueryAttribute("l", &m_Level);
 	level->QueryAttribute("sb", &m_SpeedBase);
-	uint32_t characterVersion;
+	// A save from before character versions has no cv: keep the version the component starts with
+	auto characterVersion = static_cast<uint32_t>(m_CharacterVersion);
 	level->QueryAttribute("cv", &characterVersion);
 	m_CharacterVersion = static_cast<eCharacterVersion>(characterVersion);
 }
