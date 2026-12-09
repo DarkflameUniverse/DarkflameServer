@@ -2,6 +2,8 @@
 
 #include "BrickByBrick.h"
 #include "Character.h"
+#include "CharacterComponent.h"
+#include "EconomyLedger.h"
 #include "Database.h"
 #include "Item.h"
 #include "ChatPackets.h"
@@ -11,8 +13,11 @@
 #include "GeneralUtils.h"
 #include "InventoryComponent.h"
 #include "Logger.h"
+#include "MissionComponent.h"
+#include "ObjectIDManager.h"
+#include "dServer.h"
+#include "eMissionTaskType.h"
 #include "TradeMessages.h"
-#include "TradingManager.h"
 #include "User.h"
 #include "UserManager.h"
 #include "ePermissionMap.h"
@@ -95,10 +100,263 @@ eTradeInviteResult TradeComponent::InviteResult(const bool inviteeFound, const L
 }
 
 void TradeComponent::OnPlayerRemoved(const Entity& player) {
-	const auto& trade = TradingManager::Instance()->GetPlayerTrade(player.GetObjectID());
-	if (trade == nullptr) return;
+	auto* const trade = player.GetComponent<TradeComponent>();
+	if (!trade || !trade->IsTrading()) return;
 	// the partner is told; the player who left is not in the world to be
-	TradingManager::Instance()->CancelTrade(player.GetObjectID(), trade->GetTradeId());
+	trade->CancelTrade(player.GetObjectID());
+}
+
+TradeComponent* TradeComponent::GetPartnerTrade() const {
+	if (!IsTrading()) return nullptr;
+	auto* const partner = Game::entityManager->GetEntity(m_Partner);
+	auto* const partnerTrade = partner ? partner->GetComponent<TradeComponent>() : nullptr;
+	if (!partnerTrade || partnerTrade->m_TradeId != m_TradeId) return nullptr;
+	return partnerTrade;
+}
+
+void TradeComponent::BeginTrade(TradeComponent& invitee) {
+	const LWOOBJID tradeId = ObjectIDManager::GenerateObjectID();
+	ClearTrade();
+	invitee.ClearTrade();
+	m_Partner = invitee.m_Parent->GetObjectID();
+	m_TradeId = tradeId;
+	m_IsRequester = true;
+	invitee.m_Partner = m_Parent->GetObjectID();
+	invitee.m_TradeId = tradeId;
+	invitee.m_IsRequester = false;
+
+	LOG("Created new trade between (%llu) <-> (%llu)", m_Parent->GetObjectID(), m_Partner);
+}
+
+void TradeComponent::ClearTrade() {
+	m_Partner = LWOOBJID_EMPTY;
+	m_TradeId = LWOOBJID_EMPTY;
+	m_IsRequester = false;
+	m_Coins = 0;
+	m_Items.clear();
+	m_Accepted = false;
+}
+
+void TradeComponent::CancelTrade(const LWOOBJID canceller) {
+	if (!IsTrading()) return;
+	auto* const partner = GetPartnerTrade();
+
+	// Every player that is in the world hears it, the one who asked for the trade first, except the one who cancelled
+	// (a player who left is not in the world, and the other is told)
+	auto* const requester = m_IsRequester ? this : partner;
+	auto* const invitee = m_IsRequester ? partner : this;
+	for (const auto* const side : { requester, invitee }) {
+		if (!side) continue;
+		const auto id = side->m_Parent->GetObjectID();
+		if (id == canceller && canceller != LWOOBJID_EMPTY) continue;
+		GameMessages::ServerTradeCancel cancel;
+		cancel.target = id;
+		cancel.Send(side->m_Parent->GetSystemAddress());
+	}
+
+	if (partner) partner->ClearTrade();
+	ClearTrade();
+}
+
+void TradeComponent::SetAccepted(const bool bFirst) {
+	auto* const partner = GetPartnerTrade();
+	m_Accepted = !bFirst;
+
+	LOG("Accepted from %s (%d), %s: (%d)", m_IsRequester ? "A" : "B", bFirst, m_IsRequester ? "B" : "A", partner && partner->m_Accepted);
+
+	if (partner) {
+		GameMessages::ServerTradeAccept accept;
+		accept.target = m_Partner;
+		accept.bFirst = bFirst;
+		accept.Send(partner->m_Parent->GetSystemAddress());
+	}
+
+	if (!partner || !m_Accepted || !partner->m_Accepted) return;
+
+	auto& requester = m_IsRequester ? *this : *partner;
+	auto& invitee = m_IsRequester ? *partner : *this;
+
+	// Both accepted: before anything is sent or moved, both sides are checked again against what they hold now.
+	// A trade that no longer holds is ended for both and nothing changes hands.
+	if (!requester.CanPerform(invitee)) {
+		LOG("A trade between (%llu) <-> (%llu) no longer holds, cancelling it", requester.m_Parent->GetObjectID(), invitee.m_Parent->GetObjectID());
+		requester.CancelTrade(LWOOBJID_EMPTY);
+		return;
+	}
+
+	// Live told the players the trade was about to be performed (an empty ServerTradeUpdate with
+	// bAboutToPerform); their clients show the trade as complete (LWOTradeComponent::SendMessage,
+	// "SetTradeComplete")
+	for (const auto* const side : { &requester, &invitee }) {
+		GameMessages::ServerTradeUpdate aboutToPerform;
+		aboutToPerform.target = side->m_Parent->GetObjectID();
+		aboutToPerform.bAboutToPerform = true;
+		aboutToPerform.Send(side->m_Parent->GetSystemAddress());
+	}
+
+	for (const auto* const side : { &invitee, &requester }) {
+		GameMessages::ServerTradeAccept accept;
+		accept.target = side->m_Parent->GetObjectID();
+		accept.bFirst = false;
+		accept.Send(side->m_Parent->GetSystemAddress());
+	}
+
+	requester.Perform(invitee);
+	invitee.ClearTrade();
+	requester.ClearTrade();
+}
+
+bool TradeComponent::CanPerform(const TradeComponent& partner) const {
+	auto* const entityA = m_Parent;
+	auto* const entityB = partner.m_Parent;
+
+	auto* inventoryA = entityA->GetComponent<InventoryComponent>();
+	auto* inventoryB = entityB->GetComponent<InventoryComponent>();
+	auto* missionsA = entityA->GetComponent<MissionComponent>();
+	auto* missionsB = entityB->GetComponent<MissionComponent>();
+	auto* characterA = entityA->GetCharacter();
+	auto* characterB = entityB->GetCharacter();
+
+	if (inventoryA == nullptr || inventoryB == nullptr || characterA == nullptr || characterB == nullptr || missionsA == nullptr || missionsB == nullptr) return false;
+
+	const auto& itemsA = m_Items;
+	const auto& itemsB = partner.m_Items;
+
+	// Both players have the coins asked of them
+	const auto hasCoins = [](const Character& character, const uint64_t coins) {
+		return character.GetCoins() >= 0 && static_cast<uint64_t>(character.GetCoins()) >= coins;
+	};
+	if (!hasCoins(*characterA, m_Coins) || !hasCoins(*characterB, partner.m_Coins)) {
+		LOG("Possible coin trade cheating attempt! Aborting trade.");
+		return false;
+	}
+
+	// The inventories may have changed since the offers were made, so check the offers against them again: every
+	// item is still held, as many of it as was offered, and still one the trade window takes
+	if (ResolveOffer(itemsA, HeldIn(*inventoryA)) != itemsA || ResolveOffer(itemsB, HeldIn(*inventoryB)) != itemsB) {
+		LOG("The items offered by %s and %s no longer match what they hold, aborting trade", characterA->GetName().c_str(), characterB->GetName().c_str());
+		return false;
+	}
+
+	const auto stillHeld = [](const std::vector<TradeItem>& items, const InventoryComponent& inventory, const Character& character) {
+		for (const auto& tradeItem : items) {
+			const auto* const item = inventory.FindItemById(tradeItem.itemId);
+			if (!item || item->GetCount() < tradeItem.itemCount) {
+				LOG("Possible cheating attempt from %s in trading due to an item not being available, aborting trade", character.GetName().c_str());
+				return false;
+			}
+		}
+		return true;
+	};
+	if (!stillHeld(itemsA, *inventoryA, *characterA) || !stillHeld(itemsB, *inventoryB, *characterB)) return false;
+
+	// And each player has room for what they get, once what they give is gone (an item that has no room is lost)
+	const auto lotsOf = [](const std::vector<TradeItem>& items) {
+		std::vector<std::pair<LOT, uint32_t>> lots;
+		for (const auto& item : items) lots.emplace_back(item.itemLot, item.itemCount);
+		return lots;
+	};
+	if (!inventoryA->CanAddItems(lotsOf(itemsB), lotsOf(itemsA), {}) || !inventoryB->CanAddItems(lotsOf(itemsA), lotsOf(itemsB), {})) {
+		LOG("A player has no room for the items of the trade between %s and %s, aborting trade", characterA->GetName().c_str(), characterB->GetName().c_str());
+		return false;
+	}
+
+	return true;
+}
+
+void TradeComponent::Perform(TradeComponent& partner) {
+	// Nothing is moved unless the whole trade holds
+	if (!CanPerform(partner)) return;
+
+	auto* inventoryA = m_Parent->GetComponent<InventoryComponent>();
+	auto* inventoryB = partner.m_Parent->GetComponent<InventoryComponent>();
+	auto* missionsA = m_Parent->GetComponent<MissionComponent>();
+	auto* missionsB = partner.m_Parent->GetComponent<MissionComponent>();
+	auto* characterA = m_Parent->GetCharacter();
+	auto* characterB = partner.m_Parent->GetCharacter();
+	const auto coinsA = m_Coins;
+	const auto coinsB = partner.m_Coins;
+
+	// Now actually do the trade. Nothing is created or destroyed, so the economy ledger records transfers instead.
+	EconomyLedger::ScopedItemTransfer transfer;
+	characterA->SetCoins(characterA->GetCoins() - coinsA + coinsB, eLootSourceType::TRADE, CoinSource::Trade(m_TradeId));
+	characterB->SetCoins(characterB->GetCoins() - coinsB + coinsA, eLootSourceType::TRADE, CoinSource::Trade(m_TradeId));
+
+	const auto zone = Game::server ? Game::server->GetZoneID() : 0;
+	const auto recordCoins = [zone](const uint64_t coins, const LWOOBJID from, const LWOOBJID to) {
+		if (coins == 0) return;
+		EconomyLedger::RecordTransfer({ .method = IEconomyLedger::eTransferMethod::TRADE, .coins = static_cast<int64_t>(coins),
+			.fromCharacter = from, .toCharacter = to, .zone = zone });
+	};
+	recordCoins(coinsA, characterA->GetID(), characterB->GetID());
+	recordCoins(coinsB, characterB->GetID(), characterA->GetID());
+
+	const auto tradeId = m_TradeId;
+	const auto giveItems = [zone, tradeId](const std::vector<TradeItem>& items, InventoryComponent* from, MissionComponent* fromMissions,
+		InventoryComponent* to, const LWOOBJID fromCharacter, const LWOOBJID toCharacter) {
+		for (const auto& tradeItem : items) {
+			auto* itemToRemove = from->FindItemById(tradeItem.itemId);
+			if (!itemToRemove || itemToRemove->GetCount() < tradeItem.itemCount) continue;
+
+			// A whole item keeps its data (subkey, config) but gets a new object id, as upstream: reusing the id would
+			// leave two objects with one id if the server stopped between the two players' saves. A stack merges into
+			// the other player's stack. new_item_id records where the items ended up, so the chain can be followed.
+			const bool whole = itemToRemove->GetCount() == tradeItem.itemCount;
+			const auto config = itemToRemove->GetConfig();
+			const auto subKey = itemToRemove->GetSubKey();
+			const auto bound = itemToRemove->GetBound();
+			// Taking the whole stack removes the item, so read its LOT first
+			const LOT lot = itemToRemove->GetLot();
+			itemToRemove->SetCount(itemToRemove->GetCount() - tradeItem.itemCount);
+			fromMissions->Progress(eMissionTaskType::GATHER, lot, LWOOBJID_EMPTY, "", -static_cast<int32_t>(tradeItem.itemCount));
+			// Live sent the trade's ID with the traded items
+			ReceiveItemOptions options{};
+			options.metrics.transactionId = tradeId;
+			const auto received = whole
+				? to->ReceiveItem(LWOOBJID_EMPTY, lot, tradeItem.itemCount, eLootSourceType::TRADE, config, subKey, bound, options)
+				: to->ReceiveItem(LWOOBJID_EMPTY, lot, tradeItem.itemCount, eLootSourceType::TRADE, {}, LWOOBJID_EMPTY, false, options);
+
+			EconomyLedger::RecordTransfer({ .method = IEconomyLedger::eTransferMethod::TRADE, .itemId = tradeItem.itemId, .newItemId = received.id,
+				.lot = lot, .count = tradeItem.itemCount, .fromCharacter = fromCharacter, .toCharacter = toCharacter, .zone = zone,
+				.merged = received.merged });
+		}
+	};
+	giveItems(m_Items, inventoryA, missionsA, inventoryB, characterA->GetID(), characterB->GetID());
+	giveItems(partner.m_Items, inventoryB, missionsB, inventoryA, characterB->GetID(), characterA->GetID());
+
+	characterA->SaveXMLToDatabase();
+	characterB->SaveXMLToDatabase();
+}
+
+void TradeComponent::SendUpdateToPartner() const {
+	LOG("Attempting to send trade update");
+
+	auto* const partner = GetPartnerTrade();
+	if (!partner) return;
+
+	auto* inventoryComponent = m_Parent->GetComponent<InventoryComponent>();
+	if (inventoryComponent == nullptr) return;
+
+	for (const auto& tradeItem : m_Items) {
+		auto* item = inventoryComponent->FindItemById(tradeItem.itemId);
+		if (item == nullptr) return;
+		if (tradeItem.itemCount > item->GetCount()) return;
+	}
+
+	LOG("Sending trade update");
+
+	GameMessages::ServerTradeUpdate update;
+	update.target = m_Partner;
+	update.i64Currency = m_Coins;
+	for (const auto& item : m_Items) {
+		GameMessages::TradeItemEntry entry;
+		entry.key = item.itemId;
+		entry.itemID = item.itemId;
+		entry.templateID = item.itemLot;
+		entry.count = item.itemCount; // the count is always written, even when it is 1
+		update.inventoryMap.push_back(entry);
+	}
+	update.Send(partner->m_Parent->GetSystemAddress());
 }
 
 bool TradeComponent::MsgClientTradeRequest(GameMessages::NetGameMsgEvent<GameMessages::ClientTradeRequest>& event) {
@@ -125,17 +383,12 @@ bool TradeComponent::MsgClientTradeRequest(GameMessages::NetGameMsgEvent<GameMes
 
 	// A player trades with another player, never with themselves
 	auto* invitee = i64Invitee != m_Parent->GetObjectID() ? Game::entityManager->GetEntity(i64Invitee) : nullptr;
-	const bool inviteeFound = invitee != nullptr && invitee->IsPlayer();
+	auto* const inviteeTrade = invitee ? invitee->GetComponent<TradeComponent>() : nullptr;
+	const bool inviteeFound = invitee != nullptr && invitee->IsPlayer() && inviteeTrade != nullptr;
 
 	// Live told the requester what became of the request (ServerTradeInitialReply), also when the request
 	// accepts an invitation
-	LWOOBJID inviteePartner = LWOOBJID_EMPTY;
-	if (inviteeFound) {
-		if (const auto& inviteeTrade = TradingManager::Instance()->GetPlayerTrade(i64Invitee)) {
-			inviteePartner = inviteeTrade->GetParticipantA() == i64Invitee ? inviteeTrade->GetParticipantB() : inviteeTrade->GetParticipantA();
-		}
-	}
-	const auto result = InviteResult(inviteeFound, inviteePartner, m_Parent->GetObjectID());
+	const auto result = InviteResult(inviteeFound, inviteeFound ? inviteeTrade->GetPartner() : LWOOBJID_EMPTY, m_Parent->GetObjectID());
 	const auto sendReply = [&]() {
 		GameMessages::ServerTradeInitialReply reply;
 		reply.target = m_Parent->GetObjectID();
@@ -162,16 +415,11 @@ bool TradeComponent::MsgClientTradeRequest(GameMessages::NetGameMsgEvent<GameMes
 
 		LOG("Trade request to (%llu)", i64Invitee);
 
-		const auto& trade = TradingManager::Instance()->GetPlayerTrade(m_Parent->GetObjectID());
-
-		if (trade != nullptr) {
-			if (!trade->IsParticipant(i64Invitee)) {
-				TradingManager::Instance()->CancelTrade(m_Parent->GetObjectID(), trade->GetTradeId());
-
-				TradingManager::Instance()->NewTrade(m_Parent->GetObjectID(), i64Invitee);
-			}
-		} else {
-			TradingManager::Instance()->NewTrade(m_Parent->GetObjectID(), i64Invitee);
+		// A request to the player this one already trades with keeps that trade (it accepts the invitation); a request
+		// to anyone else ends the trade the player was in
+		if (m_Partner != i64Invitee) {
+			CancelTrade(m_Parent->GetObjectID());
+			BeginTrade(*inviteeTrade);
 		}
 
 		sendReply();
@@ -197,8 +445,7 @@ bool TradeComponent::MsgClientTradeUpdate(GameMessages::NetGameMsgEvent<GameMess
 	}
 
 	// Only a player in a trade makes an offer
-	const auto& trade = TradingManager::Instance()->GetPlayerTrade(m_Parent->GetObjectID());
-	if (trade == nullptr) return false;
+	if (!IsTrading()) return false;
 
 	const auto* const inventoryComponent = m_Parent->GetComponent<InventoryComponent>();
 	if (!inventoryComponent) return false;
@@ -211,21 +458,21 @@ bool TradeComponent::MsgClientTradeUpdate(GameMessages::NetGameMsgEvent<GameMess
 		return false;
 	}
 
-	trade->SetCoins(m_Parent->GetObjectID(), msg.i64Currency);
-	trade->SetItems(m_Parent->GetObjectID(), *resolvedItems);
+	m_Coins = msg.i64Currency;
+	m_Items = *resolvedItems;
 	// Both clients take their accept back when an offer changes, so an accept only ever stands for the offers as they are
-	trade->ResetAccepted();
-	trade->SendUpdateToOther(m_Parent->GetObjectID());
+	m_Accepted = false;
+	if (auto* const partner = GetPartnerTrade()) partner->m_Accepted = false;
+	SendUpdateToPartner();
 	return true;
 }
 
 bool TradeComponent::MsgClientTradeCancel(GameMessages::NetGameMsgEvent<GameMessages::ClientTradeCancel>& event) {
 	if (!event.SenderIsTarget(m_Parent)) return false;
-	const auto& trade = TradingManager::Instance()->GetPlayerTrade(m_Parent->GetObjectID());
-	if (trade == nullptr) return false;
+	if (!IsTrading()) return false;
 
 	LOG_DEBUG("Trade canceled from (%llu)", m_Parent->GetObjectID());
-	TradingManager::Instance()->CancelTrade(m_Parent->GetObjectID(), trade->GetTradeId());
+	CancelTrade(m_Parent->GetObjectID());
 	return true;
 }
 
@@ -233,9 +480,8 @@ bool TradeComponent::MsgClientTradeAccept(GameMessages::NetGameMsgEvent<GameMess
 	if (!event.SenderIsTarget(m_Parent)) return false;
 	LOG_DEBUG("Trade accepted from (%llu) -> (%d)", m_Parent->GetObjectID(), event.msg.bFirst);
 
-	const auto& trade = TradingManager::Instance()->GetPlayerTrade(m_Parent->GetObjectID());
-	if (trade == nullptr) return false;
+	if (!IsTrading()) return false;
 
-	trade->SetAccepted(m_Parent->GetObjectID(), event.msg.bFirst);
+	SetAccepted(event.msg.bFirst);
 	return true;
 }

@@ -54,8 +54,9 @@ enum class eTradeInviteResult : int32_t {
 /**
  * The player's trade (94), as the client's: only the player the client controls has one (the client adds it with the
  * player's other own components, not from the registry). The client sends its trade messages (a request, its offer, its
- * accept, a cancel) to its player; they are heard only from that player, and only for the trade the player is in (the
- * TradingManager holds a trade, which two players share). Nothing of it is sent in a construction.
+ * accept, a cancel) to its player; they are heard only from that player, and only for the trade the player is in. Each
+ * player's component holds their own side of the trade (their partner, their offer, their accept), as the client's
+ * does; what the partner is told goes through the partner's component. Nothing of it is sent in a construction.
  */
 class TradeComponent final : public Component {
 public:
@@ -123,6 +124,68 @@ public:
 	// The player is leaving the world (a disconnect or a zone change destroys it): their trade ends, and their trade
 	// partner is told, so nothing is left half done
 	static void OnPlayerRemoved(const Entity& player);
+
+	// Whether the player is in a trade: one they asked for, or one they were invited to and have not turned down
+	bool IsTrading() const { return m_Partner != LWOOBJID_EMPTY; }
+
+	// The other player of the trade, or LWOOBJID_EMPTY
+	LWOOBJID GetPartner() const { return m_Partner; }
+
+	// The trade's ID, which both players' components hold (the economy records and the traded items carry it)
+	LWOOBJID GetTradeId() const { return m_TradeId; }
+
+	// Whether the player has given their final accept
+	bool GetAccepted() const { return m_Accepted; }
+
+	// The player's own side of the trade
+	uint64_t GetOfferedCoins() const { return m_Coins; }
+	const std::vector<TradeItem>& GetOfferedItems() const { return m_Items; }
+
+	/**
+	 * Ends the trade for both players, with nothing changing hands. Each player in the world hears ServerTradeCancel
+	 * (the one who asked for the trade first), except the canceller.
+	 * @param canceller the player who ended it, or LWOOBJID_EMPTY to tell both
+	 */
+	void CancelTrade(LWOOBJID canceller);
+
+private:
+	// Starts a trade between this player (who asked) and the invitee
+	void BeginTrade(TradeComponent& invitee);
+
+	// Forgets this player's side of the trade
+	void ClearTrade();
+
+	// The other player's trade component, if that player is in the world and still in this trade
+	TradeComponent* GetPartnerTrade() const;
+
+	// The player's accept (bFirst: the first one, which does not complete the trade); the partner hears it, and once
+	// both have given their final accept the trade is performed
+	void SetAccepted(bool bFirst);
+
+	// Tells the partner this player's offer
+	void SendUpdateToPartner() const;
+
+	/**
+	 * Whether the trade can be performed as it stands: both players are in the world, have the coins asked of them,
+	 * hold the items they offered in the quantities offered (and still of the kind the trade window takes) and have
+	 * room for what they get. Called on the requester's component.
+	 */
+	bool CanPerform(const TradeComponent& partner) const;
+
+	// Performs the trade if CanPerform, else changes nothing. Called on the requester's component.
+	void Perform(TradeComponent& partner);
+
+	// The other player, the trade and whether this player asked for it (their side comes first in what is sent)
+	LWOOBJID m_Partner = LWOOBJID_EMPTY;
+	LWOOBJID m_TradeId = LWOOBJID_EMPTY;
+	bool m_IsRequester = false;
+
+	// This player's offer
+	uint64_t m_Coins = 0;
+	std::vector<TradeItem> m_Items{};
+
+	// This player's final accept
+	bool m_Accepted = false;
 };
 
 #endif // TRADECOMPONENT_H

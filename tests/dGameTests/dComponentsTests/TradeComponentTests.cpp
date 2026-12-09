@@ -37,7 +37,6 @@ TEST_F(TradeComponentTests, TheComponentIsTheClientsTypeAndSendsNothing) {
 #include "MissionComponent.h"
 #include "SimplePhysicsComponent.h"
 #include "TradeMessages.h"
-#include "TradingManager.h"
 #include "Database.h"
 #include "User.h"
 
@@ -54,8 +53,8 @@ namespace {
 	};
 }
 
-// Two players trading. The TradingManager holds the trade both share; each player's messages go to their own trade
-// component.
+// Two players trading. Each player's trade component holds their own side of the trade, and each player's messages
+// go to their own trade component.
 class TradeReceivedTests : public GameDependenciesTest {
 protected:
 	// the players' object ids (a character's id with the character bit)
@@ -144,8 +143,17 @@ protected:
 		return target.entity->HandleMsg(event);
 	}
 
-	// Two players in a trade (the invitation is a trade the manager holds from the request)
-	void Begin(const LWOOBJID x, const LWOOBJID y) { TradingManager::Instance()->NewTrade(x, y); }
+	Player& Of(const LWOOBJID id) { return id == A ? a : id == B ? b : c; }
+	TradeComponent* TradeOf(const LWOOBJID id) { return Of(id).entity->GetComponent<TradeComponent>(); }
+
+	// Two players in a trade: x asks y (an invitation is a trade from the request on)
+	void Begin(const LWOOBJID x, const LWOOBJID y) {
+		GameMessages::ClientTradeRequest request;
+		request.i64Invitee = y;
+		Capture([&] { EXPECT_TRUE(Deliver(request, Of(x), Of(x).entity.get())); });
+		ASSERT_EQ(TradeOf(x)->GetPartner(), y);
+		ASSERT_EQ(TradeOf(y)->GetPartner(), x);
+	}
 
 	GameMessages::ClientTradeUpdate Offer(const uint64_t coins, const std::vector<std::pair<Item*, uint32_t>>& items) {
 		GameMessages::ClientTradeUpdate update;
@@ -176,7 +184,7 @@ protected:
 	}
 
 	bool Holds(Player& p, const LOT lot, const uint32_t count) { return p.inventory->GetLotCount(lot) == count; }
-	bool InTrade(const LWOOBJID id) { return TradingManager::Instance()->GetPlayerTrade(id) != nullptr; }
+	bool InTrade(const LWOOBJID id) { return TradeOf(id)->IsTrading(); }
 };
 
 // A player sends a trade message to their own player only
@@ -198,7 +206,7 @@ TEST_F(TradeReceivedTests, TheTradeMessagesAreHeardOnlyFromThePlayerTheyAreFor) 
 	});
 	EXPECT_TRUE(sent.empty());
 	EXPECT_TRUE(InTrade(A));
-	EXPECT_FALSE(TradingManager::Instance()->GetPlayerTrade(A)->GetAccepted(A));
+	EXPECT_FALSE(TradeOf(A)->GetAccepted());
 
 	// A's own
 	EXPECT_TRUE(Deliver(offer, a, a.entity.get()));
@@ -228,7 +236,7 @@ TEST_F(TradeReceivedTests, AnOfferOfItemsThePlayerDoesNotHoldIsNotKept) {
 	Begin(A, B);
 	auto* const theirs = Give(b, SWORD);
 	EXPECT_FALSE(Deliver(Offer(0, { { theirs, 1 } }), a, a.entity.get()));
-	EXPECT_TRUE(TradingManager::Instance()->GetPlayerTrade(A)->GetAccepted(A) == false);
+	EXPECT_TRUE(TradeOf(A)->GetAccepted() == false);
 }
 
 // A trade that both accept moves the offered coins and items, and the items get new ids
