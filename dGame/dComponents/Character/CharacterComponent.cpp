@@ -303,6 +303,14 @@ void CharacterComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInit
 	}
 }
 
+void CharacterComponent::SetCurrentActivity(const eGameActivity currentActivity) {
+	m_CurrentActivity = currentActivity;
+	m_DirtyCurrentActivity = true;
+	// Live wrote the player's forced movement block (on rail, billboard) with every current-activity change
+	auto* const forcedMovement = m_Parent->GetComponent<PlayerForcedMovementComponent>();
+	if (forcedMovement) forcedMovement->RewriteInfo();
+}
+
 void CharacterComponent::LoadGuild() {
 	// The chat server owns guilds (docs/Guilds.md); the character's is read when it loads and GUILD_GET_STATUS brings
 	// changes. A name waiting for moderation is not shown to other players.

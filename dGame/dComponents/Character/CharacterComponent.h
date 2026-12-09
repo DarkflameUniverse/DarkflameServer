@@ -153,7 +153,12 @@ public:
 	 * Set the current activity of the character, see ScriptedActivityComponent for more details
 	 * @param currentActivity the activity to set
 	 */
-	void SetCurrentActivity(eGameActivity currentActivity) { m_CurrentActivity = currentActivity; m_DirtyCurrentActivity = true; }
+	void SetCurrentActivity(eGameActivity currentActivity);
+
+	/**
+	 * Writes the current activity block in the next update even though it did not change
+	 */
+	void RewriteCurrentActivity() { m_DirtyCurrentActivity = true; }
 
 	/**
 	 * Gets if the entity is currently racing

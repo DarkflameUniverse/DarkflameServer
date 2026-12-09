@@ -13,7 +13,9 @@
 #include "InventoryComponent.h"
 #include "Item.h"
 #include "LevelProgressionComponent.h"
+#include "PlayerForcedMovementComponent.h"
 #include "PossessorComponent.h"
+#include "RailActivatorComponent.h"
 #include "ReplicaLiveBits.h"
 #include "User.h"
 #include "eGameActivity.h"
@@ -42,8 +44,10 @@ protected:
 	}
 };
 
-// Live (GruntMonkey, first time starting, idx 276): starting a quick build. The character's current-activity block
-// alone (activity 1), the GM and social blocks left out.
+// Live (GruntMonkey, first time starting, idx 276, the whole update 270524102a0200000000): starting a quick build.
+// The forced movement block (not on a rail, billboard shown) and the character's current-activity block (activity 1),
+// the GM and social blocks left out. Live wrote the forced movement block with every current-activity change (999 of
+// 999) and never without one.
 TEST_F(ReplicaLivePlayerTest, CharacterCurrentActivityIsLive) {
 	User user(UNASSIGNED_SYSTEM_ADDRESS, "tester", "key");
 	Character character(1, &user);
@@ -51,11 +55,38 @@ TEST_F(ReplicaLivePlayerTest, CharacterCurrentActivityIsLive) {
 	Entity player(1152921510474967041, info);
 	player.SetCharacter(&character);
 	character.SetEntity(&player);
+	auto* const forcedMovement = player.AddComponent<PlayerForcedMovementComponent>(-1);
 	auto* const component = player.AddComponent<CharacterComponent>(-1, &character, UNASSIGNED_SYSTEM_ADDRESS);
+	Serialized(*forcedMovement);
 	Serialized(*component);
 
 	component->SetCurrentActivity(eGameActivity::QUICKBUILDING);
+	EXPECT_EQ(Serialized(*forcedMovement), "101");
 	EXPECT_EQ(Serialized(*component), FromHex("404000000", 35));
+	EXPECT_EQ(Serialized(*forcedMovement), "0");
+	EXPECT_EQ(Serialized(*component), "000");
+	player.SetCharacter(nullptr);
+}
+
+// Live (CheekyMonkey, Nimbus Station Ninjago treasure hunter, idx 17266, the whole update 27ed38103a0000000000): a
+// player put on a rail. The forced movement block (on the rail, billboard shown) with the current-activity block,
+// unchanged (0).
+TEST_F(ReplicaLivePlayerTest, RailRiderIsLive) {
+	User user(UNASSIGNED_SYSTEM_ADDRESS, "tester", "key");
+	Character character(1, &user);
+	info.lot = 1;
+	Entity player(1152921509022574082, info);
+	player.SetCharacter(&character);
+	character.SetEntity(&player);
+	auto* const forcedMovement = player.AddComponent<PlayerForcedMovementComponent>(-1);
+	auto* const component = player.AddComponent<CharacterComponent>(-1, &character, UNASSIGNED_SYSTEM_ADDRESS);
+	Serialized(*forcedMovement);
+	Serialized(*component);
+
+	RailActivatorComponent::SetRiderOnRail(player, true);
+	EXPECT_EQ(Serialized(*forcedMovement), "111");
+	EXPECT_EQ(Serialized(*component), FromHex("400000000", 35));
+	EXPECT_EQ(Serialized(*forcedMovement), "0");
 	EXPECT_EQ(Serialized(*component), "000");
 	player.SetCharacter(nullptr);
 }
