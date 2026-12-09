@@ -181,36 +181,33 @@ namespace GameMessages {
 		return true;
 	}
 
-	void DoneArrangingWithItem::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		User* user = UserManager::Instance()->GetUser(sysAddr);
-		if (!user) return;
-		Entity* character = Game::entityManager->GetEntity(user->GetLoggedInChar());
-		if (!character) return;
-		InventoryComponent* inv = static_cast<InventoryComponent*>(character->GetComponent(eReplicaComponentType::INVENTORY));
+	void ArrangingDone(Entity& buildArea, Entity& player, const DoneArrangingWithItem& msg, const bool arranging) {
+		InventoryComponent* inv = static_cast<InventoryComponent*>(player.GetComponent(eReplicaComponentType::INVENTORY));
 		if (!inv) return;
 
 		// Picking something new to build or arrange (a brick for a new model, a placed model to take apart) starts
-		// arranging again; the build area is the subject, as for StartBuildingWithItem. Leaving (newSourceType 0) gets
-		// no answer, as on live.
-		if (PropertyManagementComponent::Instance() != nullptr && newSourceType != 0) {
-			StartArrangingWithItem arranging;
-			arranging.target = character->GetObjectID();
-			arranging.firstTime = false;
-			arranging.buildAreaID = entity.GetObjectID();
-			arranging.buildStartPos = character->GetPosition();
-			arranging.sourceBag = newSourceBag;
-			arranging.sourceID = newSourceID;
-			arranging.sourceLot = newSourceLot;
-			arranging.sourceType = newSourceType;
-			arranging.targetID = newTargetID;
-			arranging.targetLot = newTargetLot;
-			arranging.targetPos = newTargetPosition;
-			arranging.targetType = newTargetType;
-			arranging.SendToClient(character->GetSystemAddress());
+		// arranging again; the build area is the subject, as for StartBuildingWithItem. Only a player that is arranging
+		// here starts again. Leaving (newSourceType 0) gets no answer, as on live.
+		if (arranging && PropertyManagementComponent::Instance() != nullptr && msg.newSourceType != 0) {
+			StartArrangingWithItem answer;
+			answer.target = player.GetObjectID();
+			answer.firstTime = false;
+			answer.buildAreaID = buildArea.GetObjectID();
+			answer.buildStartPos = player.GetPosition();
+			answer.sourceBag = msg.newSourceBag;
+			answer.sourceID = msg.newSourceID;
+			answer.sourceLot = msg.newSourceLot;
+			answer.sourceType = msg.newSourceType;
+			answer.targetID = msg.newTargetID;
+			answer.targetLot = msg.newTargetLot;
+			answer.targetPos = msg.newTargetPosition;
+			answer.targetType = msg.newTargetType;
+			answer.SendToClient(player.GetSystemAddress());
 		}
 
 		LOG("Done Arranging");
 
+		// What the player has been building with goes back to their models: their own items, nothing is made
 		auto* inventory = inv->GetInventory(TEMP_MODELS);
 
 		std::vector<Item*> items;
@@ -235,104 +232,6 @@ namespace GameMessages {
 		modules.resize(count);
 		for (auto& module : modules) VALIDATE_READ(bitStream.Read(module));
 		return true;
-	}
-
-	void ModularBuildFinish::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		User* user = UserManager::Instance()->GetUser(sysAddr);
-		if (!user) return;
-		Entity* character = Game::entityManager->GetEntity(user->GetLoggedInChar());
-		if (!character) return;
-		InventoryComponent* inv = static_cast<InventoryComponent*>(character->GetComponent(eReplicaComponentType::INVENTORY));
-		if (!inv) return;
-
-		const auto count = modules.size(); // 3 for rockets, 7 for cars
-
-		// Ends the modular build on the client
-		const auto finishBuilding = [&]() {
-			FinishArrangingWithItem finish;
-			finish.target = character->GetObjectID();
-			finish.buildAreaID = entity.GetObjectID();
-			finish.SendToClient(character->GetSystemAddress());
-
-			ModularBuildEnd end; // i dont know if this does anything but DLUv2 did it
-			end.target = character->GetObjectID();
-			end.SendToClient(character->GetSystemAddress());
-		};
-
-		auto* temp = inv->GetInventory(TEMP_MODELS);
-		std::vector<LOT> modList;
-		// The build this many parts make (3: a rocket, 7: a car), from ModularBuildComponent
-		const auto build = CDClientManager::GetTable<CDModularBuildComponentTable>()->GetByNumberOfParts(static_cast<uint32_t>(count));
-		auto& oldPartList = character->GetVar<std::string>(u"currentModifiedBuild");
-		bool everyPieceSwapped = !oldPartList.empty(); // If the player didn't put a build in initially, then they should not get this achievement.
-		if (count >= 3 && count < 8) {
-			std::u16string modulesString;
-
-			for (uint32_t k = 0; k < count; k++) {
-				const auto mod = modules[k];
-				modList.push_back(mod);
-				auto modToStr = GeneralUtils::to_u16string(static_cast<uint32_t>(mod));
-				modulesString += u"1:" + (modToStr);
-				if (k + 1 != count) modulesString += u"+";
-
-				bool hasItem = false;
-				if (temp->GetLotCount(mod) > 0) {
-					hasItem = inv->RemoveItem(mod, 1, TEMP_MODELS);
-				} else {
-					hasItem = inv->RemoveItem(mod, 1, eInventoryType::ALL);
-				}
-
-				if (!hasItem) {
-					LOG("Player (%llu) attempted to finish a modular build without having all the required parts.", character->GetObjectID());
-					finishBuilding(); // kick them from modular build
-					return;
-				}
-
-				// Doing this check for 1 singular mission that needs to know when you've swapped every part out during a car modular build.
-				// Every build has the same root part (the car's chassis), so it is not checked
-				if (!build || mod != build->rootPartExampleLOT) {
-					if (oldPartList.find(GeneralUtils::UTF16ToWTF8(modToStr)) != std::string::npos) everyPieceSwapped = false;
-
-				}
-			}
-
-			LOG("Build finished");
-			finishBuilding(); // kick them from modular build
-
-			LwoNameValue config;
-			config.Insert(u"assemblyPartLOTs", modulesString);
-
-			LWOOBJID newID = ObjectIDManager::GetPersistentID();
-
-			if (build) {
-				inv->AddItem(build->createdLOT, 1, eLootSourceType::QUICKBUILD, eInventoryType::MODELS, config, LWOOBJID_EMPTY, true, false, newID);
-			}
-
-			auto* pCharacter = character->GetCharacter();
-			Database::Get()->InsertUgcBuild(GeneralUtils::UTF16ToWTF8(modulesString), newID, pCharacter ? std::optional(character->GetCharacter()->GetID()) : std::nullopt);
-
-			auto* missionComponent = character->GetComponent<MissionComponent>();
-
-			if (entity.GetLOT() != 9980 || Game::server->GetZoneID() != 1200) {
-				if (missionComponent != nullptr) {
-					missionComponent->Progress(eMissionTaskType::SCRIPT, entity.GetLOT(), entity.GetObjectID());
-					if (count >= 7 && everyPieceSwapped) missionComponent->Progress(eMissionTaskType::RACING, LWOOBJID_EMPTY, static_cast<LWOOBJID>(eRacingTaskParam::MODULAR_BUILDING));
-				}
-			}
-
-			entity.GetScript()->OnModularBuildExit(&entity, character, count >= 3, modList);
-
-			// Move remaining temp models back to models
-			std::vector<Item*> items;
-
-			for (const auto& pair : temp->GetItems()) {
-				items.push_back(pair.second);
-			}
-
-			for (auto* item : items) {
-				inv->MoveItemToInventory(item, eInventoryType::MODELS, item->GetCount(), false);
-			}
-		}
 	}
 
 	void ModularBuildMoveAndEquip::Serialize(RakNet::BitStream& bitStream) const {

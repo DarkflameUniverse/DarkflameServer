@@ -51,6 +51,7 @@ PropertyManagementComponent::PropertyManagementComponent(Entity* parent, const i
 	RegisterMsg(&PropertyManagementComponent::MsgQueryPropertyData);
 	RegisterMsg(&PropertyManagementComponent::MsgUpdatePropertyPerformanceCost);
 	RegisterMsg(&PropertyManagementComponent::MsgStartBuildingWithItem);
+	RegisterMsg(&PropertyManagementComponent::MsgDoneArrangingWithItem);
 	this->owner = LWOOBJID_EMPTY;
 	this->templateId = 0;
 	this->propertyId = LWOOBJID_EMPTY;
@@ -421,6 +422,16 @@ bool PropertyManagementComponent::MsgStartBuildingWithItem(GameMessages::NetGame
 	answer.targetType = msg.targetType;
 	answer.SendToClient(player->GetSystemAddress());
 	arranging.insert(player->GetObjectID());
+	return true;
+}
+
+bool PropertyManagementComponent::MsgDoneArrangingWithItem(GameMessages::NetGameMsgEvent<GameMessages::DoneArrangingWithItem>& event) {
+	// The player that sent it, for their own items: leaving works for anyone, as a player who lost the right to build
+	// still has to be taken out of arranging
+	auto* const player = event.sender;
+	if (!player) return false;
+	GameMessages::ArrangingDone(*m_Parent, *player, event.msg, IsArranging(*player) && CanBuild(*player));
+	if (event.msg.newSourceType == 0) EndArranging(*player);
 	return true;
 }
 

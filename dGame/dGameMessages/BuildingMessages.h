@@ -75,7 +75,6 @@ namespace GameMessages {
 		DoneArrangingWithItem() : NetGameMsg(MessageType::Game::DONE_ARRANGING_WITH_ITEM) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		int32_t newSourceBag{};
 		LWOOBJID newSourceID{};
@@ -91,6 +90,11 @@ namespace GameMessages {
 		int32_t oldItemType{};
 	};
 
+	// The player is done arranging at buildArea (a plaque or a build border): the items they built with (TEMP_MODELS)
+	// go back to their models, and, when they are still arranging (`arranging`) and picked something new, the client is
+	// told to start arranging with it.
+	void ArrangingDone(Entity& buildArea, Entity& player, const DoneArrangingWithItem& msg, bool arranging);
+
 	// Server -> client. No payload. Sent to one client only.
 	struct ModularBuildEnd : public NetGameMsg {
 		ModularBuildEnd() : NetGameMsg(MessageType::Game::MODULAR_BUILD_END) {}
@@ -101,7 +105,6 @@ namespace GameMessages {
 		ModularBuildFinish() : NetGameMsg(MessageType::Game::MODULAR_BUILD_FINISH) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		std::vector<LOT> modules{}; // u8 count, then the part LOTs
 	};
