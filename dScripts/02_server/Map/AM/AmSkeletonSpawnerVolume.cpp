@@ -23,7 +23,14 @@ void AmSkeletonSpawnerVolume::OnStartup(Entity* self) {
 	self->SetVar<bool>(JustChanged, false);
 }
 
-void AmSkeletonSpawnerVolume::OnCollisionPhantom(Entity* self, Entity* target) {
+void AmSkeletonSpawnerVolume::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AmSkeletonSpawnerVolume::OnCollisionPhantom>();
+	registrar.Register<&AmSkeletonSpawnerVolume::OnOffCollisionPhantom>();
+	registrar.Register<&AmSkeletonSpawnerVolume::OnTimerDone>();
+}
+
+void AmSkeletonSpawnerVolume::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	if (!target || !target->IsPlayer()) return;
 
 	const auto totalPlayers = self->GetVar<int32_t>(TotalPlayers) + 1;
@@ -34,7 +41,8 @@ void AmSkeletonSpawnerVolume::OnCollisionPhantom(Entity* self, Entity* target) {
 	}
 }
 
-void AmSkeletonSpawnerVolume::OnOffCollisionPhantom(Entity* self, Entity* target) {
+void AmSkeletonSpawnerVolume::OnOffCollisionPhantom(Entity* self, GameMessages::OffCollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	if (!target || !target->IsPlayer()) return;
 
 	const auto totalPlayers = std::max(self->GetVar<int32_t>(TotalPlayers) - 1, 0);
@@ -45,7 +53,8 @@ void AmSkeletonSpawnerVolume::OnOffCollisionPhantom(Entity* self, Entity* target
 	}
 }
 
-void AmSkeletonSpawnerVolume::OnTimerDone(Entity* self, std::string timerName) {
+void AmSkeletonSpawnerVolume::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName != "StateChange") return;
 
 	self->SetVar<bool>(JustChanged, false);

@@ -1,4 +1,5 @@
 #include "WanderingVendor.h"
+#include "EntityManager.h"
 #include "MovementAIComponent.h"
 #include "ProximityMonitorComponent.h"
 #include <ranges>
@@ -9,7 +10,15 @@ void WanderingVendor::OnStartup(Entity* self) {
 	self->SetProximityRadius(10, "playermonitor");
 }
 
-void WanderingVendor::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void WanderingVendor::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&WanderingVendor::OnProximityUpdate>();
+	registrar.Register<&WanderingVendor::OnTimerDone>();
+}
+
+void WanderingVendor::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (status == "ENTER" && entering->IsPlayer()) {
 		auto movementAIComponent = self->GetComponent<MovementAIComponent>();
 		if (!movementAIComponent) return;
@@ -33,7 +42,8 @@ void WanderingVendor::OnProximityUpdate(Entity* self, Entity* entering, std::str
 	}
 }
 
-void WanderingVendor::OnTimerDone(Entity* self, std::string timerName) {
+void WanderingVendor::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "startWalking") {
 		auto movementAIComponent = self->GetComponent<MovementAIComponent>();
 		if (!movementAIComponent) return;

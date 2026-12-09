@@ -1,4 +1,5 @@
 #include "AmSkullkinTower.h"
+#include "GeneralUtils.h"
 #include "EntityManager.h"
 #include "DestroyableComponent.h"
 #include "MovingPlatformComponent.h"
@@ -67,7 +68,14 @@ void AmSkullkinTower::SpawnLegs(Entity* self, const std::string& loc) {
 	Game::entityManager->ConstructEntity(entity);
 }
 
-void AmSkullkinTower::OnChildLoaded(Entity& self, GameMessages::ChildLoaded& childLoaded) {
+void AmSkullkinTower::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AmSkullkinTower::OnChildLoaded>();
+	registrar.Register<&AmSkullkinTower::OnProximityUpdate>();
+	registrar.Register<&AmSkullkinTower::OnTimerDone>();
+}
+
+void AmSkullkinTower::OnChildLoaded(Entity& self, GameMessages::ChildLoaded& msg) {
+	[[maybe_unused]] GameMessages::ChildLoaded& childLoaded = msg;
 	auto legTable = self.GetVar<std::vector<LWOOBJID>>(u"legTable");
 
 	legTable.push_back(childLoaded.childID);
@@ -188,7 +196,10 @@ void AmSkullkinTower::OnChildRemoved(Entity* self, Entity* child) {
 	self->AddTimer("RespawnLeg", 20);
 }
 
-void AmSkullkinTower::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void AmSkullkinTower::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (status != "LEAVE") {
 		return;
 	}
@@ -204,7 +215,8 @@ void AmSkullkinTower::OnProximityUpdate(Entity* self, Entity* entering, std::str
 	self->SetVar(u"Players", players);
 }
 
-void AmSkullkinTower::OnTimerDone(Entity* self, std::string timerName) {
+void AmSkullkinTower::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "RespawnLeg") {
 		auto deadLegs = self->GetVar<std::vector<std::string>>(u"DeadLegs");
 

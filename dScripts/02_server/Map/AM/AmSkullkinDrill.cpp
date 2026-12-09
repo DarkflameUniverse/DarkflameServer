@@ -1,4 +1,6 @@
 #include "AmSkullkinDrill.h"
+#include "EntityManager.h"
+#include "GeneralUtils.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "CombatMessages.h"
@@ -56,7 +58,16 @@ Entity* AmSkullkinDrill::GetStandObj(Entity* self) {
 	return standObjs[0];
 }
 
-void AmSkullkinDrill::OnSkillEventFired(Entity* self, Entity* caster, const std::string& message) {
+void AmSkullkinDrill::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AmSkullkinDrill::OnSkillEventFired>();
+	registrar.Register<&AmSkullkinDrill::OnUse>();
+	registrar.Register<&AmSkullkinDrill::OnHitOrHealResult>();
+	registrar.Register<&AmSkullkinDrill::OnTimerDone>();
+}
+
+void AmSkullkinDrill::OnSkillEventFired(Entity* self, GameMessages::SkillEventFired& msg) {
+	[[maybe_unused]] Entity* caster = msg.caster;
+	[[maybe_unused]] const std::string& message = msg.message;
 	if (message != "NinjagoSpinEvent" || self->GetNetworkVar<bool>(u"bIsInUse")) {
 		return;
 	}
@@ -123,14 +134,18 @@ void AmSkullkinDrill::OnWaypointReached(Entity* self, uint32_t waypointIndex) {
 				return;
 			}
 
-			OnHitOrHealResult(self, player, 1);
+			GameMessages::HitOrHealResult result;
+			result.attacker = player;
+			result.damage = 1;
+			OnHitOrHealResult(self, result);
 			});
 	}
 
 	OnArrived(self, waypointIndex);
 }
 
-void AmSkullkinDrill::OnUse(Entity* self, Entity* user) {
+void AmSkullkinDrill::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	if (self->GetNetworkVar<bool>(u"bIsInUse")) {
 		return;
 	}
@@ -234,7 +249,9 @@ void AmSkullkinDrill::PlayAnim(Entity* self, Entity* player, const std::string& 
 	self->AddTimer("AnimDone_" + animName, animTime);
 }
 
-void AmSkullkinDrill::OnHitOrHealResult(Entity* self, Entity* attacker, int32_t damage) {
+void AmSkullkinDrill::OnHitOrHealResult(Entity* self, GameMessages::HitOrHealResult& msg) {
+	[[maybe_unused]] Entity* attacker = msg.attacker;
+	[[maybe_unused]] int32_t damage = msg.damage;
 	auto* destroyableComponent = self->GetComponent<DestroyableComponent>();
 
 	if (destroyableComponent == nullptr || attacker == nullptr || !attacker->IsPlayer()) {
@@ -274,7 +291,8 @@ void AmSkullkinDrill::OnHitOrHealResult(Entity* self, Entity* attacker, int32_t 
 	}
 }
 
-void AmSkullkinDrill::OnTimerDone(Entity* self, std::string timerName) {
+void AmSkullkinDrill::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "killDrill") {
 		const auto childID = self->GetVar<LWOOBJID>(u"ChildSmash");
 

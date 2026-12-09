@@ -77,6 +77,11 @@ void RandomSpawnerStr::OnStartup(Entity* self) {
 	BaseStartup(self);
 }
 
-void RandomSpawnerStr::OnTimerDone(Entity* self, std::string timerName) {
+void RandomSpawnerStr::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&RandomSpawnerStr::OnTimerDone>();
+}
+
+void RandomSpawnerStr::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	BaseOnTimerDone(self, timerName);
 }

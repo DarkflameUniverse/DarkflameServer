@@ -5,7 +5,12 @@
 #include "Item.h"
 #include "eTerminateType.h"
 
-void AmTeapotServer::OnUse(Entity* self, Entity* user) {
+void AmTeapotServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AmTeapotServer::OnUse>();
+}
+
+void AmTeapotServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* inventoryComponent = user->GetComponent<InventoryComponent>();
 	if (!inventoryComponent) return;
 

@@ -16,7 +16,16 @@ void AmShieldGenerator::OnStartup(Entity* self) {
 	StartShield(self);
 }
 
-void AmShieldGenerator::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void AmShieldGenerator::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AmShieldGenerator::OnProximityUpdate>();
+	registrar.Register<&AmShieldGenerator::OnDie>();
+	registrar.Register<&AmShieldGenerator::OnTimerDone>();
+}
+
+void AmShieldGenerator::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	auto* destroyableComponent = entering->GetComponent<DestroyableComponent>();
 
 	if (status == "ENTER" && name == "shield") {
@@ -48,7 +57,8 @@ void AmShieldGenerator::OnProximityUpdate(Entity* self, Entity* entering, std::s
 	self->SetVar<std::vector<LWOOBJID>>(u"Players", entitiesInProximity);
 }
 
-void AmShieldGenerator::OnDie(Entity* self, Entity* killer) {
+void AmShieldGenerator::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	self->CancelAllTimers();
 
 	auto* child = Game::entityManager->GetEntity(self->GetVar<LWOOBJID>(u"Child"));
@@ -58,7 +68,8 @@ void AmShieldGenerator::OnDie(Entity* self, Entity* killer) {
 	}
 }
 
-void AmShieldGenerator::OnTimerDone(Entity* self, std::string timerName) {
+void AmShieldGenerator::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "BuffPlayers") {
 		BuffPlayers(self);
 
