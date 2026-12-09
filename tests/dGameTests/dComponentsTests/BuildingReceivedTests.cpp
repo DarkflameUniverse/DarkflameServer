@@ -370,3 +370,40 @@ TEST_F(BuildingReceivedTests, OwnItemRequestsAreTakenFromAnyPlayerToAnyObject) {
 	internal.sender = visitor.get();
 	EXPECT_FALSE(object.HandleMsg(internal));
 }
+
+// A player's build session at a border ends with the player (disconnect or zone change) and with the border
+TEST_F(BuildBorderTests, TheSessionEndsWhenThePlayerLeavesOrTheBorderGoes) {
+	borderComponent->AddUser(*owner);
+	borderComponent->AddUser(*visitor);
+	BuildBorderComponent::OnPlayerRemoved(*owner);
+	EXPECT_FALSE(borderComponent->HasUser(*owner));
+	EXPECT_TRUE(borderComponent->HasUser(*visitor));
+
+	// every border, not only one
+	info.lot = 9980;
+	Entity other(0x000040000000000ALL, info);
+	auto* const otherBorder = other.AddComponent<BuildBorderComponent>(-1);
+	otherBorder->AddUser(*visitor);
+	BuildBorderComponent::OnPlayerRemoved(*visitor);
+	EXPECT_FALSE(otherBorder->HasUser(*visitor));
+	EXPECT_FALSE(borderComponent->HasUser(*visitor));
+
+	// a border that is gone is no longer visited (the player leaving afterwards is harmless)
+	border.reset();
+	BuildBorderComponent::OnPlayerRemoved(*owner);
+}
+
+// Destroying a player entity (what a disconnect and a zone change do) takes them off the borders
+TEST_F(BuildBorderTests, ADestroyedPlayerIsOffTheBorders) {
+	info.lot = 1;
+	constexpr LWOOBJID PLAYER = 0x1000000000000020LL;
+	Character character(3, nullptr);
+	auto player = std::make_unique<Entity>(PLAYER, info);
+	player->AddComponent<CharacterComponent>(-1, &character, ClientAddress());
+	ASSERT_TRUE(player->IsPlayer());
+	borderComponent->AddUser(*player);
+	EXPECT_TRUE(borderComponent->HasUser(*player));
+	player.reset();
+	Entity again(PLAYER, info);
+	EXPECT_FALSE(borderComponent->HasUser(again));
+}
