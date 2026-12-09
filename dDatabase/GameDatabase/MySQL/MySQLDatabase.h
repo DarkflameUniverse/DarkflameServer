@@ -617,8 +617,9 @@ inline void SetParam(UniquePreppedStmtRef stmt, const int index, const int16_t p
 
 template<>
 inline void SetParam(UniquePreppedStmtRef stmt, const int index, const uint16_t param) {
-	LOG_DEBUG("%d", param);
-	stmt->setShort(index, param);
+	LOG_DEBUG("%u", param);
+	// setShort is signed: values above 32767 would arrive negative
+	stmt->setUInt(index, param);
 }
 
 template<>
