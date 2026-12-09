@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 struct QuickBuildSet {
 	std::string name;
@@ -10,7 +11,8 @@ class NsConcertQuickBuild : public CppScripts::Script {
 public:
 	void OnStartup(Entity* self) override;
 	void OnQuickBuildComplete(Entity* self, Entity* target) override;
-	void OnDie(Entity* self, Entity* killer) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnDie(Entity* self, GameMessages::DieEvent& event);
 private:
 	static std::vector<LWOOBJID> finishedQuickBuilds;
 	static const float resetBlinkTime;

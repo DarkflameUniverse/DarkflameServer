@@ -1,6 +1,9 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class PropertyFXDamage : public CppScripts::Script {
-	void OnCollisionPhantom(Entity* self, Entity* target) override;
+public:
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg);
 };

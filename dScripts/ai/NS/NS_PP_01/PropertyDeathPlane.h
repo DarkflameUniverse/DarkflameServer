@@ -1,9 +1,11 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class PropertyDeathPlane : public CppScripts::Script
 {
 public:
-	void OnCollisionPhantom(Entity* self, Entity* target) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg);
 };
 
