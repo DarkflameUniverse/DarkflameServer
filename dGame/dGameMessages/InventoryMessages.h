@@ -66,7 +66,6 @@ namespace GameMessages {
 		RemoveItemFromInventory() : NetGameMsg(MessageType::Game::REMOVE_ITEM_FROM_INVENTORY) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bConfirmed{};
 		bool bDeleteItem{ true };
@@ -85,6 +84,7 @@ namespace GameMessages {
 		LWOOBJID iSubkey{ LWOOBJID_EMPTY }; // optional
 		LWOOBJID iTradeID{ LWOOBJID_EMPTY }; // optional
 	};
+	using RemoveItemFromInventoryEvent = NetGameMsgEvent<RemoveItemFromInventory>;
 
 	// Client -> server.
 	struct EquipInventory : public NetGameMsg {
@@ -118,7 +118,6 @@ namespace GameMessages {
 		MoveItemInInventory() : NetGameMsg(MessageType::Game::MOVE_ITEM_IN_INVENTORY) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		int32_t destInvType{ eInventoryType::INVALID }; // optional
 		LWOOBJID iObjID{};
@@ -126,13 +125,13 @@ namespace GameMessages {
 		int32_t responseCode{};
 		int32_t slot{};
 	};
+	using MoveItemInInventoryEvent = NetGameMsgEvent<MoveItemInInventory>;
 
 	// Client -> server.
 	struct MoveItemBetweenInventoryTypes : public NetGameMsg {
 		MoveItemBetweenInventoryTypes() : NetGameMsg(MessageType::Game::MOVE_ITEM_BETWEEN_INVENTORY_TYPES) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		eInventoryType inventoryTypeA{};
 		eInventoryType inventoryTypeB{};
@@ -141,13 +140,13 @@ namespace GameMessages {
 		uint32_t stackCount{ 1 }; // optional
 		LOT templateID{ LOT_NULL }; // optional
 	};
+	using MoveItemBetweenInventoryTypesEvent = NetGameMsgEvent<MoveItemBetweenInventoryTypes>;
 
 	// Client -> server. Answered with ResponseMoveItemBetweenInventoryTypes.
 	struct RequestMoveItemBetweenInventoryTypes : public NetGameMsg {
 		RequestMoveItemBetweenInventoryTypes() : NetGameMsg(MessageType::Game::REQUEST_MOVE_ITEM_BETWEEN_INVENTORY_TYPES) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bAllowPartial{};
 		int32_t destSlot{ -1 }; // optional
@@ -159,6 +158,7 @@ namespace GameMessages {
 		LWOOBJID subkey{ LWOOBJID_EMPTY }; // optional
 		LOT itemLOT{ LOT_NULL }; // optional
 	};
+	using RequestMoveItemBetweenInventoryTypesEvent = NetGameMsgEvent<RequestMoveItemBetweenInventoryTypes>;
 
 	// Server -> client.
 	struct ResponseMoveItemBetweenInventoryTypes : public NetGameMsg {
@@ -180,7 +180,6 @@ namespace GameMessages {
 		// Client -> server: brick by brick moving bricks between BRICKS and BRICKS_IN_BBB. The client has already taken
 		// them out of srcBag (LWOInventoryComponent_Common::msgMoveInventoryBatch) and waits for
 		// AddItemToInventoryClientSync for dstBag.
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bAllowPartial{};
 		bool bOutSuccess{};
@@ -192,6 +191,7 @@ namespace GameMessages {
 		eInventoryType srcBag{ eInventoryType::ITEMS }; // optional
 		LWOOBJID startObjectID{ LWOOBJID_EMPTY }; // optional
 	};
+	using MoveInventoryBatchEvent = NetGameMsgEvent<MoveInventoryBatch>;
 
 	// Server -> client. WIRE FIX: DLU used to send this with the ID of VehicleNotifyFinishedRace (1396); the client
 	// registers it as NOTIFY_NOT_ENOUGH_INV_SPACE (1516, msgNotifyNotEnoughInvSpace::GetMsgID in 1.10.64)

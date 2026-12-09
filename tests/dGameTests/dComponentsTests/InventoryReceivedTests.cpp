@@ -155,6 +155,92 @@ TEST_F(InventoryReceivedTests, UnEquipInventory) {
 	EXPECT_FALSE(hat->IsEquipped());
 }
 
+TEST_F(InventoryReceivedTests, RemoveItemFromInventory) {
+	auto* const bricks = Give(BRICK, eInventoryType::BRICKS, 0, 5);
+	GameMessages::RemoveItemFromInventory msg;
+	msg.bConfirmed = true;
+	msg.iObjID = bricks->GetId();
+	msg.iStackCount = 2;
+	msg.eLootTypeSource = 0;
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_EQ(bricks->GetCount(), 5u);
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_EQ(bricks->GetCount(), 3u);
+}
+
+TEST_F(InventoryReceivedTests, MoveItemInInventory) {
+	auto* const hat = Give(HAT, eInventoryType::ITEMS, 0);
+	GameMessages::MoveItemInInventory msg;
+	msg.iObjID = hat->GetId();
+	msg.inventoryType = eInventoryType::ITEMS;
+	msg.destInvType = eInventoryType::INVALID;
+	msg.slot = 4;
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_EQ(hat->GetSlot(), 0u);
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_EQ(hat->GetSlot(), 4u);
+}
+
+TEST_F(InventoryReceivedTests, MoveItemBetweenInventoryTypes) {
+	auto* const hat = Give(HAT, eInventoryType::ITEMS, 0);
+	GameMessages::MoveItemBetweenInventoryTypes msg;
+	msg.inventoryTypeA = eInventoryType::ITEMS;
+	msg.inventoryTypeB = eInventoryType::VAULT_ITEMS;
+	msg.objectID = hat->GetId();
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_EQ(inventory->GetInventory(eInventoryType::VAULT_ITEMS)->GetLotCount(HAT), 0u);
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_EQ(inventory->GetInventory(eInventoryType::VAULT_ITEMS)->GetLotCount(HAT), 1u);
+	EXPECT_EQ(inventory->GetInventory(eInventoryType::ITEMS)->GetLotCount(HAT), 0u);
+}
+
+TEST_F(InventoryReceivedTests, RequestMoveItemBetweenInventoryTypes) {
+	auto* const hat = Give(HAT, eInventoryType::ITEMS, 0);
+	GameMessages::RequestMoveItemBetweenInventoryTypes msg;
+	msg.itemID = hat->GetId();
+	msg.invTypeSrc = eInventoryType::ITEMS;
+	msg.invTypeDst = eInventoryType::VAULT_ITEMS;
+
+	// A wrong sender gets no answer and moves nothing
+	bool handled = true;
+	auto sent = Capture([&] { handled = Deliver(msg, other.get()); });
+	EXPECT_FALSE(handled);
+	EXPECT_TRUE(SentGameMessages<GameMessages::ResponseMoveItemBetweenInventoryTypes>(sent).empty());
+	EXPECT_EQ(inventory->GetInventory(eInventoryType::VAULT_ITEMS)->GetLotCount(HAT), 0u);
+
+	sent = Capture([&] { handled = Deliver(msg, entity.get()); });
+	EXPECT_TRUE(handled);
+	const auto responses = SentGameMessages<GameMessages::ResponseMoveItemBetweenInventoryTypes>(sent);
+	ASSERT_EQ(responses.size(), 1u);
+	EXPECT_EQ(responses[0].response, eReponseMoveItemBetweenInventoryTypeCode::SUCCESS);
+	EXPECT_EQ(inventory->GetInventory(eInventoryType::VAULT_ITEMS)->GetLotCount(HAT), 1u);
+
+	// The same inventory both ways is refused
+	msg.invTypeDst = eInventoryType::ITEMS;
+	sent = Capture([&] { Deliver(msg, entity.get()); });
+	const auto refused = SentGameMessages<GameMessages::ResponseMoveItemBetweenInventoryTypes>(sent);
+	ASSERT_EQ(refused.size(), 1u);
+	EXPECT_EQ(refused[0].response, eReponseMoveItemBetweenInventoryTypeCode::FAIL_GENERIC);
+}
+
+TEST_F(InventoryReceivedTests, MoveInventoryBatch) {
+	Give(BRICK, eInventoryType::BRICKS, 0, 5);
+	GameMessages::MoveInventoryBatch msg;
+	msg.srcBag = eInventoryType::BRICKS;
+	msg.dstBag = eInventoryType::BRICKS_IN_BBB;
+	msg.moveLOT = BRICK;
+	msg.count = 3;
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_EQ(inventory->GetInventory(eInventoryType::BRICKS)->GetLotCount(BRICK), 5u);
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_EQ(inventory->GetInventory(eInventoryType::BRICKS)->GetLotCount(BRICK), 2u);
+	EXPECT_EQ(inventory->GetInventory(eInventoryType::BRICKS_IN_BBB)->GetLotCount(BRICK), 3u);
+}
+
 TEST_F(InventoryReceivedTests, PushAndPopEquippedItemsState) {
 	GameMessages::PushEquippedItemsState push;
 	GameMessages::PopEquippedItemsState pop;

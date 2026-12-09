@@ -47,6 +47,7 @@ namespace GameMessages {
 	struct UseNonEquipmentItem;
 	struct UpdateInventoryGroup;
 	struct UpdateInventoryGroupContents;
+	struct MoveInventoryBatch;
 	struct PushEquippedItemsState;
 	struct PopEquippedItemsState;
 	struct ResyncEquipment;
@@ -545,6 +546,11 @@ public:
 	// on only when it is addressed to the player that sent it; server-internal sends have no sender to check.
 	bool MsgEquipInventory(GameMessages::NetGameMsgEvent<GameMessages::EquipInventory>& event);
 	bool MsgUnEquipInventory(GameMessages::NetGameMsgEvent<GameMessages::UnEquipInventory>& event);
+	bool MsgRemoveItemFromInventory(GameMessages::NetGameMsgEvent<GameMessages::RemoveItemFromInventory>& event);
+	bool MsgMoveItemInInventory(GameMessages::NetGameMsgEvent<GameMessages::MoveItemInInventory>& event);
+	bool MsgMoveItemBetweenInventoryTypes(GameMessages::NetGameMsgEvent<GameMessages::MoveItemBetweenInventoryTypes>& event);
+	bool MsgRequestMoveItemBetweenInventoryTypes(GameMessages::NetGameMsgEvent<GameMessages::RequestMoveItemBetweenInventoryTypes>& event);
+	bool MsgMoveInventoryBatch(GameMessages::NetGameMsgEvent<GameMessages::MoveInventoryBatch>& event);
 	bool MsgPushEquippedItemsState(GameMessages::NetGameMsgEvent<GameMessages::PushEquippedItemsState>& event);
 	bool MsgPopEquippedItemsState(GameMessages::NetGameMsgEvent<GameMessages::PopEquippedItemsState>& event);
 	bool MsgResyncEquipment(GameMessages::NetGameMsgEvent<GameMessages::ResyncEquipment>& event);

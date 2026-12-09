@@ -104,6 +104,11 @@ InventoryComponent::InventoryComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&InventoryComponent::OnCheckTriggersAndFireIfNeeded);
 	RegisterMsg(&InventoryComponent::MsgEquipInventory);
 	RegisterMsg(&InventoryComponent::MsgUnEquipInventory);
+	RegisterMsg(&InventoryComponent::MsgRemoveItemFromInventory);
+	RegisterMsg(&InventoryComponent::MsgMoveItemInInventory);
+	RegisterMsg(&InventoryComponent::MsgMoveItemBetweenInventoryTypes);
+	RegisterMsg(&InventoryComponent::MsgRequestMoveItemBetweenInventoryTypes);
+	RegisterMsg(&InventoryComponent::MsgMoveInventoryBatch);
 	RegisterMsg(&InventoryComponent::MsgPushEquippedItemsState);
 	RegisterMsg(&InventoryComponent::MsgPopEquippedItemsState);
 	RegisterMsg(&InventoryComponent::MsgResyncEquipment);
@@ -2615,6 +2620,47 @@ bool InventoryComponent::MsgEquipInventory(GameMessages::EquipInventoryEvent& ev
 bool InventoryComponent::MsgUnEquipInventory(GameMessages::UnEquipInventoryEvent& event) {
 	if (!event.SenderIsTarget(m_Parent)) return false;
 	OnUnEquipInventory(event.msg);
+	return true;
+}
+
+bool InventoryComponent::MsgRemoveItemFromInventory(GameMessages::RemoveItemFromInventoryEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	OnRemoveItemFromInventory(event.msg);
+	return true;
+}
+
+bool InventoryComponent::MsgMoveItemInInventory(GameMessages::MoveItemInInventoryEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	OnMoveItemInInventory(event.msg);
+	return true;
+}
+
+bool InventoryComponent::MsgMoveItemBetweenInventoryTypes(GameMessages::MoveItemBetweenInventoryTypesEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	OnMoveItemBetweenInventoryTypes(event.msg);
+	return true;
+}
+
+bool InventoryComponent::MsgRequestMoveItemBetweenInventoryTypes(GameMessages::RequestMoveItemBetweenInventoryTypesEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	const auto& request = event.msg;
+	if (request.invTypeDst != request.invTypeSrc) {
+		OnRequestMoveItemBetweenInventoryTypes(request, event.sysAddr);
+		return true;
+	}
+
+	GameMessages::ResponseMoveItemBetweenInventoryTypes response;
+	response.target = m_Parent->GetObjectID();
+	response.inventoryTypeDestination = request.invTypeDst;
+	response.inventoryTypeSource = request.invTypeSrc;
+	response.response = eReponseMoveItemBetweenInventoryTypeCode::FAIL_GENERIC;
+	response.SendToClient(event.sysAddr);
+	return true;
+}
+
+bool InventoryComponent::MsgMoveInventoryBatch(GameMessages::MoveInventoryBatchEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	BrickByBrick::MoveBricks(*m_Parent, event.msg);
 	return true;
 }
 

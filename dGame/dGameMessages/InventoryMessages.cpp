@@ -148,11 +148,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void RemoveItemFromInventory::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (inventoryComponent) inventoryComponent->OnRemoveItemFromInventory(*this);
-	}
-
 	void EquipInventory::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bIgnoreCooldown);
 		bitStream.Write(bOutSuccess);
@@ -200,11 +195,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void MoveItemInInventory::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (inventoryComponent) inventoryComponent->OnMoveItemInInventory(*this);
-	}
-
 	void MoveItemBetweenInventoryTypes::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(inventoryTypeA);
 		bitStream.Write(inventoryTypeB);
@@ -222,11 +212,6 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadOptional<uint32_t>(bitStream, stackCount, 1));
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, templateID, LOT_NULL));
 		return true;
-	}
-
-	void MoveItemBetweenInventoryTypes::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (inventoryComponent) inventoryComponent->OnMoveItemBetweenInventoryTypes(*this);
 	}
 
 	void RequestMoveItemBetweenInventoryTypes::Serialize(RakNet::BitStream& bitStream) const {
@@ -252,21 +237,6 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, subkey, LWOOBJID_EMPTY));
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, itemLOT, LOT_NULL));
 		return true;
-	}
-
-	void RequestMoveItemBetweenInventoryTypes::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (invTypeDst != invTypeSrc && inventoryComponent) {
-			inventoryComponent->OnRequestMoveItemBetweenInventoryTypes(*this, sysAddr);
-			return;
-		}
-
-		ResponseMoveItemBetweenInventoryTypes response;
-		response.target = entity.GetObjectID();
-		response.inventoryTypeDestination = invTypeDst;
-		response.inventoryTypeSource = invTypeSrc;
-		response.response = eReponseMoveItemBetweenInventoryTypeCode::FAIL_GENERIC;
-		response.SendToClient(sysAddr);
 	}
 
 	void ResponseMoveItemBetweenInventoryTypes::Serialize(RakNet::BitStream& bitStream) const {
@@ -305,10 +275,6 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, srcBag, eInventoryType::ITEMS));
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, startObjectID, LWOOBJID_EMPTY));
 		return true;
-	}
-
-	void MoveInventoryBatch::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		BrickByBrick::MoveBricks(entity, *this);
 	}
 
 	void NotifyNotEnoughInvSpace::Serialize(RakNet::BitStream& bitStream) const {
