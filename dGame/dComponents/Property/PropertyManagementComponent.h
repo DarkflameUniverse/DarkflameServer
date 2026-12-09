@@ -16,6 +16,7 @@ namespace GameMessages {
 	struct SetPropertyAccess;
 	struct UpdatePropertyOrModelForFilterCheck;
 	struct RequestLeaveProperty;
+	struct PropertyModerationAction;
 }
 
 /**
@@ -106,6 +107,11 @@ public:
 	bool MsgSetPropertyAccess(GameMessages::NetGameMsgEvent<GameMessages::SetPropertyAccess>& event);
 	bool MsgUpdatePropertyOrModelForFilterCheck(GameMessages::NetGameMsgEvent<GameMessages::UpdatePropertyOrModelForFilterCheck>& event);
 	bool MsgRequestLeaveProperty(GameMessages::NetGameMsgEvent<GameMessages::RequestLeaveProperty>& event);
+
+	// The owner started editing a property whose moderation status is not 0 and asks for it to be 0 again. Only for the
+	// character that sent it, on a property it may edit. Nothing is stored here and nothing is answered: moderators
+	// decide on a property from the dashboard, and the approval of an edited property is taken back when the edit ends.
+	bool MsgPropertyModerationAction(GameMessages::NetGameMsgEvent<GameMessages::PropertyModerationAction>& event);
 
 	std::vector<NiPoint3> GetPaths() const;
 

@@ -125,7 +125,7 @@ namespace {
 		{ PROPERTY_EDITOR_BEGIN, []() { return std::make_unique<Received<PropertyEditorBegin>>(); } },
 		{ PROPERTY_EDITOR_END, []() { return std::make_unique<Received<PropertyEditorEnd>>(); } },
 		{ PROPERTY_CONTENTS_FROM_CLIENT, []() { return std::make_unique<Received<PropertyContentsFromClient>>(); } },
-		{ PROPERTY_MODERATION_ACTION, []() { return std::make_unique<PropertyModerationAction>(); } },
+		{ PROPERTY_MODERATION_ACTION, []() { return std::make_unique<Received<PropertyModerationAction>>(); } },
 		{ REQUEST_LEAVE_PROPERTY, []() { return std::make_unique<Received<RequestLeaveProperty>>(); } },
 		{ ZONE_PROPERTY_MODEL_EQUIPPED, []() { return std::make_unique<Received<ZonePropertyModelEquipped>>(); } },
 		{ ZONE_PROPERTY_MODEL_ROTATED, []() { return std::make_unique<Received<ZonePropertyModelRotated>>(); } },
