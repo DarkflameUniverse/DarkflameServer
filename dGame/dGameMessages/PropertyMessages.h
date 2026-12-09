@@ -397,9 +397,6 @@ namespace GameMessages {
 	};
 	using GetHotPropertyDataEvent = NetGameMsgEvent<GetHotPropertyData>;
 
-	// Answers GetHotPropertyData for a player: the news screen's top properties, sent to that client
-	void SendHotPropertyData(LWOOBJID player, const SystemAddress& sysAddr);
-
 	/**
 	 * Server -> client. The news screen's "Today's Top Properties" (GM 1510), the answer to GetHotPropertyData (GM 1511).
 	 * Client: GameMessage::NewsSendHotPropertiesInfoToClient, entries read by NewsHotPropertyInfo::Deserialize

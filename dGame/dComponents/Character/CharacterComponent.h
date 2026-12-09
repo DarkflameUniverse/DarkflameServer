@@ -463,6 +463,8 @@ private:
 	// The player's client finished loading the zone and the player: only for the player that sent it. Everything that
 	// waits for the player to be there happens here, in this order.
 	bool MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessages::PlayerLoaded>& event);
+	// Sends the news screen's top properties to the client at the address
+	void SendHotProperties(const SystemAddress& sysAddr) const;
 	bool MsgGetHotPropertyData(GameMessages::NetGameMsgEvent<GameMessages::GetHotPropertyData>& event);
 
 	// The client's player uses an object (the message names the object): only for the player that sent it. The object

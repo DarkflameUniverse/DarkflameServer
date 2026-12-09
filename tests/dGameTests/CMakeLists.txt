@@ -35,6 +35,7 @@ set(DGAMETEST_SOURCES
 	"PropertyBoundsTests.cpp"
 	"PropertyBuildersTests.cpp"
 	"ModularBuildTableTests.cpp"
+	"NewsHotPropertiesTests.cpp"
 	"ModularBuildIdMigrationTests.cpp"
 	"UgcManifestTests.cpp"
 	"SceneGhostingTests.cpp"
