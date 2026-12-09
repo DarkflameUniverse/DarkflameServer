@@ -7,6 +7,7 @@
 #include "CppScripts.h"
 #include "Entity.h"
 #include "EntityManager.h"
+#include "GhostComponent.h"
 #include "LUTriggers.h"
 #include "ObjectMessages.h"
 #include "ReceivedMsg.h"
@@ -71,6 +72,9 @@ protected:
 		object = std::make_unique<Entity>(OBJECT, info);
 		object->Initialize();
 		object->AddComponent<ScriptComponent>(-1)->SetScript(&script);
+		// constructed for every client (not one ghosted by distance)
+		object->SetIsGhostingCandidate(false);
+		object->SetNetworkId(40);
 		Game::entityManager->_addEntity(player.get());
 		Game::entityManager->_addEntity(other.get());
 		Game::entityManager->_addEntity(object.get());
@@ -169,4 +173,47 @@ TEST_F(FireEventReceivedTests, ZonePlayerIsOnlyForThePlayerThePadLaunched) {
 TEST_F(FireEventReceivedTests, ZonePlayerAtAnObjectThatIsNoLaunchpadDoesNothing) {
 	EXPECT_FALSE(Deliver(*object, Event(u"ZonePlayer", PLAYER), player.get()));
 	EXPECT_EQ(script.heard, 0);
+}
+
+// A client fires events only at what it has: never at another player, never at an object the server did not send it
+TEST_F(FireEventReceivedTests, OnlyObjectsTheClientHasHearIt) {
+	// another player (its own player may be addressed)
+	EXPECT_FALSE(Deliver(*other, Event(u"start", PLAYER), player.get()));
+	info.lot = 1;
+	Entity self(PLAYER + 5, info);
+	self.Initialize();
+	self.AddComponent<ScriptComponent>(-1)->SetScript(&script);
+	EXPECT_TRUE(Deliver(self, Event(u"start", self.GetObjectID()), &self));
+	EXPECT_EQ(script.heard, 1);
+
+	// an object never constructed for anyone
+	info.lot = 999;
+	Entity hidden(OBJECT + 1, info);
+	hidden.Initialize();
+	FireEventProbe hiddenScript;
+	hidden.AddComponent<ScriptComponent>(-1)->SetScript(&hiddenScript);
+	EXPECT_FALSE(Deliver(hidden, Event(u"physicsReady", LWOOBJID_EMPTY), player.get()));
+
+	// a ghosted object only while the player's client has it
+	hidden.SetNetworkId(41);
+	hidden.SetIsGhostingCandidate(true);
+	auto* const ghost = player->AddComponent<GhostComponent>(-1);
+	EXPECT_FALSE(Deliver(hidden, Event(u"physicsReady", LWOOBJID_EMPTY), player.get()));
+	ghost->ObserveEntity(hidden.GetObjectID());
+	EXPECT_TRUE(Deliver(hidden, Event(u"physicsReady", LWOOBJID_EMPTY), player.get()));
+	ghost->GhostEntity(hidden.GetObjectID());
+	EXPECT_FALSE(Deliver(hidden, Event(u"physicsReady", LWOOBJID_EMPTY), player.get()));
+	EXPECT_EQ(hiddenScript.heard, 1);
+}
+
+// The sender a client's script names is nobody, the object, another object or its own player; never another player
+TEST_F(FireEventReceivedTests, TheSenderIsNeverAnotherPlayer) {
+	EXPECT_FALSE(Deliver(*object, Event(u"achieve", PLAYER + 1), player.get()));
+	EXPECT_EQ(script.heard, 0);
+	EXPECT_TRUE(Deliver(*object, Event(u"achieve", PLAYER), player.get()));
+	EXPECT_TRUE(Deliver(*object, Event(u"setupActivity", OBJECT), player.get()));
+	EXPECT_TRUE(Deliver(*object, Event(u"physicsReady", LWOOBJID_EMPTY), player.get()));
+	EXPECT_TRUE(Deliver(*object, Event(u"attemptCollection", 0x0000400000000777LL), player.get())); // not loaded: nullptr
+	EXPECT_EQ(script.heard, 4);
+	EXPECT_EQ(script.lastSender, nullptr);
 }

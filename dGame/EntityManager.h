@@ -66,6 +66,10 @@ public:
 	void UpdateGhosting(Entity* player);
 	void CheckGhosting(Entity* entity);
 	Entity* GetGhostCandidate(LWOOBJID id) const;
+
+	// Whether entity was sent to player's client and is still there: constructed for it (a ghosting candidate the
+	// player observes, or another object constructed for everyone)
+	static bool IsSentTo(const Entity& entity, const Entity& player);
 	bool GetGhostingEnabled() const;
 	bool GetSceneGhosting() const { return m_SceneGhosting; }
 

@@ -647,6 +647,15 @@ void EntityManager::CheckGhosting(Entity* entity) {
 	}
 }
 
+bool EntityManager::IsSentTo(const Entity& entity, const Entity& player) {
+	if (&entity == &player) return true;
+	// Never constructed for anyone
+	if (entity.GetNetworkId() == 0) return false;
+	if (!entity.GetIsGhostingCandidate()) return true;
+	auto* const ghostComponent = player.GetComponent<GhostComponent>();
+	return ghostComponent && ghostComponent->IsObserved(entity.GetObjectID());
+}
+
 Entity* EntityManager::GetGhostCandidate(LWOOBJID id) const {
 	for (auto* entity : m_EntitiesToGhost) {
 		if (entity->GetObjectID() == id) {
