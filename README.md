@@ -259,6 +259,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   reached, faction trigger items); 275 scripts are converted, every script that handles a message (among them the Fire Temple zone, door indicators
   and boss rail activators, the shooting gallery zone, the turret, the transport rocks, and the map scripts of Avant
   Gardens, Ambassador Manor, Forbidden Valley, Gnarled Forest, the shared ones, Nimbus Station, Nexus Tower, Venture Explorer and the Ninjago hub, the enemies and objects, and the shared AI scripts of Avant Gardens, Forbidden Valley, Gnarled Forest, the shooting gallery, Nimbus Station, the wilds, racing and the special spawners, the shared Lua AI, and the activity, property, survival, waves, ape, Nexus Tower spy and Ninjago mission bases with the classes that inherit from two of them).
+* **Trades live on the players' trade components (2026-12-09):** each player's trade component holds their own side of
+  a trade (partner, offer, final accept), as the client's does, and runs the request, offer, accept, exchange and cancel;
+  the shared trade manager is gone. Once both have accepted and the trade still holds, every offered item is taken from
+  both players before any is given, so a player with a full inventory trading an item for an item no longer loses the
+  one they get. A player's object going away ends the trade and tells the partner. The trade messages are unchanged.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
