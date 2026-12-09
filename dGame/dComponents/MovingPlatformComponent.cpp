@@ -152,6 +152,17 @@ eMoverSubComponentType ChooseMoverSubComponentType(const int32_t componentID, co
 MovingPlatformComponent::MovingPlatformComponent(Entity* parent, const int32_t componentID, const std::string& pathName) : Component(parent, componentID) {
 	m_PathName = GeneralUtils::ASCIIToUTF16(pathName);
 	m_NoAutoStart = false;
+	RegisterMsg(&MovingPlatformComponent::MsgRequestPlatformResync);
+}
+
+bool MovingPlatformComponent::MsgRequestPlatformResync(GameMessages::NetGameMsgEvent<GameMessages::RequestPlatformResync>& event) {
+	// Only a client asks; the answer goes to it alone
+	if (!event.IsFromClient()) return false;
+	GameMessages::PlatformResync resync;
+	resync.target = m_Parent->GetObjectID();
+	if (!FillResync(resync)) return false;
+	resync.Send(event.sysAddr);
+	return true;
 }
 
 // The subcomponents (one per type, in the client's order)

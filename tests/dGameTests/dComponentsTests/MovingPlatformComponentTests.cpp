@@ -11,6 +11,7 @@
 #include "CDClientDatabase.h"
 #include "Entity.h"
 #include "GameMessages.h"
+#include "ReceivedMsg.h"
 #include "02_server/Map/njhub/EarthTransPillars.h"
 #include "02_server/Map/njhub/FireTransRocks.h"
 #include "02_server/Map/njhub/FallingTile.h"
@@ -26,6 +27,7 @@
 #include "SimplePhysicsComponent.h"
 #include "Zone.h"
 #include "dZoneManager.h"
+#include "dGameMessagesTests/GameMessageTestUtils.h"
 
 namespace {
 	float Float(const uint32_t bits) { return std::bit_cast<float>(bits); }
@@ -246,6 +248,47 @@ TEST_F(MovingPlatformComponentTest, ResyncAnswersLikeLive) {
 	EXPECT_EQ(none.ptUnexpectedLocation, NiPoint3(0.0f, 0.0f, 0.0f));
 	EXPECT_EQ(none.qUnexpectedRotation, QuatUtils::IDENTITY);
 	info.rot = QuatUtils::IDENTITY;
+}
+
+// Any player may ask where a platform is, and the answer goes only to the client that asked; a platform's own server
+// side sends (no client address) ask no one, and an object without a platform answers nothing
+TEST_F(MovingPlatformComponentTest, ResyncRequestIsAnsweredToTheAskingClientOnly) {
+	using namespace GameMessageTestUtils;
+	info.lot = 16141;
+	info.pos = NiPoint3(10.0f, 20.0f, 30.0f);
+	info.rot = QuatUtils::IDENTITY;
+	Entity counterweight(288300744895900140, info);
+	counterweight.AddComponent<MovingPlatformComponent>(41, "");
+	Entity plain(288300744895900141, info);
+
+	GameMessages::RequestPlatformResync request;
+	request.target = counterweight.GetObjectID();
+	GameMessages::NetGameMsgEvent<GameMessages::RequestPlatformResync> event(request);
+	event.sysAddr = ClientAddress();
+	auto packets = Capture([&] { EXPECT_TRUE(counterweight.HandleMsg(event)); });
+	ASSERT_EQ(packets.size(), 1u);
+	EXPECT_EQ(packets[0].sysAddr, ClientAddress());
+	EXPECT_FALSE(packets[0].broadcast);
+	const auto answers = SentGameMessages<GameMessages::PlatformResync>(packets);
+	ASSERT_EQ(answers.size(), 1u);
+	EXPECT_EQ(answers[0].target, counterweight.GetObjectID());
+
+	// the same through the dispatcher's wrapper, from the asking client's address
+	GameMessages::Received<GameMessages::RequestPlatformResync> received;
+	received.target = counterweight.GetObjectID();
+	packets = Capture([&] { received.Handle(counterweight, ClientAddress()); });
+	EXPECT_EQ(packets.size(), 1u);
+
+	// a server-internal send has no one to answer
+	GameMessages::NetGameMsgEvent<GameMessages::RequestPlatformResync> internal(request);
+	packets = Capture([&] { EXPECT_FALSE(counterweight.HandleMsg(internal)); });
+	EXPECT_TRUE(packets.empty());
+
+	// no platform on the object
+	GameMessages::NetGameMsgEvent<GameMessages::RequestPlatformResync> noPlatform(request);
+	noPlatform.sysAddr = ClientAddress();
+	packets = Capture([&] { EXPECT_FALSE(plain.HandleMsg(noPlatform)); });
+	EXPECT_TRUE(packets.empty());
 }
 
 // A simple mover is a platform on its own two waypoint path, run once. Sent to its end it waits the shortest wait at

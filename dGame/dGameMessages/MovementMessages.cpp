@@ -100,20 +100,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void RequestPlatformResync::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// The client asks once for each platform of an object whose physics are ready, and live answered every one: a
-		// mover with where it was (travelling 2 with its percent and position, or waiting at a waypoint), a NJ
-		// counterweight (a simple mover) waiting at its start, and a mover without a path waiting at waypoint 0 of none.
-		// The client's simple mover takes its waypoints from the answer and is put at the first; a mover without a
-		// path does nothing with it.
-		auto* const platform = entity.GetComponent<MovingPlatformComponent>();
-		if (!platform) return;
-		PlatformResync resync;
-		resync.target = entity.GetObjectID();
-		if (!platform->FillResync(resync)) return;
-		resync.Send(sysAddr);
-	}
-
 	void OrientToAngle::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bRelativeToCurrent);
 		bitStream.Write(fAngle);
