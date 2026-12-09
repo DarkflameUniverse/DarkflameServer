@@ -15,7 +15,7 @@ PlayerForcedMovementComponent::PlayerForcedMovementComponent(Entity* parent, con
 
 bool PlayerForcedMovementComponent::MsgClientRailMovementReady(GameMessages::NetGameMsgEvent<GameMessages::ClientRailMovementReady>& event) {
 	if (!event.SenderIsTarget(m_Parent)) return false;
-	// Every rail hears it (as before); the one that has this player on it starts the movement
+	// The rail that has this player on it starts the movement
 	for (const auto* const possibleRail : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RAIL_ACTIVATOR)) {
 		const auto* const rail = possibleRail->GetComponent<RailActivatorComponent>();
 		if (rail) rail->OnRailMovementReady(m_Parent);
@@ -25,6 +25,9 @@ bool PlayerForcedMovementComponent::MsgClientRailMovementReady(GameMessages::Net
 
 bool PlayerForcedMovementComponent::MsgCancelRailMovement(GameMessages::NetGameMsgEvent<GameMessages::CancelRailMovement>& event) {
 	if (!event.SenderIsTarget(m_Parent)) return false;
+	// Live popped the rail stun once for every cancel, on a rail or not (death, respawn), never once per rail
+	RailActivatorComponent::SetRailStun(*m_Parent, eStateChangeType::POP);
+	// The rail that has this player on it ends the ride
 	for (const auto* const possibleRail : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RAIL_ACTIVATOR)) {
 		auto* const rail = possibleRail->GetComponent<RailActivatorComponent>();
 		if (rail) rail->OnCancelRailMovement(m_Parent);

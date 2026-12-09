@@ -148,24 +148,40 @@ bool RailActivatorComponent::OnRequestUse(GameMessages::RequestUseEvent& event) 
 		startRail.railActivatorComponentID = m_ComponentID;
 		startRail.railActivatorObjectID = m_Parent->GetObjectID();
 		startRail.Send(originator->GetSystemAddress());
+		SetRailStun(*originator, eStateChangeType::PUSH);
 		});
 	return true;
 }
 
-void RailActivatorComponent::OnRailMovementReady(Entity* originator) const {
-	// Stun the originator
+void RailActivatorComponent::SetRailStun(const Entity& rider, const eStateChangeType change) {
 	GameMessages::SetStunned stun;
-	stun.target = originator->GetObjectID();
-	stun.StateChangeType = eStateChangeType::PUSH;
+	stun.target = rider.GetObjectID();
+	stun.StateChangeType = change;
 	stun.bCantAttack = true;
 	stun.bCantEquip = true;
 	stun.bCantInteract = true;
-	stun.bCantJump = true;
 	stun.bCantMove = true;
 	stun.bCantTurn = true;
 	stun.bCantUseItem = true;
-	stun.Send(originator->GetSystemAddress());
+	stun.bIgnoreImmunity = true;
+	stun.Send(rider.GetSystemAddress());
 
+	GameMessages::SetStunImmunity immunity;
+	immunity.target = rider.GetObjectID();
+	immunity.Caster = rider.GetObjectID();
+	immunity.StateChangeType = change;
+	immunity.bImmuneToStunAttack = true;
+	immunity.bImmuneToStunEquip = true;
+	immunity.bImmuneToStunInteract = true;
+	immunity.bImmuneToStunJump = true;
+	immunity.bImmuneToStunMove = true;
+	immunity.bImmuneToStunTurn = true;
+	immunity.bImmuneToStunUseItem = true;
+	immunity.Send(rider.GetSystemAddress());
+}
+
+void RailActivatorComponent::OnRailMovementReady(Entity* originator) const {
+	// Only the rail the player rides starts its movement (live sent no stun here: it came with StartRailMovement)
 	if (std::find(m_EntitiesOnRail.begin(), m_EntitiesOnRail.end(), originator->GetObjectID()) != m_EntitiesOnRail.end()) {
 		// Stop the initial effects
 		if (!m_StartEffect.second.empty()) {
@@ -203,27 +219,15 @@ void RailActivatorComponent::SetRiderOnRail(Entity& rider, const bool onRail) {
 }
 
 void RailActivatorComponent::OnCancelRailMovement(Entity* originator) {
-	// Remove the stun from the originator
-	GameMessages::SetStunned stun;
-	stun.target = originator->GetObjectID();
-	stun.StateChangeType = eStateChangeType::POP;
-	stun.bCantAttack = true;
-	stun.bCantEquip = true;
-	stun.bCantInteract = true;
-	stun.bCantJump = true;
-	stun.bCantMove = true;
-	stun.bCantTurn = true;
-	stun.bCantUseItem = true;
-	stun.Send(originator->GetSystemAddress());
-
-	auto* quickBuildComponent = m_Parent->GetComponent<QuickBuildComponent>();
-
-	if (quickBuildComponent != nullptr) {
-		// Set back reset time
-		quickBuildComponent->SetResetTime(quickBuildComponent->GetResetTime() - 10.0f);
-	}
-
+	// Only the rail the player rides (the stun is popped once by the player's forced movement component)
 	if (std::find(m_EntitiesOnRail.begin(), m_EntitiesOnRail.end(), originator->GetObjectID()) != m_EntitiesOnRail.end()) {
+		auto* quickBuildComponent = m_Parent->GetComponent<QuickBuildComponent>();
+
+		if (quickBuildComponent != nullptr) {
+			// Set back reset time
+			quickBuildComponent->SetResetTime(quickBuildComponent->GetResetTime() - 10.0f);
+		}
+
 		// Stop the looping effects
 		if (!m_LoopEffect.second.empty()) {
 			GameMessages::StopFXEffect(originator->GetObjectID(), false, std::to_string(m_LoopEffect.first)).Send(UNASSIGNED_SYSTEM_ADDRESS);
