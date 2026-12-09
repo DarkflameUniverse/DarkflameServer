@@ -378,16 +378,6 @@ namespace GameMessages {
 		return bitStream.Read(bOverride);
 	}
 
-	void ToggleGhostReferenceOverride::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* player = PlayerManager::GetPlayer(sysAddr);
-		if (player == nullptr) return;
-
-		auto* ghostComponent = entity.GetComponent<GhostComponent>();
-		if (ghostComponent) ghostComponent->SetGhostOverride(bOverride);
-
-		Game::entityManager->UpdateGhosting(player);
-	}
-
 	void SetGhostReferencePosition::Serialize(RakNet::BitStream& bitStream) const {
 		WritePoint(bitStream, pos);
 	}
@@ -403,16 +393,6 @@ namespace GameMessages {
 	bool ModifyGhostingDistance::Deserialize(RakNet::BitStream& bitStream) {
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, fDistanceScalar, 1.0f));
 		return true;
-	}
-
-	void SetGhostReferencePosition::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* player = PlayerManager::GetPlayer(sysAddr);
-		if (player == nullptr) return;
-
-		auto* ghostComponent = entity.GetComponent<GhostComponent>();
-		if (ghostComponent) ghostComponent->SetGhostOverridePoint(pos);
-
-		Game::entityManager->UpdateGhosting(player);
 	}
 
 	void PlayerSetCameraCyclingMode::Serialize(RakNet::BitStream& bitStream) const {

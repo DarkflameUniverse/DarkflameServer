@@ -259,26 +259,27 @@ namespace GameMessages {
 
 		float fDistanceScalar{ 1.0f }; // optional
 	};
+	using ModifyGhostingDistanceEvent = NetGameMsgEvent<ModifyGhostingDistance>;
 
 	// Client -> server.
 	struct ToggleGhostReferenceOverride : public NetGameMsg {
 		ToggleGhostReferenceOverride() : NetGameMsg(MessageType::Game::TOGGLE_GHOST_REFERENCE_OVERRIDE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bOverride{ false };
 	};
+	using ToggleGhostReferenceOverrideEvent = NetGameMsgEvent<ToggleGhostReferenceOverride>;
 
 	// Client -> server.
 	struct SetGhostReferencePosition : public NetGameMsg {
 		SetGhostReferencePosition() : NetGameMsg(MessageType::Game::SET_GHOST_REFERENCE_POSITION) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		NiPoint3 pos{};
 	};
+	using SetGhostReferencePositionEvent = NetGameMsgEvent<SetGhostReferencePosition>;
 
 	// Server -> client, to one client.
 	struct PlayerSetCameraCyclingMode : public NetGameMsg {

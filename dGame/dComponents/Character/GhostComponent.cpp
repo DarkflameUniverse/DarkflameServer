@@ -9,6 +9,8 @@
 #include "tinyxml2.h"
 #include "GameMessages.h"
 #include "PlayerMessages.h"
+#include "EntityManager.h"
+#include "MovementMessages.h"
 
 GhostComponent::GhostComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	m_GhostReferencePoint = NiPoint3Constant::ZERO;
@@ -18,6 +20,9 @@ GhostComponent::GhostComponent(Entity* parent, const int32_t componentID) : Comp
 	RegisterMsg(&GhostComponent::OnToggleGMInvis);
 	RegisterMsg(&GhostComponent::OnGetGMInvis);
 	RegisterMsg(&GhostComponent::MsgGetObjectReportInfo);
+	RegisterMsg(&GhostComponent::MsgToggleGhostReferenceOverride);
+	RegisterMsg(&GhostComponent::MsgSetGhostReferencePosition);
+	RegisterMsg(&GhostComponent::MsgModifyGhostingDistance);
 }
 
 GhostComponent::~GhostComponent() {
@@ -141,5 +146,26 @@ bool GhostComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& r
 	cmptType.PushDebug<AMFIntValue>("Component ID") = GetComponentID();
 	cmptType.PushDebug<AMFBoolValue>("Is GM Invis") = m_IsGMInvisible;
 
+	return true;
+}
+
+bool GhostComponent::MsgToggleGhostReferenceOverride(GameMessages::NetGameMsgEvent<GameMessages::ToggleGhostReferenceOverride>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	SetGhostOverride(event.msg.bOverride);
+
+	Game::entityManager->UpdateGhosting(m_Parent);
+	return true;
+}
+
+bool GhostComponent::MsgSetGhostReferencePosition(GameMessages::NetGameMsgEvent<GameMessages::SetGhostReferencePosition>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	SetGhostOverridePoint(event.msg.pos);
+
+	Game::entityManager->UpdateGhosting(m_Parent);
+	return true;
+}
+
+// Nothing is done with it
+bool GhostComponent::MsgModifyGhostingDistance(GameMessages::NetGameMsgEvent<GameMessages::ModifyGhostingDistance>& event) {
 	return true;
 }

@@ -224,9 +224,9 @@ namespace {
 		{ REQUEST_RAIL_ACTIVATOR_STATE, []() { return std::make_unique<RequestRailActivatorState>(); } },
 		{ DISMOUNT_COMPLETE, []() { return std::make_unique<DismountComplete>(); } },
 		{ ACKNOWLEDGE_POSSESSION, []() { return std::make_unique<AcknowledgePossession>(); } },
-		{ TOGGLE_GHOST_REFERENCE_OVERRIDE, []() { return std::make_unique<ToggleGhostReferenceOverride>(); } },
-		{ SET_GHOST_REFERENCE_POSITION, []() { return std::make_unique<SetGhostReferencePosition>(); } },
-		{ MODIFY_GHOSTING_DISTANCE, []() { return std::make_unique<ModifyGhostingDistance>(); } },
+		{ TOGGLE_GHOST_REFERENCE_OVERRIDE, []() { return std::make_unique<Received<ToggleGhostReferenceOverride>>(); } },
+		{ SET_GHOST_REFERENCE_POSITION, []() { return std::make_unique<Received<SetGhostReferencePosition>>(); } },
+		{ MODIFY_GHOSTING_DISTANCE, []() { return std::make_unique<Received<ModifyGhostingDistance>>(); } },
 	};
 };
 
