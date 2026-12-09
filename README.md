@@ -179,6 +179,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * **Received game messages through component handlers (2026-12-08, groundwork):** a message a client sends can be
   handed to the handlers the target object's components register, carrying who sent it, instead of one handler per
   message. Nothing uses it yet; messages move over component by component next.
+* **Inventory and item messages through component handlers (2026-12-08):** the 17 messages a client sends about
+  equipping, moving, using, trashing and picking up items and coins are now handled by the player's inventory and
+  character components, and only act when the player that sent them is the target.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
