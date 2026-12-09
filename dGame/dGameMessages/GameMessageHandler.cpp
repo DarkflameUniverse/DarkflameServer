@@ -95,10 +95,10 @@ namespace {
 		// Inventory and items
 		{ EQUIP_INVENTORY, []() { return std::make_unique<Received<EquipInventory>>(); } },
 		{ UN_EQUIP_INVENTORY, []() { return std::make_unique<Received<UnEquipInventory>>(); } },
-		{ REMOVE_ITEM_FROM_INVENTORY, []() { return std::make_unique<RemoveItemFromInventory>(); } },
-		{ MOVE_ITEM_IN_INVENTORY, []() { return std::make_unique<MoveItemInInventory>(); } },
-		{ MOVE_ITEM_BETWEEN_INVENTORY_TYPES, []() { return std::make_unique<MoveItemBetweenInventoryTypes>(); } },
-		{ REQUEST_MOVE_ITEM_BETWEEN_INVENTORY_TYPES, []() { return std::make_unique<RequestMoveItemBetweenInventoryTypes>(); } },
+		{ REMOVE_ITEM_FROM_INVENTORY, []() { return std::make_unique<Received<RemoveItemFromInventory>>(); } },
+		{ MOVE_ITEM_IN_INVENTORY, []() { return std::make_unique<Received<MoveItemInInventory>>(); } },
+		{ MOVE_ITEM_BETWEEN_INVENTORY_TYPES, []() { return std::make_unique<Received<MoveItemBetweenInventoryTypes>>(); } },
+		{ REQUEST_MOVE_ITEM_BETWEEN_INVENTORY_TYPES, []() { return std::make_unique<Received<RequestMoveItemBetweenInventoryTypes>>(); } },
 		{ PUSH_EQUIPPED_ITEMS_STATE, []() { return std::make_unique<Received<PushEquippedItemsState>>(); } },
 		{ POP_EQUIPPED_ITEMS_STATE, []() { return std::make_unique<Received<PopEquippedItemsState>>(); } },
 		{ RESYNC_EQUIPMENT, []() { return std::make_unique<Received<ResyncEquipment>>(); } },
@@ -154,7 +154,7 @@ namespace {
 		{ BBB_SAVE_REQUEST, []() { return std::make_unique<BBBSaveRequest>(); } },
 		{ SET_BBB_AUTOSAVE, []() { return std::make_unique<SetBBBAutosave>(); } },
 		{ ACTIVATE_BRICK_MODE, []() { return std::make_unique<ActivateBrickMode>(); } },
-		{ MOVE_INVENTORY_BATCH, []() { return std::make_unique<MoveInventoryBatch>(); } },
+		{ MOVE_INVENTORY_BATCH, []() { return std::make_unique<Received<MoveInventoryBatch>>(); } },
 
 		// Vendors and donation vendors
 		{ REQUEST_VENDOR_STATUS_UPDATE, []() { return std::make_unique<RequestVendorStatusUpdate>(); } },
