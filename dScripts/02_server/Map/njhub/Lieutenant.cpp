@@ -12,7 +12,12 @@ void Lieutenant::OnStartup(Entity* self) {
 	skillComponent->CalculateBehavior(1127, 24812, self->GetObjectID(), true);
 }
 
-void Lieutenant::OnDie(Entity* self, Entity* killer) {
+void Lieutenant::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&Lieutenant::OnDie>();
+}
+
+void Lieutenant::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	const auto myLOT = self->GetLOT();
 
 	std::string spawnerName;

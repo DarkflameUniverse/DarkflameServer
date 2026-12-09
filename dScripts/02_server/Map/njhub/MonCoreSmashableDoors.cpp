@@ -1,7 +1,12 @@
 #include "MonCoreSmashableDoors.h"
 #include "EntityManager.h"
 
-void MonCoreSmashableDoors::OnDie(Entity* self, Entity* killer) {
+void MonCoreSmashableDoors::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&MonCoreSmashableDoors::OnDie>();
+}
+
+void MonCoreSmashableDoors::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	auto myNum = self->GetVarAsString(u"spawner_name");
 
 	myNum = myNum.substr(myNum.length() - 1, 1);

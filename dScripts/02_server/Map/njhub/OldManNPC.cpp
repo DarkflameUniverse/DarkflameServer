@@ -12,7 +12,12 @@ void ResetMissions(Entity& user) {
 	}
 }
 
-void OldManNPC::OnUse(Entity* self, Entity* user) {
+void OldManNPC::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&OldManNPC::OnUse>();
+}
+
+void OldManNPC::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	const auto* const missionComponent = user->GetComponent<MissionComponent>();
 	if (!missionComponent) return;
 

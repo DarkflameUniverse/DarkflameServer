@@ -3,7 +3,12 @@
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 
-void BaseInteractDropLootServer::OnUse(Entity* self, Entity* user) {
+void BaseInteractDropLootServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&BaseInteractDropLootServer::OnUse>();
+}
+
+void BaseInteractDropLootServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	BaseUse(self, user);
 }
 

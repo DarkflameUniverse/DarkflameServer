@@ -1,14 +1,16 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class CavePrisonCage : public CppScripts::Script {
 public:
 	void OnStartup(Entity* self) override;
 	void Setup(Entity* self, Spawner* spawner);
-	void OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnQuickBuildNotifyState(Entity* self, GameMessages::RebuildNotifyStateEvent& event);
 	void SpawnCounterweight(Entity* self, Spawner* spawner);
 	void GetButton(Entity* self);
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 
 private:
 	std::vector<LOT> m_Villagers = { 15851, 15866, 15922, 15924, 15927, 15929 };

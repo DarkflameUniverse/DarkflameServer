@@ -8,7 +8,15 @@
 #include "eMissionState.h"
 #include "ePlayerFlag.h"
 
-void NjWuNPC::OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {
+void NjWuNPC::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	AmTemplateSkillVolume::RegisterMessages(registrar);
+	registrar.Register<&NjWuNPC::OnMissionDialogueOK>();
+}
+
+void NjWuNPC::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 
 	// The Dragon statue daily mission
 	if (missionID == m_MainDragonMissionID) {

@@ -1,4 +1,5 @@
 #include "NjMonastryBossInstance.h"
+#include "GeneralUtils.h"
 #include "QuickBuildComponent.h"
 #include "MovingPlatformComponent.h"
 #include "DestroyableComponent.h"
@@ -47,11 +48,20 @@ void NjMonastryBossInstance::OnStartup(Entity* self) {
 	}
 }
 
-void NjMonastryBossInstance::OnZoneLoadedInfo(Entity* self, const GameMessages::ZoneLoadedInfo& info) {
+void NjMonastryBossInstance::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	ActivityManager::RegisterMessages(registrar);
+	registrar.Register<&NjMonastryBossInstance::OnZoneLoadedInfo>();
+	registrar.Register<&NjMonastryBossInstance::OnPlayerLoaded>();
+	registrar.Register<&NjMonastryBossInstance::OnPlayerExit>();
+}
+
+void NjMonastryBossInstance::OnZoneLoadedInfo(Entity* self, GameMessages::ZoneLoadedInfo& msg) {
+	[[maybe_unused]] const GameMessages::ZoneLoadedInfo& info = msg;
 	self->SetVar<int32_t>(ProjectedPlayerLoadVariable, info.maxPlayersSoft);
 }
 
-void NjMonastryBossInstance::OnPlayerLoaded(Entity* self, Entity* player) {
+void NjMonastryBossInstance::OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event) {
+	[[maybe_unused]] Entity* player = event.sender;
 	ActivityTimerStop(self, WaitingForPlayersTimer);
 
 	// Join the player in the activity
@@ -96,7 +106,8 @@ void NjMonastryBossInstance::OnPlayerLoaded(Entity* self, Entity* player) {
 	ActivityTimerStart(self, WaitingForPlayersTimer, 45.0f, 45.0f);
 }
 
-void NjMonastryBossInstance::OnPlayerExit(Entity* self, Entity* player) {
+void NjMonastryBossInstance::OnPlayerExit(Entity* self, GameMessages::PlayerExit& msg) {
+	[[maybe_unused]] Entity* player = msg.player;
 	UpdatePlayer(self, player->GetObjectID(), true);
 	// Fetch the total players loaded from the vars
 	auto totalPlayersLoaded = self->GetVar<std::vector<LWOOBJID> >(TotalPlayersLoadedVariable);

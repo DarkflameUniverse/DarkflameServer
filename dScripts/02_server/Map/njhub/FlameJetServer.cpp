@@ -1,4 +1,5 @@
 #include "FlameJetServer.h"
+#include "GeneralUtils.h"
 #include "SkillComponent.h"
 #include "GameMessages.h"
 #include "CombatMessages.h"
@@ -11,7 +12,13 @@ void FlameJetServer::OnStartup(Entity* self) {
 	self->SetNetworkVar<bool>(u"FlameOn", true);
 }
 
-void FlameJetServer::OnCollisionPhantom(Entity* self, Entity* target) {
+void FlameJetServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FlameJetServer::OnCollisionPhantom>();
+	registrar.Register<&FlameJetServer::OnFireEventServerSide>();
+}
+
+void FlameJetServer::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	if (!target->IsPlayer()) {
 		return;
 	}
@@ -43,7 +50,12 @@ void FlameJetServer::OnCollisionPhantom(Entity* self, Entity* target) {
 	knockback.Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
-void FlameJetServer::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void FlameJetServer::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	LOG("Event: %s", args.c_str());
 
 	// To work with spinners: their events turn the flame off (name_deactivated_event, the Fire Temple's flamesoff)

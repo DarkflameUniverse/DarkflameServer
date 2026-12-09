@@ -1,10 +1,12 @@
 #pragma once
 #include "CppScripts.h"
-#include "BaseInteractDropLootServer.h"
+#include "ScriptMessages.h"
+#include "02_server/Map/General/BaseInteractDropLootServer.h"
 
 class ImaginationShrineServer : public BaseInteractDropLootServer
 {
 public:
-	void OnUse(Entity* self, Entity* user) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnUse(Entity* self, GameMessages::RequestUseEvent& event);
 };
 

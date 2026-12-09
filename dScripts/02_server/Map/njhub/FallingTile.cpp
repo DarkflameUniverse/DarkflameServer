@@ -20,7 +20,13 @@ void FallingTile::OnStartup(Entity* self) {
 	movingPlatfromComponent->SetSerialized(true);
 }
 
-void FallingTile::OnCollisionPhantom(Entity* self, Entity* target) {
+void FallingTile::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FallingTile::OnCollisionPhantom>();
+	registrar.Register<&FallingTile::OnTimerDone>();
+}
+
+void FallingTile::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	if (self->GetVar<bool>(u"AboutToFall")) {
 		return;
 	}
@@ -43,7 +49,8 @@ void FallingTile::OnWaypointReached(Entity* self, uint32_t waypointIndex) {
 	}
 }
 
-void FallingTile::OnTimerDone(Entity* self, std::string timerName) {
+void FallingTile::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	auto* movingPlatfromComponent = self->GetComponent<MovingPlatformComponent>();
 
 	if (movingPlatfromComponent == nullptr) {

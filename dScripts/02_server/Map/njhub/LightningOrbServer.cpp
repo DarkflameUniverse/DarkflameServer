@@ -2,7 +2,12 @@
 #include "CombatMessages.h"
 #include "EffectsMessages.h"
 
-void LightningOrbServer::OnCollisionPhantom(Entity* self, Entity* target) {
+void LightningOrbServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&LightningOrbServer::OnCollisionPhantom>();
+}
+
+void LightningOrbServer::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	GameMessages::GetPosition playerPos;
 	playerPos.Send(target->GetObjectID());
 	GameMessages::GetPosition selfPos;
