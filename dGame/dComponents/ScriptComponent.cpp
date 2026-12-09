@@ -363,7 +363,8 @@ bool ScriptComponent::MsgZonePropertyModelEquipped(GameMessages::NetGameMsgEvent
 bool ScriptComponent::MsgZonePropertyModelRotated(GameMessages::NetGameMsgEvent<GameMessages::ZonePropertyModelRotated>& event) {
 	auto* const player = ZonePropertyBuilder(event, m_Parent);
 	if (!player) return false;
-	// The script finds the player by the message's playerID (the same player for a client's)
+	// The script hears of it with that player: the sender of a client's (checked to be the one named), the one a server
+	// send names
 	CallScript(event);
 	return true;
 }
@@ -441,7 +442,8 @@ namespace ScriptLegacyHooks {
 	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<RequestActivityExit>& msg) { script.OnRequestActivityExit(&self, msg.msg.userID, msg.msg.bUserCancel); }
 	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<ZonePropertyModelEquipped>& msg) { script.OnZonePropertyModelEquipped(&self); }
 	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<ZonePropertyModelRotated>& msg) {
-		script.OnZonePropertyModelRotated(&self, Game::entityManager->GetEntity(msg.msg.playerID));
+		// A client's names its sender (checked); a server send names the player by ID
+		script.OnZonePropertyModelRotated(&self, msg.IsFromClient() ? msg.sender : Game::entityManager->GetEntity(msg.msg.playerID));
 	}
 	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<PlayerRailArrivedNotification>& msg) {
 		script.OnPlayerRailArrived(&self, msg.sender, msg.msg.pathName, msg.msg.waypointNumber);
