@@ -1,8 +1,10 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class NsGetFactionMissionServer : public CppScripts::Script
 {
 public:
-	void OnRespondToMission(Entity* self, int missionID, Entity* player, int reward) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnRespondToMission(Entity* self, GameMessages::RespondToMissionEvent& event);
 };

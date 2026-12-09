@@ -1,4 +1,5 @@
 #include "ZoneFireTempleServer.h"
+#include "GeneralUtils.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "Entity.h"
@@ -6,7 +7,14 @@
 #include "CharacterComponent.h"
 #include "Amf3.h"
 
-void ZoneFireTempleServer::OnZoneLoadedInfo(Entity* self, const GameMessages::ZoneLoadedInfo& info) {
+void ZoneFireTempleServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&ZoneFireTempleServer::OnZoneLoadedInfo>();
+	registrar.Register<&ZoneFireTempleServer::OnPlayerLoaded>();
+	registrar.Register<&ZoneFireTempleServer::OnMessageBoxResponse>();
+}
+
+void ZoneFireTempleServer::OnZoneLoadedInfo(Entity* self, GameMessages::ZoneLoadedInfo& msg) {
+	[[maybe_unused]] const GameMessages::ZoneLoadedInfo& info = msg;
 	self->SetVar<int32_t>(u"initialPlayerCount", info.maxPlayersSoft);
 }
 
@@ -21,11 +29,16 @@ void ZoneFireTempleServer::ToggleActivityCloseButton(Entity* player, const bool 
 }
 
 // (The Lua also keeps a list of the players in the zone, which nothing reads.)
-void ZoneFireTempleServer::OnPlayerLoaded(Entity* self, Entity* player) {
+void ZoneFireTempleServer::OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event) {
+	[[maybe_unused]] Entity* player = event.sender;
 	ToggleActivityCloseButton(player, true);
 }
 
-void ZoneFireTempleServer::OnMessageBoxResponse(Entity* self, Entity* sender, int32_t button, const std::u16string& identifier, const std::u16string& userData) {
+void ZoneFireTempleServer::OnMessageBoxResponse(Entity* self, GameMessages::MessageBoxRespondEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] int32_t button = event.msg.iButton;
+	[[maybe_unused]] const std::u16string& identifier = event.msg.identifier;
+	[[maybe_unused]] const std::u16string& userData = event.msg.userData;
 	if (!sender) return;
 	const auto asked = u"|" + GeneralUtils::ASCIIToUTF16(std::to_string(sender->GetObjectID()));
 	if (identifier == u"ActivityButton" && !self->GetVar<bool>(asked)) {

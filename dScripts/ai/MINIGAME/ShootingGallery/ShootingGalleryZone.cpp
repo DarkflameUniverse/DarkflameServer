@@ -9,8 +9,6 @@
 #include "eStateChangeType.h"
 
 void ShootingGalleryZone::OnStartup(Entity* self) {
-	// onObjectLoaded: ObjectLoaded is a message objects send the zone control
-	self->RegisterMsg(MessageType::Game::OBJECT_LOADED, [this, self](GameMessages::GameMsg& msg) { return OnObjectLoaded(self, msg); });
 	// SetVar("CONSTANTS") and SetVar("timelimit"): the cannon takes the same constants (GetConstants)
 }
 
@@ -56,14 +54,22 @@ void ShootingGalleryZone::FreezePlayer(Entity* player, const bool bFreeze) {
 // --------------------------------------------------------------
 // mainPlayerLoaded: called when Player Loads into Zone
 // --------------------------------------------------------------
-void ShootingGalleryZone::OnPlayerLoaded(Entity* self, Entity* player) {
+void ShootingGalleryZone::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	// onObjectLoaded: ObjectLoaded is a message objects send the zone control
+	registrar.Register<&ShootingGalleryZone::OnObjectLoaded>();
+	registrar.Register<&ShootingGalleryZone::OnPlayerLoaded>();
+	registrar.Register<&ShootingGalleryZone::OnActivityStateChangeRequest>();
+	registrar.Register<&ShootingGalleryZone::OnMessageBoxResponse>();
+}
+
+void ShootingGalleryZone::OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event) {
+	[[maybe_unused]] Entity* player = event.sender;
 	// CancelMission{missionID = 30}: there is no mission 30
 	GetState(self).activityPlayer = player->GetObjectID();
 }
 
 // onObjectLoaded, then the cannon's notifyObjectLoaded
-bool ShootingGalleryZone::OnObjectLoaded(Entity* self, GameMessages::GameMsg& msg) {
-	const auto& objectLoaded = static_cast<const GameMessages::ObjectLoaded&>(msg);
+bool ShootingGalleryZone::OnObjectLoaded(Entity* self, GameMessages::ObjectLoaded& objectLoaded) {
 	MainObjectLoaded(self, objectLoaded.objectID, objectLoaded.lot);
 	auto* const cannon = GetCannon(self);
 	if (auto* const cannonScript = GetCannonScript(self)) cannonScript->NotifyObjectLoaded(cannon, objectLoaded.objectID, objectLoaded.lot);
@@ -81,7 +87,11 @@ void ShootingGalleryZone::MainObjectLoaded(Entity* self, const LWOOBJID objectID
 }
 
 // onActivityStateChangeRequest, then the cannon's notifyActivityStateChangeRequest
-void ShootingGalleryZone::OnActivityStateChangeRequest(Entity* self, const LWOOBJID senderID, const int32_t value1, const int32_t value2, const std::u16string& stringValue) {
+void ShootingGalleryZone::OnActivityStateChangeRequest(Entity* self, GameMessages::ActivityStateChangeRequestEvent& event) {
+	[[maybe_unused]] const LWOOBJID senderID = event.msg.objectID;
+	[[maybe_unused]] const int32_t value1 = event.msg.value1;
+	[[maybe_unused]] const int32_t value2 = event.msg.value2;
+	[[maybe_unused]] const std::u16string& stringValue = event.msg.stringValue;
 	if (stringValue == u"clientready") {
 		// put the player in the cannon
 		EnterCannon(self);
@@ -91,7 +101,11 @@ void ShootingGalleryZone::OnActivityStateChangeRequest(Entity* self, const LWOOB
 }
 
 // The cannon's notifyMessageBoxRespond
-void ShootingGalleryZone::OnMessageBoxResponse(Entity* self, Entity* sender, const int32_t button, const std::u16string& identifier, const std::u16string& userData) {
+void ShootingGalleryZone::OnMessageBoxResponse(Entity* self, GameMessages::MessageBoxRespondEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] const int32_t button = event.msg.iButton;
+	[[maybe_unused]] const std::u16string& identifier = event.msg.identifier;
+	[[maybe_unused]] const std::u16string& userData = event.msg.userData;
 	auto* const cannon = GetCannon(self);
 	if (auto* const cannonScript = GetCannonScript(self)) cannonScript->NotifyMessageBoxRespond(cannon, sender, button, identifier);
 }

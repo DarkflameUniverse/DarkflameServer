@@ -4,7 +4,13 @@
 #include "QuickBuildComponent.h"
 #include "eQuickBuildState.h"
 
-void FireTempleBossActivatorsServer::OnUse(Entity* self, Entity* user) {
+void FireTempleBossActivatorsServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	NjRailActivatorsServer::RegisterMessages(registrar);
+	registrar.Register<&FireTempleBossActivatorsServer::OnUse>();
+}
+
+void FireTempleBossActivatorsServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* const quickBuild = self->GetComponent<QuickBuildComponent>();
 	if (quickBuild && quickBuild->GetState() != eQuickBuildState::COMPLETED) return;
 	NjRailActivatorsServer::OnUse(self, user);

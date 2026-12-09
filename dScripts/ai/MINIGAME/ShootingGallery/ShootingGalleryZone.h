@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 #include "ShootingGalleryTypes.h"
 
 #include <map>
@@ -18,9 +19,10 @@ public:
 	virtual const ShootingGallery::Constants& GetConstants() const = 0;
 
 	void OnStartup(Entity* self) override;
-	void OnPlayerLoaded(Entity* self, Entity* player) override;
-	void OnActivityStateChangeRequest(Entity* self, LWOOBJID senderID, int32_t value1, int32_t value2, const std::u16string& stringValue) override;
-	void OnMessageBoxResponse(Entity* self, Entity* sender, int32_t button, const std::u16string& identifier, const std::u16string& userData) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event);
+	void OnActivityStateChangeRequest(Entity* self, GameMessages::ActivityStateChangeRequestEvent& event);
+	void OnMessageBoxResponse(Entity* self, GameMessages::MessageBoxRespondEvent& event);
 
 	struct State {
 		LWOOBJID cannonObject = LWOOBJID_EMPTY;
@@ -40,7 +42,7 @@ protected:
 private:
 	void EnterCannon(Entity* self);
 	static void FreezePlayer(Entity* player, bool bFreeze);
-	bool OnObjectLoaded(Entity* self, GameMessages::GameMsg& msg);
+	bool OnObjectLoaded(Entity* self, GameMessages::ObjectLoaded& objectLoaded);
 
 	std::map<LWOOBJID, State> m_States{};
 };

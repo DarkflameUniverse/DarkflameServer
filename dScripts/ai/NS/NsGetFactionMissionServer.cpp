@@ -1,4 +1,5 @@
 #include "NsGetFactionMissionServer.h"
+#include "EntityManager.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "MissionComponent.h"
@@ -6,7 +7,14 @@
 #include "eReplicaComponentType.h"
 #include "ePlayerFlag.h"
 
-void NsGetFactionMissionServer::OnRespondToMission(Entity* self, int missionID, Entity* player, int reward) {
+void NsGetFactionMissionServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NsGetFactionMissionServer::OnRespondToMission>();
+}
+
+void NsGetFactionMissionServer::OnRespondToMission(Entity* self, GameMessages::RespondToMissionEvent& event) {
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] Entity* player = Game::entityManager->GetEntity(event.msg.playerID);
+	[[maybe_unused]] int reward = event.msg.rewardItem;
 	if (missionID != 474) return;
 
 	if (reward != LOT_NULL) {
