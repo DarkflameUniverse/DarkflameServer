@@ -1,4 +1,5 @@
 #include "AmDarklingDragon.h"
+#include "GeneralUtils.h"
 #include "BaseCombatAIComponent.h"
 #include "DestroyableComponent.h"
 #include "EntityManager.h"
@@ -21,7 +22,15 @@ void AmDarklingDragon::OnStartup(Entity* self) {
 	}
 }
 
-void AmDarklingDragon::OnDie(Entity* self, Entity* killer) {
+void AmDarklingDragon::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AmDarklingDragon::OnDie>();
+	registrar.Register<&AmDarklingDragon::OnHitOrHealResult>();
+	registrar.Register<&AmDarklingDragon::OnTimerDone>();
+	registrar.Register<&AmDarklingDragon::OnFireEventServerSide>();
+}
+
+void AmDarklingDragon::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	if (self->GetVar<bool>(u"bDied")) {
 		return;
 	}
@@ -37,7 +46,9 @@ void AmDarklingDragon::OnDie(Entity* self, Entity* killer) {
 	}
 }
 
-void AmDarklingDragon::OnHitOrHealResult(Entity* self, Entity* attacker, int32_t damage) {
+void AmDarklingDragon::OnHitOrHealResult(Entity* self, GameMessages::HitOrHealResult& msg) {
+	[[maybe_unused]] Entity* attacker = msg.attacker;
+	[[maybe_unused]] int32_t damage = msg.damage;
 	GameMessages::PlayFXEffect(self->GetObjectID(), -1, u"gothit", "").Send(UNASSIGNED_SYSTEM_ADDRESS);
 
 	if (true) {
@@ -119,7 +130,8 @@ void AmDarklingDragon::OnHitOrHealResult(Entity* self, Entity* attacker, int32_t
 	}
 }
 
-void AmDarklingDragon::OnTimerDone(Entity* self, std::string timerName) {
+void AmDarklingDragon::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "ReviveHeldTimer") {
 		self->AddTimer("backToAttack", 2.5);
 	} else if (timerName == "ExposeWeakSpotTimer") {
@@ -150,7 +162,12 @@ void AmDarklingDragon::OnTimerDone(Entity* self, std::string timerName) {
 	}
 }
 
-void AmDarklingDragon::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void AmDarklingDragon::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	if (args != "rebuildDone") return;
 
 	self->AddTimer("ExposeWeakSpotTimer", 3.8f);

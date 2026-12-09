@@ -15,13 +15,20 @@ void CountdownDestroyAI::CountdownStartup(Entity& self) {
 	self.AddTimer("Dead", suicideTimer);
 }
 
-void CountdownDestroyAI::OnHit(Entity* self, Entity* attacker) {
+void CountdownDestroyAI::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&CountdownDestroyAI::OnHit>();
+	registrar.Register<&CountdownDestroyAI::OnTimerDone>();
+}
+
+void CountdownDestroyAI::OnHit(Entity* self, GameMessages::OnHit& msg) {
+	[[maybe_unused]] Entity* attacker = msg.attacker;
 	if (!self->GetVar<bool>(u"ShouldBeDead")) return;
 	self->CancelTimer("IsBeingAttacked");
 	self->AddTimer("Dead", 5.0f);
 }
 
-void CountdownDestroyAI::OnTimerDone(Entity* self, std::string timerName) {
+void CountdownDestroyAI::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "Dead") {
 		self->SetVar<bool>(u"ShouldBeDead", true);
 		if (self->GetVar<bool>(u"Busy")) {

@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 #include <functional>
 #include <map>
@@ -23,9 +24,11 @@ class BossSpiderQueenEnemyServer final : public CppScripts::Script {
 public:
 	void OnStartup(Entity* self) override;
 
-	void OnDie(Entity* self, Entity* killer) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
 
-	void OnHitOrHealResult(Entity* self, Entity* attacker, int32_t damage) override;
+	void OnDie(Entity* self, GameMessages::DieEvent& event);
+
+	void OnHitOrHealResult(Entity* self, GameMessages::HitOrHealResult& msg);
 
 	void OnUpdate(Entity* self) override;
 
@@ -42,7 +45,7 @@ public:
 	// Runs the special attack of the current stage (live SpiderSkillManager); false stops polling
 	void SpiderSkillManager(Entity* self, bool active);
 
-	void OnSkillCast(Entity* self, uint32_t skillID) override;
+	void OnSkillCast(Entity* self, GameMessages::CastSkill& msg);
 
 	void RunRainOfFire(Entity* self);
 
@@ -75,15 +78,15 @@ public:
 
 	float PlayAnimAndReturnTime(Entity* self, const std::u16string& animId);
 
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 
-	void OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status);
+	void OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg);
 
 	// The boss's client script asks for the zone data ("QueryZoneScript") once the boss renders
-	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) override;
+	void OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event);
 
 	// "SpiderlingDied" from the spiderlings the eggs hatch (live: notifyDie on the spiderling)
-	void OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) override;
+	void OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event);
 
 private:
 	void ToggleAttacking(Entity& self, bool on);

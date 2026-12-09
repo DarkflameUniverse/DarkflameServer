@@ -16,7 +16,12 @@ void BaseEnemyMech::OnStartup(Entity* self) {
 	}
 }
 
-void BaseEnemyMech::OnDie(Entity* self, Entity* killer) {
+void BaseEnemyMech::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&BaseEnemyMech::OnDie>();
+}
+
+void BaseEnemyMech::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	ControllablePhysicsComponent* controlPhys = static_cast<ControllablePhysicsComponent*>(self->GetComponent(eReplicaComponentType::CONTROLLABLE_PHYSICS));
 	if (!controlPhys) return;
 

@@ -13,7 +13,12 @@ void FvMaelstromCavalry::OnStartup(Entity* self) {
 	}
 }
 
-void FvMaelstromCavalry::OnDie(Entity* self, Entity* killer) {
+void FvMaelstromCavalry::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FvMaelstromCavalry::OnDie>();
+}
+
+void FvMaelstromCavalry::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	if (killer == nullptr) {
 		return;
 	}
