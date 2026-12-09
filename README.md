@@ -75,6 +75,11 @@ A web dashboard for running and moderating a server, started and supervised by m
   way a network message is read and handed to the target's handlers; the messages no longer carry a handler of their own.
   A test walks every message ID: only the listed ones are read, and each reaches a registered handler or is on the
   list of messages read and dropped on purpose.
+* **Tests for saves, messages and the database (2026-12-09):** the charxml elements for health, level, position, buffs,
+  missions, inventory (bags, items, settings), visited levels, rocket, statistics and the character's zone, flags and
+  respawn points are written, read back and read from older layouts in tests; the 14 game messages no test covered are
+  written, read back and refused when cut short; SQLite-only tests cover friends, ignores, leaderboards, persistent IDs,
+  traffic, behaviors and AI suggestions; vendor, switch and modular build replica blocks are checked byte for byte.
 * **Properties:** property pages with models, rent, reputation, moderation, import/remove/reprocess of models, a 3D
   property view that plays model behaviours, and a public property showcase.
 * **Economy:** economy reports, contraband list with flagging and optional removal, saved views and report emails.
