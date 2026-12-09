@@ -1,4 +1,5 @@
 #include "CatapultBaseServer.h"
+#include "GeneralUtils.h"
 #include "PetMessages.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -7,7 +8,16 @@
 #include "Entity.h"
 #include "RenderComponent.h"
 
-void CatapultBaseServer::OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) {
+void CatapultBaseServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&CatapultBaseServer::OnNotifyObject>();
+	registrar.Register<&CatapultBaseServer::OnTimerDone>();
+}
+
+void CatapultBaseServer::OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] const std::string& name = GeneralUtils::UTF16ToWTF8(event.msg.name);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
 	if (name == "BouncerBuilt") {
 		// start a timer for the arm to player the with bouncer animation
 		self->AddTimer("PlatAnim", .75);
@@ -22,7 +32,8 @@ void CatapultBaseServer::OnNotifyObject(Entity* self, Entity* sender, const std:
 	}
 }
 
-void CatapultBaseServer::OnTimerDone(Entity* self, std::string timerName) {
+void CatapultBaseServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "PlatAnim") {
 		// get the arm asset
 		const auto arm = Game::entityManager->GetEntitiesInGroup(self->GetVarAsString(u"ArmGroup"));

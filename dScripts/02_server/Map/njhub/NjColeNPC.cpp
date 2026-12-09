@@ -1,9 +1,18 @@
 #include "NjColeNPC.h"
+#include "EntityManager.h"
 #include "MissionComponent.h"
 #include "InventoryComponent.h"
 #include "eMissionState.h"
 
-void NjColeNPC::OnEmoteReceived(Entity* self, int32_t emote, Entity* target) {
+void NjColeNPC::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	NjNPCMissionSpinjitzuServer::RegisterMessages(registrar);
+	registrar.Register<&NjColeNPC::OnEmoteReceived>();
+	registrar.Register<&NjColeNPC::OnMissionDialogueOK>();
+}
+
+void NjColeNPC::OnEmoteReceived(Entity* self, GameMessages::EmoteReceived& msg) {
+	[[maybe_unused]] int32_t emote = msg.emoteID;
+	[[maybe_unused]] Entity* target = Game::entityManager->GetEntity(msg.senderID);
 	if (emote != 393) {
 		return;
 	}
@@ -27,7 +36,10 @@ void NjColeNPC::OnEmoteReceived(Entity* self, int32_t emote, Entity* target) {
 	missionComponent->ForceProgressTaskType(1818, 1, 1);
 }
 
-void NjColeNPC::OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {
+void NjColeNPC::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 	NjNPCMissionSpinjitzuServer::OnMissionDialogueOK(self, target, missionID, missionState);
 
 	if (missionID == 1818 && missionState >= eMissionState::READY_TO_COMPLETE) {

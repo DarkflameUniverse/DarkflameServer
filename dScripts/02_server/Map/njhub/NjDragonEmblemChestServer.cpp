@@ -6,7 +6,12 @@
 #include "DestroyableComponent.h"
 #include "ePlayerFlag.h"
 
-void NjDragonEmblemChestServer::OnUse(Entity* self, Entity* user) {
+void NjDragonEmblemChestServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NjDragonEmblemChestServer::OnUse>();
+}
+
+void NjDragonEmblemChestServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* character = user->GetCharacter();
 	if (character != nullptr) {
 		character->SetPlayerFlag(ePlayerFlag::NJ_WU_SHOW_DAILY_CHEST, false);

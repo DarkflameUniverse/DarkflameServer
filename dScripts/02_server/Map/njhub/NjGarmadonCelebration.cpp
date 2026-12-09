@@ -4,7 +4,12 @@
 #include "EffectsMessages.h"
 #include "ePlayerFlag.h"
 
-void NjGarmadonCelebration::OnCollisionPhantom(Entity* self, Entity* target) {
+void NjGarmadonCelebration::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NjGarmadonCelebration::OnCollisionPhantom>();
+}
+
+void NjGarmadonCelebration::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	auto* character = target->GetCharacter();
 
 	if (character == nullptr) {

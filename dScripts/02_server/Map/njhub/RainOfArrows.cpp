@@ -30,7 +30,12 @@ void RainOfArrows::OnQuickBuildComplete(Entity* self, Entity* target) {
 	self->AddTimer("PlayArrowSound", m_ArrowDelay - 4);
 }
 
-void RainOfArrows::OnTimerDone(Entity* self, std::string timerName) {
+void RainOfArrows::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&RainOfArrows::OnTimerDone>();
+}
+
+void RainOfArrows::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	auto* child = Game::entityManager->GetEntity(
 		self->GetVar<LWOOBJID>(u"ChildFX")
 	);

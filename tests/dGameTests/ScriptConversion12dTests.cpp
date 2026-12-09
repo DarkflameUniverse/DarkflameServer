@@ -6,6 +6,8 @@
 #include "EntityManager.h"
 #include "ScriptComponent.h"
 #include "ScriptMessages.h"
+#include "02_server/Map/AM/AmTemplateSkillVolume.h"
+#include "02_server/Map/General/BaseInteractDropLootServer.h"
 #include "02_server/Map/NS/NsLegoClubDoor.h"
 #include "02_server/Map/NS/NsLupTeleport.h"
 #include "02_server/Map/NS/NsTokenConsoleServer.h"
@@ -34,10 +36,30 @@
 #include "02_server/Map/VE/VeBricksampleServer.h"
 #include "02_server/Map/VE/VeEpsilonServer.h"
 #include "02_server/Map/VE/VeMissionConsole.h"
+#include "02_server/Map/njhub/BurningTile.h"
+#include "02_server/Map/njhub/CatapultBaseServer.h"
+#include "02_server/Map/njhub/CavePrisonCage.h"
+#include "02_server/Map/njhub/EarthTransPillars.h"
+#include "02_server/Map/njhub/EnemySkeletonSpawner.h"
+#include "02_server/Map/njhub/FallingTile.h"
+#include "02_server/Map/njhub/FlameJetServer.h"
+#include "02_server/Map/njhub/ImaginationShrineServer.h"
+#include "02_server/Map/njhub/Lieutenant.h"
+#include "02_server/Map/njhub/LightningOrbServer.h"
+#include "02_server/Map/njhub/MonCoreNookDoors.h"
+#include "02_server/Map/njhub/MonCoreSmashableDoors.h"
+#include "02_server/Map/njhub/NjColeNPC.h"
+#include "02_server/Map/njhub/NjDragonEmblemChestServer.h"
+#include "02_server/Map/njhub/NjGarmadonCelebration.h"
+#include "02_server/Map/njhub/NjScrollChestServer.h"
+#include "02_server/Map/njhub/NjWuNPC.h"
+#include "02_server/Map/njhub/OldManNPC.h"
+#include "02_server/Map/njhub/RainOfArrows.h"
+#include "02_server/Map/njhub/boss_instance/NjMonastryBossInstance.h"
 
 // The scripts 50.12d converted (Map: NS, NT, PR, Property, VE, njhub, plus the AM and General bases they use): each
 // registers the messages it handles at its script component. Scripts whose base class is not converted yet
-// (NtVandaServer, SpawnGryphonServer, NjColeNPC) keep the transitional hooks of that base, so only the messages are checked
+// (NtVandaServer, SpawnGryphonServer, NjColeNPC, NjMonastryBossInstance) keep the transitional hooks of that base, so only the messages are checked
 class ScriptConversion12dTests : public GameDependenciesTest {
 protected:
 	void SetUp() override {
@@ -90,4 +112,26 @@ TEST_F(ScriptConversion12dTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<VeBricksampleServer>({ REQUEST_USE });
 	ExpectRegistered<VeEpsilonServer>({ MISSION_DIALOGUE_OK });
 	ExpectRegistered<VeMissionConsole>({ REQUEST_USE });
+	ExpectRegistered<AmTemplateSkillVolume>({ SKILL_EVENT_FIRED });
+	ExpectRegistered<BaseInteractDropLootServer>({ REQUEST_USE });
+	ExpectRegistered<BurningTile>({ FIRE_EVENT_SERVER_SIDE });
+	ExpectRegistered<CatapultBaseServer>({ NOTIFY_OBJECT, TIMER_DONE });
+	ExpectRegistered<CavePrisonCage>({ REBUILD_NOTIFY_STATE, TIMER_DONE });
+	ExpectRegistered<EarthTransPillars>({ FIRE_EVENT_SERVER_SIDE, TIMER_DONE });
+	ExpectRegistered<EnemySkeletonSpawner>({ TIMER_DONE, PROXIMITY_UPDATE, ON_HIT });
+	ExpectRegistered<FallingTile>({ COLLISION_PHANTOM, TIMER_DONE });
+	ExpectRegistered<FlameJetServer>({ COLLISION_PHANTOM, FIRE_EVENT_SERVER_SIDE });
+	ExpectRegistered<ImaginationShrineServer>({ REQUEST_USE });
+	ExpectRegistered<Lieutenant>({ DIE });
+	ExpectRegistered<LightningOrbServer>({ COLLISION_PHANTOM });
+	ExpectRegistered<MonCoreNookDoors>({ FIRE_EVENT_SERVER_SIDE, TIMER_DONE });
+	ExpectRegistered<MonCoreSmashableDoors>({ DIE });
+	ExpectRegistered<NjColeNPC>({ EMOTE_RECEIVED, MISSION_DIALOGUE_OK }, true);
+	ExpectRegistered<NjDragonEmblemChestServer>({ REQUEST_USE });
+	ExpectRegistered<NjGarmadonCelebration>({ COLLISION_PHANTOM });
+	ExpectRegistered<NjScrollChestServer>({ REQUEST_USE });
+	ExpectRegistered<NjWuNPC>({ MISSION_DIALOGUE_OK });
+	ExpectRegistered<OldManNPC>({ REQUEST_USE });
+	ExpectRegistered<RainOfArrows>({ TIMER_DONE });
+	ExpectRegistered<NjMonastryBossInstance>({ ZONE_LOADED_INFO, PLAYER_LOADED, PLAYER_EXIT }, true);
 }

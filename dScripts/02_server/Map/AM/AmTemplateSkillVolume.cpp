@@ -1,7 +1,14 @@
 #include "AmTemplateSkillVolume.h"
+#include "GeneralUtils.h"
 #include "MissionComponent.h"
 
-void AmTemplateSkillVolume::OnSkillEventFired(Entity* self, Entity* caster, const std::string& message) {
+void AmTemplateSkillVolume::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AmTemplateSkillVolume::OnSkillEventFired>();
+}
+
+void AmTemplateSkillVolume::OnSkillEventFired(Entity* self, GameMessages::SkillEventFired& msg) {
+	[[maybe_unused]] Entity* caster = msg.caster;
+	[[maybe_unused]] const std::string& message = msg.message;
 	if (message != "NinjagoSpinAttackEvent") {
 		return;
 	}

@@ -1,10 +1,12 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class BaseInteractDropLootServer : public CppScripts::Script
 {
 public:
-	virtual void OnUse(Entity* self, Entity* user) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnUse(Entity* self, GameMessages::RequestUseEvent& event);
 	void BaseUse(Entity* self, Entity* user);
 };
 

@@ -1,4 +1,5 @@
 #pragma once
+#include "ScriptMessages.h"
 #include "ActivityManager.h"
 
 enum FrakjawEnemies {
@@ -26,9 +27,10 @@ class NjMonastryBossInstance : public ActivityManager {
 public:
 	void OnStartup(Entity* self) override;
 	// How many players the instance was started for (the match's player count)
-	void OnZoneLoadedInfo(Entity* self, const GameMessages::ZoneLoadedInfo& info) override;
-	void OnPlayerLoaded(Entity* self, Entity* player) override;
-	void OnPlayerExit(Entity* self, Entity* player) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnZoneLoadedInfo(Entity* self, GameMessages::ZoneLoadedInfo& msg);
+	void OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event);
+	void OnPlayerExit(Entity* self, GameMessages::PlayerExit& msg);
 	void OnActivityTimerDone(Entity* self, const std::string& name) override;
 private:
 	void StartFight(Entity* self);

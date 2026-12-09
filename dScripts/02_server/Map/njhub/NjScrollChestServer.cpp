@@ -1,7 +1,12 @@
 #include "NjScrollChestServer.h"
 #include "InventoryComponent.h"
 
-void NjScrollChestServer::OnUse(Entity* self, Entity* user) {
+void NjScrollChestServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NjScrollChestServer::OnUse>();
+}
+
+void NjScrollChestServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	const auto keyLOT = self->GetVar<LOT>(u"KeyNum");
 	const auto rewardItemLOT = self->GetVar<LOT>(u"openItemID");
 

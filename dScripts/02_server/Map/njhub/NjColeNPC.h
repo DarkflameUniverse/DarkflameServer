@@ -1,7 +1,10 @@
 #include "NjNPCMissionSpinjitzuServer.h"
+#include "ScriptMessages.h"
 
 class NjColeNPC : public NjNPCMissionSpinjitzuServer {
-	void OnEmoteReceived(Entity* self, int32_t emote, Entity* target) override;
+public:
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnEmoteReceived(Entity* self, GameMessages::EmoteReceived& msg);
 
-	void OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) override;
+	void OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event);
 };

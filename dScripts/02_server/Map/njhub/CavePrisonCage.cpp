@@ -1,4 +1,5 @@
 #include "CavePrisonCage.h"
+#include "GeneralUtils.h"
 #include "EntityManager.h"
 #include "QuickBuildComponent.h"
 #include "GameMessages.h"
@@ -51,7 +52,13 @@ void CavePrisonCage::Setup(Entity* self, Spawner* spawner) {
 	Game::entityManager->ConstructEntity(entity);
 }
 
-void CavePrisonCage::OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) {
+void CavePrisonCage::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&CavePrisonCage::OnQuickBuildNotifyState>();
+	registrar.Register<&CavePrisonCage::OnTimerDone>();
+}
+
+void CavePrisonCage::OnQuickBuildNotifyState(Entity* self, GameMessages::RebuildNotifyStateEvent& event) {
+	[[maybe_unused]] eQuickBuildState state = event.msg.state;
 	if (state != eQuickBuildState::RESETTING) {
 		return;
 	}
@@ -80,7 +87,9 @@ void CavePrisonCage::SpawnCounterweight(Entity* self, Spawner* spawner) {
 
 	if (quickBuildComponent != nullptr) {
 		quickBuildComponent->AddQuickBuildStateCallback([this, self](eQuickBuildState state) {
-			OnQuickBuildNotifyState(self, state);
+			GameMessages::RebuildNotifyStateEvent notify;
+			notify.msg.state = state;
+			OnQuickBuildNotifyState(self, notify);
 			});
 
 		quickBuildComponent->AddQuickBuildCompleteCallback([this, self](Entity* user) {
@@ -133,7 +142,8 @@ void CavePrisonCage::GetButton(Entity* self) {
 	self->SetVar<LWOOBJID>(u"Button", button->GetObjectID());
 }
 
-void CavePrisonCage::OnTimerDone(Entity* self, std::string timerName) {
+void CavePrisonCage::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	// the anim of the button down is over
 	if (timerName == "buttonGoingDown") {
 		// Play the 'up' animation

@@ -1,4 +1,5 @@
 #include "EarthTransPillars.h"
+#include "GeneralUtils.h"
 
 #include <algorithm>
 
@@ -18,7 +19,17 @@ namespace {
 	}
 }
 
-void EarthTransPillars::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void EarthTransPillars::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&EarthTransPillars::OnFireEventServerSide>();
+	registrar.Register<&EarthTransPillars::OnTimerDone>();
+}
+
+void EarthTransPillars::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	// The player who sent it, if it still exists
 	if (!sender) return;
 	const auto playerID = sender->GetObjectID();
@@ -53,7 +64,8 @@ void EarthTransPillars::MovePillarUp(Entity* self) {
 	self->CancelTimer("CheckOnPlayers");
 }
 
-void EarthTransPillars::OnTimerDone(Entity* self, std::string timerName) {
+void EarthTransPillars::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName != "CheckOnPlayers" || !self->GetVar<bool>(u"Moving")) return;
 
 	// The first player on it that no longer exists is taken off it

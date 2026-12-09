@@ -1226,14 +1226,21 @@ TEST_F(MovingPlatformComponentTest, EarthTransPillarSinksWithAPlayerOnIt) {
 	auto* const platform = pillar.AddComponent<MovingPlatformComponent>(-1, "TestPillarPath");
 	auto* const mover = platform->GetMoverSubComponent();
 	EarthTransPillars script;
+	pillar.AddComponent<ScriptComponent>(-1, "", false)->SetScript(&script);
+	const auto fire = [&](Entity* sender, const std::u16string& args) {
+		GameMessages::FireEventServerSideEvent event;
+		event.sender = sender;
+		event.msg.args = args;
+		ScriptComponent::Forward(pillar, event);
+	};
 
 	// Nothing happens until someone is on it
 	platform->Run(1.0f);
 	EXPECT_EQ(mover->mCurrentWaypointIndex, 0u);
 	EXPECT_NE(mover->mState & ePlatformStateFlag::Stopped, 0u);
 
-	script.OnFireEventServerSide(&pillar, &player, "PlayerOnPillar", 0, 0, 0);
-	script.OnFireEventServerSide(&pillar, &other, "PlayerOnPillar", 0, 0, 0);
+	fire(&player, u"PlayerOnPillar");
+	fire(&other, u"PlayerOnPillar");
 	EXPECT_TRUE(pillar.GetVar<bool>(u"Moving"));
 	EXPECT_EQ(pillar.GetVar<std::vector<LWOOBJID>>(u"pTable").size(), 2u);
 	EXPECT_EQ(mover->mDesiredWaypointIndex, 1);
@@ -1243,12 +1250,14 @@ TEST_F(MovingPlatformComponentTest, EarthTransPillarSinksWithAPlayerOnIt) {
 	EXPECT_EQ(mover->mCurrentWaypointIndex, 1u);
 
 	// One gets off: it stays down
-	script.OnFireEventServerSide(&pillar, &player, "PlayerOffPillar", 0, 0, 0);
+	fire(&player, u"PlayerOffPillar");
 	EXPECT_TRUE(pillar.GetVar<bool>(u"Moving"));
 	EXPECT_EQ(mover->mDesiredWaypointIndex, -1);
 
 	// The check finds the other gone: it rises
-	script.OnTimerDone(&pillar, "CheckOnPlayers");
+	GameMessages::TimerDone check;
+	check.name = "CheckOnPlayers";
+	pillar.HandleMsg(check);
 	EXPECT_FALSE(pillar.GetVar<bool>(u"Moving"));
 	EXPECT_TRUE(pillar.GetVar<std::vector<LWOOBJID>>(u"pTable").empty());
 	EXPECT_EQ(mover->mDesiredWaypointIndex, 0);
@@ -1258,9 +1267,9 @@ TEST_F(MovingPlatformComponentTest, EarthTransPillarSinksWithAPlayerOnIt) {
 	EXPECT_EQ(mover->mCurrentWaypointIndex, 0u);
 
 	// On and straight off again before it has left the top: it stays there
-	script.OnFireEventServerSide(&pillar, &player, "PlayerOnPillar", 0, 0, 0);
+	fire(&player, u"PlayerOnPillar");
 	EXPECT_EQ(mover->mDesiredWaypointIndex, 1);
-	script.OnFireEventServerSide(&pillar, &player, "PlayerOffPillar", 0, 0, 0);
+	fire(&player, u"PlayerOffPillar");
 	EXPECT_FALSE(pillar.GetVar<bool>(u"Moving"));
 	EXPECT_EQ(mover->mDesiredWaypointIndex, -1);
 	platform->Run(1.0f);
@@ -1549,7 +1558,9 @@ TEST_F(MovingPlatformComponentTest, FallingTileSoundsLikeLive) {
 	const auto id = entity.GetObjectID();
 	mock->ClearSentPackets();
 
-	script.OnCollisionPhantom(&entity, &entity);
+	GameMessages::CollisionPhantom phantom;
+	phantom.other = &entity;
+	script.OnCollisionPhantom(&entity, phantom);
 	auto got = sent();
 	const auto playShake = bytes(GameMessages::PlayNDAudioEmitter(id, shake));
 	EXPECT_NE(std::ranges::find(got, playShake), got.end());
