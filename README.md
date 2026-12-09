@@ -422,6 +422,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   * preconditions apply only in the contexts their row names, the racing licence and no-interaction types work, and
     items sold to a vendor no longer count as held; vendors check an item's requirements when it is bought, and an
     unknown precondition type fails;
+  * a player arrives by rocket (the landing animation) only after a launchpad launch: the launch marks the character
+    and the next load in the new world spends the mark; instance, minigame and property transfers never land;
   * cancelling at a multi-zone launch pad takes the rocket off; trade requests get the game's replies, a player
     already trading is refused, and both sides see the trade complete.
 * **Build identifier:** every server logs its version, branch and commit at startup and sends it in its handshake
