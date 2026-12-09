@@ -13,6 +13,8 @@
 
 PossessorComponent::PossessorComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	m_Possessable = LWOOBJID_EMPTY;
+	RegisterMsg(&PossessorComponent::MsgDismountComplete);
+	RegisterMsg(&PossessorComponent::MsgAcknowledgePossession);
 }
 
 PossessorComponent::~PossessorComponent() {
@@ -147,4 +149,22 @@ void PossessorComponent::OnDismountComplete(const LWOOBJID mountId) {
 
 	// Update the entity that was possessing
 	Game::entityManager->SerializeEntity(m_Parent);
+}
+
+bool PossessorComponent::MsgDismountComplete(GameMessages::NetGameMsgEvent<GameMessages::DismountComplete>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	// If we aren't possessing something, don't do anything
+	if (event.msg.mountID == LWOOBJID_EMPTY) return true;
+	OnDismountComplete(event.msg.mountID);
+	return true;
+}
+
+bool PossessorComponent::MsgAcknowledgePossession(GameMessages::NetGameMsgEvent<GameMessages::AcknowledgePossession>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	Game::entityManager->SerializeEntity(m_Parent);
+	if (event.msg.possessedObjID != LWOOBJID_EMPTY) {
+		auto* mount = Game::entityManager->GetEntity(event.msg.possessedObjID);
+		if (mount) Game::entityManager->SerializeEntity(mount);
+	}
+	return true;
 }

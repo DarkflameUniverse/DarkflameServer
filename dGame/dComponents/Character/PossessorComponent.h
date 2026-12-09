@@ -5,6 +5,11 @@
 #include "Component.h"
 #include "eReplicaComponentType.h"
 
+namespace GameMessages {
+	struct DismountComplete;
+	struct AcknowledgePossession;
+}
+
 // possession types
 enum class ePossessionType : uint8_t {
 	NO_POSSESSION = 0,
@@ -46,6 +51,13 @@ public:
 	 * @param mountId The object ID of the mount the client finished dismounting
 	 */
 	void OnDismountComplete(const LWOOBJID mountId);
+
+	// The player's client finished dismounting (mountID empty: nothing was possessed). Only the player that sent it.
+	bool MsgDismountComplete(GameMessages::NetGameMsgEvent<GameMessages::DismountComplete>& event);
+
+	// The player's client has taken the possession: the player and the possessed object are sent again. Only the
+	// player that sent it.
+	bool MsgAcknowledgePossession(GameMessages::NetGameMsgEvent<GameMessages::AcknowledgePossession>& event);
 
 	/**
 	 * Sets the ID that this entity is possessing
