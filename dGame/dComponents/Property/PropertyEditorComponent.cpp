@@ -11,6 +11,9 @@ PropertyEditorComponent::PropertyEditorComponent(Entity* parent, const int32_t c
 	RegisterMsg(&PropertyEditorComponent::MsgPropertyEditorBegin);
 	RegisterMsg(&PropertyEditorComponent::MsgPropertyEditorEnd);
 	RegisterMsg(&PropertyEditorComponent::MsgPropertyContentsFromClient);
+	RegisterMsg(&PropertyEditorComponent::MsgPlacePropertyModel);
+	RegisterMsg(&PropertyEditorComponent::MsgUpdateModelFromClient);
+	RegisterMsg(&PropertyEditorComponent::MsgDeleteModelFromClient);
 }
 
 PropertyManagementComponent* PropertyEditorComponent::PropertyToEdit() const {
@@ -49,5 +52,28 @@ bool PropertyEditorComponent::MsgPropertyContentsFromClient(GameMessages::NetGam
 	modelsOnProperty.models = { models.begin(), models.end() };
 	LOG("Sending property models to (%llu) (%d)", modelsOnProperty.target, true);
 	modelsOnProperty.Send(UNASSIGNED_SYSTEM_ADDRESS);
+	return true;
+}
+
+bool PropertyEditorComponent::MsgPlacePropertyModel(GameMessages::NetGameMsgEvent<GameMessages::PlacePropertyModel>& event) {
+	if (!PropertyToEdit(event)) return false;
+	// The client sends this with no model and then places the model with UpdateModelFromClient (live capture);
+	// there is nothing to do here.
+	LOG_DEBUG("PlacePropertyModel (%llu) from %llu", event.msg.modelID, m_Parent->GetObjectID());
+	return true;
+}
+
+bool PropertyEditorComponent::MsgUpdateModelFromClient(GameMessages::NetGameMsgEvent<GameMessages::UpdateModelFromClient>& event) {
+	// The model comes from the builder's inventory
+	auto* const property = PropertyToEdit(event);
+	if (!property) return false;
+	property->UpdateModelPosition(*m_Parent, event.msg.modelID, event.msg.position, event.msg.rotation);
+	return true;
+}
+
+bool PropertyEditorComponent::MsgDeleteModelFromClient(GameMessages::NetGameMsgEvent<GameMessages::DeleteModelFromClient>& event) {
+	auto* const property = PropertyToEdit(event);
+	if (!property) return false;
+	property->DeleteModel(*m_Parent, event.msg.modelID, event.msg.reason);
 	return true;
 }

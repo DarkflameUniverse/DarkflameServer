@@ -16,12 +16,28 @@
 #include "ReceivedMsg.h"
 #include "Game.h"
 #include "EntityManager.h"
+#include "PropertyManagementComponent.h"
+#include "PropertyMessages.h"
 
 #include <ranges>
 #include <set>
 #include "ObjectLoadState.h"
 #include "dZoneManager.h"
 #include "CDZoneTableTable.h"
+
+namespace {
+	// The player whose zone property message to act on: for a client's, the player at its address when the message
+	// names that player and the player can build on the property; for a server-internal send, the player it names
+	template<typename Msg>
+	Entity* ZonePropertyBuilder(const GameMessages::NetGameMsgEvent<Msg>& event, const Entity* const target) {
+		if (!event.IsFromClient()) return Game::entityManager->GetEntity(event.msg.playerID);
+		// A client sends them to the zone's control object
+		if (target != Game::entityManager->GetZoneControlEntity()) return nullptr;
+		const auto* const property = PropertyManagementComponent::Instance();
+		if (!event.sender || event.msg.playerID != event.sender->GetObjectID() || !property || !property->CanBuild(*event.sender)) return nullptr;
+		return event.sender;
+	}
+}
 
 ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID, const std::string& scriptName, bool serialized, bool client) : Component(parent, componentID) {
 	m_Serialized = serialized;
@@ -33,6 +49,8 @@ ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID, cons
 	Component::RegisterMsg(&ScriptComponent::MsgRequestActivityExit);
 	Component::RegisterMsg(&ScriptComponent::MsgMessageBoxRespond);
 	Component::RegisterMsg(&ScriptComponent::MsgChoiceBoxRespond);
+	Component::RegisterMsg(&ScriptComponent::MsgZonePropertyModelEquipped);
+	Component::RegisterMsg(&ScriptComponent::MsgZonePropertyModelRotated);
 }
 
 ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
@@ -44,6 +62,8 @@ ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID) : Co
 	Component::RegisterMsg(&ScriptComponent::MsgRequestActivityExit);
 	Component::RegisterMsg(&ScriptComponent::MsgMessageBoxRespond);
 	Component::RegisterMsg(&ScriptComponent::MsgChoiceBoxRespond);
+	Component::RegisterMsg(&ScriptComponent::MsgZonePropertyModelEquipped);
+	Component::RegisterMsg(&ScriptComponent::MsgZonePropertyModelRotated);
 }
 
 // The ScriptComponent row's server and client scripts (a character has neither)
@@ -206,3 +226,15 @@ bool ScriptComponent::MsgChoiceBoxRespond(GameMessages::NetGameMsgEvent<GameMess
 	return true;
 }
 
+bool ScriptComponent::MsgZonePropertyModelEquipped(GameMessages::NetGameMsgEvent<GameMessages::ZonePropertyModelEquipped>& event) {
+	if (event.IsFromClient() && !ZonePropertyBuilder(event, m_Parent)) return false;
+	m_Parent->OnZonePropertyModelEquipped();
+	return true;
+}
+
+bool ScriptComponent::MsgZonePropertyModelRotated(GameMessages::NetGameMsgEvent<GameMessages::ZonePropertyModelRotated>& event) {
+	auto* const player = ZonePropertyBuilder(event, m_Parent);
+	if (!player) return false;
+	m_Parent->OnZonePropertyModelRotated(player);
+	return true;
+}

@@ -20,6 +20,8 @@ namespace GameMessages {
 	struct RequestActivityExit;
 	struct MessageBoxRespond;
 	struct ChoiceBoxRespond;
+	struct ZonePropertyModelEquipped;
+	struct ZonePropertyModelRotated;
 }
 
 class Entity;
@@ -86,6 +88,12 @@ public:
 	// answered (not for an answer to another player's box).
 	bool MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event);
 	bool MsgChoiceBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::ChoiceBoxRespond>& event);
+
+	// A builder equipped or rotated a model on the property: the zone control's script hears of it
+	// (OnZonePropertyModelEquipped, OnZonePropertyModelRotated with the player). A client's message must go to the zone
+	// control and name the player that sent it, and that player must be able to build on the property.
+	bool MsgZonePropertyModelEquipped(GameMessages::NetGameMsgEvent<GameMessages::ZonePropertyModelEquipped>& event);
+	bool MsgZonePropertyModelRotated(GameMessages::NetGameMsgEvent<GameMessages::ZonePropertyModelRotated>& event);
 
 	// Registers a message from a script to be listened for on the parent object
 	template<typename ScriptClass, typename DerivedMsgType>

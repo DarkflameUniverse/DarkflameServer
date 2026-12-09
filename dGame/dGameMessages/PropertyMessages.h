@@ -263,55 +263,55 @@ namespace GameMessages {
 		ZonePropertyModelEquipped() : NetGameMsg(MessageType::Game::ZONE_PROPERTY_MODEL_EQUIPPED) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID playerID{ LWOOBJID_EMPTY }; // optional
 		LWOOBJID propertyID{ LWOOBJID_EMPTY }; // optional
 	};
+	using ZonePropertyModelEquippedEvent = NetGameMsgEvent<ZonePropertyModelEquipped>;
 
 	// Client -> server.
 	struct ZonePropertyModelRotated : public NetGameMsg {
 		ZonePropertyModelRotated() : NetGameMsg(MessageType::Game::ZONE_PROPERTY_MODEL_ROTATED) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID playerID{ LWOOBJID_EMPTY }; // optional
 		LWOOBJID propertyID{ LWOOBJID_EMPTY }; // optional
 	};
+	using ZonePropertyModelRotatedEvent = NetGameMsgEvent<ZonePropertyModelRotated>;
 
 	// Client -> server.
 	struct PlacePropertyModel : public NetGameMsg {
 		PlacePropertyModel() : NetGameMsg(MessageType::Game::PLACE_PROPERTY_MODEL) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID modelID{};
 	};
+	using PlacePropertyModelEvent = NetGameMsgEvent<PlacePropertyModel>;
 
 	// Client -> server. The client names message 793 CreateModelFromClient.
 	struct UpdateModelFromClient : public NetGameMsg {
 		UpdateModelFromClient() : NetGameMsg(MessageType::Game::CREATE_MODEL_FROM_CLIENT) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID modelID{};
 		NiPoint3 position{};
 		NiQuaternion rotation{ QuatUtils::IDENTITY }; // optional
 	};
+	using UpdateModelFromClientEvent = NetGameMsgEvent<UpdateModelFromClient>;
 
 	// Client -> server.
 	struct DeleteModelFromClient : public NetGameMsg {
 		DeleteModelFromClient() : NetGameMsg(MessageType::Game::DELETE_MODEL_FROM_CLIENT) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID modelID{ LWOOBJID_EMPTY }; // optional
 		int32_t reason{}; // optional
 	};
+	using DeleteModelFromClientEvent = NetGameMsgEvent<DeleteModelFromClient>;
 
 	// Client -> server. Asks a property launch pad for a page of properties.
 	struct PropertyEntranceSync : public NetGameMsg {

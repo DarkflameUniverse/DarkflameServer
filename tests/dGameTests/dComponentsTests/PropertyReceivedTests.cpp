@@ -7,12 +7,26 @@
 #include "GameMessages.h"
 #include "PropertyEditorComponent.h"
 #include "PropertyManagementComponent.h"
+#include "CppScripts.h"
 #include "PropertyMessages.h"
 #include "ReceivedMsg.h"
+#include "ScriptComponent.h"
 
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 
 using namespace GameMessageTestUtils;
+
+namespace {
+	// A zone script that counts the property model messages it was told of
+	class CountsModelMessages final : public CppScripts::Script {
+	public:
+		int equipped = 0;
+		int rotated = 0;
+		Entity* rotatedBy{};
+		void OnZonePropertyModelEquipped(Entity* self) override { ++equipped; }
+		void OnZonePropertyModelRotated(Entity* self, Entity* player) override { ++rotated; rotatedBy = player; }
+	};
+}
 
 // The messages a client sends about the property it stands on. Those it addresses to its player are taken by the
 // player's property editor, which acts only for the player that sent them and only when that player may build here;
@@ -99,4 +113,72 @@ TEST_F(PropertyReceivedTests, TheEditorGetsTheModelsOnThePropertyOnlyForTheBuild
 
 	EXPECT_TRUE(Deliver(GameMessages::PropertyContentsFromClient{}, *owner, owner.get()));
 	EXPECT_EQ(server->GetSentPackets().size(), 1u);
+}
+
+// Placing, moving and taking models off: the player's editor takes them for the builder that sent them
+TEST_F(PropertyReceivedTests, ModelMessagesAreOnlyTakenForABuilderAsTheSender) {
+	GameMessages::PlacePropertyModel place;
+	GameMessages::UpdateModelFromClient update;
+	update.modelID = 0x1000000000000200LL;
+	GameMessages::DeleteModelFromClient remove;
+	remove.modelID = 0x1000000000000200LL;
+
+	EXPECT_TRUE(Deliver(place, *owner, owner.get()));
+	EXPECT_TRUE(Deliver(update, *owner, owner.get()));
+	EXPECT_TRUE(Deliver(remove, *owner, owner.get()));
+
+	for (auto* const sender : { visitor.get(), static_cast<Entity*>(nullptr) }) {
+		EXPECT_FALSE(Deliver(place, *owner, sender));
+		EXPECT_FALSE(Deliver(update, *owner, sender));
+		EXPECT_FALSE(Deliver(remove, *owner, sender));
+	}
+	// a player who cannot build here is not heard for their own player either
+	EXPECT_FALSE(Deliver(place, *visitor, visitor.get()));
+	EXPECT_FALSE(Deliver(update, *visitor, visitor.get()));
+	EXPECT_FALSE(Deliver(remove, *visitor, visitor.get()));
+}
+
+// The zone control's script hears of a builder equipping or rotating a model, only when the client sent it to the zone
+// control and named itself
+TEST_F(PropertyReceivedTests, ZoneControlHearsOfModelsEquippedAndRotatedByABuilder) {
+	CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	CountsModelMessages script;
+	info.lot = 999;
+	auto* const zoneControl = Game::entityManager->CreateEntity(info, nullptr, nullptr, true, 0x3FFF'FFFFFFFELL);
+	zoneControl->AddComponent<ScriptComponent>(-1)->SetScript(&script);
+
+	GameMessages::ZonePropertyModelEquipped equipped;
+	equipped.playerID = OWNER;
+	GameMessages::ZonePropertyModelRotated rotated;
+	rotated.playerID = OWNER;
+	EXPECT_TRUE(Deliver(equipped, *zoneControl, owner.get()));
+	EXPECT_TRUE(Deliver(rotated, *zoneControl, owner.get()));
+	EXPECT_EQ(script.equipped, 1);
+	EXPECT_EQ(script.rotated, 1);
+	EXPECT_EQ(script.rotatedBy, owner.get());
+
+	// wrong sender, a name that is not the sender's, an empty name, and a player who cannot build: nothing
+	for (const auto sender : { visitor.get(), static_cast<Entity*>(nullptr) }) {
+		EXPECT_FALSE(Deliver(equipped, *zoneControl, sender));
+		EXPECT_FALSE(Deliver(rotated, *zoneControl, sender));
+	}
+	equipped.playerID = VISITOR;
+	rotated.playerID = VISITOR;
+	EXPECT_FALSE(Deliver(equipped, *zoneControl, visitor.get()));
+	EXPECT_FALSE(Deliver(rotated, *zoneControl, visitor.get()));
+	equipped.playerID = LWOOBJID_EMPTY;
+	rotated.playerID = LWOOBJID_EMPTY;
+	EXPECT_FALSE(Deliver(equipped, *zoneControl, owner.get()));
+	EXPECT_FALSE(Deliver(rotated, *zoneControl, owner.get()));
+	// to another scripted object
+	equipped.playerID = OWNER;
+	EXPECT_FALSE(Deliver(equipped, *owner, owner.get()));
+	EXPECT_EQ(script.equipped, 1);
+	EXPECT_EQ(script.rotated, 1);
+
+	// a server-internal send is not checked
+	GameMessages::NetGameMsgEvent<GameMessages::ZonePropertyModelEquipped> internal;
+	EXPECT_TRUE(zoneControl->HandleMsg(internal));
+	EXPECT_EQ(script.equipped, 2);
 }
