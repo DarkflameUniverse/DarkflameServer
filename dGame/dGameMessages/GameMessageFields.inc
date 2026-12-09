@@ -2588,7 +2588,7 @@ json ToJson(const GameMessages::LocalizedAnnouncementServerToSingleClient& m) {
 	return j;
 }
 
-// Wire messages: (ID, direction, reader). A struct with Handle is what the server reads from a client.
+// Wire messages: (ID, direction, reader). A struct with Handle (or received through Received<>) is what the server reads from a client.
 // Structs with members but no Deserialize can't be read.
 const std::vector<Entry>& Entries() {
 	static const std::vector<Entry> entries{

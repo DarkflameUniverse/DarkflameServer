@@ -120,6 +120,10 @@ namespace GameMessages {
 		// True when a client sent the message (a server-internal send leaves sender and sysAddr unset)
 		bool IsFromClient() const { return sysAddr != UNASSIGNED_SYSTEM_ADDRESS; }
 
+		// Whether the sender may act on target as itself: server-internal sends always may, a client's only when the
+		// player it plays is the target (a message a client sends to another object is not acted on)
+		bool SenderIsTarget(const Entity* const target) const { return !IsFromClient() || (sender && sender == target); }
+
 		Msg msg;
 
 		// The client that sent it: its address, and the player it plays (nullptr when the address has none)
