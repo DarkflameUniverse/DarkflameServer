@@ -241,6 +241,12 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   launched. Activity state changes, cinematics, box answers to the shooting galleries and emotes reach scripts through
   the script component's handlers, in the same order as before. The rail stun matches the 2014 game: pushed with the
   rail start and popped once per cancel, not once per rail in the zone.
+* **Scripts register their messages (2026-12-09):** as in the client, a script declares the game messages it handles
+  (RegisterMessages) and its script component registers them on the object at Startup; every server send to a script
+  (timers, proximity, deaths, fire events, notifications, uses, mission answers, ...) is such a message. Client messages
+  still reach a script only after the component that owns them checked them. Scripts not converted yet keep their old
+  hooks with no change in behaviour; 17 scripts are converted so far (among them the Fire Temple zone, door indicators
+  and boss rail activators, the shooting gallery zone, the turret, the transport rocks).
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
