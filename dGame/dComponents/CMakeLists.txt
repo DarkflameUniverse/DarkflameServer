@@ -1,6 +1,7 @@
 set(DGAME_DCOMPONENTS_SOURCES
 	"Vendor/AchievementVendorComponent.cpp"
 	"Activity/ActivityComponent.cpp"
+	"Activity/MiniGameControlComponent.cpp"
 	"BaseCombatAIComponent.cpp"
 	"BouncerComponent.cpp"
 	"BuffComponent.cpp"

@@ -19,6 +19,7 @@ set(DCOMPONENTS_TESTS
 	"VendorBuybackTests.cpp"
 	"RacingWrongWayTests.cpp"
 	"RacingControlMessagesTests.cpp"
+	"MiniGameControlComponentTests.cpp"
 	"DestroyableComponentTests.cpp"
 	"InventoryGroupTests.cpp"
 	"ModelComponentTests.cpp"

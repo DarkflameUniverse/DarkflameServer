@@ -19,6 +19,7 @@
 #include "InventoryComponent.h"
 #include "InventoryMessages.h"
 #include "LevelProgressionComponent.h"
+#include "MiniGameControlComponent.h"
 #include "RacingControlComponent.h"
 #include "WorldMigration.h"
 #include "BrickByBrick.h"
@@ -125,6 +126,8 @@ namespace GameMessages {
 
 		Entity* zoneControl = Game::entityManager->GetZoneControlEntity();
 		if (zoneControl) {
+			// The minigame's teams as they are, before the zone script can change them
+			if (auto* const minigame = zoneControl->GetComponent<MiniGameControlComponent>()) minigame->OnPlayerLoaded(entity->GetSystemAddress());
 			zoneControl->GetScript()->OnPlayerLoaded(zoneControl, entity);
 		}
 
