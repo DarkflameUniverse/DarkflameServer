@@ -105,8 +105,8 @@ namespace {
 		{ CLIENT_ITEM_CONSUMED, []() { return std::make_unique<Received<ClientItemConsumed>>(); } },
 		{ USE_NON_EQUIPMENT_ITEM, []() { return std::make_unique<Received<UseNonEquipmentItem>>(); } },
 		{ SET_CONSUMABLE_ITEM, []() { return std::make_unique<Received<SetConsumableItem>>(); } },
-		{ UPDATE_INVENTORY_GROUP, []() { return std::make_unique<UpdateInventoryGroup>(); } },
-		{ UPDATE_INVENTORY_GROUP_CONTENTS, []() { return std::make_unique<UpdateInventoryGroupContents>(); } },
+		{ UPDATE_INVENTORY_GROUP, []() { return std::make_unique<Received<UpdateInventoryGroup>>(); } },
+		{ UPDATE_INVENTORY_GROUP_CONTENTS, []() { return std::make_unique<Received<UpdateInventoryGroupContents>>(); } },
 
 		// Pets
 		{ PET_TAMING_TRY_BUILD, []() { return std::make_unique<PetTamingTryBuild>(); } },

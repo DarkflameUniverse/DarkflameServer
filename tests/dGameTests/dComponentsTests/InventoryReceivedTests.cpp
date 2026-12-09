@@ -313,6 +313,39 @@ TEST_F(InventoryReceivedTests, SetConsumableItem) {
 	EXPECT_EQ(inventory->GetConsumable(), 4321);
 }
 
+TEST_F(InventoryReceivedTests, UpdateInventoryGroup) {
+	GameMessages::UpdateInventoryGroup msg;
+	msg.action = "ADD";
+	msg.groupID = "user_group1";
+	msg.groupName = u"first";
+	msg.inventoryType = eInventoryType::BRICKS;
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_TRUE(inventory->GetGroups().find(eInventoryType::BRICKS) == inventory->GetGroups().end() || inventory->GetGroups().at(eInventoryType::BRICKS).empty());
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	ASSERT_EQ(inventory->GetGroups().at(eInventoryType::BRICKS).size(), 1u);
+}
+
+TEST_F(InventoryReceivedTests, UpdateInventoryGroupContents) {
+	GameMessages::UpdateInventoryGroup add;
+	add.action = "ADD";
+	add.groupID = "user_group1";
+	add.groupName = u"first";
+	add.inventoryType = eInventoryType::BRICKS;
+	ASSERT_TRUE(Deliver(add, entity.get()));
+
+	GameMessages::UpdateInventoryGroupContents msg;
+	msg.action = "ADD";
+	msg.groupID = "user_group1";
+	msg.inventoryType = eInventoryType::BRICKS;
+	msg.lot = 3001;
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_TRUE(inventory->GetGroups().at(eInventoryType::BRICKS).at(0).lots.empty());
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_EQ(inventory->GetGroups().at(eInventoryType::BRICKS).at(0).lots.size(), 1u);
+}
+
 // The dispatcher's path: a message from an address with no player reaches the handlers and is turned away
 TEST_F(InventoryReceivedTests, ReceivedMessageFromAnAddressWithNoPlayerIsTurnedAway) {
 	auto* const hat = Give(HAT, eInventoryType::ITEMS, 0);
