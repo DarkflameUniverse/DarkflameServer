@@ -23,8 +23,8 @@ namespace GameMessages {
 	// Client -> server. No payload.
 	struct ModuleAssemblyQueryData : public NetGameMsg {
 		ModuleAssemblyQueryData() : NetGameMsg(MessageType::Game::MODULE_ASSEMBLY_QUERY_DATA) {}
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
+	using ModuleAssemblyQueryDataEvent = NetGameMsgEvent<ModuleAssemblyQueryData>;
 
 	// Client -> server.
 	struct ModularAssemblyNIFCompleted : public NetGameMsg {

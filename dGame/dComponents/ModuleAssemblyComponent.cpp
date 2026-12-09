@@ -1,9 +1,15 @@
 #include "ModuleAssemblyComponent.h"
+#include "EntityManager.h"
+#include "GeneralUtils.h"
+#include "Logger.h"
+#include "RacingControlComponent.h"
+#include "RacingMessages.h"
 
 ModuleAssemblyComponent::ModuleAssemblyComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	m_SubKey = LWOOBJID_EMPTY;
 	m_UseOptionalParts = false;
 	m_AssemblyPartsLOTs = u"";
+	RegisterMsg(&ModuleAssemblyComponent::MsgModuleAssemblyQueryData);
 }
 
 ModuleAssemblyComponent::~ModuleAssemblyComponent() {
@@ -68,3 +74,24 @@ void ModuleAssemblyComponent::Run(float deltaTime) {
 
 }
 
+
+bool ModuleAssemblyComponent::MsgModuleAssemblyQueryData(GameMessages::NetGameMsgEvent<GameMessages::ModuleAssemblyQueryData>& event) {
+	if (event.IsFromClient() && !event.SenderControlsTarget(m_Parent)) {
+		const auto* const zoneControl = Game::entityManager->GetZoneControlEntity();
+		const auto* const race = zoneControl ? zoneControl->GetComponent<RacingControlComponent>() : nullptr;
+		if (!race || !race->IsRacingVehicle(m_Parent->GetObjectID())) {
+			LOG("Object %llu (LOT %i) is neither driven by the player that asked for its assembly nor a car of the race", m_Parent->GetObjectID(), m_Parent->GetLOT());
+			return false;
+		}
+	}
+
+	LOG("Got Query from %i", m_Parent->GetLOT());
+	LOG("Returning assembly %s", GeneralUtils::UTF16ToWTF8(GetAssemblyPartsLOTs()).c_str());
+
+	GameMessages::ModuleAssemblyDBDataForClient response;
+	response.target = m_Parent->GetObjectID();
+	response.assemblyID = GetSubKey();
+	response.blob = GetAssemblyPartsLOTs();
+	response.Send(UNASSIGNED_SYSTEM_ADDRESS);
+	return true;
+}

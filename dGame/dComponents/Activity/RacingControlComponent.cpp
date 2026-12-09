@@ -34,6 +34,7 @@
 #include "dZoneManager.h"
 #include "CDActivitiesTable.h"
 #include "eStateChangeType.h"
+#include <algorithm>
 #include <ranges>
 #include <ctime>
 
@@ -1032,4 +1033,8 @@ bool RacingControlComponent::MsgRacingPlayerInfoResetFinished(GameMessages::NetG
 	if (!player) return false;
 	OnRacingPlayerInfoResetFinished(player);
 	return true;
+}
+
+bool RacingControlComponent::IsRacingVehicle(const LWOOBJID vehicleID) const {
+	return std::ranges::any_of(m_RacingPlayers, [vehicleID](const RacingPlayerInfo& racer) { return racer.vehicleID == vehicleID; });
 }

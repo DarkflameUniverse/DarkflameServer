@@ -5,6 +5,10 @@
 #include "Component.h"
 #include "eReplicaComponentType.h"
 
+namespace GameMessages {
+	struct ModuleAssemblyQueryData;
+}
+
 /**
  * Component that belongs to an object that may be modularly built, like cars and rockets. Note that this is not the
  * same as having said items in your inventory (the subkey for this component) this component is the one that
@@ -56,6 +60,10 @@ public:
 	 * @return
 	 */
 	const std::u16string& GetAssemblyPartsLOTs() const;
+
+	// A client asks for the assembly's parts (it loads a car it has not seen the parts of). They go to every client.
+	// A client's query is answered for the car its player drives, or one a racer of the race drives.
+	bool MsgModuleAssemblyQueryData(GameMessages::NetGameMsgEvent<GameMessages::ModuleAssemblyQueryData>& event);
 
 private:
 
