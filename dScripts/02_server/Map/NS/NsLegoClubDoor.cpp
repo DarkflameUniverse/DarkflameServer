@@ -1,4 +1,5 @@
 #include "NsLegoClubDoor.h"
+#include "GeneralUtils.h"
 #include "dZoneManager.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -38,7 +39,16 @@ void NsLegoClubDoor::OnStartup(Entity* self) {
 	}
 }
 
-void NsLegoClubDoor::OnUse(Entity* self, Entity* user) {
+void NsLegoClubDoor::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NsLegoClubDoor::OnUse>();
+	registrar.Register<&NsLegoClubDoor::OnMessageBoxResponse>();
+	registrar.Register<&NsLegoClubDoor::OnChoiceBoxResponse>();
+	registrar.Register<&NsLegoClubDoor::OnTimerDone>();
+	registrar.Register<&NsLegoClubDoor::OnFireEventServerSide>();
+}
+
+void NsLegoClubDoor::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* player = user;
 
 	if (CheckChoice(self, player)) {
@@ -67,7 +77,11 @@ void NsLegoClubDoor::OnUse(Entity* self, Entity* user) {
 	}
 }
 
-void NsLegoClubDoor::OnMessageBoxResponse(Entity* self, Entity* sender, int32_t button, const std::u16string& identifier, const std::u16string& userData) {
+void NsLegoClubDoor::OnMessageBoxResponse(Entity* self, GameMessages::MessageBoxRespondEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] int32_t button = event.msg.iButton;
+	[[maybe_unused]] const std::u16string& identifier = event.msg.identifier;
+	[[maybe_unused]] const std::u16string& userData = event.msg.userData;
 	std::u16string strIdentifier = identifier;
 
 	if (strIdentifier == u"PlayButton" || strIdentifier == u"CloseButton") {
@@ -77,14 +91,24 @@ void NsLegoClubDoor::OnMessageBoxResponse(Entity* self, Entity* sender, int32_t 
 	BaseOnMessageBoxResponse(self, sender, button, strIdentifier, userData);
 }
 
-void NsLegoClubDoor::OnChoiceBoxResponse(Entity* self, Entity* sender, int32_t button, const std::u16string& buttonIdentifier, const std::u16string& identifier) {
+void NsLegoClubDoor::OnChoiceBoxResponse(Entity* self, GameMessages::ChoiceBoxRespondEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] int32_t button = event.msg.iButton;
+	[[maybe_unused]] const std::u16string& buttonIdentifier = event.msg.buttonIdentifier;
+	[[maybe_unused]] const std::u16string& identifier = event.msg.identifier;
 	BaseChoiceBoxRespond(self, sender, button, buttonIdentifier, identifier);
 }
 
-void NsLegoClubDoor::OnTimerDone(Entity* self, std::string timerName) {
+void NsLegoClubDoor::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	BaseOnTimerDone(self, timerName);
 }
 
-void NsLegoClubDoor::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void NsLegoClubDoor::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	BaseOnFireEventServerSide(self, sender, args, param1, param2, param3);
 }
