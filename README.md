@@ -145,6 +145,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   they leave, quitting sends ActivityExit, and ActivityStop never carries the cancel. A player's name billboard
   starts shown (a client that read it hidden detached the player's shadow) and a rider is serialized as on the rail
   for the ride.
+* **Property models on the wire as live (2026-12-08):** a model's block carries the model type from its config
+  (live sent -1, 0 or 2 there, matching the config), not always standard, so a model set to another type in the
+  behavior editor is sent as that type.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
