@@ -1,4 +1,5 @@
 #include "MastTeleport.h"
+#include "GeneralUtils.h"
 #include "EntityManager.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -41,7 +42,12 @@ void MastTeleport::OnQuickBuildComplete(Entity* self, Entity* target) {
 	}
 }
 
-void MastTeleport::OnTimerDone(Entity* self, std::string timerName) {
+void MastTeleport::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&MastTeleport::OnTimerDone>();
+}
+
+void MastTeleport::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	const auto playerId = self->GetVar<LWOOBJID>(u"userID");
 
 	auto* player = Game::entityManager->GetEntity(playerId);

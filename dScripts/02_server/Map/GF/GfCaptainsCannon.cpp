@@ -10,7 +10,13 @@
 #include "eTerminateType.h"
 #include "eStateChangeType.h"
 
-void GfCaptainsCannon::OnUse(Entity* self, Entity* user) {
+void GfCaptainsCannon::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&GfCaptainsCannon::OnUse>();
+	registrar.Register<&GfCaptainsCannon::OnTimerDone>();
+}
+
+void GfCaptainsCannon::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	if (self->GetVar<bool>(u"bIsInUse")) {
 		return;
 	}
@@ -50,7 +56,8 @@ void GfCaptainsCannon::OnUse(Entity* self, Entity* user) {
 	self->AddTimer("FireCannon", 1.667f);
 }
 
-void GfCaptainsCannon::OnTimerDone(Entity* self, std::string timerName) {
+void GfCaptainsCannon::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	const auto playerId = self->GetVar<LWOOBJID>(u"userID");
 
 	auto* player = Game::entityManager->GetEntity(playerId);
