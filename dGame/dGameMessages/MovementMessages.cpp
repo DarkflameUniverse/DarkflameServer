@@ -347,27 +347,12 @@ namespace GameMessages {
 		return bitStream.Read(mountID);
 	}
 
-	void DismountComplete::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// If we aren't possessing something, don't do anything
-		if (mountID == LWOOBJID_EMPTY) return;
-		auto* possessorComponent = entity.GetComponent<PossessorComponent>();
-		if (possessorComponent) possessorComponent->OnDismountComplete(mountID);
-	}
-
 	void AcknowledgePossession::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteOptional(bitStream, possessedObjID, LWOOBJID_EMPTY);
 	}
 
 	bool AcknowledgePossession::Deserialize(RakNet::BitStream& bitStream) {
 		return BitStreamUtils::ReadOptional(bitStream, possessedObjID, LWOOBJID_EMPTY);
-	}
-
-	void AcknowledgePossession::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		Game::entityManager->SerializeEntity(&entity);
-		if (possessedObjID != LWOOBJID_EMPTY) {
-			auto* mount = Game::entityManager->GetEntity(possessedObjID);
-			if (mount) Game::entityManager->SerializeEntity(mount);
-		}
 	}
 
 	void ToggleGhostReferenceOverride::Serialize(RakNet::BitStream& bitStream) const {

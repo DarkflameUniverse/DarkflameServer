@@ -11,6 +11,7 @@ set(DCOMPONENTS_TESTS
 	"MissionReceivedTests.cpp"
 	"ActivityReceivedTests.cpp"
 	"BoxReceivedTests.cpp"
+	"PossessionReceivedTests.cpp"
 	"DestroyableLevelConfigTests.cpp"
 	"ProximityMonitorComponentTests.cpp"
 	"SwitchComponentTests.cpp"

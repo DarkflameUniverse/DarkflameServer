@@ -234,20 +234,20 @@ namespace GameMessages {
 		DismountComplete() : NetGameMsg(MessageType::Game::DISMOUNT_COMPLETE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID mountID{};
 	};
+	using DismountCompleteEvent = NetGameMsgEvent<DismountComplete>;
 
 	// Client -> server.
 	struct AcknowledgePossession : public NetGameMsg {
 		AcknowledgePossession() : NetGameMsg(MessageType::Game::ACKNOWLEDGE_POSSESSION) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID possessedObjID{ LWOOBJID_EMPTY }; // optional
 	};
+	using AcknowledgePossessionEvent = NetGameMsgEvent<AcknowledgePossession>;
 
 	// Client -> server. LWOCharacterComponent sends it on load: a scale for the distance at which objects are ghosted
 	// for this player. All 239 live packets left the optional scale at its default (1), so the server keeps its own
