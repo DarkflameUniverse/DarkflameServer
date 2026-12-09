@@ -28,13 +28,13 @@ namespace GameMessages {
 		RespondToMission() : NetGameMsg(MessageType::Game::RESPOND_TO_MISSION) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		int32_t missionID{};
 		LWOOBJID playerID{};
 		LWOOBJID receiver{};
 		LOT rewardItem{ LOT_NULL }; // optional
 	};
+	using RespondToMissionEvent = NetGameMsgEvent<RespondToMission>;
 
 	// Server -> client.
 	struct NotifyMission : public NetGameMsg {
@@ -142,12 +142,12 @@ namespace GameMessages {
 		SetMissionTypeState();
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		eMissionLockState state; // optional, default NEW
 		std::string subtype{};
 		std::string type{};
 	};
+	using SetMissionTypeStateEvent = NetGameMsgEvent<SetMissionTypeState>;
 
 	// Client -> server. The player looked at a mission in progress (LWOMissionComponent::msgSetMissionViewed);
 	// the server keeps it and saves it as v on the mission's <cur> entry, which the client reads on load.
@@ -155,11 +155,11 @@ namespace GameMessages {
 		SetMissionViewed() : NetGameMsg(MessageType::Game::SET_MISSION_VIEWED) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		int32_t missionID{};
 		bool viewed{};
 	};
+	using SetMissionViewedEvent = NetGameMsgEvent<SetMissionViewed>;
 
 	// Server -> client.
 	struct NotifyLevelRewards : public NetGameMsg {

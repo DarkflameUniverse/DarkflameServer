@@ -154,7 +154,6 @@ namespace GameMessages {
 		RequestUse() : NetGameMsg(MessageType::Game::REQUEST_USE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		// Set to true if this coming from a multi-interaction UI on the client.
 		bool bIsMultiInteractUse{};

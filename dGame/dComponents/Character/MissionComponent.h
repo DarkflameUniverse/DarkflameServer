@@ -22,6 +22,12 @@
 
 class AchievementCacheKey;
 
+namespace GameMessages {
+	struct RespondToMission;
+	struct SetMissionTypeState;
+	struct SetMissionViewed;
+}
+
  /**
   * The mission inventory of an entity. Tracks mission state for each mission that can be accepted and allows for
   * progression of each of the mission task types (see eMissionTaskType).
@@ -203,6 +209,12 @@ private:
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 	bool OnGetMissionState(GameMessages::GetMissionState& getMissionState);
 	bool OnMissionNeedsLot(GameMessages::MissionNeedsLot& missionNeedsLot);
+
+	// What the client sends for its own player's missions: only handled for the player that sent it. The reward the
+	// player picked at a mission giver (the giver's script hears of it), the journal tab states and a mission looked at.
+	bool MsgRespondToMission(GameMessages::NetGameMsgEvent<GameMessages::RespondToMission>& event);
+	bool MsgSetMissionTypeState(GameMessages::NetGameMsgEvent<GameMessages::SetMissionTypeState>& event);
+	bool MsgSetMissionViewed(GameMessages::NetGameMsgEvent<GameMessages::SetMissionViewed>& event);
 	/**
 	 * All the missions owned by this entity, mapped by mission ID
 	 */

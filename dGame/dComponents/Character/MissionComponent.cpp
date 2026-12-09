@@ -25,6 +25,9 @@
 #include "AchievementCacheKey.h"
 #include "eMissionState.h"
 #include "StringifiedEnum.h"
+#include "CppScripts.h"
+#include "EntityManager.h"
+#include "ReceivedMsg.h"
 
  // MARK: Mission Component
 
@@ -37,6 +40,9 @@ MissionComponent::MissionComponent(Entity* parent, const int32_t componentID) : 
 	RegisterMsg(&MissionComponent::OnGetObjectReportInfo);
 	RegisterMsg(&MissionComponent::OnGetMissionState);
 	RegisterMsg(&MissionComponent::OnMissionNeedsLot);
+	RegisterMsg(&MissionComponent::MsgRespondToMission);
+	RegisterMsg(&MissionComponent::MsgSetMissionTypeState);
+	RegisterMsg(&MissionComponent::MsgSetMissionViewed);
 }
 
 //! Destructor
@@ -788,4 +794,43 @@ void MissionComponent::FixRacingMetaMissions() {
 		// in case the mission is actually complete, give them the rewards
 		mission->CheckCompletion();
 	}
+}
+
+bool MissionComponent::MsgRespondToMission(GameMessages::NetGameMsgEvent<GameMessages::RespondToMission>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	const auto& msg = event.msg;
+	// A client answers for its own player
+	if (event.IsFromClient() && msg.playerID != m_Parent->GetObjectID()) {
+		LOG("Player %llu of a mission response is not the player that sent it", msg.playerID);
+		return false;
+	}
+
+	Mission* mission = GetMission(msg.missionID);
+	if (mission) {
+		mission->SetReward(msg.rewardItem);
+	} else {
+		LOG("Unable to get mission %i for entity %llu to update reward in RespondToMission", msg.missionID, msg.playerID);
+	}
+
+	Entity* offerer = Game::entityManager->GetEntity(msg.receiver);
+
+	if (offerer == nullptr) {
+		LOG("Unable to get receiver entity %llu for RespondToMission", msg.receiver);
+		return true;
+	}
+
+	offerer->GetScript()->OnRespondToMission(offerer, msg.missionID, Game::entityManager->GetEntity(msg.playerID), msg.rewardItem);
+	return true;
+}
+
+bool MissionComponent::MsgSetMissionTypeState(GameMessages::NetGameMsgEvent<GameMessages::SetMissionTypeState>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	SetMissionTypeState(event.msg.type, event.msg.subtype, event.msg.state);
+	return true;
+}
+
+bool MissionComponent::MsgSetMissionViewed(GameMessages::NetGameMsgEvent<GameMessages::SetMissionViewed>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	SetMissionViewed(event.msg.missionID, event.msg.viewed);
+	return true;
 }
