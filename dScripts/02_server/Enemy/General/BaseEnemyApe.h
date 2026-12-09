@@ -1,16 +1,17 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class BaseEnemyApe : virtual public CppScripts::Script {
 public:
 	void OnStartup(Entity* self) override;
-	void OnDie(Entity* self, Entity* killer) override;
-	void OnSkillCast(Entity* self, uint32_t skillID) override;
-	void OnHit(Entity* self, Entity* attacker) override;
-	void OnTimerDone(Entity* self, std::string timerName) override;
-	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-		int32_t param3) override;
-	void OnChildRemoved(Entity& self, GameMessages::ChildRemoved& childRemoved) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnDie(Entity* self, GameMessages::DieEvent& event);
+	void OnSkillCast(Entity* self, GameMessages::CastSkill& msg);
+	void OnHit(Entity* self, GameMessages::OnHit& msg);
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
+	void OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event);
+	void OnChildRemoved(Entity& self, GameMessages::ChildRemoved& msg);
 private:
 	static void StunApe(Entity* self, bool stunState);
 };
