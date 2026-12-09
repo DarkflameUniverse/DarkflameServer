@@ -157,6 +157,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   be deleted; both work now.
 * **Physics system component on the wire (2026-12-08):** objects with the client's physics system component (the
   "LUP created object" LOTs) send its position block, as the client reads it; before, a spawned one was misread.
+* **Sentinel set armor trigger (2026-12-08):** the low armor skill of the Knight, Space Ranger and Samurai sets fires
+  on every health, armor or imagination update while armor is 0, as the client checks it, not only when armor drops
+  to 0.
+* **Spawner networks as objects (2026-12-08):** a zone's spawner paths are spawner objects whose spawner component owns
+  them, like every other spawner; spawning is unchanged.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
