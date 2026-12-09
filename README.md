@@ -224,6 +224,13 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   control component (both only on the player the client controls, nothing in a construction); commands go to the pet.
   A taming message is only heard from the player that is taming the pet, a despawn only from the owner's own player and a
   command only from the pet's owner. A build border also forgets a player's session when they leave the world.
+* **Vendor, donation and trade messages are handled by their components (2026-12-09):** vendor requests and buys go to the
+  vendor and are acted on only for a player at it; the donation window's messages go to the donation vendor the player is
+  using (items given from, and taken back to, the player's own inventory) and to the player; trade messages go to the
+  player's new trade component (only on the player the client controls, nothing in a construction). A trade is checked
+  again when both have accepted (coins, items in the offered quantities, room for what each gets) and ends for both if it
+  no longer holds, and it ends for the other player when one leaves the world. Sending away a pet when none is out is
+  answered as the 2014 game did.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
