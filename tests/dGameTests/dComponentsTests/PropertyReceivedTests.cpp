@@ -260,3 +260,22 @@ TEST_F(PropertyReceivedTests, AnyPlayerOfTheWorldMayAskToLeave) {
 	EXPECT_TRUE(Deliver(GameMessages::RequestLeaveProperty{}, *plaque, owner.get()));
 	EXPECT_FALSE(Deliver(GameMessages::RequestLeaveProperty{}, *plaque, nullptr));
 }
+
+// The owner's request for the moderation status 0 again: only for their own character, status 0, on a property they may
+// edit (nothing else is stored or answered)
+TEST_F(PropertyReceivedTests, ModerationActionIsOnlyTakenFromABuilderForTheirOwnCharacter) {
+	GameMessages::PropertyModerationAction action;
+	action.characterID = OWNER;
+	action.newModerationStatus = 0;
+	EXPECT_TRUE(Deliver(action, *plaque, owner.get()));
+
+	EXPECT_FALSE(Deliver(action, *plaque, visitor.get()));
+	EXPECT_FALSE(Deliver(action, *plaque, nullptr));
+	action.characterID = VISITOR; // the visitor naming themselves cannot build here
+	EXPECT_FALSE(Deliver(action, *plaque, visitor.get()));
+	action.characterID = VISITOR; // the owner naming another character
+	EXPECT_FALSE(Deliver(action, *plaque, owner.get()));
+	action.characterID = OWNER;
+	action.newModerationStatus = 1; // any other status is a moderator's to set
+	EXPECT_FALSE(Deliver(action, *plaque, owner.get()));
+}

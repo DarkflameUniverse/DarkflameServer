@@ -234,12 +234,12 @@ namespace GameMessages {
 		PropertyModerationAction() : NetGameMsg(MessageType::Game::PROPERTY_MODERATION_ACTION) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID characterID{ LWOOBJID_EMPTY }; // optional
 		std::u16string info;
 		int32_t newModerationStatus{ -1 }; // optional
 	};
+	using PropertyModerationActionEvent = NetGameMsgEvent<PropertyModerationAction>;
 
 	// Client -> server, to the property plaque, with no payload. A visitor answered the "the owner is starting to
 	// build" dialog by leaving (LWOPropertyManagementComponent::onBuildModeVisitorConfirm).

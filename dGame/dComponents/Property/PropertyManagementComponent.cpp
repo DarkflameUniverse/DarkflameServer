@@ -47,6 +47,7 @@ PropertyManagementComponent::PropertyManagementComponent(Entity* parent, const i
 	RegisterMsg(&PropertyManagementComponent::MsgSetPropertyAccess);
 	RegisterMsg(&PropertyManagementComponent::MsgUpdatePropertyOrModelForFilterCheck);
 	RegisterMsg(&PropertyManagementComponent::MsgRequestLeaveProperty);
+	RegisterMsg(&PropertyManagementComponent::MsgPropertyModerationAction);
 	this->owner = LWOOBJID_EMPTY;
 	this->templateId = 0;
 	this->propertyId = LWOOBJID_EMPTY;
@@ -391,6 +392,20 @@ bool PropertyManagementComponent::MsgUpdatePropertyOrModelForFilterCheck(GameMes
 bool PropertyManagementComponent::MsgRequestLeaveProperty(GameMessages::NetGameMsgEvent<GameMessages::RequestLeaveProperty>& event) {
 	if (!event.sender) return false;
 	OnRequestLeaveProperty(*event.sender);
+	return true;
+}
+
+bool PropertyManagementComponent::MsgPropertyModerationAction(GameMessages::NetGameMsgEvent<GameMessages::PropertyModerationAction>& event) {
+	const auto* const player = event.sender;
+	if (!player) return false;
+
+	// The client only sends it for its own character, on a property it may edit, to ask for status 0
+	if (event.msg.characterID != player->GetObjectID() || !CanBuild(*player) || event.msg.newModerationStatus != 0) {
+		LOG("Ignored PropertyModerationAction from %llu (character %llu, status %i)", player->GetObjectID(), event.msg.characterID, event.msg.newModerationStatus);
+		return false;
+	}
+
+	LOG_DEBUG("Player %llu started editing a moderated property", player->GetObjectID());
 	return true;
 }
 
