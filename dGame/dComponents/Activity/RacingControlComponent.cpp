@@ -44,6 +44,8 @@
 RacingControlComponent::RacingControlComponent(Entity* parent, const int32_t componentID)
 	: BaseRacingControlComponent(parent, componentID) {
 	RegisterMsg(&RacingControlComponent::MsgMessageBoxRespond);
+	RegisterMsg(&RacingControlComponent::MsgRacingClientReady);
+	RegisterMsg(&RacingControlComponent::MsgRacingPlayerInfoResetFinished);
 	m_PathName = u"MainPath";
 	m_NumberOfLaps = 3;
 	m_RemainingLaps = m_NumberOfLaps;
@@ -1004,3 +1006,30 @@ bool RacingControlComponent::MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<
 	return true;
 }
 
+
+// The racer a client tells of: a client names its own player, who is a racer of this race
+namespace {
+	Entity* RacerOfClient(RacingControlComponent& race, const LWOOBJID playerID, const bool fromClient, const Entity* const sender, const char* const what) {
+		auto* const player = Game::entityManager->GetEntity(playerID);
+		if (!player) return nullptr;
+		if (fromClient && (!sender || sender != player || !race.GetPlayerData(playerID))) {
+			LOG("Player %llu of %s is not a racer that sent it", playerID, what);
+			return nullptr;
+		}
+		return player;
+	}
+}
+
+bool RacingControlComponent::MsgRacingClientReady(GameMessages::NetGameMsgEvent<GameMessages::RacingClientReady>& event) {
+	auto* const player = RacerOfClient(*this, event.msg.playerID, event.IsFromClient(), event.sender, "a racing client ready");
+	if (!player) return false;
+	OnRacingClientReady(player);
+	return true;
+}
+
+bool RacingControlComponent::MsgRacingPlayerInfoResetFinished(GameMessages::NetGameMsgEvent<GameMessages::RacingPlayerInfoResetFinished>& event) {
+	auto* const player = RacerOfClient(*this, event.msg.playerID, event.IsFromClient(), event.sender, "a racing player info reset");
+	if (!player) return false;
+	OnRacingPlayerInfoResetFinished(player);
+	return true;
+}
