@@ -167,22 +167,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void RacingClientReady::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* player = Game::entityManager->GetEntity(playerID);
-
-		if (player == nullptr) {
-			return;
-		}
-
-		auto* racingControlComponent = Game::zoneManager->GetZoneControlObject()->GetComponent<RacingControlComponent>();
-
-		if (racingControlComponent == nullptr) {
-			return;
-		}
-
-		racingControlComponent->OnRacingClientReady(player);
-	}
-
 	void RacingPlayerInfoResetFinished::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(playerID);
 	}
@@ -190,24 +174,6 @@ namespace GameMessages {
 	bool RacingPlayerInfoResetFinished::Deserialize(RakNet::BitStream& bitStream) {
 		VALIDATE_READ(bitStream.Read(playerID));
 		return true;
-	}
-
-	void RacingPlayerInfoResetFinished::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* player = Game::entityManager->GetEntity(playerID);
-
-		if (player == nullptr) {
-			return;
-		}
-
-		auto* zoneController = Game::zoneManager->GetZoneControlObject();
-
-		auto* racingControlComponent = zoneController->GetComponent<RacingControlComponent>();
-
-		LOG("Got finished: %i", entity.GetLOT());
-
-		if (racingControlComponent != nullptr) {
-			racingControlComponent->OnRacingPlayerInfoResetFinished(player);
-		}
 	}
 
 	void VehicleNotifyHitImaginationServer::Serialize(RakNet::BitStream& bitStream) const {

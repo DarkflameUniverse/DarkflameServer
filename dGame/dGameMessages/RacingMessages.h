@@ -160,20 +160,20 @@ namespace GameMessages {
 		RacingClientReady() : NetGameMsg(MessageType::Game::RACING_CLIENT_READY) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID playerID{};
 	};
+	using RacingClientReadyEvent = NetGameMsgEvent<RacingClientReady>;
 
 	// Client -> server.
 	struct RacingPlayerInfoResetFinished : public NetGameMsg {
 		RacingPlayerInfoResetFinished() : NetGameMsg(MessageType::Game::RACING_PLAYER_INFO_RESET_FINISHED) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID playerID{};
 	};
+	using RacingPlayerInfoResetFinishedEvent = NetGameMsgEvent<RacingPlayerInfoResetFinished>;
 
 	// Client -> server. Sent when a vehicle drives through an imagination pickup.
 	struct VehicleNotifyHitImaginationServer : public NetGameMsg {

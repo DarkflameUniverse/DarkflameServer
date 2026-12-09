@@ -116,6 +116,11 @@ struct RacingPlayerInfo {
 struct Path;
 struct PathWaypoint;
 
+namespace GameMessages {
+	struct RacingClientReady;
+	struct RacingPlayerInfoResetFinished;
+}
+
 class RacingControlComponent final : public BaseRacingControlComponent {
 public:
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::RACING_CONTROL;
@@ -189,6 +194,11 @@ public:
 	 */
 	void OnRacingClientReady(Entity* player);
 
+	// A racer's client says its race is loaded / its car is back on the track. Only the racer that sent it: the
+	// message names the player, who must be the player at the sender's address and a racer of this race.
+	bool MsgRacingClientReady(GameMessages::NetGameMsgEvent<GameMessages::RacingClientReady>& event);
+	bool MsgRacingPlayerInfoResetFinished(GameMessages::NetGameMsgEvent<GameMessages::RacingPlayerInfoResetFinished>& event);
+
 	/**
 	 * Invoked when the client says it should be smashed.
 	 */
@@ -216,6 +226,7 @@ public:
 	bool MsgConfigureRacingControl(const GameMessages::ConfigureRacingControl& msg);
 
 private:
+	friend class RacingReceivedTests; // the tests set racers up directly
 
 	/**
 	 * The players that are currently racing
