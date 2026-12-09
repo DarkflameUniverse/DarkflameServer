@@ -7,9 +7,11 @@
 #include "CDClientManager.h"
 #include "CDComponentsRegistryTable.h"
 #include "CDObjectsTable.h"
+#include "CraftingComponent.h"
 #include "DestroyableComponent.h"
 #include "Entity.h"
 #include "StatusEffectComponent.h"
+#include "dConfig.h"
 #include "eReplicaComponentType.h"
 
 #include <gtest/gtest.h>
@@ -29,6 +31,7 @@ protected:
 	}
 
 	void TearDown() override {
+		Game::config->SetDatabaseValues({}, {});
 		TearDownDependencies();
 	}
 
@@ -58,4 +61,17 @@ TEST_F(ClientOnlyComponentTests, ADestroyableEntryMakesAStatusEffectComponent) {
 	auto* const statusEffects = destroyable->GetComponent<StatusEffectComponent>();
 	ASSERT_TRUE(statusEffects);
 	EXPECT_EQ(statusEffects->GetComponentID(), -1);
+}
+
+// Crafting (107) is made only when the announced game version is above 999; 1.10.64 announces 10
+TEST_F(ClientOnlyComponentTests, CraftingIsMadeOnlyAboveVersion999) {
+	Register(eReplicaComponentType::CRAFTING, 0);
+	EXPECT_FALSE(CraftingComponent::IsMade());
+	EXPECT_FALSE(Load()->GetComponent<CraftingComponent>());
+
+	Game::config->SetDatabaseValues({ { "version_current", "999" } }, {});
+	EXPECT_FALSE(Load()->GetComponent<CraftingComponent>());
+
+	Game::config->SetDatabaseValues({ { "version_current", "1000" } }, {});
+	EXPECT_TRUE(Load()->GetComponent<CraftingComponent>());
 }

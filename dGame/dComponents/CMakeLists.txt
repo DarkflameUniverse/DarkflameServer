@@ -7,6 +7,7 @@ set(DGAME_DCOMPONENTS_SOURCES
 	"Property/BuildBorderComponent.cpp"
 	"Character/CharacterComponent.cpp"
 	"CollectibleComponent.cpp"
+	"CraftingComponent.cpp"
 	"Physics/ControllablePhysicsComponent.cpp"
 	"DestroyableComponent.cpp"
 	"Vendor/DonationVendorComponent.cpp"
