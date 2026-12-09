@@ -648,6 +648,7 @@ namespace GameMessages {
 	}
 
 	ControlBehaviors::ControlBehaviors() : NetGameMsg(MessageType::Game::CONTROL_BEHAVIORS) {}
+	ControlBehaviors::ControlBehaviors(ControlBehaviors&&) noexcept = default;
 	ControlBehaviors::~ControlBehaviors() = default;
 
 	void ControlBehaviors::Serialize(RakNet::BitStream& bitStream) const {
@@ -673,15 +674,6 @@ namespace GameMessages {
 
 		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, command)); // Prevent DoS via unbounded command buffer
 		return true;
-	}
-
-	void ControlBehaviors::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* const property = PropertyManagementComponent::Instance();
-		// The model's behaviors are edited by a player who can build here; the answers go to them
-		auto* const builder = PlayerManager::GetPlayer(sysAddr);
-		if (!property || !builder || !property->CanBuild(*builder)) return;
-
-		::ControlBehaviors::Instance().ProcessCommand(&entity, *args, command, builder);
 	}
 
 	void SendHotPropertyData(const LWOOBJID player, const SystemAddress& sysAddr) {

@@ -143,7 +143,7 @@ def game_messages():
 				s["enum"], s["id"] = "Game", mid.group(1)
 	# A message the dispatcher receives as Received<Msg> is handled by the target's components: no Handle of its own
 	table = pathlib.Path(__file__).resolve().parent.parent / "dGame" / "dGameMessages" / "GameMessageHandler.cpp"
-	received = set(re.findall(r"Received<\s*(\w+)", table.read_text())) if table.exists() else set()
+	received = set(re.findall(r"Received<\s*(?:GameMessages::)?(\w+)", table.read_text())) if table.exists() else set()
 	for s in structs:
 		if s["short"] in received:
 			s["handle"] = True

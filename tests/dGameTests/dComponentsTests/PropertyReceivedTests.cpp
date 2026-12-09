@@ -4,7 +4,9 @@
 #include "CDClientDatabase.h"
 #include "Entity.h"
 #include "EntityManager.h"
+#include "Amf3.h"
 #include "GameMessages.h"
+#include "ModelComponent.h"
 #include "PropertyEditorComponent.h"
 #include "PropertyManagementComponent.h"
 #include "CppScripts.h"
@@ -181,4 +183,44 @@ TEST_F(PropertyReceivedTests, ZoneControlHearsOfModelsEquippedAndRotatedByABuild
 	GameMessages::NetGameMsgEvent<GameMessages::ZonePropertyModelEquipped> internal;
 	EXPECT_TRUE(zoneControl->HandleMsg(internal));
 	EXPECT_EQ(script.equipped, 2);
+}
+
+// The behavior editor's commands are taken by the model, for a player who can build on the property whose model it is
+TEST_F(PropertyReceivedTests, BehaviorCommandsNeedABuilderAndAModelOfTheProperty) {
+	constexpr LWOOBJID MODEL = 0x1000000000000300LL;
+	constexpr LWOOBJID STRAY = 0x1000000000000301LL;
+	info.lot = 14;
+	Entity model(MODEL, info);
+	model.AddComponent<ModelComponent>(-1);
+	Entity stray(STRAY, info);
+	stray.AddComponent<ModelComponent>(-1);
+	property->AddModel(MODEL, 0x0000400000000300LL);
+
+	// (the command itself is run by the behavior editor, which needs the client's block definitions)
+	const auto editor = [](Entity& target, Entity* const sender) {
+		GameMessages::ControlBehaviors msg;
+		msg.target = target.GetObjectID();
+		msg.command = "sendBehaviorListToClient";
+		msg.args = std::make_unique<AMFArrayValue>();
+		GameMessages::ControlBehaviorsEvent event(std::move(msg));
+		event.sysAddr = ClientAddress();
+		event.sender = sender;
+		return target.GetComponent<ModelComponent>()->BehaviorEditor(event);
+	};
+	EXPECT_EQ(editor(model, owner.get()), owner.get());
+	EXPECT_EQ(editor(model, visitor.get()), nullptr);
+	EXPECT_EQ(editor(model, nullptr), nullptr);
+	// a model that is not on the property
+	EXPECT_EQ(editor(stray, owner.get()), nullptr);
+
+	// the message is not taken for anyone else
+	GameMessages::ControlBehaviors msg;
+	msg.target = MODEL;
+	msg.args = std::make_unique<AMFArrayValue>();
+	GameMessages::ControlBehaviorsEvent event(std::move(msg));
+	event.sysAddr = ClientAddress();
+	event.sender = visitor.get();
+	EXPECT_FALSE(model.HandleMsg(event));
+	event.sender = nullptr;
+	EXPECT_FALSE(model.HandleMsg(event));
 }

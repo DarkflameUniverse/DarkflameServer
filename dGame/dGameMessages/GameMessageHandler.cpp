@@ -132,7 +132,7 @@ namespace {
 		{ PLACE_PROPERTY_MODEL, []() { return std::make_unique<Received<PlacePropertyModel>>(); } },
 		{ CREATE_MODEL_FROM_CLIENT, []() { return std::make_unique<Received<UpdateModelFromClient>>(); } },
 		{ DELETE_MODEL_FROM_CLIENT, []() { return std::make_unique<Received<DeleteModelFromClient>>(); } },
-		{ CONTROL_BEHAVIORS, []() { return std::make_unique<GameMessages::ControlBehaviors>(); } },
+		{ CONTROL_BEHAVIORS, []() { return std::make_unique<Received<GameMessages::ControlBehaviors>>(); } },
 		{ PROPERTY_ENTRANCE_SYNC, []() { return std::make_unique<PropertyEntranceSync>(); } },
 		{ ENTER_PROPERTY1, []() { return std::make_unique<EnterProperty1>(); } },
 		{ UPDATE_PROPERTY_PERFORMANCE_COST, []() { return std::make_unique<UpdatePropertyPerformanceCost>(); } },

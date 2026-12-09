@@ -380,14 +380,18 @@ namespace GameMessages {
 	 */
 	struct ControlBehaviors : public NetGameMsg {
 		ControlBehaviors();
+		ControlBehaviors(ControlBehaviors&&) noexcept;
 		~ControlBehaviors() override;
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
+
+		// The event takes the command's data over (the message cannot be copied)
+		static constexpr bool kMoveIntoEvent = true;
 
 		std::unique_ptr<AMFArrayValue> args{};
 		std::string command{};
 	};
+	using ControlBehaviorsEvent = NetGameMsgEvent<ControlBehaviors>;
 
 	// Client -> server. No payload. The news screen asks for today's top properties.
 	struct GetHotPropertyData : public NetGameMsg {

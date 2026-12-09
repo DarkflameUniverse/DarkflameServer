@@ -23,6 +23,9 @@
 #include "Database.h"
 #include "DluAssert.h"
 #include "ObjectMessages.h"
+#include "ControlBehaviors.h"
+#include "PropertyManagementComponent.h"
+#include "PropertyMessages.h"
 #include "ObjectLoadState.h"
 #include "PetComponent.h"
 #include "ControllablePhysicsComponent.h"
@@ -37,6 +40,7 @@ ModelComponent::ModelComponent(Entity* parent, const int32_t componentID) : Comp
 
 	RegisterMsg(&ModelComponent::OnRequestUse);
 	RegisterMsg(&ModelComponent::OnResetModelToDefaults);
+	RegisterMsg(&ModelComponent::MsgControlBehaviors);
 	RegisterMsg(&ModelComponent::OnGetObjectReportInfo);
 }
 
@@ -44,6 +48,21 @@ ModelComponent::ModelComponent(Entity* parent, const int32_t componentID) : Comp
 void ModelComponent::LoadConfigData() {
 	m_userModelID = m_Parent->GetVarAs<LWOOBJID>(u"userModelID");
 	LoadBehaviors();
+}
+
+bool ModelComponent::MsgControlBehaviors(GameMessages::NetGameMsgEvent<GameMessages::ControlBehaviors>& event) {
+	auto* const builder = BehaviorEditor(event);
+	if (!builder || !event.msg.args) return false;
+
+	::ControlBehaviors::Instance().ProcessCommand(m_Parent, *event.msg.args, event.msg.command, builder);
+	return true;
+}
+
+Entity* ModelComponent::BehaviorEditor(const GameMessages::NetGameMsgEvent<GameMessages::ControlBehaviors>& event) const {
+	const auto* const property = PropertyManagementComponent::Instance();
+	auto* const builder = event.sender;
+	if (!builder || !property || !property->HasModel(m_Parent->GetObjectID()) || !property->CanBuild(*builder)) return nullptr;
+	return builder;
 }
 
 bool ModelComponent::OnResetModelToDefaults(GameMessages::ResetModelToDefaults& reset) {
