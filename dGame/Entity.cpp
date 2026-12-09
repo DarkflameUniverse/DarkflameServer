@@ -501,6 +501,7 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgDropClientLoot);
 	RegisterMsg(&Entity::MsgGetFactionTokenType);
 	RegisterMsg(&Entity::MsgChildRemoved);
+	RegisterMsg(&Entity::MsgFireEventServerSide);
 	/**
 	 * Setup groups
 	 */
@@ -1874,6 +1875,29 @@ bool Entity::MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::Me
 	for (auto* const shootingGallery : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SHOOTING_GALLERY)) {
 		shootingGallery->OnMessageBoxResponse(user, event.msg.iButton, event.msg.identifier, event.msg.userData);
 	}
+	return true;
+}
+
+bool Entity::MsgFireEventServerSide(GameMessages::NetGameMsgEvent<GameMessages::FireEventServerSide>& event) {
+	// The server's own FireEvents go to OnFireEventServerSide directly
+	if (!event.IsFromClient() || !event.sender) return false;
+	auto& player = *event.sender;
+	const auto& msg = event.msg;
+	auto* const sender = Game::entityManager->GetEntity(msg.senderID);
+
+	if (msg.args == u"ZonePlayer") {
+		auto* const rocketPad = GetComponent<RocketLaunchpadControlComponent>();
+		if (!rocketPad || !rocketPad->ZonePlayer(player, event.sysAddr)) return false;
+	}
+
+	// The property browser or the multi-zone menu was closed without a launch, or the player died with it open
+	// (LWOPropertyEntranceComponent::onPropertyEntranceSelected;
+	// LWOMultiZoneEntranceComponent::MultiZoneEntranceSelected, Run)
+	if (msg.args == u"CancelLaunch" && (HasComponent(eReplicaComponentType::PROPERTY_ENTRANCE) || HasComponent(eReplicaComponentType::MULTI_ZONE_ENTRANCE))) {
+		PropertyEntranceComponent::CancelLaunch(player);
+	}
+
+	OnFireEventServerSide(sender, GeneralUtils::UTF16ToWTF8(msg.args), msg.param1, msg.param2, msg.param3, true);
 	return true;
 }
 

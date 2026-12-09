@@ -54,6 +54,7 @@ set(DCOMPONENTS_TESTS
 	"ReplicaComponentOrderTests.cpp"
 	"QuickBuildCompleteTests.cpp"
 	"RocketLaunchTests.cpp"
+	"FireEventReceivedTests.cpp"
 	"ReplicaConstructionTests.cpp"
 	"ReplicaDecoderTests.cpp"
 	"CapturePropertyTests.cpp"

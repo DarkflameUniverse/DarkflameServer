@@ -195,7 +195,7 @@ namespace {
 		{ MISSION_DIALOGUE_CANCELLED, []() { return std::make_unique<Received<MissionDialogueCancelled>>(); } },
 
 		// Objects and scripts
-		{ FIRE_EVENT_SERVER_SIDE, []() { return std::make_unique<FireEventServerSide>(); } },
+		{ FIRE_EVENT_SERVER_SIDE, []() { return std::make_unique<Received<FireEventServerSide>>(); } },
 
 		// Player state, chat commands, reports
 		{ PARSE_CHAT_MESSAGE, []() { return std::make_unique<Received<ParseChatMessage>>(); } },

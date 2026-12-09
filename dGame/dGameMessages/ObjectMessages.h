@@ -29,12 +29,12 @@ namespace GameMessages {
 		LWOOBJID senderID{};
 	};
 
-	// Client -> server.
+	// Client -> server: an event a client's script fires at an object's server script. The object handles it
+	// (Entity::MsgFireEventServerSide, its only handler: the client's request protocol).
 	struct FireEventServerSide : public NetGameMsg {
 		FireEventServerSide() : NetGameMsg(MessageType::Game::FIRE_EVENT_SERVER_SIDE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		std::u16string args{};
 		int32_t param1{ -1 }; // optional
@@ -42,6 +42,7 @@ namespace GameMessages {
 		int32_t param3{ -1 }; // optional
 		LWOOBJID senderID{};
 	};
+	using FireEventServerSideEvent = NetGameMsgEvent<FireEventServerSide>;
 
 	// Server -> client, to one client (UNASSIGNED broadcasts).
 	struct NotifyClientObject : public NetGameMsg {

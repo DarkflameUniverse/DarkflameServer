@@ -1,4 +1,7 @@
 #include "RocketLaunchpadControlComponent.h"
+#include "ClientPackets.h"
+#include "WorldPackets.h"
+#include "ZoneInstanceManager.h"
 #include "MasterPackets.h"
 
 #include <sstream>
@@ -121,6 +124,61 @@ void RocketLaunchpadControlComponent::Launch(Entity* originator, LWOMAPID mapId,
 	MakeRocketEquipped(m_Parent->GetObjectID(), rocket->GetId(), originator->GetObjectID(), cloneId, worldIndex).Send(UNASSIGNED_SYSTEM_ADDRESS);
 
 	Game::entityManager->SerializeEntity(originator);
+}
+
+bool RocketLaunchpadControlComponent::ZonePlayer(Entity& player, const SystemAddress& sysAddr) {
+	const LWOCLONEID cloneId = GetSelectedCloneId(player.GetObjectID());
+
+	// The launchpad decides where its rockets go: its own zone, or the one the player picked on it
+	LWOMAPID mapId = GetDefaultZone();
+
+	if (mapId == 0) {
+		mapId = GetSelectedMapId(player.GetObjectID());
+	}
+
+	if (mapId == 0) {
+		mapId = Game::zoneManager->GetZoneID().GetMapID(); // Fallback to sending the player back to the same zone.
+	}
+
+	LOG("Player %llu has requested zone transfer to (%i, %i).", player.GetObjectID(), static_cast<int>(mapId), static_cast<int>(cloneId));
+
+	auto* const character = player.GetCharacter();
+
+	if (mapId <= 0 || !character) {
+		return false;
+	}
+
+	// Live counted the rocket when the client asked to go (after the launch), before TransferToZone
+	auto* const launcher = player.GetComponent<CharacterComponent>();
+	if (launcher) launcher->UpdatePlayerStatistic(RocketsUsed);
+
+	auto* const transferred = &player;
+	ZoneInstanceManager::Instance()->RequestZoneTransfer(Game::server, mapId, cloneId, false, [=](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
+		if (WorldPackets::SendIfTransferFailed(sysAddr, serverIP, serverPort)) return;
+
+		LOG("Transferring %s to Zone %i (Instance %i | Clone %i | Mythran Shift: %s) with IP %s and Port %i", character->GetName().c_str(), zoneID, zoneInstance, zoneClone, mythranShift == true ? "true" : "false", serverIP.c_str(), serverPort);
+
+		if (character) {
+			auto* const characterComponent = transferred->GetComponent<CharacterComponent>();
+			if (characterComponent) {
+				characterComponent->AddVisitedLevel(LWOZONEID(zoneID, LWOINSTANCEID_INVALID, zoneClone));
+			}
+
+			character->SetZoneID(zoneID);
+			character->SetZoneInstance(zoneInstance);
+			character->SetZoneClone(zoneClone);
+		}
+
+		GameMessages::SendZoneTransferNotice(transferred->GetObjectID(), static_cast<LWOMAPID>(zoneID), zoneClone, character ? GeneralUtils::ASCIIToUTF16(character->GetTargetScene()) : u"", sysAddr);
+
+		ClientPackets::TransferToWorld transfer;
+		transfer.serverIP = LUString(serverIP);
+		transfer.serverPort = serverPort;
+		transfer.mythranShift = mythranShift;
+		transfer.Send(sysAddr);
+		return;
+		});
+	return true;
 }
 
 bool RocketLaunchpadControlComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {

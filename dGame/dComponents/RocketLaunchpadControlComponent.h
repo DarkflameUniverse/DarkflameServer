@@ -57,6 +57,13 @@ public:
 	static GameMessages::FireEventClientSide MakeRocketEquipped(LWOOBJID launchpad, LWOOBJID rocket, LWOOBJID player, LWOCLONEID cloneId, int32_t worldIndex);
 
 	/**
+	 * The player's client finished the launch (its "ZonePlayer" event to the launchpad): the player goes to the zone
+	 * the pad picked (its default zone, or the one picked on it, or this zone), the rocket counts in their statistics
+	 * and the client at sysAddr is sent to the new world. False when there is no zone to go to.
+	 */
+	bool ZonePlayer(Entity& player, const SystemAddress& sysAddr);
+
+	/**
 	 * Handles a RequestUse from some entity, preparing it for launch to some other world
 	 * @param originator the entity that triggered the event
 	 */
