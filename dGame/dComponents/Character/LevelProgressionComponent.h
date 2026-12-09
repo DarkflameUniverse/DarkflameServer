@@ -6,6 +6,10 @@
 #include "eCharacterVersion.h"
 #include "eReplicaComponentType.h"
 
+namespace GameMessages {
+	struct NotifyServerLevelProcessingComplete;
+}
+
 /**
  * Component that handles level progression and serilization.
   *
@@ -80,6 +84,10 @@ public:
 	 * Set the Base Speed retroactively of the entity
 	 */
 	void SetRetroactiveBaseSpeed();
+
+	// The client finished showing a level up: the player moves up a level when their score allows it. Only for the
+	// player that sent it.
+	bool MsgNotifyServerLevelProcessingComplete(GameMessages::NetGameMsgEvent<GameMessages::NotifyServerLevelProcessingComplete>& event);
 
 private:
 	/**
