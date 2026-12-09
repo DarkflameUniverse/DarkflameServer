@@ -10,6 +10,7 @@
 #include "LUTriggers.h"
 #include "ObjectMessages.h"
 #include "ReceivedMsg.h"
+#include "RocketLaunchpadControlComponent.h"
 #include "ScriptComponent.h"
 #include "TriggerComponent.h"
 #include "eTriggerCommandType.h"
@@ -145,4 +146,27 @@ TEST_F(FireEventReceivedTests, AClientsEventDoesNotSetOffCustomEventTriggers) {
 	EXPECT_EQ(script.heard, 2);
 	EXPECT_FALSE(trigger->enabled);
 	trigger->events.clear();
+}
+
+// "ZonePlayer" is acted on only for a player the launchpad launched (live: 119 of 119 after the pad's RocketEquipped
+// for that player); without a launch, or fired at an object that is no launchpad, nothing happens and the script does
+// not hear it
+TEST_F(FireEventReceivedTests, ZonePlayerIsOnlyForThePlayerThePadLaunched) {
+	CDClientDatabase::ExecuteDML("CREATE TABLE RocketLaunchpadControlComponent (id INTEGER, targetZone INTEGER, defaultZoneID INTEGER, targetScene TEXT, gmLevel INTEGER, useLaunchPrecondition INTEGER, launchPrecondition TEXT, useAltLandingPrecondition INTEGER, altLandingPrecondition TEXT, altLandingSpawnPointName TEXT);");
+	auto* const pad = object->AddComponent<RocketLaunchpadControlComponent>(-1);
+	EXPECT_FALSE(Deliver(*object, Event(u"ZonePlayer", PLAYER), player.get()));
+	EXPECT_EQ(script.heard, 0);
+
+	// Launch records the zone the player goes to (the transfer itself asks the master, which tests have none of)
+	EXPECT_FALSE(pad->HasLaunched(*player));
+	pad->SetSelectedMapId(PLAYER, 1100);
+	EXPECT_TRUE(pad->HasLaunched(*player));
+	EXPECT_FALSE(pad->HasLaunched(*other));
+	EXPECT_FALSE(Deliver(*object, Event(u"ZonePlayer", PLAYER + 1), other.get())); // another player, not launched
+	EXPECT_EQ(script.heard, 0);
+}
+
+TEST_F(FireEventReceivedTests, ZonePlayerAtAnObjectThatIsNoLaunchpadDoesNothing) {
+	EXPECT_FALSE(Deliver(*object, Event(u"ZonePlayer", PLAYER), player.get()));
+	EXPECT_EQ(script.heard, 0);
 }
