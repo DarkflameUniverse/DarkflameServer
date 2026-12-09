@@ -103,7 +103,6 @@ namespace {
 
 InventoryComponent::InventoryComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&InventoryComponent::OnGetObjectReportInfo);
-	RegisterMsg(&InventoryComponent::OnCheckTriggersAndFireIfNeeded);
 	RegisterMsg(&InventoryComponent::MsgEquipInventory);
 	RegisterMsg(&InventoryComponent::MsgUnEquipInventory);
 	RegisterMsg(&InventoryComponent::MsgRemoveItemFromInventory);
@@ -1595,21 +1594,10 @@ void InventoryComponent::TriggerPassiveAbility(PassiveAbilityTrigger trigger, En
 	}
 }
 
-bool InventoryComponent::OnCheckTriggersAndFireIfNeeded(GameMessages::CheckTriggersAndFireIfNeeded& check) {
-	using Trigger = GameMessages::CheckTriggersAndFireIfNeeded;
-	SetTriggerStat stat;
-	switch (check.triggerType) {
-	case Trigger::Health: stat = SetTriggerStat::Health; break;
-	case Trigger::Armor: stat = SetTriggerStat::Armor; break;
-	case Trigger::Imagination: stat = SetTriggerStat::Imagination; break;
-	default: return true;
-	}
-
-	// The set scripts' own conditions (stat, operator, value) decide
+void InventoryComponent::TriggerSetStat(const SetTriggerStat stat, const int32_t value) {
 	for (auto* set : m_Itemsets) {
-		set->TriggerStat(stat, check.param2);
+		set->TriggerStat(stat, value);
 	}
-	return true;
 }
 
 void InventoryComponent::DespawnPet() {

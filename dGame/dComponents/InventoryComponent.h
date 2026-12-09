@@ -37,7 +37,6 @@ enum class eItemType : int32_t;
 
 namespace GameMessages {
 	struct GetObjectReportInfo;
-	struct CheckTriggersAndFireIfNeeded;
 	struct EquipInventory;
 	struct UnEquipInventory;
 	struct RemoveItemFromInventory;
@@ -519,10 +518,11 @@ public:
 
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
-	// The equipped sets' stat triggers (the client's faction trigger components on the items): the low armor trigger
-	// fires on every check while armor is below 1, the low imagination trigger on every check while imagination is
-	// below 1 (its cooldown limits it)
-	bool OnCheckTriggersAndFireIfNeeded(GameMessages::CheckTriggersAndFireIfNeeded& check);
+	// The equipped sets' stat triggers (the client's faction trigger components on the items), run by the object's
+	// faction trigger component for each CheckTriggersAndFireIfNeeded: the low armor trigger fires on every check
+	// while armor is below 1, the low imagination trigger on every check while imagination is below 1 (its cooldown
+	// limits it). The sets' own conditions (stat, operator, value) decide.
+	void TriggerSetStat(SetTriggerStat stat, int32_t value);
 
 	// Game messages received from the client (see InventoryMessages.h).
 	void OnEquipInventory(const GameMessages::EquipInventory& msg);
