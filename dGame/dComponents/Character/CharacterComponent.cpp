@@ -48,6 +48,8 @@
 #include "PetCreatorComponent.h"
 #include "ActivityMessages.h"
 #include "ObjectMessages.h"
+#include "LeaderboardManager.h"
+#include "ScriptedActivityComponent.h"
 #include "MissionComponent.h"
 #include "eMissionTaskType.h"
 #include "BrickByBrick.h"
@@ -108,6 +110,9 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&CharacterComponent::MsgVerifyAck);
 	RegisterMsg(&CharacterComponent::MsgPlayerLoaded);
 	RegisterMsg(&CharacterComponent::MsgRequestUse);
+	RegisterMsg(&CharacterComponent::MsgMatchRequest);
+	RegisterMsg(&CharacterComponent::MsgRequestActivitySummaryLeaderboardData);
+	RegisterMsg(&CharacterComponent::MsgActivityStateChangeRequest);
 }
 
 bool CharacterComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
@@ -1466,6 +1471,58 @@ bool CharacterComponent::MsgRequestUse(GameMessages::NetGameMsgEvent<GameMessage
 
 	missionComponent->Progress(eMissionTaskType::TALK_TO_NPC, interactedObject->GetLOT(), interactedObject->GetObjectID());
 	missionComponent->Progress(eMissionTaskType::INTERACT, interactedObject->GetLOT(), interactedObject->GetObjectID());
+	return true;
+}
+
+bool CharacterComponent::MsgMatchRequest(GameMessages::NetGameMsgEvent<GameMessages::MatchRequest>& event) {
+	// A player asks for their own match
+	if (!event.SenderIsTarget(m_Parent)) {
+		LOG("Object %llu (LOT %i) is not the player that sent a match request for it", m_Parent->GetObjectID(), m_Parent->GetLOT());
+		return false;
+	}
+	const auto& msg = event.msg;
+	std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPTED_ACTIVITY);
+	if (msg.type == 0) { // join
+		if (msg.value != 0) {
+			for (Entity* scriptedAct : scriptedActs) {
+				auto* comp = scriptedAct->GetComponent<ScriptedActivityComponent>();
+				if (!comp) continue;
+				if (comp->GetActivityID() == msg.value) {
+					comp->PlayerJoin(m_Parent, msg.playerChoices);
+				}
+			}
+		}
+	} else if (msg.type == 1) { // ready/unready
+		// Answered like a join (live), then the chat server tells the lobby (docs/Matchmaking.md)
+		GameMessages::MatchResponse response;
+		response.target = m_Parent->GetObjectID();
+		response.response = 0;
+		response.SendToClient(m_Parent->GetSystemAddress());
+		ActivityComponent::PlayerReady(m_Parent, msg.value != 0);
+	}
+	return true;
+}
+
+bool CharacterComponent::MsgRequestActivitySummaryLeaderboardData(GameMessages::NetGameMsgEvent<GameMessages::RequestActivitySummaryLeaderboardData>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	// The client won't accept more than 10 results even if we wanted it to
+	LeaderboardManager::SendLeaderboard(event.msg.gameID, static_cast<Leaderboard::InfoType>(event.msg.queryType), event.msg.weekly, m_Parent->GetObjectID(), m_Parent->GetObjectID(), 10);
+	return true;
+}
+
+bool CharacterComponent::MsgActivityStateChangeRequest(GameMessages::NetGameMsgEvent<GameMessages::ActivityStateChangeRequest>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	const auto& msg = event.msg;
+	auto* assosiate = Game::entityManager->GetEntity(msg.objectID);
+
+	LOG("%s [%i, %i] from %i to %i", GeneralUtils::UTF16ToWTF8(msg.stringValue).c_str(), msg.value1, msg.value2, m_Parent->GetLOT(), assosiate != nullptr ? assosiate->GetLOT() : 0);
+
+	std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SHOOTING_GALLERY);
+	for (Entity* scriptEntity : scriptedActs) {
+		scriptEntity->OnActivityStateChangeRequest(msg.objectID, msg.value1, msg.value2, msg.stringValue);
+	}
+
+	m_Parent->OnActivityStateChangeRequest(msg.objectID, msg.value1, msg.value2, msg.stringValue);
 	return true;
 }
 

@@ -29,6 +29,9 @@ namespace GameMessages {
 	struct PickupCurrency;
 	struct SetTooltipFlag;
 	struct RequestUse;
+	struct MatchRequest;
+	struct RequestActivitySummaryLeaderboardData;
+	struct ActivityStateChangeRequest;
 	struct SetLastCustomBuild;
 	struct ModifyPlayerZoneStatistic;
 	struct UpdatePlayerStatistic;
@@ -441,6 +444,14 @@ private:
 	// takes the use as a RequestUseEvent (its INTERACT trigger, its script, then its components), then the player's
 	// missions to talk to or interact with it progress. The use the object receives is not handled here again.
 	bool MsgRequestUse(GameMessages::NetGameMsgEvent<GameMessages::RequestUse>& event);
+
+	// What the client's player asks of the activities: only for the player that sent it. A match to join (the
+	// scripted activity of that ID takes the player) or to be ready for, the leaderboard summary of a game (sent back
+	// to the player), and a state change of an activity, which the shooting galleries' scripts and the player's own
+	// script hear of.
+	bool MsgMatchRequest(GameMessages::NetGameMsgEvent<GameMessages::MatchRequest>& event);
+	bool MsgRequestActivitySummaryLeaderboardData(GameMessages::NetGameMsgEvent<GameMessages::RequestActivitySummaryLeaderboardData>& event);
+	bool MsgActivityStateChangeRequest(GameMessages::NetGameMsgEvent<GameMessages::ActivityStateChangeRequest>& event);
 
 	// Messages a client sends that nothing is done with (the leaderboard summary is only ever sent to a client)
 	bool MsgSendActivitySummaryLeaderboardData(GameMessages::NetGameMsgEvent<GameMessages::SendActivitySummaryLeaderboardData>& event);

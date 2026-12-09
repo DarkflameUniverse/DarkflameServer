@@ -16,6 +16,10 @@
 
 struct ObjectLoadState;
 
+namespace GameMessages {
+	struct RequestActivityExit;
+}
+
 class Entity;
 
 /**
@@ -71,6 +75,10 @@ public:
 	void SetScript(CppScripts::Script* const script) { m_Script = script; }
 
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
+
+	// The player asked to leave the activity this object's script runs (a cancel only): the player named must be the
+	// player that sent it. The script hears of it as OnRequestActivityExit.
+	bool MsgRequestActivityExit(GameMessages::NetGameMsgEvent<GameMessages::RequestActivityExit>& event);
 
 	// Registers a message from a script to be listened for on the parent object
 	template<typename ScriptClass, typename DerivedMsgType>

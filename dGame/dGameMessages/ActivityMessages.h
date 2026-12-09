@@ -71,11 +71,11 @@ namespace GameMessages {
 		RequestActivityExit() : NetGameMsg(MessageType::Game::REQUEST_ACTIVITY_EXIT) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bUserCancel{};
 		LWOOBJID userID{};
 	};
+	using RequestActivityExitEvent = NetGameMsgEvent<RequestActivityExit>;
 
 	// Server -> client.
 	struct ShowActivityCountdown : public NetGameMsg {
@@ -114,7 +114,6 @@ namespace GameMessages {
 		MatchRequest() : NetGameMsg(MessageType::Game::MATCH_REQUEST) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID activator{};
 		// Name-value (LDF) text, narrowed to one byte per character as DLU always did.
@@ -122,13 +121,13 @@ namespace GameMessages {
 		int32_t type{};
 		int32_t value{};
 	};
+	using MatchRequestEvent = NetGameMsgEvent<MatchRequest>;
 
 	// Client -> server (and server -> client in the client's definition). Answered with the leaderboard.
 	struct RequestActivitySummaryLeaderboardData : public NetGameMsg {
 		RequestActivitySummaryLeaderboardData() : NetGameMsg(MessageType::Game::REQUEST_ACTIVITY_SUMMARY_LEADERBOARD_DATA) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		int32_t gameID{ 0 }; // optional
 		int32_t queryType{ 1 }; // optional, a Leaderboard::InfoType
@@ -137,6 +136,7 @@ namespace GameMessages {
 		LWOOBJID targetID{}; // "target" in the client; renamed so it doesn't hide NetGameMsg::target
 		bool weekly{};
 	};
+	using RequestActivitySummaryLeaderboardDataEvent = NetGameMsgEvent<RequestActivitySummaryLeaderboardData>;
 
 	// Server -> client, to one client (UNASSIGNED broadcasts). The payload is written by Leaderboard::Serialize.
 	// When a client sends it, nothing is read (DLU only logs it).
@@ -188,13 +188,13 @@ namespace GameMessages {
 		ActivityStateChangeRequest() : NetGameMsg(MessageType::Game::ACTIVITY_STATE_CHANGE_REQUEST) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID objectID{};
 		int32_t value1{};
 		int32_t value2{};
 		std::u16string stringValue{};
 	};
+	using ActivityStateChangeRequestEvent = NetGameMsgEvent<ActivityStateChangeRequest>;
 	// Server -> client, to the zone control object's minigame control component: one update to the minigame's teams
 	// (eMiniGameUpdate). The client keeps the teams only from these; it never sends one.
 	struct MiniGameUpdateClient : public NetGameMsg {

@@ -64,18 +64,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void RequestActivityExit::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		if (!bUserCancel) return;
-
-		// A player asks to leave the activity themselves
-		auto* player = Game::entityManager->GetEntity(userID);
-		if (!player || !player->IsPlayer() || player->GetSystemAddress() != sysAddr) {
-			LOG("Player %llu of an activity exit is not the player that sent it", userID);
-			return;
-		}
-		entity.RequestActivityExit(&entity, userID, bUserCancel);
-	}
-
 	void ShowActivityCountdown::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bPlayAdditionalSound);
 		bitStream.Write(bPlayCountdownSound);
@@ -142,33 +130,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void MatchRequest::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// A player asks for their own match
-		if (!entity.IsPlayer() || entity.GetSystemAddress() != sysAddr) {
-			LOG("Object %llu (LOT %i) is not the player that sent a match request for it", entity.GetObjectID(), entity.GetLOT());
-			return;
-		}
-		std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPTED_ACTIVITY);
-		if (type == 0) { // join
-			if (value != 0) {
-				for (Entity* scriptedAct : scriptedActs) {
-					auto* comp = scriptedAct->GetComponent<ScriptedActivityComponent>();
-					if (!comp) continue;
-					if (comp->GetActivityID() == value) {
-						comp->PlayerJoin(&entity, playerChoices);
-					}
-				}
-			}
-		} else if (type == 1) { // ready/unready
-			// Answered like a join (live), then the chat server tells the lobby (docs/Matchmaking.md)
-			MatchResponse response;
-			response.target = entity.GetObjectID();
-			response.response = 0;
-			response.SendToClient(sysAddr);
-			ActivityComponent::PlayerReady(&entity, value != 0);
-		}
-	}
-
 	void RequestActivitySummaryLeaderboardData::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteOptional(bitStream, gameID, 0);
 		BitStreamUtils::WriteOptional(bitStream, queryType, 1);
@@ -186,11 +147,6 @@ namespace GameMessages {
 		VALIDATE_READ(bitStream.Read(targetID));
 		VALIDATE_READ(bitStream.Read(weekly));
 		return true;
-	}
-
-	void RequestActivitySummaryLeaderboardData::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// The client won't accept more than 10 results even if we wanted it to
-		LeaderboardManager::SendLeaderboard(gameID, static_cast<Leaderboard::InfoType>(queryType), weekly, entity.GetObjectID(), entity.GetObjectID(), 10);
 	}
 
 	void SendActivitySummaryLeaderboardData::Serialize(RakNet::BitStream& bitStream) const {
@@ -269,19 +225,6 @@ namespace GameMessages {
 		VALIDATE_READ(bitStream.Read(value2));
 		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, stringValue));
 		return true;
-	}
-
-	void ActivityStateChangeRequest::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* assosiate = Game::entityManager->GetEntity(objectID);
-
-		LOG("%s [%i, %i] from %i to %i", GeneralUtils::UTF16ToWTF8(stringValue).c_str(), value1, value2, entity.GetLOT(), assosiate != nullptr ? assosiate->GetLOT() : 0);
-
-		std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SHOOTING_GALLERY);
-		for (Entity* scriptEntity : scriptedActs) {
-			scriptEntity->OnActivityStateChangeRequest(objectID, value1, value2, stringValue);
-		}
-
-		entity.OnActivityStateChangeRequest(objectID, value1, value2, stringValue);
 	}
 
 	namespace {
