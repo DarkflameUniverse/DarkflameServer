@@ -176,6 +176,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   client expects (every change, and the whole state to a player who loads in later), and the minigame team
   precondition checks them on the server. Nothing puts players in teams yet (FV Siege is not ported), so nothing
   changes in play.
+* **Received game messages through component handlers (2026-12-08, groundwork):** a message a client sends can be
+  handed to the handlers the target object's components register, carrying who sent it, instead of one handler per
+  message. Nothing uses it yet; messages move over component by component next.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
