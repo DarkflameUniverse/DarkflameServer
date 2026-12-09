@@ -9,7 +9,14 @@ void StinkyFishTarget::OnStartup(Entity* self) {
 	self->SetPosition(position);
 }
 
-void StinkyFishTarget::OnSkillEventFired(Entity* self, Entity* caster, const std::string& message) {
+void StinkyFishTarget::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&StinkyFishTarget::OnSkillEventFired>();
+	registrar.Register<&StinkyFishTarget::OnTimerDone>();
+}
+
+void StinkyFishTarget::OnSkillEventFired(Entity* self, GameMessages::SkillEventFired& msg) {
+	[[maybe_unused]] Entity* caster = msg.caster;
+	[[maybe_unused]] const std::string& message = msg.message;
 	if (message != "stinkfish" || self->GetVar<bool>(u"used"))
 		return;
 
@@ -30,7 +37,8 @@ void StinkyFishTarget::OnSkillEventFired(Entity* self, Entity* caster, const std
 	self->AddTimer("smash", 5.0f);
 }
 
-void StinkyFishTarget::OnTimerDone(Entity* self, std::string timerName) {
+void StinkyFishTarget::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "smash") {
 		const auto playerID = self->GetVar<LWOOBJID>(u"player");
 		auto* fish = Game::entityManager->GetEntity(self->GetVar<LWOOBJID>(u"fish"));

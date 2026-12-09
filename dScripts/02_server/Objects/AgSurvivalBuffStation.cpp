@@ -39,7 +39,12 @@ void AgSurvivalBuffStation::OnQuickBuildComplete(Entity* self, Entity* target) {
 	self->SetVar<std::vector<LWOOBJID>>(u"BuilderTeam", builderTeam);
 }
 
-void AgSurvivalBuffStation::OnTimerDone(Entity* self, std::string timerName) {
+void AgSurvivalBuffStation::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgSurvivalBuffStation::OnTimerDone>();
+}
+
+void AgSurvivalBuffStation::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	uint32_t powerupToDrop = lifePowerup;
 	if (timerName == "DropArmor") {
 		powerupToDrop = armorPowerup;

@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class AgSurvivalBuffStation : public CppScripts::Script
 {
@@ -11,7 +12,8 @@ public:
 	 * @param target The target of the self that called this script.
 	 */
 	void OnQuickBuildComplete(Entity* self, Entity* target) override;
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 private:
 	/**
 	 * Skill ID for the buff station.

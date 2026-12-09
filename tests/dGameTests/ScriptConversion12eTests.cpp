@@ -18,6 +18,10 @@
 #include "02_server/Enemy/Waves/WaveBossHammerling.h"
 #include "02_server/Enemy/Waves/WaveBossHorsemen.h"
 #include "02_server/Enemy/Waves/WaveBossSpiderling.h"
+#include "02_server/Objects/AgSurvivalBuffStation.h"
+#include "02_server/Objects/Hatchlings/HatchlingPets.h"
+#include "02_server/Objects/NjSpinnerServer.h"
+#include "02_server/Objects/StinkyFishTarget.h"
 
 // The scripts 50.12e converted (Enemy, Objects, ai/*): each registers the messages it handles at its script component.
 // Scripts whose base class is not converted yet keep the transitional hooks of that base, so only the messages are checked
@@ -57,4 +61,8 @@ TEST_F(ScriptConversion12eTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<WaveBossHammerling>({ FIRE_EVENT_SERVER_SIDE }, true);
 	ExpectRegistered<WaveBossHorsemen>({ FIRE_EVENT_SERVER_SIDE }, true);
 	ExpectRegistered<WaveBossSpiderling>({ FIRE_EVENT_SERVER_SIDE }, true);
+	ExpectRegistered<AgSurvivalBuffStation>({ TIMER_DONE });
+	ExpectRegistered<HatchlingPets>({ PROXIMITY_UPDATE, TIMER_DONE });
+	ExpectRegistered<NjSpinnerServer>({ REQUEST_USE, FIRE_EVENT_SERVER_SIDE, PROXIMITY_UPDATE, TIMER_DONE });
+	ExpectRegistered<StinkyFishTarget>({ SKILL_EVENT_FIRED, TIMER_DONE });
 }

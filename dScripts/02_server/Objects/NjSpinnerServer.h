@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 #include <string>
 
@@ -26,11 +27,12 @@ public:
 	explicit NjSpinnerServer(Defaults defaults) : m_Defaults(std::move(defaults)) {}
 
 	void OnStartup(Entity* self) override;
-	void OnUse(Entity* self, Entity* user) override;
-	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnUse(Entity* self, GameMessages::RequestUseEvent& event);
+	void OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event);
 	void OnWaypointReached(Entity* self, uint32_t waypointIndex) override;
-	void OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) override;
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg);
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 
 private:
 	struct Element {

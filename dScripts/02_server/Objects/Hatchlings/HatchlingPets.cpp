@@ -1,4 +1,6 @@
 #include "HatchlingPets.h"
+#include "EntityManager.h"
+#include "GeneralUtils.h"
 
 #include "Entity.h"
 #include "MovementAIComponent.h"
@@ -14,7 +16,15 @@ void HatchlingPets::OnStartup(Entity* self) {
 	self->AddComponent<MovementAIComponent>(-1, MovementAIInfo{ .wanderRadius = 2.5f });
 }
 
-void HatchlingPets::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void HatchlingPets::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&HatchlingPets::OnProximityUpdate>();
+	registrar.Register<&HatchlingPets::OnTimerDone>();
+}
+
+void HatchlingPets::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	auto* const parent = self->GetOwner();
 	if (!entering || !entering->IsPlayer() || parent->GetObjectID() != entering->GetObjectID()) return;
 
@@ -60,7 +70,8 @@ void HatchlingPets::OnProximityUpdate(Entity* self, Entity* entering, std::strin
 	}
 }
 
-void HatchlingPets::OnTimerDone(Entity* self, std::string timerName) {
+void HatchlingPets::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "StartWander") {
 		Wander(*self, *self->GetOwner());
 	}
