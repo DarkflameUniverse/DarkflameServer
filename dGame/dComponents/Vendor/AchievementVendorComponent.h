@@ -7,6 +7,9 @@
 #include <map>
 
 struct ObjectLoadState;
+namespace GameMessages {
+	struct BuyFromVendor;
+}
 
 class Entity;
 
@@ -23,6 +26,9 @@ public:
 	void RefreshInventory(bool isCreation = false) override;
 	bool SellsItem(Entity* buyer, const LOT lot);
 	void Buy(Entity* buyer, LOT lot, uint32_t count);
+
+	// A player buys an item: an achievement vendor on an object with no vendor (16) of its own
+	bool MsgBuyFromVendor(GameMessages::NetGameMsgEvent<GameMessages::BuyFromVendor>& event);
 
 private:
 	std::map<LWOOBJID,std::set<LOT>> m_PlayerPurchasableItems;

@@ -158,10 +158,10 @@ namespace {
 		{ MOVE_INVENTORY_BATCH, []() { return std::make_unique<Received<MoveInventoryBatch>>(); } },
 
 		// Vendors and donation vendors
-		{ REQUEST_VENDOR_STATUS_UPDATE, []() { return std::make_unique<RequestVendorStatusUpdate>(); } },
-		{ BUY_FROM_VENDOR, []() { return std::make_unique<BuyFromVendor>(); } },
-		{ SELL_TO_VENDOR, []() { return std::make_unique<SellToVendor>(); } },
-		{ BUYBACK_FROM_VENDOR, []() { return std::make_unique<BuybackFromVendor>(); } },
+		{ REQUEST_VENDOR_STATUS_UPDATE, []() { return std::make_unique<Received<RequestVendorStatusUpdate>>(); } },
+		{ BUY_FROM_VENDOR, []() { return std::make_unique<Received<BuyFromVendor>>(); } },
+		{ SELL_TO_VENDOR, []() { return std::make_unique<Received<SellToVendor>>(); } },
+		{ BUYBACK_FROM_VENDOR, []() { return std::make_unique<Received<BuybackFromVendor>>(); } },
 		{ ADD_DONATION_ITEM, []() { return std::make_unique<AddDonationItem>(); } },
 		{ REMOVE_DONATION_ITEM, []() { return std::make_unique<RemoveDonationItem>(); } },
 		{ CONFIRM_DONATION_ON_PLAYER, []() { return std::make_unique<ConfirmDonationOnPlayer>(); } },

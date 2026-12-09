@@ -2,6 +2,8 @@
 #include "ObjectMessages.h"
 
 #include "PropertyMessages.h"
+#include "VendorMessages.h"
+#include "BaseVendorComponent.h"
 #include "GameMessages.h"
 #include "Character.h"
 #include "EntityManager.h"
@@ -16,6 +18,7 @@
 PropertyVendorComponent::PropertyVendorComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&PropertyVendorComponent::OnRequestUse);
 	RegisterMsg(&PropertyVendorComponent::MsgQueryPropertyData);
+	RegisterMsg(&PropertyVendorComponent::MsgBuyFromVendor);
 }
 
 uint32_t PropertyVendorComponent::GetRequiredMission() const {
@@ -63,6 +66,13 @@ bool PropertyVendorComponent::MsgQueryPropertyData(GameMessages::NetGameMsgEvent
 	if (!event.sender) return false;
 	LOG("Entity (%i) requesting data", m_Parent->GetLOT());
 	OnQueryPropertyData(event.sender, event.sysAddr);
+	return true;
+}
+
+bool PropertyVendorComponent::MsgBuyFromVendor(GameMessages::NetGameMsgEvent<GameMessages::BuyFromVendor>& event) {
+	if (m_Parent->HasComponent(eReplicaComponentType::VENDOR) || m_Parent->HasComponent(eReplicaComponentType::ACHIEVEMENT_VENDOR)) return false;
+	if (!event.sender || !BaseVendorComponent::IsPlayerAt(*event.sender, *m_Parent)) return false;
+	OnBuyFromVendor(event.sender, event.msg.confirmed, event.msg.item, event.msg.count);
 	return true;
 }
 

@@ -39,12 +39,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void RequestVendorStatusUpdate::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// Only the VENDOR component answers, as before (not achievement or donation vendors).
-		auto* vendor = static_cast<VendorComponent*>(entity.GetComponent(eReplicaComponentType::VENDOR));
-		if (vendor) vendor->SendStatusUpdate(sysAddr, true);
-	}
-
 	void VendorStatusUpdate::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bUpdateOnly);
 		bitStream.Write<uint32_t>(inventoryList.size());
@@ -90,32 +84,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void BuyFromVendor::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		Entity* player = GetSendingPlayer(sysAddr);
-		if (!player) return;
-
-		// handle buying normal items
-		auto* vendorComponent = entity.GetComponent<VendorComponent>();
-		if (vendorComponent) {
-			vendorComponent->Buy(player, item, count);
-			return;
-		}
-
-		// handle buying achievement items
-		auto* achievementVendorComponent = entity.GetComponent<AchievementVendorComponent>();
-		if (achievementVendorComponent) {
-			achievementVendorComponent->Buy(player, item, count);
-			return;
-		}
-
-		// Handle buying properties
-		auto* propertyVendorComponent = entity.GetComponent<PropertyVendorComponent>();
-		if (propertyVendorComponent) {
-			propertyVendorComponent->OnBuyFromVendor(player, confirmed, item, count);
-			return;
-		}
-	}
-
 	void SellToVendor::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteOptional(bitStream, count, 1);
 		bitStream.Write(itemObjID);
@@ -125,16 +93,6 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, count, 1));
 		VALIDATE_READ(bitStream.Read(itemObjID));
 		return true;
-	}
-
-	void SellToVendor::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		Entity* player = GetSendingPlayer(sysAddr);
-		if (!player) return;
-
-		auto* vendor = static_cast<VendorComponent*>(entity.GetComponent(eReplicaComponentType::VENDOR));
-		if (!vendor) return;
-
-		vendor->SellToVendor(*player, sysAddr, itemObjID, count);
 	}
 
 	void BuybackFromVendor::Serialize(RakNet::BitStream& bitStream) const {
@@ -148,18 +106,6 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, count, 1));
 		VALIDATE_READ(bitStream.Read(item));
 		return true;
-	}
-
-	void BuybackFromVendor::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		//if (!confirmed) return; they always built in this confirmed garbage... but never used it?
-
-		Entity* player = GetSendingPlayer(sysAddr);
-		if (!player) return;
-
-		auto* vendor = static_cast<VendorComponent*>(entity.GetComponent(eReplicaComponentType::VENDOR));
-		if (!vendor) return;
-
-		vendor->BuybackFromVendor(*player, sysAddr, item, count);
 	}
 
 	void AddDonationItem::Serialize(RakNet::BitStream& bitStream) const {

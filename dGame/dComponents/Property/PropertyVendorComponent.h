@@ -6,6 +6,7 @@
 
 namespace GameMessages {
 	struct QueryPropertyData;
+	struct BuyFromVendor;
 }
 
 /**
@@ -41,6 +42,10 @@ public:
 	 * @param count unused
 	 */
 	void OnBuyFromVendor(Entity* originator, bool confirmed, LOT lot, uint32_t count);
+
+	// A player rents the property: a property vendor on an object with no vendor (16) or achievement vendor, from a
+	// player at the vendor
+	bool MsgBuyFromVendor(GameMessages::NetGameMsgEvent<GameMessages::BuyFromVendor>& event);
 
 	// PropertyRentalResponse code the client shows as "you failed to rent" with UGG_PROPRENT_Dont_have_achievement
 	// (LWOPropertyVendorComponent::onPropertyRentalResponse; 0 is a rented property)
