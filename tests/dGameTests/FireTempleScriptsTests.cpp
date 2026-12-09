@@ -423,19 +423,26 @@ TEST_F(FireTempleScriptsTest, IceRailBreaksItsBlockAtTheBreakPoint) {
 	GameMessages::PlayerRailArrivedNotification arrived;
 	arrived.target = activator->GetObjectID();
 	arrived.pathName = u"4Statues_I_Rail1";
+	// the arrival as the client of a player sends it to the activator
+	const auto deliver = [&](Entity* const sender, const SystemAddress& address) {
+		GameMessages::NetGameMsgEvent<GameMessages::PlayerRailArrivedNotification> received(arrived);
+		received.sysAddr = address;
+		received.sender = sender;
+		return activator->HandleMsg(received);
+	};
 
 	// Before the break point nothing happens
 	arrived.waypointNumber = 3;
-	auto sent = PacketTestUtils::Capture([&] { arrived.Handle(*activator, GameMessageTestUtils::ClientAddress()); });
+	auto sent = PacketTestUtils::Capture([&] { deliver(rider, GameMessageTestUtils::ClientAddress()); });
 	EXPECT_TRUE(SentGameMessages<GameMessages::PlayAnimation>(sent, MessageType::Game::PLAY_ANIMATION).empty());
 
 	// From a client that is not riding this rail, nothing happens
 	arrived.waypointNumber = 4;
-	sent = PacketTestUtils::Capture([&] { arrived.Handle(*activator, UNASSIGNED_SYSTEM_ADDRESS); });
+	sent = PacketTestUtils::Capture([&] { EXPECT_FALSE(deliver(nullptr, GameMessageTestUtils::ClientAddress())); });
 	EXPECT_TRUE(SentGameMessages<GameMessages::PlayAnimation>(sent, MessageType::Game::PLAY_ANIMATION).empty());
 
 	// At the break point the block plays explode at once
-	sent = PacketTestUtils::Capture([&] { arrived.Handle(*activator, GameMessageTestUtils::ClientAddress()); });
+	sent = PacketTestUtils::Capture([&] { deliver(rider, GameMessageTestUtils::ClientAddress()); });
 	const auto animations = SentGameMessages<GameMessages::PlayAnimation>(sent, MessageType::Game::PLAY_ANIMATION);
 	ASSERT_EQ(animations.size(), 1u);
 	EXPECT_EQ(animations[0].target, blockID);
@@ -477,14 +484,27 @@ TEST_F(FireTempleScriptsTest, RailArrivalFromTheRiderReachesSubscribers) {
 	GameMessages::PlayerRailArrivedNotification arrived;
 	arrived.pathName = u"BossRail";
 	arrived.waypointNumber = 5;
+	const auto deliver = [&](Entity* const sender) {
+		GameMessages::NetGameMsgEvent<GameMessages::PlayerRailArrivedNotification> received(arrived);
+		received.sysAddr = GameMessageTestUtils::ClientAddress();
+		received.sender = sender;
+		return activator->HandleMsg(received);
+	};
 	// Not riding yet
-	arrived.Handle(*activator, GameMessageTestUtils::ClientAddress());
+	EXPECT_FALSE(deliver(rider));
 	EXPECT_TRUE(listener.waypoints.empty());
 
 	GameMessages::RequestUse use;
 	GameMessages::RequestUseEvent event(use, *rider);
 	rail->OnRequestUse(event);
-	arrived.Handle(*activator, GameMessageTestUtils::ClientAddress());
+	// another player's client, a client without a player, the server's own send: not the rider
+	auto* const stranger = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900266);
+	EXPECT_FALSE(deliver(stranger));
+	EXPECT_FALSE(deliver(nullptr));
+	GameMessages::NetGameMsgEvent<GameMessages::PlayerRailArrivedNotification> internal(arrived);
+	EXPECT_FALSE(activator->HandleMsg(internal));
+	EXPECT_TRUE(listener.waypoints.empty());
+	EXPECT_TRUE(deliver(rider));
 	ASSERT_EQ(listener.waypoints.size(), 1u);
 	EXPECT_EQ(listener.waypoints[0], 5);
 

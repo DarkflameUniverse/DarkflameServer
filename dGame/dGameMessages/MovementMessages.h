@@ -194,7 +194,6 @@ namespace GameMessages {
 	// (LWORailActivatorComponent::SendMessage); live answered NotifyRailActivatorStateChange to that client.
 	struct RequestRailActivatorState : public NetGameMsg {
 		RequestRailActivatorState() : NetGameMsg(MessageType::Game::REQUEST_RAIL_ACTIVATOR_STATE) {}
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
 
 	// Server -> client. The client sets rail_activator_active and updates the rail's pick type (usable or not).
@@ -211,7 +210,6 @@ namespace GameMessages {
 		PlayerRailArrivedNotification() : NetGameMsg(MessageType::Game::PLAYER_RAIL_ARRIVED_NOTIFICATION) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		std::u16string pathName{};
 		int32_t waypointNumber{};
