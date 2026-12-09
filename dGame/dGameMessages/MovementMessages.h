@@ -179,7 +179,6 @@ namespace GameMessages {
 	// Client -> server. No payload.
 	struct ClientRailMovementReady : public NetGameMsg {
 		ClientRailMovementReady() : NetGameMsg(MessageType::Game::CLIENT_RAIL_MOVEMENT_READY) {}
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
 
 	// Client -> server.
@@ -187,7 +186,6 @@ namespace GameMessages {
 		CancelRailMovement() : NetGameMsg(MessageType::Game::CANCEL_RAIL_MOVEMENT) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bImmediate{};
 	};

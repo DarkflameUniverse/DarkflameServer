@@ -243,32 +243,12 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ClientRailMovementReady::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		const auto possibleRails = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RAIL_ACTIVATOR);
-		for (const auto* possibleRail : possibleRails) {
-			const auto* rail = possibleRail->GetComponent<RailActivatorComponent>();
-			if (rail != nullptr) {
-				rail->OnRailMovementReady(&entity);
-			}
-		}
-	}
-
 	void CancelRailMovement::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bImmediate);
 	}
 
 	bool CancelRailMovement::Deserialize(RakNet::BitStream& bitStream) {
 		return bitStream.Read(bImmediate);
-	}
-
-	void CancelRailMovement::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		const auto possibleRails = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RAIL_ACTIVATOR);
-		for (const auto* possibleRail : possibleRails) {
-			auto* rail = possibleRail->GetComponent<RailActivatorComponent>();
-			if (rail != nullptr) {
-				rail->OnCancelRailMovement(&entity);
-			}
-		}
 	}
 
 	void RequestRailActivatorState::Handle(Entity& entity, const SystemAddress& sysAddr) {

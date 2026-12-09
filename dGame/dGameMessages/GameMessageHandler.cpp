@@ -219,8 +219,8 @@ namespace {
 
 		// Movement: platforms, rails, mounts, ghosting
 		{ REQUEST_PLATFORM_RESYNC, []() { return std::make_unique<Received<RequestPlatformResync>>(); } },
-		{ CLIENT_RAIL_MOVEMENT_READY, []() { return std::make_unique<ClientRailMovementReady>(); } },
-		{ CANCEL_RAIL_MOVEMENT, []() { return std::make_unique<CancelRailMovement>(); } },
+		{ CLIENT_RAIL_MOVEMENT_READY, []() { return std::make_unique<Received<ClientRailMovementReady>>(); } },
+		{ CANCEL_RAIL_MOVEMENT, []() { return std::make_unique<Received<CancelRailMovement>>(); } },
 		{ PLAYER_RAIL_ARRIVED_NOTIFICATION, []() { return std::make_unique<PlayerRailArrivedNotification>(); } },
 		{ REQUEST_RAIL_ACTIVATOR_STATE, []() { return std::make_unique<RequestRailActivatorState>(); } },
 		{ DISMOUNT_COMPLETE, []() { return std::make_unique<Received<DismountComplete>>(); } },
