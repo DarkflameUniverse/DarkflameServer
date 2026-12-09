@@ -8,7 +8,15 @@ void NtImagBeamBuffer::OnStartup(Entity* self) {
 	self->AddTimer("BuffImag", 2.0f);
 }
 
-void NtImagBeamBuffer::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void NtImagBeamBuffer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NtImagBeamBuffer::OnProximityUpdate>();
+	registrar.Register<&NtImagBeamBuffer::OnTimerDone>();
+}
+
+void NtImagBeamBuffer::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (name != "ImagZone" || !entering->IsPlayer()) {
 		return;
 	}
@@ -28,7 +36,8 @@ void NtImagBeamBuffer::OnProximityUpdate(Entity* self, Entity* entering, std::st
 	}
 }
 
-void NtImagBeamBuffer::OnTimerDone(Entity* self, std::string timerName) {
+void NtImagBeamBuffer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName != "BuffImag") {
 		return;
 	}

@@ -4,7 +4,13 @@
 #include "EntityManager.h"
 #include "Entity.h"
 
-void NtCombatChallengeDummy::OnDie(Entity* self, Entity* killer) {
+void NtCombatChallengeDummy::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NtCombatChallengeDummy::OnDie>();
+	registrar.Register<&NtCombatChallengeDummy::OnHitOrHealResult>();
+}
+
+void NtCombatChallengeDummy::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	const auto challengeObjectID = self->GetVar<LWOOBJID>(u"challengeObjectID");
 
 	auto* challengeObject = Game::entityManager->GetEntity(challengeObjectID);
@@ -18,7 +24,9 @@ void NtCombatChallengeDummy::OnDie(Entity* self, Entity* killer) {
 	}
 }
 
-void NtCombatChallengeDummy::OnHitOrHealResult(Entity* self, Entity* attacker, int32_t damage) {
+void NtCombatChallengeDummy::OnHitOrHealResult(Entity* self, GameMessages::HitOrHealResult& msg) {
+	[[maybe_unused]] Entity* attacker = msg.attacker;
+	[[maybe_unused]] int32_t damage = msg.damage;
 	const auto challengeObjectID = self->GetVar<LWOOBJID>(u"challengeObjectID");
 
 	auto* challengeObject = Game::entityManager->GetEntity(challengeObjectID);

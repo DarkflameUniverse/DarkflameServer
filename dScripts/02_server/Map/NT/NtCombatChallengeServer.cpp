@@ -1,4 +1,5 @@
 #include "NtCombatChallengeServer.h"
+#include "GeneralUtils.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "ActivityMessages.h"
@@ -8,18 +9,32 @@
 #include "InventoryComponent.h"
 #include "MissionComponent.h"
 
-void NtCombatChallengeServer::OnUse(Entity* self, Entity* user) {
+void NtCombatChallengeServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NtCombatChallengeServer::OnUse>();
+	registrar.Register<&NtCombatChallengeServer::OnDie>();
+	registrar.Register<&NtCombatChallengeServer::OnHitOrHealResult>();
+	registrar.Register<&NtCombatChallengeServer::OnFireEventServerSide>();
+	registrar.Register<&NtCombatChallengeServer::OnMessageBoxResponse>();
+	registrar.Register<&NtCombatChallengeServer::OnChildLoaded>();
+	registrar.Register<&NtCombatChallengeServer::OnTimerDone>();
+}
+
+void NtCombatChallengeServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	GameMessages::NotifyClientObject(self->GetObjectID(), u"UI_Open", 0, 0, user->GetObjectID(), "").Send(user->GetSystemAddress());
 }
 
-void NtCombatChallengeServer::OnDie(Entity* self, Entity* killer) {
+void NtCombatChallengeServer::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	if (killer != self && killer != nullptr) {
 		SpawnTargetDummy(self);
 	}
 }
 
 
-void NtCombatChallengeServer::OnHitOrHealResult(Entity* self, Entity* attacker, int32_t damage) {
+void NtCombatChallengeServer::OnHitOrHealResult(Entity* self, GameMessages::HitOrHealResult& msg) {
+	[[maybe_unused]] Entity* attacker = msg.attacker;
+	[[maybe_unused]] int32_t damage = msg.damage;
 	const auto playerID = self->GetVar<LWOOBJID>(u"playerID");
 
 	auto* player = Game::entityManager->GetEntity(playerID);
@@ -39,13 +54,21 @@ void NtCombatChallengeServer::OnHitOrHealResult(Entity* self, Entity* attacker, 
 }
 
 
-void NtCombatChallengeServer::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1,
-	int32_t param2, int32_t param3) {
+void NtCombatChallengeServer::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	GameMessages::NotifyClientObject(self->GetObjectID(), u"UI_Close", 0, 0, sender->GetObjectID(), "").Send(sender->GetSystemAddress());
 }
 
 
-void NtCombatChallengeServer::OnMessageBoxResponse(Entity* self, Entity* sender, int32_t button, const std::u16string& identifier, const std::u16string& userData) {
+void NtCombatChallengeServer::OnMessageBoxResponse(Entity* self, GameMessages::MessageBoxRespondEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] int32_t button = event.msg.iButton;
+	[[maybe_unused]] const std::u16string& identifier = event.msg.identifier;
+	[[maybe_unused]] const std::u16string& userData = event.msg.userData;
 	if (identifier == u"PlayButton" && button == 1 && !self->GetNetworkVar<bool>(u"bInUse")) {
 		self->SetNetworkVar(u"bInUse", true);
 
@@ -109,7 +132,8 @@ void NtCombatChallengeServer::SetAttackImmunity(LWOOBJID objID, bool bTurnOn) {
 
 }
 
-void NtCombatChallengeServer::OnChildLoaded(Entity& self, GameMessages::ChildLoaded& childLoaded) {
+void NtCombatChallengeServer::OnChildLoaded(Entity& self, GameMessages::ChildLoaded& msg) {
+	[[maybe_unused]] GameMessages::ChildLoaded& childLoaded = msg;
 	auto* const child = Game::entityManager->GetEntity(childLoaded.childID);
 
 	if (child) {
@@ -172,7 +196,8 @@ void NtCombatChallengeServer::OnActivityTimerUpdate(Entity* self, float timeRema
 	}
 }
 
-void NtCombatChallengeServer::OnTimerDone(Entity* self, std::string timerName) {
+void NtCombatChallengeServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "start_delay") {
 		self->SetVar(u"game_tick", gameTime);
 

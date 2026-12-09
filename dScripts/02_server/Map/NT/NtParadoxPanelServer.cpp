@@ -11,7 +11,12 @@
 #include "eTerminateType.h"
 #include "eStateChangeType.h"
 
-void NtParadoxPanelServer::OnUse(Entity* self, Entity* user) {
+void NtParadoxPanelServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NtParadoxPanelServer::OnUse>();
+}
+
+void NtParadoxPanelServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	GameMessages::NotifyClientObject(self->GetObjectID(), u"bActive", 1, 0, user->GetObjectID(), "").Send(user->GetSystemAddress());
 
 	GameMessages::TerminateInteraction(user->GetObjectID(), eTerminateType::FROM_INTERACTION, self->GetObjectID()).Send(UNASSIGNED_SYSTEM_ADDRESS);

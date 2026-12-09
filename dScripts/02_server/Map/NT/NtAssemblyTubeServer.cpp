@@ -1,4 +1,5 @@
 #include "NtAssemblyTubeServer.h"
+#include "GeneralUtils.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "CombatMessages.h"
@@ -15,11 +16,20 @@ void NtAssemblyTubeServer::OnStartup(Entity* self) {
 	self->SetProximityRadius(5, "teleport");
 }
 
-void NtAssemblyTubeServer::OnPlayerLoaded(Entity* self, Entity* player) {
+void NtAssemblyTubeServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NtAssemblyTubeServer::OnPlayerLoaded>();
+	registrar.Register<&NtAssemblyTubeServer::OnProximityUpdate>();
+}
+
+void NtAssemblyTubeServer::OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event) {
+	[[maybe_unused]] Entity* player = event.sender;
 
 }
 
-void NtAssemblyTubeServer::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void NtAssemblyTubeServer::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (status != "ENTER" || !entering->IsPlayer() || name != "teleport") return;
 
 	auto* player = entering;

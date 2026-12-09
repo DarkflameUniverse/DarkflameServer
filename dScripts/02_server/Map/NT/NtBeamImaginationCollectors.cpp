@@ -19,7 +19,12 @@ int32_t NtBeamImaginationCollectors::GetRandomNum() {
 	return randNum;
 }
 
-void NtBeamImaginationCollectors::OnTimerDone(Entity* self, std::string timerName) {
+void NtBeamImaginationCollectors::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NtBeamImaginationCollectors::OnTimerDone>();
+}
+
+void NtBeamImaginationCollectors::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName != "PlayFX") {
 		return;
 	}

@@ -12,7 +12,12 @@
 #include "eTerminateType.h"
 #include "eStateChangeType.h"
 
-void NtVentureCannonServer::OnUse(Entity* self, Entity* user) {
+void NtVentureCannonServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NtVentureCannonServer::OnUse>();
+}
+
+void NtVentureCannonServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* player = user;
 	const auto playerID = player->GetObjectID();
 

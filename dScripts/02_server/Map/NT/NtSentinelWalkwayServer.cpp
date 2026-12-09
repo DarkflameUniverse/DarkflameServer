@@ -30,7 +30,14 @@ void NtSentinelWalkwayServer::OnStartup(Entity* self) {
 	self->SetProximityRadius(3, "speedboost");
 }
 
-void NtSentinelWalkwayServer::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void NtSentinelWalkwayServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NtSentinelWalkwayServer::OnProximityUpdate>();
+}
+
+void NtSentinelWalkwayServer::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (name != "speedboost" || !entering->IsPlayer() || status != "ENTER") {
 		return;
 	}
