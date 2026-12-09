@@ -102,6 +102,11 @@ namespace {
 InventoryComponent::InventoryComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&InventoryComponent::OnGetObjectReportInfo);
 	RegisterMsg(&InventoryComponent::OnCheckTriggersAndFireIfNeeded);
+	RegisterMsg(&InventoryComponent::MsgEquipInventory);
+	RegisterMsg(&InventoryComponent::MsgUnEquipInventory);
+	RegisterMsg(&InventoryComponent::MsgPushEquippedItemsState);
+	RegisterMsg(&InventoryComponent::MsgPopEquippedItemsState);
+	RegisterMsg(&InventoryComponent::MsgResyncEquipment);
 	this->m_Dirty = true;
 	this->m_Equipped = {};
 	this->m_Pushed = {};
@@ -2599,6 +2604,38 @@ void InventoryComponent::OnUpdateInventoryGroupContents(const GameMessages::Upda
 	groupUpdate.lot = msg.lot;
 
 	UpdateGroup(groupUpdate);
+}
+
+bool InventoryComponent::MsgEquipInventory(GameMessages::EquipInventoryEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	OnEquipInventory(event.msg);
+	return true;
+}
+
+bool InventoryComponent::MsgUnEquipInventory(GameMessages::UnEquipInventoryEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	OnUnEquipInventory(event.msg);
+	return true;
+}
+
+bool InventoryComponent::MsgPushEquippedItemsState(GameMessages::PushEquippedItemsStateEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	PushEquippedItems();
+	return true;
+}
+
+bool InventoryComponent::MsgPopEquippedItemsState(GameMessages::PopEquippedItemsStateEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	PopEquippedItems();
+	Game::entityManager->SerializeEntity(m_Parent); // so it updates on client side
+	return true;
+}
+
+bool InventoryComponent::MsgResyncEquipment(GameMessages::ResyncEquipmentEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	ResyncEquipment();
+	Game::entityManager->SerializeEntity(m_Parent);
+	return true;
 }
 
 namespace {

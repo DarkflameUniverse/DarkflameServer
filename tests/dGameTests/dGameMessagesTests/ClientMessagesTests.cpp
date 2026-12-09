@@ -141,7 +141,11 @@ TEST_F(ClientMessagesTests, ResyncEquipmentResendsTheEquipment) {
 	ASSERT_TRUE(clean.Read(equipmentSent));
 	EXPECT_FALSE(equipmentSent);
 
-	msg.Handle(*player, UNASSIGNED_SYSTEM_ADDRESS);
+	// Received from a client: the player is its own sender
+	GameMessages::NetGameMsgEvent<GameMessages::ResyncEquipment> event(msg);
+	event.sysAddr = ClientAddress();
+	event.sender = player.get();
+	EXPECT_TRUE(player->HandleMsg(event));
 	RakNet::BitStream resent;
 	inventory->Serialize(resent, false);
 	ASSERT_TRUE(resent.Read(equipmentSent));

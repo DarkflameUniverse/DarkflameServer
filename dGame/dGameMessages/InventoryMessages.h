@@ -91,12 +91,12 @@ namespace GameMessages {
 		EquipInventory() : NetGameMsg(MessageType::Game::EQUIP_INVENTORY) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bIgnoreCooldown{};
 		bool bOutSuccess{};
 		LWOOBJID itemToEquip{};
 	};
+	using EquipInventoryEvent = NetGameMsgEvent<EquipInventory>;
 
 	// Both directions: the client asks to unequip; the server tells the client an item was unequipped when it took
 	// it away (live: bIgnoreCooldown set, after RemoveItemFromInventory).
@@ -104,7 +104,6 @@ namespace GameMessages {
 		UnEquipInventory() : NetGameMsg(MessageType::Game::UN_EQUIP_INVENTORY) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bEvenIfDead{};
 		bool bIgnoreCooldown{};
@@ -112,6 +111,7 @@ namespace GameMessages {
 		LWOOBJID itemToUnequip{};
 		LWOOBJID replacementObjectID{ LWOOBJID_EMPTY }; // optional
 	};
+	using UnEquipInventoryEvent = NetGameMsgEvent<UnEquipInventory>;
 
 	// Client -> server.
 	struct MoveItemInInventory : public NetGameMsg {
@@ -284,21 +284,21 @@ namespace GameMessages {
 	// Client -> server. No payload.
 	struct PushEquippedItemsState : public NetGameMsg {
 		PushEquippedItemsState() : NetGameMsg(MessageType::Game::PUSH_EQUIPPED_ITEMS_STATE) {}
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
+	using PushEquippedItemsStateEvent = NetGameMsgEvent<PushEquippedItemsState>;
 
 	// Client -> server. No payload.
 	struct PopEquippedItemsState : public NetGameMsg {
 		PopEquippedItemsState() : NetGameMsg(MessageType::Game::POP_EQUIPPED_ITEMS_STATE) {}
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
+	using PopEquippedItemsStateEvent = NetGameMsgEvent<PopEquippedItemsState>;
 
 	// Client -> server. No payload. The property editor sends it after the player picks up or sets down a model
 	// they carry (live: right after PlaceModelResponse). Live answered with a serialization of the player, no message.
 	struct ResyncEquipment : public NetGameMsg {
 		ResyncEquipment() : NetGameMsg(MessageType::Game::RESYNC_EQUIPMENT) {}
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
+	using ResyncEquipmentEvent = NetGameMsgEvent<ResyncEquipment>;
 
 	// Client -> server. Adds, modifies or removes an inventory group.
 	struct UpdateInventoryGroup : public NetGameMsg {
