@@ -180,10 +180,10 @@ namespace {
 		{ REQUEST_SERVER_PROJECTILE_IMPACT, []() { return std::make_unique<Received<RequestServerProjectileImpact>>(); } },
 
 		// Combat
-		{ REQUEST_DIE, []() { return std::make_unique<RequestDie>(); } },
-		{ REQUEST_SMASH_PLAYER, []() { return std::make_unique<RequestSmashPlayer>(); } },
-		{ REQUEST_RESURRECT, []() { return std::make_unique<RequestResurrect>(); } },
-		{ RESURRECT, []() { return std::make_unique<Resurrect>(); } },
+		{ REQUEST_DIE, []() { return std::make_unique<Received<RequestDie>>(); } },
+		{ REQUEST_SMASH_PLAYER, []() { return std::make_unique<Received<RequestSmashPlayer>>(); } },
+		{ REQUEST_RESURRECT, []() { return std::make_unique<Received<RequestResurrect>>(); } },
+		{ RESURRECT, []() { return std::make_unique<Received<Resurrect>>(); } },
 		{ ACTIVATE_BUBBLE_BUFF, []() { return std::make_unique<ActivateBubbleBuff>(); } },
 		{ DECTIVATE_BUBBLE_BUFF, []() { return std::make_unique<DeactivateBubbleBuff>(); } },
 		// Zone lifecycle

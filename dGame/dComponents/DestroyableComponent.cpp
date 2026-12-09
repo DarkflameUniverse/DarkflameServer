@@ -1,5 +1,8 @@
 #include "DestroyableComponent.h"
 #include "CombatMessages.h"
+#include "CheatDetection.h"
+#include "RacingControlComponent.h"
+#include "eReplicaComponentType.h"
 #include "LevelProgressionComponent.h"
 #include "EconomyLedger.h"
 #include "BitStream.h"
@@ -101,6 +104,10 @@ DestroyableComponent::DestroyableComponent(Entity* parent, const int32_t compone
 	RegisterMsg(&DestroyableComponent::OnGetObjectReportInfo);
 	RegisterMsg(&DestroyableComponent::OnSetFaction);
 	RegisterMsg(&DestroyableComponent::OnIsDead);
+	RegisterMsg(&DestroyableComponent::MsgRequestDie);
+	RegisterMsg(&DestroyableComponent::MsgRequestSmashPlayer);
+	RegisterMsg(&DestroyableComponent::MsgRequestResurrect);
+	RegisterMsg(&DestroyableComponent::MsgResurrect);
 }
 
 // The DestructibleComponent row (a character's stats come from its save after this): stats, loot and coins, then the
@@ -1470,4 +1477,69 @@ void DestroyableComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 		// The row, the level config and a character's save, in the client's order
 		entity.AddComponent<DestroyableComponent>(destroyableComponentID);
 	}
+}
+
+bool DestroyableComponent::MsgRequestDie(GameMessages::NetGameMsgEvent<GameMessages::RequestDie>& event) {
+	// A player asks for their own death or that of the vehicle they drive
+	if (event.IsFromClient() && !CheatDetection::IsSendersPlayer(m_Parent->GetObjectID(), event.sysAddr)) {
+		LOG("Object %llu (LOT %i) is not the player that asked for its death or their vehicle", m_Parent->GetObjectID(), m_Parent->GetLOT());
+		return false;
+	}
+
+	const auto& request = event.msg;
+	Entity* entity = m_Parent;
+	auto* const zoneController = Game::zoneManager->GetZoneControlObject();
+	auto* const racingControlComponent = zoneController ? zoneController->GetComponent<RacingControlComponent>() : nullptr;
+
+	LOG("Got die request: %i", entity->GetLOT());
+
+	if (racingControlComponent != nullptr) {
+		auto* const possessableComponent = entity->GetComponent<PossessableComponent>();
+
+		if (possessableComponent != nullptr) {
+			entity = Game::entityManager->GetEntity(possessableComponent->GetPossessor());
+
+			if (entity == nullptr) return true;
+		}
+
+		racingControlComponent->OnRequestDie(entity);
+	} else {
+		Smash(request.killerID, request.killType, request.deathType);
+	}
+	return true;
+}
+
+bool DestroyableComponent::MsgRequestSmashPlayer(GameMessages::NetGameMsgEvent<GameMessages::RequestSmashPlayer>& event) {
+	// A player asks for their own smash
+	if (event.IsFromClient() && !event.SenderIsTarget(m_Parent)) {
+		LOG("Object %llu (LOT %i) is not the player that asked for its smash", m_Parent->GetObjectID(), m_Parent->GetLOT());
+		return false;
+	}
+	m_Parent->Smash(m_Parent->GetObjectID());
+	return true;
+}
+
+// LWODestroyableComponent::SendMessage: only an object that is dead and not already resurrecting is
+// resurrected (live: all 17 requests in the captures came after the player's Die and before its Resurrect)
+bool DestroyableComponent::MsgRequestResurrect(GameMessages::NetGameMsgEvent<GameMessages::RequestResurrect>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	if (!GetIsDead() || GetIsResurrecting()) return true;
+	Resurrect(*m_Parent);
+	return true;
+}
+
+bool DestroyableComponent::MsgResurrect(GameMessages::NetGameMsgEvent<GameMessages::Resurrect>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	Entity* const zoneControl = Game::entityManager->GetZoneControlEntity();
+	if (zoneControl) {
+		zoneControl->GetScript()->OnPlayerResurrected(zoneControl, m_Parent);
+	}
+
+	const auto scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPTED_ACTIVITY);
+	for (Entity* const scriptEntity : scriptedActs) {
+		if (!zoneControl || scriptEntity->GetObjectID() != zoneControl->GetObjectID()) { // Don't want to trigger twice on instance worlds
+			scriptEntity->GetScript()->OnPlayerResurrected(scriptEntity, m_Parent);
+		}
+	}
+	return true;
 }

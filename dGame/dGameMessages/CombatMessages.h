@@ -35,7 +35,6 @@ namespace GameMessages {
 		RequestDie() : NetGameMsg(MessageType::Game::REQUEST_DIE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bClientDeath{ false };
 		bool bSpawnLoot{ false };
@@ -53,7 +52,6 @@ namespace GameMessages {
 		RequestSmashPlayer() : NetGameMsg(MessageType::Game::REQUEST_SMASH_PLAYER) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
 
 	// Client -> server. The player pressed respawn. No payload.
@@ -61,7 +59,6 @@ namespace GameMessages {
 		RequestResurrect() : NetGameMsg(MessageType::Game::REQUEST_RESURRECT) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
 
 	// Server -> client (broadcast) when an entity comes back to life, and client -> server when the player has
@@ -70,7 +67,6 @@ namespace GameMessages {
 		Resurrect() : NetGameMsg(MessageType::Game::RESURRECT) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bRezImmediately{ false };
 	};
