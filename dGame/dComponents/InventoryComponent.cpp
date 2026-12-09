@@ -2757,6 +2757,28 @@ bool InventoryComponent::MsgPickupItem(GameMessages::PickupItemEvent& event) {
 	return ForgetDroppedLoot(pickupItemMsg.lootID);
 }
 
+bool InventoryComponent::MoveModularBuildToModels(const LOT templateID) {
+	LOG("Build and move");
+
+	auto* const item = FindItemByLot(templateID, TEMP_MODELS);
+	if (!item) return false;
+
+	MoveItemToInventory(item, eInventoryType::MODELS, 1, false, true);
+	return true;
+}
+
+bool InventoryComponent::DisassembleModularBuild(const LWOOBJID modelID) {
+	auto* const item = FindItemById(modelID);
+	if (!item) return false;
+
+	item->Disassemble(TEMP_MODELS);
+
+	Database::Get()->DeleteUgcBuild(item->GetSubKey());
+
+	item->SetCount(item->GetCount() - 1, false, false, true, eLootSourceType::QUICKBUILD);
+	return true;
+}
+
 void InventoryComponent::AddDroppedLoot(const Loot::Info& info) {
 	if (!m_Parent->IsPlayer()) return;
 

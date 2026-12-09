@@ -1876,13 +1876,13 @@ bool Entity::MsgReportOffensiveProperty(GameMessages::NetGameMsgEvent<GameMessag
 bool Entity::MsgModularBuildMoveAndEquip(GameMessages::NetGameMsgEvent<GameMessages::ModularBuildMoveAndEquip>& event) {
 	// Acts only on the sender's own player and its items, whichever object it was addressed to
 	if (!event.IsFromClient() || !event.sender) return false;
-	GameMessages::MoveModularBuildToModels(*event.sender, event.msg.templateID);
+	if (auto* const inventory = event.sender->GetComponent<InventoryComponent>()) inventory->MoveModularBuildToModels(event.msg.templateID);
 	return true;
 }
 
 bool Entity::MsgModularBuildConvertModel(GameMessages::NetGameMsgEvent<GameMessages::ModularBuildConvertModel>& event) {
 	if (!event.IsFromClient() || !event.sender) return false;
-	GameMessages::DisassembleModularBuild(*event.sender, event.msg.modelID);
+	if (auto* const inventory = event.sender->GetComponent<InventoryComponent>()) inventory->DisassembleModularBuild(event.msg.modelID);
 	return true;
 }
 

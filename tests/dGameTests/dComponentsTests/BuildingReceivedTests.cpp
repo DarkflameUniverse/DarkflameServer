@@ -6,6 +6,10 @@
 #include "CDClientDatabase.h"
 #include "CDClientManager.h"
 #include "CDComponentsRegistryTable.h"
+#include "CDItemComponentTable.h"
+#include "Item.h"
+#include "eInventoryType.h"
+#include "eReplicaComponentType.h"
 #include "Character.h"
 #include "CharacterComponent.h"
 #include "Entity.h"
@@ -369,6 +373,34 @@ TEST_F(BuildingReceivedTests, OwnItemRequestsAreTakenFromAnyPlayerToAnyObject) {
 	GameMessages::NetGameMsgEvent<GameMessages::ModularBuildMoveAndEquip> internal(move);
 	internal.sender = visitor.get();
 	EXPECT_FALSE(object.HandleMsg(internal));
+}
+
+// The built car moves for the player that sent the message, whichever object it was addressed to
+TEST_F(BuildingReceivedTests, ModularBuildMoveActsOnTheSendersInventoryOnly) {
+	constexpr LOT CAR = 8092;
+	const auto componentID = 96000u + CAR;
+	auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+	registry.insert_or_assign(static_cast<uint64_t>(CAR), componentID);
+	registry.insert_or_assign(static_cast<uint64_t>(eReplicaComponentType::ITEM) << 32 | static_cast<uint64_t>(CAR), componentID);
+	CDItemComponent component{};
+	component.id = componentID;
+	component.stackSize = 1;
+	CDClientManager::GetEntriesMutable<CDItemComponentTable>().insert_or_assign(componentID, component);
+	auto* const visitorInventory = visitor->GetComponent<InventoryComponent>();
+	auto* const ownerInventory = owner->GetComponent<InventoryComponent>();
+	new Item(0x7001, CAR, visitorInventory->GetInventory(eInventoryType::TEMP_MODELS), 0, 1, false, {}, LWOOBJID_EMPTY, LWOOBJID_EMPTY, eLootSourceType::NONE);
+	new Item(0x7002, CAR, ownerInventory->GetInventory(eInventoryType::TEMP_MODELS), 0, 1, false, {}, LWOOBJID_EMPTY, LWOOBJID_EMPTY, eLootSourceType::NONE);
+
+	info.lot = 999;
+	Entity object(0x0000400000000502LL, info);
+	object.Initialize();
+	GameMessages::ModularBuildMoveAndEquip move;
+	move.templateID = CAR;
+	EXPECT_TRUE(Deliver(move, object, visitor.get()));
+	EXPECT_EQ(visitorInventory->GetInventory(eInventoryType::MODELS)->GetLotCount(CAR), 1u);
+	EXPECT_EQ(visitorInventory->GetInventory(eInventoryType::TEMP_MODELS)->GetLotCount(CAR), 0u);
+	EXPECT_EQ(ownerInventory->GetInventory(eInventoryType::TEMP_MODELS)->GetLotCount(CAR), 1u);
+	EXPECT_EQ(ownerInventory->GetInventory(eInventoryType::MODELS)->GetLotCount(CAR), 0u);
 }
 
 // A player's build session at a border ends with the player (disconnect or zone change) and with the border
