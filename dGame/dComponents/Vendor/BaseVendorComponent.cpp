@@ -58,6 +58,7 @@ bool BaseVendorComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
 	// Only the entity's VENDOR component sends its stock (achievement and donation vendors never did).
 	auto* vendor = static_cast<BaseVendorComponent*>(m_Parent->GetComponent(eReplicaComponentType::VENDOR));
 	if (vendor) vendor->SendStatusUpdate(originator->GetSystemAddress());
+	OnUsedBy(*originator);
 	return true;
 }
 

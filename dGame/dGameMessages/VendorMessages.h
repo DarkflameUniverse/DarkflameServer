@@ -81,23 +81,21 @@ namespace GameMessages {
 		LWOOBJID item{};
 	};
 
-	// Client -> server. Target is the donation vendor.
+	// Client -> server. Target is the donation vendor the player uses.
 	struct AddDonationItem : public NetGameMsg {
 		AddDonationItem() : NetGameMsg(MessageType::Game::ADD_DONATION_ITEM) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		uint32_t count{ 1 }; // optional
 		LWOOBJID itemObjID{};
 	};
 
-	// Client -> server.
+	// Client -> server. Target is the donation vendor the player uses.
 	struct RemoveDonationItem : public NetGameMsg {
 		RemoveDonationItem() : NetGameMsg(MessageType::Game::REMOVE_DONATION_ITEM) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool confirmed{};
 		uint32_t count{ 1 }; // optional
@@ -110,7 +108,6 @@ namespace GameMessages {
 		ConfirmDonationOnPlayer() : NetGameMsg(MessageType::Game::CONFIRM_DONATION_ON_PLAYER) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		// Not read by DLU: the old handler ignored the payload, so a message without it is still accepted.
 		LWOOBJID vendorID{};
@@ -121,7 +118,6 @@ namespace GameMessages {
 		CancelDonationOnPlayer() : NetGameMsg(MessageType::Game::CANCEL_DONATION_ON_PLAYER) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
 };
 
