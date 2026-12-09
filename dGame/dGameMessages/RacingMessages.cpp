@@ -190,48 +190,4 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, vehiclePosition, NiPoint3Constant::ZERO));
 		return true;
 	}
-
-	void VehicleNotifyHitImaginationServer::Handle(Entity& vehicle, const SystemAddress& sysAddr) {
-		auto* pickup = Game::entityManager->GetEntity(pickupObjID);
-
-		if (pickup == nullptr) {
-			return;
-		}
-
-		// A player reports the pickups their own vehicle drove through
-		if (!CheatDetection::IsSendersPlayer(vehicle.GetObjectID(), sysAddr)) {
-			LOG("Object %llu (LOT %i) is not the vehicle of the player that reported a pickup for it", vehicle.GetObjectID(), vehicle.GetLOT());
-			return;
-		}
-
-		// Pickups are objects of a race track, and never a player, a vehicle or the zone's own object
-		const auto* const zoneControl = Game::zoneManager->GetZoneControlObject();
-		if (!zoneControl || !zoneControl->GetComponent<RacingControlComponent>()
-			|| pickup == zoneControl || pickup->IsPlayer()
-			|| pickup->GetComponent<PossessableComponent>() || pickup->GetComponent<PossessorComponent>()) {
-			LOG("Object %llu (LOT %i) is not a pickup of a race track", pickupObjID, pickup->GetLOT());
-			return;
-		}
-
-		// The sender is the vehicle; credit its driver if it has one.
-		Entity* entity = &vehicle;
-		auto* possessableComponent = entity->GetComponent<PossessableComponent>();
-
-		if (possessableComponent != nullptr) {
-			entity = Game::entityManager->GetEntity(possessableComponent->GetPossessor());
-
-			if (entity == nullptr) {
-				return;
-			}
-		}
-
-		auto* characterComponent = entity->GetComponent<CharacterComponent>();
-		if (characterComponent != nullptr) {
-			characterComponent->UpdatePlayerStatistic(RacingImaginationPowerUpsCollected);
-		}
-
-		pickup->OnFireEventServerSide(entity, "powerup");
-
-		pickup->Kill(entity);
-	}
 }

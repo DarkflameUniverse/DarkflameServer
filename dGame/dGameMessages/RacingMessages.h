@@ -76,13 +76,14 @@ namespace GameMessages {
 		bool bLockWheels{};
 	};
 
-	// Both directions. DLU ignores it when received.
+	// Both directions. When received, the vehicle's physics component takes it and does nothing.
 	struct VehicleSetWheelLockState : public NetGameMsg {
 		VehicleSetWheelLockState() : NetGameMsg(MessageType::Game::VEHICLE_SET_WHEEL_LOCK_STATE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 
 		bool bExtraFriction{};
+	using VehicleSetWheelLockStateEvent = NetGameMsgEvent<VehicleSetWheelLockState>;
 		bool bLocked{};
 	};
 
@@ -145,15 +146,17 @@ namespace GameMessages {
 		VehicleNotifyFinishedRace() : NetGameMsg(MessageType::Game::VEHICLE_NOTIFY_FINISHED_RACE) {}
 	};
 
-	// Client -> server. No payload. DLU ignores it.
+	// Client -> server. No payload. The vehicle's physics component takes it and does nothing.
 	struct VehicleNotifyServerAddPassiveBoostAction : public NetGameMsg {
 		VehicleNotifyServerAddPassiveBoostAction() : NetGameMsg(MessageType::Game::NOTIFY_SERVER_VEHICLE_ADD_PASSIVE_BOOST_ACTION) {}
 	};
+	using VehicleNotifyServerAddPassiveBoostActionEvent = NetGameMsgEvent<VehicleNotifyServerAddPassiveBoostAction>;
 
-	// Client -> server. No payload. DLU ignores it.
+	// Client -> server. No payload. The vehicle's physics component takes it and does nothing.
 	struct VehicleNotifyServerRemovePassiveBoostAction : public NetGameMsg {
 		VehicleNotifyServerRemovePassiveBoostAction() : NetGameMsg(MessageType::Game::NOTIFY_SERVER_VEHICLE_REMOVE_PASSIVE_BOOST_ACTION) {}
 	};
+	using VehicleNotifyServerRemovePassiveBoostActionEvent = NetGameMsgEvent<VehicleNotifyServerRemovePassiveBoostAction>;
 
 	// Client -> server.
 	struct RacingClientReady : public NetGameMsg {
@@ -180,13 +183,13 @@ namespace GameMessages {
 		VehicleNotifyHitImaginationServer() : NetGameMsg(MessageType::Game::VEHICLE_NOTIFY_HIT_IMAGINATION_SERVER) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID pickupObjID{ LWOOBJID_EMPTY }; // optional
 		LWOOBJID pickupSpawnerID{ LWOOBJID_EMPTY }; // optional
 		int32_t pickupSpawnerIndex{ -1 }; // optional
 		NiPoint3 vehiclePosition{ NiPoint3Constant::ZERO }; // optional
 	};
+	using VehicleNotifyHitImaginationServerEvent = NetGameMsgEvent<VehicleNotifyHitImaginationServer>;
 };
 
 #endif // RACINGMESSAGES_H
