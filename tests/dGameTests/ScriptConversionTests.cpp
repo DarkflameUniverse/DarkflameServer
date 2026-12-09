@@ -184,12 +184,13 @@ TEST_F(ScriptConversionTests, ShootingGalleryZoneKeepsLoadedPlayer) {
 	EXPECT_EQ(script.GetState(object.get()).activityPlayer, PLAYER);
 }
 
-// L_FIRETEMPLE_BOSS_ACTIVATORS_SERVER: converted on a parent rail activator script that is not (its other hooks stay
-// the parent's virtual ones); an activator not built yet does nothing when used
-TEST_F(ScriptConversionTests, FireTempleBossActivatorOnLegacyParent) {
+// L_FIRETEMPLE_BOSS_ACTIVATORS_SERVER: converted on a converted rail activator script, so it registers the rail
+// post's and the activator's messages as well as its own use
+TEST_F(ScriptConversionTests, FireTempleBossActivatorOnConvertedParents) {
 	FireTempleBossActivatorsServer script;
 	auto* const component = Make(script);
-	EXPECT_TRUE(component->UsesLegacyHooks());
+	EXPECT_FALSE(component->UsesLegacyHooks());
 	EXPECT_TRUE(component->HandlesMessage(MessageType::Game::REQUEST_USE));
-	EXPECT_FALSE(component->HandlesMessage(MessageType::Game::TIMER_DONE));
+	EXPECT_TRUE(component->HandlesMessage(MessageType::Game::NOTIFY_OBJECT));
+	EXPECT_TRUE(component->HandlesMessage(MessageType::Game::REBUILD_NOTIFY_STATE));
 }

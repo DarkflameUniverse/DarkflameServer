@@ -32,6 +32,11 @@ void SimpleMoverSwitch::RequestSwitches(Entity* self) {
 	if (!found) self->AddTimer("FindSwitch", 1.0f);
 }
 
-void SimpleMoverSwitch::OnTimerDone(Entity* self, std::string timerName) {
+void SimpleMoverSwitch::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&SimpleMoverSwitch::OnTimerDone>();
+}
+
+void SimpleMoverSwitch::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "FindSwitch") RequestSwitches(self);
 }

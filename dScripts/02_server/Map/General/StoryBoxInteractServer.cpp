@@ -1,4 +1,5 @@
 #include "StoryBoxInteractServer.h"
+#include "GeneralUtils.h"
 #include "Character.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -7,7 +8,12 @@
 #include "Amf3.h"
 #include "Entity.h"
 
-void StoryBoxInteractServer::OnUse(Entity* self, Entity* user) {
+void StoryBoxInteractServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&StoryBoxInteractServer::OnUse>();
+}
+
+void StoryBoxInteractServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	if (self->HasVar(u"customText")) {
 		const auto& customText = self->GetVar<std::string>(u"customText");
 

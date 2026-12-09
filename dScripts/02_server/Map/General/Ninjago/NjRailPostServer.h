@@ -1,11 +1,14 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class NjRailPostServer : public CppScripts::Script {
 	void OnStartup(Entity* self) override;
-	void OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) override;
-	void OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) override;
+public:
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
 private:
+	void OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event);
+	void OnQuickBuildNotifyState(Entity* self, GameMessages::RebuildNotifyStateEvent& event);
 	Entity* GetRelatedRail(Entity* self);
 	const std::u16string NetworkNotActiveVariable = u"NetworkNotActive";
 	const std::u16string NotActiveVariable = u"NotActive";

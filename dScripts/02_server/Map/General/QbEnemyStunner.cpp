@@ -41,7 +41,12 @@ void QbEnemyStunner::OnQuickBuildComplete(Entity* self, Entity* target) {
 	self->SetVar<std::map<uint32_t, uint32_t>>(u"skillBehaviorMap", skillBehaviorMap);
 }
 
-void QbEnemyStunner::OnTimerDone(Entity* self, std::string timerName) {
+void QbEnemyStunner::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&QbEnemyStunner::OnTimerDone>();
+}
+
+void QbEnemyStunner::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "DieTime") {
 		self->Smash();
 

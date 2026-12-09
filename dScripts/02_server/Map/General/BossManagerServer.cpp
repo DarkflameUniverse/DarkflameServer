@@ -106,7 +106,14 @@ bool BossManagerServer::ReachedWave(const float health, const float maxHealth, c
 	return health <= (maxHealth - (maxHealth * ((1.0f / (static_cast<float>(Waves.size()) + 1.0f) * static_cast<float>(nextWave)))));
 }
 
-void BossManagerServer::OnCollisionPhantom(Entity* self, Entity* target) {
+void BossManagerServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&BossManagerServer::OnCollisionPhantom>();
+	registrar.Register<&BossManagerServer::OnNotifyObject>();
+	registrar.Register<&BossManagerServer::OnTimerDone>();
+}
+
+void BossManagerServer::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	if (self->GetVar<bool>(u"bStarted")) return;
 	self->SetVar<bool>(u"bStarted", true);
 	auto* const zoneControl = Game::entityManager->GetZoneControlEntity();
@@ -115,7 +122,11 @@ void BossManagerServer::OnCollisionPhantom(Entity* self, Entity* target) {
 	AddTimerWithCancel(self, "SpawnStartingPortal", 1.0f);
 }
 
-void BossManagerServer::OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) {
+void BossManagerServer::OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] const std::string& name = GeneralUtils::UTF16ToWTF8(event.msg.name);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
 	if (name != "ActivatorUsed" || !sender) return;
 	if (param1 != self->GetVar<int32_t>(u"PortalNode")) return;
 	sender->Subscribe(self->GetObjectID(), this, "PlayerRailArrivedNotification");
@@ -384,7 +395,8 @@ void BossManagerServer::ActivateWaveSpinners(Entity* self, const int32_t waveNum
 	self->SetVar<int32_t>(u"SpinnersActive", spinnersUp);
 }
 
-void BossManagerServer::OnTimerDone(Entity* self, std::string timerName) {
+void BossManagerServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	const auto var = GeneralUtils::SplitString(timerName, '_');
 	const auto& name = var.empty() ? timerName : var[0];
 	if (name == "SpawnStartingPortal") {

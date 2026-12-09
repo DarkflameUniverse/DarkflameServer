@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 struct DigInfo {
 	LOT digLot; // The lot of the chest
@@ -15,7 +16,8 @@ class PetDigServer : public CppScripts::Script
 {
 public:
 	void OnStartup(Entity* self) override;
-	void OnDie(Entity* self, Entity* killer) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnDie(Entity* self, GameMessages::DieEvent& event);
 
 	static Entity* GetClosestTreasure(NiPoint3 position);
 

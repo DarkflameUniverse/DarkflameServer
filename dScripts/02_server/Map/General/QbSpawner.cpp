@@ -1,4 +1,6 @@
 #include "QbSpawner.h"
+#include "EntityManager.h"
+#include "GeneralUtils.h"
 #include "BaseCombatAIComponent.h"
 #include "EntityInfo.h"
 #include "MovementAIComponent.h"
@@ -21,7 +23,18 @@ void QbSpawner::OnStartup(Entity* self) {
 	self->SetVar<std::vector<LWOOBJID>>(u"mobTable", mobTable);
 }
 
-void QbSpawner::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void QbSpawner::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&QbSpawner::OnFireEventServerSide>();
+	registrar.Register<&QbSpawner::OnTimerDone>();
+	registrar.Register<&QbSpawner::OnChildLoaded>();
+}
+
+void QbSpawner::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	auto gateObjID = sender->GetObjectID();
 	if (!gateObjID) return;
 	if (args == "spawnMobs") {
@@ -31,7 +44,8 @@ void QbSpawner::OnFireEventServerSide(Entity* self, Entity* sender, std::string 
 	}
 }
 
-void QbSpawner::OnTimerDone(Entity* self, std::string timerName) {
+void QbSpawner::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "SpawnMobEnemies") {
 		auto mobTable = self->GetVar<std::vector<LWOOBJID>>(u"mobTable");
 
@@ -84,7 +98,8 @@ void QbSpawner::OnTimerDone(Entity* self, std::string timerName) {
 	}
 }
 
-void QbSpawner::OnChildLoaded(Entity& self, GameMessages::ChildLoaded& childLoaded) {
+void QbSpawner::OnChildLoaded(Entity& self, GameMessages::ChildLoaded& msg) {
+	[[maybe_unused]] GameMessages::ChildLoaded& childLoaded = msg;
 	auto* const child = Game::entityManager->GetEntity(childLoaded.childID);
 	if (!child) return;
 

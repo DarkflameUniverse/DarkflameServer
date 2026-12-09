@@ -1,4 +1,5 @@
 #include "KillCounterUtil.h"
+#include "GeneralUtils.h"
 #include "Entity.h"
 #include "EntityManager.h"
 #include "dZoneManager.h"
@@ -68,7 +69,16 @@ void KillCounterUtil::SpawnerNotifies(Entity* self, const bool subscribe) {
 	}
 }
 
-void KillCounterUtil::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void KillCounterUtil::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&KillCounterUtil::OnFireEventServerSide>();
+}
+
+void KillCounterUtil::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	const auto name = GeneralUtils::ASCIIToUTF16(args);
 	if (!self->HasVar(name)) return;
 	const auto eventType = self->GetVarAsString(name);

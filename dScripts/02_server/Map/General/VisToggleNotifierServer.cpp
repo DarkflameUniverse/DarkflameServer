@@ -4,7 +4,14 @@
 #include "dZoneManager.h"
 #include "ObjectMessages.h"
 
-void VisToggleNotifierServer::OnMissionDialogueOK(Entity* self, Entity* target, int missionId, eMissionState missionState) {
+void VisToggleNotifierServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&VisToggleNotifierServer::OnMissionDialogueOK>();
+}
+
+void VisToggleNotifierServer::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionId = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 	auto itr = m_GameVariables.find(missionId);
 	if (itr != m_GameVariables.end()) {
 		bool visible = true;

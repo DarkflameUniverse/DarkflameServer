@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 #include "NiPoint3.h"
 #include "NiQuaternion.h"
 
@@ -17,13 +18,14 @@ class Spawner;
 // portal's spawner in the Lua, which has none to play: the wait for it is the Lua's 1.5 s default.
 class BossManagerServer : public CppScripts::Script {
 public:
-	void OnCollisionPhantom(Entity* self, Entity* target) override;
-	void OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1 = 0, int32_t param2 = 0) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg);
+	void OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event);
 	void NotifyCelebrationCompleted(Entity* self, Entity* player) override;
 	void NotifyPlayerRailArrived(Entity* self, Entity* activator, const std::u16string& pathName, int32_t waypointNumber) override;
 	void NotifyHitOrHealResult(Entity* self, Entity* attacker, int32_t damage) override;
 	void NotifyFireEvent(Entity* self, Entity* other, const std::string& args) override;
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 
 	// The wave Garmadon's health has dropped into: a fifth of his health lost per wave
 	static bool ReachedWave(float health, float maxHealth, int32_t nextWave);

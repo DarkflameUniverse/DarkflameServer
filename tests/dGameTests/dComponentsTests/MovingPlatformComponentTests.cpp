@@ -1149,10 +1149,11 @@ TEST_F(MovingPlatformComponentTest, OnceOnlyMoverGoesOnItsSpinnersEvent) {
 	auto* const platform = entity.AddComponent<MovingPlatformComponent>(41, "");
 	auto* const mover = platform->GetSimpleMoverSubComponent();
 	SimpleOnceOnlyMoverSpinnerEvent script;
+	entity.AddComponent<ScriptComponent>(-1, "", false)->SetScript(&script);
 
-	script.OnFireEventServerSide(&entity, &entity, "blades_on", 0, 0, 0);
+	entity.OnFireEventServerSide(&entity, "blades_on", 0, 0, 0);
 	EXPECT_EQ(mover->mState, 12u);
-	script.OnFireEventServerSide(&entity, &entity, "blades_off", 0, 0, 0);
+	entity.OnFireEventServerSide(&entity, "blades_off", 0, 0, 0);
 	EXPECT_EQ(mover->mState, 9u);
 	EXPECT_EQ(mover->mDesiredWaypointIndex, 1);
 	platform->Run(0.11f);

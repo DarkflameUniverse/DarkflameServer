@@ -1,6 +1,8 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class NjhubLavaPlayerDeathTrigger : public CppScripts::Script {
-	void OnCollisionPhantom(Entity* self, Entity* target) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg);
 };

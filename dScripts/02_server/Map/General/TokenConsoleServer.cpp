@@ -10,7 +10,12 @@
 
 //2021-05-03 - max - added script, omitted some parts related to inheritance in lua which we don't need
 
-void TokenConsoleServer::OnUse(Entity* self, Entity* user) {
+void TokenConsoleServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&TokenConsoleServer::OnUse>();
+}
+
+void TokenConsoleServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* inv = static_cast<InventoryComponent*>(user->GetComponent(eReplicaComponentType::INVENTORY));
 
 	//make sure the user has the required amount of infected bricks

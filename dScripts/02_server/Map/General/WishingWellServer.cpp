@@ -1,4 +1,5 @@
 #include "WishingWellServer.h"
+#include "GeneralUtils.h"
 #include "ScriptedActivityComponent.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -10,7 +11,13 @@
 void WishingWellServer::OnStartup(Entity* self) {
 }
 
-void WishingWellServer::OnUse(Entity* self, Entity* user) {
+void WishingWellServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&WishingWellServer::OnUse>();
+	registrar.Register<&WishingWellServer::OnTimerDone>();
+}
+
+void WishingWellServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* scriptedActivity = self->GetComponent<ScriptedActivityComponent>();
 
 	if (!scriptedActivity->TakeCost(user)) {
@@ -45,5 +52,6 @@ void WishingWellServer::OnUse(Entity* self, Entity* user) {
 	GameMessages::TerminateInteraction(user->GetObjectID(), eTerminateType::FROM_INTERACTION, self->GetObjectID()).Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
-void WishingWellServer::OnTimerDone(Entity* self, std::string timerName) {
+void WishingWellServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 }

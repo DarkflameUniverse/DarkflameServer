@@ -1,11 +1,17 @@
 #include "Binoculars.h"
+#include "GeneralUtils.h"
 #include "Character.h"
 #include "GameMessages.h"
 #include "ObjectMessages.h"
 #include "Game.h"
 #include "dServer.h"
 
-void Binoculars::OnUse(Entity* self, Entity* user) {
+void Binoculars::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&Binoculars::OnUse>();
+}
+
+void Binoculars::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	const auto number = self->GetVarAsString(u"number");
 
 	const int32_t flag = GeneralUtils::TryParse(std::to_string(Game::server->GetZoneID()).substr(0, 2) + number, 0);

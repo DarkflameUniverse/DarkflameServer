@@ -1,11 +1,13 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class TouchMissionUpdateServer : public CppScripts::Script
 {
 public:
 	void OnStartup(Entity* self) override;
-	void OnCollisionPhantom(Entity* self, Entity* target) override;
-	void OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg);
+	void OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg);
 };
 

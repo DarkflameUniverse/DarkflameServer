@@ -1,11 +1,13 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class ExplodingAsset : public CppScripts::Script
 {
 public:
 	void OnStartup(Entity* self) override;
-	void OnHit(Entity* self, Entity* attacker) override;
-	void OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnHit(Entity* self, GameMessages::OnHit& msg);
+	void OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg);
 	void ProgressPlayerMissions(Entity& self, Entity& player);
 };

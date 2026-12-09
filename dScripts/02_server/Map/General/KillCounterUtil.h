@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class Spawner;
 
@@ -11,7 +12,8 @@ class Spawner;
 class KillCounterUtil : public CppScripts::Script {
 public:
 	void OnStartup(Entity* self) override;
-	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event);
 protected:
 	// Reached max (true) or min (false)
 	virtual void ProcessEvent(Entity* self, bool upperLimitReached) {}

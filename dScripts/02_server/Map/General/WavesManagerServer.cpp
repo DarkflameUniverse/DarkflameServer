@@ -1,4 +1,5 @@
 #include "WavesManagerServer.h"
+#include "GeneralUtils.h"
 #include "Entity.h"
 #include "EntityManager.h"
 #include "BuffComponent.h"
@@ -39,7 +40,13 @@ const std::vector<std::vector<WavesManagerServer::Enemy>>& WavesManagerServer::W
 	return waves;
 }
 
-void WavesManagerServer::OnCollisionPhantom(Entity* self, Entity* target) {
+void WavesManagerServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&WavesManagerServer::OnCollisionPhantom>();
+	registrar.Register<&WavesManagerServer::OnTimerDone>();
+}
+
+void WavesManagerServer::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	if (self->GetVar<bool>(u"bStarted")) return;
 	self->SetVar<bool>(u"bStarted", true);
 	auto* const zoneControl = Game::entityManager->GetZoneControlEntity();
@@ -98,7 +105,8 @@ void WavesManagerServer::PlayCamera(Entity* self, const std::u16string& cine) {
 	}
 }
 
-void WavesManagerServer::OnTimerDone(Entity* self, std::string timerName) {
+void WavesManagerServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "ShowDoor") {
 		PlayCamera(self, DoorCam);
 		self->CancelTimer("TurnOnIndicator");

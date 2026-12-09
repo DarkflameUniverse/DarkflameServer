@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 // L_SIMPLE_MOVER_SWITCH.lua with L_BASE_SWITCH_ACTIVATED_SERVER.lua: a moving platform that a switch sends to and fro
 // (the NJ monastery's ice and lightning attic puzzles). It asks the switches in its switchGroup to tell it when they
@@ -7,7 +8,8 @@
 class SimpleMoverSwitch : public CppScripts::Script {
 public:
 	void OnStartup(Entity* self) override;
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 private:
 	void RequestSwitches(Entity* self);
 };

@@ -36,7 +36,18 @@ void BossGarmadonTornado::OnStartup(Entity* self) {
 	if (zoneControl && zoneControl->GetVar<int32_t>(u"initialPlayerCount") > 2) self->SetVar<bool>(u"LargeTeam", true);
 }
 
-void BossGarmadonTornado::OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) {
+void BossGarmadonTornado::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&BossGarmadonTornado::OnNotifyObject>();
+	registrar.Register<&BossGarmadonTornado::OnPlatformAtLastWaypoint>();
+	registrar.Register<&BossGarmadonTornado::OnProximityUpdate>();
+	registrar.Register<&BossGarmadonTornado::OnTimerDone>();
+}
+
+void BossGarmadonTornado::OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] const std::string& name = GeneralUtils::UTF16ToWTF8(event.msg.name);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
 	if (name == "FindAPath") {
 		PickPath(self);
 		self->SetVar<std::string>(u"CurrentElement", ElementalOrder[0]);
@@ -50,11 +61,14 @@ void BossGarmadonTornado::OnNotifyObject(Entity* self, Entity* sender, const std
 	}
 }
 
-void BossGarmadonTornado::OnPlatformAtLastWaypoint(Entity* self) {
+void BossGarmadonTornado::OnPlatformAtLastWaypoint(Entity* self, GameMessages::PlatformAtLastWaypoint& msg) {
 	PickPath(self);
 }
 
-void BossGarmadonTornado::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void BossGarmadonTornado::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (name != "TornadoProx" || status != "ENTER" || !entering) return;
 	auto* const destroyable = entering->GetComponent<DestroyableComponent>();
 	if (!destroyable) return;
@@ -71,7 +85,8 @@ void BossGarmadonTornado::OnProximityUpdate(Entity* self, Entity* entering, std:
 	}
 }
 
-void BossGarmadonTornado::OnTimerDone(Entity* self, std::string timerName) {
+void BossGarmadonTornado::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "BombPlayer") PickAPlayer(self);
 }
 

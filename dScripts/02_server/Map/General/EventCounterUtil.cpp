@@ -1,4 +1,5 @@
 #include "EventCounterUtil.h"
+#include "GeneralUtils.h"
 #include "Entity.h"
 #include "EntityManager.h"
 
@@ -24,7 +25,16 @@ void EventCounterUtil::OnStartup(Entity* self) {
 	self->SetVar<int32_t>(u"counter", cntMin);
 }
 
-void EventCounterUtil::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void EventCounterUtil::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&EventCounterUtil::OnFireEventServerSide>();
+}
+
+void EventCounterUtil::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	auto counter = self->GetVar<int32_t>(u"counter");
 	const auto cntMax = self->GetVar<int32_t>(u"max");
 	const auto name = GeneralUtils::ASCIIToUTF16(args);

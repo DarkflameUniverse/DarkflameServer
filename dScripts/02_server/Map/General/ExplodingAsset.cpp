@@ -1,4 +1,6 @@
 #include "ExplodingAsset.h"
+#include "EntityManager.h"
+#include "GeneralUtils.h"
 #include "DestroyableComponent.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -40,7 +42,13 @@ void ExplodingAsset::ProgressPlayerMissions(Entity& self, Entity& player) {
 	}
 }
 
-void ExplodingAsset::OnHit(Entity* self, Entity* attacker) {
+void ExplodingAsset::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&ExplodingAsset::OnHit>();
+	registrar.Register<&ExplodingAsset::OnProximityUpdate>();
+}
+
+void ExplodingAsset::OnHit(Entity* self, GameMessages::OnHit& msg) {
+	[[maybe_unused]] Entity* attacker = msg.attacker;
 	const auto* const proximityComponent = self->GetComponent<ProximityMonitorComponent>();
 	if (!proximityComponent) return;
 
@@ -87,7 +95,10 @@ void ExplodingAsset::OnHit(Entity* self, Entity* attacker) {
 	}
 }
 
-void ExplodingAsset::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void ExplodingAsset::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	auto* destuctableComponent = entering->GetComponent<DestroyableComponent>();
 
 	if (destuctableComponent == nullptr) return;
