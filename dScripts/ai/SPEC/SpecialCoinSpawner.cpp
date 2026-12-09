@@ -6,7 +6,14 @@ void SpecialCoinSpawner::OnStartup(Entity* self) {
 	self->SetProximityRadius(1.5f, "powerupEnter");
 }
 
-void SpecialCoinSpawner::OnProximityUpdate(Entity* self, Entity* entering, const std::string name, const std::string status) {
+void SpecialCoinSpawner::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&SpecialCoinSpawner::OnProximityUpdate>();
+}
+
+void SpecialCoinSpawner::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] const std::string name = msg.name;
+	[[maybe_unused]] const std::string status = msg.status;
 	if (name != "powerupEnter" && status != "ENTER") return;
 	if (!entering->IsPlayer()) return;
 	auto character = entering->GetCharacter();

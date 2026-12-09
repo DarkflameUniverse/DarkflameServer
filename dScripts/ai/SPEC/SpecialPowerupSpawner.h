@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class SpecialPowerupSpawner : public CppScripts::Script {
 public:
@@ -7,7 +8,8 @@ public:
 		m_SkillId = skillId;
 	};
 	void OnStartup(Entity* self) override;
-	void OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg);
 private:
 	uint32_t m_SkillId = 0;
 };

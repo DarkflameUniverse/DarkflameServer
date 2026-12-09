@@ -1,10 +1,13 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 #include "FvRacePillarServer.h"
 
 class FvRacePillarABCServer : public FvRacePillarServer {
-	void OnCollisionPhantom(Entity* self, Entity* target) override;
-	void OnTimerDone(Entity* self, std::string timerName) override;
+public:
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg);
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 private:
 	const LOT m_PillarA = 11946;
 	const LOT m_PillarB = 11947;

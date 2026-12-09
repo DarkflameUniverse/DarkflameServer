@@ -8,7 +8,12 @@
 #include "SkillComponent.h"
 #include "eMissionTaskType.h"
 
-void RaceImagineCrateServer::OnDie(Entity* self, Entity* killer) {
+void RaceImagineCrateServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&RaceImagineCrateServer::OnDie>();
+}
+
+void RaceImagineCrateServer::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	if (self->GetVar<bool>(u"bIsDead")) {
 		return;
 	}

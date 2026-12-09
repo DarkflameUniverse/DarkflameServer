@@ -7,7 +7,12 @@
 #include "MissionComponent.h"
 #include "eMissionTaskType.h"
 
-void FvRaceSmashEggImagineServer::OnDie(Entity* self, Entity* killer) {
+void FvRaceSmashEggImagineServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FvRaceSmashEggImagineServer::OnDie>();
+}
+
+void FvRaceSmashEggImagineServer::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	if (killer != nullptr) {
 		auto* destroyableComponent = killer->GetComponent<DestroyableComponent>();
 		if (destroyableComponent != nullptr) {
