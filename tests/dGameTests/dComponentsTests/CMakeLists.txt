@@ -15,6 +15,7 @@ set(DCOMPONENTS_TESTS
 	"MissionReceivedTests.cpp"
 	"ActivityReceivedTests.cpp"
 	"BoxReceivedTests.cpp"
+	"ScriptMessageTests.cpp"
 	"PossessionReceivedTests.cpp"
 	"RacingReceivedTests.cpp"
 	"VehicleReceivedTests.cpp"
