@@ -1005,3 +1005,42 @@ TEST_F(ChatPacketsTests, MinimumChatModeIsTheLowestReader) {
 	EXPECT_EQ(MinimumChatMode::Of({ eGameMasterLevel::OPERATOR }), static_cast<uint8_t>(eGameMasterLevel::OPERATOR));
 	EXPECT_EQ(MinimumChatMode::Of({ eGameMasterLevel::OPERATOR, eGameMasterLevel::CIVILIAN }), 0);
 }
+
+// A chat packet the world routes on: the sender, then the client's bytes up to the end of the packet
+TEST_F(ChatPacketsTests, RoutedFromClientRoundTrip) {
+	const std::vector<std::vector<uint8_t>> payloads = { {}, { 0x01 }, { 0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0xFF, 0x10 } };
+	for (const auto& payload : payloads) {
+		ChatPackets::RoutedFromClient sent(static_cast<uint8_t>(MessageType::Chat::GUILD_INVITE));
+		sent.senderID = 0x1000000000000001LL;
+		sent.data = payload;
+		const auto read = RoundTrip(sent);
+		EXPECT_EQ(read.senderID, sent.senderID);
+		EXPECT_EQ(read.data, payload);
+
+		// The packet starts with the header the id names
+		RakNet::BitStream packet;
+		sent.WritePacket(packet);
+		packet.ResetReadPointer();
+		LUBitStream header;
+		ASSERT_TRUE(header.ReadHeader(packet));
+		EXPECT_EQ(header.internalPacketID, static_cast<uint32_t>(MessageType::Chat::GUILD_INVITE));
+		ChatPackets::RoutedFromClient again;
+		ASSERT_TRUE(again.Deserialize(packet));
+		EXPECT_EQ(again.data, payload);
+	}
+}
+
+// Without the sender's whole object ID there is nothing to read
+TEST_F(ChatPacketsTests, RoutedFromClientNeedsTheSender) {
+	ChatPackets::RoutedFromClient sent;
+	sent.senderID = 0x0102030405060708LL;
+	sent.data = { 1, 2, 3 };
+	RakNet::BitStream full;
+	sent.Serialize(full);
+	for (uint32_t bits = 0; bits < 64; bits++) {
+		RakNet::BitStream prefix;
+		if (bits > 0) prefix.WriteBits(full.GetData(), bits, false);
+		ChatPackets::RoutedFromClient read;
+		EXPECT_FALSE(read.Deserialize(prefix)) << bits << " bits";
+	}
+}
