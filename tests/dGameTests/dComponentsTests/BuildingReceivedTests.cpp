@@ -340,3 +340,33 @@ TEST_F(BuildingReceivedTests, ReportsAreTakenFromAnyPlayerToAnyObject) {
 	internal.sender = visitor.get();
 	EXPECT_FALSE(object.HandleMsg(internal));
 }
+
+// The requests that name only the sender's own items are heard from any object's address, but only act for the player
+// that sent them: a message from nobody, or a server's own send, does nothing
+TEST_F(BuildingReceivedTests, OwnItemRequestsAreTakenFromAnyPlayerToAnyObject) {
+	GameMessages::ModularBuildMoveAndEquip move;
+	move.templateID = 8092;
+	GameMessages::ModularBuildConvertModel convert;
+	convert.modelID = 0x1000000000000900LL;
+	GameMessages::UnUseBBBModel unUse;
+	unUse.modelID = 0x1000000000000901LL;
+
+	info.lot = 999;
+	Entity object(0x0000400000000501LL, info);
+	object.Initialize();
+	Entity player(0x1000000000000504LL, info);
+	player.Initialize();
+	for (auto* const target : { &object, &player }) {
+		EXPECT_TRUE(Deliver(move, *target, visitor.get()));
+		EXPECT_TRUE(Deliver(convert, *target, visitor.get()));
+		EXPECT_TRUE(Deliver(unUse, *target, visitor.get()));
+	}
+	// an address with no player
+	EXPECT_FALSE(Deliver(move, object, nullptr));
+	EXPECT_FALSE(Deliver(convert, object, nullptr));
+	EXPECT_FALSE(Deliver(unUse, object, nullptr));
+	// a send of the server's own
+	GameMessages::NetGameMsgEvent<GameMessages::ModularBuildMoveAndEquip> internal(move);
+	internal.sender = visitor.get();
+	EXPECT_FALSE(object.HandleMsg(internal));
+}

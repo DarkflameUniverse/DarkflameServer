@@ -243,24 +243,17 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ModularBuildMoveAndEquip::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		User* user = UserManager::Instance()->GetUser(sysAddr);
-		if (!user) return;
-		Entity* character = Game::entityManager->GetEntity(user->GetLoggedInChar());
-		if (!character) return;
-
+	bool MoveModularBuildToModels(Entity& player, const LOT templateID) {
 		LOG("Build and move");
 
-		InventoryComponent* inv = static_cast<InventoryComponent*>(character->GetComponent(eReplicaComponentType::INVENTORY));
-		if (!inv) return;
+		auto* const inv = player.GetComponent<InventoryComponent>();
+		if (!inv) return false;
 
-		auto* item = inv->FindItemByLot(templateID, TEMP_MODELS);
-
-		if (item == nullptr) {
-			return;
-		}
+		auto* const item = inv->FindItemByLot(templateID, TEMP_MODELS);
+		if (!item) return false;
 
 		inv->MoveItemToInventory(item, eInventoryType::MODELS, 1, false, true);
+		return true;
 	}
 
 	void ModularBuildConvertModel::Serialize(RakNet::BitStream& bitStream) const {
@@ -272,25 +265,19 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ModularBuildConvertModel::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		User* user = UserManager::Instance()->GetUser(sysAddr);
-		if (!user) return;
-		Entity* character = Game::entityManager->GetEntity(user->GetLoggedInChar());
-		if (!character) return;
-		InventoryComponent* inv = static_cast<InventoryComponent*>(character->GetComponent(eReplicaComponentType::INVENTORY));
-		if (!inv) return;
+	bool DisassembleModularBuild(Entity& player, const LWOOBJID modelID) {
+		auto* const inv = player.GetComponent<InventoryComponent>();
+		if (!inv) return false;
 
-		auto* item = inv->FindItemById(modelID);
-
-		if (item == nullptr) {
-			return;
-		}
+		auto* const item = inv->FindItemById(modelID);
+		if (!item) return false;
 
 		item->Disassemble(TEMP_MODELS);
 
 		Database::Get()->DeleteUgcBuild(item->GetSubKey());
 
 		item->SetCount(item->GetCount() - 1, false, false, true, eLootSourceType::QUICKBUILD);
+		return true;
 	}
 
 	void SetBuildMode::Serialize(RakNet::BitStream& bitStream) const {
@@ -374,13 +361,6 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, worldPos, NiPoint3Constant::ZERO));
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, worldRot, QuatUtils::IDENTITY));
 		return true;
-	}
-
-	// The brick by brick messages are about the sender's own build (the client sends them for its character)
-	void UnUseBBBModel::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* player = PlayerManager::GetPlayer(sysAddr);
-		if (!player) return;
-		BrickByBrick::ReturnModel(*player, modelID, bHasWorldTransform, worldPos, worldRot);
 	}
 
 	void BBBLoadItemRequest::Serialize(RakNet::BitStream& bitStream) const {

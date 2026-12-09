@@ -60,6 +60,8 @@
 #include "QuickBuildComponent.h"
 #include "BuildBorderComponent.h"
 #include "PropertyMessages.h"
+#include "BuildingMessages.h"
+#include "BrickByBrick.h"
 #include "PlayerReports.h"
 #include "MovementAIComponent.h"
 #include "VendorComponent.h"
@@ -481,6 +483,9 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgRequestServerObjectInfo);
 	RegisterMsg(&Entity::MsgReportOffensiveModel);
 	RegisterMsg(&Entity::MsgReportOffensiveProperty);
+	RegisterMsg(&Entity::MsgModularBuildMoveAndEquip);
+	RegisterMsg(&Entity::MsgModularBuildConvertModel);
+	RegisterMsg(&Entity::MsgUnUseBBBModel);
 	RegisterMsg(&Entity::MsgDropClientLoot);
 	RegisterMsg(&Entity::MsgGetFactionTokenType);
 	RegisterMsg(&Entity::MsgChildRemoved);
@@ -1870,6 +1875,25 @@ bool Entity::MsgReportOffensiveModel(GameMessages::NetGameMsgEvent<GameMessages:
 bool Entity::MsgReportOffensiveProperty(GameMessages::NetGameMsgEvent<GameMessages::ReportOffensiveProperty>& event) {
 	if (!event.IsFromClient() || !event.sender) return false;
 	PlayerReports::ReportOffensiveProperty(event.sender, event.msg.description, event.msg.propertyPlaqueObjectID);
+	return true;
+}
+
+bool Entity::MsgModularBuildMoveAndEquip(GameMessages::NetGameMsgEvent<GameMessages::ModularBuildMoveAndEquip>& event) {
+	// Acts only on the sender's own player and its items, whichever object it was addressed to
+	if (!event.IsFromClient() || !event.sender) return false;
+	GameMessages::MoveModularBuildToModels(*event.sender, event.msg.templateID);
+	return true;
+}
+
+bool Entity::MsgModularBuildConvertModel(GameMessages::NetGameMsgEvent<GameMessages::ModularBuildConvertModel>& event) {
+	if (!event.IsFromClient() || !event.sender) return false;
+	GameMessages::DisassembleModularBuild(*event.sender, event.msg.modelID);
+	return true;
+}
+
+bool Entity::MsgUnUseBBBModel(GameMessages::NetGameMsgEvent<GameMessages::UnUseBBBModel>& event) {
+	if (!event.IsFromClient() || !event.sender) return false;
+	BrickByBrick::ReturnModel(*event.sender, event.msg.modelID, event.msg.bHasWorldTransform, event.msg.worldPos, event.msg.worldRot);
 	return true;
 }
 
