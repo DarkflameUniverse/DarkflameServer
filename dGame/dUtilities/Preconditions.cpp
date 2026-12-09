@@ -15,6 +15,7 @@
 #include "ObjectMessages.h"
 #include "eMissionState.h"
 #include "PetComponent.h"
+#include "MiniGameControlComponent.h"
 
 std::map<uint32_t, Precondition*> Preconditions::cache = {};
 
@@ -122,6 +123,10 @@ uint32_t Precondition::RacingLicenceLevel(const eMissionState licenceMission) {
 	return completed ? 1 : 0;
 }
 
+bool Precondition::MinigameTeamPasses(const uint32_t team, const uint32_t value) {
+	return team != 0 && team == value;
+}
+
 bool Precondition::ItemCountPasses(const PreconditionType type, const uint32_t held, const uint32_t count) {
 	// LWOPreconditionComponent::CheckPrecondition: type 3 is the opposite of type 2's count check
 	return type == PreconditionType::DoesNotHaveItem ? held < count : held >= count;
@@ -171,7 +176,8 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 	case PreconditionType::InBuild:
 		return character->GetBuildMode();
 	case PreconditionType::TeamCheck:
-		return false; // TODO: requires knowing the player's minigame team assignment (red/blue etc.); DLU does not track this per-player
+		// The player's team in the zone control object's minigame (MiniGameGetTeam); no team fails
+		return MinigameTeamPasses(MiniGameControlComponent::GetZoneTeam(player->GetObjectID()), value);
 	case PreconditionType::IsPetTaming:
 		return PetComponent::GetTamingPet(player->GetObjectID()) != nullptr;
 	case PreconditionType::HasFaction:

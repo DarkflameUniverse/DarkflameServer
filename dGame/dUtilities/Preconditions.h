@@ -21,7 +21,7 @@ enum class PreconditionType
 	HasFlag,
 	WithinShape,
 	InBuild,
-	TeamCheck,
+	TeamCheck, // the player's minigame team (the zone control object's)
 	IsPetTaming,
 	HasFaction,
 	DoesNotHaveFaction,
@@ -79,6 +79,9 @@ public:
 
 	// That mission
 	static constexpr uint32_t RACING_LICENCE_MISSION = 637;
+
+	// Whether a player in this minigame team (0: none) meets a TeamCheck value, a team number
+	static bool MinigameTeamPasses(uint32_t team, uint32_t value);
 
 	// Whether holding this many of a LOT meets a HasItem (enough) or a DoesNotHaveItem (fewer) precondition
 	static bool ItemCountPasses(PreconditionType type, uint32_t held, uint32_t count);
