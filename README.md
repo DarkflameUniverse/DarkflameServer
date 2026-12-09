@@ -152,6 +152,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   brick built ones 2 (so premade models with animations animate, as live); modelBehaviors is the behavior count, sent
   only on models with behaviors; the type the behavior editor gives a model is saved (properties_contents.model_type,
   new migration) and sent on the next load.
+* **Database fixes (2026-12-08):** on MySQL, a client reporting a processor revision above 32767 had its system info
+  refused (16-bit values were sent signed), and an account that was ever a zone editor or held a zone lock could not
+  be deleted; both work now.
+* **Physics system component on the wire (2026-12-08):** objects with the client's physics system component (the
+  "LUP created object" LOTs) send its position block, as the client reads it; before, a spawned one was misread.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
