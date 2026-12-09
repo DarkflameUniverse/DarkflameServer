@@ -140,3 +140,29 @@ TEST_F(CharacterComponentSaveTests, PendingLandingIsSpentByTheLoad) {
 	component->WriteSaveData(doc);
 	EXPECT_EQ(Char(doc)->Attribute("lpnd"), nullptr);
 }
+
+// A zone statistic without its map is read as map 0, what a fresh entry has (it was read uninitialised); the counts it
+// has are kept and written under that map
+TEST_F(CharacterComponentSaveTests, ZoneStatisticWithoutMapTakesTheDefault) {
+	tinyxml2::XMLDocument doc;
+	Parse(doc, R"(<obj><mf/><char rpt="1"><zs><s ac="3" cc="4" es="5" qbc="6"/><s map="1200" ac="7"/></zs></char></obj>)");
+	Character character(1, nullptr);
+	Entity player(87, info);
+	auto* const component = player.AddComponent<CharacterComponent>(-1, &character, UNASSIGNED_SYSTEM_ADDRESS);
+	{
+		// The pattern goes on the stack right before the load, so an unread map shows
+		volatile unsigned char scratch[4096];
+		for (auto& byte : scratch) byte = 0xAB;
+	}
+	component->LoadFromSaveData(doc);
+	ASSERT_EQ(component->GetZoneStatistics().size(), 2u);
+	ASSERT_TRUE(component->GetZoneStatistics().contains(0));
+	EXPECT_EQ(component->GetZoneStatistics().at(0).m_AchievementsCollected, 3u);
+	EXPECT_EQ(component->GetZoneStatistics().at(0).m_QuickBuildsCompleted, 6u);
+	EXPECT_TRUE(component->GetZoneStatistics().contains(1200));
+
+	component->WriteSaveData(doc);
+	std::set<std::pair<int, int>> seen;
+	for (const auto* s = Char(doc)->FirstChildElement("zs")->FirstChildElement("s"); s; s = s->NextSiblingElement("s")) seen.insert({ s->IntAttribute("map", -1), s->IntAttribute("ac") });
+	EXPECT_EQ(seen, (std::set<std::pair<int, int>>{ { 0, 3 }, { 1200, 7 } }));
+}
