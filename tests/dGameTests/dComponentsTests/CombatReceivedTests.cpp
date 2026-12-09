@@ -7,6 +7,7 @@
 #include "Character.h"
 #include "CharacterComponent.h"
 #include "CombatMessages.h"
+#include "ControllablePhysicsComponent.h"
 #include "CppScripts.h"
 #include "DestroyableComponent.h"
 #include "Entity.h"
@@ -47,6 +48,7 @@ protected:
 	std::unique_ptr<Character> otherCharacter;
 	DestroyableComponent* destroyable{};
 	DestroyableComponent* npcDestroyable{};
+	ControllablePhysicsComponent* physics{};
 	ResurrectProbe probe;
 
 	static SystemAddress OtherAddress() {
@@ -73,6 +75,7 @@ protected:
 		destroyable = player->AddComponent<DestroyableComponent>(-1);
 		destroyable->SetMaxHealth(10.0f);
 		destroyable->SetHealth(10);
+		physics = player->AddComponent<ControllablePhysicsComponent>(-1);
 		other = std::make_unique<Entity>(PLAYER + 1, info);
 		otherCharacter = std::make_unique<Character>(2, nullptr);
 		other->SetCharacter(otherCharacter.get());
@@ -178,4 +181,24 @@ TEST_F(CombatReceivedTests, ResurrectTellsTheScriptedObjectsOnlyForTheSender) {
 
 	EXPECT_TRUE(Deliver(GameMessages::Resurrect{}, *player, player.get()));
 	EXPECT_EQ(probe.resurrected, std::vector<LWOOBJID>{ PLAYER });
+}
+
+// The bubble buff starts and ends for the player that asked, and ending it is confirmed to that player
+TEST_F(CombatReceivedTests, BubbleBuffIsForTheSenderOnly) {
+	GameMessages::ActivateBubbleBuff activate;
+	activate.wszType = u"skunk";
+	EXPECT_FALSE(Deliver(activate, *player, other.get(), OtherAddress()));
+	EXPECT_FALSE(physics->GetIsInBubble());
+	EXPECT_TRUE(Deliver(activate, *player, player.get()));
+	EXPECT_TRUE(physics->GetIsInBubble());
+
+	auto sent = Capture([&] { EXPECT_FALSE(Deliver(GameMessages::DeactivateBubbleBuff{}, *player, other.get(), OtherAddress())); });
+	EXPECT_TRUE(physics->GetIsInBubble());
+	EXPECT_TRUE(SentGameMessages<GameMessages::DeactivateBubbleBuffFromServer>(sent).empty());
+
+	sent = Capture([&] { EXPECT_TRUE(Deliver(GameMessages::DeactivateBubbleBuff{}, *player, player.get())); });
+	EXPECT_FALSE(physics->GetIsInBubble());
+	const auto confirmed = SentGameMessages<GameMessages::DeactivateBubbleBuffFromServer>(sent);
+	ASSERT_EQ(confirmed.size(), 1u);
+	EXPECT_EQ(confirmed[0].target, PLAYER);
 }

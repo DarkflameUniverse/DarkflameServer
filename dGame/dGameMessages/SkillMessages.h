@@ -66,7 +66,6 @@ namespace GameMessages {
 		SelectSkill() : NetGameMsg(MessageType::Game::SELECT_SKILL) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		// Not read by DLU: the old handler ignored the payload, so a message without it is still accepted.
 		bool bFromSkillSet{ false };

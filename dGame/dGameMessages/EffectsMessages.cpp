@@ -478,54 +478,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void PlayEmote::Handle(Entity& entityRef, const SystemAddress& sysAddr) {
-		Entity* entity = &entityRef;
-		LOG_DEBUG("Emote (%i) (%llu)", emoteID, targetID);
-
-		//TODO: If targetID != 0, and we have one of the "perform emote" missions, complete them.
-
-		if (emoteID == 0) return;
-		std::string sAnimationName = "deaded"; //Default name in case we fail to get the emote
-
-		CDEmoteTableTable* emotes = CDClientManager::GetTable<CDEmoteTableTable>();
-		if (emotes) {
-			CDEmoteTable* emote = emotes->GetEmote(emoteID);
-			if (emote) sAnimationName = emote->animationName;
-		}
-
-		GameMessages::EmotePlayed msg;
-		msg.target = entity->GetObjectID();
-		msg.emoteID = emoteID;
-		msg.targetID = targetID;      // The emote’s target entity or 0 if none
-		msg.Send(UNASSIGNED_SYSTEM_ADDRESS);  // Broadcast to all clients
-
-		MissionComponent* missionComponent = entity->GetComponent<MissionComponent>();
-		if (!missionComponent) return;
-
-		if (targetID != LWOOBJID_EMPTY) {
-			auto* targetEntity = Game::entityManager->GetEntity(targetID);
-
-			LOG_DEBUG("Emote target found (%d)", targetEntity != nullptr);
-
-			if (targetEntity != nullptr) {
-				targetEntity->OnEmoteReceived(emoteID, entity);
-				missionComponent->Progress(eMissionTaskType::EMOTE, emoteID, targetID);
-			}
-		} else {
-			LOG_DEBUG("Target ID is empty, using backup");
-			const auto scriptedEntities = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPT);
-
-			const auto& referencePoint = entity->GetPosition();
-
-			for (auto* scripted : scriptedEntities) {
-				if (Vector3::DistanceSquared(scripted->GetPosition(), referencePoint) > 5.0f * 5.0f) continue;
-
-				scripted->OnEmoteReceived(emoteID, entity);
-				missionComponent->Progress(eMissionTaskType::EMOTE, emoteID, scripted->GetObjectID());
-			}
-		}
-	}
-
 	void SetEmoteLockState::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bLock);
 		bitStream.Write(emoteID);

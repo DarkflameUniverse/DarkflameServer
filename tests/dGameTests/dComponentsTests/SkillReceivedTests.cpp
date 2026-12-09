@@ -8,6 +8,7 @@
 #include "CDClientManager.h"
 #include "CDSkillBehaviorTable.h"
 #include "DestroyableComponent.h"
+#include "EffectsMessages.h"
 #include "Entity.h"
 #include "EntityManager.h"
 #include "PossessableComponent.h"
@@ -211,4 +212,35 @@ TEST_F(SkillReceivedTests, CasterDeadEndsTheSkillOfADeadCaster) {
 	destroyable->SetIsDead(true);
 	EXPECT_TRUE(Deliver(dead, *player, player.get()));
 	EXPECT_FALSE(npcSkills->IsSkillPending(9));
+}
+
+// The first skill the player picks fixes the invisible items once
+TEST_F(SkillReceivedTests, SelectSkillClearsTheFirstTimeFlagOfTheSender) {
+	player->SetVar<bool>(u"dlu_first_time_load", true);
+	EXPECT_FALSE(Deliver(GameMessages::SelectSkill{}, *player, other.get()));
+	EXPECT_TRUE(player->GetVar<bool>(u"dlu_first_time_load"));
+	EXPECT_TRUE(Deliver(GameMessages::SelectSkill{}, *player, player.get()));
+	EXPECT_FALSE(player->GetVar<bool>(u"dlu_first_time_load"));
+}
+
+// An emote is shown to everyone as played by the player that sent it, and by nobody else
+TEST_F(SkillReceivedTests, PlayEmoteIsBroadcastForTheSender) {
+	GameMessages::PlayEmote emote;
+	emote.emoteID = 5;
+	auto sent = Capture([&] { EXPECT_FALSE(Deliver(emote, *player, other.get())); });
+	EXPECT_TRUE(SentGameMessages<GameMessages::EmotePlayed>(sent).empty());
+	sent = Capture([&] { EXPECT_FALSE(Deliver(emote, *npc, player.get())); });
+	EXPECT_TRUE(SentGameMessages<GameMessages::EmotePlayed>(sent).empty());
+
+	sent = Capture([&] { EXPECT_TRUE(Deliver(emote, *player, player.get())); });
+	const auto played = SentGameMessages<GameMessages::EmotePlayed>(sent);
+	ASSERT_EQ(played.size(), 1u);
+	EXPECT_EQ(played[0].target, PLAYER);
+	EXPECT_EQ(played[0].emoteID, 5);
+	EXPECT_TRUE(sent[0].broadcast);
+}
+
+TEST_F(SkillReceivedTests, PlayEmoteZeroIsIgnored) {
+	const auto sent = Capture([&] { EXPECT_TRUE(Deliver(GameMessages::PlayEmote{}, *player, player.get())); });
+	EXPECT_TRUE(sent.empty());
 }

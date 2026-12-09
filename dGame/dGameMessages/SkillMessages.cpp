@@ -83,17 +83,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	// Currently not actually used for our implementation, however its used right now to get around invisible inventory items in the client.
-	void SelectSkill::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto var = entity.GetVar<bool>(u"dlu_first_time_load");
-		if (var) {
-			entity.SetVar<bool>(u"dlu_first_time_load", false);
-			InventoryComponent* inventoryComponent = entity.GetComponent<InventoryComponent>();
-
-			if (inventoryComponent) inventoryComponent->FixInvisibleItems();
-		}
-	}
-
 	void StartSkill::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bUsedMouse);
 		BitStreamUtils::WriteOptional(bitStream, consumableItemID, LWOOBJID_EMPTY);

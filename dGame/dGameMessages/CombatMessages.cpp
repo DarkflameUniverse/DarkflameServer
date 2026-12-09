@@ -350,27 +350,10 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ActivateBubbleBuff::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto bubbleType = eBubbleType::DEFAULT;
-		if (wszType == u"skunk") bubbleType = eBubbleType::SKUNK;
-		else if (wszType == u"energy") bubbleType = eBubbleType::ENERGY;
-
-		auto controllablePhysicsComponent = entity.GetComponent<ControllablePhysicsComponent>();
-		if (controllablePhysicsComponent) controllablePhysicsComponent->ActivateBubbleBuff(bubbleType, bSpecialAnims);
-	}
-
 	void DeactivateBubbleBuff::Serialize(RakNet::BitStream& bitStream) const {}
 
 	bool DeactivateBubbleBuff::Deserialize(RakNet::BitStream& bitStream) {
 		return true;
-	}
-
-	void DeactivateBubbleBuff::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto controllablePhysicsComponent = entity.GetComponent<ControllablePhysicsComponent>();
-		if (controllablePhysicsComponent) controllablePhysicsComponent->DeactivateBubbleBuff();
-		DeactivateBubbleBuffFromServer deactivate;
-		deactivate.target = entity.GetObjectID();
-		deactivate.Send(entity.GetSystemAddress());
 	}
 
 	void DeactivateBubbleBuffFromServer::Serialize(RakNet::BitStream& bitStream) const {}
