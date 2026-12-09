@@ -42,6 +42,7 @@ namespace GameMessages {
 	struct ReportBug;
 	struct GetHotPropertyData;
 	struct VerifyAck;
+	struct ModularAssemblyNIFCompleted;
 	struct PlayerLoaded;
 }
 
@@ -461,6 +462,10 @@ private:
 	// Messages a client sends that nothing is done with (the leaderboard summary is only ever sent to a client)
 	bool MsgSendActivitySummaryLeaderboardData(GameMessages::NetGameMsgEvent<GameMessages::SendActivitySummaryLeaderboardData>& event);
 	bool MsgVerifyAck(GameMessages::NetGameMsgEvent<GameMessages::VerifyAck>& event);
+
+	// The client's player finished loading the parts of a modular assembly (a car or rocket). Only the player that sent it
+	// is heard; the server has nothing to do for it.
+	bool MsgModularAssemblyNIFCompleted(GameMessages::NetGameMsgEvent<GameMessages::ModularAssemblyNIFCompleted>& event);
 
 	/**
 	 * The map of active venture vision effects

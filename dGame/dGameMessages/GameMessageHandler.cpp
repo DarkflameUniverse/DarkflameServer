@@ -70,7 +70,7 @@ namespace {
 		// Racing
 		{ MODULE_ASSEMBLY_QUERY_DATA, []() { return std::make_unique<Received<ModuleAssemblyQueryData>>(); } },
 		{ VEHICLE_SET_WHEEL_LOCK_STATE, []() { return std::make_unique<Received<VehicleSetWheelLockState>>(); } },
-		{ MODULAR_ASSEMBLY_NIF_COMPLETED, []() { return std::make_unique<ModularAssemblyNIFCompleted>(); } },
+		{ MODULAR_ASSEMBLY_NIF_COMPLETED, []() { return std::make_unique<Received<ModularAssemblyNIFCompleted>>(); } },
 		{ RACING_CLIENT_READY, []() { return std::make_unique<Received<RacingClientReady>>(); } },
 		{ NOTIFY_SERVER_VEHICLE_ADD_PASSIVE_BOOST_ACTION, []() { return std::make_unique<Received<VehicleNotifyServerAddPassiveBoostAction>>(); } },
 		{ NOTIFY_SERVER_VEHICLE_REMOVE_PASSIVE_BOOST_ACTION, []() { return std::make_unique<Received<VehicleNotifyServerRemovePassiveBoostAction>>(); } },
