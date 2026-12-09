@@ -113,83 +113,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ClientTradeRequest::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// A player asks for their own trade
-		if (!entity.IsPlayer() || entity.GetSystemAddress() != sysAddr) {
-			LOG("Object %llu (LOT %i) is not the player that sent a trade request for it", entity.GetObjectID(), entity.GetLOT());
-			return;
-		}
-
-		// Check if the player has restricted trade access
-		auto* character = entity.GetCharacter();
-		if (!character || !character->GetParentUser()) return;
-		const bool restrictTradeOnMute = UserManager::Instance()->GetMuteRestrictTrade();
-
-		if (character->HasPermission(ePermissionMap::RestrictedTradeAccess) || (restrictTradeOnMute && character->GetParentUser()->GetIsMuted())) {
-			// Send a message to the player
-			ChatPackets::SendSystemMessage(
-				sysAddr,
-				u"Your character has restricted trade access."
-			);
-
-			return;
-		}
-
-		auto* invitee = Game::entityManager->GetEntity(i64Invitee);
-		const bool inviteeFound = invitee != nullptr && invitee->IsPlayer();
-
-		// Live told the requester what became of the request (ServerTradeInitialReply), also when the request
-		// accepts an invitation
-		const auto result = TradingManager::InviteResult(inviteeFound, inviteeFound ? TradingManager::Instance()->GetPlayerTrade(i64Invitee).get() : nullptr, entity.GetObjectID());
-		const auto sendReply = [&]() {
-			ServerTradeInitialReply reply;
-			reply.target = entity.GetObjectID();
-			reply.i64Invitee = i64Invitee;
-			reply.resultType = static_cast<int32_t>(result);
-			if (inviteeFound && invitee->GetCharacter()) reply.wsName = GeneralUtils::UTF8ToUTF16(invitee->GetCharacter()->GetName());
-			reply.Send(sysAddr);
-		};
-		if (result != eTradeInviteResult::INVITE_SENT) sendReply();
-
-		if (result == eTradeInviteResult::INVITE_SENT) {
-			character = invitee->GetCharacter();
-			if (!character || !character->GetParentUser()) return;
-
-			if (character->HasPermission(ePermissionMap::RestrictedTradeAccess) || (restrictTradeOnMute && character->GetParentUser()->GetIsMuted())) {
-				// Send a message to the player
-				ChatPackets::SendSystemMessage(
-					sysAddr,
-					u"The character you are trying to trade with has restricted trade access."
-				);
-
-				return;
-			}
-
-			LOG("Trade request to (%llu)", i64Invitee);
-
-			const auto& trade = TradingManager::Instance()->GetPlayerTrade(entity.GetObjectID());
-
-			if (trade != nullptr) {
-				if (!trade->IsParticipant(i64Invitee)) {
-					TradingManager::Instance()->CancelTrade(entity.GetObjectID(), trade->GetTradeId());
-
-					TradingManager::Instance()->NewTrade(entity.GetObjectID(), i64Invitee);
-				}
-			} else {
-				TradingManager::Instance()->NewTrade(entity.GetObjectID(), i64Invitee);
-			}
-
-			sendReply();
-
-			ServerTradeInvite invite;
-			invite.target = i64Invitee;
-			invite.bNeedInvitePopUp = bNeedInvitePopUp;
-			invite.i64Requestor = entity.GetObjectID();
-			invite.wsName = GeneralUtils::UTF8ToUTF16(entity.GetCharacter()->GetName());
-			invite.Send(invitee->GetSystemAddress());
-		}
-	}
-
 	void ServerTradeInvite::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bNeedInvitePopUp);
 		bitStream.Write(i64Requestor);
@@ -240,43 +163,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ClientTradeUpdate::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		LOG("Trade update from (%llu) -> (%llu), (%i)", entity.GetObjectID(), i64Currency, static_cast<uint32_t>(inventoryMap.size()));
-
-		std::vector<TradeItem> items{};
-
-		for (const auto& entry : inventoryMap) {
-			const auto unknown1 = entry.subkey.value_or(0);
-			const auto unknown2 = entry.count.value_or(0);
-			const auto unknown3 = entry.inventoryType.value_or(0);
-
-			items.push_back({ entry.key, entry.templateID, unknown2 });
-
-			LOG("Trade item from (%llu) -> (%llu)/(%llu), (%i), (%llu), (%i), (%i)", entity.GetObjectID(), entry.key, entry.itemID, entry.templateID, unknown1, unknown2, unknown3);
-		}
-
-		const auto& trade = TradingManager::Instance()->GetPlayerTrade(entity.GetObjectID());
-
-		if (trade == nullptr) return;
-
-		const auto* const inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (!inventoryComponent) return;
-
-		// The LOT and the count the trade works with come from the items the player holds
-		const auto resolvedItems = Trade::ResolveOffer(items, Trade::HeldIn(*inventoryComponent));
-
-		if (!resolvedItems) {
-			LOG("Trade update from (%llu) does not match the items they hold, ignoring it", entity.GetObjectID());
-			return;
-		}
-
-		trade->SetCoins(entity.GetObjectID(), i64Currency);
-		trade->SetItems(entity.GetObjectID(), *resolvedItems);
-		// Both clients take their accept back when an offer changes, so an accept only ever stands for the offers as they are
-		trade->ResetAccepted();
-		trade->SendUpdateToOther(entity.GetObjectID());
-	}
-
 	void ServerTradeUpdate::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bAboutToPerform);
 		bitStream.Write(i64Currency);
@@ -296,16 +182,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ClientTradeCancel::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		const auto& trade = TradingManager::Instance()->GetPlayerTrade(entity.GetObjectID());
-
-		if (trade == nullptr) return;
-
-		LOG("Trade canceled from (%llu)", entity.GetObjectID());
-
-		TradingManager::Instance()->CancelTrade(entity.GetObjectID(), trade->GetTradeId());
-	}
-
 	void ClientTradeAccept::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bFirst);
 	}
@@ -313,16 +189,6 @@ namespace GameMessages {
 	bool ClientTradeAccept::Deserialize(RakNet::BitStream& bitStream) {
 		VALIDATE_READ(bitStream.Read(bFirst));
 		return true;
-	}
-
-	void ClientTradeAccept::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		LOG("Trade accepted from (%llu) -> (%d)", entity.GetObjectID(), bFirst);
-
-		const auto& trade = TradingManager::Instance()->GetPlayerTrade(entity.GetObjectID());
-
-		if (trade == nullptr) return;
-
-		trade->SetAccepted(entity.GetObjectID(), bFirst);
 	}
 
 	void ServerTradeCancel::Serialize(RakNet::BitStream& bitStream) const {}
