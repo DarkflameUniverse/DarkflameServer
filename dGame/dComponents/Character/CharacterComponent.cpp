@@ -1203,13 +1203,28 @@ void CharacterComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 	}
 }
 
+void CharacterComponent::RegisterCoinDrop(const uint64_t count) {
+	if (!m_Parent->IsPlayer()) return;
+
+	m_DroppedCoins += count;
+}
+
+bool CharacterComponent::PickupCoins(const uint64_t count) {
+	if (!m_Parent->IsPlayer()) return false;
+
+	if (count > m_DroppedCoins) return false;
+
+	m_DroppedCoins -= count;
+	return true;
+}
+
 bool CharacterComponent::MsgPickupCurrency(GameMessages::PickupCurrencyEvent& event) {
 	if (!event.SenderIsTarget(m_Parent)) return false;
 	const auto& pickup = event.msg;
 	if (pickup.currency == 0) return true;
 
 	auto* const character = m_Parent->GetCharacter();
-	if (character && m_Parent->PickupCoins(pickup.currency)) {
+	if (character && PickupCoins(pickup.currency)) {
 		character->SetCoins(character->GetCoins() + pickup.currency, eLootSourceType::PICKUP, CoinSource::Position(pickup.position));
 	}
 	return true;

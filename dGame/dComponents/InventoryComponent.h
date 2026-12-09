@@ -572,6 +572,26 @@ public:
 	// to a team member by the server picks it up for that member.
 	bool MsgPickupItem(GameMessages::NetGameMsgEvent<GameMessages::PickupItem>& event);
 
+	/**
+	 * The player may pick this dropped item up (the server sent the client its drop). Players only.
+	 */
+	void AddDroppedLoot(const Loot::Info& info);
+
+	/**
+	 * Picks up an item the player was allowed to pick up: a powerup casts its skills and progresses its missions,
+	 * anything else is added to the inventory. Nothing happens for an id that is not dropped loot for this player
+	 * (picking the same item up twice gives it once).
+	 */
+	void PickupItem(const LWOOBJID& objectID);
+
+	/**
+	 * Forgets the dropped item when someone else on the team picked it up. A powerup stays (powerups may be picked
+	 * up by every member). False when it was kept.
+	 */
+	bool ForgetDroppedLoot(const LWOOBJID& objectID);
+
+	const std::map<LWOOBJID, Loot::Info>& GetDroppedLoot() const { return m_DroppedLoot; }
+
 	~InventoryComponent() override;
 
 private:
@@ -635,6 +655,11 @@ private:
 	 * The currently active consumable
 	 */
 	LOT m_Consumable;
+
+	/**
+	 * Items dropped for this player that they may still pick up, by the drop's object id. Not saved.
+	 */
+	std::map<LWOOBJID, Loot::Info> m_DroppedLoot;
 
 	/**
 	 * Currently has a car equipped

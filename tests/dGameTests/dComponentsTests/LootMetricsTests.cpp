@@ -125,7 +125,7 @@ protected:
 		GameMessages::DropClientLootEvent event(drop);
 		entity->HandleMsg(event);
 		ClearSent();
-		entity->PickupItem(lootId);
+		entity->GetComponent<InventoryComponent>()->PickupItem(lootId);
 	}
 };
 
