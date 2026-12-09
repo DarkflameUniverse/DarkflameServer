@@ -4,6 +4,7 @@
  */
 
 #include "SkillComponent.h"
+#include "ScriptMessages.h"
 #include "GeneralUtils.h"
 #include "tinyxml2.h"
 
@@ -391,7 +392,9 @@ SkillExecutionResult SkillComponent::CalculateBehavior(
 
 	behavior->Calculate(context, bitStream, { target, 0 });
 
-	m_Parent->GetScript()->OnSkillCast(m_Parent, skillId);
+	GameMessages::CastSkill castSkill;
+	castSkill.skillID = skillId;
+	m_Parent->HandleMsg(castSkill);
 
 	if (!context->foundTarget) {
 		delete context;

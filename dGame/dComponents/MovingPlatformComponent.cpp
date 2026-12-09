@@ -4,6 +4,7 @@
  */
 
 #include "MovingPlatformComponent.h"
+#include "ScriptMessages.h"
 
 #include <cmath>
 
@@ -1128,11 +1129,14 @@ void MovingPlatformComponent::FireArrivalHooks(const uint32_t index, const bool 
 	script->OnWaypointReached(m_Parent, index);
 	m_Parent->TriggerEvent(eTriggerEventType::ARRIVED, m_Parent);
 	if (atDesiredWaypoint) {
-		script->OnArrivedAtDesiredWaypoint(m_Parent, index);
+		GameMessages::ArrivedAtDesiredWaypoint arrived;
+		arrived.waypoint = index;
+		m_Parent->HandleMsg(arrived);
 		m_Parent->TriggerEvent(eTriggerEventType::ARRIVED_AT_DESIRED_WAYPOINT, m_Parent);
 	}
 	if (atLastWaypoint) {
-		script->OnPlatformAtLastWaypoint(m_Parent);
+		GameMessages::PlatformAtLastWaypoint atLast;
+		m_Parent->HandleMsg(atLast);
 		m_Parent->TriggerEvent(eTriggerEventType::ARRIVED_AT_END_OF_PATH, m_Parent);
 		// A callback may add another
 		const auto callbacks = m_AtLastWaypointCallbacks;
@@ -1142,7 +1146,9 @@ void MovingPlatformComponent::FireArrivalHooks(const uint32_t index, const bool 
 
 bool MovingPlatformComponent::FireDeparted(const uint32_t index) {
 	const auto generation = m_SetupGeneration;
-	m_Parent->GetScript()->OnDeparted(m_Parent, index);
+	GameMessages::Departed departed;
+	departed.waypoint = index;
+	m_Parent->HandleMsg(departed);
 	return generation == m_SetupGeneration;
 }
 

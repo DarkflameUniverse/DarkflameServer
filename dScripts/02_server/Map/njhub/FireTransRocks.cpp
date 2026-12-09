@@ -1,4 +1,5 @@
 #include "FireTransRocks.h"
+#include "ObjectMessages.h"
 
 #include "Entity.h"
 #include "EntityManager.h"
@@ -16,7 +17,13 @@ void FireTransRocks::OnArrivedAtDesiredWaypoint(Entity* self, const uint32_t way
 	}
 	// The first manager there is hears that the rock is down
 	const auto managers = Game::entityManager->GetEntitiesInGroup(self->GetVarAsString(u"RockManagerGroup"));
-	if (!managers.empty()) managers.front()->GetScript()->OnNotifyObject(managers.front(), self, "PlatformDown");
+	if (!managers.empty()) {
+		// Its script only (no client hears of it)
+		GameMessages::NetGameMsgEvent<GameMessages::NotifyObject> notify;
+		notify.msg.name = u"PlatformDown";
+		notify.sender = self;
+		managers.front()->HandleMsg(notify);
+	}
 }
 
 void FireTransRocks::OnTimerDone(Entity* self, std::string timerName) {

@@ -1,4 +1,5 @@
 #include "SgTarget.h"
+#include "ObjectMessages.h"
 
 #include "ScriptedActivityComponent.h"
 #include "DestroyableComponent.h"
@@ -57,7 +58,13 @@ void SgTarget::OnWaypointReached(Entity* self, const uint32_t waypointIndex) {
 // The cannon spawns the next one (as after a hit, without a score); then the target despawns
 void SgTarget::NotifyParentToRespawn(Entity* self) {
 	auto* const parent = Game::entityManager->GetEntity(self->GetVar<LWOOBJID>(u"My_Parent_ID"));
-	if (parent != nullptr) parent->GetScript()->OnNotifyObject(parent, self, "FinishedPath");
+	if (parent != nullptr) {
+		// The cannon's script only (no client hears of it)
+		GameMessages::NetGameMsgEvent<GameMessages::NotifyObject> notify;
+		notify.msg.name = u"FinishedPath";
+		notify.sender = self;
+		parent->HandleMsg(notify);
+	}
 
 	if (!self->HasVar(u"SpawnData")) {
 		self->CancelAllTimers();

@@ -1,4 +1,5 @@
 #include "EnemySpiderSpawner.h"
+#include "ObjectMessages.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "EntityManager.h"
@@ -60,7 +61,12 @@ void EnemySpiderSpawner::OnTimerDone(Entity* self, std::string timerName) {
 			newEntity->AddDieCallback([spawnOwner, spiderlingID]() {
 				auto* const spiderBoss = Game::entityManager->GetEntity(spawnOwner);
 				auto* const spiderling = Game::entityManager->GetEntity(spiderlingID);
-				if (spiderBoss && spiderling) spiderBoss->GetScript()->OnNotifyObject(spiderBoss, spiderling, "SpiderlingDied");
+				if (!spiderBoss || !spiderling) return;
+				// The boss's script only (no client hears of it)
+				GameMessages::NetGameMsgEvent<GameMessages::NotifyObject> notify;
+				notify.msg.name = u"SpiderlingDied";
+				notify.sender = spiderling;
+				spiderBoss->HandleMsg(notify);
 			});
 		}
 

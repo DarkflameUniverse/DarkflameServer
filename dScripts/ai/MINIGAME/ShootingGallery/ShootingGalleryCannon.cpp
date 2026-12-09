@@ -1102,11 +1102,11 @@ void ShootingGalleryCannon::NotifyMessageBoxRespond(Entity* self, Entity* sender
 			self->SetNetworkVar<bool>(u"Clear", true);
 			StartGame(self);
 		} else if (iButton == 0 && retry) { // User wants to quit (never reached: button 0 started the game above)
-			self->RequestActivityExit(self, player->GetObjectID(), false);
+			self->RequestActivityExit(player->GetObjectID(), false);
 			RemovePlayerFromZone(player);
 		} else if (iButton == 1 && identifier == u"Shooting_Gallery_Exit") {
 			RemovePlayerFromZone(player);
-			self->RequestActivityExit(self, player->GetObjectID(), true);
+			self->RequestActivityExit(player->GetObjectID(), true);
 		}
 	}
 }

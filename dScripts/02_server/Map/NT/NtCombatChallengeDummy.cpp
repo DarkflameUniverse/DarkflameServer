@@ -1,4 +1,6 @@
 #include "NtCombatChallengeDummy.h"
+#include "CombatMessages.h"
+#include "ScriptMessages.h"
 #include "EntityManager.h"
 #include "Entity.h"
 
@@ -8,7 +10,11 @@ void NtCombatChallengeDummy::OnDie(Entity* self, Entity* killer) {
 	auto* challengeObject = Game::entityManager->GetEntity(challengeObjectID);
 
 	if (challengeObject != nullptr) {
-		challengeObject->GetScript()->OnDie(challengeObject, killer);
+		// The challenge's script hears of the death (a server send naming the killer)
+		GameMessages::NetGameMsgEvent<GameMessages::Die> die;
+		die.msg.killerID = killer ? killer->GetObjectID() : LWOOBJID_EMPTY;
+		die.sender = killer;
+		challengeObject->HandleMsg(die);
 	}
 }
 
@@ -18,6 +24,9 @@ void NtCombatChallengeDummy::OnHitOrHealResult(Entity* self, Entity* attacker, i
 	auto* challengeObject = Game::entityManager->GetEntity(challengeObjectID);
 
 	if (challengeObject != nullptr) {
-		challengeObject->GetScript()->OnHitOrHealResult(challengeObject, attacker, damage);
+		GameMessages::HitOrHealResult result;
+		result.attacker = attacker;
+		result.damage = damage;
+		challengeObject->HandleMsg(result);
 	}
 }

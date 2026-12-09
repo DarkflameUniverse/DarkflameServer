@@ -1,4 +1,5 @@
 #include <limits>
+#include "ScriptComponent.h"
 #include "CharacterComponent.h"
 #include "WorldPackets.h"
 #include "BitStream.h"
@@ -1426,16 +1427,22 @@ bool CharacterComponent::MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessa
 	}
 
 	Entity* zoneControl = Game::entityManager->GetZoneControlEntity();
+	// The scripts hear of it as a server send naming the player that loaded (never re-handled by a component)
+	GameMessages::NetGameMsgEvent<GameMessages::PlayerLoaded> loaded;
+	loaded.msg.target = entity->GetObjectID();
+	loaded.msg.playerID = entity->GetObjectID();
+	loaded.target = entity->GetObjectID();
+	loaded.sender = entity;
 	if (zoneControl) {
 		// The minigame's teams as they are, before the zone script can change them
 		if (auto* const minigame = zoneControl->GetComponent<MiniGameControlComponent>()) minigame->OnPlayerLoaded(entity->GetSystemAddress());
-		zoneControl->GetScript()->OnPlayerLoaded(zoneControl, entity);
+		ScriptComponent::Forward(*zoneControl, loaded);
 	}
 
 	std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPT);
 	for (Entity* scriptEntity : scriptedActs) {
 		if (!zoneControl || scriptEntity->GetObjectID() != zoneControl->GetObjectID()) { // Don't want to trigger twice on instance worlds
-			scriptEntity->GetScript()->OnPlayerLoaded(scriptEntity, entity);
+			ScriptComponent::Forward(*scriptEntity, loaded);
 		}
 	}
 

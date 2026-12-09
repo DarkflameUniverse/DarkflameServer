@@ -1,4 +1,5 @@
 #include "DestroyableComponent.h"
+#include "ScriptMessages.h"
 #include "CombatMessages.h"
 #include "CheatDetection.h"
 #include "RacingControlComponent.h"
@@ -983,12 +984,14 @@ void DestroyableComponent::Smash(const LWOOBJID source, const eKillType killType
 		}
 
 		Entity* zoneControl = Game::entityManager->GetZoneControlEntity();
-		if (zoneControl) zoneControl->GetScript()->OnPlayerDied(zoneControl, m_Parent);
+		GameMessages::PlayerDied playerDied;
+		playerDied.player = m_Parent;
+		if (zoneControl) zoneControl->HandleMsg(playerDied);
 
 		std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPTED_ACTIVITY);
 		for (Entity* scriptEntity : scriptedActs) {
 			if (!zoneControl || scriptEntity->GetObjectID() != zoneControl->GetObjectID()) { // Don't want to trigger twice on instance worlds
-				scriptEntity->GetScript()->OnPlayerDied(scriptEntity, m_Parent);
+				scriptEntity->HandleMsg(playerDied);
 			}
 		}
 	}

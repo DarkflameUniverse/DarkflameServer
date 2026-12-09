@@ -261,7 +261,7 @@ bool PetComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
 	currentActivities.insert_or_assign(m_Tamer, m_Parent->GetObjectID());
 
 	// Notify the start of a pet taming minigame
-	m_Parent->GetScript()->OnNotifyPetTamingMinigame(m_Parent, originator, ePetTamingNotifyType::BEGIN);
+	NotifyScriptOfTaming(originator, ePetTamingNotifyType::BEGIN);
 
 	auto* characterComponent = originator->GetComponent<CharacterComponent>();
 	if (characterComponent != nullptr) {
@@ -803,7 +803,7 @@ void PetComponent::RequestSetPetName(std::u16string name) {
 	m_Tamer = LWOOBJID_EMPTY;
 
 	// Notify the end of a pet taming minigame
-	m_Parent->GetScript()->OnNotifyPetTamingMinigame(m_Parent, tamer, ePetTamingNotifyType::SUCCESS);
+	NotifyScriptOfTaming(tamer, ePetTamingNotifyType::SUCCESS);
 }
 
 void PetComponent::ClientExitTamingMinigame(bool voluntaryExit) {
@@ -852,7 +852,7 @@ void PetComponent::ClientExitTamingMinigame(bool voluntaryExit) {
 	Game::entityManager->SerializeEntity(m_Parent);
 
 	// Notify the end of a pet taming minigame
-	m_Parent->GetScript()->OnNotifyPetTamingMinigame(m_Parent, tamer, ePetTamingNotifyType::QUIT);
+	NotifyScriptOfTaming(tamer, ePetTamingNotifyType::QUIT);
 }
 
 void PetComponent::StartTimer() {
@@ -908,7 +908,7 @@ void PetComponent::ClientFailTamingMinigame() {
 	Game::entityManager->SerializeEntity(m_Parent);
 
 	// Notify the end of a pet taming minigame
-	m_Parent->GetScript()->OnNotifyPetTamingMinigame(m_Parent, tamer, ePetTamingNotifyType::FAILED);
+	NotifyScriptOfTaming(tamer, ePetTamingNotifyType::FAILED);
 }
 
 void PetComponent::Wander() {
@@ -1532,4 +1532,16 @@ void PetComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 		if (!entity.HasComponent(eReplicaComponentType::PATHFINDING)) entity.AddComponent<PathfindingComponent>(-1);
 		entity.AddComponent<PetComponent>(state.GetComponentID(eReplicaComponentType::PET));
 	}
+}
+
+void PetComponent::NotifyScriptOfTaming(Entity* const tamer, const ePetTamingNotifyType type) {
+	// A server send naming the tamer
+	GameMessages::NetGameMsgEvent<GameMessages::NotifyPetTamingMinigame> notify;
+	notify.msg.target = m_Parent->GetObjectID();
+	notify.msg.PetID = m_Parent->GetObjectID();
+	notify.msg.PlayerTamingID = tamer ? tamer->GetObjectID() : LWOOBJID_EMPTY;
+	notify.msg.notifyType = type;
+	notify.target = m_Parent->GetObjectID();
+	notify.sender = tamer;
+	m_Parent->HandleMsg(notify);
 }

@@ -4,6 +4,7 @@
  */
 
 #include <algorithm>
+#include "ScriptComponent.h"
 #include <cctype>
 #include <map>
 #include <sstream>
@@ -320,7 +321,10 @@ bool MissionOfferComponent::MsgMissionDialogueOK(GameMessages::NetGameMsgEvent<G
 		}
 	}
 
-	entity->GetScript()->OnMissionDialogueOK(entity, player, missionID, iMissionState);
+	// The script hears of it with the player that answered as sender
+	GameMessages::NetGameMsgEvent<GameMessages::MissionDialogueOK> forward(msg);
+	forward.sender = player;
+	ScriptComponent::Forward(*entity, forward);
 
 	if (isAccepting) {
 		missionComponent->AcceptMission(missionID);
