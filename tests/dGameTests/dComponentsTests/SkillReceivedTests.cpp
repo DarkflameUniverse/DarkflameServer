@@ -14,6 +14,7 @@
 #include "EntityManager.h"
 #include "PossessableComponent.h"
 #include "ReceivedMsg.h"
+#include "ScriptComponent.h"
 #include "SkillComponent.h"
 #include "SkillMessages.h"
 
@@ -283,4 +284,31 @@ TEST_F(SkillReceivedTests, PlayEmoteIsBroadcastForTheSender) {
 TEST_F(SkillReceivedTests, PlayEmoteZeroIsIgnored) {
 	const auto sent = Capture([&] { EXPECT_TRUE(Deliver(GameMessages::PlayEmote{}, *player, player.get())); });
 	EXPECT_TRUE(sent.empty());
+}
+
+namespace {
+	class EmoteProbe final : public CppScripts::Script {
+	public:
+		int heard = 0;
+		int32_t lastEmote = 0;
+		Entity* lastBy{};
+		void OnEmoteReceived(Entity* self, int32_t emote, Entity* target) override {
+			++heard;
+			lastEmote = emote;
+			lastBy = target;
+		}
+	};
+}
+
+// An emote played at an object reaches its script through its script component, with the object that played it
+TEST_F(SkillReceivedTests, EmoteReceivedReachesTheScript) {
+	EmoteProbe script;
+	npc->AddComponent<ScriptComponent>(-1)->SetScript(&script);
+	GameMessages::EmoteReceived received;
+	received.senderID = PLAYER;
+	received.emoteID = 356;
+	EXPECT_TRUE(npc->HandleMsg(received));
+	EXPECT_EQ(script.heard, 1);
+	EXPECT_EQ(script.lastEmote, 356);
+	EXPECT_EQ(script.lastBy, player.get());
 }

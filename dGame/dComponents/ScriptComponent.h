@@ -24,6 +24,7 @@ namespace GameMessages {
 	struct ZonePropertyModelRotated;
 	struct ActivityStateChangeRequest;
 	struct CinematicUpdate;
+	struct EmoteReceived;
 }
 
 class Entity;
@@ -99,6 +100,9 @@ public:
 	// A player's cinematic moved on (OnCinematicUpdate with the player as sender): only as the player's
 	// CharacterComponent passes it on to every scripted object (a server send naming the player as sender).
 	bool MsgCinematicUpdate(GameMessages::NetGameMsgEvent<GameMessages::CinematicUpdate>& event);
+
+	// An emote played at this object (OnEmoteReceived with the object that played it)
+	bool MsgEmoteReceived(GameMessages::EmoteReceived& msg);
 
 	// A builder equipped or rotated a model on the property: the zone control's script hears of it
 	// (OnZonePropertyModelEquipped, OnZonePropertyModelRotated with the player). A client's message must go to the zone

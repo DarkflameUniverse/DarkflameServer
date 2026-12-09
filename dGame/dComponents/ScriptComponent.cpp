@@ -53,6 +53,7 @@ ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID, cons
 	Component::RegisterMsg(&ScriptComponent::MsgZonePropertyModelRotated);
 	Component::RegisterMsg(&ScriptComponent::MsgActivityStateChangeRequest);
 	Component::RegisterMsg(&ScriptComponent::MsgCinematicUpdate);
+	Component::RegisterMsg(&ScriptComponent::MsgEmoteReceived);
 }
 
 ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
@@ -68,6 +69,7 @@ ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID) : Co
 	Component::RegisterMsg(&ScriptComponent::MsgZonePropertyModelRotated);
 	Component::RegisterMsg(&ScriptComponent::MsgActivityStateChangeRequest);
 	Component::RegisterMsg(&ScriptComponent::MsgCinematicUpdate);
+	Component::RegisterMsg(&ScriptComponent::MsgEmoteReceived);
 }
 
 // The ScriptComponent row's server and client scripts (a character has neither)
@@ -256,5 +258,10 @@ bool ScriptComponent::MsgCinematicUpdate(GameMessages::NetGameMsgEvent<GameMessa
 	if (event.IsFromClient()) return false;
 	const auto& msg = event.msg;
 	m_Parent->OnCinematicUpdate(m_Parent, event.sender, msg.event, msg.pathName, msg.pathTime, msg.overallTime, msg.waypoint);
+	return true;
+}
+
+bool ScriptComponent::MsgEmoteReceived(GameMessages::EmoteReceived& msg) {
+	m_Parent->OnEmoteReceived(msg.emoteID, Game::entityManager->GetEntity(msg.senderID));
 	return true;
 }
