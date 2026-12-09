@@ -24,7 +24,11 @@
 struct ObjectLoadState;
 
 struct Path;
-namespace GameMessages { struct PlatformResync; }
+namespace GameMessages {
+	struct PlatformResync;
+	struct RequestPlatformResync;
+	template<typename Msg> struct NetGameMsgEvent;
+}
 
  /**
   * Different types of available platforms
@@ -439,6 +443,13 @@ public:
 
 	// The platform's state as a PlatformResync gives it (the answer to RequestPlatformResync); false without a platform
 	bool FillResync(GameMessages::PlatformResync& resync) const;
+
+	// A client asks where the platform is, once for each platform of an object whose physics are ready, and live
+	// answered every one: a mover with where it was (travelling 2 with its percent and position, or waiting at a
+	// waypoint), a NJ counterweight (a simple mover) waiting at its start, and a mover without a path waiting at waypoint
+	// 0 of none. The client's simple mover takes its waypoints from the answer and is put at the first; a mover without
+	// a path does nothing with it. Any player may ask (the answer is only a state); it goes only to the client that asked.
+	bool MsgRequestPlatformResync(GameMessages::NetGameMsgEvent<GameMessages::RequestPlatformResync>& event);
 
 	// Whether the platform has a mover on a path
 	bool IsMover() const;

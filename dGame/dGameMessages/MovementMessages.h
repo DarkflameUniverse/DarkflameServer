@@ -72,7 +72,6 @@ namespace GameMessages {
 	// Client -> server. No payload. Answered with a PlatformResync.
 	struct RequestPlatformResync : public NetGameMsg {
 		RequestPlatformResync() : NetGameMsg(MessageType::Game::REQUEST_PLATFORM_RESYNC) {}
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
 
 	// Server -> client, to one client (UNASSIGNED broadcasts).

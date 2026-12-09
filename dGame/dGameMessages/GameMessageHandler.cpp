@@ -218,7 +218,7 @@ namespace {
 		{ UPDATE_SHOOTING_GALLERY_ROTATION, []() { return std::make_unique<Received<UpdateShootingGalleryRotation>>(); } },
 
 		// Movement: platforms, rails, mounts, ghosting
-		{ REQUEST_PLATFORM_RESYNC, []() { return std::make_unique<RequestPlatformResync>(); } },
+		{ REQUEST_PLATFORM_RESYNC, []() { return std::make_unique<Received<RequestPlatformResync>>(); } },
 		{ CLIENT_RAIL_MOVEMENT_READY, []() { return std::make_unique<ClientRailMovementReady>(); } },
 		{ CANCEL_RAIL_MOVEMENT, []() { return std::make_unique<CancelRailMovement>(); } },
 		{ PLAYER_RAIL_ARRIVED_NOTIFICATION, []() { return std::make_unique<PlayerRailArrivedNotification>(); } },
