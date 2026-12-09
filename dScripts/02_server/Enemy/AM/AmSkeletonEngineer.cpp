@@ -3,7 +3,6 @@
 #include "SkillComponent.h"
 
 void AmSkeletonEngineer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
-	EnemyNjBuff::RegisterMessages(registrar);
 	registrar.Register<&AmSkeletonEngineer::OnHit>();
 }
 
