@@ -9,6 +9,7 @@ set(DCOMPONENTS_TESTS
 	"EquipMessagesTests.cpp"
 	"FlagReceivedTests.cpp"
 	"PlayerPetComponentsTests.cpp"
+	"TradeComponentTests.cpp"
 	"MissionReceivedTests.cpp"
 	"ActivityReceivedTests.cpp"
 	"BoxReceivedTests.cpp"

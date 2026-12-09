@@ -137,6 +137,7 @@
 #include "ePlayerFlag.h"
 #include "FlagComponent.h"
 #include "PetControlComponent.h"
+#include "TradeComponent.h"
 #include "PlayerPetTamingComponent.h"
 #include "PropertyEditorComponent.h"
 
@@ -383,6 +384,7 @@ ObjectLoadState Entity::DoObjectPreLoad() {
 		AddComponent<PlayerPetTamingComponent>(-1);
 		AddComponent<PropertyEditorComponent>(-1);
 		AddComponent<PetControlComponent>(-1);
+		AddComponent<TradeComponent>(-1);
 	}
 
 	// markedAsPhantom doesn't count when the registry has phantom physics
