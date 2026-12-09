@@ -91,6 +91,10 @@ A web dashboard for running and moderating a server, started and supervised by m
   character, flags) is read on its own, so one missing part no longer hides the rest; a missing zone statistic map or
   item attribute takes the value a fresh one has; a mission the client database has no row for is saved with its own id
   and data instead of the default row's.
+* **Component ownership (2026-12-09):** dropped loot and coins are picked up by the inventory and character components,
+  the modular build move and take-apart live in the inventory component, and the news screen's top properties are sent by
+  the character component from a property utility, each with tests; a modular build always records its creator, and
+  SelectSkill and ConfirmDonationOnPlayer refuse a truncated payload like every other message.
 * **Properties:** property pages with models, rent, reputation, moderation, import/remove/reprocess of models, a 3D
   property view that plays model behaviours, and a public property showcase.
 * **Economy:** economy reports, contraband list with flagging and optional removal, saved views and report emails.
