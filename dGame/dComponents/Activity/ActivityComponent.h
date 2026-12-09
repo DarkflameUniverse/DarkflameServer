@@ -296,6 +296,12 @@ protected:
 	 */
 	void AddActivityPlayerData(LWOOBJID playerID);
 
+	/**
+	 * Whether the activity's players changed since the last update
+	 */
+	bool GetDirtyActivityInfo() const { return m_DirtyActivityInfo; }
+	void ClearDirtyActivityInfo() { m_DirtyActivityInfo = false; }
+
 private:
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& msg);
 	/**

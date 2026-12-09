@@ -42,9 +42,11 @@ void ShootingGalleryComponent::SetAim(const float angle, const NiPoint3& facing,
 }
 
 void ShootingGalleryComponent::Serialize(RakNet::BitStream& outBitStream, bool isInitialUpdate) {
-	// The activity's players with their values; live wrote them with every serialization of the cannon
-	outBitStream.Write<bool>(true);
-	WriteActivityPlayers(outBitStream);
+	// Live wrote the activity's players (with their values) only together with the aim block below: both, or neither
+	// (992 and 219 live updates), whenever either changed
+	const bool dirty = m_Dirty || GetDirtyActivityInfo() || isInitialUpdate;
+	outBitStream.Write(dirty);
+	if (dirty) WriteActivityPlayers(outBitStream);
 
 	if (isInitialUpdate) {
 		outBitStream.Write<float_t>(m_StaticParams.cameraPosition.GetX());
@@ -56,8 +58,8 @@ void ShootingGalleryComponent::Serialize(RakNet::BitStream& outBitStream, bool i
 		outBitStream.Write<float_t>(m_StaticParams.cameraLookatPosition.GetZ());
 	}
 
-	outBitStream.Write<bool>(m_Dirty || isInitialUpdate);
-	if (m_Dirty || isInitialUpdate) {
+	outBitStream.Write(dirty);
+	if (dirty) {
 		outBitStream.Write<double_t>(m_DynamicParams.cannonVelocity);
 		outBitStream.Write<double_t>(m_DynamicParams.cannonRefireRate);
 		outBitStream.Write<double_t>(m_DynamicParams.cannonMinDistance);
@@ -75,7 +77,10 @@ void ShootingGalleryComponent::Serialize(RakNet::BitStream& outBitStream, bool i
 		outBitStream.Write<LWOOBJID>(m_CurrentPlayerID);
 		outBitStream.Write<float_t>(m_DynamicParams.cannonTimeout);
 		outBitStream.Write<float_t>(m_DynamicParams.cannonFOV);
-		if (!isInitialUpdate) m_Dirty = false;
+		if (!isInitialUpdate) {
+			m_Dirty = false;
+			ClearDirtyActivityInfo();
+		}
 	}
 }
 
