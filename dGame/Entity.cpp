@@ -1887,7 +1887,8 @@ bool Entity::MsgFireEventServerSide(GameMessages::NetGameMsgEvent<GameMessages::
 
 	if (msg.args == u"ZonePlayer") {
 		auto* const rocketPad = GetComponent<RocketLaunchpadControlComponent>();
-		if (!rocketPad || !rocketPad->ZonePlayer(player, event.sysAddr)) return false;
+		// Only the player the pad launched: a client cannot send itself (or anyone) to another zone from any object
+		if (!rocketPad || !rocketPad->HasLaunched(player) || !rocketPad->ZonePlayer(player, event.sysAddr)) return false;
 	}
 
 	// The property browser or the multi-zone menu was closed without a launch, or the player died with it open

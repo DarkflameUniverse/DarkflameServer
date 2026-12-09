@@ -63,6 +63,10 @@ public:
 	 */
 	bool ZonePlayer(Entity& player, const SystemAddress& sysAddr);
 
+	// Whether the pad launched the player (Launch picked their zone and told every client, RocketEquipped): live
+	// answered a client's ZonePlayer only after its launchpad's RocketEquipped for that player (119 of 119 captured)
+	bool HasLaunched(const Entity& player) const { return m_SelectedMapIds.contains(player.GetObjectID()); }
+
 	/**
 	 * Handles a RequestUse from some entity, preparing it for launch to some other world
 	 * @param originator the entity that triggered the event
