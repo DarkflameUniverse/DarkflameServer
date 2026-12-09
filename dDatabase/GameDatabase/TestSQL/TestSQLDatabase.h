@@ -5,6 +5,12 @@
 #include <map>
 
 class TestSQLDatabase : public GameDatabase {
+public:
+	// The modular builds recorded through InsertUgcBuild, for tests of the callers
+	struct RecordedUgcBuild { std::string modules; LWOOBJID id; LWOOBJID creator; };
+	std::vector<RecordedUgcBuild> m_UgcBuilds;
+
+private:
 	void Connect() override;
 	void Destroy(std::string source = "") override;
 
@@ -114,7 +120,7 @@ class TestSQLDatabase : public GameDatabase {
 	std::map<uint32_t, uint32_t> GetLeaderboardSizes() override { return {}; }
 	void DeleteLeaderboardScore(const LWOOBJID playerId, const uint32_t gameId) override {}
 	void ResetLeaderboard(const uint32_t gameId) override {}
-	void InsertUgcBuild(const std::string& modules, const LWOOBJID bigId, const std::optional<LWOOBJID> characterId) override {};
+	void InsertUgcBuild(const std::string& modules, const LWOOBJID bigId, const LWOOBJID characterId) override { m_UgcBuilds.push_back({ modules, bigId, characterId }); };
 	void DeleteUgcBuild(const LWOOBJID bigId) override {};
 	uint32_t GetAccountCount() override { return 0; };
 	uint32_t GetCharacterCount() override { return 0; };

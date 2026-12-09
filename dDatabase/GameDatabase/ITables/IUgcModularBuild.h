@@ -10,7 +10,7 @@
 
 class IUgcModularBuild {
 public:
-	virtual void InsertUgcBuild(const std::string& modules, const LWOOBJID bigId, const std::optional<LWOOBJID> characterId) = 0;
+	virtual void InsertUgcBuild(const std::string& modules, const LWOOBJID bigId, const LWOOBJID characterId) = 0;
 	virtual void DeleteUgcBuild(const LWOOBJID bigId) = 0;
 
 	// ---- Icons made by the UGC server; the same columns and meanings as IUgc's processing ----
