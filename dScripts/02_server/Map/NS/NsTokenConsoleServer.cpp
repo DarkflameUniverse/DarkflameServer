@@ -13,7 +13,12 @@ void NsTokenConsoleServer::OnStartup(Entity* self) {
 
 }
 
-void NsTokenConsoleServer::OnUse(Entity* self, Entity* user) {
+void NsTokenConsoleServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NsTokenConsoleServer::OnUse>();
+}
+
+void NsTokenConsoleServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* quickBuildComponent = self->GetComponent<QuickBuildComponent>();
 
 	if (quickBuildComponent == nullptr) {
