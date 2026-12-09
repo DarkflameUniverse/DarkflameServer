@@ -5,7 +5,9 @@
 #include "eReplicaComponentType.h"
 
 /**
- * Changeling, as the client's LWOChangelingComponent makes it from the registry. Nothing of it is sent or done on the server yet.
+ * Changeling build (51), as the client makes it from the registry: a brick model the client rebuilds into another
+ * one itself. Only the Kipper Duel models have one, and no level places their duel; nothing of it is sent or done on
+ * the server.
  */
 class ChangelingComponent final : public Component {
 public:

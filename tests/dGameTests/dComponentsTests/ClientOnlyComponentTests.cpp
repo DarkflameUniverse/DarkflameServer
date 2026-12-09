@@ -2,11 +2,13 @@
 // server, but objects get them when (and only when) the client's loader makes them.
 #include "GameDependencies.h"
 
+#include "ArcadeComponent.h"
 #include "BuffComponent.h"
 #include "CDClientDatabase.h"
 #include "CDClientManager.h"
 #include "CDComponentsRegistryTable.h"
 #include "CDObjectsTable.h"
+#include "ChangelingComponent.h"
 #include "CraftingComponent.h"
 #include "DestroyableComponent.h"
 #include "Entity.h"
@@ -74,4 +76,14 @@ TEST_F(ClientOnlyComponentTests, CraftingIsMadeOnlyAboveVersion999) {
 
 	Game::config->SetDatabaseValues({ { "version_current", "1000" } }, {});
 	EXPECT_TRUE(Load()->GetComponent<CraftingComponent>());
+}
+
+// The jetpack pad (29) and the changeling build (51) come from their registry entries
+TEST_F(ClientOnlyComponentTests, JetpackPadAndChangelingComeFromTheRegistry) {
+	Register(eReplicaComponentType::ARCADE, 1);
+	Register(eReplicaComponentType::CHANGLING, 0);
+	auto entity = Load();
+	ASSERT_TRUE(entity->GetComponent<ArcadeComponent>());
+	EXPECT_EQ(entity->GetComponent<ArcadeComponent>()->GetComponentID(), 1);
+	EXPECT_TRUE(entity->GetComponent<ChangelingComponent>());
 }
