@@ -647,6 +647,23 @@ private:
 	// A resurrection has started (Resurrect) and its respawn animation hasn't finished
 	bool m_IsResurrecting = false;
 
+	// The stats before an update, for the trigger checks
+	struct StatsBefore {
+		bool wasDead;
+		int32_t health;
+		int32_t armor;
+		int32_t imagination;
+	};
+	StatsBefore GetStatsBefore() const { return { m_IsDead, m_iHealth, m_iArmor, m_iImagination }; }
+
+	// Every health, armor or imagination update sends a CheckTriggersAndFireIfNeeded per stat to the object, as the
+	// client's SetEntity does, unless the object was smashed
+	void FireTriggersIfNeeded(const StatsBefore& before);
+
+	// The trigger checks wait: a stat trigger is firing (its skill's stat updates don't check again; the client posts
+	// the trigger instead of running it inside the update), or a hit is setting armor and health as one update
+	bool m_HoldStatTriggers = false;
+
 	// The level config's EnemyPrecondition, when it has one
 	std::unique_ptr<PreconditionExpression> m_EnemyPrecondition;
 

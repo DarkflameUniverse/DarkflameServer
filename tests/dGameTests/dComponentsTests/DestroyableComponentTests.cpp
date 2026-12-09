@@ -808,3 +808,48 @@ TEST_F(DestroyableTest, EnemyPreconditionDecidesEnemies) {
 	targetDestroyable->LoadConfigData();
 	EXPECT_FALSE(destroyableComponent->IsEnemy(&target));
 }
+
+namespace {
+	// The armor checks (CheckTriggersAndFireIfNeeded, trigger type 2) an object's destroyable sends: { before, after }
+	std::vector<std::pair<int32_t, int32_t>>& WatchArmorChecks(Entity& entity) {
+		static std::vector<std::pair<int32_t, int32_t>> checks;
+		checks.clear();
+		entity.RegisterMsg(MessageType::Game::CHECK_TRIGGERS_AND_FIRE_IF_NEEDED, [](GameMessages::GameMsg& msg) {
+			auto& check = static_cast<GameMessages::CheckTriggersAndFireIfNeeded&>(msg);
+			if (check.triggerType == GameMessages::CheckTriggersAndFireIfNeeded::Armor) checks.emplace_back(check.param1, check.param2);
+			return true;
+			});
+		return checks;
+	}
+}
+
+// As the client's SetEntity: every health, armor or imagination update checks the triggers, so the low armor trigger
+// sees armor below 1 on each update while armor stays 0, not only on the drop to 0
+TEST_F(DestroyableTest, EveryStatUpdateChecksTheArmorTrigger) {
+	auto& checks = WatchArmorChecks(*baseEntity);
+
+	destroyableComponent->SetArmor(0);
+	destroyableComponent->SetHealth(20);
+	destroyableComponent->SetImagination(5000);
+	const std::vector<std::pair<int32_t, int32_t>> expected = { { 7, 0 }, { 0, 0 }, { 0, 0 } };
+	EXPECT_EQ(checks, expected);
+}
+
+// A hit sets armor and health as one update: one check, with the armor before and after the hit
+TEST_F(DestroyableTest, AHitChecksTheTriggersOnce) {
+	auto& checks = WatchArmorChecks(*baseEntity);
+
+	destroyableComponent->Damage(9, LWOOBJID_EMPTY, 0, false);
+	const std::vector<std::pair<int32_t, int32_t>> expected = { { 7, 0 } };
+	EXPECT_EQ(checks, expected);
+}
+
+// A smashed object checks nothing (the client asks IsDead first)
+TEST_F(DestroyableTest, ASmashedObjectChecksNoTriggers) {
+	auto& checks = WatchArmorChecks(*baseEntity);
+
+	destroyableComponent->SetIsDead(true);
+	destroyableComponent->SetArmor(0);
+	destroyableComponent->SetHealth(0);
+	EXPECT_TRUE(checks.empty());
+}

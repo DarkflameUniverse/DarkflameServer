@@ -48,6 +48,8 @@
 #include "eStateChangeType.h"
 #include "eGameActivity.h"
 #include <ranges>
+#include <tuple>
+#include <utility>
 
 #include "CDComponentsRegistryTable.h"
 #include "InventoryMessages.h"
@@ -321,7 +323,10 @@ void DestroyableComponent::SetHealth(int32_t value) {
 		characterComponent->TrackHealthDelta(value - m_iHealth);
 	}
 
+	const auto before = GetStatsBefore();
 	m_iHealth = value;
+
+	FireTriggersIfNeeded(before);
 }
 
 void DestroyableComponent::SetMaxHealth(float value, bool playAnim) {
@@ -356,15 +361,29 @@ void DestroyableComponent::SetMaxHealth(float value, bool playAnim) {
 void DestroyableComponent::SetArmor(int32_t value) {
 	m_DirtyHealth = true;
 
-	// If Destroyable Component already has zero armor do not trigger the passive ability again.
-	bool hadArmor = m_iArmor > 0;
-
+	const auto before = GetStatsBefore();
 	m_iArmor = value;
 
-	auto* inventroyComponent = m_Parent->GetComponent<InventoryComponent>();
-	if (m_iArmor == 0 && inventroyComponent != nullptr && hadArmor) {
-		inventroyComponent->TriggerPassiveAbility(PassiveAbilityTrigger::SentinelArmor);
+	FireTriggersIfNeeded(before);
+}
+
+void DestroyableComponent::FireTriggersIfNeeded(const StatsBefore& before) {
+	if (before.wasDead || m_HoldStatTriggers) return;
+
+	m_HoldStatTriggers = true;
+	GameMessages::CheckTriggersAndFireIfNeeded check;
+	using Trigger = GameMessages::CheckTriggersAndFireIfNeeded;
+	for (const auto& [type, old, now, max] : {
+		std::tuple{ Trigger::Health, before.health, m_iHealth, m_fMaxHealth },
+		std::tuple{ Trigger::Armor, before.armor, m_iArmor, m_fMaxArmor },
+		std::tuple{ Trigger::Imagination, before.imagination, m_iImagination, m_fMaxImagination } }) {
+		check.triggerType = type;
+		check.param1 = old;
+		check.param2 = now;
+		check.param3 = static_cast<int32_t>(max);
+		m_Parent->HandleMsg(check);
 	}
+	m_HoldStatTriggers = false;
 }
 
 void DestroyableComponent::SetMaxArmor(float value, bool playAnim) {
@@ -403,7 +422,10 @@ void DestroyableComponent::SetImagination(int32_t value) {
 		characterComponent->TrackImaginationDelta(value - m_iImagination);
 	}
 
+	const auto before = GetStatsBefore();
 	m_iImagination = value;
+
+	FireTriggersIfNeeded(before);
 
 	auto* inventroyComponent = m_Parent->GetComponent<InventoryComponent>();
 	if (m_iImagination == 0 && inventroyComponent != nullptr) {
@@ -738,8 +760,13 @@ void DestroyableComponent::Damage(uint32_t damage, const LWOOBJID source, uint32
 	health -= std::min(damage, health);
 
 	SetDamageToAbsorb(absorb);
+	// One hit is one stat update: the triggers are checked once, after armor and health
+	const auto before = GetStatsBefore();
+	const auto holding = std::exchange(m_HoldStatTriggers, true);
 	SetArmor(armor);
 	SetHealth(health);
+	m_HoldStatTriggers = holding;
+	FireTriggersIfNeeded(before);
 	SetIsShielded(absorb > 0);
 
 	// Dismount on the possessable hit

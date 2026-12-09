@@ -36,6 +36,7 @@ enum class eItemType : int32_t;
 
 namespace GameMessages {
 	struct GetObjectReportInfo;
+	struct CheckTriggersAndFireIfNeeded;
 	struct EquipInventory;
 	struct UnEquipInventory;
 	struct RemoveItemFromInventory;
@@ -504,6 +505,10 @@ public:
 	void RegenerateItemIDs();
 
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
+
+	// The equipped sets' stat triggers (the client's faction trigger components on the items): the low armor trigger
+	// fires on every check while armor is below 1
+	bool OnCheckTriggersAndFireIfNeeded(GameMessages::CheckTriggersAndFireIfNeeded& check);
 
 	// Game messages received from the client (see InventoryMessages.h).
 	void OnEquipInventory(const GameMessages::EquipInventory& msg);

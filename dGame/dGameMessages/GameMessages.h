@@ -249,6 +249,19 @@ namespace GameMessages {
 		bool bDead{};
 	};
 
+	// Local only, as on the client: an object's destroyable sends one per stat (health, armor, imagination) on every
+	// stat update while it isn't smashed; the equipped sets' stat triggers fire from it
+	struct CheckTriggersAndFireIfNeeded : public GameMsg {
+		CheckTriggersAndFireIfNeeded() : GameMsg(MessageType::Game::CHECK_TRIGGERS_AND_FIRE_IF_NEEDED) {}
+
+		enum TriggerType : int32_t { Health = 1, Armor = 2, Imagination = 3 };
+
+		int32_t triggerType{};
+		int32_t param1{}; // the stat before the update
+		int32_t param2{}; // the stat after it
+		int32_t param3{}; // its maximum
+	};
+
 	// Local only, as on the client (which sends it to itself when its team breaks up): the player's copies of
 	// teammates' team buffs count down
 	struct RemoveTeamBuffs : public GameMsg {
