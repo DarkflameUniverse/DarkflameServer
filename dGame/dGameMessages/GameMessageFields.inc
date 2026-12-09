@@ -2837,7 +2837,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::REBUILD_CANCEL, eDirection::TO_SERVER, "RebuildCancel", &ReadWith<GameMessages::RebuildCancel> },
 		{ MessageType::Game::MODULE_ASSEMBLY_DB_DATA_FOR_CLIENT, eDirection::TO_CLIENT, "ModuleAssemblyDBDataForClient", &ReadWith<GameMessages::ModuleAssemblyDBDataForClient> },
 		{ MessageType::Game::MODULE_ASSEMBLY_QUERY_DATA, eDirection::TO_SERVER, "ModuleAssemblyQueryData", &ReadWith<GameMessages::ModuleAssemblyQueryData> },
-		{ MessageType::Game::MODULAR_ASSEMBLY_NIF_COMPLETED, eDirection::TO_CLIENT, "ModularAssemblyNIFCompleted", &ReadWith<GameMessages::ModularAssemblyNIFCompleted> },
+		{ MessageType::Game::MODULAR_ASSEMBLY_NIF_COMPLETED, eDirection::TO_SERVER, "ModularAssemblyNIFCompleted", &ReadWith<GameMessages::ModularAssemblyNIFCompleted> },
 		{ MessageType::Game::NOTIFY_VEHICLE_OF_RACING_OBJECT, eDirection::TO_CLIENT, "NotifyVehicleOfRacingObject", &ReadWith<GameMessages::NotifyVehicleOfRacingObject> },
 		{ MessageType::Game::RACING_PLAYER_LOADED, eDirection::TO_CLIENT, "RacingPlayerLoaded", &ReadWith<GameMessages::RacingPlayerLoaded> },
 		{ MessageType::Game::VEHICLE_LOCK_INPUT, eDirection::TO_CLIENT, "VehicleLockInput", &ReadWith<GameMessages::VehicleLockInput> },

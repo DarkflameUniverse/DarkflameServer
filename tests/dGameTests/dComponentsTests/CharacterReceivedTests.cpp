@@ -19,6 +19,7 @@
 #include "PlayerMessages.h"
 #include "PossessableComponent.h"
 #include "PropertyMessages.h"
+#include "RacingMessages.h"
 #include "ReceivedMsg.h"
 
 #include "dGameMessagesTests/GameMessageTestUtils.h"
@@ -167,6 +168,15 @@ TEST_F(CharacterReceivedTests, ReportBugAndHotPropertiesOnlyForTheSender) {
 TEST_F(CharacterReceivedTests, VerifyAckAndLeaderboardSummaryAreTaken) {
 	EXPECT_TRUE(Deliver(GameMessages::VerifyAck{}, entity.get()));
 	EXPECT_TRUE(Deliver(GameMessages::SendActivitySummaryLeaderboardData{}, entity.get()));
+}
+
+// The client tells its own player when it finished loading an assembly's parts; the server does nothing with it
+TEST_F(CharacterReceivedTests, ModularAssemblyNIFCompletedIsOnlyHeardFromTheOwnPlayer) {
+	GameMessages::ModularAssemblyNIFCompleted msg;
+	msg.objectID = 0x1000000000000099LL;
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_FALSE(Deliver(msg, nullptr));
 }
 
 // An object that is not a character takes none of them

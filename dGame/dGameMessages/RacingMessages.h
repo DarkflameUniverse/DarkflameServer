@@ -34,6 +34,7 @@ namespace GameMessages {
 
 		LWOOBJID objectID{};
 	};
+	using ModularAssemblyNIFCompletedEvent = NetGameMsgEvent<ModularAssemblyNIFCompleted>;
 
 	// Server -> client.
 	struct NotifyVehicleOfRacingObject : public NetGameMsg {

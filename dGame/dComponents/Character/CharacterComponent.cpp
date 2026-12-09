@@ -69,6 +69,7 @@
 #include "PlayerManager.h"
 #include "PlayerReports.h"
 #include "PropertyMessages.h"
+#include "RacingMessages.h"
 #include "SlashCommandHandler.h"
 #include "PlayerForcedMovementComponent.h"
 #include "PossessorComponent.h"
@@ -108,6 +109,7 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&CharacterComponent::MsgReportBug);
 	RegisterMsg(&CharacterComponent::MsgGetHotPropertyData);
 	RegisterMsg(&CharacterComponent::MsgVerifyAck);
+	RegisterMsg(&CharacterComponent::MsgModularAssemblyNIFCompleted);
 	RegisterMsg(&CharacterComponent::MsgPlayerLoaded);
 	RegisterMsg(&CharacterComponent::MsgRequestUse);
 	RegisterMsg(&CharacterComponent::MsgMatchRequest);
@@ -1318,6 +1320,10 @@ bool CharacterComponent::MsgGetHotPropertyData(GameMessages::NetGameMsgEvent<Gam
 // Nothing is done with it
 bool CharacterComponent::MsgVerifyAck(GameMessages::NetGameMsgEvent<GameMessages::VerifyAck>& event) {
 	return true;
+}
+
+bool CharacterComponent::MsgModularAssemblyNIFCompleted(GameMessages::NetGameMsgEvent<GameMessages::ModularAssemblyNIFCompleted>& event) {
+	return event.SenderIsTarget(m_Parent);
 }
 
 bool CharacterComponent::MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessages::PlayerLoaded>& event) {
