@@ -27,7 +27,6 @@ namespace GameMessages {
 	struct PlayerResurrectionFinished;
 	struct RequestServerObjectInfo;
 	struct DropClientLoot;
-	struct GetFlag;
 	struct GetFactionTokenType;
 	struct RequestUse;
 	struct ChildRemoved;
@@ -190,7 +189,6 @@ public:
 
 	bool MsgRequestServerObjectInfo(GameMessages::NetGameMsgEvent<GameMessages::RequestServerObjectInfo>& event);
 	bool MsgDropClientLoot(GameMessages::NetGameMsgEvent<GameMessages::DropClientLoot>& event);
-	bool MsgGetFlag(GameMessages::GetFlag& msg);
 	bool MsgGetFactionTokenType(GameMessages::GetFactionTokenType& msg);
 	bool MsgChildRemoved(GameMessages::ChildRemoved& msg);
 

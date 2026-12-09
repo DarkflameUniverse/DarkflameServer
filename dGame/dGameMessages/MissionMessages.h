@@ -109,11 +109,11 @@ namespace GameMessages {
 		SetFlag() : NetGameMsg(MessageType::Game::SET_FLAG) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bFlag{};
 		int32_t iFlagID{};
 	};
+	using SetFlagEvent = NetGameMsgEvent<SetFlag>;
 
 	// Server -> client.
 	struct NotifyClientFlagChange : public NetGameMsg {

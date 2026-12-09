@@ -80,7 +80,7 @@ namespace {
 		{ RESPOND_TO_MISSION, []() { return std::make_unique<RespondToMission>(); } },
 		{ MISSION_DIALOGUE_OK, []() { return std::make_unique<MissionDialogueOK>(); } },
 		{ REQUEST_LINKED_MISSION, []() { return std::make_unique<RequestLinkedMission>(); } },
-		{ SET_FLAG, []() { return std::make_unique<SetFlag>(); } },
+		{ SET_FLAG, []() { return std::make_unique<Received<SetFlag>>(); } },
 		{ HAS_BEEN_COLLECTED, []() { return std::make_unique<HasBeenCollected>(); } },
 		{ SET_MISSION_TYPE_STATE, []() { return std::make_unique<SetMissionTypeState>(); } },
 		{ SET_MISSION_VIEWED, []() { return std::make_unique<SetMissionViewed>(); } },

@@ -12,6 +12,7 @@ set(DGAME_DCOMPONENTS_SOURCES
 	"Physics/ControllablePhysicsComponent.cpp"
 	"DestroyableComponent.cpp"
 	"Vendor/DonationVendorComponent.cpp"
+	"Character/FlagComponent.cpp"
 	"Character/GhostComponent.cpp"
 	"InventoryComponent.cpp"
 	"ItemComponent.cpp"
