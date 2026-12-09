@@ -6,6 +6,7 @@
 #include "BehaviorContext.h"
 #include "CDClientDatabase.h"
 #include "CDClientManager.h"
+#include "CDObjectSkillsTable.h"
 #include "CDSkillBehaviorTable.h"
 #include "DestroyableComponent.h"
 #include "EffectsMessages.h"
@@ -43,6 +44,7 @@ class SkillReceivedTests : public GameDependenciesTest {
 protected:
 	static constexpr uint32_t BEHAVIOR_ID = 990002;
 	static constexpr uint32_t SKILL_ID = 990003;
+	static constexpr uint32_t OTHER_SKILL_ID = 990004; // a skill none of the test objects has
 	static constexpr LWOOBJID PLAYER = 0x1000000000000001LL;
 	static constexpr LWOOBJID VEHICLE = 0x1000000000000010LL;
 	static constexpr LWOOBJID NPC = 0x1000000000000020LL;
@@ -68,6 +70,10 @@ protected:
 		entry.skillID = SKILL_ID;
 		entry.behaviorID = BEHAVIOR_ID;
 		CDClientManager::GetEntriesMutable<CDSkillBehaviorTable>().insert_or_assign(SKILL_ID, entry);
+		entry.skillID = OTHER_SKILL_ID;
+		CDClientManager::GetEntriesMutable<CDSkillBehaviorTable>().insert_or_assign(OTHER_SKILL_ID, entry);
+		// The test objects' own skill (ObjectSkills of their LOT): a client may start it for them
+		CDClientManager::GetEntriesMutable<CDObjectSkillsTable>().push_back({ static_cast<uint32_t>(info.lot), SKILL_ID, 0, 0 });
 
 		player = std::make_unique<Entity>(PLAYER, info);
 		skills = player->AddComponent<SkillComponent>(-1);
@@ -84,6 +90,8 @@ protected:
 	void TearDown() override {
 		for (const auto id : { PLAYER, PLAYER + 1, VEHICLE, NPC }) Game::entityManager->_removeEntity(id);
 		CDClientManager::GetEntriesMutable<CDSkillBehaviorTable>().erase(SKILL_ID);
+		CDClientManager::GetEntriesMutable<CDSkillBehaviorTable>().erase(OTHER_SKILL_ID);
+		std::erase_if(CDClientManager::GetEntriesMutable<CDObjectSkillsTable>(), [](const CDObjectSkills& entry) { return entry.skillID == SKILL_ID; });
 		player.reset();
 		other.reset();
 		vehicle.reset();
@@ -123,6 +131,38 @@ TEST_F(SkillReceivedTests, StartSkillRunsTheSkillAndEchoesIt) {
 	EXPECT_EQ(echoes[0].skillID, SKILL_ID);
 	EXPECT_EQ(echoes[0].uiSkillHandle, 5u);
 	EXPECT_EQ(echoes[0].sBitStream, std::string(40, '\x01'));
+}
+
+// A client's start of a skill its object does not have is not cast or echoed, and neither are the syncs for its
+// handle; the next start of a skill it has may use the handle again
+TEST_F(SkillReceivedTests, StartSkillOfASkillTheObjectDoesNotHaveIsNotCast) {
+	auto start = Start(5);
+	start.skillID = OTHER_SKILL_ID;
+	auto sent = Capture([&] { EXPECT_TRUE(Deliver(start, *player, player.get())); });
+	EXPECT_FALSE(skills->IsSkillPending(5));
+	EXPECT_TRUE(skills->IsSkippedClientHandle(5));
+	EXPECT_TRUE(sent.empty());
+
+	GameMessages::SyncSkill sync;
+	sync.uiSkillHandle = 5;
+	sync.uiBehaviorHandle = WaitsForClientSync::SYNC_HANDLE;
+	sent = Capture([&] { EXPECT_TRUE(Deliver(sync, *player, player.get())); });
+	EXPECT_EQ(behavior->syncs, 0);
+	EXPECT_TRUE(sent.empty());
+
+	ASSERT_TRUE(Deliver(Start(5), *player, player.get()));
+	EXPECT_TRUE(skills->IsSkillPending(5));
+	EXPECT_FALSE(skills->IsSkippedClientHandle(5));
+}
+
+// The server's own starts are not limited to the list
+TEST_F(SkillReceivedTests, AServerStartOfAnySkillIsCast) {
+	GameMessages::Received<GameMessages::StartSkill> start;
+	static_cast<GameMessages::StartSkill&>(start) = Start(6);
+	start.skillID = OTHER_SKILL_ID;
+	start.target = PLAYER;
+	start.Handle(*player, UNASSIGNED_SYSTEM_ADDRESS);
+	EXPECT_TRUE(skills->IsSkillPending(6));
 }
 
 // The dispatcher's Received<StartSkill> hands the cast to the component too (a send by the server needs no sender)

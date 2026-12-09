@@ -14,7 +14,9 @@
 #include "InventoryComponent.h"
 #include "InventoryMessages.h"
 #include "Item.h"
+#include "PossessableComponent.h"
 #include "SkillComponent.h"
+#include "SkillMessages.h"
 
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 
@@ -164,4 +166,88 @@ TEST_F(SkillListTests, AConsumedItemStillCountsForItsCast) {
 	inventory->OnClientItemConsumed(consumed);
 	ASSERT_EQ(inventory->FindItemById(potionID), nullptr);
 	EXPECT_TRUE(skills->IsClientSkill(POTION_SKILL, potionID));
+}
+
+// Casts copied from the 2014 captures, as the client sent them: each is cast only when its source is the caster's
+class SkillListCaptureTests : public SkillListTests {
+protected:
+	static constexpr LOT KNIGHT_WEAPON = 7391; // equip skill 476
+	static constexpr LOT POTION_OF_IMAGINATION = 2998; // consumable, skill 519
+	static constexpr LOT RACING_CAR = 8092;
+
+	void SetUp() override {
+		SkillListTests::SetUp();
+		CDClientDatabase::ExecuteDML("CREATE TABLE PossessableComponent (id INTEGER, possessionType INTEGER, depossessOnHit INTEGER, skillSet INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+		RegisterLot(KNIGHT_WEAPON, "special_r");
+		RegisterLot(POTION_OF_IMAGINATION, "");
+		auto& objectSkills = CDClientManager::GetEntriesMutable<CDObjectSkillsTable>();
+		objectSkills.push_back({ KNIGHT_WEAPON, 476, 0, 0 });
+		objectSkills.push_back({ POTION_OF_IMAGINATION, 519, 3, 0 });
+		objectSkills.push_back({ RACING_CAR, 583, 0, 0 });
+		objectSkills.push_back({ RACING_CAR, 594, 0, 0 });
+	}
+
+	void TearDown() override {
+		std::erase_if(CDClientManager::GetEntriesMutable<CDObjectSkillsTable>(), [](const CDObjectSkills& entry) {
+			return entry.objectTemplate == KNIGHT_WEAPON || entry.objectTemplate == POTION_OF_IMAGINATION || entry.objectTemplate == RACING_CAR;
+		});
+		SkillListTests::TearDown();
+	}
+
+	// Whether the client's start, sent by the player's client to target, was cast (its handle not skipped)
+	static bool Casts(GameMessages::StartSkill start, Entity& target, Entity& sender) {
+		start.target = target.GetObjectID();
+		GameMessages::NetGameMsgEvent<GameMessages::StartSkill> event(start);
+		event.sysAddr = ClientAddress();
+		event.sender = &sender;
+		EXPECT_TRUE(target.HandleMsg(event));
+		return !target.GetComponent<SkillComponent>()->IsSkippedClientHandle(start.uiSkillHandle);
+	}
+};
+
+// The default skill, with nothing equipped (starting on the Venture Explorer)
+TEST_F(SkillListCaptureTests, DefaultSkill) {
+	const auto start = FromLiveClientCapture<GameMessages::StartSkill>(
+		"53040005000000001f147b5b010000107700000000000000000002000000000000000000000000000000001a000000020000000200000001000000000200000101000000");
+	ASSERT_EQ(start.skillID, 1u);
+	EXPECT_TRUE(Casts(start, *player, *player));
+}
+
+// A weapon's skill (Knight Weapon 1 in Forbidden Valley): cast while it is equipped, not after
+TEST_F(SkillListCaptureTests, EquippedWeapon) {
+	const auto start = FromLiveClientCapture<GameMessages::StartSkill>(
+		"53040005000000001f147b5b010000107700000000000000000002000000000000000000000000000000002000000002000000020000000c0000000e000001b802000105000000");
+	ASSERT_EQ(start.skillID, 476u);
+	EXPECT_FALSE(Casts(start, *player, *player));
+	inventory->AddItemSkills(KNIGHT_WEAPON);
+	EXPECT_TRUE(Casts(start, *player, *player));
+	inventory->RemoveItemSkills(KNIGHT_WEAPON);
+	EXPECT_FALSE(Casts(start, *player, *player));
+}
+
+// Drinking a Potion of Imagination: the cast names the potion, which was consumed in the same batch
+TEST_F(SkillListCaptureTests, Consumable) {
+	const auto start = FromLiveClientCapture<GameMessages::StartSkill>(
+		"53040005000000001f147b5b010000107700452bebd8804000041030000000f8a3dad8080000847c51ed6c0400004200000000000000000000000000000000000000000e0400015c000000");
+	ASSERT_EQ(start.skillID, 519u);
+	EXPECT_FALSE(Casts(start, *player, *player)); // not the player's item
+
+	auto* const bag = inventory->GetInventory(eInventoryType::ITEMS);
+	new Item(start.consumableItemID, POTION_OF_IMAGINATION, bag, 0, 1, false, {}, LWOOBJID_EMPTY, LWOOBJID_EMPTY, eLootSourceType::NONE);
+	GameMessages::ClientItemConsumed consumed;
+	consumed.item = start.consumableItemID;
+	inventory->OnClientItemConsumed(consumed);
+	EXPECT_TRUE(Casts(start, *player, *player));
+}
+
+// A racing car's skill, sent to the car the player drives; the player itself has no such skill
+TEST_F(SkillListCaptureTests, RacingCar) {
+	const auto start = FromLiveClientCapture<GameMessages::StartSkill>(
+		"530400050000000010ba01000040000477000085d00800020000276ee40400010000120000000000000000000000000000000018000000980040000000004000002020a404000101000000");
+	ASSERT_EQ(start.skillID, 594u);
+	const auto car = Make(start.target, RACING_CAR);
+	car->AddComponent<PossessableComponent>(-1)->SetPossessor(player->GetObjectID());
+	EXPECT_TRUE(Casts(start, *car, *player));
+	EXPECT_FALSE(Casts(start, *player, *player));
 }

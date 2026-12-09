@@ -167,6 +167,10 @@ public:
 	 */
 	bool IsClientSkill(uint32_t skillID, LWOOBJID itemID = LWOOBJID_EMPTY) const;
 
+	// Whether a client's start with this skill handle was not cast (its skill was not IsClientSkill); its syncs are
+	// dropped too
+	bool IsSkippedClientHandle(uint32_t skillUid) const { return m_SkippedClientHandles.contains(skillUid); }
+
 	/**
 	 * Starts a player skill. Should only be called when the server receives a start skill message from the client.
 	 * @param behaviorId the root behavior ID of the skill
@@ -297,6 +301,10 @@ private:
 
 	// Cooldown group -> seconds left, for the player's save
 	std::map<int32_t, float> m_CooldownGroups;
+
+	// The skill handles of a client's starts that were not cast (see IsClientSkill), so their syncs are dropped too
+	std::set<uint32_t> m_SkippedClientHandles;
+	static constexpr size_t SKIPPED_CLIENT_HANDLES_KEPT = 64;
 
 	/**
 	 * Cache for looking up a behavior id via a skill ID

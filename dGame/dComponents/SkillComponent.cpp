@@ -29,6 +29,7 @@
 #include "InventoryComponent.h"
 #include "CDEmoteTable.h"
 #include "CDObjectSkillsTable.h"
+#include "GameMessageHandler.h"
 #include "EffectsMessages.h"
 #include "NiPoint3.h"
 #include "CDClientManager.h"
@@ -646,6 +647,22 @@ bool SkillComponent::MsgStartSkill(GameMessages::NetGameMsgEvent<GameMessages::S
 	auto& cast = event.msg;
 	if (cast.skillID == 1561 || cast.skillID == 1562 || cast.skillID == 1541) return true;
 
+	// A client only starts the skills its object has: its own, its equipped items', or the use skill of the item
+	// the cast names. Any other is not cast, and neither are the syncs for its handle.
+	if (event.IsFromClient()) {
+		if (!IsClientSkill(cast.skillID, cast.consumableItemID)) {
+			if (m_SkippedClientHandles.size() >= SKIPPED_CLIENT_HANDLES_KEPT) m_SkippedClientHandles.clear();
+			m_SkippedClientHandles.insert(cast.uiSkillHandle);
+			uint32_t heldBack = 0;
+			if (GameMessageHandler::IgnoredNoteDue(event.sysAddr, std::chrono::steady_clock::now(), heldBack)) {
+				LOG("Skipped StartSkill %u for (%llu) LOT %i: not one of its skills (%u more from this address since the last note)",
+					cast.skillID, m_Parent->GetObjectID(), m_Parent->GetLOT(), heldBack);
+			}
+			return true;
+		}
+		m_SkippedClientHandles.erase(cast.uiSkillHandle);
+	}
+
 	// LWOSkillComponent::msgStartSkill: a start with a skill handle still in progress is dropped
 	if (IsSkillPending(cast.uiSkillHandle)) return true;
 
@@ -681,6 +698,8 @@ bool SkillComponent::MsgStartSkill(GameMessages::NetGameMsgEvent<GameMessages::S
 bool SkillComponent::MsgSyncSkill(GameMessages::NetGameMsgEvent<GameMessages::SyncSkill>& event) {
 	if (!event.SenderControlsTarget(m_Parent)) return false;
 	auto& sync = event.msg;
+	// The sync of a start that was not cast (its skill was not the object's)
+	if (event.IsFromClient() && IsSkippedClientHandle(sync.uiSkillHandle)) return true;
 	auto bs = RakNet::BitStream(reinterpret_cast<unsigned char*>(&sync.sBitStream[0]), sync.sBitStream.size(), false);
 
 	SyncPlayerSkill(sync.uiSkillHandle, sync.uiBehaviorHandle, bs);
