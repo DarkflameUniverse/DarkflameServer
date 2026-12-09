@@ -1,7 +1,9 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class NpcEpsilonServer : public CppScripts::Script {
-	void OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState);
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event);
 };
 

@@ -17,7 +17,12 @@ void AgLaserSensorServer::OnStartup(Entity* self) {
 }
 
 
-void AgLaserSensorServer::OnCollisionPhantom(Entity* self, Entity* target) {
+void AgLaserSensorServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgLaserSensorServer::OnCollisionPhantom>();
+}
+
+void AgLaserSensorServer::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	auto active = self->GetVar<bool>(u"active");
 	if (!active) return;
 	auto skillCastID = self->GetVarAs<float>(u"skillCastID");
