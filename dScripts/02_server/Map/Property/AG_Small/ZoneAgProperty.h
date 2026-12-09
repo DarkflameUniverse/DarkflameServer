@@ -1,28 +1,30 @@
 #pragma once
+#include "ScriptMessages.h"
+#include "GeneralUtils.h"
 #include "BasePropertyServer.h"
 
 class ZoneAgProperty : public BasePropertyServer {
 public:
 	void SetGameVariables(Entity* self) override;
 	void OnStartup(Entity* self) override;
-	void OnPlayerLoaded(Entity* self, Entity* player) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event);
 	void OnZoneLoadedInfo(Entity* self);
 	void OnZonePropertyRented(Entity* self, Entity* player) override;
-	void OnZonePropertyModelPlaced(Entity* self, Entity* player) override;
-	void OnZonePropertyModelPickedUp(Entity* self, Entity* player) override;
-	void OnZonePropertyModelRemoved(Entity* self, Entity* player) override;
-	void OnZonePropertyModelRemovedWhileEquipped(Entity* self, Entity* player) override;
-	void OnZonePropertyModelRotated(Entity* self, Entity* player) override;
+	void OnZonePropertyModelPlaced(Entity* self, GameMessages::ZonePropertyModelPlaced& msg);
+	void OnZonePropertyModelPickedUp(Entity* self, GameMessages::ZonePropertyModelPickedUp& msg);
+	void OnZonePropertyModelRemoved(Entity* self, GameMessages::ZonePropertyModelRemoved& msg);
+	void OnZonePropertyModelRemovedWhileEquipped(Entity* self, GameMessages::ZonePropertyModelRemovedWhileEquipped& msg);
+	void OnZonePropertyModelRotated(Entity* self, GameMessages::ZonePropertyModelRotatedEvent& event);
 	void OnZonePropertyEditBegin(Entity* self) override;
-	void OnZonePropertyModelEquipped(Entity* self) override;
+	void OnZonePropertyModelEquipped(Entity* self, GameMessages::ZonePropertyModelEquippedEvent& event);
 	void OnZonePropertyEditEnd(Entity* self) override;
 	void OnPlayerExit(Entity* self);
-	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-		int32_t param3) override {
-		BaseOnFireEventServerSide(self, sender, args);
+	void OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+		BaseOnFireEventServerSide(self, event.sender, GeneralUtils::UTF16ToWTF8(event.msg.args));
 	}
 	virtual void BaseOnFireEventServerSide(Entity* self, Entity* sender, std::string args);
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 
 	void BaseTimerDone(Entity* self, const std::string& timerName) override;
 

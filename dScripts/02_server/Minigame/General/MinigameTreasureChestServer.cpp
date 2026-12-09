@@ -5,7 +5,13 @@
 #include "dZoneManager.h"
 #include "Loot.h"
 
-void MinigameTreasureChestServer::OnUse(Entity* self, Entity* user) {
+void MinigameTreasureChestServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	ActivityManager::RegisterMessages(registrar);
+	registrar.Register<&MinigameTreasureChestServer::OnUse>();
+}
+
+void MinigameTreasureChestServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* sac = self->GetComponent<ScriptedActivityComponent>();
 	if (sac == nullptr)
 		return;

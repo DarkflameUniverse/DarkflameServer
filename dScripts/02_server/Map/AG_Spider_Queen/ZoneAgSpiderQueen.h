@@ -1,14 +1,15 @@
 #pragma once
+#include "ScriptMessages.h"
 #include "ActivityManager.h"
-#include "ZoneAgProperty.h"
+#include "02_server/Map/Property/AG_Small/ZoneAgProperty.h"
 
 class ZoneAgSpiderQueen : public ZoneAgProperty, ActivityManager {
 public:
 	void OnStartup(Entity* self) override;
-	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-		int32_t param3) override;
-	void OnTimerDone(Entity* self, std::string timerName) override;
-	void OnPlayerExit(Entity* self, Entity* player) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event);
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
+	void OnPlayerExit(Entity* self, GameMessages::PlayerExit& msg);
 	void BasePlayerLoaded(Entity* self, Entity* player) override;
 	void SetGameVariables(Entity* self) override;
 protected:

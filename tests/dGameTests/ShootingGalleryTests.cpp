@@ -171,18 +171,20 @@ TEST_F(ShootingGalleryTest, ActivityTimerNames) {
 	Entity entity(288300744895900200, info);
 	TimerRecorder script;
 
+	GameMessages::TimerDone superCharge;
+	superCharge.name = "ActivityTimer_Super_Charge_Timer";
 	script.ActivityTimerStart(&entity, "Super_Charge_Timer", 1.0f, 2.0f);
-	script.OnTimerDone(&entity, "ActivityTimer_Super_Charge_Timer");
+	script.OnTimerDone(&entity, superCharge);
 	EXPECT_EQ(script.updates, (std::vector<std::string>{ "Super_Charge_Timer" }));
 	EXPECT_FLOAT_EQ(script.ActivityTimerGetRemainingTime(&entity, "Super_Charge_Timer"), 1.0f);
 
 	// Started over: its time runs from 0 again, one timer
 	script.ActivityTimerStart(&entity, "Super_Charge_Timer", 1.0f, 2.0f);
 	EXPECT_FLOAT_EQ(script.ActivityTimerGetRemainingTime(&entity, "Super_Charge_Timer"), 2.0f);
-	script.OnTimerDone(&entity, "ActivityTimer_Super_Charge_Timer");
-	script.OnTimerDone(&entity, "ActivityTimer_Super_Charge_Timer");
+	script.OnTimerDone(&entity, superCharge);
+	script.OnTimerDone(&entity, superCharge);
 	EXPECT_EQ(script.done, (std::vector<std::string>{ "Super_Charge_Timer" }));
-	script.OnTimerDone(&entity, "ActivityTimer_Super_Charge_Timer");
+	script.OnTimerDone(&entity, superCharge);
 	EXPECT_EQ(script.done.size(), 1u);
 }
 

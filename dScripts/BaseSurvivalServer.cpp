@@ -1,4 +1,5 @@
 #include "BaseSurvivalServer.h"
+#include "GeneralUtils.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "ActivityMessages.h"
@@ -15,7 +16,18 @@
 #include "Game.h"
 #include "dConfig.h"
 
-void BaseSurvivalServer::OnZoneLoadedInfo(Entity* self, const GameMessages::ZoneLoadedInfo& info) {
+void BaseSurvivalServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	ActivityManager::RegisterMessages(registrar);
+	registrar.Register<&BaseSurvivalServer::OnZoneLoadedInfo>();
+	registrar.Register<&BaseSurvivalServer::OnPlayerLoaded>();
+	registrar.Register<&BaseSurvivalServer::OnPlayerExit>();
+	registrar.Register<&BaseSurvivalServer::OnFireEventServerSide>();
+	registrar.Register<&BaseSurvivalServer::OnPlayerDied>();
+	registrar.Register<&BaseSurvivalServer::OnMessageBoxResponse>();
+}
+
+void BaseSurvivalServer::OnZoneLoadedInfo(Entity* self, GameMessages::ZoneLoadedInfo& msg) {
+	[[maybe_unused]] const GameMessages::ZoneLoadedInfo& info = msg;
 	self->SetNetworkVar<uint32_t>(NumberOfPlayersVariable, static_cast<uint32_t>(std::max(info.maxPlayersSoft, 0)));
 }
 

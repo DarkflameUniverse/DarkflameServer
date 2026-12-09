@@ -1,4 +1,5 @@
 #include "BaseWavesServer.h"
+#include "GeneralUtils.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "CombatMessages.h"
@@ -14,7 +15,18 @@
 #include "MissionComponent.h"
 #include "Character.h"
 
-void BaseWavesServer::OnZoneLoadedInfo(Entity* self, const GameMessages::ZoneLoadedInfo& info) {
+void BaseWavesServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	ActivityManager::RegisterMessages(registrar);
+	registrar.Register<&BaseWavesServer::OnZoneLoadedInfo>();
+	registrar.Register<&BaseWavesServer::OnPlayerLoaded>();
+	registrar.Register<&BaseWavesServer::OnPlayerExit>();
+	registrar.Register<&BaseWavesServer::OnFireEventServerSide>();
+	registrar.Register<&BaseWavesServer::OnPlayerDied>();
+	registrar.Register<&BaseWavesServer::OnMessageBoxResponse>();
+}
+
+void BaseWavesServer::OnZoneLoadedInfo(Entity* self, GameMessages::ZoneLoadedInfo& msg) {
+	[[maybe_unused]] const GameMessages::ZoneLoadedInfo& info = msg;
 	self->SetNetworkVar<uint32_t>(NumberOfPlayersVariable, static_cast<uint32_t>(std::max(info.maxPlayersSoft, 0)));
 }
 

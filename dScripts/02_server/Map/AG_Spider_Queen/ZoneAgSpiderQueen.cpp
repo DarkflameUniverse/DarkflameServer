@@ -1,4 +1,5 @@
 #include "ZoneAgSpiderQueen.h"
+#include "GeneralUtils.h"
 #include "GameMessages.h"
 #include "ObjectMessages.h"
 #include "EntityManager.h"
@@ -40,9 +41,21 @@ void ZoneAgSpiderQueen::BasePlayerLoaded(Entity* self, Entity* player) {
 	GameMessages::NotifyClientObject(self->GetObjectID(), u"maelstromSkyOn", 0, 0, LWOOBJID_EMPTY, "").Send(player->GetSystemAddress());
 }
 
+void ZoneAgSpiderQueen::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	ZoneAgProperty::RegisterMessages(registrar);
+	ActivityManager::RegisterMessages(registrar);
+	registrar.Register<&ZoneAgSpiderQueen::OnFireEventServerSide>();
+	registrar.Register<&ZoneAgSpiderQueen::OnPlayerExit>();
+	registrar.Register<&ZoneAgSpiderQueen::OnTimerDone>();
+}
+
 void
-ZoneAgSpiderQueen::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-	int32_t param3) {
+ZoneAgSpiderQueen::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	if (args == "ClearProperty") {
 		GameMessages::NotifyClientObject(self->GetObjectID(), u"PlayCinematic", 0, 0, LWOOBJID_EMPTY, destroyedCinematic).Send(UNASSIGNED_SYSTEM_ADDRESS);
 		self->AddTimer("tornadoOff", 0.5f);
@@ -51,11 +64,13 @@ ZoneAgSpiderQueen::OnFireEventServerSide(Entity* self, Entity* sender, std::stri
 	}
 }
 
-void ZoneAgSpiderQueen::OnPlayerExit(Entity* self, Entity* player) {
+void ZoneAgSpiderQueen::OnPlayerExit(Entity* self, GameMessages::PlayerExit& msg) {
+	[[maybe_unused]] Entity* player = msg.player;
 	UpdatePlayer(self, player->GetObjectID(), true);
 }
 
-void ZoneAgSpiderQueen::OnTimerDone(Entity* self, std::string timerName) {
+void ZoneAgSpiderQueen::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 
 	// Disable some stuff from the regular property
 	if (timerName == "BoundsVisOn" || timerName == "GuardFlyAway" || timerName == "ShowVendor")

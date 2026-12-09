@@ -1,4 +1,5 @@
 #pragma once
+#include "ScriptMessages.h"
 #include "ActivityManager.h"
 
 // L_MINIGAME_TREASURE_CHEST_SERVER: the reward chest of the Nimbus Station waves (12423), the Frakjaw chest (16486)
@@ -8,7 +9,8 @@
 class MinigameTreasureChestServer : public ActivityManager {
 public:
 	void OnStartup(Entity* self) override;
-	void OnUse(Entity* self, Entity* user) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnUse(Entity* self, GameMessages::RequestUseEvent& event);
 	// onDoCalculateActivityRating: the size of the player's team, 1 alone
 	uint32_t CalculateActivityRating(Entity* self, LWOOBJID playerID) override;
 	// Who DistributeActivityRewards{ bUseTeam = true } rewards: the user's team members in this world, or the user
