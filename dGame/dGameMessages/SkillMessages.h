@@ -56,7 +56,6 @@ namespace GameMessages {
 		CasterDead() : NetGameMsg(MessageType::Game::CASTER_DEAD) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID i64Caster{ LWOOBJID_EMPTY }; // optional
 		uint32_t uiSkillHandle{}; // optional
@@ -81,7 +80,9 @@ namespace GameMessages {
 		StartSkill() : NetGameMsg(MessageType::Game::START_SKILL) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
+
+		// Its event takes the behavior data over instead of copying it (a cast is the hot path)
+		static constexpr bool kMoveIntoEvent = true;
 
 		bool bUsedMouse{ false };
 		LWOOBJID consumableItemID{ LWOOBJID_EMPTY }; // optional
@@ -129,7 +130,8 @@ namespace GameMessages {
 		SyncSkill() : NetGameMsg(MessageType::Game::SYNC_SKILL) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
+
+		static constexpr bool kMoveIntoEvent = true;
 
 		bool bDone{};
 		std::string sBitStream{};
@@ -154,7 +156,8 @@ namespace GameMessages {
 		RequestServerProjectileImpact() : NetGameMsg(MessageType::Game::REQUEST_SERVER_PROJECTILE_IMPACT) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
+
+		static constexpr bool kMoveIntoEvent = true;
 
 		LWOOBJID i64LocalID{ LWOOBJID_EMPTY }; // optional
 		LWOOBJID i64TargetID{ LWOOBJID_EMPTY }; // optional

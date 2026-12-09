@@ -107,6 +107,9 @@ namespace GameMessages {
 		eGameMasterLevel requiredGmLevel;
 	};
 
+	// Whether player is an object's possessor, or the object itself
+	bool SenderPlaysOrPossesses(const Entity* player, const Entity* target);
+
 	/**
 	 * A server-internal event carrying a network message, so entity/component handlers can react to a message
 	 * received from (or about to be sent to) a client. Uses the network message's msgId for local dispatch.
@@ -116,6 +119,8 @@ namespace GameMessages {
 		static_assert(std::is_base_of_v<NetGameMsg, Msg>, "NetGameMsgEvent carries a NetGameMsg");
 		NetGameMsgEvent() : GameMsg(Msg{}.msgId) {}
 		NetGameMsgEvent(const Msg& message) : GameMsg(message.msgId), msg{ message } { target = message.target; }
+		// For a hot message the event takes over the message's contents (its behavior data is not copied)
+		NetGameMsgEvent(Msg&& message) : GameMsg(message.msgId), msg{ std::move(message) } { target = msg.target; }
 
 		// True when a client sent the message (a server-internal send leaves sender and sysAddr unset)
 		bool IsFromClient() const { return sysAddr != UNASSIGNED_SYSTEM_ADDRESS; }
@@ -123,6 +128,10 @@ namespace GameMessages {
 		// Whether the sender may act on target as itself: server-internal sends always may, a client's only when the
 		// player it plays is the target (a message a client sends to another object is not acted on)
 		bool SenderIsTarget(const Entity* const target) const { return !IsFromClient() || (sender && sender == target); }
+
+		// Whether the sender may act for target: server-internal sends always may, a client's only when target is the
+		// player it plays or the object that player possesses (their vehicle)
+		bool SenderControlsTarget(const Entity* const target) const { return !IsFromClient() || SenderPlaysOrPossesses(sender, target); }
 
 		Msg msg;
 
