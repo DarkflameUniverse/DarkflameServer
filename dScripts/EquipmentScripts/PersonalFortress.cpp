@@ -39,7 +39,13 @@ void PersonalFortress::OnStartup(Entity* self) {
 	Game::entityManager->SerializeEntity(owner);
 }
 
-void PersonalFortress::OnDie(Entity* self, Entity* killer) {
+void PersonalFortress::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&PersonalFortress::OnDie>();
+	registrar.Register<&PersonalFortress::OnTimerDone>();
+}
+
+void PersonalFortress::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	auto* owner = self->GetOwner();
 	auto* destroyableComponent = owner->GetComponent<DestroyableComponent>();
 	if (destroyableComponent) destroyableComponent->SetStatusImmunity(
@@ -69,7 +75,8 @@ void PersonalFortress::OnDie(Entity* self, Entity* killer) {
 	Game::entityManager->SerializeEntity(owner);
 }
 
-void PersonalFortress::OnTimerDone(Entity* self, std::string timerName) {
+void PersonalFortress::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "FireSkill") {
 		auto* skillComponent = self->GetComponent<SkillComponent>();
 		if (skillComponent) skillComponent->CalculateBehavior(650, 13364, LWOOBJID_EMPTY, true, false);

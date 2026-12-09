@@ -17,7 +17,13 @@ void PetFromDigServer::OnStartup(Entity* self) {
 	self->AddTimer("killself", 45.0f);
 }
 
-void PetFromDigServer::OnTimerDone(Entity* self, std::string timerName) {
+void PetFromDigServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&PetFromDigServer::OnTimerDone>();
+	registrar.Register<&PetFromDigServer::OnNotifyPetTamingMinigame>();
+}
+
+void PetFromDigServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "killself") {
 
 		// Don't accidentally kill a pet that is already owned
@@ -29,7 +35,9 @@ void PetFromDigServer::OnTimerDone(Entity* self, std::string timerName) {
 	}
 }
 
-void PetFromDigServer::OnNotifyPetTamingMinigame(Entity* self, Entity* tamer, ePetTamingNotifyType type) {
+void PetFromDigServer::OnNotifyPetTamingMinigame(Entity* self, GameMessages::NotifyPetTamingMinigameEvent& event) {
+	[[maybe_unused]] Entity* tamer = event.sender;
+	[[maybe_unused]] ePetTamingNotifyType type = event.msg.notifyType;
 	if (type == ePetTamingNotifyType::BEGIN) {
 		self->CancelTimer("killself");
 	} else if (type == ePetTamingNotifyType::QUIT || type == ePetTamingNotifyType::FAILED) {

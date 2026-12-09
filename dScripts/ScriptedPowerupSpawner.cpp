@@ -9,7 +9,12 @@ void ScriptedPowerupSpawner::OnTemplateStartup(Entity* self) {
 	self->AddTimer("timeToSpawn", self->GetVar<float_t>(u"delayToFirstCycle"));
 }
 
-void ScriptedPowerupSpawner::OnTimerDone(Entity* self, std::string message) {
+void ScriptedPowerupSpawner::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&ScriptedPowerupSpawner::OnTimerDone>();
+}
+
+void ScriptedPowerupSpawner::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string message = msg.name;
 	if (message == "die") {
 		self->Smash();
 	} else if (message == "timeToSpawn") {

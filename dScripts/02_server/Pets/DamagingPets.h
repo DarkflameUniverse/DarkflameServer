@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 /**
  * Information about pets regarding which effect to play when a skill is cast
@@ -12,10 +13,11 @@ struct PetInfo {
 class DamagingPets : public CppScripts::Script {
 public:
 	void OnStartup(Entity* self) override;
-	void OnTimerDone(Entity* self, std::string message) override;
-	void OnNotifyPetTamingMinigame(Entity* self, Entity* tamer, ePetTamingNotifyType type) override;
-	void OnSkillEventFired(Entity* self, Entity* target, const std::string& message) override;
-	void OnPlayerLoaded(Entity* self, Entity* player) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
+	void OnNotifyPetTamingMinigame(Entity* self, GameMessages::NotifyPetTamingMinigameEvent& event);
+	void OnSkillEventFired(Entity* self, GameMessages::SkillEventFired& msg);
+	void OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event);
 private:
 	static void MakeUntamable(Entity* self);
 	static PetInfo GetPetInfo(Entity* self);

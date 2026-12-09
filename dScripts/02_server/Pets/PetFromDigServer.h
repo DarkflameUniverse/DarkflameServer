@@ -1,10 +1,12 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class PetFromDigServer : public CppScripts::Script
 {
 public:
 	void OnStartup(Entity* self) override;
-	void OnTimerDone(Entity* self, std::string timerName) override;
-	void OnNotifyPetTamingMinigame(Entity* self, Entity* tamer, ePetTamingNotifyType type) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
+	void OnNotifyPetTamingMinigame(Entity* self, GameMessages::NotifyPetTamingMinigameEvent& event);
 };

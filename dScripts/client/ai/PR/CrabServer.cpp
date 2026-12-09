@@ -16,7 +16,13 @@ void CrabServer::OnStartup(Entity* self) {
 	self->AddTimer("killself", 45.0f);
 }
 
-void CrabServer::OnTimerDone(Entity* self, std::string timerName) {
+void CrabServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&CrabServer::OnTimerDone>();
+	registrar.Register<&CrabServer::OnNotifyPetTamingMinigame>();
+}
+
+void CrabServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "killself") {
 
 		// Don't accidentally kill a pet that is already owned
@@ -28,7 +34,9 @@ void CrabServer::OnTimerDone(Entity* self, std::string timerName) {
 	}
 }
 
-void CrabServer::OnNotifyPetTamingMinigame(Entity* self, Entity* tamer, ePetTamingNotifyType type) {
+void CrabServer::OnNotifyPetTamingMinigame(Entity* self, GameMessages::NotifyPetTamingMinigameEvent& event) {
+	[[maybe_unused]] Entity* tamer = event.sender;
+	[[maybe_unused]] ePetTamingNotifyType type = event.msg.notifyType;
 	if (type == ePetTamingNotifyType::BEGIN) {
 		self->CancelTimer("killself");
 	} else if (type == ePetTamingNotifyType::QUIT || type == ePetTamingNotifyType::FAILED) {
