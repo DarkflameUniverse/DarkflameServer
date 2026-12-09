@@ -166,6 +166,14 @@ void Trade::SetAccepted(LWOOBJID participant, bool value) {
 	}
 
 	if (m_AcceptedA && m_AcceptedB) {
+		// Both accepted: before anything is sent or moved, both sides are checked again against what they hold now.
+		// A trade that no longer holds is ended for both and nothing changes hands.
+		if (!CanPerform()) {
+			LOG("A trade between (%llu) <-> (%llu) no longer holds, cancelling it", m_ParticipantA, m_ParticipantB);
+			TradingManager::Instance()->CancelTrade(LWOOBJID_EMPTY, m_TradeId);
+			return;
+		}
+
 		// Live told the players the trade was about to be performed (an empty ServerTradeUpdate with
 		// bAboutToPerform); their clients show the trade as complete (LWOTradeComponent::SendMessage,
 		// "SetTradeComplete")
@@ -215,11 +223,11 @@ void Trade::ResetAccepted() {
 	m_AcceptedB = false;
 }
 
-void Trade::Complete() {
+bool Trade::CanPerform() const {
 	auto* entityA = GetParticipantAEntity();
 	auto* entityB = GetParticipantBEntity();
 
-	if (entityA == nullptr || entityB == nullptr) return;
+	if (entityA == nullptr || entityB == nullptr) return false;
 
 	auto* inventoryA = entityA->GetComponent<InventoryComponent>();
 	auto* inventoryB = entityB->GetComponent<InventoryComponent>();
@@ -228,45 +236,62 @@ void Trade::Complete() {
 	auto* characterA = entityA->GetCharacter();
 	auto* characterB = entityB->GetCharacter();
 
-	if (inventoryA == nullptr || inventoryB == nullptr || characterA == nullptr || characterB == nullptr || missionsA == nullptr || missionsB == nullptr) return;
+	if (inventoryA == nullptr || inventoryB == nullptr || characterA == nullptr || characterB == nullptr || missionsA == nullptr || missionsB == nullptr) return false;
 
-	// First verify both players have the coins and items requested for the trade.
-	if (characterA->GetCoins() < m_CoinsA || characterB->GetCoins() < m_CoinsB) {
+	// Both players have the coins asked of them
+	const auto hasCoins = [](const Character& character, const uint64_t coins) {
+		return character.GetCoins() >= 0 && static_cast<uint64_t>(character.GetCoins()) >= coins;
+	};
+	if (!hasCoins(*characterA, m_CoinsA) || !hasCoins(*characterB, m_CoinsB)) {
 		LOG("Possible coin trade cheating attempt! Aborting trade.");
-		return;
+		return false;
 	}
 
-	// The inventories may have changed since the offers were made, so check the offers against them again
+	// The inventories may have changed since the offers were made, so check the offers against them again: every
+	// item is still held, as many of it as was offered, and still one the trade window takes
 	if (ResolveOffer(m_ItemsA, HeldIn(*inventoryA)) != m_ItemsA || ResolveOffer(m_ItemsB, HeldIn(*inventoryB)) != m_ItemsB) {
 		LOG("The items offered by %s and %s no longer match what they hold, aborting trade", characterA->GetName().c_str(), characterB->GetName().c_str());
-		return;
+		return false;
 	}
 
-	for (const auto& tradeItem : m_ItemsA) {
-		auto* itemToRemove = inventoryA->FindItemById(tradeItem.itemId);
-		if (itemToRemove) {
-			if (itemToRemove->GetCount() < tradeItem.itemCount) {
-				LOG("Possible cheating attempt from %s in trading!!! Aborting trade", characterA->GetName().c_str());
-				return;
+	const auto stillHeld = [](const std::vector<TradeItem>& items, const InventoryComponent& inventory, const Character& character) {
+		for (const auto& tradeItem : items) {
+			const auto* const item = inventory.FindItemById(tradeItem.itemId);
+			if (!item || item->GetCount() < tradeItem.itemCount) {
+				LOG("Possible cheating attempt from %s in trading due to an item not being available, aborting trade", character.GetName().c_str());
+				return false;
 			}
-		} else {
-			LOG("Possible cheating attempt from %s in trading due to item not being available!!!", characterA->GetName().c_str());
-			return;
 		}
+		return true;
+	};
+	if (!stillHeld(m_ItemsA, *inventoryA, *characterA) || !stillHeld(m_ItemsB, *inventoryB, *characterB)) return false;
+
+	// And each player has room for what they get, once what they give is gone (an item that has no room is lost)
+	const auto lotsOf = [](const std::vector<TradeItem>& items) {
+		std::vector<std::pair<LOT, uint32_t>> lots;
+		for (const auto& item : items) lots.emplace_back(item.itemLot, item.itemCount);
+		return lots;
+	};
+	if (!inventoryA->CanAddItems(lotsOf(m_ItemsB), lotsOf(m_ItemsA), {}) || !inventoryB->CanAddItems(lotsOf(m_ItemsA), lotsOf(m_ItemsB), {})) {
+		LOG("A player has no room for the items of the trade between %s and %s, aborting trade", characterA->GetName().c_str(), characterB->GetName().c_str());
+		return false;
 	}
 
-	for (const auto& tradeItem : m_ItemsB) {
-		auto* itemToRemove = inventoryB->FindItemById(tradeItem.itemId);
-		if (itemToRemove) {
-			if (itemToRemove->GetCount() < tradeItem.itemCount) {
-				LOG("Possible cheating attempt from %s in trading!!! Aborting trade", characterB->GetName().c_str());
-				return;
-			}
-		} else {
-			LOG("Possible cheating attempt from %s in trading due to item not being available!!!  Aborting trade", characterB->GetName().c_str());
-			return;
-		}
-	}
+	return true;
+}
+
+void Trade::Complete() {
+	// Nothing is moved unless the whole trade holds
+	if (!CanPerform()) return;
+
+	auto* entityA = GetParticipantAEntity();
+	auto* entityB = GetParticipantBEntity();
+	auto* inventoryA = entityA->GetComponent<InventoryComponent>();
+	auto* inventoryB = entityB->GetComponent<InventoryComponent>();
+	auto* missionsA = entityA->GetComponent<MissionComponent>();
+	auto* missionsB = entityB->GetComponent<MissionComponent>();
+	auto* characterA = entityA->GetCharacter();
+	auto* characterB = entityB->GetCharacter();
 
 	// Now actually do the trade. Nothing is created or destroyed, so the economy ledger records transfers instead.
 	EconomyLedger::ScopedItemTransfer transfer;
@@ -321,20 +346,14 @@ void Trade::Complete() {
 }
 
 void Trade::Cancel(const LWOOBJID canceller) {
-	auto* entityA = GetParticipantAEntity();
-	auto* entityB = GetParticipantBEntity();
-
-	if (entityA == nullptr || entityB == nullptr) return;
-
-	if (entityA->GetObjectID() != canceller || canceller == LWOOBJID_EMPTY) {
+	// Every participant that is in the world hears it, except the one who cancelled (a player who left is not in the
+	// world, and the other is told)
+	for (auto* const participant : { GetParticipantAEntity(), GetParticipantBEntity() }) {
+		if (!participant) continue;
+		if (participant->GetObjectID() == canceller && canceller != LWOOBJID_EMPTY) continue;
 		GameMessages::ServerTradeCancel cancel;
-		cancel.target = entityA->GetObjectID();
-		cancel.Send(entityA->GetSystemAddress());
-	}
-	if (entityB->GetObjectID() != canceller || canceller == LWOOBJID_EMPTY) {
-		GameMessages::ServerTradeCancel cancel;
-		cancel.target = entityB->GetObjectID();
-		cancel.Send(entityB->GetSystemAddress());
+		cancel.target = participant->GetObjectID();
+		cancel.Send(participant->GetSystemAddress());
 	}
 }
 

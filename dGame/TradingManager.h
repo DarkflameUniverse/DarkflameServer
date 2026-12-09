@@ -113,6 +113,16 @@ public:
 	 */
 	void ResetAccepted();
 
+	/**
+	 * Whether the trade can be performed as it stands: both players are in the world, have the coins asked of them,
+	 * hold the items they offered in the quantities offered (and still of the kind the trade window takes) and have
+	 * room for what they get
+	 */
+	bool CanPerform() const;
+
+	/**
+	 * Performs the trade if CanPerform, else changes nothing
+	 */
 	void Complete();
 	void Cancel(const LWOOBJID canceller);
 

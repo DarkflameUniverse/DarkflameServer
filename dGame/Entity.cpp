@@ -210,6 +210,9 @@ Entity::~Entity() {
 		// Their build session at a build border ends with them (a disconnect or a zone change destroys the player)
 		BuildBorderComponent::OnPlayerRemoved(*this);
 
+		// Their trade ends with them, and their trade partner is told
+		TradeComponent::OnPlayerRemoved(*this);
+
 		// Make sure the player exists first.  Remove afterwards to prevent the OnPlayerExist functions from not being able to find the player.
 		if (!PlayerManager::RemovePlayer(this)) {
 			LOG("Unable to find player to remove from manager.");

@@ -168,10 +168,10 @@ namespace {
 		{ CANCEL_DONATION_ON_PLAYER, []() { return std::make_unique<Received<CancelDonationOnPlayer>>(); } },
 
 		// Trading
-		{ CLIENT_TRADE_REQUEST, []() { return std::make_unique<ClientTradeRequest>(); } },
-		{ CLIENT_TRADE_CANCEL, []() { return std::make_unique<ClientTradeCancel>(); } },
-		{ CLIENT_TRADE_ACCEPT, []() { return std::make_unique<ClientTradeAccept>(); } },
-		{ CLIENT_TRADE_UPDATE, []() { return std::make_unique<ClientTradeUpdate>(); } },
+		{ CLIENT_TRADE_REQUEST, []() { return std::make_unique<Received<ClientTradeRequest>>(); } },
+		{ CLIENT_TRADE_CANCEL, []() { return std::make_unique<Received<ClientTradeCancel>>(); } },
+		{ CLIENT_TRADE_ACCEPT, []() { return std::make_unique<Received<ClientTradeAccept>>(); } },
+		{ CLIENT_TRADE_UPDATE, []() { return std::make_unique<Received<ClientTradeUpdate>>(); } },
 
 		// Skills
 		{ SELECT_SKILL, []() { return std::make_unique<Received<SelectSkill>>(); } },
