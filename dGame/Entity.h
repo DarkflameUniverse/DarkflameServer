@@ -421,6 +421,12 @@ public:
 
 	bool HandleMsg(GameMessages::GameMsg& msg) const;
 
+	// Whether any handler is registered for the message
+	bool HasMsgHandler(const MessageType::Game msgId) const {
+		const auto it = m_MsgHandlers.find(msgId);
+		return it != m_MsgHandlers.end() && !it->second.empty();
+	}
+
 	// Provided a function that has a derived GameMessage as its only argument and returns a boolean,
 	// this will register it as a handler for that message type. Casting is done automatically to the type 
 	// of the message in the first argument. This object is expected to exist as long as the handler can be called.
