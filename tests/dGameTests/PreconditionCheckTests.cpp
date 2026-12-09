@@ -12,6 +12,8 @@
 #include "Item.h"
 #include "LevelProgressionComponent.h"
 #include "MissionComponent.h"
+#include "MiniGameControlComponent.h"
+#include "EntityManager.h"
 #include "Preconditions.h"
 #include "eReplicaComponentType.h"
 
@@ -157,4 +159,38 @@ TEST_F(PreconditionCheckTests, VendorBuyChecksTheItemsRequirementsInItsContext) 
 // A type the client does not know fails
 TEST_F(PreconditionCheckTests, AnUnknownTypeFails) {
 	EXPECT_FALSE(Preconditions::Check(player.get(), Row(static_cast<PreconditionType>(99), "1", 1, 255)));
+}
+
+// Type 12 (the FV Siege rows 27 to 29): the player's team in the zone control object's minigame has to be one of the
+// values; no minigame, or no team, fails (LWOPreconditionComponent::CheckMinigameTeam)
+TEST_F(PreconditionCheckTests, MinigameTeamIsTheZoneControlObjectsTeam) {
+	const auto teamOne = Row(PreconditionType::TeamCheck, "1", 0, 253);
+	const auto teamTwo = Row(PreconditionType::TeamCheck, "2", 0, 253);
+	const auto either = Row(PreconditionType::TeamCheck, "1,2", 0, 253);
+	EXPECT_FALSE(Preconditions::Check(player.get(), teamOne));
+
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	EntityInfo zoneInfo = info;
+	zoneInfo.lot = 999;
+	auto* const zone = Game::entityManager->CreateEntity(zoneInfo, nullptr, nullptr, true, 0x3FFF'FFFFFFFELL);
+	ASSERT_EQ(Game::entityManager->GetZoneControlEntity(), zone);
+	EXPECT_FALSE(Preconditions::Check(player.get(), teamOne));
+	auto* const minigame = zone->AddComponent<MiniGameControlComponent>(0);
+	minigame->SetParameters(2, 4);
+	EXPECT_FALSE(Preconditions::Check(player.get(), teamOne));
+	EXPECT_FALSE(Preconditions::Check(player.get(), either));
+
+	minigame->SetPlayerTeam(player->GetObjectID(), 1);
+	EXPECT_TRUE(Preconditions::Check(player.get(), teamOne));
+	EXPECT_FALSE(Preconditions::Check(player.get(), teamTwo));
+	EXPECT_TRUE(Preconditions::Check(player.get(), either));
+
+	minigame->SetPlayerTeam(player->GetObjectID(), 2);
+	EXPECT_FALSE(Preconditions::Check(player.get(), teamOne));
+	EXPECT_TRUE(Preconditions::Check(player.get(), teamTwo));
+
+	minigame->RemovePlayer(player->GetObjectID());
+	EXPECT_FALSE(Preconditions::Check(player.get(), teamTwo));
+	EXPECT_FALSE(Precondition::MinigameTeamPasses(0, 0));
 }
