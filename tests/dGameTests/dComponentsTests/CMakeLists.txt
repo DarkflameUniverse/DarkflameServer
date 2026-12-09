@@ -22,6 +22,7 @@ set(DCOMPONENTS_TESTS
 	"DestroyableComponentTests.cpp"
 	"InventoryGroupTests.cpp"
 	"ModelComponentTests.cpp"
+	"ClientOnlyComponentTests.cpp"
 	"PetComponentTests.cpp"
 	"SimplePhysicsComponentTests.cpp"
 	"MovementAIPathTests.cpp"

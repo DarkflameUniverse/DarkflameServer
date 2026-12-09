@@ -42,6 +42,7 @@
 #include "PossessorComponent.h"
 #include "ModelComponent.h"
 #include "InventoryComponent.h"
+#include "StatusEffectComponent.h"
 #include "dZoneManager.h"
 #include "WorldConfig.h"
 #include "eMissionTaskType.h"
@@ -1454,12 +1455,13 @@ void DestroyableComponent::Resurrect(Entity& entityRef) {
 
 void DestroyableComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 	/**
-	 * The destroyable component. The client makes one (with a buff component in front of it) for a DESTROYABLE
-	 * registry entry, whose id is the DestructibleComponent row. Collectibles and smashable (is_smashable) objects
-	 * without that entry get one too, with no row.
+	 * The destroyable component. The client makes one (with a status effect and a buff component in front of it) for
+	 * a DESTROYABLE registry entry, whose id is the DestructibleComponent row. Collectibles and smashable (is_smashable)
+	 * objects without that entry get one too, with no row.
 	 */
 	const auto destroyableComponentID = state.GetComponentID(eReplicaComponentType::DESTROYABLE);
 	if (destroyableComponentID > 0) {
+		entity.AddComponent<StatusEffectComponent>(-1);
 		entity.AddComponent<BuffComponent>(destroyableComponentID);
 	}
 
