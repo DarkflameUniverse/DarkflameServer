@@ -1580,6 +1580,7 @@ void InventoryComponent::TriggerPassiveAbility(PassiveAbilityTrigger trigger, En
 bool InventoryComponent::OnCheckTriggersAndFireIfNeeded(GameMessages::CheckTriggersAndFireIfNeeded& check) {
 	using Trigger = GameMessages::CheckTriggersAndFireIfNeeded;
 	if (check.triggerType == Trigger::Armor && check.param2 < 1) TriggerPassiveAbility(PassiveAbilityTrigger::SentinelArmor);
+	else if (check.triggerType == Trigger::Imagination && check.param2 < 1) TriggerPassiveAbility(PassiveAbilityTrigger::AssemblyImagination);
 	return true;
 }
 
