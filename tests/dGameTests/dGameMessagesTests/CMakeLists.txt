@@ -24,7 +24,8 @@ SET(DGAMEMESSAGES_TESTS
 	"ChatRoutingTests.cpp"
 	"InstanceLimitsTests.cpp"
 	"TradeOfferTests.cpp"
-	"VendorPricingTests.cpp")
+	"VendorPricingTests.cpp"
+	"SenderTargetTests.cpp")
 
 # Get the folder name and prepend it to the files above
 get_filename_component(thisFolderName ${CMAKE_CURRENT_SOURCE_DIR} NAME)
