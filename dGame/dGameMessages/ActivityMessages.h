@@ -4,6 +4,9 @@
 #include "GameMessages.h"
 #include "NiQuaternion.h"
 #include "eMatchUpdate.h"
+#include "eMiniGameUpdate.h"
+
+#include <array>
 
 #include <string>
 
@@ -191,6 +194,27 @@ namespace GameMessages {
 		int32_t value1{};
 		int32_t value2{};
 		std::u16string stringValue{};
+	};
+	// Server -> client, to the zone control object's minigame control component: one update to the minigame's teams
+	// (eMiniGameUpdate). The client keeps the teams only from these; it never sends one.
+	struct MiniGameUpdateClient : public NetGameMsg {
+		MiniGameUpdateClient() : NetGameMsg(MessageType::Game::MINI_GAME_UPDATE_CLIENT) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		// The update's data, as the client reads it
+		static std::string TeamSkills(const std::array<int32_t, 5>& skills);
+		static std::string TeamScore(uint32_t teamID, uint32_t scoreType, float score);
+		static std::string PlayerScore(LWOOBJID playerID, uint32_t scoreType, float score);
+		static std::string PlayerTeam(LWOOBJID playerID, uint32_t teamID);
+		static std::string SwapTeams();
+		static std::string RemovePlayer(LWOOBJID playerID);
+		static std::string TeamColor(uint32_t teamID, int32_t color);
+		static std::string Parameters(uint32_t numTeams, uint32_t playersPerTeam);
+		static std::string TeamScores(uint32_t teamID, const std::array<float, 10>& scores);
+		static std::string PlayerScores(LWOOBJID playerID, const std::array<float, 10>& scores);
+
+		std::string data{}; // u32 byte count, then the bytes: a u32 eMiniGameUpdate, then its values, little endian
 	};
 };
 

@@ -10,6 +10,8 @@
 #include "ShootingGalleryComponent.h"
 #include "eReplicaComponentType.h"
 
+#include <cstring>
+
 namespace GameMessages {
 	void ActivityStop::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bExit);
@@ -284,5 +286,114 @@ namespace GameMessages {
 		}
 
 		entity.OnActivityStateChangeRequest(objectID, value1, value2, stringValue);
+	}
+
+	namespace {
+		// The client reads the values straight from the bytes (little endian)
+		void Append(std::string& data, const uint32_t value) {
+			for (uint32_t shift = 0; shift < 32; shift += 8) data.push_back(static_cast<char>((value >> shift) & 0xFF));
+		}
+
+		void Append(std::string& data, const LWOOBJID value) {
+			const auto bits = static_cast<uint64_t>(value);
+			Append(data, static_cast<uint32_t>(bits & 0xFFFFFFFF));
+			Append(data, static_cast<uint32_t>(bits >> 32));
+		}
+
+		void Append(std::string& data, const int32_t value) { Append(data, static_cast<uint32_t>(value)); }
+
+		void Append(std::string& data, const float value) {
+			uint32_t bits{};
+			static_assert(sizeof(bits) == sizeof(value));
+			std::memcpy(&bits, &value, sizeof(bits));
+			Append(data, bits);
+		}
+
+		std::string Update(const eMiniGameUpdate type) {
+			std::string data;
+			Append(data, static_cast<uint32_t>(type));
+			return data;
+		}
+	}
+
+	void MiniGameUpdateClient::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write<uint32_t>(data.size());
+		if (!data.empty()) bitStream.Write(data.data(), static_cast<uint32_t>(data.size()));
+	}
+
+	bool MiniGameUpdateClient::Deserialize(RakNet::BitStream& bitStream) {
+		uint32_t size{};
+		VALIDATE_READ(bitStream.Read(size));
+		if (static_cast<uint64_t>(size) * 8 > bitStream.GetNumberOfUnreadBits()) return false;
+		data.resize(size);
+		if (size != 0) VALIDATE_READ(bitStream.Read(data.data(), size));
+		return true;
+	}
+
+	std::string MiniGameUpdateClient::TeamSkills(const std::array<int32_t, 5>& skills) {
+		auto data = Update(eMiniGameUpdate::TEAM_SKILLS);
+		for (const auto skill : skills) Append(data, skill);
+		return data;
+	}
+
+	std::string MiniGameUpdateClient::TeamScore(const uint32_t teamID, const uint32_t scoreType, const float score) {
+		auto data = Update(eMiniGameUpdate::TEAM_SCORE);
+		Append(data, teamID);
+		Append(data, scoreType);
+		Append(data, score);
+		return data;
+	}
+
+	std::string MiniGameUpdateClient::PlayerScore(const LWOOBJID playerID, const uint32_t scoreType, const float score) {
+		auto data = Update(eMiniGameUpdate::PLAYER_SCORE);
+		Append(data, playerID);
+		Append(data, scoreType);
+		Append(data, score);
+		return data;
+	}
+
+	std::string MiniGameUpdateClient::PlayerTeam(const LWOOBJID playerID, const uint32_t teamID) {
+		auto data = Update(eMiniGameUpdate::PLAYER_TEAM);
+		Append(data, playerID);
+		Append(data, teamID);
+		return data;
+	}
+
+	std::string MiniGameUpdateClient::SwapTeams() {
+		return Update(eMiniGameUpdate::SWAP_TEAMS);
+	}
+
+	std::string MiniGameUpdateClient::RemovePlayer(const LWOOBJID playerID) {
+		auto data = Update(eMiniGameUpdate::REMOVE_PLAYER);
+		Append(data, playerID);
+		return data;
+	}
+
+	std::string MiniGameUpdateClient::TeamColor(const uint32_t teamID, const int32_t color) {
+		auto data = Update(eMiniGameUpdate::TEAM_COLOR);
+		Append(data, teamID);
+		Append(data, color);
+		return data;
+	}
+
+	std::string MiniGameUpdateClient::Parameters(const uint32_t numTeams, const uint32_t playersPerTeam) {
+		auto data = Update(eMiniGameUpdate::PARAMETERS);
+		Append(data, numTeams);
+		Append(data, playersPerTeam);
+		return data;
+	}
+
+	std::string MiniGameUpdateClient::TeamScores(const uint32_t teamID, const std::array<float, 10>& scores) {
+		auto data = Update(eMiniGameUpdate::TEAM_SCORES);
+		Append(data, teamID);
+		for (const auto score : scores) Append(data, score);
+		return data;
+	}
+
+	std::string MiniGameUpdateClient::PlayerScores(const LWOOBJID playerID, const std::array<float, 10>& scores) {
+		auto data = Update(eMiniGameUpdate::PLAYER_SCORES);
+		Append(data, playerID);
+		for (const auto score : scores) Append(data, score);
+		return data;
 	}
 }

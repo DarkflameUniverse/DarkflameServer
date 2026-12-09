@@ -19,6 +19,7 @@ json ToJson(const GameMessages::NotifyClientShootingGalleryScore& m);
 json ToJson(const GameMessages::UpdateShootingGalleryRotation& m);
 json ToJson(const GameMessages::ShootingGalleryFire& m);
 json ToJson(const GameMessages::ActivityStateChangeRequest& m);
+json ToJson(const GameMessages::MiniGameUpdateClient& m);
 json ToJson(const GameMessages::StartBuildingWithItem& m);
 json ToJson(const GameMessages::StartArrangingWithItem& m);
 json ToJson(const GameMessages::FinishArrangingWithItem& m);
@@ -425,6 +426,11 @@ json ToJson(const GameMessages::ActivityStateChangeRequest& m) {
 	j["value1"] = ToJson(m.value1);
 	j["value2"] = ToJson(m.value2);
 	j["stringValue"] = ToJson(m.stringValue);
+	return j;
+}
+json ToJson(const GameMessages::MiniGameUpdateClient& m) {
+	json j = json::object();
+	j["data"] = ToJson(m.data);
 	return j;
 }
 json ToJson(const GameMessages::StartBuildingWithItem& m) {
@@ -2604,6 +2610,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::UPDATE_SHOOTING_GALLERY_ROTATION, eDirection::TO_SERVER, "UpdateShootingGalleryRotation", &ReadWith<GameMessages::UpdateShootingGalleryRotation> },
 		{ MessageType::Game::SHOOTING_GALLERY_FIRE, eDirection::TO_SERVER, "ShootingGalleryFire", &ReadWith<GameMessages::ShootingGalleryFire> },
 		{ MessageType::Game::ACTIVITY_STATE_CHANGE_REQUEST, eDirection::TO_SERVER, "ActivityStateChangeRequest", &ReadWith<GameMessages::ActivityStateChangeRequest> },
+		{ MessageType::Game::MINI_GAME_UPDATE_CLIENT, eDirection::TO_CLIENT, "MiniGameUpdateClient", &ReadWith<GameMessages::MiniGameUpdateClient> },
 		{ MessageType::Game::START_BUILDING_WITH_ITEM, eDirection::TO_SERVER, "StartBuildingWithItem", &ReadWith<GameMessages::StartBuildingWithItem> },
 		{ MessageType::Game::START_ARRANGING_WITH_ITEM, eDirection::TO_CLIENT, "StartArrangingWithItem", &ReadWith<GameMessages::StartArrangingWithItem> },
 		{ MessageType::Game::FINISH_ARRANGING_WITH_ITEM, eDirection::TO_CLIENT, "FinishArrangingWithItem", &ReadWith<GameMessages::FinishArrangingWithItem> },
