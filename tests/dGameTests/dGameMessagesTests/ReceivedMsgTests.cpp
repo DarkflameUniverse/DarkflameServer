@@ -3,7 +3,12 @@
 #include "PlayerMessages.h"
 #include "GameDependencies.h"
 #include "GameMessageTestUtils.h"
+#include "CDClientDatabase.h"
+#include "CDClientManager.h"
+#include "CDComponentsRegistryTable.h"
+#include "CDObjectsTable.h"
 #include "Entity.h"
+#include "EntityManager.h"
 
 #include <gtest/gtest.h>
 
@@ -76,4 +81,80 @@ TEST_F(ReceivedMsgTests, NoHandlerIsHarmless) {
 	GameMessages::Received<GameMessages::SetTooltipFlag> received;
 	const auto sent = PacketTestUtils::Capture([&] { received.Handle(*entity, GameMessageTestUtils::ClientAddress()); });
 	EXPECT_TRUE(sent.empty());
+}
+
+// A developer's request for an object's server info is answered by the object the report is for, whichever object the
+// message is addressed to
+class RequestServerObjectInfoTests : public GameDependenciesTest {
+protected:
+	static constexpr LOT TestLot = 90601;
+
+	void SetUp() override {
+		SetUpDependencies();
+		CDClientDatabase::Connect(":memory:");
+		CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+		CDObjects object{};
+		object.id = TestLot;
+		CDClientManager::GetEntriesMutable<CDObjectsTable>().insert_or_assign(TestLot, object);
+		CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>().insert_or_assign(static_cast<uint64_t>(TestLot), 0);
+	}
+
+	void TearDown() override { TearDownDependencies(); }
+
+	std::unique_ptr<Entity> Make(const LWOOBJID id, int& reports) {
+		EntityInfo testInfo = info;
+		testInfo.lot = TestLot;
+		auto entity = std::make_unique<Entity>(id, testInfo);
+		entity->Initialize();
+		entity->RegisterMsg(MessageType::Game::GET_OBJECT_REPORT_INFO, [&reports](GameMessages::GameMsg&) {
+			++reports;
+			return true;
+			});
+		Game::entityManager->_addEntity(entity.get());
+		return entity;
+	}
+};
+
+TEST_F(RequestServerObjectInfoTests, TheReportedObjectAnswers) {
+	int addressed = 0;
+	int reported = 0;
+	auto toObject = Make(20, addressed);
+	auto reportedObject = Make(21, reported);
+
+	GameMessages::RequestServerObjectInfo request;
+	request.targetForReport = 21;
+	GameMessages::RequestServerObjectInfoEvent event(request);
+	EXPECT_TRUE(toObject->HandleMsg(event));
+	EXPECT_EQ(addressed, 0);
+	EXPECT_EQ(reported, 1);
+
+	request.targetForReport = 20;
+	GameMessages::RequestServerObjectInfoEvent own(request);
+	EXPECT_TRUE(toObject->HandleMsg(own));
+	EXPECT_EQ(addressed, 1);
+	EXPECT_EQ(reported, 1);
+
+	request.targetForReport = 999;
+	GameMessages::RequestServerObjectInfoEvent missing(request);
+	EXPECT_FALSE(toObject->HandleMsg(missing));
+	EXPECT_EQ(addressed, 1);
+	Game::entityManager->_removeEntity(20);
+	Game::entityManager->_removeEntity(21);
+}
+
+// It is a table message the dispatcher only lets developers send, and it reaches the same handler as a Received message
+TEST_F(RequestServerObjectInfoTests, ReceivedReachesTheReportedObject) {
+	int addressed = 0;
+	int reported = 0;
+	auto toObject = Make(20, addressed);
+	auto reportedObject = Make(21, reported);
+
+	GameMessages::Received<GameMessages::RequestServerObjectInfo> received;
+	received.targetForReport = 21;
+	received.Handle(*toObject, GameMessageTestUtils::ClientAddress());
+	EXPECT_EQ(addressed, 0);
+	EXPECT_EQ(reported, 1);
+	Game::entityManager->_removeEntity(20);
+	Game::entityManager->_removeEntity(21);
 }

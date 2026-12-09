@@ -61,7 +61,7 @@ namespace {
 	using MessageCreator = std::function<std::unique_ptr<GameMessages::NetGameMsg>()>;
 	std::map<MessageType::Game, MessageCreator> g_MessageHandlers = {
 		{ REQUEST_USE, []() { return std::make_unique<RequestUse>(); }},
-		{ REQUEST_SERVER_OBJECT_INFO, []() { return std::make_unique<RequestServerObjectInfo>(); } },
+		{ REQUEST_SERVER_OBJECT_INFO, []() { return std::make_unique<Received<RequestServerObjectInfo>>(); } },
 		{ SHOOTING_GALLERY_FIRE, []() { return std::make_unique<ShootingGalleryFire>(); } },
 		{ PICKUP_ITEM, []() { return std::make_unique<Received<PickupItem>>(); } },
 		{ REQUEST_ACTIVITY_EXIT, []() { return std::make_unique<RequestActivityExit>(); } },
