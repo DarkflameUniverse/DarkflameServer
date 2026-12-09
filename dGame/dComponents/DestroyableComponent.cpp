@@ -333,6 +333,13 @@ void DestroyableComponent::SetHealth(int32_t value) {
 		characterComponent->TrackHealthDelta(value - m_iHealth);
 	}
 
+	// Live wrote an enemy's combat AI block (its state and target as they were) in the update that took its health
+	// to 0, changed or not
+	if (value == 0 && m_iHealth > 0) {
+		auto* const combatAI = m_Parent->GetComponent<BaseCombatAIComponent>();
+		if (combatAI) combatAI->RewriteStateAndTarget();
+	}
+
 	const auto before = GetStatsBefore();
 	m_iHealth = value;
 
