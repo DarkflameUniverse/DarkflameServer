@@ -1,8 +1,14 @@
 #include "FvRaceDragon.h"
+#include "EntityManager.h"
 #include "RenderComponent.h"
 #include "RacingControlComponent.h"
 
-void FvRaceDragon::OnCollisionPhantom(Entity* self, Entity* target) {
+void FvRaceDragon::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FvRaceDragon::OnCollisionPhantom>();
+}
+
+void FvRaceDragon::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	if (!target) return;
 
 	const auto racingControllers = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RACING_CONTROL);

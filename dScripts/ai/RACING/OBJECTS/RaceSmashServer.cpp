@@ -6,7 +6,12 @@
 #include "MissionComponent.h"
 #include "eMissionTaskType.h"
 
-void RaceSmashServer::OnDie(Entity* self, Entity* killer) {
+void RaceSmashServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&RaceSmashServer::OnDie>();
+}
+
+void RaceSmashServer::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	// Crate is smashed by the car
 	auto* possessableComponent = killer->GetComponent<PossessableComponent>();
 	if (possessableComponent != nullptr) {

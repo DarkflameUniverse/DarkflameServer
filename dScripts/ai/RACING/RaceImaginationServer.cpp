@@ -7,7 +7,12 @@ void StartSpawner(const std::vector<Spawner*>& spawner) {
 	}
 }
 
-void RaceImaginationServer::OnZoneLoadedInfo(Entity* self, const GameMessages::ZoneLoadedInfo& info) {
+void RaceImaginationServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&RaceImaginationServer::OnZoneLoadedInfo>();
+}
+
+void RaceImaginationServer::OnZoneLoadedInfo(Entity* self, GameMessages::ZoneLoadedInfo& msg) {
+	[[maybe_unused]] const GameMessages::ZoneLoadedInfo& info = msg;
 	// Spawn imagination pickups
 	StartSpawner(Game::zoneManager->GetSpawnersByName("ImaginationSpawn_Min"));
 	if (info.maxPlayersSoft > 2) {

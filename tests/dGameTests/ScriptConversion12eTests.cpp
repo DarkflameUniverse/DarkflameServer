@@ -87,6 +87,18 @@
 #include "ai/PROPERTY/AG/AgPropGuard.h"
 #include "ai/PROPERTY/AgPropguards.h"
 #include "ai/PROPERTY/PropertyFXDamage.h"
+#include "ai/RACING/OBJECTS/FvRaceDragon.h"
+#include "ai/RACING/OBJECTS/FvRacePillarABCServer.h"
+#include "ai/RACING/OBJECTS/FvRacePillarDServer.h"
+#include "ai/RACING/OBJECTS/FvRaceSmashEggImagineServer.h"
+#include "ai/RACING/OBJECTS/RaceImagineCrateServer.h"
+#include "ai/RACING/OBJECTS/RaceImaginePowerup.h"
+#include "ai/RACING/OBJECTS/RaceSmashServer.h"
+#include "ai/RACING/OBJECTS/VehicleDeathTriggerWaterServer.h"
+#include "ai/RACING/RaceImaginationServer.h"
+#include "ai/SPEC/SpecialCoinSpawner.h"
+#include "ai/SPEC/SpecialPowerupSpawner.h"
+#include "ai/SPEC/SpecialSpeedBuffSpawner.h"
 // The scripts 50.12e converted (Enemy, Objects, ai/*): each registers the messages it handles at its script component.
 // Scripts whose base class is not converted yet keep the transitional hooks of that base, so only the messages are checked
 class ScriptConversion12eTests : public GameDependenciesTest {
@@ -168,7 +180,7 @@ TEST_F(ScriptConversion12eTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<TriggerGas>({ COLLISION_PHANTOM, OFF_COLLISION_PHANTOM, TIMER_DONE });
 }
 
-// Part 2: ai/GENERAL, GF, MINIGAME, NP, NS, PETS, PROPERTY. ShootingGalleryCannon (ActivityManager) and WildMedusa, WildSnake (LuaAIScript)
+// Part 2: ai/GENERAL, GF, MINIGAME, NP, NS, PETS, PROPERTY, RACING, SPEC. ShootingGalleryCannon (ActivityManager) and WildMedusa, WildSnake (LuaAIScript)
 // stand on a base that is not converted yet
 TEST_F(ScriptConversion12eTests, EveryConvertedAiGeneralScriptRegistersItsMessages) {
 	using enum MessageType::Game;
@@ -199,4 +211,16 @@ TEST_F(ScriptConversion12eTests, EveryConvertedAiGeneralScriptRegistersItsMessag
 	ExpectRegistered<AgPropGuard>({ MISSION_DIALOGUE_OK });
 	ExpectRegistered<AgPropguards>({ MISSION_DIALOGUE_OK });
 	ExpectRegistered<PropertyFXDamage>({ COLLISION_PHANTOM });
+	ExpectRegistered<FvRaceDragon>({ COLLISION_PHANTOM }, false, "lap_01", 2);
+	ExpectRegistered<FvRacePillarABCServer>({ COLLISION_PHANTOM, TIMER_DONE });
+	ExpectRegistered<FvRacePillarDServer>({ COLLISION_PHANTOM });
+	ExpectRegistered<FvRaceSmashEggImagineServer>({ DIE });
+	ExpectRegistered<RaceImagineCrateServer>({ DIE });
+	ExpectRegistered<RaceImaginePowerup>({ FIRE_EVENT_SERVER_SIDE });
+	ExpectRegistered<RaceSmashServer>({ DIE });
+	ExpectRegistered<VehicleDeathTriggerWaterServer>({ COLLISION_PHANTOM });
+	ExpectRegistered<RaceImaginationServer>({ ZONE_LOADED_INFO });
+	ExpectRegistered<SpecialCoinSpawner>({ PROXIMITY_UPDATE }, false, uint32_t{ 1 });
+	ExpectRegistered<SpecialPowerupSpawner>({ PROXIMITY_UPDATE }, false, uint32_t{ 1 });
+	ExpectRegistered<SpecialSpeedBuffSpawner>({ PROXIMITY_UPDATE });
 }
