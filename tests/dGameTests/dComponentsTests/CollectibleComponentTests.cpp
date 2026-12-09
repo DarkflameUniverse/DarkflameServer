@@ -10,6 +10,10 @@
 #include "CDMissionsTable.h"
 #include "CollectibleComponent.h"
 #include "Entity.h"
+#include "EntityManager.h"
+#include "MissionMessages.h"
+#include "ReceivedMsg.h"
+#include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "MissionComponent.h"
 
 #include "tinyxml2.h"
@@ -106,3 +110,46 @@ TEST_F(CollectibleComponentTests, MissionCollectiblesCountOnlyWhileTheMissionIsA
 	Entity noMissions(46, info);
 	EXPECT_FALSE(collectible->CountsFor(noMissions));
 }
+
+// A client's HasBeenCollected is acted on for the player that sent it only: the player it names must be the sender.
+TEST_F(CollectibleComponentTests, HasBeenCollectedIsOnlyCountedForTheSender) {
+	Entity player(0x1000000000000050LL, info);
+	player.AddComponent<MissionComponent>(-1);
+	Entity other(0x1000000000000051LL, info);
+	other.AddComponent<MissionComponent>(-1);
+	Game::entityManager->_addEntity(&player);
+	Game::entityManager->_addEntity(&other);
+	Entity object(40, info);
+	object.AddComponent<CollectibleComponent>(1, 5); // collectible 5, no required mission
+	Entity unnumbered(42, info);
+	unnumbered.AddComponent<CollectibleComponent>(1, 0); // a collectible with no number is not one
+
+	auto deliver = [&](Entity& to, const LWOOBJID named, Entity* const sender) {
+		GameMessages::HasBeenCollected msg;
+		msg.target = to.GetObjectID();
+		msg.playerID = named;
+		GameMessages::NetGameMsgEvent<GameMessages::HasBeenCollected> event(msg);
+		event.sysAddr = GameMessageTestUtils::ClientAddress();
+		event.sender = sender;
+		return to.HandleMsg(event);
+	};
+	// Another player, or an address with no player, naming the player
+	EXPECT_FALSE(deliver(object, player.GetObjectID(), &other));
+	EXPECT_FALSE(deliver(object, player.GetObjectID(), nullptr));
+	// The sender naming another player, or none
+	EXPECT_FALSE(deliver(object, other.GetObjectID(), &player));
+	EXPECT_FALSE(deliver(object, 0x7777, &player));
+	// Its own player collecting it
+	EXPECT_TRUE(deliver(object, player.GetObjectID(), &player));
+	EXPECT_FALSE(deliver(unnumbered, player.GetObjectID(), &player));
+
+	// Through the dispatcher's wrapper (a server-internal send names any player)
+	GameMessages::Received<GameMessages::HasBeenCollected> received;
+	received.target = object.GetObjectID();
+	received.playerID = other.GetObjectID();
+	received.Handle(object, UNASSIGNED_SYSTEM_ADDRESS);
+
+	Game::entityManager->_removeEntity(player.GetObjectID());
+	Game::entityManager->_removeEntity(other.GetObjectID());
+}
+

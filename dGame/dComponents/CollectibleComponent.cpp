@@ -10,10 +10,15 @@
 #include "Entity.h"
 #include "ObjectLoadState.h"
 #include "DestroyableComponent.h"
+#include "EntityManager.h"
+#include "Game.h"
+#include "MissionMessages.h"
+#include "eMissionTaskType.h"
 
 CollectibleComponent::CollectibleComponent(Entity* parentEntity, const int32_t componentID, const int32_t collectibleId) :
 	Component(parentEntity, componentID), m_CollectibleId(collectibleId) {
 	RegisterMsg(&CollectibleComponent::MsgGetObjectReportInfo);
+	RegisterMsg(&CollectibleComponent::MsgHasBeenCollected);
 }
 
 // The CollectibleComponent row
@@ -78,3 +83,20 @@ void CollectibleComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 		if (!entity.HasComponent(eReplicaComponentType::DESTROYABLE)) entity.AddComponent<DestroyableComponent>(-1);
 	}
 }
+
+bool CollectibleComponent::MsgHasBeenCollected(GameMessages::NetGameMsgEvent<GameMessages::HasBeenCollected>& event) {
+	Entity* const player = Game::entityManager->GetEntity(event.msg.playerID);
+	if (!player || m_CollectibleId == 0) return false;
+	// A client reports its own player collecting it
+	if (event.IsFromClient() && player != event.sender) return false;
+
+	// Collectibles of a mission to accept only count while the player has it
+	if (!CountsFor(*player)) return true;
+
+	MissionComponent* missionComponent = static_cast<MissionComponent*>(player->GetComponent(eReplicaComponentType::MISSION));
+	if (missionComponent) {
+		missionComponent->Progress(eMissionTaskType::COLLECTION, m_Parent->GetLOT(), m_Parent->GetObjectID());
+	}
+	return true;
+}
+
