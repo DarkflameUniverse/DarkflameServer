@@ -211,3 +211,30 @@ TEST_F(BoxReceivedTests, CinematicUpdateReachesEveryScriptOnce) {
 	EXPECT_EQ(otherScript.cinematics, 1);
 	EXPECT_EQ(otherScript.lastUser, PLAYER);
 }
+
+// The galleries hear of an answer through their handlers: the script once, the gallery's activity not at all (it takes
+// only a client's answer to itself)
+TEST_F(BoxReceivedTests, GalleriesHearAnAnswerOnlyInTheirScript) {
+	BoxProbe galleryScript;
+	auto gallery = std::make_unique<Entity>(OBJECT + 3, info);
+	gallery->AddComponent<ShootingGalleryComponent>(-1);
+	gallery->AddComponent<ScriptComponent>(-1)->SetScript(&galleryScript);
+	gallery->AddComponent<ScriptedActivityComponent>(-1);
+	Game::entityManager->_addEntity(gallery.get());
+	object->RegisterMsg(MessageType::Game::MESSAGE_BOX_RESPOND, [this](GameMessages::GameMsg& msg) {
+		return object->MsgMessageBoxRespond(static_cast<GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>&>(msg));
+		});
+
+	GameMessages::MessageBoxRespond msg;
+	msg.identifier = u"Shooting_Gallery_Retry";
+	EXPECT_TRUE(Deliver(*object, msg, entity.get()));
+	EXPECT_EQ(galleryScript.boxes, 1);
+	EXPECT_EQ(galleryScript.lastUser, PLAYER);
+	EXPECT_EQ(galleryScript.lastIdentifier, u"Shooting_Gallery_Retry");
+
+	// A server send naming nobody is no answer
+	GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond> internal(msg);
+	EXPECT_FALSE(gallery->HandleMsg(internal));
+	EXPECT_EQ(galleryScript.boxes, 1);
+	Game::entityManager->_removeEntity(OBJECT + 3);
+}

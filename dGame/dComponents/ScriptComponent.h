@@ -87,7 +87,8 @@ public:
 	bool MsgRequestActivityExit(GameMessages::NetGameMsgEvent<GameMessages::RequestActivityExit>& event);
 
 	// The player's answer to a message box or a choice box of this object: the script hears of it with the player that
-	// answered (not for an answer to another player's box).
+	// answered (not for an answer to another player's box). A server send names that player as sender (the answers the
+	// shooting galleries' scripts hear).
 	bool MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event);
 	bool MsgChoiceBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::ChoiceBoxRespond>& event);
 
