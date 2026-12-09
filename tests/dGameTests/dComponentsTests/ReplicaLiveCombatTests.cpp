@@ -103,6 +103,19 @@ TEST_F(ReplicaLiveCombatTest, PlayerHealthBlockIsLive) {
 	EXPECT_EQ(Serialized(*destroyable), "00");
 }
 
+// Live, idx 32507: the whole killing-blow packet after the target update above. With the 0 health, live wrote the
+// combat AI block again (state aggro, the same target) although neither had changed; in 1,056 of 1,184 live deaths it
+// carried the state and target as they were.
+TEST_F(ReplicaLiveCombatTest, EnemyDeathPacketIsLive) {
+	auto enemy = MakeStromling();
+	enemy.ai->SetState(AiState::aggro);
+	enemy.ai->SetTarget(1152921508247969791);
+	SerializationHex(*enemy.entity, 16224);
+	enemy.destroyable->SetHealth(0);
+	EXPECT_EQ(SerializationHex(*enemy.entity, 16224), "27603f0400000000000200fc00000000000000000000000000000000000000000000401f80000000000000000080000002000000501000000ff1f07d9000000100");
+	EXPECT_EQ(Serialized(*enemy.ai), "0");
+}
+
 // Live, idx 72: the same player while immune (the immunity bit after the absorption points), 4 of 9 health and no
 // imagination of 23.
 TEST_F(ReplicaLiveCombatTest, ImmunePlayerHealthBlockIsLive) {

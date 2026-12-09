@@ -111,6 +111,11 @@ public:
 	void SetState(AiState state) { m_State = state; }
 
 	/**
+	 * Writes the state and target block in the next update even though neither changed
+	 */
+	void RewriteStateAndTarget() { m_DirtyStateOrTarget = true; }
+
+	/**
 	 * Checks if the target may be an enemy of this entity
 	 * @param target the target to check for
 	 * @return whether the target is a valid enemy for this entity or not
