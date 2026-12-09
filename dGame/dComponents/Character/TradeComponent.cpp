@@ -106,6 +106,11 @@ void TradeComponent::OnPlayerRemoved(const Entity& player) {
 	trade->CancelTrade(player.GetObjectID());
 }
 
+void TradeComponent::Shutdown() {
+	// the partner is told; the player who left is not in the world to be
+	CancelTrade(m_Parent->GetObjectID());
+}
+
 TradeComponent* TradeComponent::GetPartnerTrade() const {
 	if (!IsTrading()) return nullptr;
 	auto* const partner = Game::entityManager->GetEntity(m_Partner);
@@ -461,6 +466,11 @@ bool TradeComponent::MsgClientTradeUpdate(GameMessages::NetGameMsgEvent<GameMess
 
 	// Only a player in a trade makes an offer
 	if (!IsTrading()) return false;
+	// A partner who is no longer in the world ends the trade
+	if (!GetPartnerTrade()) {
+		CancelTrade(LWOOBJID_EMPTY);
+		return false;
+	}
 
 	const auto* const inventoryComponent = m_Parent->GetComponent<InventoryComponent>();
 	if (!inventoryComponent) return false;
@@ -496,6 +506,11 @@ bool TradeComponent::MsgClientTradeAccept(GameMessages::NetGameMsgEvent<GameMess
 	LOG_DEBUG("Trade accepted from (%llu) -> (%d)", m_Parent->GetObjectID(), event.msg.bFirst);
 
 	if (!IsTrading()) return false;
+	// A partner who is no longer in the world ends the trade
+	if (!GetPartnerTrade()) {
+		CancelTrade(LWOOBJID_EMPTY);
+		return false;
+	}
 
 	SetAccepted(event.msg.bFirst);
 	return true;
