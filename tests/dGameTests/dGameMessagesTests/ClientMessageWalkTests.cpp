@@ -31,7 +31,7 @@
 using enum MessageType::Game;
 
 namespace {
-	// The messages a client may send: the only IDs the network path deserializes. Adding one is a security decision,
+	// The messages a client may send: the only IDs the network path deserializes. Adding one should be deliberate,
 	// so it is written out here as well as in the dispatcher's table; the two must stay equal.
 	const std::set<MessageType::Game> kClientSendable = {
 		REQUEST_USE, REQUEST_SERVER_OBJECT_INFO, SHOOTING_GALLERY_FIRE, PICKUP_ITEM,
