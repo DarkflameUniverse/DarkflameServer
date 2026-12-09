@@ -456,7 +456,20 @@ void PropertyManagementComponent::InsertModelConfig(LwoNameValue& config, const 
 	config.Insert<int32_t>(u"modelType", DefaultModelType(lot));
 	config.Insert<bool>(u"propertyObjectID", true);
 	config.Insert<int32_t>(u"componentWhitelist", 1);
-	if (lot != BrickByBrick::MODEL_OBJECT_LOT) config.Insert<LWOOBJID>(u"modelBehaviors", 0);
+	// Live: the behavior count, only on models with behaviors (premade and brick built alike)
+	const auto behaviors = config.find(u"userModelBehaviors");
+	const uint32_t behaviorCount = behaviors != config.end() && behaviors->second ? BehaviorCount(behaviors->second->GetValueAsString()) : 0;
+	if (behaviorCount > 0) config.Insert<uint32_t>(u"modelBehaviors", behaviorCount);
+	else config.Erase(u"modelBehaviors");
+}
+
+uint32_t PropertyManagementComponent::BehaviorCount(const std::string& userModelBehaviors) {
+	uint32_t count = 0;
+	for (const auto& behavior : GeneralUtils::SplitString(userModelBehaviors, ',')) {
+		const auto behaviorId = GeneralUtils::TryParse<LWOOBJID>(behavior);
+		if (behaviorId.has_value() && behaviorId.value() != 0) count++;
+	}
+	return count;
 }
 
 Entity* PropertyManagementComponent::SpawnModel(const LOT lot, const LWOOBJID modelId, const NiPoint3& position, const NiQuaternion& rotation, const LwoNameValue& config, const LWOOBJID placer) {
@@ -780,7 +793,6 @@ void PropertyManagementComponent::Load() {
 
 		// A brick built model's blueprint
 		if (databaseModel.lot == BrickByBrick::MODEL_OBJECT_LOT) settings.Insert<LWOOBJID>(u"blueprintid", databaseModel.ugcId);
-		InsertModelConfig(settings, databaseModel.lot, databaseModel.id);
 
 		std::ostringstream userModelBehavior;
 		bool firstAdded = false;
@@ -795,6 +807,7 @@ void PropertyManagementComponent::Load() {
 		}
 
 		settings.Insert<std::string>(u"userModelBehaviors", userModelBehavior.str());
+		InsertModelConfig(settings, databaseModel.lot, databaseModel.id);
 
 		const auto spawnerId = Game::zoneManager->MakeSpawner(info);
 

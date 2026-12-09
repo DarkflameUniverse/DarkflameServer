@@ -167,7 +167,9 @@ public:
 
 	/**
 	 * The config a placed model object spawns with, as live: its UGID (userModelID), propertyObjectID,
-	 * componentWhitelist and its model type
+	 * componentWhitelist, its model type and, only when it has behaviors (the config's userModelBehaviors), their
+	 * count (modelBehaviors). The client makes a model with modelBehaviors updatable with dynamic physics, one
+	 * without keyframed; ModelComponent keeps the motion state the same way
 	 * @param lot the model object's LOT (14 for a brick built model)
 	 * @param modelId the model's id in properties_contents (its UGID)
 	 */
@@ -176,6 +178,9 @@ public:
 	// The model type of a model never given one in the behavior editor (live: -1 on premade models, standard (2) on
 	// brick built ones); the client turns animation on for any type but standard
 	static int32_t DefaultModelType(LOT lot);
+
+	// The behaviors in a userModelBehaviors list (ids other than 0, as ModelComponent::LoadBehaviors loads them)
+	static uint32_t BehaviorCount(const std::string& userModelBehaviors);
 
 	/**
 	 * Places a model item of the builder's on the property, uses the item up and saves the property

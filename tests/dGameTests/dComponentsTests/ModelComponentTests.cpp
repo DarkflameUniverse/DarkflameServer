@@ -7,6 +7,12 @@
 #include "GameMessages.h"
 #include "ModelComponent.h"
 #include "PropertyManagementComponent.h"
+#include "SimplePhysicsComponent.h"
+#include "ControllablePhysicsComponent.h"
+#include "PathfindingComponent.h"
+#include "eReplicaComponentType.h"
+#include "CDObjectsTable.h"
+#include "CDClientDatabase.h"
 
 #include <gtest/gtest.h>
 
@@ -77,5 +83,87 @@ TEST_F(ModelComponentTests, PlacedModelTypeAsLive) {
 		int32_t written{};
 		ASSERT_TRUE(bitStream.Read(written));
 		EXPECT_EQ(written, modelType);
+	}
+}
+
+// Live sent modelBehaviors (the behavior count, u32) only on models with behaviors, premade and brick built alike
+TEST_F(ModelComponentTests, ModelBehaviorsIsTheBehaviorCount) {
+	for (const LOT lot : { 14, 12504 }) {
+		LwoNameValue none;
+		none.Insert<std::string>(u"userModelBehaviors", "0,0,0,0,0");
+		PropertyManagementComponent::InsertModelConfig(none, lot, 1);
+		EXPECT_EQ(none.find(u"modelBehaviors"), none.end()) << lot;
+
+		LwoNameValue unset;
+		PropertyManagementComponent::InsertModelConfig(unset, lot, 1);
+		EXPECT_EQ(unset.find(u"modelBehaviors"), unset.end()) << lot;
+
+		LwoNameValue two;
+		two.Insert<std::string>(u"userModelBehaviors", "10447,0,10448,0,0");
+		PropertyManagementComponent::InsertModelConfig(two, lot, 1);
+		ASSERT_NE(two.find(u"modelBehaviors"), two.end()) << lot;
+		EXPECT_EQ(two.find(u"modelBehaviors")->second->GetValueType(), LDF_TYPE_U32);
+		EXPECT_EQ(two.find(u"modelBehaviors")->second->GetValueAsString(), "2");
+	}
+	EXPECT_EQ(PropertyManagementComponent::BehaviorCount(""), 0u);
+	EXPECT_EQ(PropertyManagementComponent::BehaviorCount("0,0,0,0,0"), 0u);
+	EXPECT_EQ(PropertyManagementComponent::BehaviorCount("5,6,7,8,9"), 5u);
+}
+
+// The client (ObjectLoader2::CreateModelComponent) gives a model without modelBehaviors its registry's physics, or
+// simple keyframed physics; with modelBehaviors simple dynamic physics (controllable and pathfinding for a ground
+// model, type 0), the registry's physics id kept. DLU's components and motion state follow the same config
+TEST_F(ModelComponentTests, PhysicsFollowsModelBehaviors) {
+	constexpr LOT PREMADE = 7001;
+	// Loading the object looks up its destroyable's faction
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Factions (faction INTEGER, enemyList TEXT);");
+	auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+	const auto add = [&registry](const LOT lot, const eReplicaComponentType type, const uint32_t id) {
+		registry.insert_or_assign(static_cast<uint64_t>(type) << 32 | static_cast<uint64_t>(lot), id);
+		registry.insert_or_assign(static_cast<uint64_t>(lot), 0);
+	};
+	add(PREMADE, eReplicaComponentType::SIMPLE_PHYSICS, 3001);
+	add(PREMADE, eReplicaComponentType::MODEL, 1);
+	add(14, eReplicaComponentType::MODEL, 1);
+	for (const LOT lot : { PREMADE, 14 }) {
+		CDObjects object{};
+		object.id = lot;
+		CDClientManager::GetEntriesMutable<CDObjectsTable>().insert_or_assign(lot, object);
+	}
+
+	struct Case { LOT lot; std::string behaviors; std::optional<int32_t> modelType; bool controllable; int32_t physicsId; uint32_t motion; };
+	const std::vector<Case> cases{
+		{ PREMADE, "0,0,0,0,0", std::nullopt, false, 3001, SimplePhysicsComponent::MOTION_TYPE_KEYFRAMED },
+		{ PREMADE, "5,0,0,0,0", std::nullopt, false, 3001, SimplePhysicsComponent::MOTION_TYPE_DYNAMIC },
+		{ PREMADE, "5,0,0,0,0", 0, true, 3001, 0 },
+		{ 14, "0,0,0,0,0", std::nullopt, false, 4247, SimplePhysicsComponent::MOTION_TYPE_KEYFRAMED },
+		{ 14, "5,0,0,0,0", std::nullopt, false, 4247, SimplePhysicsComponent::MOTION_TYPE_DYNAMIC },
+		{ 14, "5,0,0,0,0", 0, true, 4246, 0 },
+	};
+	LWOOBJID id = 288300744895990100;
+	for (const auto& test : cases) {
+		EntityInfo modelInfo = info;
+		modelInfo.lot = test.lot;
+		modelInfo.settings.Insert<std::string>(u"userModelBehaviors", test.behaviors);
+		PropertyManagementComponent::InsertModelConfig(modelInfo.settings, test.lot, 1);
+		if (test.modelType) modelInfo.settings.Insert<int32_t>(u"modelType", *test.modelType);
+		Entity model(id++, modelInfo);
+		model.Initialize();
+		const auto label = std::to_string(test.lot) + " " + test.behaviors + " " + std::to_string(test.modelType.value_or(-2));
+		ASSERT_TRUE(model.GetComponent<ModelComponent>()) << label;
+		if (test.controllable) {
+			auto* const physics = model.GetComponent<ControllablePhysicsComponent>();
+			ASSERT_TRUE(physics) << label;
+			EXPECT_EQ(physics->GetComponentID(), test.physicsId) << label;
+			EXPECT_FALSE(model.GetComponent<SimplePhysicsComponent>()) << label;
+			EXPECT_TRUE(model.GetComponent<PathfindingComponent>()) << label;
+		} else {
+			auto* const physics = model.GetComponent<SimplePhysicsComponent>();
+			ASSERT_TRUE(physics) << label;
+			EXPECT_EQ(physics->GetComponentID(), test.physicsId) << label;
+			EXPECT_EQ(physics->GetPhysicsMotionState(), test.motion) << label;
+			EXPECT_FALSE(model.GetComponent<ControllablePhysicsComponent>()) << label;
+		}
 	}
 }
