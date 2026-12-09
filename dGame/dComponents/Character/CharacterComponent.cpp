@@ -11,6 +11,10 @@
 #include "dZoneManager.h"
 #include "CDClientManager.h"
 #include "InventoryComponent.h"
+#include "DonationVendorComponent.h"
+#include "VendorMessages.h"
+#include "eInventoryType.h"
+#include "Item.h"
 #include "ControllablePhysicsComponent.h"
 #include "EntityManager.h"
 #include "HavokVehiclePhysicsComponent.h"
@@ -113,6 +117,8 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&CharacterComponent::MsgModularAssemblyNIFCompleted);
 	RegisterMsg(&CharacterComponent::MsgBuildModeSet);
 	RegisterMsg(&CharacterComponent::MsgBuildExitConfirmation);
+	RegisterMsg(&CharacterComponent::MsgConfirmDonationOnPlayer);
+	RegisterMsg(&CharacterComponent::MsgCancelDonationOnPlayer);
 	RegisterMsg(&CharacterComponent::MsgPlayerLoaded);
 	RegisterMsg(&CharacterComponent::MsgRequestUse);
 	RegisterMsg(&CharacterComponent::MsgMatchRequest);
@@ -1574,3 +1580,29 @@ bool CharacterComponent::MsgCinematicUpdate(GameMessages::NetGameMsgEvent<GameMe
 	return true;
 }
 
+
+bool CharacterComponent::MsgConfirmDonationOnPlayer(GameMessages::NetGameMsgEvent<GameMessages::ConfirmDonationOnPlayer>& event) {
+	if (!event.SenderIsTarget(m_Parent) || !m_CurrentInteracting) return false;
+
+	// The vendor is the one the player is using; the message's vendorID is not read
+	auto* const donationEntity = Game::entityManager->GetEntity(m_CurrentInteracting);
+	if (!donationEntity) return false;
+	auto* const donationVendorComponent = donationEntity->GetComponent<DonationVendorComponent>();
+	if (!donationVendorComponent) return false;
+	donationVendorComponent->ConfirmDonation(*m_Parent);
+	return true;
+}
+
+bool CharacterComponent::MsgCancelDonationOnPlayer(GameMessages::NetGameMsgEvent<GameMessages::CancelDonationOnPlayer>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	auto* const inventoryComponent = m_Parent->GetComponent<InventoryComponent>();
+	if (!inventoryComponent) return false;
+	auto* const inventory = inventoryComponent->GetInventory(eInventoryType::DONATION);
+	if (!inventory) return false;
+	auto items = inventory->GetItems();
+	for (auto& [itemID, item] : items) {
+		inventoryComponent->MoveItemToInventory(item, eInventoryType::BRICKS, item->GetCount(), false, false, true);
+	}
+	m_CurrentInteracting = LWOOBJID_EMPTY;
+	return true;
+}

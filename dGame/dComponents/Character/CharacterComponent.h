@@ -27,6 +27,8 @@ class Item;
 namespace GameMessages {
 	struct GetObjectReportInfo;
 	struct BuildModeSet;
+	struct ConfirmDonationOnPlayer;
+	struct CancelDonationOnPlayer;
 	struct BuildExitConfirmation;
 	struct PickupCurrency;
 	struct SetTooltipFlag;
@@ -356,7 +358,7 @@ public:
 
 	void SetCurrentInteracting(LWOOBJID objectID) { m_CurrentInteracting = objectID; };
 
-	LWOOBJID GetCurrentInteracting() { return m_CurrentInteracting; };
+	LWOOBJID GetCurrentInteracting() const { return m_CurrentInteracting; };
 
 	/**
 	 * Sends a player to another zone with an optional clone ID
@@ -473,6 +475,10 @@ private:
 	// one. Only the player that sent them, naming themselves, is heard.
 	bool MsgBuildModeSet(GameMessages::NetGameMsgEvent<GameMessages::BuildModeSet>& event);
 	bool MsgBuildExitConfirmation(GameMessages::NetGameMsgEvent<GameMessages::BuildExitConfirmation>& event);
+
+	// The player gives what is in their donation inventory to the donation vendor they are using, or takes it back
+	bool MsgConfirmDonationOnPlayer(GameMessages::NetGameMsgEvent<GameMessages::ConfirmDonationOnPlayer>& event);
+	bool MsgCancelDonationOnPlayer(GameMessages::NetGameMsgEvent<GameMessages::CancelDonationOnPlayer>& event);
 
 	/**
 	 * The map of active venture vision effects

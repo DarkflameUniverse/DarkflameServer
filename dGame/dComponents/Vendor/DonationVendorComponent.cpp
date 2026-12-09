@@ -16,8 +16,40 @@
 #include "Entity.h"
 #include "ObjectLoadState.h"
 #include "ProximityMonitorComponent.h"
+#include "VendorMessages.h"
 
 DonationVendorComponent::DonationVendorComponent(Entity* parent, const int32_t componentID) : BaseVendorComponent(parent, componentID) {
+	RegisterMsg(&DonationVendorComponent::MsgAddDonationItem);
+	RegisterMsg(&DonationVendorComponent::MsgRemoveDonationItem);
+}
+
+void DonationVendorComponent::OnUsedBy(Entity& user) {
+	if (auto* const character = user.GetComponent<CharacterComponent>()) character->SetCurrentInteracting(m_Parent->GetObjectID());
+}
+
+bool DonationVendorComponent::IsUsedBy(const Entity* const sender) const {
+	if (!sender) return false;
+	const auto* const character = sender->GetComponent<CharacterComponent>();
+	return character && character->GetCurrentInteracting() == m_Parent->GetObjectID() && IsPlayerAt(*sender, *m_Parent);
+}
+
+bool DonationVendorComponent::MsgAddDonationItem(GameMessages::NetGameMsgEvent<GameMessages::AddDonationItem>& event) {
+	if (!IsUsedBy(event.sender) || !event.msg.itemObjID) return false;
+	AddDonationItem(*event.sender, event.msg.itemObjID, event.msg.count);
+	return true;
+}
+
+bool DonationVendorComponent::MsgRemoveDonationItem(GameMessages::NetGameMsgEvent<GameMessages::RemoveDonationItem>& event) {
+	if (!IsUsedBy(event.sender) || !event.msg.itemObjID) return false;
+	auto* const inventoryComponent = event.sender->GetComponent<InventoryComponent>();
+	if (!inventoryComponent) return false;
+
+	// Only what the player gave is taken back
+	Item* const item = inventoryComponent->FindItemById(event.msg.itemObjID);
+	if (!item || !item->GetInventory() || item->GetInventory()->GetType() != eInventoryType::DONATION) return false;
+	if (item->GetCount() < event.msg.count) return false;
+	inventoryComponent->MoveItemToInventory(item, eInventoryType::BRICKS, event.msg.count, true, false, true);
+	return true;
 }
 
 // The level config: the donation goal and activity, and the total donated so far
@@ -66,23 +98,16 @@ void DonationVendorComponent::Serialize(RakNet::BitStream& outBitStream, bool bI
 	}
 }
 
-void DonationVendorComponent::AddDonationItem(const SystemAddress& sysAddr, LWOOBJID itemObjID, uint32_t count) {
+void DonationVendorComponent::AddDonationItem(Entity& player, LWOOBJID itemObjID, uint32_t count) {
 	if (GetActivityID() == 0) {
 		LOG("WARNING: Trying to dontate to a vendor with no activity");
 		return;
 	}
-	User* user = UserManager::Instance()->GetUser(sysAddr);
-	if (!user) return;
-	Entity* player = Game::entityManager->GetEntity(user->GetLoggedInChar());
-	if (!player) return;
-	auto* characterComponent = player->GetComponent<CharacterComponent>();
-	if (!characterComponent) return;
-	auto* inventoryComponent = player->GetComponent<InventoryComponent>();
+	auto* inventoryComponent = player.GetComponent<InventoryComponent>();
 	if (!inventoryComponent) return;
 	Item* item = inventoryComponent->FindItemById(itemObjID);
 	if (!item) return;
 	if (item->GetCount() < count) return;
-	characterComponent->SetCurrentInteracting(m_Parent->GetObjectID());
 	inventoryComponent->MoveItemToInventory(item, eInventoryType::DONATION, count, true, false, true);
 }
 

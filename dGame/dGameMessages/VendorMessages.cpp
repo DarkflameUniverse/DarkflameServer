@@ -17,15 +17,6 @@
 #include "UserManager.h"
 #include "VendorComponent.h"
 
-namespace {
-	// The player that sent a message, found from the sender's address as the old handlers did.
-	Entity* GetSendingPlayer(const SystemAddress& sysAddr) {
-		User* user = UserManager::Instance()->GetUser(sysAddr);
-		if (!user) return nullptr;
-		return Game::entityManager->GetEntity(user->GetLoggedInChar());
-	}
-}
-
 namespace GameMessages {
 	void VendorOpenWindow::Serialize(RakNet::BitStream& bitStream) const {}
 
@@ -119,14 +110,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void AddDonationItem::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		if (!itemObjID) return;
-
-		auto* donationVendorComponent = entity.GetComponent<DonationVendorComponent>();
-		if (!donationVendorComponent) return;
-		donationVendorComponent->AddDonationItem(sysAddr, itemObjID, count);
-	}
-
 	void RemoveDonationItem::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(confirmed);
 		BitStreamUtils::WriteOptional(bitStream, count, 1u);
@@ -140,21 +123,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void RemoveDonationItem::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		if (!itemObjID) return;
-
-		Entity* player = GetSendingPlayer(sysAddr);
-		if (!player) return;
-
-		auto* inventoryComponent = player->GetComponent<InventoryComponent>();
-		if (!inventoryComponent) return;
-
-		Item* item = inventoryComponent->FindItemById(itemObjID);
-		if (!item) return;
-		if (item->GetCount() < count) return;
-		inventoryComponent->MoveItemToInventory(item, eInventoryType::BRICKS, count, true, false, true);
-	}
-
 	void ConfirmDonationOnPlayer::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(vendorID);
 	}
@@ -165,34 +133,10 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ConfirmDonationOnPlayer::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* characterComponent = entity.GetComponent<CharacterComponent>();
-		if (!characterComponent || !characterComponent->GetCurrentInteracting()) return;
-
-		auto* donationEntity = Game::entityManager->GetEntity(characterComponent->GetCurrentInteracting());
-		if (!donationEntity) return;
-		auto* donationVendorComponent = donationEntity->GetComponent<DonationVendorComponent>();
-		if (!donationVendorComponent) return;
-		donationVendorComponent->ConfirmDonation(entity);
-	}
-
 	void CancelDonationOnPlayer::Serialize(RakNet::BitStream& bitStream) const {}
 
 	bool CancelDonationOnPlayer::Deserialize(RakNet::BitStream& bitStream) {
 		return true;
 	}
 
-	void CancelDonationOnPlayer::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (!inventoryComponent) return;
-		auto* inventory = inventoryComponent->GetInventory(eInventoryType::DONATION);
-		if (!inventory) return;
-		auto items = inventory->GetItems();
-		for (auto& [itemID, item] : items) {
-			inventoryComponent->MoveItemToInventory(item, eInventoryType::BRICKS, item->GetCount(), false, false, true);
-		}
-		auto* characterComponent = entity.GetComponent<CharacterComponent>();
-		if (!characterComponent) return;
-		characterComponent->SetCurrentInteracting(LWOOBJID_EMPTY);
-	}
 }

@@ -162,10 +162,10 @@ namespace {
 		{ BUY_FROM_VENDOR, []() { return std::make_unique<Received<BuyFromVendor>>(); } },
 		{ SELL_TO_VENDOR, []() { return std::make_unique<Received<SellToVendor>>(); } },
 		{ BUYBACK_FROM_VENDOR, []() { return std::make_unique<Received<BuybackFromVendor>>(); } },
-		{ ADD_DONATION_ITEM, []() { return std::make_unique<AddDonationItem>(); } },
-		{ REMOVE_DONATION_ITEM, []() { return std::make_unique<RemoveDonationItem>(); } },
-		{ CONFIRM_DONATION_ON_PLAYER, []() { return std::make_unique<ConfirmDonationOnPlayer>(); } },
-		{ CANCEL_DONATION_ON_PLAYER, []() { return std::make_unique<CancelDonationOnPlayer>(); } },
+		{ ADD_DONATION_ITEM, []() { return std::make_unique<Received<AddDonationItem>>(); } },
+		{ REMOVE_DONATION_ITEM, []() { return std::make_unique<Received<RemoveDonationItem>>(); } },
+		{ CONFIRM_DONATION_ON_PLAYER, []() { return std::make_unique<Received<ConfirmDonationOnPlayer>>(); } },
+		{ CANCEL_DONATION_ON_PLAYER, []() { return std::make_unique<Received<CancelDonationOnPlayer>>(); } },
 
 		// Trading
 		{ CLIENT_TRADE_REQUEST, []() { return std::make_unique<ClientTradeRequest>(); } },

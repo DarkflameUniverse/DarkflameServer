@@ -106,6 +106,10 @@ public:
 	// Moves the buyback items up to slots 0, 1, ... in their order, telling the player of each one that moved
 	static void CompactBuyback(InventoryComponent& inventory);
 
+protected:
+	// A player used the vendor (its window opens)
+	virtual void OnUsedBy(Entity& user) {}
+
 private:
 	void HandleMrReeCameras();
 	bool SetupItem(LOT item);
