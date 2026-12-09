@@ -128,6 +128,8 @@ void RocketLaunchpadControlComponent::Launch(Entity* originator, LWOMAPID mapId,
 
 bool RocketLaunchpadControlComponent::ZonePlayer(Entity& player, const SystemAddress& sysAddr) {
 	const LWOCLONEID cloneId = GetSelectedCloneId(player.GetObjectID());
+	// Live's launches into or out of a property (a world with a clone) showed no landing
+	const bool leavingProperty = Game::zoneManager->GetZoneID().GetCloneID() != 0;
 
 	// The launchpad decides where its rockets go: its own zone, or the one the player picked on it
 	LWOMAPID mapId = GetDefaultZone();
@@ -162,11 +164,14 @@ bool RocketLaunchpadControlComponent::ZonePlayer(Entity& player, const SystemAdd
 			auto* const characterComponent = transferred->GetComponent<CharacterComponent>();
 			if (characterComponent) {
 				characterComponent->AddVisitedLevel(LWOZONEID(zoneID, LWOINSTANCEID_INVALID, zoneClone));
+				// The rocket lands the player in the new world; the next load of the character there shows it
+				characterComponent->SetLandingPending(!leavingProperty && zoneClone == 0);
 			}
 
 			character->SetZoneID(zoneID);
 			character->SetZoneInstance(zoneInstance);
 			character->SetZoneClone(zoneClone);
+			character->SaveXMLToDatabase();
 		}
 
 		GameMessages::SendZoneTransferNotice(transferred->GetObjectID(), static_cast<LWOMAPID>(zoneID), zoneClone, character ? GeneralUtils::ASCIIToUTF16(character->GetTargetScene()) : u"", sysAddr);

@@ -187,38 +187,6 @@ bool CharacterComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo
 	return true;
 }
 
-bool CharacterComponent::LandingAnimDisabled(int zoneID) {
-	switch (zoneID) {
-	case 0:
-	case 556:
-	case 1101:
-	case 1202:
-	case 1150:
-	case 1151:
-	case 1203:
-	case 1204:
-	case 1250:
-	case 1251:
-	case 1261:
-	case 1301:
-	case 1302:
-	case 1303:
-	case 1350:
-	case 1401:
-	case 1402:
-	case 1403:
-	case 1450:
-	case 1603:
-	case 2001:
-		return true;
-
-	default:
-		return false;
-	}
-
-	return false;
-}
-
 CharacterComponent::~CharacterComponent() {
 }
 
@@ -440,6 +408,8 @@ void CharacterComponent::LoadFromSaveData(const tinyxml2::XMLDocument& doc) {
 		}
 	}
 
+	m_LandingPending = character->BoolAttribute("lpnd", false);
+
 	const tinyxml2::XMLAttribute* rocketConfig = character->FindAttribute("lcbp");
 
 	if (rocketConfig) {
@@ -488,14 +458,10 @@ void CharacterComponent::LoadFromSaveData(const tinyxml2::XMLDocument& doc) {
 
 	if (!m_Character) return;
 
-	//Check to see if we're landing:
-	if (m_Character->GetZoneID() != Game::server->GetZoneID()) {
-		m_IsLanding = true;
-	}
-
-	if (LandingAnimDisabled(m_Character->GetZoneID()) || LandingAnimDisabled(Game::server->GetZoneID()) || m_LastRocketConfig.empty()) {
-		m_IsLanding = false; //Don't make us land on VE/minigames lol
-	}
+	// Arriving by rocket: the launchpad that sent the player here marked it (SetLandingPending). The mark is spent
+	// by this load, so the next save leaves it out, and the landing needs the rocket's parts to show.
+	m_IsLanding = m_LandingPending && !m_LastRocketConfig.empty();
+	m_LandingPending = false;
 }
 
 void CharacterComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
@@ -607,6 +573,10 @@ void CharacterComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
 	// Store last rocket item ID
 	character->SetAttribute("lrid", m_LastRocketItemID);
 
+	// A launch whose landing the next load has not shown yet
+	if (m_LandingPending) character->SetAttribute("lpnd", true);
+	else character->DeleteAttribute("lpnd");
+
 	//
 	// End custom attributes
 	//
@@ -635,7 +605,6 @@ void CharacterComponent::SetTooltipFlag(const int32_t tooltip, const bool flag) 
 }
 
 void CharacterComponent::SetLastRocketConfig(std::u16string config) {
-	m_IsLanding = !config.empty();
 	m_LastRocketConfig = config;
 }
 
