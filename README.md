@@ -182,6 +182,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * **Inventory and item messages through component handlers (2026-12-08):** the 17 messages a client sends about
   equipping, moving, using, trashing and picking up items and coins are now handled by the player's inventory and
   character components, and only act when the player that sent them is the target.
+* **Skill and combat messages through component handlers (2026-12-08):** the 12 messages a client sends about casting
+  and syncing skills, dying, smashing, resurrecting, emotes and bubble buffs are now handled by the skill,
+  destroyable and controllable physics components. A client's message only acts for its own player (or the vehicle it
+  drives), where before a skill cast, resurrect request or emote could be aimed at any object that was not another player.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
