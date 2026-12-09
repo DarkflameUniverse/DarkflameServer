@@ -134,7 +134,6 @@ namespace GameMessages {
 		SetBuildMode() : NetGameMsg(MessageType::Game::SET_BUILD_MODE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool start{};
 		int32_t distanceType{ -1 }; // optional
@@ -143,6 +142,10 @@ namespace GameMessages {
 		LWOOBJID playerId{};
 		NiPoint3 startPos{ NiPoint3Constant::ZERO }; // optional
 	};
+
+	// The player named in the message (the sender) goes into or out of build mode at buildArea, and is told so alone
+	// (SetBuildModeConfirmed). The caller has decided that they may.
+	void ConfirmBuildMode(Entity& buildArea, Entity& player, const SetBuildMode& msg);
 
 	// Server -> client. modeValue and startPos are optional in the client, but DLU always writes their flag set.
 	struct SetBuildModeConfirmed : public NetGameMsg {
@@ -163,7 +166,6 @@ namespace GameMessages {
 		BuildModeSet() : NetGameMsg(MessageType::Game::BUILD_MODE_SET) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool start{};
 		int32_t distanceType{ -1 }; // optional
@@ -181,7 +183,6 @@ namespace GameMessages {
 		BuildExitConfirmation() : NetGameMsg(MessageType::Game::BUILD_EXIT_CONFIRMATION) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID playerID{ LWOOBJID_EMPTY };
 	};

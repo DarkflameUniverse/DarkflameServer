@@ -25,6 +25,7 @@
 
 ModularBuildComponent::ModularBuildComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&ModularBuildComponent::MsgModularBuildFinish);
+	RegisterMsg(&ModularBuildComponent::MsgSetBuildMode);
 }
 
 bool ModularBuildComponent::MsgModularBuildFinish(GameMessages::NetGameMsgEvent<GameMessages::ModularBuildFinish>& event) {
@@ -124,5 +125,20 @@ bool ModularBuildComponent::MsgModularBuildFinish(GameMessages::NetGameMsgEvent<
 			inv->MoveItemToInventory(item, eInventoryType::MODELS, item->GetCount(), false);
 		}
 	}
+	return true;
+}
+
+bool ModularBuildComponent::MsgSetBuildMode(GameMessages::NetGameMsgEvent<GameMessages::SetBuildMode>& event) {
+	// A player sets their own build mode
+	auto* const player = event.sender;
+	if (!player || player->GetObjectID() != event.msg.playerId || !player->GetCharacter()) {
+		LOG("Player %llu of a build mode change is not the player that sent it", event.msg.playerId);
+		return false;
+	}
+	// Going in needs the border's start; going out is always possible
+	const auto* const border = m_Parent->GetComponent<BuildBorderComponent>();
+	if (event.msg.start && (!border || !border->HasUser(*player))) return false;
+
+	GameMessages::ConfirmBuildMode(*m_Parent, *player, event.msg);
 	return true;
 }

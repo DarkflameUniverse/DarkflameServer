@@ -52,6 +52,7 @@ PropertyManagementComponent::PropertyManagementComponent(Entity* parent, const i
 	RegisterMsg(&PropertyManagementComponent::MsgUpdatePropertyPerformanceCost);
 	RegisterMsg(&PropertyManagementComponent::MsgStartBuildingWithItem);
 	RegisterMsg(&PropertyManagementComponent::MsgDoneArrangingWithItem);
+	RegisterMsg(&PropertyManagementComponent::MsgSetBuildMode);
 	this->owner = LWOOBJID_EMPTY;
 	this->templateId = 0;
 	this->propertyId = LWOOBJID_EMPTY;
@@ -432,6 +433,20 @@ bool PropertyManagementComponent::MsgDoneArrangingWithItem(GameMessages::NetGame
 	if (!player) return false;
 	GameMessages::ArrangingDone(*m_Parent, *player, event.msg, IsArranging(*player) && CanBuild(*player));
 	if (event.msg.newSourceType == 0) EndArranging(*player);
+	return true;
+}
+
+bool PropertyManagementComponent::MsgSetBuildMode(GameMessages::NetGameMsgEvent<GameMessages::SetBuildMode>& event) {
+	// A player sets their own build mode
+	auto* const player = event.sender;
+	if (!player || player->GetObjectID() != event.msg.playerId || !player->GetCharacter()) {
+		LOG("Player %llu of a build mode change is not the player that sent it", event.msg.playerId);
+		return false;
+	}
+	// Going out is always possible (a player who lost the right to build still leaves)
+	if (event.msg.start && (!CanBuild(*player) || !IsArranging(*player))) return false;
+
+	GameMessages::ConfirmBuildMode(*m_Parent, *player, event.msg);
 	return true;
 }
 
