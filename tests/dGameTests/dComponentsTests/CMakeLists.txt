@@ -9,6 +9,7 @@ set(DCOMPONENTS_TESTS
 	"SmallReplicaBlockTests.cpp"
 	"ReplicaLiveCombatTests.cpp"
 	"ReplicaLivePhysicsTests.cpp"
+	"ReplicaLivePlayerTests.cpp"
 	"InventoryLoadXmlTests.cpp"
 	"BaseCombatAIRadiiTests.cpp"
 	"MovingPlatformComponentTests.cpp"
