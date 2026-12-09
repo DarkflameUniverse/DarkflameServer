@@ -7,6 +7,7 @@
 #include "EntityManager.h"
 #include "Game.h"
 #include "MovementMessages.h"
+#include "CombatMessages.h"
 #include "ObjectMessages.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "RailActivatorComponent.h"
@@ -245,4 +246,55 @@ TEST_F(RailMessagesReceivedTests, AServerSendCancelsTheRide) {
 	GameMessages::NetGameMsgEvent<GameMessages::CancelRailMovement> event(cancel);
 	EXPECT_TRUE(rider->HandleMsg(event));
 	EXPECT_FALSE(riderMovement->GetPlayerOnRail());
+}
+
+// Live: the rail stun came with StartRailMovement and went with each cancel, once, whatever rails the zone has; the
+// client's ready had none
+TEST_F(RailMessagesReceivedTests, TheRailStunIsPoppedOncePerCancel) {
+	using namespace GameMessageTestUtils;
+	info.lot = 7;
+	Entity secondRail(0x0000400000000099LL, info);
+	secondRail.AddComponent<RailActivatorComponent>(COMPONENT_ID);
+	Game::entityManager->_addEntity(&secondRail);
+
+	Ride();
+	auto sent = Capture([&] { ASSERT_TRUE(Deliver(GameMessages::ClientRailMovementReady{}, *rider, rider.get())); });
+	EXPECT_TRUE(SentGameMessages<GameMessages::SetStunned>(sent).empty());
+	EXPECT_TRUE(SentGameMessages<GameMessages::SetStunImmunity>(sent).empty());
+
+	for (int ride = 0; ride < 2; ride++) {
+		// on the rail, then a routine cancel with no ride (a respawn)
+		sent = Capture([&] { ASSERT_TRUE(Deliver(GameMessages::CancelRailMovement{}, *rider, rider.get())); });
+		const auto stuns = SentGameMessages<GameMessages::SetStunned>(sent);
+		const auto immunities = SentGameMessages<GameMessages::SetStunImmunity>(sent);
+		ASSERT_EQ(stuns.size(), 1u);
+		ASSERT_EQ(immunities.size(), 1u);
+		EXPECT_EQ(stuns[0].target, rider->GetObjectID());
+		EXPECT_EQ(stuns[0].StateChangeType, eStateChangeType::POP);
+		EXPECT_EQ(immunities[0].StateChangeType, eStateChangeType::POP);
+		EXPECT_EQ(immunities[0].Caster, rider->GetObjectID());
+	}
+	Game::entityManager->_removeEntity(secondRail.GetObjectID());
+}
+
+// The stun live sent: no attack, equip, interact, move, turn or item use (jumping left alone), ignoring immunity; and
+// immunity to every stun, cast by the rider
+TEST_F(RailMessagesReceivedTests, TheRailStunIsLives) {
+	using namespace GameMessageTestUtils;
+	const auto sent = Capture([&] { RailActivatorComponent::SetRailStun(*rider, eStateChangeType::PUSH); });
+	const auto stuns = SentGameMessages<GameMessages::SetStunned>(sent);
+	const auto immunities = SentGameMessages<GameMessages::SetStunImmunity>(sent);
+	ASSERT_EQ(stuns.size(), 1u);
+	ASSERT_EQ(immunities.size(), 1u);
+	const auto& stun = stuns[0];
+	EXPECT_EQ(stun.StateChangeType, eStateChangeType::PUSH);
+	EXPECT_EQ(stun.Originator, LWOOBJID_EMPTY);
+	EXPECT_TRUE(stun.bCantAttack && stun.bCantEquip && stun.bCantInteract && stun.bCantMove && stun.bCantTurn && stun.bCantUseItem);
+	EXPECT_FALSE(stun.bCantJump);
+	EXPECT_FALSE(stun.bDontTerminateInteract);
+	EXPECT_TRUE(stun.bIgnoreImmunity);
+	const auto& immunity = immunities[0];
+	EXPECT_EQ(immunity.Caster, rider->GetObjectID());
+	EXPECT_TRUE(immunity.bImmuneToStunAttack && immunity.bImmuneToStunEquip && immunity.bImmuneToStunInteract && immunity.bImmuneToStunJump
+		&& immunity.bImmuneToStunMove && immunity.bImmuneToStunTurn && immunity.bImmuneToStunUseItem);
 }

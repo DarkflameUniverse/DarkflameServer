@@ -4,6 +4,7 @@
 #include <string>
 #include "dCommonVars.h"
 #include "Component.h"
+#include "eStateChangeType.h"
 #include "eReplicaComponentType.h"
 
 namespace GameMessages {
@@ -54,6 +55,11 @@ public:
 	// LWOPlayerForcedMovementComponent::msgArrived). Only from a rider that is on this activator's rail now: the activator's
 	// script and the scripts that subscribed to it hear of it.
 	bool MsgPlayerRailArrivedNotification(GameMessages::NetGameMsgEvent<GameMessages::PlayerRailArrivedNotification>& event);
+
+	// The rider's stun for a rail ride, as live sent it to the rider: pushed with their StartRailMovement, popped
+	// once for each CancelRailMovement their client sends (no attack, equip, interact, move, turn or item use, the
+	// stun ignoring immunity; and immunity to every stun, from the rider)
+	static void SetRailStun(const Entity& rider, eStateChangeType change);
 
 	bool GetDamageImmune() const { return m_DamageImmune; }
 
