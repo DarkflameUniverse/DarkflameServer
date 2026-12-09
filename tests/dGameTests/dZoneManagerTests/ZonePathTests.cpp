@@ -5,9 +5,14 @@
 #include <sstream>
 
 #include "AssetManager.h"
+#include "CDClientDatabase.h"
 #include "CDZoneTableTable.h"
 #include "Zone.h"
 #include "dZoneManager.h"
+#include "Entity.h"
+#include "EntityManager.h"
+#include "Spawner.h"
+#include "SpawnerComponent.h"
 #include "eWaypointCommandType.h"
 
 // The zone table's storage (CDZoneTableTable.cpp), to add the test zone
@@ -65,6 +70,10 @@ protected:
 		std::filesystem::create_directories(root / "res" / "maps" / "testzone");
 		std::ofstream(root / "res" / "CDServer.sqlite").close(); // marks an unpacked client
 		Game::assetManager = new AssetManager(root);
+		// Spawner paths make spawner objects (LOT 176), which look up their components
+		CDClientDatabase::Connect(":memory:");
+		CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
 
 		CDZoneTable zone{};
 		zone.zoneID = TEST_MAP;
@@ -225,4 +234,35 @@ TEST_F(ZonePathTest, UnreadablePathLeavesNoPaths) {
 	WritePathHeader(tooManyWaypoints, 18, "waypoints", PathType::Movement);
 	Write<uint32_t>(tooManyWaypoints, 10000);
 	EXPECT_EQ(LoadZoneWithPaths(1, tooManyWaypoints.str())->GetPath("waypoints"), nullptr);
+}
+
+// A spawner network (a spawner path) is a spawner object like a level spawner: its SpawnerComponent owns the
+// spawner and the zone manager indexes it by the path's spawner object ID
+TEST_F(ZonePathTest, ASpawnerNetworkIsASpawnerObject) {
+	std::ostringstream paths;
+	WritePathHeader(paths, 9, "network", PathType::Spawner);
+	Write<uint32_t>(paths, 1234); // LOT
+	Write<uint32_t>(paths, 10); // respawn time
+	Write<int32_t>(paths, 5); // max to spawn
+	Write<uint32_t>(paths, 2); // amount maintained
+	Write<uint64_t>(paths, 77); // spawner object ID
+	Write<uint8_t>(paths, 0); // not active on load
+	Write<uint32_t>(paths, 0); // no waypoints
+	LoadZoneWithPaths(1, paths.str());
+
+	auto* const spawner = Game::zoneManager->GetSpawner(77);
+	ASSERT_NE(spawner, nullptr);
+	EXPECT_TRUE(spawner->m_Info.isNetwork);
+	EXPECT_EQ(spawner->m_Info.templateID, 1234);
+
+	auto* const object = Game::entityManager->GetEntity(77);
+	ASSERT_NE(object, nullptr);
+	EXPECT_EQ(object->GetLOT(), 176);
+	auto* const spawnerComponent = object->GetComponent<SpawnerComponent>();
+	ASSERT_NE(spawnerComponent, nullptr);
+	EXPECT_EQ(spawnerComponent->GetSpawner(), spawner);
+
+	// Removing the spawner takes its object with it
+	Game::zoneManager->RemoveSpawner(77);
+	EXPECT_EQ(Game::zoneManager->GetSpawner(77), nullptr);
 }

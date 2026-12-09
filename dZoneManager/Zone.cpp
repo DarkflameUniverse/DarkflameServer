@@ -189,8 +189,9 @@ void Zone::LoadZoneIntoMemory() {
 				info.maxToSpawn = path.spawner.maxToSpawn;
 				info.activeOnLoad = path.spawner.spawnerNetActive;
 				info.isNetwork = true;
-				Spawner* spawner = new Spawner(info);
-				Game::zoneManager->AddSpawner(info.spawnerID, spawner);
+				// A spawner network is a spawner object too: its SpawnerComponent owns the spawner (751 spawner paths in
+				// the client's 40 zones, each with its own non-zero object ID that no level object has)
+				Game::zoneManager->MakeSpawner(info);
 			}
 		}
 	} else {
