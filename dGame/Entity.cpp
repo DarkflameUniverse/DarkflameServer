@@ -1872,8 +1872,12 @@ bool Entity::MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::Me
 	auto* const user = GameMessages::BoxAnswerer(event, this);
 	if (!user) return false;
 
+	// A server send to each gallery naming the player that answered: its script component passes it to the script; its
+	// other handlers take only a client's answer
 	for (auto* const shootingGallery : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SHOOTING_GALLERY)) {
-		shootingGallery->OnMessageBoxResponse(user, event.msg.iButton, event.msg.identifier, event.msg.userData);
+		GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond> forward(event.msg);
+		forward.sender = user;
+		shootingGallery->HandleMsg(forward);
 	}
 	return true;
 }
