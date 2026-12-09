@@ -32,6 +32,12 @@ void LupGenericInteract::OnStartup(Entity* self) {
 	StartLuaAI(self, Settings());
 }
 
-void LupGenericInteract::OnUse(Entity* self, Entity* user) {
+void LupGenericInteract::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	LuaAIScript::RegisterMessages(registrar);
+	registrar.Register<&LupGenericInteract::OnUse>();
+}
+
+void LupGenericInteract::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	GameMessages::PlayAnimation(self->GetObjectID(), u"interact").Send(UNASSIGNED_SYSTEM_ADDRESS);
 }

@@ -1,4 +1,5 @@
 #include "WildMedusa.h"
+#include "GeneralUtils.h"
 
 #include "WildMedusaData.h"
 #include "Entity.h"
@@ -43,7 +44,16 @@ void WildMedusa::OnStartup(Entity* self) {
 }
 
 // L_WILD_MEDUSA.lua onNotifyObject
-void WildMedusa::OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) {
+void WildMedusa::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	LuaAIScript::RegisterMessages(registrar);
+	registrar.Register<&WildMedusa::OnNotifyObject>();
+}
+
+void WildMedusa::OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] const std::string& name = GeneralUtils::UTF16ToWTF8(event.msg.name);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
 	if (name == MedusaSnakes::MEDUSA_NOTIFY) TurnHostile(self, MedusaSnakes::MEDUSA_EFFECT);
 }
 
@@ -68,7 +78,16 @@ void WildSnake::OnLuaDie(Entity* self, Entity* killer) {
 }
 
 // L_WILD_snake_01..04.lua onNotifyObject (part 5 has none)
-void WildSnake::OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) {
+void WildSnake::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	LuaAIScript::RegisterMessages(registrar);
+	registrar.Register<&WildSnake::OnNotifyObject>();
+}
+
+void WildSnake::OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] const std::string& name = GeneralUtils::UTF16ToWTF8(event.msg.name);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
 	const auto* const part = MedusaSnakes::GetPart(self->GetLOT());
 	if (!part || part->turnsHostileOn[0] == '\0' || name != part->turnsHostileOn) return;
 	TurnHostile(self, part->hostileEffect);

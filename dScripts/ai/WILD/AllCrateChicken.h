@@ -1,9 +1,11 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class AllCrateChicken : public CppScripts::Script {
 public:
 	void OnStartup(Entity* self);
-	void OnTimerDone(Entity* self, std::string timerName);
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 };
 

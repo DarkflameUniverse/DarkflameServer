@@ -7,7 +7,13 @@ void WildAmbientCrab::OnStartup(Entity* self){
 	GameMessages::PlayAnimation(self->GetObjectID(), u"idle").Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
-void WildAmbientCrab::OnUse(Entity* self, Entity* user) {
+void WildAmbientCrab::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&WildAmbientCrab::OnUse>();
+	registrar.Register<&WildAmbientCrab::OnTimerDone>();
+}
+
+void WildAmbientCrab::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto flipped = self->GetVar<bool>(u"flipped");
 	if (flipped) {
 		self->AddTimer("Flipping", 0.6f);
@@ -20,7 +26,8 @@ void WildAmbientCrab::OnUse(Entity* self, Entity* user) {
 	}
 }
 
-void WildAmbientCrab::OnTimerDone(Entity* self, std::string timerName) {
+void WildAmbientCrab::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "Flipping") GameMessages::PlayAnimation(self->GetObjectID(), u"over-idle").Send(UNASSIGNED_SYSTEM_ADDRESS);
     else if (timerName == "Flipback") GameMessages::PlayAnimation(self->GetObjectID(), u"idle").Send(UNASSIGNED_SYSTEM_ADDRESS);
 }

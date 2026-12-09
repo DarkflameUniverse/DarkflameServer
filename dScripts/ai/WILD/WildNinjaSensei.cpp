@@ -1,4 +1,5 @@
 #include "WildNinjaSensei.h"
+#include "EntityManager.h"
 #include "Entity.h"
 #include "EffectsMessages.h"
 
@@ -7,7 +8,12 @@ void WildNinjaSensei::OnStartup(Entity* self) {
 	self->AddTimer("CraneStart", 5);
 }
 
-void WildNinjaSensei::OnTimerDone(Entity* self, std::string timerName) {
+void WildNinjaSensei::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&WildNinjaSensei::OnTimerDone>();
+}
+
+void WildNinjaSensei::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "CraneStart") {
 		auto ninjas = Game::entityManager->GetEntitiesInGroup("Ninjastuff");
 		for (auto ninja : ninjas) ninja->NotifyObject(self, "Crane");
