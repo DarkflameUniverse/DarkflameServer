@@ -29,6 +29,9 @@ namespace GameMessages {
 	struct RequestServerObjectInfo;
 	struct ReportOffensiveModel;
 	struct ReportOffensiveProperty;
+	struct ModularBuildMoveAndEquip;
+	struct ModularBuildConvertModel;
+	struct UnUseBBBModel;
 	struct DropClientLoot;
 	struct GetFactionTokenType;
 	struct RequestUse;
@@ -195,6 +198,11 @@ public:
 	// reported object in the message); the reporter is always the player that sent it, so a client cannot report as another.
 	bool MsgReportOffensiveModel(GameMessages::NetGameMsgEvent<GameMessages::ReportOffensiveModel>& event);
 	bool MsgReportOffensiveProperty(GameMessages::NetGameMsgEvent<GameMessages::ReportOffensiveProperty>& event);
+	// The modular build and brick by brick requests that name only the sender's own items: any object may be addressed,
+	// they act only on the player that sent them.
+	bool MsgModularBuildMoveAndEquip(GameMessages::NetGameMsgEvent<GameMessages::ModularBuildMoveAndEquip>& event);
+	bool MsgModularBuildConvertModel(GameMessages::NetGameMsgEvent<GameMessages::ModularBuildConvertModel>& event);
+	bool MsgUnUseBBBModel(GameMessages::NetGameMsgEvent<GameMessages::UnUseBBBModel>& event);
 	bool MsgDropClientLoot(GameMessages::NetGameMsgEvent<GameMessages::DropClientLoot>& event);
 	bool MsgGetFactionTokenType(GameMessages::GetFactionTokenType& msg);
 	bool MsgChildRemoved(GameMessages::ChildRemoved& msg);

@@ -114,20 +114,25 @@ namespace GameMessages {
 		ModularBuildMoveAndEquip() : NetGameMsg(MessageType::Game::MODULAR_BUILD_MOVE_AND_EQUIP) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LOT templateID{};
 	};
+
+	// The model the player built (an item of theirs in TEMP_MODELS) moves to their models. False when they have none.
+	bool MoveModularBuildToModels(Entity& player, LOT templateID);
 
 	// Client -> server. Takes a modular build apart again.
 	struct ModularBuildConvertModel : public NetGameMsg {
 		ModularBuildConvertModel() : NetGameMsg(MessageType::Game::MODULAR_BUILD_CONVERT_MODEL) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID modelID{};
 	};
+
+	// Takes the player's modular build model apart (its parts go back, its saved build is deleted). False when they
+	// have no such item.
+	bool DisassembleModularBuild(Entity& player, LWOOBJID modelID);
 
 	// Client -> server.
 	struct SetBuildMode : public NetGameMsg {
@@ -192,7 +197,6 @@ namespace GameMessages {
 		UnUseBBBModel() : NetGameMsg(MessageType::Game::UN_USE_BBB_MODEL) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bHasWorldTransform{};
 		LWOOBJID modelID{};
