@@ -10,6 +10,7 @@
 #include "dServer.h"
 #include "RakNetworkFactory.h"
 #include <future>
+#include <set>
 #include "User.h"
 #include "UserManager.h"
 #include "BitStream.h"
@@ -228,14 +229,96 @@ namespace {
 		{ SET_GHOST_REFERENCE_POSITION, []() { return std::make_unique<Received<SetGhostReferencePosition>>(); } },
 		{ MODIFY_GHOSTING_DISTANCE, []() { return std::make_unique<Received<ModifyGhostingDistance>>(); } },
 	};
+
+	// Messages a client only sends for its own player (or the vehicle or mount that player possesses). Messages a
+	// client sends to world objects (vendors, build areas, the property, pets, activities, ...) are not here; neither
+	// are ReadyForUpdates (sent for every object the client loaded) and RequestServerObjectInfo (names its target in
+	// a field).
+	const std::set<MessageType::Game> g_OwnPlayerMessages = {
+		// Inventory
+		EQUIP_INVENTORY, UN_EQUIP_INVENTORY, REMOVE_ITEM_FROM_INVENTORY, MOVE_ITEM_IN_INVENTORY,
+		MOVE_ITEM_BETWEEN_INVENTORY_TYPES, REQUEST_MOVE_ITEM_BETWEEN_INVENTORY_TYPES, MOVE_INVENTORY_BATCH,
+		PUSH_EQUIPPED_ITEMS_STATE, POP_EQUIPPED_ITEMS_STATE, RESYNC_EQUIPMENT, CLIENT_ITEM_CONSUMED, USE_NON_EQUIPMENT_ITEM,
+		SET_CONSUMABLE_ITEM, UPDATE_INVENTORY_GROUP, UPDATE_INVENTORY_GROUP_CONTENTS, PICKUP_ITEM, PICKUP_CURRENCY,
+
+		// Character, flags, statistics, loading, ghosting
+		SET_FLAG, SET_TOOLTIP_FLAG, SET_LAST_CUSTOM_BUILD, MODIFY_PLAYER_ZONE_STATISTIC, UPDATE_PLAYER_STATISTIC,
+		CELEBRATION_COMPLETED, SEND_ACTIVITY_SUMMARY_LEADERBOARD_DATA, PARSE_CHAT_MESSAGE, REPORT_BUG, GET_HOT_PROPERTY_DATA,
+		PLAYER_LOADED, NOTIFY_SERVER_LEVEL_PROCESSING_COMPLETE, VERIFY_ACK, MODIFY_GHOSTING_DISTANCE,
+		TOGGLE_GHOST_REFERENCE_OVERRIDE, SET_GHOST_REFERENCE_POSITION,
+
+		// Use, missions, matches
+		REQUEST_USE, RESPOND_TO_MISSION, SET_MISSION_TYPE_STATE, SET_MISSION_VIEWED, MATCH_REQUEST,
+
+		// Possession
+		ACKNOWLEDGE_POSSESSION, DISMOUNT_COMPLETE,
+
+		// Skills, death
+		SELECT_SKILL, START_SKILL, SYNC_SKILL, REQUEST_SERVER_PROJECTILE_IMPACT, REQUEST_DIE, REQUEST_SMASH_PLAYER,
+		REQUEST_RESURRECT, RESURRECT, ACTIVATE_BUBBLE_BUFF, DECTIVATE_BUBBLE_BUFF,
+
+		// Property editor
+		PROPERTY_EDITOR_BEGIN, PROPERTY_EDITOR_END, PROPERTY_CONTENTS_FROM_CLIENT, PLACE_PROPERTY_MODEL,
+		CREATE_MODEL_FROM_CLIENT, DELETE_MODEL_FROM_CLIENT,
+
+		// Building
+		BUILD_MODE_SET, BUILD_EXIT_CONFIRMATION, FETCH_MODEL_METADATA_REQUEST, BBB_LOAD_ITEM_REQUEST, BBB_SAVE_REQUEST,
+		SET_BBB_AUTOSAVE, ACTIVATE_BRICK_MODE,
+
+		// Pet taming
+		PET_TAMING_TRY_BUILD, NOTIFY_TAMING_BUILD_SUCCESS, REQUEST_SET_PET_NAME, START_SERVER_PET_MINIGAME_TIMER,
+		CLIENT_EXIT_TAMING_MINIGAME, DESPAWN_PET,
+
+		// Donations, trades
+		CONFIRM_DONATION_ON_PLAYER, CANCEL_DONATION_ON_PLAYER, CLIENT_TRADE_REQUEST, CLIENT_TRADE_CANCEL,
+		CLIENT_TRADE_ACCEPT, CLIENT_TRADE_UPDATE,
+
+		// Rails
+		CLIENT_RAIL_MOVEMENT_READY, CANCEL_RAIL_MOVEMENT,
+	};
+
+	struct IgnoredNotes {
+		std::chrono::steady_clock::time_point last;
+		uint32_t heldBack{};
+	};
+	std::map<SystemAddress, IgnoredNotes> g_IgnoredNotes;
 };
+
+Entity* GameMessageHandler::GetClientTarget(const LWOOBJID objectID, const MessageType::Game messageID, Entity* const player) {
+	auto* const entity = Game::entityManager->GetEntity(objectID);
+	// BuildExitConfirmation is addressed to the thinking hat the player wears, or to no object: an item is not an
+	// entity here, so the player who sent it takes it
+	if (!entity && messageID == MessageType::Game::BUILD_EXIT_CONFIRMATION) return player;
+	return entity;
+}
+
+bool GameMessageHandler::IsForOwnPlayer(const MessageType::Game messageID) {
+	return g_OwnPlayerMessages.contains(messageID);
+}
+
+bool GameMessageHandler::SenderMayTarget(const MessageType::Game messageID, const Entity* const player, const Entity& target) {
+	// A client may only send these for its own player or what it controls
+	return !IsForOwnPlayer(messageID) || GameMessages::SenderPlaysOrPossesses(player, &target);
+}
+
+bool GameMessageHandler::IgnoredNoteDue(const SystemAddress& sysAddr, const std::chrono::steady_clock::time_point now, uint32_t& heldBack) {
+	// Addresses come and go: start over rather than keep every address ever seen
+	if (g_IgnoredNotes.size() > 4096 && !g_IgnoredNotes.contains(sysAddr)) g_IgnoredNotes.clear();
+	const auto [it, first] = g_IgnoredNotes.try_emplace(sysAddr);
+	auto& notes = it->second;
+	if (!first && now - notes.last < kIgnoredNoteInterval) {
+		++notes.heldBack;
+		return false;
+	}
+	heldBack = notes.heldBack;
+	notes.last = now;
+	notes.heldBack = 0;
+	return true;
+}
 
 void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const SystemAddress& sysAddr, LWOOBJID objectID, MessageType::Game messageID) {
 	// The dashboard's message inspector (sees every message a client sends; nothing to do unless a capture runs)
 	if (MessageInspector::IsCapturing()) MessageInspector::RecordReceived(sysAddr, objectID, messageID, inStream);
-
-	// Get the entity
-	Entity* entity = Game::entityManager->GetEntity(objectID);
 
 	User* usr = UserManager::Instance()->GetUser(sysAddr);
 
@@ -244,9 +327,8 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 		return;
 	}
 
-	// BuildExitConfirmation is addressed to the thinking hat the player wears, or to no object: an item is not an
-	// entity here, so the player who sent it takes it
-	if (!entity && messageID == MessageType::Game::BUILD_EXIT_CONFIRMATION) entity = Game::entityManager->GetEntity(usr->GetLoggedInChar());
+	auto* const player = Game::entityManager->GetEntity(usr->GetLoggedInChar());
+	Entity* entity = GetClientTarget(objectID, messageID, player);
 
 	if (!entity) {
 		LOG("Failed to find associated entity (%llu), aborting GM: %4i, %s!", objectID, messageID, StringifiedEnum::ToString(messageID).data());
@@ -258,6 +340,15 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 	auto handler = g_MessageHandlers.find(messageID);
 	if (handler != g_MessageHandlers.end()) {
 		auto msg = handler->second();
+
+		if (!SenderMayTarget(messageID, player, *entity)) {
+			uint32_t heldBack = 0;
+			if (IgnoredNoteDue(sysAddr, std::chrono::steady_clock::now(), heldBack)) {
+				LOG("Ignored GM %4i, %s from (%llu) for (%llu) LOT %i: only sent for the sender's own player (%u more from this address since the last note)",
+					messageID, StringifiedEnum::ToString(messageID).data(), usr->GetLoggedInChar(), entity->GetObjectID(), entity->GetLOT(), heldBack);
+			}
+			return;
+		}
 
 		// Verify that the system address user is able to use this message.
 		if (msg->requiredGmLevel > eGameMasterLevel::CIVILIAN) {
