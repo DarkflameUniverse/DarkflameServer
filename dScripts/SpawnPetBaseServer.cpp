@@ -1,4 +1,5 @@
 #include "SpawnPetBaseServer.h"
+#include "GeneralUtils.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "ObjectMessages.h"
@@ -12,7 +13,12 @@ void SpawnPetBaseServer::OnStartup(Entity* self) {
 	self->SetVar<std::string>(u"spawnedPets", "");
 }
 
-void SpawnPetBaseServer::OnUse(Entity* self, Entity* user) {
+void SpawnPetBaseServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&SpawnPetBaseServer::OnUse>();
+}
+
+void SpawnPetBaseServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto possibleSpawners = Game::entityManager->GetEntitiesInGroup(self->GetVar<std::string>(u"petType") + "Spawner");
 	if (possibleSpawners.empty())
 		return;

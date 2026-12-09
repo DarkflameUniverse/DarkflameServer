@@ -32,5 +32,5 @@ void SpawnGryphonServer::OnUse(Entity* self, GameMessages::RequestUseEvent& even
 		return;
 	}
 
-	SpawnPetBaseServer::OnUse(self, user);
+	SpawnPetBaseServer::OnUse(self, event);
 }

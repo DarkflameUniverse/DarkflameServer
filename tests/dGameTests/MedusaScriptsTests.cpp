@@ -9,6 +9,7 @@
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 #include "ScriptComponent.h"
 #include "DestroyableComponent.h"
 #include "MovementAIComponent.h"
@@ -76,6 +77,17 @@ protected:
 		return entity;
 	}
 
+	// The script hears of these through its registered messages, as from the object's own timer and death
+	static void Timer(Entity* entity, const std::string& name) {
+		GameMessages::TimerDone timer;
+		timer.name = name;
+		entity->HandleMsg(timer);
+	}
+	static void Die(Entity* entity) {
+		GameMessages::DieEvent die;
+		entity->HandleMsg(die);
+	}
+
 	static int32_t Faction(Entity* entity) {
 		const auto& factions = entity->GetComponent<DestroyableComponent>()->GetFactionIDs();
 		return factions.empty() ? 0 : factions[0];
@@ -101,14 +113,14 @@ TEST_F(MedusaScriptsTest, EachDeathTurnsTheNextOneHostile) {
 		static_cast<dServerMock*>(Game::server)->ClearSentPackets();
 		auto* const next = parts[dying - 1];
 		EXPECT_EQ(Faction(next), 11);
-		parts[dying]->GetScript()->OnDie(parts[dying], nullptr);
+		Die(parts[dying]);
 		EXPECT_EQ(Faction(next), HOSTILE_FACTION) << "after part " << dying + 1;
 		EXPECT_TRUE(SentEffect(next->GetObjectID(), effects[4 - dying]));
 		EXPECT_EQ(Faction(medusa), 11);
 	}
 
 	static_cast<dServerMock*>(Game::server)->ClearSentPackets();
-	parts[0]->GetScript()->OnDie(parts[0], nullptr);
+	Die(parts[0]);
 	EXPECT_EQ(Faction(medusa), HOSTILE_FACTION);
 	EXPECT_TRUE(SentEffect(medusa->GetObjectID(), MEDUSA_EFFECT));
 }
@@ -117,8 +129,8 @@ TEST_F(MedusaScriptsTest, EachDeathTurnsTheNextOneHostile) {
 TEST_F(MedusaScriptsTest, PartFiveStartsHostile) {
 	auto* const first = Make(6564);
 	auto* const fifth = Make(6568);
-	first->GetScript()->OnTimerDone(first, "SnakeStartup");
-	fifth->GetScript()->OnTimerDone(fifth, "SnakeStartup");
+	Timer(first, "SnakeStartup");
+	Timer(fifth, "SnakeStartup");
 	EXPECT_EQ(Faction(first), 11);
 	EXPECT_EQ(Faction(fifth), HOSTILE_FACTION);
 }
@@ -150,7 +162,7 @@ TEST_F(MedusaScriptsTest, PartsFollowThePartBeforeThem) {
 		parts[i]->AddComponent<MovementAIComponent>(0, MovementAIInfo{});
 	}
 	for (size_t i = 0; i < parts.size(); i++) {
-		parts[i]->GetScript()->OnTimerDone(parts[i], "SnakeFollow");
+		Timer(parts[i], "SnakeFollow");
 		const auto* const movement = parts[i]->GetComponent<MovementAIComponent>();
 		const auto followed = i == 0 ? medusa->GetObjectID() : parts[i - 1]->GetObjectID();
 		EXPECT_EQ(movement->GetFollowedTarget(), followed) << i;
@@ -213,9 +225,9 @@ TEST_F(MedusaScriptsTest, TheyRunTheSharedLuaAi) {
 	EXPECT_EQ(snakeMachine->GetState(), LuaAI::State::Idle);
 	EXPECT_EQ(snakeMachine->GetSettings().aggression, LuaAI::Aggression::Passive);
 	EXPECT_FLOAT_EQ(snakeMachine->GetSettings().tetherSpeed, 8.0f);
-	snake->GetScript()->OnTimerDone(snake, "SnakeFollow");
+	Timer(snake, "SnakeFollow");
 	EXPECT_EQ(snake->GetComponent<MovementAIComponent>()->GetFollowedTarget(), medusa->GetObjectID());
 	// A death enters the Dead state before the part's own onDie
-	snake->GetScript()->OnDie(snake, nullptr);
+	Die(snake);
 	EXPECT_EQ(snakeMachine->GetState(), LuaAI::State::Dead);
 }
