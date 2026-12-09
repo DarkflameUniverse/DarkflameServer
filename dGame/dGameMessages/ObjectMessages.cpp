@@ -281,12 +281,4 @@ namespace GameMessages {
 		VALIDATE_READ(bitStream.Read(targetForReport));
 		return true;
 	}
-
-	void RequestServerObjectInfo::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* handlingEntity = Game::entityManager->GetEntity(targetForReport);
-		if (handlingEntity) {
-			RequestServerObjectInfoEvent event(*this);
-			handlingEntity->HandleMsg(event);
-		} else LOG("Failed to find target %llu", targetForReport);
-	}
 }

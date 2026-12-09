@@ -1842,6 +1842,15 @@ void Entity::RegisterMsg(const MessageType::Game msgId, std::function<bool(GameM
 
 bool Entity::MsgRequestServerObjectInfo(GameMessages::RequestServerObjectInfoEvent& event) {
 	const auto& requestInfo = event.msg;
+	// The object the report is for answers it; the message may be addressed to another
+	if (requestInfo.targetForReport != m_ObjectID) {
+		auto* const reported = Game::entityManager->GetEntity(requestInfo.targetForReport);
+		if (!reported) {
+			LOG("Failed to find target %llu", requestInfo.targetForReport);
+			return false;
+		}
+		return reported->HandleMsg(event);
+	}
 	AMFArrayValue response;
 	response.Insert("visible", true);
 	response.Insert("objectID", std::to_string(m_ObjectID));
