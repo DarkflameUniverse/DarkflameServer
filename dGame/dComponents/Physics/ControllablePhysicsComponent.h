@@ -24,6 +24,8 @@ class dpEntity;
 enum class eStateChangeType : uint32_t;
 namespace GameMessages {
 	struct SetStunned;
+	struct ActivateBubbleBuff;
+	struct DeactivateBubbleBuff;
 }
 
 /**
@@ -278,6 +280,11 @@ public:
 	* Deactivates the Bubble Buff
 	*/
 	void DeactivateBubbleBuff();
+
+	// A client asks for its player's (or its vehicle's) bubble buff to start or end; only acted on for those. Ending
+	// it is confirmed to the client.
+	bool MsgActivateBubbleBuff(GameMessages::NetGameMsgEvent<GameMessages::ActivateBubbleBuff>& event);
+	bool MsgDeactivateBubbleBuff(GameMessages::NetGameMsgEvent<GameMessages::DeactivateBubbleBuff>& event);
 
 	/**
 	 * Gets if the Entity is in a bubble

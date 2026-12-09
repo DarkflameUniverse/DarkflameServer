@@ -17,6 +17,7 @@
 #include "Zone.h"
 #include "LevelProgressionComponent.h"
 #include "eStateChangeType.h"
+#include "eBubbleType.h"
 #include "StringifiedEnum.h"
 #include "Amf3.h"
 #include "ObjectLoadState.h"
@@ -26,6 +27,8 @@
 
 ControllablePhysicsComponent::ControllablePhysicsComponent(Entity* entity, const int32_t componentID) : PhysicsComponent(entity, componentID) {
 	RegisterMsg(&ControllablePhysicsComponent::OnGetObjectReportInfo);
+	RegisterMsg(&ControllablePhysicsComponent::MsgActivateBubbleBuff);
+	RegisterMsg(&ControllablePhysicsComponent::MsgDeactivateBubbleBuff);
 
 	m_Velocity = {};
 	m_AngularVelocity = {};
@@ -551,4 +554,23 @@ void ControllablePhysicsComponent::Allocator(Entity& entity, ObjectLoadState& st
 		// The component places it: where the level put an object, where a character's save and the zone put it
 		entity.AddComponent<ControllablePhysicsComponent>(controllablePhysicsComponentID);
 	}
+}
+
+bool ControllablePhysicsComponent::MsgActivateBubbleBuff(GameMessages::NetGameMsgEvent<GameMessages::ActivateBubbleBuff>& event) {
+	if (!event.SenderControlsTarget(m_Parent)) return false;
+	auto bubbleType = eBubbleType::DEFAULT;
+	if (event.msg.wszType == u"skunk") bubbleType = eBubbleType::SKUNK;
+	else if (event.msg.wszType == u"energy") bubbleType = eBubbleType::ENERGY;
+
+	ActivateBubbleBuff(bubbleType, event.msg.bSpecialAnims);
+	return true;
+}
+
+bool ControllablePhysicsComponent::MsgDeactivateBubbleBuff(GameMessages::NetGameMsgEvent<GameMessages::DeactivateBubbleBuff>& event) {
+	if (!event.SenderControlsTarget(m_Parent)) return false;
+	DeactivateBubbleBuff();
+	GameMessages::DeactivateBubbleBuffFromServer deactivate;
+	deactivate.target = m_Parent->GetObjectID();
+	deactivate.Send(m_Parent->GetSystemAddress());
+	return true;
 }

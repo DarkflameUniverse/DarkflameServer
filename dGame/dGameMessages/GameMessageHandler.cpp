@@ -86,7 +86,7 @@ namespace {
 		{ SET_MISSION_VIEWED, []() { return std::make_unique<SetMissionViewed>(); } },
 
 		// Effects, emotes, cinematics, UI
-		{ PLAY_EMOTE, []() { return std::make_unique<PlayEmote>(); } },
+		{ PLAY_EMOTE, []() { return std::make_unique<Received<PlayEmote>>(); } },
 		{ MESSAGE_BOX_RESPOND, []() { return std::make_unique<MessageBoxRespond>(); } },
 		{ CELEBRATION_COMPLETED, []() { return std::make_unique<CelebrationCompleted>(); } },
 		{ CHOICE_BOX_RESPOND, []() { return std::make_unique<ChoiceBoxRespond>(); } },
@@ -173,7 +173,7 @@ namespace {
 		{ CLIENT_TRADE_UPDATE, []() { return std::make_unique<ClientTradeUpdate>(); } },
 
 		// Skills
-		{ SELECT_SKILL, []() { return std::make_unique<SelectSkill>(); } },
+		{ SELECT_SKILL, []() { return std::make_unique<Received<SelectSkill>>(); } },
 		{ START_SKILL, []() { return std::make_unique<Received<StartSkill>>(); } },
 		{ SYNC_SKILL, []() { return std::make_unique<Received<SyncSkill>>(); } },
 		{ CASTER_DEAD, []() { return std::make_unique<Received<CasterDead>>(); } },
@@ -184,8 +184,8 @@ namespace {
 		{ REQUEST_SMASH_PLAYER, []() { return std::make_unique<Received<RequestSmashPlayer>>(); } },
 		{ REQUEST_RESURRECT, []() { return std::make_unique<Received<RequestResurrect>>(); } },
 		{ RESURRECT, []() { return std::make_unique<Received<Resurrect>>(); } },
-		{ ACTIVATE_BUBBLE_BUFF, []() { return std::make_unique<ActivateBubbleBuff>(); } },
-		{ DECTIVATE_BUBBLE_BUFF, []() { return std::make_unique<DeactivateBubbleBuff>(); } },
+		{ ACTIVATE_BUBBLE_BUFF, []() { return std::make_unique<Received<ActivateBubbleBuff>>(); } },
+		{ DECTIVATE_BUBBLE_BUFF, []() { return std::make_unique<Received<DeactivateBubbleBuff>>(); } },
 		// Zone lifecycle
 		{ PLAYER_LOADED, []() { return std::make_unique<PlayerLoaded>(); } },
 		{ READY_FOR_UPDATES, []() { return std::make_unique<ReadyForUpdates>(); } },

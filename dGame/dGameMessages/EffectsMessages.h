@@ -345,7 +345,6 @@ namespace GameMessages {
 		PlayEmote() : NetGameMsg(MessageType::Game::PLAY_EMOTE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		int32_t emoteID{};
 		LWOOBJID targetID{};

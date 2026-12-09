@@ -26,6 +26,10 @@
 #include "SkillMessages.h"
 #include "MissionComponent.h"
 #include "eMissionTaskType.h"
+#include "InventoryComponent.h"
+#include "CDEmoteTable.h"
+#include "EffectsMessages.h"
+#include "NiPoint3.h"
 #include "CDClientManager.h"
 #include "CDSkillBehaviorTable.h"
 #include "ServiceType.h"
@@ -586,6 +590,8 @@ SkillComponent::SkillComponent(Entity* parent, const int32_t componentID) : Comp
 	RegisterMsg(&SkillComponent::MsgSyncSkill);
 	RegisterMsg(&SkillComponent::MsgRequestServerProjectileImpact);
 	RegisterMsg(&SkillComponent::MsgCasterDead);
+	RegisterMsg(&SkillComponent::MsgSelectSkill);
+	RegisterMsg(&SkillComponent::MsgPlayEmote);
 }
 
 SkillComponent::~SkillComponent() {
@@ -683,5 +689,70 @@ bool SkillComponent::MsgCasterDead(GameMessages::NetGameMsgEvent<GameMessages::C
 	if (!destroyable || !destroyable->GetIsDead()) return true;
 	auto* const skillComponent = caster->GetComponent<SkillComponent>();
 	if (skillComponent) skillComponent->EndSkill(event.msg.uiSkillHandle);
+	return true;
+}
+
+// Currently not actually used for our implementation, however its used right now to get around invisible inventory items in the client.
+bool SkillComponent::MsgSelectSkill(GameMessages::NetGameMsgEvent<GameMessages::SelectSkill>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	auto var = m_Parent->GetVar<bool>(u"dlu_first_time_load");
+	if (var) {
+		m_Parent->SetVar<bool>(u"dlu_first_time_load", false);
+		auto* const inventoryComponent = m_Parent->GetComponent<InventoryComponent>();
+
+		if (inventoryComponent) inventoryComponent->FixInvisibleItems();
+	}
+	return true;
+}
+
+bool SkillComponent::MsgPlayEmote(GameMessages::NetGameMsgEvent<GameMessages::PlayEmote>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	const auto emoteID = event.msg.emoteID;
+	const auto targetID = event.msg.targetID;
+	Entity* const entity = m_Parent;
+	LOG_DEBUG("Emote (%i) (%llu)", emoteID, targetID);
+
+	//TODO: If targetID != 0, and we have one of the "perform emote" missions, complete them.
+
+	if (emoteID == 0) return true;
+	std::string sAnimationName = "deaded"; //Default name in case we fail to get the emote
+
+	CDEmoteTableTable* emotes = CDClientManager::GetTable<CDEmoteTableTable>();
+	if (emotes) {
+		CDEmoteTable* emote = emotes->GetEmote(emoteID);
+		if (emote) sAnimationName = emote->animationName;
+	}
+
+	GameMessages::EmotePlayed msg;
+	msg.target = entity->GetObjectID();
+	msg.emoteID = emoteID;
+	msg.targetID = targetID;      // The emote's target entity or 0 if none
+	msg.Send(UNASSIGNED_SYSTEM_ADDRESS);  // Broadcast to all clients
+
+	MissionComponent* missionComponent = entity->GetComponent<MissionComponent>();
+	if (!missionComponent) return true;
+
+	if (targetID != LWOOBJID_EMPTY) {
+		auto* targetEntity = Game::entityManager->GetEntity(targetID);
+
+		LOG_DEBUG("Emote target found (%d)", targetEntity != nullptr);
+
+		if (targetEntity != nullptr) {
+			targetEntity->OnEmoteReceived(emoteID, entity);
+			missionComponent->Progress(eMissionTaskType::EMOTE, emoteID, targetID);
+		}
+	} else {
+		LOG_DEBUG("Target ID is empty, using backup");
+		const auto scriptedEntities = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPT);
+
+		const auto& referencePoint = entity->GetPosition();
+
+		for (auto* scripted : scriptedEntities) {
+			if (Vector3::DistanceSquared(scripted->GetPosition(), referencePoint) > 5.0f * 5.0f) continue;
+
+			scripted->OnEmoteReceived(emoteID, entity);
+			missionComponent->Progress(eMissionTaskType::EMOTE, emoteID, scripted->GetObjectID());
+		}
+	}
 	return true;
 }
