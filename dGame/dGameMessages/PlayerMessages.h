@@ -72,11 +72,11 @@ namespace GameMessages {
 		SetTooltipFlag() : NetGameMsg(MessageType::Game::SET_TOOLTIP_FLAG) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bFlag{};
 		int32_t iToolTip{};
 	};
+	using SetTooltipFlagEvent = NetGameMsgEvent<SetTooltipFlag>;
 
 	// Client -> server. The client's rocket build ("1:LOT;1:LOT;1:LOT;"), sent when it assembles the rocket the
 	// player carries (at the launchpad and when landing). The client keeps it as lastUsedRocketInfo and reads it
@@ -85,10 +85,10 @@ namespace GameMessages {
 		SetLastCustomBuild() : NetGameMsg(MessageType::Game::SET_LAST_CUSTOM_BUILD) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		std::u16string tokenizedLOTList{};
 	};
+	using SetLastCustomBuildEvent = NetGameMsgEvent<SetLastCustomBuild>;
 
 	// Server -> client, broadcast.
 	struct ToggleGMInvis : public NetGameMsg {
@@ -116,13 +116,13 @@ namespace GameMessages {
 		ModifyPlayerZoneStatistic() : NetGameMsg(MessageType::Game::MODIFY_PLAYER_ZONE_STATISTIC) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bSet{ false };
 		std::u16string statName{};
 		int32_t statValue{ 0 }; // optional
 		LWOMAPID zoneID{ LWOMAPID_INVALID }; // optional
 	};
+	using ModifyPlayerZoneStatisticEvent = NetGameMsgEvent<ModifyPlayerZoneStatistic>;
 
 	// Server -> client (CharacterComponent::SendPlayerStatistic), as live sent it; live captures hold no client -> server
 	// copy, but one is still counted when it comes. The client's CharacterComponent adds updateValue
@@ -132,35 +132,35 @@ namespace GameMessages {
 		UpdatePlayerStatistic() : NetGameMsg(MessageType::Game::UPDATE_PLAYER_STATISTIC) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		int32_t updateID{};
 		int64_t updateValue{ 1 }; // optional
 	};
+	using UpdatePlayerStatisticEvent = NetGameMsgEvent<UpdatePlayerStatistic>;
 
 	// Client -> server. Chat text the client parses as a command (starts with '/').
 	struct ParseChatMessage : public NetGameMsg {
 		ParseChatMessage() : NetGameMsg(MessageType::Game::PARSE_CHAT_MESSAGE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		int32_t iClientState{};
 		std::u16string wsString{};
 	};
+	using ParseChatMessageEvent = NetGameMsgEvent<ParseChatMessage>;
 
 	// Client -> server. A bug report, or a player report when otherPlayerID holds a player's ID.
 	struct ReportBug : public NetGameMsg {
 		ReportBug() : NetGameMsg(MessageType::Game::REPORT_BUG) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		std::u16string body{};
 		std::string clientVersion{};
 		std::string otherPlayerID{};
 		std::string selection{};
 	};
+	using ReportBugEvent = NetGameMsgEvent<ReportBug>;
 
 	// Client -> server. Nothing is done with it.
 	struct VerifyAck : public NetGameMsg {
@@ -172,6 +172,7 @@ namespace GameMessages {
 		std::string sBitStream{};
 		uint32_t uiHandle{ 0 }; // optional
 	};
+	using VerifyAckEvent = NetGameMsgEvent<VerifyAck>;
 
 	// Server -> client, to the player. Shows a one-time tutorial tooltip (LWOCharacterComponent::ShowHelp); the
 	// client skips it once the player flag with the same ID is set, and sets that flag itself.

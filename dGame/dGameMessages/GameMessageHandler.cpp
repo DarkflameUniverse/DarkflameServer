@@ -88,7 +88,7 @@ namespace {
 		// Effects, emotes, cinematics, UI
 		{ PLAY_EMOTE, []() { return std::make_unique<Received<PlayEmote>>(); } },
 		{ MESSAGE_BOX_RESPOND, []() { return std::make_unique<MessageBoxRespond>(); } },
-		{ CELEBRATION_COMPLETED, []() { return std::make_unique<CelebrationCompleted>(); } },
+		{ CELEBRATION_COMPLETED, []() { return std::make_unique<Received<CelebrationCompleted>>(); } },
 		{ CHOICE_BOX_RESPOND, []() { return std::make_unique<ChoiceBoxRespond>(); } },
 		{ CINEMATIC_UPDATE, []() { return std::make_unique<CinematicUpdate>(); } },
 
@@ -137,7 +137,7 @@ namespace {
 		{ UPDATE_PROPERTY_PERFORMANCE_COST, []() { return std::make_unique<UpdatePropertyPerformanceCost>(); } },
 		{ REPORT_OFFENSIVE_MODEL, []() { return std::make_unique<ReportOffensiveModel>(); } },
 		{ REPORT_OFFENSIVE_PROPERTY, []() { return std::make_unique<ReportOffensiveProperty>(); } },
-		{ GET_HOT_PROPERTY_DATA, []() { return std::make_unique<GetHotPropertyData>(); } },
+		{ GET_HOT_PROPERTY_DATA, []() { return std::make_unique<Received<GetHotPropertyData>>(); } },
 
 		// Building
 		{ START_BUILDING_WITH_ITEM, []() { return std::make_unique<StartBuildingWithItem>(); } },
@@ -197,14 +197,14 @@ namespace {
 		{ FIRE_EVENT_SERVER_SIDE, []() { return std::make_unique<FireEventServerSide>(); } },
 
 		// Player state, chat commands, reports
-		{ PARSE_CHAT_MESSAGE, []() { return std::make_unique<ParseChatMessage>(); } },
+		{ PARSE_CHAT_MESSAGE, []() { return std::make_unique<Received<ParseChatMessage>>(); } },
 		{ PICKUP_CURRENCY, []() { return std::make_unique<Received<PickupCurrency>>(); } },
-		{ MODIFY_PLAYER_ZONE_STATISTIC, []() { return std::make_unique<ModifyPlayerZoneStatistic>(); } },
-		{ UPDATE_PLAYER_STATISTIC, []() { return std::make_unique<UpdatePlayerStatistic>(); } },
-		{ SET_TOOLTIP_FLAG, []() { return std::make_unique<SetTooltipFlag>(); } },
-		{ SET_LAST_CUSTOM_BUILD, []() { return std::make_unique<SetLastCustomBuild>(); } },
-		{ REPORT_BUG, []() { return std::make_unique<ReportBug>(); } },
-		{ VERIFY_ACK, []() { return std::make_unique<VerifyAck>(); } },
+		{ MODIFY_PLAYER_ZONE_STATISTIC, []() { return std::make_unique<Received<ModifyPlayerZoneStatistic>>(); } },
+		{ UPDATE_PLAYER_STATISTIC, []() { return std::make_unique<Received<UpdatePlayerStatistic>>(); } },
+		{ SET_TOOLTIP_FLAG, []() { return std::make_unique<Received<SetTooltipFlag>>(); } },
+		{ SET_LAST_CUSTOM_BUILD, []() { return std::make_unique<Received<SetLastCustomBuild>>(); } },
+		{ REPORT_BUG, []() { return std::make_unique<Received<ReportBug>>(); } },
+		{ VERIFY_ACK, []() { return std::make_unique<Received<VerifyAck>>(); } },
 
 		// Quickbuilds
 		{ REBUILD_CANCEL, []() { return std::make_unique<RebuildCancel>(); } },
@@ -212,7 +212,7 @@ namespace {
 		// Activities, matches, leaderboards, shooting galleries
 		{ MATCH_REQUEST, []() { return std::make_unique<MatchRequest>(); } },
 		{ REQUEST_ACTIVITY_SUMMARY_LEADERBOARD_DATA, []() { return std::make_unique<RequestActivitySummaryLeaderboardData>(); } },
-		{ SEND_ACTIVITY_SUMMARY_LEADERBOARD_DATA, []() { return std::make_unique<SendActivitySummaryLeaderboardData>(); } },
+		{ SEND_ACTIVITY_SUMMARY_LEADERBOARD_DATA, []() { return std::make_unique<Received<SendActivitySummaryLeaderboardData>>(); } },
 		{ ACTIVITY_STATE_CHANGE_REQUEST, []() { return std::make_unique<ActivityStateChangeRequest>(); } },
 		{ UPDATE_SHOOTING_GALLERY_ROTATION, []() { return std::make_unique<UpdateShootingGalleryRotation>(); } },
 

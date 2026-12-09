@@ -2796,7 +2796,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::UPDATE_PLAYER_STATISTIC, eDirection::TO_SERVER, "UpdatePlayerStatistic", &ReadWith<GameMessages::UpdatePlayerStatistic> },
 		{ MessageType::Game::PARSE_CHAT_MESSAGE, eDirection::TO_SERVER, "ParseChatMessage", &ReadWith<GameMessages::ParseChatMessage> },
 		{ MessageType::Game::REPORT_BUG, eDirection::TO_SERVER, "ReportBug", &ReadWith<GameMessages::ReportBug> },
-		{ MessageType::Game::VERIFY_ACK, eDirection::TO_CLIENT, "VerifyAck", &ReadWith<GameMessages::VerifyAck> },
+		{ MessageType::Game::VERIFY_ACK, eDirection::TO_SERVER, "VerifyAck", &ReadWith<GameMessages::VerifyAck> },
 		{ MessageType::Game::HELP, eDirection::TO_CLIENT, "Help", &ReadWith<GameMessages::Help> },
 		{ MessageType::Game::DISPLAY_GUILD_CREATE_BOX, eDirection::TO_CLIENT, "DisplayGuildCreateBox", &ReadWith<GameMessages::DisplayGuildCreateBox> },
 		{ MessageType::Game::OPEN_PROPERTY_VENDOR, eDirection::TO_CLIENT, "OpenPropertyVendor", &ReadWith<GameMessages::OpenPropertyVendor> },

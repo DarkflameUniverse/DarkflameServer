@@ -27,6 +27,16 @@ class Item;
 namespace GameMessages {
 	struct GetObjectReportInfo;
 	struct PickupCurrency;
+	struct SetTooltipFlag;
+	struct SetLastCustomBuild;
+	struct ModifyPlayerZoneStatistic;
+	struct UpdatePlayerStatistic;
+	struct CelebrationCompleted;
+	struct SendActivitySummaryLeaderboardData;
+	struct ParseChatMessage;
+	struct ReportBug;
+	struct GetHotPropertyData;
+	struct VerifyAck;
 }
 
 /**
@@ -409,6 +419,22 @@ private:
 	// A client picked up dropped coins: they are added to the player's coins when they were dropped for it (only
 	// handled when the player that sent it is the target)
 	bool MsgPickupCurrency(GameMessages::NetGameMsgEvent<GameMessages::PickupCurrency>& event);
+
+	// What the client sends for its own character: only handled for the player that sent it. A tooltip's seen bit,
+	// the rocket build it carries, its zone statistics and passport statistic, the end of a celebration (the scripts
+	// that asked to hear of it), a chat command, a bug or player report and the news screen's top properties.
+	bool MsgSetTooltipFlag(GameMessages::NetGameMsgEvent<GameMessages::SetTooltipFlag>& event);
+	bool MsgSetLastCustomBuild(GameMessages::NetGameMsgEvent<GameMessages::SetLastCustomBuild>& event);
+	bool MsgModifyPlayerZoneStatistic(GameMessages::NetGameMsgEvent<GameMessages::ModifyPlayerZoneStatistic>& event);
+	bool MsgUpdatePlayerStatistic(GameMessages::NetGameMsgEvent<GameMessages::UpdatePlayerStatistic>& event);
+	bool MsgCelebrationCompleted(GameMessages::NetGameMsgEvent<GameMessages::CelebrationCompleted>& event);
+	bool MsgParseChatMessage(GameMessages::NetGameMsgEvent<GameMessages::ParseChatMessage>& event);
+	bool MsgReportBug(GameMessages::NetGameMsgEvent<GameMessages::ReportBug>& event);
+	bool MsgGetHotPropertyData(GameMessages::NetGameMsgEvent<GameMessages::GetHotPropertyData>& event);
+
+	// Messages a client sends that nothing is done with (the leaderboard summary is only ever sent to a client)
+	bool MsgSendActivitySummaryLeaderboardData(GameMessages::NetGameMsgEvent<GameMessages::SendActivitySummaryLeaderboardData>& event);
+	bool MsgVerifyAck(GameMessages::NetGameMsgEvent<GameMessages::VerifyAck>& event);
 
 	/**
 	 * The map of active venture vision effects

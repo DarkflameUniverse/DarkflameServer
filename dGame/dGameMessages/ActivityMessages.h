@@ -143,10 +143,10 @@ namespace GameMessages {
 	struct SendActivitySummaryLeaderboardData : public NetGameMsg {
 		SendActivitySummaryLeaderboardData() : NetGameMsg(MessageType::Game::SEND_ACTIVITY_SUMMARY_LEADERBOARD_DATA) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		const Leaderboard* leaderboard{};
 	};
+	using SendActivitySummaryLeaderboardDataEvent = NetGameMsgEvent<SendActivitySummaryLeaderboardData>;
 
 	// Server -> client, to one client (UNASSIGNED broadcasts).
 	struct NotifyClientShootingGalleryScore : public NetGameMsg {

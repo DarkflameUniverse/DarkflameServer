@@ -1,0 +1,170 @@
+#include "GameDependencies.h"
+#include <gtest/gtest.h>
+
+#include "ActivityMessages.h"
+#include "CDClientDatabase.h"
+#include "CDClientManager.h"
+#include "CDComponentsRegistryTable.h"
+#include "Character.h"
+#include "CharacterComponent.h"
+#include "CppScripts.h"
+#include "EffectsMessages.h"
+#include "Entity.h"
+#include "EntityManager.h"
+#include "PlayerMessages.h"
+#include "PropertyMessages.h"
+#include "ReceivedMsg.h"
+
+#include "dGameMessagesTests/GameMessageTestUtils.h"
+
+using namespace GameMessageTestUtils;
+
+namespace {
+	// A script that counts the celebrations it was told ended
+	class CountsCelebrations final : public CppScripts::Script {
+	public:
+		int told = 0;
+		void NotifyCelebrationCompleted(Entity* self, Entity* player) override { ++told; }
+	};
+}
+
+// The messages a client sends for its own character are handled by the player's CharacterComponent, and only when the
+// player that sent them is the target.
+class CharacterReceivedTests : public GameDependenciesTest {
+protected:
+	static constexpr LWOOBJID PLAYER = 0x1000000000000001LL;
+
+	std::unique_ptr<Entity> entity;
+	std::unique_ptr<Entity> other; // another player, whose messages must not act on the first
+	std::unique_ptr<Character> character;
+	CharacterComponent* characterComponent{};
+
+	void SetUp() override {
+		SetUpDependencies();
+		CDClientDatabase::Connect(":memory:");
+		CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE PlayerFlags (id INTEGER, SessionOnly INTEGER, OnlySetByServer INTEGER, SessionZoneOnly INTEGER);");
+		info.lot = 1; // a player
+		entity = std::make_unique<Entity>(PLAYER, info);
+		character = std::make_unique<Character>(1, nullptr);
+		entity->SetCharacter(character.get());
+		characterComponent = entity->AddComponent<CharacterComponent>(-1, character.get(), ClientAddress());
+		characterComponent->InitializeStatisticsFromString("");
+		other = std::make_unique<Entity>(PLAYER + 1, info);
+		Game::entityManager->_addEntity(entity.get());
+	}
+
+	void TearDown() override {
+		Game::entityManager->_removeEntity(PLAYER);
+		entity->SetCharacter(nullptr);
+		entity.reset();
+		other.reset();
+		character.reset();
+		TearDownDependencies();
+	}
+
+	// Delivers a message to the player as a client at the player's address sending it as `sender` (nullptr: an
+	// address with no player), the way Received does
+	template<typename Msg>
+	bool Deliver(Msg msg, Entity* const sender) {
+		msg.target = PLAYER;
+		GameMessages::NetGameMsgEvent<Msg> event(msg);
+		event.sysAddr = ClientAddress();
+		event.sender = sender;
+		return entity->HandleMsg(event);
+	}
+};
+
+TEST_F(CharacterReceivedTests, SetTooltipFlag) {
+	GameMessages::SetTooltipFlag msg;
+	msg.iToolTip = 3;
+	msg.bFlag = true;
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_FALSE(Deliver(msg, nullptr));
+	EXPECT_EQ(characterComponent->GetTooltipFlags(), 0u);
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_NE(characterComponent->GetTooltipFlags(), 0u);
+	msg.bFlag = false;
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_EQ(characterComponent->GetTooltipFlags(), 0u);
+}
+
+TEST_F(CharacterReceivedTests, SetLastCustomBuild) {
+	GameMessages::SetLastCustomBuild msg;
+	msg.tokenizedLOTList = u"1:1;1:2;1:3;";
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_TRUE(characterComponent->GetLastRocketConfig().empty());
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_EQ(characterComponent->GetLastRocketConfig(), msg.tokenizedLOTList);
+}
+
+TEST_F(CharacterReceivedTests, ModifyPlayerZoneStatistic) {
+	GameMessages::ModifyPlayerZoneStatistic msg;
+	msg.statName = u"CoinsCollected";
+	msg.statValue = 7;
+	msg.zoneID = 1200;
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_EQ(characterComponent->GetZoneStatistics().count(1200), 0u);
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_EQ(characterComponent->GetZoneStatistics().at(1200).m_CoinsCollected, 7u);
+}
+
+TEST_F(CharacterReceivedTests, UpdatePlayerStatistic) {
+	GameMessages::UpdatePlayerStatistic msg;
+	msg.updateID = static_cast<int32_t>(StatisticID::CurrencyCollected);
+	msg.updateValue = 9;
+	const auto before = characterComponent->StatisticsToString();
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_EQ(characterComponent->StatisticsToString(), before);
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_NE(characterComponent->StatisticsToString(), before);
+	EXPECT_EQ(characterComponent->StatisticsToString().substr(0, 2), "9;");
+}
+
+TEST_F(CharacterReceivedTests, CelebrationCompletedTellsTheScriptsThatAskedToHear) {
+	CountsCelebrations script;
+	auto subscriber = std::make_unique<Entity>(PLAYER + 5, info);
+	Game::entityManager->_addEntity(subscriber.get());
+	entity->Subscribe(subscriber->GetObjectID(), &script, "CelebrationCompleted");
+
+	GameMessages::CelebrationCompleted msg;
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_EQ(script.told, 0);
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_EQ(script.told, 1);
+	Game::entityManager->_removeEntity(PLAYER + 5);
+}
+
+// A chat line that is not a command does nothing; another sender's is not even looked at
+TEST_F(CharacterReceivedTests, ParseChatMessageOnlyForTheSender) {
+	GameMessages::ParseChatMessage msg;
+	msg.wsString = u"hello";
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_FALSE(Deliver(msg, nullptr));
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+}
+
+TEST_F(CharacterReceivedTests, ReportBugAndHotPropertiesOnlyForTheSender) {
+	GameMessages::ReportBug bug;
+	EXPECT_FALSE(Deliver(bug, other.get()));
+	EXPECT_FALSE(Deliver(bug, nullptr));
+	GameMessages::GetHotPropertyData hot;
+	EXPECT_FALSE(Deliver(hot, other.get()));
+	EXPECT_FALSE(Deliver(hot, nullptr));
+}
+
+// Messages a client may send that nothing is done with are still taken by the character
+TEST_F(CharacterReceivedTests, VerifyAckAndLeaderboardSummaryAreTaken) {
+	EXPECT_TRUE(Deliver(GameMessages::VerifyAck{}, entity.get()));
+	EXPECT_TRUE(Deliver(GameMessages::SendActivitySummaryLeaderboardData{}, entity.get()));
+}
+
+// An object that is not a character takes none of them
+TEST_F(CharacterReceivedTests, AnObjectWithoutACharacterHandlesNone) {
+	GameMessages::NetGameMsgEvent<GameMessages::SetTooltipFlag> event;
+	EXPECT_FALSE(other->HandleMsg(event));
+}
