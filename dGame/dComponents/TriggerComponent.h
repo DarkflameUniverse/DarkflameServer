@@ -5,6 +5,10 @@
 #include "LUTriggers.h"
 #include "eReplicaComponentType.h"
 
+namespace GameMessages {
+	struct ZoneSummaryDismissed;
+}
+
 class TriggerComponent final : public Component {
 public:
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::TRIGGER;
@@ -14,6 +18,9 @@ public:
 	void TriggerEvent(eTriggerEventType event, Entity* optionalTarget = nullptr);
 	LUTriggers::Trigger* GetTrigger() const { return m_Trigger; }
 	void SetTriggerEnabled(bool enabled){ m_Trigger->enabled = enabled; };
+
+	// The zone summary was dismissed (it names no player in every live message; one it names must be the player that sent it)
+	bool MsgZoneSummaryDismissed(GameMessages::NetGameMsgEvent<GameMessages::ZoneSummaryDismissed>& event);
 
 
 private:

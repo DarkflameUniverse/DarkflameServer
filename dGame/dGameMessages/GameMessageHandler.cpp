@@ -191,7 +191,7 @@ namespace {
 		{ PLAYER_LOADED, []() { return std::make_unique<Received<PlayerLoaded>>(); } },
 		{ READY_FOR_UPDATES, []() { return std::make_unique<ReadyForUpdates>(); } },
 		{ NOTIFY_SERVER_LEVEL_PROCESSING_COMPLETE, []() { return std::make_unique<Received<NotifyServerLevelProcessingComplete>>(); } },
-		{ ZONE_SUMMARY_DISMISSED, []() { return std::make_unique<ZoneSummaryDismissed>(); } },
+		{ ZONE_SUMMARY_DISMISSED, []() { return std::make_unique<Received<ZoneSummaryDismissed>>(); } },
 		{ MISSION_DIALOGUE_CANCELLED, []() { return std::make_unique<Received<MissionDialogueCancelled>>(); } },
 
 		// Objects and scripts
@@ -208,7 +208,7 @@ namespace {
 		{ VERIFY_ACK, []() { return std::make_unique<Received<VerifyAck>>(); } },
 
 		// Quickbuilds
-		{ REBUILD_CANCEL, []() { return std::make_unique<RebuildCancel>(); } },
+		{ REBUILD_CANCEL, []() { return std::make_unique<Received<RebuildCancel>>(); } },
 
 		// Activities, matches, leaderboards, shooting galleries
 		{ MATCH_REQUEST, []() { return std::make_unique<Received<MatchRequest>>(); } },

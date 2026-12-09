@@ -1,4 +1,8 @@
 #include "TriggerComponent.h"
+#include "ZoneMessages.h"
+#include "eTriggerEventType.h"
+#include "EntityManager.h"
+#include "Game.h"
 #include "dZoneManager.h"
 #include "TeamManager.h"
 #include "eTriggerCommandType.h"
@@ -21,10 +25,12 @@
 #include <glm/gtc/quaternion.hpp>
 #include "EffectsMessages.h"
 #include "ZoneMessages.h"
+#include "eTriggerEventType.h"
 
 TriggerComponent::TriggerComponent(Entity* parent, const int32_t componentID, const std::string triggerInfo) : Component(parent, componentID) {
 	m_Parent = parent;
 	m_Trigger = nullptr;
+	RegisterMsg(&TriggerComponent::MsgZoneSummaryDismissed);
 
 	std::vector<std::string> tokens = GeneralUtils::SplitString(triggerInfo, ':');
 
@@ -521,3 +527,12 @@ void TriggerComponent::HandleGoToWaypoint(Entity* targetEntity, const std::vecto
 	auto* const platform = targetEntity->GetComponent<MovingPlatformComponent>();
 	if (platform) platform->GotoWaypoint(index.value(), stopAtWaypoint);
 }
+
+bool TriggerComponent::MsgZoneSummaryDismissed(GameMessages::NetGameMsgEvent<GameMessages::ZoneSummaryDismissed>& event) {
+	auto* const player = Game::entityManager->GetEntity(event.msg.playerID);
+	if (event.IsFromClient() && event.msg.playerID != LWOOBJID_EMPTY && player != event.sender) return false;
+	if (event.IsFromClient() && !event.sender) return false;
+	TriggerEvent(eTriggerEventType::ZONE_SUMMARY_DISMISSED, player);
+	return true;
+}
+

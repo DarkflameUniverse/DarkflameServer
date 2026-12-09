@@ -49,10 +49,4 @@ namespace GameMessages {
 		return true;
 	}
 
-	void RebuildCancel::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* quickBuildComponent = entity.GetComponent<QuickBuildComponent>();
-		if (!quickBuildComponent) return;
-
-		quickBuildComponent->CancelQuickBuild(Game::entityManager->GetEntity(userID), eQuickBuildFailReason::CANCELED_EARLY);
-	}
 }

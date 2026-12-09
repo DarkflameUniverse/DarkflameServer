@@ -185,11 +185,6 @@ namespace GameMessages {
 		return bitStream.Read(playerID);
 	}
 
-	void ZoneSummaryDismissed::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* player = Game::entityManager->GetEntity(playerID);
-		entity.TriggerEvent(eTriggerEventType::ZONE_SUMMARY_DISMISSED, player);
-	}
-
 	void ChangeObjectWorldState::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteOptional(bitStream, newState, eObjectWorldState::INWORLD);
 	}

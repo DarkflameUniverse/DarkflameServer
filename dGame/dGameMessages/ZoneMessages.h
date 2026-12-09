@@ -135,10 +135,10 @@ namespace GameMessages {
 		ZoneSummaryDismissed() : NetGameMsg(MessageType::Game::ZONE_SUMMARY_DISMISSED) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID playerID{};
 	};
+	using ZoneSummaryDismissedEvent = NetGameMsgEvent<ZoneSummaryDismissed>;
 
 	// Client -> server. No payload. The client finished showing a level up.
 	struct NotifyServerLevelProcessingComplete : public NetGameMsg {

@@ -15,6 +15,10 @@
 
 struct ObjectLoadState;
 
+namespace GameMessages {
+	struct RebuildCancel;
+}
+
 class Entity;
 enum class eQuickBuildFailReason : uint32_t;
 
@@ -44,6 +48,12 @@ public:
 	 * @param originator the entity that triggered the event
 	 */
 	bool OnRequestUse(GameMessages::RequestUseEvent& event);
+
+	/**
+	 * A client let go of the quickbuild: the player it names must be the player that sent it, and must not be
+	 * cancelling a build another player is doing.
+	 */
+	bool MsgRebuildCancel(GameMessages::NetGameMsgEvent<GameMessages::RebuildCancel>& event);
 
 	/**
 	 * Spawns the activator that can be used to initiate the quickbuild
