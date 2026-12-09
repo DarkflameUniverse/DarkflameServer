@@ -15,6 +15,9 @@
 #include "InventoryMessages.h"
 #include "Item.h"
 #include "PlayerMessages.h"
+#include "Database.h"
+#include "GameDatabase/TestSQL/TestSQLDatabase.h"
+#include "BuildingMessages.h"
 #include "TeamManager.h"
 #include "CDObjectsTable.h"
 #include "ReceivedMsg.h"
@@ -524,4 +527,48 @@ TEST_F(InventoryReceivedTests, ObjectsThatAreNotPlayersKeepNoDroppedCoins) {
 	npcCharacter->RegisterCoinDrop(10);
 	EXPECT_EQ(npcCharacter->GetDroppedCoins(), 0u);
 	EXPECT_FALSE(npcCharacter->PickupCoins(1));
+}
+
+// The rocket or car the player just built moves from the temporary models to their models; nothing else does
+TEST_F(InventoryReceivedTests, ModularBuildMovesFromTheTemporaryModelsToTheModels) {
+	constexpr LOT CAR = 8092;
+	RegisterLot(CAR, "");
+	Give(CAR, eInventoryType::TEMP_MODELS, 0);
+
+	EXPECT_FALSE(inventory->MoveModularBuildToModels(HAT)); // no such item
+	EXPECT_EQ(inventory->GetInventory(eInventoryType::TEMP_MODELS)->GetLotCount(CAR), 1u);
+	EXPECT_TRUE(inventory->MoveModularBuildToModels(CAR));
+	EXPECT_EQ(inventory->GetInventory(eInventoryType::TEMP_MODELS)->GetLotCount(CAR), 0u);
+	EXPECT_EQ(inventory->GetInventory(eInventoryType::MODELS)->GetLotCount(CAR), 1u);
+	EXPECT_FALSE(inventory->MoveModularBuildToModels(CAR)); // twice: it is already moved
+	EXPECT_EQ(inventory->GetInventory(eInventoryType::MODELS)->GetLotCount(CAR), 1u);
+}
+
+// Taking a build apart gives its parts back and deletes its saved build, once
+TEST_F(InventoryReceivedTests, ModularBuildIsTakenApartOnceAndItsSavedBuildDeleted) {
+	constexpr LOT CAR = 8092;
+	constexpr LOT PART_A = 8129;
+	RegisterLot(CAR, "");
+	RegisterLot(PART_A, "");
+	LwoNameValue config;
+	config.Insert(u"assemblyPartLOTs", std::u16string(u"1:8129"));
+	const LWOOBJID buildId = 0x1000000000000777LL;
+	auto* const car = new Item(nextId++, CAR, inventory->GetInventory(eInventoryType::MODELS), 0, 1, false, config, LWOOBJID_EMPTY, buildId, eLootSourceType::NONE);
+	const auto id = car->GetId();
+	auto* const db = static_cast<TestSQLDatabase*>(Database::Get());
+	db->m_DeletedUgcBuilds.clear();
+
+	EXPECT_FALSE(inventory->DisassembleModularBuild(id + 1000)); // no such item
+	EXPECT_TRUE(db->m_DeletedUgcBuilds.empty());
+
+	EXPECT_TRUE(inventory->DisassembleModularBuild(id));
+	ASSERT_EQ(db->m_DeletedUgcBuilds.size(), 1u);
+	EXPECT_EQ(db->m_DeletedUgcBuilds[0], buildId);
+	EXPECT_EQ(inventory->GetInventory(eInventoryType::TEMP_MODELS)->GetLotCount(PART_A), 1u);
+	EXPECT_EQ(inventory->GetLotCount(CAR), 0u);
+
+	// the item is gone: a second request has nothing to take apart and returns no parts
+	EXPECT_FALSE(inventory->DisassembleModularBuild(id));
+	EXPECT_EQ(inventory->GetInventory(eInventoryType::TEMP_MODELS)->GetLotCount(PART_A), 1u);
+	EXPECT_EQ(db->m_DeletedUgcBuilds.size(), 1u);
 }

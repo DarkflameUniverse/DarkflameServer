@@ -9,6 +9,7 @@ public:
 	// The modular builds recorded through InsertUgcBuild, for tests of the callers
 	struct RecordedUgcBuild { std::string modules; LWOOBJID id; LWOOBJID creator; };
 	std::vector<RecordedUgcBuild> m_UgcBuilds;
+	std::vector<LWOOBJID> m_DeletedUgcBuilds;
 
 private:
 	void Connect() override;
@@ -121,7 +122,7 @@ private:
 	void DeleteLeaderboardScore(const LWOOBJID playerId, const uint32_t gameId) override {}
 	void ResetLeaderboard(const uint32_t gameId) override {}
 	void InsertUgcBuild(const std::string& modules, const LWOOBJID bigId, const LWOOBJID characterId) override { m_UgcBuilds.push_back({ modules, bigId, characterId }); };
-	void DeleteUgcBuild(const LWOOBJID bigId) override {};
+	void DeleteUgcBuild(const LWOOBJID bigId) override { m_DeletedUgcBuilds.push_back(bigId); };
 	uint32_t GetAccountCount() override { return 0; };
 	uint32_t GetCharacterCount() override { return 0; };
 	void RecordFailedAttempt(const uint32_t accountId) override {};

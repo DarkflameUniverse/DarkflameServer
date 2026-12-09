@@ -592,6 +592,18 @@ public:
 
 	const std::map<LWOOBJID, Loot::Info>& GetDroppedLoot() const { return m_DroppedLoot; }
 
+	/**
+	 * The modular build (rocket or car) the player just built, an item in TEMP_MODELS, moves to their models.
+	 * False when they have no such item.
+	 */
+	bool MoveModularBuildToModels(LOT templateID);
+
+	/**
+	 * Takes a modular build item of the player's apart: its parts come back, its saved build is deleted and one of
+	 * the item is removed. False when they have no such item.
+	 */
+	bool DisassembleModularBuild(LWOOBJID modelID);
+
 	~InventoryComponent() override;
 
 private:

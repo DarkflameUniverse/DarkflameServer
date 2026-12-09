@@ -118,9 +118,6 @@ namespace GameMessages {
 		LOT templateID{};
 	};
 
-	// The model the player built (an item of theirs in TEMP_MODELS) moves to their models. False when they have none.
-	bool MoveModularBuildToModels(Entity& player, LOT templateID);
-
 	// Client -> server. Takes a modular build apart again.
 	struct ModularBuildConvertModel : public NetGameMsg {
 		ModularBuildConvertModel() : NetGameMsg(MessageType::Game::MODULAR_BUILD_CONVERT_MODEL) {}
@@ -129,10 +126,6 @@ namespace GameMessages {
 
 		LWOOBJID modelID{};
 	};
-
-	// Takes the player's modular build model apart (its parts go back, its saved build is deleted). False when they
-	// have no such item.
-	bool DisassembleModularBuild(Entity& player, LWOOBJID modelID);
 
 	// Client -> server.
 	struct SetBuildMode : public NetGameMsg {

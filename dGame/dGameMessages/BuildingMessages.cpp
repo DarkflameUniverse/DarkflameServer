@@ -243,40 +243,12 @@ namespace GameMessages {
 		return true;
 	}
 
-	bool MoveModularBuildToModels(Entity& player, const LOT templateID) {
-		LOG("Build and move");
-
-		auto* const inv = player.GetComponent<InventoryComponent>();
-		if (!inv) return false;
-
-		auto* const item = inv->FindItemByLot(templateID, TEMP_MODELS);
-		if (!item) return false;
-
-		inv->MoveItemToInventory(item, eInventoryType::MODELS, 1, false, true);
-		return true;
-	}
-
 	void ModularBuildConvertModel::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(modelID);
 	}
 
 	bool ModularBuildConvertModel::Deserialize(RakNet::BitStream& bitStream) {
 		VALIDATE_READ(bitStream.Read(modelID));
-		return true;
-	}
-
-	bool DisassembleModularBuild(Entity& player, const LWOOBJID modelID) {
-		auto* const inv = player.GetComponent<InventoryComponent>();
-		if (!inv) return false;
-
-		auto* const item = inv->FindItemById(modelID);
-		if (!item) return false;
-
-		item->Disassemble(TEMP_MODELS);
-
-		Database::Get()->DeleteUgcBuild(item->GetSubKey());
-
-		item->SetCount(item->GetCount() - 1, false, false, true, eLootSourceType::QUICKBUILD);
 		return true;
 	}
 
