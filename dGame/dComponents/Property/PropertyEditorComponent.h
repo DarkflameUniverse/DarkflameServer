@@ -11,6 +11,7 @@ namespace GameMessages {
 	struct PlacePropertyModel;
 	struct UpdateModelFromClient;
 	struct DeleteModelFromClient;
+	struct UpdatePropertyOrModelForFilterCheck;
 }
 
 class PropertyManagementComponent;
@@ -40,6 +41,9 @@ public:
 	bool MsgPlacePropertyModel(GameMessages::NetGameMsgEvent<GameMessages::PlacePropertyModel>& event);
 	bool MsgUpdateModelFromClient(GameMessages::NetGameMsgEvent<GameMessages::UpdateModelFromClient>& event);
 	bool MsgDeleteModelFromClient(GameMessages::NetGameMsgEvent<GameMessages::DeleteModelFromClient>& event);
+
+	// The player named or described the property: only the owner may. The client addresses it to its player.
+	bool MsgUpdatePropertyOrModelForFilterCheck(GameMessages::NetGameMsgEvent<GameMessages::UpdatePropertyOrModelForFilterCheck>& event);
 
 	/**
 	 * The property of this world when the player may build on it and a client's message came from this player, else

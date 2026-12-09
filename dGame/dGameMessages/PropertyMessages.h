@@ -180,11 +180,11 @@ namespace GameMessages {
 		SetPropertyAccess() : NetGameMsg(MessageType::Game::SET_PROPERTY_ACCESS) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		uint8_t accessType{}; // optional
 		int32_t renew{}; // optional
 	};
+	using SetPropertyAccessEvent = NetGameMsgEvent<SetPropertyAccess>;
 
 	// Client -> server. A new name and description for the property (isProperty) or for a placed model (worldId: its object,
 	// ugcId: its user model id).
@@ -192,7 +192,6 @@ namespace GameMessages {
 		UpdatePropertyOrModelForFilterCheck() : NetGameMsg(MessageType::Game::UPDATE_PROPERTY_OR_MODEL_FOR_FILTER_CHECK) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool isProperty{};
 		LWOOBJID ugcId{};
@@ -201,6 +200,7 @@ namespace GameMessages {
 		std::u16string newDescription{};
 		std::u16string newName{};
 	};
+	using UpdatePropertyOrModelForFilterCheckEvent = NetGameMsgEvent<UpdatePropertyOrModelForFilterCheck>;
 
 	// Client -> server. No payload.
 	struct QueryPropertyData : public NetGameMsg {
@@ -245,8 +245,8 @@ namespace GameMessages {
 	// build" dialog by leaving (LWOPropertyManagementComponent::onBuildModeVisitorConfirm).
 	struct RequestLeaveProperty : public NetGameMsg {
 		RequestLeaveProperty() : NetGameMsg(MessageType::Game::REQUEST_LEAVE_PROPERTY) {}
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
+	using RequestLeavePropertyEvent = NetGameMsgEvent<RequestLeaveProperty>;
 
 	// Client -> server.
 	struct PropertyContentsFromClient : public NetGameMsg {

@@ -14,6 +14,7 @@ PropertyEditorComponent::PropertyEditorComponent(Entity* parent, const int32_t c
 	RegisterMsg(&PropertyEditorComponent::MsgPlacePropertyModel);
 	RegisterMsg(&PropertyEditorComponent::MsgUpdateModelFromClient);
 	RegisterMsg(&PropertyEditorComponent::MsgDeleteModelFromClient);
+	RegisterMsg(&PropertyEditorComponent::MsgUpdatePropertyOrModelForFilterCheck);
 }
 
 PropertyManagementComponent* PropertyEditorComponent::PropertyToEdit() const {
@@ -76,4 +77,12 @@ bool PropertyEditorComponent::MsgDeleteModelFromClient(GameMessages::NetGameMsgE
 	if (!property) return false;
 	property->DeleteModel(*m_Parent, event.msg.modelID, event.msg.reason);
 	return true;
+}
+
+bool PropertyEditorComponent::MsgUpdatePropertyOrModelForFilterCheck(GameMessages::NetGameMsgEvent<GameMessages::UpdatePropertyOrModelForFilterCheck>& event) {
+	auto* const property = PropertyManagementComponent::Instance();
+	// A model's name and description (the property editor's model info window,
+	// LWOPropertyEditorComponent::OnUpdateModelDescription) aren't stored yet; they must not rename the property
+	if (!property || !event.SenderIsTarget(m_Parent) || !event.msg.isProperty) return false;
+	return property->OnUpdatePropertyDetails(*m_Parent, event.msg.newName, event.msg.newDescription);
 }
