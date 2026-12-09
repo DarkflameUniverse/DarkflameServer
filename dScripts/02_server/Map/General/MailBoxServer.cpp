@@ -1,11 +1,18 @@
 #include "MailBoxServer.h"
+#include "GeneralUtils.h"
 #include "Amf3.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "ObjectMessages.h"
 #include "Entity.h"
 
-void MailBoxServer::OnUse(Entity* self, Entity* user) {
+void MailBoxServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&MailBoxServer::OnUse>();
+	registrar.Register<&MailBoxServer::OnFireEventServerSide>();
+}
+
+void MailBoxServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	AMFArrayValue args;
 
 	args.Insert("state", "Mail");
@@ -20,7 +27,12 @@ void MailBoxServer::OnUse(Entity* self, Entity* user) {
 	GameMessages::NotifyClientObject(self->GetObjectID(), u"OpenMail").Send(user->GetSystemAddress());
 }
 
-void MailBoxServer::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void MailBoxServer::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	if (args == "toggleMail") {
 		AMFArrayValue args;
 		args.Insert("visible", false);

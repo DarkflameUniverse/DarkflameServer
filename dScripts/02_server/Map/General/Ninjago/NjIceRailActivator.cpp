@@ -1,4 +1,5 @@
 #include "NjIceRailActivator.h"
+#include "GeneralUtils.h"
 #include "EntityManager.h"
 #include "EffectsMessages.h"
 #include "Entity.h"
@@ -6,8 +7,15 @@
 
 // L_ICE_RAIL_ACTIVATOR_SERVER: at the break point the first ice block of the group plays "explode" at once and
 // dies violently when the animation is done (half a second when it has none)
-void NjIceRailActivator::OnPlayerRailArrived(Entity* self, Entity* sender, const std::u16string& pathName,
-	int32_t waypoint) {
+void NjIceRailActivator::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	NjRailActivatorsServer::RegisterMessages(registrar);
+	registrar.Register<&NjIceRailActivator::OnPlayerRailArrived>();
+}
+
+void NjIceRailActivator::OnPlayerRailArrived(Entity* self, GameMessages::PlayerRailArrivedNotificationEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] const std::u16string& pathName = event.msg.pathName;
+	[[maybe_unused]] int32_t waypoint = event.msg.waypointNumber;
 	if (!self->HasVar(BreakpointVariable) || self->GetVar<int32_t>(BreakpointVariable) != waypoint) return;
 
 	const auto& blockGroup = self->GetVar<std::u16string>(BlockGroupVariable);

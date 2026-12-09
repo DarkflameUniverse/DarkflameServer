@@ -31,7 +31,13 @@ void SpinnersVol::ProcessEvent(Entity* self, const bool upperLimitReached) {
 	self->AddTimer(m_TimerName, SpawnDelay);
 }
 
-void SpinnersVol::OnTimerDone(Entity* self, std::string timerName) {
+void SpinnersVol::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	KillCounterUtil::RegisterMessages(registrar);
+	registrar.Register<&SpinnersVol::OnTimerDone>();
+}
+
+void SpinnersVol::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName != m_TimerName) return;
 	const auto spawners = Game::zoneManager->GetSpawnersByName(m_TargetNetwork);
 	if (!spawners.empty() && spawners.front()) spawners.front()->Activate();

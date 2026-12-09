@@ -1,4 +1,5 @@
 #include "NjRailPostServer.h"
+#include "GeneralUtils.h"
 #include "QuickBuildComponent.h"
 #include "EntityManager.h"
 
@@ -9,8 +10,16 @@ void NjRailPostServer::OnStartup(Entity* self) {
 	}
 }
 
-void NjRailPostServer::OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1,
-	int32_t param2) {
+void NjRailPostServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NjRailPostServer::OnNotifyObject>();
+	registrar.Register<&NjRailPostServer::OnQuickBuildNotifyState>();
+}
+
+void NjRailPostServer::OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] const std::string& name = GeneralUtils::UTF16ToWTF8(event.msg.name);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
 	if (name == "PostRebuilt") {
 		self->SetNetworkVar<bool>(NetworkNotActiveVariable, false);
 	} else if (name == "PostDied") {
@@ -18,7 +27,8 @@ void NjRailPostServer::OnNotifyObject(Entity* self, Entity* sender, const std::s
 	}
 }
 
-void NjRailPostServer::OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) {
+void NjRailPostServer::OnQuickBuildNotifyState(Entity* self, GameMessages::RebuildNotifyStateEvent& event) {
+	[[maybe_unused]] eQuickBuildState state = event.msg.state;
 	if (state == eQuickBuildState::COMPLETED) {
 		auto* relatedRail = GetRelatedRail(self);
 		if (relatedRail == nullptr)

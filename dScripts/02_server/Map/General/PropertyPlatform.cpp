@@ -8,7 +8,12 @@ void PropertyPlatform::OnQuickBuildComplete(Entity* self, Entity* target) {
 	if (auto* const movingPlatform = self->GetComponent<MovingPlatformComponent>()) movingPlatform->StopPathing();
 }
 
-void PropertyPlatform::OnUse(Entity* self, Entity* user) {
+void PropertyPlatform::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&PropertyPlatform::OnUse>();
+}
+
+void PropertyPlatform::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* quickBuildComponent = self->GetComponent<QuickBuildComponent>();
 	if (quickBuildComponent != nullptr && quickBuildComponent->GetState() == eQuickBuildState::COMPLETED) {
 		if (auto* const movingPlatform = self->GetComponent<MovingPlatformComponent>()) movingPlatform->GotoWaypoint(1);

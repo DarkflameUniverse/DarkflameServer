@@ -1,5 +1,6 @@
 #include "dZoneManager.h"
 #include "PetDigServer.h"
+#include "GeneralUtils.h"
 #include "MissionComponent.h"
 #include "EntityManager.h"
 #include "Character.h"
@@ -64,7 +65,12 @@ void PetDigServer::OnStartup(Entity* self) {
 	}
 }
 
-void PetDigServer::OnDie(Entity* self, Entity* killer) {
+void PetDigServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&PetDigServer::OnDie>();
+}
+
+void PetDigServer::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	const auto iterator = std::find(treasures.begin(), treasures.end(), self->GetObjectID());
 	if (iterator != treasures.end()) {
 		treasures.erase(iterator);

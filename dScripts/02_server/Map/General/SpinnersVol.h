@@ -1,4 +1,5 @@
 #pragma once
+#include "ScriptMessages.h"
 #include "KillCounterUtil.h"
 
 // L_BSPINNERS_VOL.lua and L_DSPINNERS_VOL.lua: the Fire Temple's Blade Spinners and Dart Spinners room volumes, kill
@@ -8,7 +9,8 @@ class SpinnersVol : public KillCounterUtil {
 public:
 	SpinnersVol(const std::string& targetNetwork, const std::u16string& targetCine, const std::string& timerName)
 		: m_TargetNetwork(targetNetwork), m_TargetCine(targetCine), m_TimerName(timerName) {}
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 protected:
 	void ProcessEvent(Entity* self, bool upperLimitReached) override;
 private:

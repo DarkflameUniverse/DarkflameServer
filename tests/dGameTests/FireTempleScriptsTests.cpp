@@ -31,6 +31,13 @@
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 
 namespace {
+	// Delivers a timer to the object, as the server does
+	void FireTimer(Entity& entity, const std::string& name) {
+		GameMessages::TimerDone timer;
+		timer.name = name;
+		entity.HandleMsg(timer);
+	}
+
 	// A kill counter extension that records its limit events
 	class TestCounter : public KillCounterUtil {
 	public:
@@ -55,28 +62,29 @@ TEST_F(FireTempleScriptsTest, KillCounterCountsToItsLimits) {
 	Entity entity(288300744895900200, info);
 	info.settings.values.clear();
 	TestCounter counter;
+	entity.AddComponent<ScriptComponent>(-1, "", false)->SetScript(&counter);
 	counter.OnStartup(&entity);
 	EXPECT_EQ(entity.GetVar<int32_t>(u"min"), 0);
 	EXPECT_EQ(entity.GetVar<int32_t>(u"max"), 2);
 
-	counter.OnFireEventServerSide(&entity, &entity, "up", 0, 0, 0);
+	entity.OnFireEventServerSide(&entity, "up", 0, 0, 0);
 	EXPECT_TRUE(counter.events.empty());
-	counter.OnFireEventServerSide(&entity, &entity, "up", 0, 0, 0);
+	entity.OnFireEventServerSide(&entity, "up", 0, 0, 0);
 	ASSERT_EQ(counter.events.size(), 1u);
 	EXPECT_TRUE(counter.events[0]);
 	EXPECT_EQ(entity.GetVar<int32_t>(u"counter"), 2);
-	counter.OnFireEventServerSide(&entity, &entity, "up", 0, 0, 0);
+	entity.OnFireEventServerSide(&entity, "up", 0, 0, 0);
 	EXPECT_EQ(entity.GetVar<int32_t>(u"counter"), 2);
 	// An event the config does not name does nothing
-	counter.OnFireEventServerSide(&entity, &entity, "increment", 0, 0, 0);
+	entity.OnFireEventServerSide(&entity, "increment", 0, 0, 0);
 	EXPECT_EQ(entity.GetVar<int32_t>(u"counter"), 2);
 
-	counter.OnFireEventServerSide(&entity, &entity, "down", 0, 0, 0);
-	counter.OnFireEventServerSide(&entity, &entity, "down", 0, 0, 0);
+	entity.OnFireEventServerSide(&entity, "down", 0, 0, 0);
+	entity.OnFireEventServerSide(&entity, "down", 0, 0, 0);
 	ASSERT_EQ(counter.events.size(), 2u);
 	EXPECT_FALSE(counter.events[1]);
 	EXPECT_EQ(entity.GetVar<int32_t>(u"counter"), 0);
-	counter.OnFireEventServerSide(&entity, &entity, "down", 0, 0, 0);
+	entity.OnFireEventServerSide(&entity, "down", 0, 0, 0);
 	EXPECT_EQ(entity.GetVar<int32_t>(u"counter"), 0);
 }
 
@@ -95,14 +103,15 @@ TEST_F(FireTempleScriptsTest, SpinnersVolStartsItsRailTimerAtMax) {
 	Entity entity(288300744895900202, info);
 	info.settings.values.clear();
 	BSpinnersVol blades;
+	entity.AddComponent<ScriptComponent>(-1, "", false)->SetScript(&blades);
 	blades.OnStartup(&entity);
 	EXPECT_FALSE(entity.HasTimer("SpawnIceRail"));
-	blades.OnFireEventServerSide(&entity, &entity, "up", 0, 0, 0);
+	entity.OnFireEventServerSide(&entity, "up", 0, 0, 0);
 	// (a new timer starts on the object's next update)
 	entity.Update(0.0f);
 	EXPECT_TRUE(entity.HasTimer("SpawnIceRail"));
 	// No spawner of that name: nothing to activate
-	blades.OnTimerDone(&entity, "SpawnIceRail");
+	FireTimer(entity, "SpawnIceRail");
 }
 
 // L_DOOR_INDICATOR_SERVER: either named event lights the flame; any other does nothing
@@ -174,7 +183,10 @@ TEST_F(FireTempleScriptsTest, LaunchSizePicksLargeTeam) {
 		EXPECT_EQ(zone->GetVar<int32_t>(u"initialPlayerCount"), players);
 
 		Entity manager(288300744895900220 + players, info);
-		waves.OnCollisionPhantom(&manager, &manager);
+		manager.AddComponent<ScriptComponent>(-1, "", false)->SetScript(&waves);
+		GameMessages::CollisionPhantom phantom;
+		phantom.other = &manager;
+		manager.HandleMsg(phantom);
 		EXPECT_EQ(manager.GetVar<bool>(u"LargeTeam"), large) << players;
 	}
 }
@@ -187,11 +199,12 @@ TEST_F(FireTempleScriptsTest, EventCounterFiresAtMax) {
 	Entity entity(288300744895900206, info);
 	info.settings.values.clear();
 	EventCounterUtil counter;
+	entity.AddComponent<ScriptComponent>(-1, "", false)->SetScript(&counter);
 	counter.OnStartup(&entity);
 	EXPECT_EQ(entity.GetVar<int32_t>(u"max"), 1);
-	counter.OnFireEventServerSide(&entity, &entity, "hit", 0, 0, 0);
+	entity.OnFireEventServerSide(&entity, "hit", 0, 0, 0);
 	EXPECT_EQ(entity.GetVar<int32_t>(u"counter"), 1);
-	counter.OnFireEventServerSide(&entity, &entity, "hit", 0, 0, 0);
+	entity.OnFireEventServerSide(&entity, "hit", 0, 0, 0);
 	EXPECT_EQ(entity.GetVar<int32_t>(u"counter"), 1);
 }
 
@@ -208,9 +221,10 @@ TEST_F(FireTempleScriptsTest, TornadoBombsSoonerForLaterElements) {
 	}
 	Entity entity(288300744895900207, info);
 	BossGarmadonTornado tornado;
-	tornado.OnNotifyObject(&entity, &entity, "NewElement", 3);
+	entity.AddComponent<ScriptComponent>(-1, "", false)->SetScript(&tornado);
+	entity.NotifyObject(&entity, "NewElement", 3);
 	EXPECT_EQ(entity.GetVar<std::string>(u"CurrentElement"), "lightning");
-	tornado.OnNotifyObject(&entity, &entity, "NewElement", 0);
+	entity.NotifyObject(&entity, "NewElement", 0);
 	EXPECT_EQ(entity.GetVar<std::string>(u"CurrentElement"), "lightning");
 }
 

@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 // L_WAVES_MANAGER_SERVER.lua: the Fire Temple waves room. The first touch starts wave 1: each enemy kind's spawner
 // network (Waves_<name>_Spawner) gets its count for the team size, the spinners of that kind (group WavesSpinner<name>)
@@ -16,9 +17,11 @@ public:
 	};
 	static const std::vector<std::vector<Enemy>>& Waves();
 
-	void OnCollisionPhantom(Entity* self, Entity* target) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+
+	void OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg);
 	void NotifyFireEvent(Entity* self, Entity* other, const std::string& args) override;
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 private:
 	void ActivateWaveSpinners(Entity* self, int32_t waveNum);
 	static void PlayCamera(Entity* self, const std::u16string& cine);

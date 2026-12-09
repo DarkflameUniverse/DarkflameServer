@@ -2,10 +2,12 @@
 #define __VISTOGGLENOTIFIERSERVER__H__
 
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class VisToggleNotifierServer : public CppScripts::Script {
 public:
-	void OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event);
 protected:
 	void SetGameVariables(std::map<int32_t, std::string>& gameVariables) { m_GameVariables = gameVariables; }
 private:

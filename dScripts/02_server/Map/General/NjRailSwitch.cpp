@@ -1,7 +1,12 @@
 #include "NjRailSwitch.h"
 #include "GameMessages.h"
 
-void NjRailSwitch::OnUse(Entity* self, Entity* user) {
+void NjRailSwitch::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NjRailSwitch::OnUse>();
+}
+
+void NjRailSwitch::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	//    const auto path = self->GetVar<std::u16string>(u"rail_path");
 	//    const auto pathStart = self->GetVar<uint32_t>(u"rail_path_start");
 	//    const auto pathGoForward = self->GetVar<bool>(u"rail_path_direction");

@@ -7,7 +7,13 @@
 
 // L_RAIL_ACTIVATORS_SERVER ActivatorUse: a quick build rail works once built; the rider leaves every threat list
 // and, when the activator has a RailFlagNum, gets that flag
-void NjRailActivatorsServer::OnUse(Entity* self, Entity* user) {
+void NjRailActivatorsServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	NjRailPostServer::RegisterMessages(registrar);
+	registrar.Register<&NjRailActivatorsServer::OnUse>();
+}
+
+void NjRailActivatorsServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* quickBuildComponent = self->GetComponent<QuickBuildComponent>();
 	if (quickBuildComponent != nullptr && quickBuildComponent->GetState() != eQuickBuildState::COMPLETED) return;
 

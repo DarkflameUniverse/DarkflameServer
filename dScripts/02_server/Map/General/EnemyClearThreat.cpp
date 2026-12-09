@@ -1,9 +1,15 @@
 #include "EnemyClearThreat.h"
+#include "EntityManager.h"
 
 #include "BaseCombatAIComponent.h"
 #include "PhysicsComponent.h"
 
-void EnemyClearThreat::OnCollisionPhantom(Entity* self, Entity* target) {
+void EnemyClearThreat::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&EnemyClearThreat::OnCollisionPhantom>();
+}
+
+void EnemyClearThreat::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	if (!target) return;
 
 	const auto colGroup = target->GetCollisionGroup();

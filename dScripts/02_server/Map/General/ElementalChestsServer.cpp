@@ -14,7 +14,12 @@ namespace {
 	constexpr uint32_t CurrencyLevel = 1;
 }
 
-void ElementalChestsServer::OnUse(Entity* self, Entity* user) {
+void ElementalChestsServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&ElementalChestsServer::OnUse>();
+}
+
+void ElementalChestsServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	if (!user) return;
 	auto* const destroyable = self->GetComponent<DestroyableComponent>();
 	const uint32_t lootMatrix = destroyable ? destroyable->GetLootMatrixID() : 0;
