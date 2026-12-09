@@ -19,6 +19,10 @@ namespace GameMessages {
 	struct GetObjectReportInfo;
 	struct SetFaction;
 	struct IsDead;
+	struct RequestDie;
+	struct RequestSmashPlayer;
+	struct RequestResurrect;
+	struct Resurrect;
 };
 
 namespace CppScripts {
@@ -552,6 +556,14 @@ public:
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 	bool OnSetFaction(GameMessages::SetFaction& setFaction);
 	bool OnIsDead(GameMessages::IsDead& isDead);
+
+	// Death and resurrection a client asks for or reports. Each is acted on only for the player that sent it (a
+	// death also for the vehicle that player drives).
+	bool MsgRequestDie(GameMessages::NetGameMsgEvent<GameMessages::RequestDie>& event);
+	bool MsgRequestSmashPlayer(GameMessages::NetGameMsgEvent<GameMessages::RequestSmashPlayer>& event);
+	bool MsgRequestResurrect(GameMessages::NetGameMsgEvent<GameMessages::RequestResurrect>& event);
+	// The player has resurrected: the zone's scripts hear of it
+	bool MsgResurrect(GameMessages::NetGameMsgEvent<GameMessages::Resurrect>& event);
 
 	void SetIsDead(const bool value) { m_IsDead = value; }
 

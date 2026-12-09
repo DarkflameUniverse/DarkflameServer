@@ -68,69 +68,16 @@ namespace GameMessages {
 		return true;
 	}
 
-	void RequestDie::Handle(Entity& entityRef, const SystemAddress& sysAddr) {
-		Entity* entity = &entityRef;
-
-		// A player asks for their own death or that of the vehicle they drive
-		if (!CheatDetection::IsSendersPlayer(entity->GetObjectID(), sysAddr)) {
-			LOG("Object %llu (LOT %i) is not the player that asked for its death or their vehicle", entity->GetObjectID(), entity->GetLOT());
-			return;
-		}
-
-		auto* zoneController = Game::zoneManager->GetZoneControlObject();
-
-		auto* racingControlComponent = zoneController->GetComponent<RacingControlComponent>();
-
-		LOG("Got die request: %i", entity->GetLOT());
-
-		if (racingControlComponent != nullptr) {
-			auto* possessableComponent = entity->GetComponent<PossessableComponent>();
-
-			if (possessableComponent != nullptr) {
-				entity = Game::entityManager->GetEntity(possessableComponent->GetPossessor());
-
-				if (entity == nullptr) {
-					return;
-				}
-			}
-
-			racingControlComponent->OnRequestDie(entity);
-		} else {
-			auto* destroyableComponent = entity->GetComponent<DestroyableComponent>();
-
-			if (!destroyableComponent) return;
-
-			destroyableComponent->Smash(killerID, killType, deathType);
-		}
-	}
-
 	void RequestSmashPlayer::Serialize(RakNet::BitStream& bitStream) const {}
 
 	bool RequestSmashPlayer::Deserialize(RakNet::BitStream& bitStream) {
 		return true;
 	}
 
-	void RequestSmashPlayer::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// A player asks for their own smash
-		if (!entity.IsPlayer() || entity.GetSystemAddress() != sysAddr) {
-			LOG("Object %llu (LOT %i) is not the player that asked for its smash", entity.GetObjectID(), entity.GetLOT());
-			return;
-		}
-		entity.Smash(entity.GetObjectID());
-	}
-
 	void RequestResurrect::Serialize(RakNet::BitStream& bitStream) const {}
 
 	bool RequestResurrect::Deserialize(RakNet::BitStream& bitStream) {
 		return true;
-	}
-
-	// LWODestroyableComponent::SendMessage: only an object that is dead and not already resurrecting is
-	// resurrected (live: all 17 requests in the captures came after the player's Die and before its Resurrect)
-	void RequestResurrect::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		const auto* const destroyable = entity.GetComponent<DestroyableComponent>();
-		if (!destroyable || !destroyable->GetIsDead() || destroyable->GetIsResurrecting()) return;
-		DestroyableComponent::Resurrect(entity);
 	}
 
 	void Resurrect::Serialize(RakNet::BitStream& bitStream) const {
@@ -140,21 +87,6 @@ namespace GameMessages {
 	bool Resurrect::Deserialize(RakNet::BitStream& bitStream) {
 		VALIDATE_READ(bitStream.Read(bRezImmediately));
 		return true;
-	}
-
-	void Resurrect::Handle(Entity& entityRef, const SystemAddress& sysAddr) {
-		Entity* entity = &entityRef;
-		Entity* zoneControl = Game::entityManager->GetZoneControlEntity();
-		if (zoneControl) {
-			zoneControl->GetScript()->OnPlayerResurrected(zoneControl, entity);
-		}
-
-		std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPTED_ACTIVITY);
-		for (Entity* scriptEntity : scriptedActs) {
-			if (scriptEntity->GetObjectID() != zoneControl->GetObjectID()) { // Don't want to trigger twice on instance worlds
-				scriptEntity->GetScript()->OnPlayerResurrected(scriptEntity, entity);
-			}
-		}
 	}
 
 	void Smash::Serialize(RakNet::BitStream& bitStream) const {

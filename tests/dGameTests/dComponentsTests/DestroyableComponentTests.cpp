@@ -3,6 +3,7 @@
 
 #include "BitStream.h"
 #include "DestroyableComponent.h"
+#include "ReceivedMsg.h"
 #include "Entity.h"
 #include "eReplicaComponentType.h"
 #include "eStateChangeType.h"
@@ -779,7 +780,7 @@ TEST_F(DestroyableTest, DamageReductionsAddUp) {
 // The client resurrects only a dead object that isn't already resurrecting; a RequestResurrect from a living player
 // does nothing
 TEST_F(DestroyableTest, RequestResurrectOnlyWhenDead) {
-	GameMessages::RequestResurrect request;
+	GameMessages::Received<GameMessages::RequestResurrect> request;
 	destroyableComponent->SetIsDead(false);
 	request.Handle(*baseEntity, UNASSIGNED_SYSTEM_ADDRESS);
 	EXPECT_FALSE(destroyableComponent->GetIsResurrecting());
