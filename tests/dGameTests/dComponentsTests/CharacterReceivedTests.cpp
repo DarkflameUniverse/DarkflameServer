@@ -164,6 +164,27 @@ TEST_F(CharacterReceivedTests, ReportBugAndHotPropertiesOnlyForTheSender) {
 	EXPECT_FALSE(Deliver(hot, nullptr));
 }
 
+// The sender's own request is answered with the news screen's list, from its own character
+TEST_F(CharacterReceivedTests, HotPropertiesAreAnsweredToTheSender) {
+	auto& server = *static_cast<dServerMock*>(Game::server);
+	server.ClearSentPackets();
+	GameMessages::GetHotPropertyData hot;
+	EXPECT_TRUE(Deliver(hot, entity.get()));
+	int answers = 0;
+	for (const auto& packet : server.GetSentPackets()) {
+		RakNet::BitStream bitStream(const_cast<uint8_t*>(packet.bytes.data()), packet.bytes.size(), false);
+		LWOOBJID target{};
+		MessageType::Game id{};
+		if (!GameMessages::NetGameMsg::ReadPacketHeader(bitStream, target, id)) continue;
+		if (id != MessageType::Game::SEND_HOT_PROPERTY_DATA) continue;
+		EXPECT_EQ(target, PLAYER);
+		GameMessages::NewsSendHotPropertiesInfoToClient answer;
+		EXPECT_TRUE(answer.Deserialize(bitStream));
+		++answers;
+	}
+	EXPECT_EQ(answers, 1);
+}
+
 // Messages a client may send that nothing is done with are still taken by the character
 TEST_F(CharacterReceivedTests, VerifyAckAndLeaderboardSummaryAreTaken) {
 	EXPECT_TRUE(Deliver(GameMessages::VerifyAck{}, entity.get()));

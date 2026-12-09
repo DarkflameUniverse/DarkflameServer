@@ -75,6 +75,8 @@
 #include "PlayerManager.h"
 #include "PlayerReports.h"
 #include "PropertyMessages.h"
+#include "HotPropertySlots.h"
+#include "NewsHotProperties.h"
 #include "RacingMessages.h"
 #include "SlashCommandHandler.h"
 #include "PlayerForcedMovementComponent.h"
@@ -1309,8 +1311,16 @@ bool CharacterComponent::MsgReportBug(GameMessages::NetGameMsgEvent<GameMessages
 
 bool CharacterComponent::MsgGetHotPropertyData(GameMessages::NetGameMsgEvent<GameMessages::GetHotPropertyData>& event) {
 	if (!event.SenderIsTarget(m_Parent)) return false;
-	GameMessages::SendHotPropertyData(m_Parent->GetObjectID(), event.IsFromClient() ? event.sysAddr : m_Parent->GetSystemAddress());
+	SendHotProperties(event.IsFromClient() ? event.sysAddr : m_Parent->GetSystemAddress());
 	return true;
+}
+
+void CharacterComponent::SendHotProperties(const SystemAddress& sysAddr) const {
+	GameMessages::NewsSendHotPropertiesInfoToClient message;
+	message.target = m_Parent->GetObjectID();
+	const auto& hot = NewsHotProperties::Shared().Get();
+	for (const auto index : HotPropertySlots::NewsOrder(hot.size())) message.properties.push_back(hot[index]);
+	message.Send(sysAddr);
 }
 
 // Nothing is done with it
