@@ -2,6 +2,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <cstdlib>
+#include <map>
+#include <optional>
 #include <string>
 
 #include "DestroyableComponent.h"
@@ -14,54 +18,179 @@
 #include "CDSkillBehaviorTable.h"
 #include "Behavior.h"
 #include "eReplicaComponentType.h"
+#include "AssetManager.h"
+#include "Game.h"
+#include "Logger.h"
 
 namespace {
-	struct ScriptStatTrigger {
-		std::string_view script;
-		ItemSetStatTrigger trigger;
-	};
+	constexpr std::string_view TriggerScriptFolder = "scripts/equipmenttriggers/";
 
-	constexpr auto LowImagination = PassiveAbilityTrigger::AssemblyImagination;
-	constexpr auto LowArmor = PassiveAbilityTrigger::SentinelArmor;
-
-	// The CDClient links set items to these scripts through their ScriptComponent, but what each
-	// script does only exists in the scripts themselves (res/scripts/equipmenttriggers/<name>.lua,
-	// which all run skillSetTriggerTemplate.lua with these vars), so they are mirrored here like dScripts.
-	// Paradox and Venture have scripts of the same kind (paradox1-3, venture*) but no item uses them.
-	constexpr ScriptStatTrigger StatTriggerScripts[] = {
-		// Low Imagination, IMAGINATION LESS 1
-		{ "assembly1.lua", { LowImagination, 394, 4, 2, 0.0f } },
-		{ "assembly2.lua", { LowImagination, 581, 4, 3, 0.0f } },
-		{ "assembly3.lua", { LowImagination, 582, 4, 4, 0.0f } },
-		{ "assemblyengineer1.lua", { LowImagination, 394, 4, 2, 11.0f } },
-		{ "assemblyengineer2.lua", { LowImagination, 581, 4, 3, 11.0f } },
-		{ "assemblyengineer3.lua", { LowImagination, 582, 4, 4, 11.0f } },
-		{ "assemblyinventor1.lua", { LowImagination, 394, 4, 25, 11.0f } },
-		{ "assemblyinventor2.lua", { LowImagination, 581, 4, 26, 11.0f } },
-		{ "assemblyinventor3.lua", { LowImagination, 582, 4, 27, 11.0f } },
-		{ "assemblysummoner1.lua", { LowImagination, 394, 4, 28, 11.0f } },
-		{ "assemblysummoner2.lua", { LowImagination, 581, 4, 29, 11.0f } },
-		{ "assemblysummoner3.lua", { LowImagination, 582, 4, 30, 11.0f } },
-		// Low Armor, ARMOR LESS 1
-		{ "sentinelknight1.lua", { LowArmor, 559, 4, 7, 0.0f } },
-		{ "sentinelknight2.lua", { LowArmor, 560, 4, 8, 0.0f } },
-		{ "sentinelknight3.lua", { LowArmor, 561, 4, 9, 0.0f } },
-		{ "sentinelspaceranger1.lua", { LowArmor, 1101, 4, 10, 0.0f } },
-		{ "sentinelspaceranger2.lua", { LowArmor, 1102, 4, 11, 0.0f } },
-		{ "sentinelspaceranger3.lua", { LowArmor, 1103, 4, 12, 0.0f } },
-		{ "sentinelsamurai1.lua", { LowArmor, 562, 4, 13, 0.0f } },
-		{ "sentinelsamurai2.lua", { LowArmor, 563, 4, 14, 0.0f } },
-		{ "sentinelsamurai3.lua", { LowArmor, 564, 4, 15, 0.0f } },
-	};
+	std::string Lower(std::string_view text) {
+		std::string lower{ text };
+		std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return std::tolower(c); });
+		return lower;
+	}
 
 	std::string ScriptFileName(std::string_view scriptName) {
 		const auto slash = scriptName.find_last_of("/\\");
 		if (slash != std::string_view::npos) scriptName.remove_prefix(slash + 1);
-
-		std::string fileName{ scriptName };
-		std::transform(fileName.begin(), fileName.end(), fileName.begin(), [](unsigned char c) { return std::tolower(c); });
-		return fileName;
+		return Lower(scriptName);
 	}
+
+	std::string_view Trim(std::string_view text) {
+		while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front()))) text.remove_prefix(1);
+		while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back()))) text.remove_suffix(1);
+		return text;
+	}
+
+	// The text without its Lua line comments (--); none of the scripts have a -- inside a string
+	std::string StripComments(std::string_view text) {
+		std::string out;
+		bool inString = false;
+		for (size_t i = 0; i < text.size(); ++i) {
+			const char c = text[i];
+			if (c == '"') inString = !inString;
+			if (!inString && c == '-' && i + 1 < text.size() && text[i + 1] == '-') {
+				while (i < text.size() && text[i] != '\n') ++i;
+				if (i < text.size()) out += '\n';
+				continue;
+			}
+			out += c;
+		}
+		return out;
+	}
+
+	// Splits on commas outside of quotes and braces
+	std::vector<std::string_view> SplitTopLevel(std::string_view text) {
+		std::vector<std::string_view> parts;
+		int32_t depth = 0;
+		bool inString = false;
+		size_t start = 0;
+		for (size_t i = 0; i < text.size(); ++i) {
+			const char c = text[i];
+			if (c == '"') inString = !inString;
+			else if (inString) continue;
+			else if (c == '{' || c == '(') ++depth;
+			else if (c == '}' || c == ')') --depth;
+			else if (c == ',' && depth == 0) {
+				parts.push_back(Trim(text.substr(start, i - start)));
+				start = i + 1;
+			}
+		}
+		parts.push_back(Trim(text.substr(start)));
+		return parts;
+	}
+
+	// The var -> value text of every self:SetVar("name", value) call
+	std::map<std::string, std::string> ReadSetVars(std::string_view text) {
+		std::map<std::string, std::string> vars;
+		constexpr std::string_view call = "SetVar(";
+		size_t pos = 0;
+		while ((pos = text.find(call, pos)) != std::string_view::npos) {
+			pos += call.size();
+
+			// Up to the closing parenthesis outside quotes and braces
+			int32_t depth = 1;
+			bool inString = false;
+			size_t end = pos;
+			for (; end < text.size(); ++end) {
+				const char c = text[end];
+				if (c == '"') inString = !inString;
+				else if (inString) continue;
+				else if (c == '(' || c == '{') ++depth;
+				else if (c == ')' || c == '}') {
+					if (--depth == 0) break;
+				}
+			}
+			if (end >= text.size()) break;
+
+			const auto args = SplitTopLevel(text.substr(pos, end - pos));
+			pos = end;
+			if (args.size() != 2 || args[0].size() < 2 || args[0].front() != '"' || args[0].back() != '"') continue;
+			vars[std::string{ args[0].substr(1, args[0].size() - 2) }] = std::string{ args[1] };
+		}
+		return vars;
+	}
+
+	// {Name="Low Armor", Stat="ARMOR", ...} as key -> value, strings without their quotes
+	std::map<std::string, std::string> ReadTable(std::string_view value) {
+		std::map<std::string, std::string> fields;
+		if (value.size() < 2 || value.front() != '{' || value.back() != '}') return fields;
+		for (const auto field : SplitTopLevel(value.substr(1, value.size() - 2))) {
+			const auto equals = field.find('=');
+			if (equals == std::string_view::npos) continue;
+			auto fieldValue = Trim(field.substr(equals + 1));
+			if (fieldValue.size() >= 2 && fieldValue.front() == '"' && fieldValue.back() == '"') fieldValue = fieldValue.substr(1, fieldValue.size() - 2);
+			fields[std::string{ Trim(field.substr(0, equals)) }] = std::string{ fieldValue };
+		}
+		return fields;
+	}
+
+	std::optional<double> ToNumber(const std::string& text) {
+		char* end = nullptr;
+		const auto number = std::strtod(text.c_str(), &end);
+		if (text.empty() || end != text.c_str() + text.size() || !std::isfinite(number)) return std::nullopt;
+		return number;
+	}
+
+	std::optional<uint32_t> ToCount(const std::map<std::string, std::string>& vars, const char* name) {
+		const auto it = vars.find(name);
+		if (it == vars.end()) return std::nullopt;
+		const auto number = ToNumber(it->second);
+		if (!number || *number < 0 || *number > 4294967295.0 || *number != std::floor(*number)) return std::nullopt;
+		return static_cast<uint32_t>(*number);
+	}
+
+	std::optional<SetTriggerStat> ToStat(const std::string& name) {
+		if (name == "HEALTH") return SetTriggerStat::Health;
+		if (name == "ARMOR") return SetTriggerStat::Armor;
+		if (name == "IMAGINATION") return SetTriggerStat::Imagination;
+		return std::nullopt;
+	}
+
+	std::optional<SetTriggerOperator> ToOperator(const std::string& name) {
+		if (name == "LESS") return SetTriggerOperator::Less;
+		if (name == "LESS_EQUAL") return SetTriggerOperator::LessEqual;
+		if (name == "GREATER") return SetTriggerOperator::Greater;
+		if (name == "GREATER_EQUAL") return SetTriggerOperator::GreaterEqual;
+		if (name == "EQUAL") return SetTriggerOperator::Equal;
+		if (name == "NOT_EQUAL") return SetTriggerOperator::NotEqual;
+		return std::nullopt;
+	}
+
+	// The scripts read so far by file name; a script that is no set trigger is kept as nullopt
+	std::map<std::string, std::optional<ItemSetStatTrigger>> g_StatTriggerScripts;
+	bool g_WarnedNoScripts = false;
+
+	std::optional<ItemSetStatTrigger> ReadStatTriggerScript(const std::string& fileName) {
+		if (Game::assetManager == nullptr) return std::nullopt;
+
+		auto stream = Game::assetManager->GetFile(std::string{ TriggerScriptFolder } + fileName);
+		if (!stream) {
+			if (!g_WarnedNoScripts) {
+				g_WarnedNoScripts = true;
+				LOG("Could not read %s%s from the client, so item sets with stat triggers (Assembly, Sentinel) will not fire their skills", std::string{ TriggerScriptFolder }.c_str(), fileName.c_str());
+			}
+			return std::nullopt;
+		}
+
+		return ItemSetPassiveAbility::ParseStatTriggerScript(stream.Bytes());
+	}
+}
+
+bool ItemSetStatTrigger::IsMet(SetTriggerStat changedStat, int32_t statValue) const {
+	if (changedStat != stat) return false;
+
+	const auto current = static_cast<float>(statValue);
+	switch (op) {
+	case SetTriggerOperator::Less: return current < value;
+	case SetTriggerOperator::LessEqual: return current <= value;
+	case SetTriggerOperator::Greater: return current > value;
+	case SetTriggerOperator::GreaterEqual: return current >= value;
+	case SetTriggerOperator::Equal: return current == value;
+	case SetTriggerOperator::NotEqual: return current != value;
+	}
+	return false;
 }
 
 ItemSetPassiveAbility::ItemSetPassiveAbility(PassiveAbilityTrigger trigger, Entity* parent, ItemSet* itemSet) {
@@ -73,11 +202,20 @@ ItemSetPassiveAbility::ItemSetPassiveAbility(PassiveAbilityTrigger trigger, Enti
 }
 
 void ItemSetPassiveAbility::Trigger(PassiveAbilityTrigger trigger, Entity* target) {
-	if (m_Trigger != trigger || m_Cooldown > 0.0f) {
+	// Stat abilities fire through TriggerStat, which knows the stat
+	if (trigger == PassiveAbilityTrigger::StatChanged || m_Trigger != trigger || m_Cooldown > 0.0f) {
 		return;
 	}
 
 	Activate(target);
+}
+
+void ItemSetPassiveAbility::TriggerStat(SetTriggerStat stat, int32_t value) {
+	if (m_Trigger != PassiveAbilityTrigger::StatChanged || m_Cooldown > 0.0f || !m_StatTrigger.IsMet(stat, value)) {
+		return;
+	}
+
+	Activate();
 }
 
 void ItemSetPassiveAbility::Update(float deltaTime) {
@@ -110,10 +248,51 @@ void ItemSetPassiveAbility::Activate(Entity* target) {
 
 const ItemSetStatTrigger* ItemSetPassiveAbility::GetStatTriggerForScript(std::string_view scriptName) {
 	const auto fileName = ScriptFileName(scriptName);
-	for (const auto& entry : StatTriggerScripts) {
-		if (entry.script == fileName) return &entry.trigger;
+	if (fileName.empty()) return nullptr;
+
+	auto it = g_StatTriggerScripts.find(fileName);
+	if (it == g_StatTriggerScripts.end()) it = g_StatTriggerScripts.emplace(fileName, ReadStatTriggerScript(fileName)).first;
+
+	return it->second ? &*it->second : nullptr;
+}
+
+void ItemSetPassiveAbility::ClearStatTriggerCache() {
+	g_StatTriggerScripts.clear();
+	g_WarnedNoScripts = false;
+}
+
+std::optional<ItemSetStatTrigger> ItemSetPassiveAbility::ParseStatTriggerScript(std::string_view text) {
+	const auto code = StripComments(text);
+	if (Lower(code).find("skillsettriggertemplate") == std::string::npos) return std::nullopt;
+
+	const auto vars = ReadSetVars(code);
+	const auto triggerVar = vars.find("trigger");
+	if (triggerVar == vars.end()) return std::nullopt;
+
+	const auto trigger = ReadTable(triggerVar->second);
+	const auto statName = trigger.find("Stat");
+	const auto operatorName = trigger.find("Operator");
+	const auto valueText = trigger.find("Value");
+	if (statName == trigger.end() || operatorName == trigger.end() || valueText == trigger.end()) return std::nullopt;
+
+	const auto stat = ToStat(statName->second);
+	const auto op = ToOperator(operatorName->second);
+	const auto value = ToNumber(valueText->second);
+	const auto skillID = ToCount(vars, "skillID");
+	const auto itemsRequired = ToCount(vars, "itemsRequired");
+	const auto setID = ToCount(vars, "skillSet");
+	if (!stat || !op || !value || !skillID || !itemsRequired || !setID) return std::nullopt;
+
+	// The template only waits between casts for a faction skill
+	float cooldown = 0.0f;
+	const auto isFaction = vars.find("isFactionSkill");
+	if (isFaction != vars.end() && isFaction->second == "true") {
+		const auto time = vars.find("factionCooldownTime");
+		const auto seconds = time == vars.end() ? std::nullopt : ToNumber(time->second);
+		if (seconds && *seconds > 0) cooldown = static_cast<float>(*seconds);
 	}
-	return nullptr;
+
+	return ItemSetStatTrigger{ *stat, *op, static_cast<float>(*value), *skillID, *itemsRequired, *setID, cooldown };
 }
 
 std::vector<ItemSetStatTrigger> ItemSetPassiveAbility::FindStatTriggers(uint32_t itemSetID, const std::vector<LOT>& items) {
@@ -133,7 +312,7 @@ std::vector<ItemSetStatTrigger> ItemSetPassiveAbility::FindStatTriggers(uint32_t
 
 		// Every item of a set carries the same script, but only one of them casts the skill
 		const auto alreadyFound = std::any_of(triggers.begin(), triggers.end(), [trigger](const ItemSetStatTrigger& found) {
-			return found.trigger == trigger->trigger && found.skillID == trigger->skillID;
+			return found.stat == trigger->stat && found.op == trigger->op && found.skillID == trigger->skillID;
 		});
 		if (!alreadyFound) triggers.push_back(*trigger);
 	}
@@ -171,7 +350,7 @@ std::vector<ItemSetPassiveAbility> ItemSetPassiveAbility::FindAbilities(uint32_t
 	std::vector<ItemSetPassiveAbility> abilities;
 
 	for (const auto& statTrigger : FindStatTriggers(itemSetID, items)) {
-		auto& ability = abilities.emplace_back(statTrigger.trigger, parent, itemSet);
+		auto& ability = abilities.emplace_back(PassiveAbilityTrigger::StatChanged, parent, itemSet);
 		ability.m_StatTrigger = statTrigger;
 	}
 

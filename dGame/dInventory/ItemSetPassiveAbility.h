@@ -1,6 +1,8 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -11,23 +13,44 @@ class ItemSet;
 
 enum class PassiveAbilityTrigger
 {
-	AssemblyImagination, // Less than 1 imagination
-	ParadoxHealth, // Less or equal to 1 health
-	SentinelArmor, // Less than 1 armor
-	VentureHealth, // Less than 3 health
+	StatChanged, // A stat condition of the set's script is met (see ItemSetStatTrigger)
 	EnemySmashed, // Enemy is smashed
 };
 
+/** The stat a set's stat trigger watches */
+enum class SetTriggerStat : uint8_t
+{
+	Health,
+	Armor,
+	Imagination,
+};
+
+/** How a set's stat trigger compares the stat to its value */
+enum class SetTriggerOperator : uint8_t
+{
+	Less,
+	LessEqual,
+	Greater,
+	GreaterEqual,
+	Equal,
+	NotEqual,
+};
+
 /**
- * What a stat-triggered set ability does, as set up by one of the live
- * server's res/scripts/equipmenttriggers item scripts.
+ * What a stat-triggered set ability does, as set up by one of the client's
+ * res/scripts/equipmenttriggers item scripts (read from the client, see ReadStatTriggerScript).
  */
 struct ItemSetStatTrigger {
-	PassiveAbilityTrigger trigger; // the Lua "trigger" var (stat + threshold)
-	uint32_t skillID; // the Lua "skillID" var
-	uint32_t itemsRequired; // the Lua "itemsRequired" var
-	uint32_t setID; // the Lua "skillSet" var: the ItemSets row the script belongs to
-	float cooldown; // the Lua "factionCooldownTime" var; 0 for scripts without "isFactionSkill"
+	SetTriggerStat stat; // the "trigger" var's Stat
+	SetTriggerOperator op; // the "trigger" var's Operator
+	float value; // the "trigger" var's Value
+	uint32_t skillID; // the "skillID" var
+	uint32_t itemsRequired; // the "itemsRequired" var
+	uint32_t setID; // the "skillSet" var: the ItemSets row the script belongs to
+	float cooldown; // the "factionCooldownTime" var; 0 for scripts without "isFactionSkill"
+
+	/** Whether a stat value meets the trigger's condition */
+	bool IsMet(SetTriggerStat changedStat, int32_t statValue) const;
 };
 
 /**
@@ -54,6 +77,13 @@ public:
 	 * @param trigger the trigger to attempt to fire
 	 */
 	void Trigger(PassiveAbilityTrigger trigger, Entity* target = nullptr);
+
+	/**
+	 * Attempts to trigger a stat ability for a stat update, a no-op unless it watches that stat and its condition is met
+	 * @param stat the stat that was updated
+	 * @param value the stat after the update
+	 */
+	void TriggerStat(SetTriggerStat stat, int32_t value);
 
 	/**
 	 * Activates the passive ability
@@ -83,10 +113,22 @@ public:
 	static std::vector<ItemSetOnKillSkill> FindOnKillSkills(const std::array<std::vector<uint32_t>, 5>& skillSets);
 
 	/**
-	 * The trigger a live equipmenttriggers script sets up, by the script's file name (any path, any case).
+	 * The trigger an equipmenttriggers script sets up, by the script's file name (any path, any case). The script is
+	 * read from the client's res/scripts/equipmenttriggers once; when the client has no such script, a warning is
+	 * logged once and no set has stat triggers.
 	 * @return nullptr when the script is not a set stat trigger
 	 */
 	static const ItemSetStatTrigger* GetStatTriggerForScript(std::string_view scriptName);
+
+	/**
+	 * Reads the trigger out of the text of a script that runs skillSetTriggerTemplate: its "trigger" (Stat, Operator,
+	 * Value), "skillID", "itemsRequired" and "skillSet" vars, and "factionCooldownTime" when "isFactionSkill" is true.
+	 * @return nullopt when the script is not a set stat trigger or a var is missing or unknown
+	 */
+	static std::optional<ItemSetStatTrigger> ParseStatTriggerScript(std::string_view text);
+
+	/** Forgets the scripts read so far, so the next lookup reads them again */
+	static void ClearStatTriggerCache();
 
 private:
 	void OnEnemySmashed(Entity* target);

@@ -2,11 +2,16 @@
 
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <map>
+#include <memory>
 #include <string>
 
 #include "GameDependencies.h"
 #include "ItemSetPassiveAbility.h"
+#include "AssetManager.h"
+#include "Game.h"
 #include "CDClientDatabase.h"
 #include "CDClientManager.h"
 #include "CDScriptComponentTable.h"
@@ -90,6 +95,65 @@ namespace {
 		}
 	}
 
+	// A skillSetTriggerTemplate script in the format the client's equipmenttriggers scripts have
+	std::string TriggerScript(const std::string& stat, const std::string& op, const std::string& value, uint32_t skill, uint32_t set, float factionCooldown = 0.0f) {
+		std::string script =
+			"require('equipmenttriggers/skillSetTriggerTemplate')\n\nfunction onStartup(self)\n"
+			"\t--conditions for firing the trigger\n"
+			"\tself:SetVar(\"trigger\", {Name=\"Low " + stat + "\", Stat=\"" + stat + "\", Operator=\"" + op + "\", Value=" + value + "} )\n"
+			"\t--skill to fire\n\tself:SetVar(\"skillID\", " + std::to_string(skill) + ")\n"
+			"\t--how many items from a given set they must have equipped before the skill fires.\n\tself:SetVar(\"itemsRequired\", 4)\n"
+			"\t--ID of the skill set they have to have equipped\n\tself:SetVar(\"skillSet\", " + std::to_string(set) + ")\n";
+		if (factionCooldown > 0.0f) {
+			script += "\t-- Confirms that this is a faction set skill trigger\n\tself:SetVar(\"isFactionSkill\", true)\n"
+				"\tself:SetVar(\"factionSkillReady\", true)\n\tself:SetVar(\"factionCooldownTime\", " + std::to_string(static_cast<int>(factionCooldown)) + ")\n";
+		}
+		return script + "end\n";
+	}
+
+	// A client folder with scripts/equipmenttriggers holding the given scripts (name -> text)
+	class ClientRes {
+	public:
+		explicit ClientRes(const std::map<std::string, std::string>& scripts) {
+			m_Root = std::filesystem::temp_directory_path() / (std::string("dlu_set_trigger_test_") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
+			std::filesystem::remove_all(m_Root);
+			std::filesystem::create_directories(m_Root / "res" / "scripts" / "equipmenttriggers");
+			std::ofstream(m_Root / "res" / "CDServer.sqlite").close(); // marks an unpacked client
+			for (const auto& [name, text] : scripts) {
+				std::ofstream(m_Root / "res" / "scripts" / "equipmenttriggers" / name, std::ios::binary) << text;
+			}
+			Game::assetManager = new AssetManager(m_Root);
+			ItemSetPassiveAbility::ClearStatTriggerCache();
+		}
+
+		~ClientRes() {
+			delete Game::assetManager;
+			Game::assetManager = nullptr;
+			ItemSetPassiveAbility::ClearStatTriggerCache();
+			std::filesystem::remove_all(m_Root);
+		}
+
+	private:
+		std::filesystem::path m_Root;
+	};
+
+	// The scripts the server used to hardcode: name -> stat, skill, set, cooldown
+	std::map<std::string, std::string> OldScripts() {
+		struct Old { const char* name; const char* stat; uint32_t skill; uint32_t set; float cooldown; };
+		constexpr Old old[] = {
+			{ "assembly1.lua", "IMAGINATION", 394, 2, 0 }, { "assembly2.lua", "IMAGINATION", 581, 3, 0 }, { "assembly3.lua", "IMAGINATION", 582, 4, 0 },
+			{ "assemblyengineer1.lua", "IMAGINATION", 394, 2, 11 }, { "assemblyengineer2.lua", "IMAGINATION", 581, 3, 11 }, { "assemblyengineer3.lua", "IMAGINATION", 582, 4, 11 },
+			{ "assemblyinventor1.lua", "IMAGINATION", 394, 25, 11 }, { "assemblyinventor2.lua", "IMAGINATION", 581, 26, 11 }, { "assemblyinventor3.lua", "IMAGINATION", 582, 27, 11 },
+			{ "assemblysummoner1.lua", "IMAGINATION", 394, 28, 11 }, { "assemblysummoner2.lua", "IMAGINATION", 581, 29, 11 }, { "assemblysummoner3.lua", "IMAGINATION", 582, 30, 11 },
+			{ "sentinelknight1.lua", "ARMOR", 559, 7, 0 }, { "sentinelknight2.lua", "ARMOR", 560, 8, 0 }, { "sentinelknight3.lua", "ARMOR", 561, 9, 0 },
+			{ "sentinelspaceranger1.lua", "ARMOR", 1101, 10, 0 }, { "sentinelspaceranger2.lua", "ARMOR", 1102, 11, 0 }, { "sentinelspaceranger3.lua", "ARMOR", 1103, 12, 0 },
+			{ "sentinelsamurai1.lua", "ARMOR", 562, 13, 0 }, { "sentinelsamurai2.lua", "ARMOR", 563, 14, 0 }, { "sentinelsamurai3.lua", "ARMOR", 564, 15, 0 },
+		};
+		std::map<std::string, std::string> scripts;
+		for (const auto& o : old) scripts[o.name] = TriggerScript(o.stat, "LESS", "1", o.skill, o.set, o.cooldown);
+		return scripts;
+	}
+
 	void LoadTables() {
 		CDClientManager::GetTable<CDScriptComponentTable>()->LoadValuesFromDatabase();
 		CDClientManager::GetTable<CDSkillBehaviorTable>()->LoadValuesFromDatabase();
@@ -97,10 +161,93 @@ namespace {
 	}
 }
 
-TEST(ItemSetPassiveAbilityTests, StatTriggerScriptLookupIgnoresPathAndCase) {
+// Reads trigger scripts from a written client folder (the logger is there for the missing script warning)
+class ItemSetPassiveAbilityClientTest : public GameDependenciesTest {
+protected:
+	void SetUp() override { SetUpDependencies(); }
+	void TearDown() override { TearDownDependencies(); }
+};
+
+TEST(ItemSetPassiveAbilityTests, ParsesTheClientScriptFormats) {
+	// The Assembly (plain and faction) and Sentinel variants as the client has them
+	const auto plain = ItemSetPassiveAbility::ParseStatTriggerScript(TriggerScript("IMAGINATION", "LESS", "1", 394, 2));
+	ASSERT_TRUE(plain);
+	EXPECT_EQ(plain->stat, SetTriggerStat::Imagination);
+	EXPECT_EQ(plain->op, SetTriggerOperator::Less);
+	EXPECT_FLOAT_EQ(plain->value, 1.0f);
+	EXPECT_EQ(plain->skillID, 394);
+	EXPECT_EQ(plain->itemsRequired, 4);
+	EXPECT_EQ(plain->setID, 2);
+	EXPECT_FLOAT_EQ(plain->cooldown, 0.0f);
+
+	const auto faction = ItemSetPassiveAbility::ParseStatTriggerScript(TriggerScript("IMAGINATION", "LESS", "1", 581, 26, 11));
+	ASSERT_TRUE(faction);
+	EXPECT_EQ(faction->setID, 26);
+	EXPECT_FLOAT_EQ(faction->cooldown, 11.0f);
+
+	const auto sentinel = ItemSetPassiveAbility::ParseStatTriggerScript(TriggerScript("ARMOR", "LESS", "1", 559, 7));
+	ASSERT_TRUE(sentinel);
+	EXPECT_EQ(sentinel->stat, SetTriggerStat::Armor);
+	EXPECT_EQ(sentinel->skillID, 559);
+}
+
+TEST(ItemSetPassiveAbilityTests, ParsesEveryStatAndOperator) {
+	const std::pair<const char*, SetTriggerOperator> operators[] = {
+		{ "LESS", SetTriggerOperator::Less }, { "LESS_EQUAL", SetTriggerOperator::LessEqual },
+		{ "GREATER", SetTriggerOperator::Greater }, { "GREATER_EQUAL", SetTriggerOperator::GreaterEqual },
+		{ "EQUAL", SetTriggerOperator::Equal }, { "NOT_EQUAL", SetTriggerOperator::NotEqual } };
+	const std::pair<const char*, SetTriggerStat> stats[] = {
+		{ "HEALTH", SetTriggerStat::Health }, { "ARMOR", SetTriggerStat::Armor }, { "IMAGINATION", SetTriggerStat::Imagination } };
+	for (const auto& [statName, stat] : stats) {
+		for (const auto& [opName, op] : operators) {
+			const auto trigger = ItemSetPassiveAbility::ParseStatTriggerScript(TriggerScript(statName, opName, "3", 1, 1));
+			ASSERT_TRUE(trigger) << statName << " " << opName;
+			EXPECT_EQ(trigger->stat, stat);
+			EXPECT_EQ(trigger->op, op);
+			EXPECT_FLOAT_EQ(trigger->value, 3.0f);
+		}
+	}
+}
+
+TEST(ItemSetPassiveAbilityTests, RejectsScriptsThatAreNoSetTrigger) {
+	// Not running the template, missing vars, unknown stat or operator, commented out vars
+	EXPECT_FALSE(ItemSetPassiveAbility::ParseStatTriggerScript("function onFactionTriggerItemEquipped(self)\nself:SetVar(\"skillID\", 1)\nend"));
+	EXPECT_FALSE(ItemSetPassiveAbility::ParseStatTriggerScript(""));
+	EXPECT_FALSE(ItemSetPassiveAbility::ParseStatTriggerScript("require('equipmenttriggers/skillSetTriggerTemplate')\nfunction onStartup(self)\nself:SetVar(\"skillID\", 1)\nend"));
+	EXPECT_FALSE(ItemSetPassiveAbility::ParseStatTriggerScript(TriggerScript("MANA", "LESS", "1", 1, 1)));
+	EXPECT_FALSE(ItemSetPassiveAbility::ParseStatTriggerScript(TriggerScript("ARMOR", "NEAR", "1", 1, 1)));
+	auto commented = TriggerScript("ARMOR", "LESS", "1", 559, 7);
+	commented.replace(commented.find("self:SetVar(\"skillSet\""), 0, "--");
+	EXPECT_FALSE(ItemSetPassiveAbility::ParseStatTriggerScript(commented));
+}
+
+TEST(ItemSetPassiveAbilityTests, OperatorsCompareTheStatToTheValue) {
+	const auto met = [](SetTriggerOperator op, int32_t value, SetTriggerStat stat = SetTriggerStat::Armor) {
+		const ItemSetStatTrigger trigger{ SetTriggerStat::Armor, op, 1.0f, 1, 4, 1, 0.0f };
+		return trigger.IsMet(stat, value);
+	};
+	EXPECT_TRUE(met(SetTriggerOperator::Less, 0));
+	EXPECT_FALSE(met(SetTriggerOperator::Less, 1));
+	EXPECT_TRUE(met(SetTriggerOperator::LessEqual, 1));
+	EXPECT_FALSE(met(SetTriggerOperator::LessEqual, 2));
+	EXPECT_TRUE(met(SetTriggerOperator::Greater, 2));
+	EXPECT_FALSE(met(SetTriggerOperator::Greater, 1));
+	EXPECT_TRUE(met(SetTriggerOperator::GreaterEqual, 1));
+	EXPECT_FALSE(met(SetTriggerOperator::GreaterEqual, 0));
+	EXPECT_TRUE(met(SetTriggerOperator::Equal, 1));
+	EXPECT_FALSE(met(SetTriggerOperator::Equal, 0));
+	EXPECT_TRUE(met(SetTriggerOperator::NotEqual, 0));
+	EXPECT_FALSE(met(SetTriggerOperator::NotEqual, 1));
+	// Another stat never meets it
+	EXPECT_FALSE(met(SetTriggerOperator::Less, 0, SetTriggerStat::Imagination));
+}
+
+TEST_F(ItemSetPassiveAbilityClientTest, StatTriggerScriptLookupIgnoresPathAndCase) {
+	ClientRes client(OldScripts());
+
 	const auto* trigger = ItemSetPassiveAbility::GetStatTriggerForScript("scripts\\equipmenttriggers\\assemblyInventor2.lua");
 	ASSERT_NE(trigger, nullptr);
-	EXPECT_EQ(trigger->trigger, PassiveAbilityTrigger::AssemblyImagination);
+	EXPECT_EQ(trigger->stat, SetTriggerStat::Imagination);
 	EXPECT_EQ(trigger->skillID, 581);
 	EXPECT_EQ(trigger->itemsRequired, 4);
 	EXPECT_EQ(trigger->setID, 26);
@@ -108,12 +255,35 @@ TEST(ItemSetPassiveAbilityTests, StatTriggerScriptLookupIgnoresPathAndCase) {
 
 	trigger = ItemSetPassiveAbility::GetStatTriggerForScript("scripts/equipmenttriggers/sentinelKnight1.lua");
 	ASSERT_NE(trigger, nullptr);
-	EXPECT_EQ(trigger->trigger, PassiveAbilityTrigger::SentinelArmor);
+	EXPECT_EQ(trigger->stat, SetTriggerStat::Armor);
 	EXPECT_EQ(trigger->skillID, 559);
 	EXPECT_EQ(trigger->setID, 7);
 
+	// Not in the folder, and not a trigger script
 	EXPECT_EQ(ItemSetPassiveAbility::GetStatTriggerForScript("scripts\\equipmenttriggers\\gempack.lua"), nullptr);
 	EXPECT_EQ(ItemSetPassiveAbility::GetStatTriggerForScript(""), nullptr);
+}
+
+TEST_F(ItemSetPassiveAbilityClientTest, OtherStatsAndOperatorsWorkWithoutCodeChanges) {
+	ClientRes client({ { "custom.lua", TriggerScript("HEALTH", "LESS_EQUAL", "2", 393, 99) } });
+	const auto* trigger = ItemSetPassiveAbility::GetStatTriggerForScript("scripts\\equipmenttriggers\\custom.lua");
+	ASSERT_NE(trigger, nullptr);
+	EXPECT_TRUE(trigger->IsMet(SetTriggerStat::Health, 2));
+	EXPECT_FALSE(trigger->IsMet(SetTriggerStat::Health, 3));
+	EXPECT_FALSE(trigger->IsMet(SetTriggerStat::Armor, 0));
+}
+
+TEST_F(ItemSetPassiveAbilityClientTest, MissingClientScriptsGiveNoTriggers) {
+	// No client at all
+	ItemSetPassiveAbility::ClearStatTriggerCache();
+	Game::assetManager = nullptr;
+	EXPECT_EQ(ItemSetPassiveAbility::GetStatTriggerForScript("scripts\\equipmenttriggers\\assembly1.lua"), nullptr);
+
+	// A client without the folder
+	ClientRes client({});
+	std::filesystem::remove_all(std::filesystem::temp_directory_path() / (std::string("dlu_set_trigger_test_") + ::testing::UnitTest::GetInstance()->current_test_info()->name()) / "res" / "scripts");
+	EXPECT_EQ(ItemSetPassiveAbility::GetStatTriggerForScript("scripts\\equipmenttriggers\\sentinelknight1.lua"), nullptr);
+	EXPECT_TRUE(ItemSetPassiveAbility::FindStatTriggers(7, {}).empty());
 }
 
 // A small CDClient: items 90001-90002 carry the Summoner rank 1 script, 90003 the Knight rank 1 script and
@@ -138,11 +308,15 @@ protected:
 			CDClientDatabase::ExecuteDML(sql);
 		}
 		LoadTables();
+		m_Client = std::make_unique<ClientRes>(OldScripts());
 	}
 
 	void TearDown() override {
+		m_Client.reset();
 		TearDownDependencies();
 	}
+
+	std::unique_ptr<ClientRes> m_Client;
 };
 
 TEST_F(ItemSetPassiveAbilityFixtureTest, StatTriggersComeFromTheItemScriptsOfThatSet) {
@@ -150,14 +324,14 @@ TEST_F(ItemSetPassiveAbilityFixtureTest, StatTriggersComeFromTheItemScriptsOfTha
 
 	const auto summoner = ItemSetPassiveAbility::FindStatTriggers(28, items);
 	ASSERT_EQ(summoner.size(), 1); // two items carry the script, the skill is cast once
-	EXPECT_EQ(summoner[0].trigger, PassiveAbilityTrigger::AssemblyImagination);
+	EXPECT_EQ(summoner[0].stat, SetTriggerStat::Imagination);
 	EXPECT_EQ(summoner[0].skillID, 394);
 	EXPECT_EQ(summoner[0].itemsRequired, 4);
 	EXPECT_FLOAT_EQ(summoner[0].cooldown, 11.0f);
 
 	const auto knight = ItemSetPassiveAbility::FindStatTriggers(7, items);
 	ASSERT_EQ(knight.size(), 1);
-	EXPECT_EQ(knight[0].trigger, PassiveAbilityTrigger::SentinelArmor);
+	EXPECT_EQ(knight[0].stat, SetTriggerStat::Armor);
 	EXPECT_EQ(knight[0].skillID, 559);
 
 	// The scripts only fire for the set they were written for
@@ -195,22 +369,26 @@ protected:
 		CDClientDatabase::Connect(path);
 		CDClientDatabase::ExecuteDML("PRAGMA query_only = ON;"); // never write to the live CDClient
 		LoadTables();
+		m_Client = std::make_unique<ClientRes>(OldScripts());
 	}
 
 	void TearDown() override {
+		m_Client.reset();
 		if (!IsSkipped()) TearDownDependencies();
 	}
+
+	std::unique_ptr<ClientRes> m_Client;
 };
 
 TEST_F(ItemSetPassiveAbilityLiveDataTest, StatTriggersMatchTheOldHardcodedSets) {
 	// set ID -> (trigger, skill) the server used to hardcode, all at 4 items
-	const std::map<uint32_t, std::pair<PassiveAbilityTrigger, uint32_t>> expected = {
-		{ 2, { PassiveAbilityTrigger::AssemblyImagination, 394 } }, { 25, { PassiveAbilityTrigger::AssemblyImagination, 394 } }, { 28, { PassiveAbilityTrigger::AssemblyImagination, 394 } },
-		{ 3, { PassiveAbilityTrigger::AssemblyImagination, 581 } }, { 26, { PassiveAbilityTrigger::AssemblyImagination, 581 } }, { 29, { PassiveAbilityTrigger::AssemblyImagination, 581 } },
-		{ 4, { PassiveAbilityTrigger::AssemblyImagination, 582 } }, { 27, { PassiveAbilityTrigger::AssemblyImagination, 582 } }, { 30, { PassiveAbilityTrigger::AssemblyImagination, 582 } },
-		{ 7, { PassiveAbilityTrigger::SentinelArmor, 559 } }, { 8, { PassiveAbilityTrigger::SentinelArmor, 560 } }, { 9, { PassiveAbilityTrigger::SentinelArmor, 561 } },
-		{ 10, { PassiveAbilityTrigger::SentinelArmor, 1101 } }, { 11, { PassiveAbilityTrigger::SentinelArmor, 1102 } }, { 12, { PassiveAbilityTrigger::SentinelArmor, 1103 } },
-		{ 13, { PassiveAbilityTrigger::SentinelArmor, 562 } }, { 14, { PassiveAbilityTrigger::SentinelArmor, 563 } }, { 15, { PassiveAbilityTrigger::SentinelArmor, 564 } },
+	const std::map<uint32_t, std::pair<SetTriggerStat, uint32_t>> expected = {
+		{ 2, { SetTriggerStat::Imagination, 394 } }, { 25, { SetTriggerStat::Imagination, 394 } }, { 28, { SetTriggerStat::Imagination, 394 } },
+		{ 3, { SetTriggerStat::Imagination, 581 } }, { 26, { SetTriggerStat::Imagination, 581 } }, { 29, { SetTriggerStat::Imagination, 581 } },
+		{ 4, { SetTriggerStat::Imagination, 582 } }, { 27, { SetTriggerStat::Imagination, 582 } }, { 30, { SetTriggerStat::Imagination, 582 } },
+		{ 7, { SetTriggerStat::Armor, 559 } }, { 8, { SetTriggerStat::Armor, 560 } }, { 9, { SetTriggerStat::Armor, 561 } },
+		{ 10, { SetTriggerStat::Armor, 1101 } }, { 11, { SetTriggerStat::Armor, 1102 } }, { 12, { SetTriggerStat::Armor, 1103 } },
+		{ 13, { SetTriggerStat::Armor, 562 } }, { 14, { SetTriggerStat::Armor, 563 } }, { 15, { SetTriggerStat::Armor, 564 } },
 	};
 
 	for (uint32_t setID = 1; setID <= 60; ++setID) {
@@ -221,11 +399,34 @@ TEST_F(ItemSetPassiveAbilityLiveDataTest, StatTriggersMatchTheOldHardcodedSets) 
 			continue;
 		}
 		ASSERT_EQ(triggers.size(), 1) << "set " << setID;
-		EXPECT_EQ(triggers[0].trigger, it->second.first) << "set " << setID;
+		EXPECT_EQ(triggers[0].stat, it->second.first) << "set " << setID;
 		EXPECT_EQ(triggers[0].skillID, it->second.second) << "set " << setID;
 		EXPECT_EQ(triggers[0].itemsRequired, 4) << "set " << setID;
 		// The faction (Assembly) scripts have an 11 second cooldown, the Sentinel scripts none
-		EXPECT_FLOAT_EQ(triggers[0].cooldown, it->second.first == PassiveAbilityTrigger::AssemblyImagination ? 11.0f : 0.0f) << "set " << setID;
+		EXPECT_FLOAT_EQ(triggers[0].cooldown, it->second.first == SetTriggerStat::Imagination ? 11.0f : 0.0f) << "set " << setID;
+	}
+}
+
+// The client's own scripts, when DLU_CLIENT_RES names its res folder, give the sets the server used to hardcode
+TEST(ItemSetPassiveAbilityTests, TheClientScriptsMatchTheOldHardcodedValues) {
+	const char* res = std::getenv("DLU_CLIENT_RES");
+	if (!res) GTEST_SKIP() << "DLU_CLIENT_RES is not set";
+
+	for (const auto& [name, text] : OldScripts()) {
+		const auto expected = ItemSetPassiveAbility::ParseStatTriggerScript(text);
+		std::ifstream file(std::filesystem::path(res) / "scripts" / "equipmenttriggers" / name, std::ios::binary);
+		ASSERT_TRUE(file) << name;
+		const std::string real((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+		const auto parsed = ItemSetPassiveAbility::ParseStatTriggerScript(real);
+		ASSERT_TRUE(parsed) << name;
+		ASSERT_TRUE(expected) << name;
+		EXPECT_EQ(parsed->stat, expected->stat) << name;
+		EXPECT_EQ(parsed->op, expected->op) << name;
+		EXPECT_FLOAT_EQ(parsed->value, expected->value) << name;
+		EXPECT_EQ(parsed->skillID, expected->skillID) << name;
+		EXPECT_EQ(parsed->itemsRequired, expected->itemsRequired) << name;
+		EXPECT_EQ(parsed->setID, expected->setID) << name;
+		EXPECT_FLOAT_EQ(parsed->cooldown, expected->cooldown) << name;
 	}
 }
 

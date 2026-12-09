@@ -1579,8 +1579,18 @@ void InventoryComponent::TriggerPassiveAbility(PassiveAbilityTrigger trigger, En
 
 bool InventoryComponent::OnCheckTriggersAndFireIfNeeded(GameMessages::CheckTriggersAndFireIfNeeded& check) {
 	using Trigger = GameMessages::CheckTriggersAndFireIfNeeded;
-	if (check.triggerType == Trigger::Armor && check.param2 < 1) TriggerPassiveAbility(PassiveAbilityTrigger::SentinelArmor);
-	else if (check.triggerType == Trigger::Imagination && check.param2 < 1) TriggerPassiveAbility(PassiveAbilityTrigger::AssemblyImagination);
+	SetTriggerStat stat;
+	switch (check.triggerType) {
+	case Trigger::Health: stat = SetTriggerStat::Health; break;
+	case Trigger::Armor: stat = SetTriggerStat::Armor; break;
+	case Trigger::Imagination: stat = SetTriggerStat::Imagination; break;
+	default: return true;
+	}
+
+	// The set scripts' own conditions (stat, operator, value) decide
+	for (auto* set : m_Itemsets) {
+		set->TriggerStat(stat, check.param2);
+	}
 	return true;
 }
 
