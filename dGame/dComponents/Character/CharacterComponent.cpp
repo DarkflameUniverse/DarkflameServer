@@ -126,6 +126,7 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&CharacterComponent::MsgRequestActivitySummaryLeaderboardData);
 	RegisterMsg(&CharacterComponent::MsgActivityStateChangeRequest);
 	RegisterMsg(&CharacterComponent::MsgCinematicUpdate);
+	RegisterMsg(&CharacterComponent::MsgGetFactionTokenType);
 }
 
 bool CharacterComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
@@ -1617,4 +1618,27 @@ bool CharacterComponent::MsgCancelDonationOnPlayer(GameMessages::NetGameMsgEvent
 	}
 	m_CurrentInteracting = LWOOBJID_EMPTY;
 	return true;
+}
+
+bool CharacterComponent::MsgGetFactionTokenType(GameMessages::GetFactionTokenType& tokenMsg) {
+	GameMessages::GetFlag getFlagMsg{};
+
+	getFlagMsg.flagID = ePlayerFlag::ASSEMBLY_FACTION;
+	m_Parent->HandleMsg(getFlagMsg);
+	if (getFlagMsg.flag) tokenMsg.tokenType = 8318;
+
+	getFlagMsg.flagID = ePlayerFlag::SENTINEL_FACTION;
+	m_Parent->HandleMsg(getFlagMsg);
+	if (getFlagMsg.flag) tokenMsg.tokenType = 8319;
+
+	getFlagMsg.flagID = ePlayerFlag::PARADOX_FACTION;
+	m_Parent->HandleMsg(getFlagMsg);
+	if (getFlagMsg.flag) tokenMsg.tokenType = 8320;
+
+	getFlagMsg.flagID = ePlayerFlag::VENTURE_FACTION;
+	m_Parent->HandleMsg(getFlagMsg);
+	if (getFlagMsg.flag) tokenMsg.tokenType = 8321;
+
+	LOG("Returning token type %i", tokenMsg.tokenType);
+	return tokenMsg.tokenType != LOT_NULL;
 }

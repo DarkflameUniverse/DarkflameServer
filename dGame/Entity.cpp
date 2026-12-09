@@ -504,8 +504,6 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgModularBuildMoveAndEquip);
 	RegisterMsg(&Entity::MsgModularBuildConvertModel);
 	RegisterMsg(&Entity::MsgUnUseBBBModel);
-	RegisterMsg(&Entity::MsgDropClientLoot);
-	RegisterMsg(&Entity::MsgGetFactionTokenType);
 	RegisterMsg(&Entity::MsgChildRemoved);
 	RegisterMsg(&Entity::MsgFireEventServerSide);
 	/**
@@ -2026,49 +2024,6 @@ bool Entity::MsgRequestServerObjectInfo(GameMessages::RequestServerObjectInfoEve
 		uiMessage.SendToClient(client->GetSystemAddress());
 	}
 	return true;
-}
-
-bool Entity::MsgDropClientLoot(GameMessages::DropClientLootEvent& event) {
-	const auto& dropLootMsg = event.msg;
-	if (dropLootMsg.item != LOT_NULL && dropLootMsg.item != 0) {
-		const auto* const source = Game::entityManager->GetEntity(dropLootMsg.sourceID);
-		Loot::Info info{
-			.id = dropLootMsg.lootID,
-			.lot = dropLootMsg.item,
-			.count = dropLootMsg.count,
-			.sourceLot = source ? source->GetLOT() : 0,
-		};
-		AddLootItem(info);
-	}
-
-	if (dropLootMsg.item == LOT_NULL && dropLootMsg.currency != 0) {
-		RegisterCoinDrop(dropLootMsg.currency);
-	}
-
-	return true;
-}
-
-bool Entity::MsgGetFactionTokenType(GameMessages::GetFactionTokenType& tokenMsg) {
-	GameMessages::GetFlag getFlagMsg{};
-
-	getFlagMsg.flagID = ePlayerFlag::ASSEMBLY_FACTION;
-	HandleMsg(getFlagMsg);
-	if (getFlagMsg.flag) tokenMsg.tokenType = 8318;
-
-	getFlagMsg.flagID = ePlayerFlag::SENTINEL_FACTION;
-	HandleMsg(getFlagMsg);
-	if (getFlagMsg.flag) tokenMsg.tokenType = 8319;
-
-	getFlagMsg.flagID = ePlayerFlag::PARADOX_FACTION;
-	HandleMsg(getFlagMsg);
-	if (getFlagMsg.flag) tokenMsg.tokenType = 8320;
-
-	getFlagMsg.flagID = ePlayerFlag::VENTURE_FACTION;
-	HandleMsg(getFlagMsg);
-	if (getFlagMsg.flag) tokenMsg.tokenType = 8321;
-
-	LOG("Returning token type %i", tokenMsg.tokenType);
-	return tokenMsg.tokenType != LOT_NULL;
 }
 
 bool Entity::MsgChildRemoved(GameMessages::ChildRemoved& msg) {

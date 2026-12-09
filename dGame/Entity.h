@@ -33,8 +33,6 @@ namespace GameMessages {
 	struct ModularBuildMoveAndEquip;
 	struct ModularBuildConvertModel;
 	struct UnUseBBBModel;
-	struct DropClientLoot;
-	struct GetFactionTokenType;
 	struct RequestUse;
 	struct ChildRemoved;
 	struct ZoneLoadedInfo;
@@ -204,8 +202,6 @@ public:
 	bool MsgModularBuildMoveAndEquip(GameMessages::NetGameMsgEvent<GameMessages::ModularBuildMoveAndEquip>& event);
 	bool MsgModularBuildConvertModel(GameMessages::NetGameMsgEvent<GameMessages::ModularBuildConvertModel>& event);
 	bool MsgUnUseBBBModel(GameMessages::NetGameMsgEvent<GameMessages::UnUseBBBModel>& event);
-	bool MsgDropClientLoot(GameMessages::NetGameMsgEvent<GameMessages::DropClientLoot>& event);
-	bool MsgGetFactionTokenType(GameMessages::GetFactionTokenType& msg);
 	bool MsgChildRemoved(GameMessages::ChildRemoved& msg);
 	// A client's script fired an event at this object's server script (FireEventServerSide). The object's only handler
 	// (the client's request protocol: one per object): a launchpad's "ZonePlayer" sends on the player it launched, an entrance's

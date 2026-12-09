@@ -23,6 +23,7 @@ namespace GameMessages {
 	struct RequestSmashPlayer;
 	struct RequestResurrect;
 	struct Resurrect;
+	struct DropClientLoot;
 };
 
 namespace CppScripts {
@@ -564,6 +565,10 @@ public:
 	bool MsgRequestResurrect(GameMessages::NetGameMsgEvent<GameMessages::RequestResurrect>& event);
 	// The player has resurrected: the zone's scripts hear of it
 	bool MsgResurrect(GameMessages::NetGameMsgEvent<GameMessages::Resurrect>& event);
+
+	// A drop for the player (sent to the object's own player as a server-internal event): registers the loot item or
+	// the coins on the player so the pickup can be checked
+	bool MsgDropClientLoot(GameMessages::NetGameMsgEvent<GameMessages::DropClientLoot>& event);
 
 	void SetIsDead(const bool value) { m_IsDead = value; }
 

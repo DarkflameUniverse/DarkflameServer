@@ -7,6 +7,7 @@
 #include "Character.h"
 #include "CharacterComponent.h"
 #include "Entity.h"
+#include "GameMessageHandler.h"
 #include "EntityManager.h"
 #include "InventoryComponent.h"
 #include "InventoryMessages.h"
@@ -51,6 +52,7 @@ protected:
 		CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>().insert_or_assign(static_cast<uint64_t>(info.lot), 0);
 		entity = std::make_unique<Entity>(PLAYER, info);
 		inventory = entity->AddComponent<InventoryComponent>(-1);
+		entity->AddComponent<DestroyableComponent>(-1); // owns DropClientLoot
 		character = std::make_unique<Character>(1, nullptr);
 		entity->SetCharacter(character.get());
 		entity->AddComponent<CharacterComponent>(-1, character.get(), ClientAddress())->InitializeStatisticsFromString("");
@@ -121,7 +123,7 @@ protected:
 		drop.count = 1;
 		drop.lootID = lootId;
 		GameMessages::DropClientLootEvent event(drop);
-		entity->MsgDropClientLoot(event);
+		entity->HandleMsg(event);
 		ClearSent();
 		entity->PickupItem(lootId);
 	}
@@ -245,4 +247,20 @@ TEST_F(LootMetricsTests, QuickbuildTakesItsCostAsTheSource) {
 	EXPECT_EQ(inventory->GetLotCount(BRICK), 2u);
 
 	pedestal.reset();
+}
+
+// DropClientLoot is the destroyable component's: it registers the item on the player, and no client packet can name it
+TEST_F(LootMetricsTests, TheDestroyableComponentOwnsDropClientLoot) {
+	GameMessages::DropClientLoot drop;
+	drop.target = PLAYER;
+	drop.ownerID = PLAYER;
+	drop.item = ITEM;
+	drop.count = 1;
+	drop.lootID = 0x1000000000008001LL;
+	GameMessages::DropClientLootEvent event(drop);
+	EXPECT_TRUE(entity->HandleMsg(event));
+
+	Entity bare(PLAYER + 7, info);
+	EXPECT_FALSE(bare.HandleMsg(event));
+	EXPECT_EQ(GameMessageHandler::CreateReceived(MessageType::Game::DROP_CLIENT_LOOT), nullptr);
 }
