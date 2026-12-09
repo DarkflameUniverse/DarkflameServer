@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 #include <map>
 #include "ePlayerFlag.h"
 
@@ -19,7 +20,8 @@ static std::map<std::u16string, uint32_t> ElementMissions = {
 
 class NjNPCMissionSpinjitzuServer : virtual public CppScripts::Script {
 public:
-	void OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event);
 private:
 	const std::u16string ElementVariable = u"element";
 };
