@@ -291,38 +291,53 @@ void TradeComponent::Perform(TradeComponent& partner) {
 	recordCoins(coinsA, characterA->GetID(), characterB->GetID());
 	recordCoins(coinsB, characterB->GetID(), characterA->GetID());
 
-	const auto tradeId = m_TradeId;
-	const auto giveItems = [zone, tradeId](const std::vector<TradeItem>& items, InventoryComponent* from, MissionComponent* fromMissions,
-		InventoryComponent* to, const LWOOBJID fromCharacter, const LWOOBJID toCharacter) {
+	// Every offered item is taken from both players before any is given, so what a player gives makes room for what
+	// they get (CanPerform counted it that way) and nothing is given into a full inventory
+	struct TakenItem {
+		LWOOBJID itemId;
+		LOT lot;
+		uint32_t count;
+		bool whole;
+		LwoNameValue config;
+		LWOOBJID subKey;
+		bool bound;
+	};
+	const auto takeItems = [](const std::vector<TradeItem>& items, InventoryComponent& from, MissionComponent& fromMissions) {
+		std::vector<TakenItem> taken;
 		for (const auto& tradeItem : items) {
-			auto* itemToRemove = from->FindItemById(tradeItem.itemId);
+			auto* itemToRemove = from.FindItemById(tradeItem.itemId);
 			if (!itemToRemove || itemToRemove->GetCount() < tradeItem.itemCount) continue;
 
 			// A whole item keeps its data (subkey, config) but gets a new object id, as upstream: reusing the id would
 			// leave two objects with one id if the server stopped between the two players' saves. A stack merges into
 			// the other player's stack. new_item_id records where the items ended up, so the chain can be followed.
 			const bool whole = itemToRemove->GetCount() == tradeItem.itemCount;
-			const auto config = itemToRemove->GetConfig();
-			const auto subKey = itemToRemove->GetSubKey();
-			const auto bound = itemToRemove->GetBound();
-			// Taking the whole stack removes the item, so read its LOT first
-			const LOT lot = itemToRemove->GetLot();
+			// Taking the whole stack removes the item, so read it first
+			taken.push_back({ tradeItem.itemId, itemToRemove->GetLot(), tradeItem.itemCount, whole,
+				whole ? itemToRemove->GetConfig() : LwoNameValue{}, whole ? itemToRemove->GetSubKey() : LWOOBJID_EMPTY,
+				whole && itemToRemove->GetBound() });
 			itemToRemove->SetCount(itemToRemove->GetCount() - tradeItem.itemCount);
-			fromMissions->Progress(eMissionTaskType::GATHER, lot, LWOOBJID_EMPTY, "", -static_cast<int32_t>(tradeItem.itemCount));
+			fromMissions.Progress(eMissionTaskType::GATHER, taken.back().lot, LWOOBJID_EMPTY, "", -static_cast<int32_t>(tradeItem.itemCount));
+		}
+		return taken;
+	};
+	const auto tradeId = m_TradeId;
+	const auto giveItems = [zone, tradeId](const std::vector<TakenItem>& items, InventoryComponent& to, const LWOOBJID fromCharacter, const LWOOBJID toCharacter) {
+		for (const auto& item : items) {
 			// Live sent the trade's ID with the traded items
 			ReceiveItemOptions options{};
 			options.metrics.transactionId = tradeId;
-			const auto received = whole
-				? to->ReceiveItem(LWOOBJID_EMPTY, lot, tradeItem.itemCount, eLootSourceType::TRADE, config, subKey, bound, options)
-				: to->ReceiveItem(LWOOBJID_EMPTY, lot, tradeItem.itemCount, eLootSourceType::TRADE, {}, LWOOBJID_EMPTY, false, options);
+			const auto received = to.ReceiveItem(LWOOBJID_EMPTY, item.lot, item.count, eLootSourceType::TRADE, item.config, item.subKey, item.bound, options);
 
-			EconomyLedger::RecordTransfer({ .method = IEconomyLedger::eTransferMethod::TRADE, .itemId = tradeItem.itemId, .newItemId = received.id,
-				.lot = lot, .count = tradeItem.itemCount, .fromCharacter = fromCharacter, .toCharacter = toCharacter, .zone = zone,
+			EconomyLedger::RecordTransfer({ .method = IEconomyLedger::eTransferMethod::TRADE, .itemId = item.itemId, .newItemId = received.id,
+				.lot = item.lot, .count = item.count, .fromCharacter = fromCharacter, .toCharacter = toCharacter, .zone = zone,
 				.merged = received.merged });
 		}
 	};
-	giveItems(m_Items, inventoryA, missionsA, inventoryB, characterA->GetID(), characterB->GetID());
-	giveItems(partner.m_Items, inventoryB, missionsB, inventoryA, characterB->GetID(), characterA->GetID());
+	const auto takenA = takeItems(m_Items, *inventoryA, *missionsA);
+	const auto takenB = takeItems(partner.m_Items, *inventoryB, *missionsB);
+	giveItems(takenA, *inventoryB, characterA->GetID(), characterB->GetID());
+	giveItems(takenB, *inventoryA, characterB->GetID(), characterA->GetID());
 
 	characterA->SaveXMLToDatabase();
 	characterB->SaveXMLToDatabase();
