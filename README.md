@@ -66,6 +66,11 @@ A web dashboard for running and moderating a server, started and supervised by m
   notes, status and history. The client's system info as it reports it at login (OS, memory, video card, CPU): each
   account's reports on its page and every report browsable, with unreliable values marked and each caveat as a tooltip.
 * **Guilds:** pending guild names in the review queue, guild pages with their chat.
+* **Server-internal messages on their client owners (2026-12-09):** the stat check of a health, armor or imagination
+  update (CheckTriggersAndFireIfNeeded) is answered by the faction trigger component (the player has one, as the client's
+  own player does) which runs the equipped item sets' stat triggers; the loot drop registration (DropClientLoot) is the
+  destroyable component's and the faction token question (GetFactionTokenType) the character component's. None of them is
+  in the client dispatch table.
 * **Properties:** property pages with models, rent, reputation, moderation, import/remove/reprocess of models, a 3D
   property view that plays model behaviours, and a public property showcase.
 * **Economy:** economy reports, contraband list with flagging and optional removal, saved views and report emails.
