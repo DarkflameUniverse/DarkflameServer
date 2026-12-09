@@ -22,7 +22,14 @@ namespace {
 	};
 }
 
-void NtBcSubmitServer::OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {
+void NtBcSubmitServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NtBcSubmitServer::OnMissionDialogueOK>();
+}
+
+void NtBcSubmitServer::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 	auto* missionComponent = target->GetComponent<MissionComponent>();
 	if (!missionComponent) return;
 

@@ -1,4 +1,5 @@
 #include "NtFactionSpyServer.h"
+#include "GeneralUtils.h"
 #include "Character.h"
 #include "ProximityMonitorComponent.h"
 #include "InventoryComponent.h"
@@ -32,7 +33,15 @@ void NtFactionSpyServer::SetVariables(Entity* self) {
 	self->SetVar<std::vector<LWOOBJID>>(m_SpyCinematicObjectsVariable, { self->GetObjectID() });
 }
 
-void NtFactionSpyServer::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void NtFactionSpyServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NtFactionSpyServer::OnProximityUpdate>();
+	registrar.Register<&NtFactionSpyServer::OnCinematicUpdate>();
+}
+
+void NtFactionSpyServer::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (name == m_ProximityName && status == "ENTER" && IsSpy(self, entering)) {
 		auto cinematic = self->GetVar<std::u16string>(m_SpyCinematicVariable);
 		if (!cinematic.empty()) {
@@ -69,9 +78,13 @@ bool NtFactionSpyServer::IsSpy(Entity* self, Entity* possibleSpy) {
 		&& character != nullptr && !character->GetPlayerFlag(spyData.flagID);
 }
 
-void NtFactionSpyServer::OnCinematicUpdate(Entity* self, Entity* sender, eCinematicEvent event,
-	const std::u16string& pathName, float_t pathTime, float_t totalTime,
-	int32_t waypoint) {
+void NtFactionSpyServer::OnCinematicUpdate(Entity* self, GameMessages::CinematicUpdateEvent& gameMsg) {
+	[[maybe_unused]] Entity* sender = gameMsg.sender;
+	[[maybe_unused]] eCinematicEvent event = gameMsg.msg.event;
+	[[maybe_unused]] const std::u16string& pathName = gameMsg.msg.pathName;
+	[[maybe_unused]] float_t pathTime = gameMsg.msg.pathTime;
+	[[maybe_unused]] float_t totalTime = gameMsg.msg.overallTime;
+	[[maybe_unused]] int32_t waypoint = gameMsg.msg.waypoint;
 
 	const auto& cinematicRoot = self->GetVar<std::u16string>(m_CinematicRootVariable);
 	auto pathNameCopy = std::u16string(pathName); // Mutable copy

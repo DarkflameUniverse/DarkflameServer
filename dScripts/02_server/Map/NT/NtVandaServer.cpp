@@ -19,5 +19,5 @@ void NtVandaServer::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialo
 			inventoryComponent->RemoveItem(alienPartLot, 1, eInventoryType::ALL);
 		}
 	}
-	NtBcSubmitServer::OnMissionDialogueOK(self, target, missionID, missionState);
+	NtBcSubmitServer::OnMissionDialogueOK(self, event);
 }

@@ -2,10 +2,12 @@
 #define __NTBCSUBMITSERVER__H__
 
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class NtBcSubmitServer : public virtual CppScripts::Script {
 public:
-	void OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event);
 };
 
 #endif  //!__NTBCSUBMITSERVER__H__
