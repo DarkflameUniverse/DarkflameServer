@@ -148,6 +148,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * **Property models on the wire as live (2026-12-08):** a model's block carries the model type from its config
   (live sent -1, 0 or 2 there, matching the config), not always standard, so a model set to another type in the
   behavior editor is sent as that type.
+* **Property model config as live (2026-12-08):** placed premade models never given a type carry modelType -1 and
+  brick built ones 2 (so premade models with animations animate, as live); modelBehaviors is the behavior count, sent
+  only on models with behaviors; the type the behavior editor gives a model is saved (properties_contents.model_type,
+  new migration) and sent on the next load.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
