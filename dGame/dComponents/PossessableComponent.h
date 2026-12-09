@@ -8,6 +8,12 @@
 #include "eAnimationFlags.h"
 #include "eReplicaComponentType.h"
 
+namespace GameMessages {
+	struct ModifyPlayerZoneStatistic;
+	struct SetGhostReferencePosition;
+	struct ToggleGhostReferenceOverride;
+}
+
 /**
  * Represents an entity that can be controlled by some other entity, generally used by cars to indicate that some
  * player is controlling it.
@@ -87,7 +93,16 @@ public:
 	 */
 	bool OnRequestUse(GameMessages::RequestUseEvent& event);
 
+	// While racing, the client sends the player's zone statistics and ghosting point to the car it drives (2014
+	// captures); they are the driver's, so they go on to the driver when the sender's player is it
+	bool MsgModifyPlayerZoneStatistic(GameMessages::NetGameMsgEvent<GameMessages::ModifyPlayerZoneStatistic>& event);
+	bool MsgSetGhostReferencePosition(GameMessages::NetGameMsgEvent<GameMessages::SetGhostReferencePosition>& event);
+	bool MsgToggleGhostReferenceOverride(GameMessages::NetGameMsgEvent<GameMessages::ToggleGhostReferenceOverride>& event);
+
 private:
+	// Hands a client's message for this object to the driver's handlers, when the sender's player is the driver
+	template<typename Msg>
+	bool ForwardToDriver(GameMessages::NetGameMsgEvent<Msg>& event) const;
 
 	/**
 	 * @brief Whether the possessor is dirty
