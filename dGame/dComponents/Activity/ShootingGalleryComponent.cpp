@@ -1,8 +1,12 @@
 #include "ShootingGalleryComponent.h"
 #include "EntityManager.h"
 #include "ScriptedActivityComponent.h"
+#include "ActivityMessages.h"
+#include "Game.h"
 
 ShootingGalleryComponent::ShootingGalleryComponent(Entity* parent, const int32_t componentID) : ActivityComponent(parent, componentID) {
+	RegisterMsg(&ShootingGalleryComponent::MsgUpdateShootingGalleryRotation);
+	RegisterMsg(&ShootingGalleryComponent::MsgShootingGalleryFire);
 }
 
 void ShootingGalleryComponent::SetStaticParams(const StaticShootingGalleryParams& params) {
@@ -72,5 +76,28 @@ void ShootingGalleryComponent::Serialize(RakNet::BitStream& outBitStream, bool i
 		outBitStream.Write<float_t>(m_DynamicParams.cannonFOV);
 		if (!isInitialUpdate) m_Dirty = false;
 	}
+}
+
+namespace {
+	// Whether the message comes from the player in the cannon (a server-internal send always does)
+	bool FromThePlayerInTheCannon(const bool fromClient, const Entity* const sender, const LWOOBJID currentPlayer) {
+		if (!fromClient) return true;
+		const auto* const player = Game::entityManager->GetEntity(currentPlayer);
+		return player && player == sender;
+	}
+}
+
+bool ShootingGalleryComponent::MsgUpdateShootingGalleryRotation(GameMessages::NetGameMsgEvent<GameMessages::UpdateShootingGalleryRotation>& event) {
+	// Only the player in the cannon aims it
+	if (!FromThePlayerInTheCannon(event.IsFromClient(), event.sender, m_CurrentPlayerID)) return false;
+	SetAim(event.msg.angle, event.msg.facing, event.msg.muzzlePos);
+	return true;
+}
+
+bool ShootingGalleryComponent::MsgShootingGalleryFire(GameMessages::NetGameMsgEvent<GameMessages::ShootingGalleryFire>& event) {
+	// Only the player in the cannon fires it
+	if (!FromThePlayerInTheCannon(event.IsFromClient(), event.sender, m_CurrentPlayerID)) return false;
+	m_Parent->OnShootingGalleryFire(event.msg);
+	return true;
 }
 

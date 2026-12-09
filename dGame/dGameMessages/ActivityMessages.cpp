@@ -181,18 +181,8 @@ namespace GameMessages {
 		return true;
 	}
 
-	void UpdateShootingGalleryRotation::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* const shootingGallery = entity.GetComponent<ShootingGalleryComponent>();
-		if (!shootingGallery) return;
-
-		// Only the player in the cannon aims it
-		const auto* const player = Game::entityManager->GetEntity(shootingGallery->GetCurrentPlayerID());
-		if (!player || player->GetSystemAddress() != sysAddr) return;
-		shootingGallery->SetAim(angle, facing, muzzlePos);
-	}
-
 	void ShootingGalleryFire::Serialize(RakNet::BitStream& bitStream) const {
-		WritePoint(bitStream, target);
+		WritePoint(bitStream, targetPos);
 		bitStream.Write(rotation.w);
 		bitStream.Write(rotation.x);
 		bitStream.Write(rotation.y);
@@ -200,16 +190,12 @@ namespace GameMessages {
 	}
 
 	bool ShootingGalleryFire::Deserialize(RakNet::BitStream& bitStream) {
-		VALIDATE_READ(ReadPoint(bitStream, target));
+		VALIDATE_READ(ReadPoint(bitStream, targetPos));
 		VALIDATE_READ(bitStream.Read(rotation.w));
 		VALIDATE_READ(bitStream.Read(rotation.x));
 		VALIDATE_READ(bitStream.Read(rotation.y));
 		VALIDATE_READ(bitStream.Read(rotation.z));
 		return true;
-	}
-
-	void ShootingGalleryFire::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		entity.OnShootingGalleryFire(*this);
 	}
 
 	void ActivityStateChangeRequest::Serialize(RakNet::BitStream& bitStream) const {

@@ -416,7 +416,7 @@ json ToJson(const GameMessages::UpdateShootingGalleryRotation& m) {
 }
 json ToJson(const GameMessages::ShootingGalleryFire& m) {
 	json j = json::object();
-	j["target"] = ToJson(m.target);
+	j["targetPos"] = ToJson(m.targetPos);
 	j["rotation"] = ToJson(m.rotation);
 	return j;
 }
