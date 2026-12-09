@@ -24,6 +24,7 @@ namespace GameMessages {
 	struct ActivityNotify;
 	struct ShootingGalleryFire;
 	struct MessageBoxRespond;
+	struct FireEventServerSide;
 	struct ChildLoaded;
 	struct PlayerResurrectionFinished;
 	struct RequestServerObjectInfo;
@@ -206,6 +207,12 @@ public:
 	bool MsgDropClientLoot(GameMessages::NetGameMsgEvent<GameMessages::DropClientLoot>& event);
 	bool MsgGetFactionTokenType(GameMessages::GetFactionTokenType& msg);
 	bool MsgChildRemoved(GameMessages::ChildRemoved& msg);
+	// A client's script fired an event at this object's server script (FireEventServerSide). The object's only handler
+	// (the client's request protocol: one per object): a launchpad's "ZonePlayer" sends the player on, an entrance's
+	// "CancelLaunch" takes the player's rocket off, then the script hears of it (OnFireEventServerSide, not the
+	// object's custom event triggers: those are for the server's own FireEvents).
+	bool MsgFireEventServerSide(GameMessages::NetGameMsgEvent<GameMessages::FireEventServerSide>& event);
+
 	// A message box answer reaches the scripts of the shooting galleries as well, after the components of the object it
 	// is for (registered once they all exist)
 	bool MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event);
