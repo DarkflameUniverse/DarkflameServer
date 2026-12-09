@@ -19,6 +19,10 @@
 
 struct ObjectLoadState;
 
+namespace GameMessages {
+	struct ControlBehaviors;
+}
+
 class AddMessage;
 class AMFArrayValue;
 class BehaviorMessageBase;
@@ -44,6 +48,14 @@ public:
 
 	bool OnRequestUse(GameMessages::RequestUseEvent& event);
 	bool OnResetModelToDefaults(GameMessages::ResetModelToDefaults& resetModelToDefaults);
+
+	// The behavior editor's commands for this model. Only a player that can build on the property edits the behaviors of
+	// a model on it; the answers go to that player.
+	bool MsgControlBehaviors(GameMessages::NetGameMsgEvent<GameMessages::ControlBehaviors>& event);
+
+	// The player whose command to a client's ControlBehaviors this is acted on for: the player at its address when it can
+	// build on the property and this model is on it, else nullptr
+	Entity* BehaviorEditor(const GameMessages::NetGameMsgEvent<GameMessages::ControlBehaviors>& event) const;
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;

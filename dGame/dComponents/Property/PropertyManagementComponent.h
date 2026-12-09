@@ -231,6 +231,9 @@ public:
 	 */
 	const std::map<LWOOBJID, LWOOBJID>& GetModels() const;
 
+	// Whether a model object (by its object id) is on this property
+	bool HasModel(LWOOBJID modelId) const { return models.contains(modelId); }
+
 	LWOCLONEID GetCloneId() { return clone_Id; };
 
 	LWOOBJID GetId() const noexcept { return propertyId; }
