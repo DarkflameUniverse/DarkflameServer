@@ -109,7 +109,6 @@ namespace GameMessages {
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 
-		// Not read by DLU: the old handler ignored the payload, so a message without it is still accepted.
 		LWOOBJID vendorID{};
 	};
 

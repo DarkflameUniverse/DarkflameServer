@@ -128,8 +128,7 @@ namespace GameMessages {
 	}
 
 	bool ConfirmDonationOnPlayer::Deserialize(RakNet::BitStream& bitStream) {
-		// The old handler read nothing; keep accepting the message even if vendorID is missing.
-		if (!bitStream.Read(vendorID)) vendorID = LWOOBJID_EMPTY;
+		VALIDATE_READ(bitStream.Read(vendorID));
 		return true;
 	}
 

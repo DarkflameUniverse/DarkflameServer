@@ -239,13 +239,13 @@ TEST_F(VendorMessagesTests, VendorInboundReadsLikeLegacy) {
 			ExpectTruncatedFails(add);
 		}
 
-		// The old handler read nothing, so ConfirmDonationOnPlayer is accepted with or without its vendorID.
+		// ConfirmDonationOnPlayer reads its vendorID, so a message without it is refused.
 		GameMessages::ConfirmDonationOnPlayer confirm;
 		confirm.vendorID = id;
 		EXPECT_EQ(RoundTrip(confirm).vendorID, id);
 		RakNet::BitStream empty;
 		GameMessages::ConfirmDonationOnPlayer fromEmpty;
-		EXPECT_TRUE(fromEmpty.Deserialize(empty));
+		EXPECT_FALSE(fromEmpty.Deserialize(empty));
 	}
 
 	// Messages without a payload.

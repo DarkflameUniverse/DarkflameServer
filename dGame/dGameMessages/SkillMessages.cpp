@@ -75,11 +75,8 @@ namespace GameMessages {
 	}
 
 	bool SelectSkill::Deserialize(RakNet::BitStream& bitStream) {
-		// The old handler read nothing; keep accepting the message whatever its payload.
-		if (!bitStream.Read(bFromSkillSet) || !bitStream.Read(skillID)) {
-			bFromSkillSet = false;
-			skillID = 0;
-		}
+		VALIDATE_READ(bitStream.Read(bFromSkillSet));
+		VALIDATE_READ(bitStream.Read(skillID));
 		return true;
 	}
 
