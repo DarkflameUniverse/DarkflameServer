@@ -1,0 +1,214 @@
+#include "GameDependencies.h"
+#include <gtest/gtest.h>
+
+#include "Behavior.h"
+#include "BehaviorBranchContext.h"
+#include "BehaviorContext.h"
+#include "CDClientDatabase.h"
+#include "CDClientManager.h"
+#include "CDSkillBehaviorTable.h"
+#include "DestroyableComponent.h"
+#include "Entity.h"
+#include "EntityManager.h"
+#include "PossessableComponent.h"
+#include "ReceivedMsg.h"
+#include "SkillComponent.h"
+#include "SkillMessages.h"
+
+#include "dGameMessagesTests/GameMessageTestUtils.h"
+
+using namespace GameMessageTestUtils;
+
+namespace {
+	// A behavior that waits for one client sync (handle 7) and counts the syncs it gets
+	class WaitsForClientSync final : public Behavior {
+	public:
+		static constexpr uint32_t SYNC_HANDLE = 7;
+		int syncs = 0;
+
+		explicit WaitsForClientSync(const uint32_t behaviorId) : Behavior(behaviorId) {}
+
+		void Handle(BehaviorContext* context, RakNet::BitStream& bitStream, BehaviorBranchContext branch) override {
+			context->RegisterSyncBehavior(SYNC_HANDLE, this, branch, 10.0f);
+		}
+
+		void Sync(BehaviorContext* context, RakNet::BitStream& bitStream, BehaviorBranchContext branch) override { ++syncs; }
+	};
+}
+
+// The skill messages a client sends are handled by the SkillComponent of the object they are for, and a client's
+// only for its own player or the object that player possesses.
+class SkillReceivedTests : public GameDependenciesTest {
+protected:
+	static constexpr uint32_t BEHAVIOR_ID = 990002;
+	static constexpr uint32_t SKILL_ID = 990003;
+	static constexpr LWOOBJID PLAYER = 0x1000000000000001LL;
+	static constexpr LWOOBJID VEHICLE = 0x1000000000000010LL;
+	static constexpr LWOOBJID NPC = 0x1000000000000020LL;
+
+	WaitsForClientSync* behavior = nullptr;
+	std::unique_ptr<Entity> player;
+	std::unique_ptr<Entity> other; // another player
+	std::unique_ptr<Entity> vehicle;
+	std::unique_ptr<Entity> npc;
+	SkillComponent* skills{};
+	SkillComponent* npcSkills{};
+
+	void SetUp() override {
+		SetUpDependencies();
+		CDClientDatabase::Connect(":memory:");
+		CDClientDatabase::ExecuteDML("CREATE TABLE SkillBehavior (skillID INTEGER, behaviorID INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE ObjectSkills (objectTemplate INTEGER, skillID INTEGER, castOnType INTEGER, AICombatWeight INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE PossessableComponent (id INTEGER, possessionType INTEGER, depossessOnHit INTEGER, skillSet INTEGER);");
+		behavior = new WaitsForClientSync(BEHAVIOR_ID);
+		CDSkillBehavior entry{};
+		entry.skillID = SKILL_ID;
+		entry.behaviorID = BEHAVIOR_ID;
+		CDClientManager::GetEntriesMutable<CDSkillBehaviorTable>().insert_or_assign(SKILL_ID, entry);
+
+		player = std::make_unique<Entity>(PLAYER, info);
+		skills = player->AddComponent<SkillComponent>(-1);
+		other = std::make_unique<Entity>(PLAYER + 1, info);
+		other->AddComponent<SkillComponent>(-1);
+		vehicle = std::make_unique<Entity>(VEHICLE, info);
+		vehicle->AddComponent<SkillComponent>(-1);
+		vehicle->AddComponent<PossessableComponent>(-1)->SetPossessor(PLAYER);
+		npc = std::make_unique<Entity>(NPC, info);
+		npcSkills = npc->AddComponent<SkillComponent>(-1);
+		for (auto* const entity : { player.get(), other.get(), vehicle.get(), npc.get() }) Game::entityManager->_addEntity(entity);
+	}
+
+	void TearDown() override {
+		for (const auto id : { PLAYER, PLAYER + 1, VEHICLE, NPC }) Game::entityManager->_removeEntity(id);
+		CDClientManager::GetEntriesMutable<CDSkillBehaviorTable>().erase(SKILL_ID);
+		player.reset();
+		other.reset();
+		vehicle.reset();
+		npc.reset();
+		Behavior::Cache.erase(BEHAVIOR_ID);
+		delete behavior;
+		TearDownDependencies();
+	}
+
+	// Delivers a message to target as a client at the player's address sending it as `sender`, the way Received does
+	template<typename Msg>
+	bool Deliver(Msg msg, Entity& target, Entity* const sender) {
+		msg.target = target.GetObjectID();
+		GameMessages::NetGameMsgEvent<Msg> event(msg);
+		event.sysAddr = ClientAddress();
+		event.sender = sender;
+		return target.HandleMsg(event);
+	}
+
+	static GameMessages::StartSkill Start(const uint32_t handle) {
+		GameMessages::StartSkill start;
+		start.skillID = SKILL_ID;
+		start.uiSkillHandle = handle;
+		start.optionalOriginatorID = PLAYER;
+		start.sBitStream = std::string(40, '\x01'); // behavior data longer than a short string
+		return start;
+	}
+};
+
+// The cast reaches the player's skill component, runs the skill and is echoed to every other client
+TEST_F(SkillReceivedTests, StartSkillRunsTheSkillAndEchoesIt) {
+	const auto sent = Capture([&] { EXPECT_TRUE(Deliver(Start(5), *player, player.get())); });
+	EXPECT_TRUE(skills->IsSkillPending(5));
+	const auto echoes = SentGameMessages<GameMessages::EchoStartSkill>(sent);
+	ASSERT_EQ(echoes.size(), 1u);
+	EXPECT_EQ(echoes[0].target, PLAYER);
+	EXPECT_EQ(echoes[0].skillID, SKILL_ID);
+	EXPECT_EQ(echoes[0].uiSkillHandle, 5u);
+	EXPECT_EQ(echoes[0].sBitStream, std::string(40, '\x01'));
+}
+
+// The dispatcher's Received<StartSkill> hands the cast to the component too (a send by the server needs no sender)
+TEST_F(SkillReceivedTests, ReceivedStartSkillReachesTheComponent) {
+	GameMessages::Received<GameMessages::StartSkill> start;
+	static_cast<GameMessages::StartSkill&>(start) = Start(6);
+	start.target = PLAYER;
+	start.Handle(*player, UNASSIGNED_SYSTEM_ADDRESS);
+	EXPECT_TRUE(skills->IsSkillPending(6));
+}
+
+// A start with a handle still in progress is dropped, as before
+TEST_F(SkillReceivedTests, StartSkillWithAPendingHandleIsDropped) {
+	ASSERT_TRUE(Deliver(Start(5), *player, player.get()));
+	const auto sent = Capture([&] { EXPECT_TRUE(Deliver(Start(5), *player, player.get())); });
+	EXPECT_TRUE(SentGameMessages<GameMessages::EchoStartSkill>(sent).empty());
+}
+
+TEST_F(SkillReceivedTests, StartSkillForTheVehicleThePlayerPossessesIsHandled) {
+	EXPECT_TRUE(Deliver(Start(5), *vehicle, player.get()));
+	EXPECT_TRUE(vehicle->GetComponent<SkillComponent>()->IsSkillPending(5));
+}
+
+TEST_F(SkillReceivedTests, StartSkillFromAnotherPlayerOrForAnotherObjectDoesNothing) {
+	auto sent = Capture([&] { EXPECT_FALSE(Deliver(Start(5), *player, other.get())); });
+	EXPECT_FALSE(skills->IsSkillPending(5));
+	EXPECT_TRUE(sent.empty());
+
+	EXPECT_FALSE(Deliver(Start(5), *npc, player.get())); // not theirs to control
+	EXPECT_FALSE(npcSkills->IsSkillPending(5));
+	EXPECT_FALSE(Deliver(Start(5), *player, nullptr)); // an address with no player
+	EXPECT_FALSE(skills->IsSkillPending(5));
+}
+
+TEST_F(SkillReceivedTests, SyncSkillFeedsTheSkillAndEchoesIt) {
+	ASSERT_TRUE(Deliver(Start(5), *player, player.get()));
+	GameMessages::SyncSkill sync;
+	sync.uiSkillHandle = 5;
+	sync.uiBehaviorHandle = WaitsForClientSync::SYNC_HANDLE;
+	sync.sBitStream = std::string(40, '\x02');
+	sync.bDone = true;
+	const auto sent = Capture([&] { EXPECT_TRUE(Deliver(sync, *player, player.get())); });
+	EXPECT_EQ(behavior->syncs, 1);
+	const auto echoes = SentGameMessages<GameMessages::EchoSyncSkill>(sent);
+	ASSERT_EQ(echoes.size(), 1u);
+	EXPECT_EQ(echoes[0].target, PLAYER);
+	EXPECT_EQ(echoes[0].uiSkillHandle, 5u);
+	EXPECT_EQ(echoes[0].uiBehaviorHandle, WaitsForClientSync::SYNC_HANDLE);
+	EXPECT_TRUE(echoes[0].bDone);
+	EXPECT_EQ(echoes[0].sBitStream, std::string(40, '\x02'));
+}
+
+TEST_F(SkillReceivedTests, SyncSkillFromAnotherPlayerOrForAnotherObjectDoesNothing) {
+	ASSERT_TRUE(Deliver(Start(5), *player, player.get()));
+	GameMessages::SyncSkill sync;
+	sync.uiSkillHandle = 5;
+	sync.uiBehaviorHandle = WaitsForClientSync::SYNC_HANDLE;
+	const auto sent = Capture([&] {
+		EXPECT_FALSE(Deliver(sync, *player, other.get()));
+		EXPECT_FALSE(Deliver(sync, *npc, player.get()));
+		});
+	EXPECT_EQ(behavior->syncs, 0);
+	EXPECT_TRUE(skills->IsSkillPending(5));
+	EXPECT_TRUE(SentGameMessages<GameMessages::EchoSyncSkill>(sent).empty());
+}
+
+TEST_F(SkillReceivedTests, ProjectileImpactIsHandledOnlyForTheSendersObjects) {
+	GameMessages::RequestServerProjectileImpact impact;
+	impact.sBitStream = std::string(8, '\0');
+	EXPECT_TRUE(Deliver(impact, *player, player.get()));
+	EXPECT_FALSE(Deliver(impact, *player, other.get()));
+	EXPECT_FALSE(Deliver(impact, *npc, player.get()));
+}
+
+// A caster the server sees as dead has its skill ended; a living one is left alone
+TEST_F(SkillReceivedTests, CasterDeadEndsTheSkillOfADeadCaster) {
+	auto* const destroyable = npc->AddComponent<DestroyableComponent>(-1);
+	RakNet::BitStream empty;
+	ASSERT_TRUE(npcSkills->CastPlayerSkill(BEHAVIOR_ID, 9, empty, LWOOBJID_EMPTY));
+	GameMessages::CasterDead dead;
+	dead.i64Caster = NPC;
+	dead.uiSkillHandle = 9;
+
+	EXPECT_TRUE(Deliver(dead, *player, player.get()));
+	EXPECT_TRUE(npcSkills->IsSkillPending(9)); // not dead yet
+
+	destroyable->SetIsDead(true);
+	EXPECT_TRUE(Deliver(dead, *player, player.get()));
+	EXPECT_FALSE(npcSkills->IsSkillPending(9));
+}

@@ -18,7 +18,12 @@ namespace GameMessages {
 		static_assert(std::is_base_of_v<NetGameMsgEvent<Msg>, Event>, "Event is the message's local event");
 
 		void Handle(Entity& entity, const SystemAddress& sysAddr) override {
-			Event event(static_cast<const Msg&>(*this));
+			// A message that names kMoveIntoEvent (a hot one with data to copy) hands its contents to the event: it is not
+			// used again after Handle
+			Event event = [this] {
+				if constexpr (requires { Msg::kMoveIntoEvent; }) return Event(std::move(static_cast<Msg&>(*this)));
+				else return Event(static_cast<const Msg&>(*this));
+			}();
 			event.sysAddr = sysAddr;
 			event.sender = PlayerManager::GetPlayer(sysAddr);
 			if (!entity.HandleMsg(event)) {

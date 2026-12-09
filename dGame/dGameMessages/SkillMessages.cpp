@@ -69,16 +69,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void CasterDead::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// Only for a caster the server also sees as dead: a client can't cancel a living enemy's attack
-		auto* const caster = Game::entityManager->GetEntity(i64Caster);
-		if (!caster) return;
-		const auto* const destroyable = caster->GetComponent<DestroyableComponent>();
-		if (!destroyable || !destroyable->GetIsDead()) return;
-		auto* const skillComponent = caster->GetComponent<SkillComponent>();
-		if (skillComponent) skillComponent->EndSkill(uiSkillHandle);
-	}
-
 	void SelectSkill::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bFromSkillSet);
 		bitStream.Write(skillID);
@@ -131,48 +121,6 @@ namespace GameMessages {
 		VALIDATE_READ(bitStream.Read(skillID));
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, uiSkillHandle, 0u));
 		return true;
-	}
-
-	void StartSkill::Handle(Entity& entityRef, const SystemAddress& sysAddr) {
-		Entity* entity = &entityRef;
-		if (skillID == 1561 || skillID == 1562 || skillID == 1541) return;
-
-		// LWOSkillComponent::msgStartSkill: a start with a skill handle still in progress is dropped
-		const auto* const castingSkills = entity->GetComponent<SkillComponent>();
-		if (castingSkills && castingSkills->IsSkillPending(uiSkillHandle)) return;
-
-		MissionComponent* comp = entity->GetComponent<MissionComponent>();
-		if (comp) {
-			comp->Progress(eMissionTaskType::USE_SKILL, skillID);
-		}
-
-		CDSkillBehaviorTable* skillTable = CDClientManager::GetTable<CDSkillBehaviorTable>();
-		unsigned int behaviorId = skillTable->GetSkillByID(skillID).behaviorID;
-
-		bool success = false;
-
-		if (behaviorId > 0) {
-			auto bs = RakNet::BitStream(reinterpret_cast<unsigned char*>(&sBitStream[0]), sBitStream.size(), false);
-
-			auto* const skillComponent = entity->GetComponent<SkillComponent>();
-
-			if (skillComponent) success = skillComponent->CastPlayerSkill(behaviorId, uiSkillHandle, bs, optionalTargetID, skillID, iCastType);
-
-			if (success && entity->GetCharacter()) {
-				DestroyableComponent* destComp = entity->GetComponent<DestroyableComponent>();
-				destComp->SetImagination(destComp->GetImagination() - skillTable->GetSkillByID(skillID).imaginationcost);
-			}
-		}
-
-		if (Game::server->GetZoneID() == 1302) {
-			return;
-		}
-
-		if (success) {
-			// Echo the cast to every other client
-			auto echoStartSkill = MakeEcho(entity->GetObjectID());
-			echoStartSkill.BroadcastExcept(entity->GetSystemAddress());
-		}
 	}
 
 	EchoStartSkill StartSkill::MakeEcho(const LWOOBJID caster) const {
@@ -230,23 +178,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void SyncSkill::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto bs = RakNet::BitStream(reinterpret_cast<unsigned char*>(&sBitStream[0]), sBitStream.size(), false);
-
-		auto* const skillComponent = entity.GetComponent<SkillComponent>();
-
-		if (skillComponent) skillComponent->SyncPlayerSkill(uiSkillHandle, uiBehaviorHandle, bs);
-
-		// Echo the sync to every other client
-		EchoSyncSkill echo;
-		echo.target = entity.GetObjectID();
-		echo.bDone = bDone;
-		echo.sBitStream = sBitStream;
-		echo.uiBehaviorHandle = uiBehaviorHandle;
-		echo.uiSkillHandle = uiSkillHandle;
-		echo.BroadcastExcept(sysAddr);
-	}
-
 	void EchoSyncSkill::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bDone);
 		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, sBitStream);
@@ -273,16 +204,6 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, i64TargetID, LWOOBJID_EMPTY));
 		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, sBitStream));
 		return true;
-	}
-
-	void RequestServerProjectileImpact::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* skill_component = entity.GetComponent<SkillComponent>();
-
-		if (skill_component != nullptr) {
-			auto bs = RakNet::BitStream(reinterpret_cast<unsigned char*>(&sBitStream[0]), sBitStream.size(), false);
-
-			skill_component->SyncPlayerProjectile(i64LocalID, bs, i64TargetID);
-		}
 	}
 
 	void DoClientProjectileImpact::Serialize(RakNet::BitStream& bitStream) const {

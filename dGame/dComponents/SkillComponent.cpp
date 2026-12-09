@@ -24,6 +24,8 @@
 #include "BuffComponent.h"
 #include "DestroyableComponent.h"
 #include "SkillMessages.h"
+#include "MissionComponent.h"
+#include "eMissionTaskType.h"
 #include "CDClientManager.h"
 #include "CDSkillBehaviorTable.h"
 #include "ServiceType.h"
@@ -579,6 +581,11 @@ void SkillComponent::HandleUnCast(const uint32_t behaviorId, const LWOOBJID targ
 
 SkillComponent::SkillComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	this->m_skillUid = 0;
+
+	RegisterMsg(&SkillComponent::MsgStartSkill);
+	RegisterMsg(&SkillComponent::MsgSyncSkill);
+	RegisterMsg(&SkillComponent::MsgRequestServerProjectileImpact);
+	RegisterMsg(&SkillComponent::MsgCasterDead);
 }
 
 SkillComponent::~SkillComponent() {
@@ -602,4 +609,79 @@ void SkillComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 	if (skillID > -1 || entity.GetCharacter()) {
 		entity.AddComponent<SkillComponent>(skillID);
 	}
+}
+
+bool SkillComponent::MsgStartSkill(GameMessages::NetGameMsgEvent<GameMessages::StartSkill>& event) {
+	if (!event.SenderControlsTarget(m_Parent)) return false;
+	auto& cast = event.msg;
+	if (cast.skillID == 1561 || cast.skillID == 1562 || cast.skillID == 1541) return true;
+
+	// LWOSkillComponent::msgStartSkill: a start with a skill handle still in progress is dropped
+	if (IsSkillPending(cast.uiSkillHandle)) return true;
+
+	auto* const mission = m_Parent->GetComponent<MissionComponent>();
+	if (mission) mission->Progress(eMissionTaskType::USE_SKILL, cast.skillID);
+
+	CDSkillBehaviorTable* skillTable = CDClientManager::GetTable<CDSkillBehaviorTable>();
+	const auto behaviorId = skillTable->GetSkillByID(cast.skillID).behaviorID;
+
+	bool success = false;
+
+	if (behaviorId > 0) {
+		auto bs = RakNet::BitStream(reinterpret_cast<unsigned char*>(&cast.sBitStream[0]), cast.sBitStream.size(), false);
+
+		success = CastPlayerSkill(behaviorId, cast.uiSkillHandle, bs, cast.optionalTargetID, cast.skillID, cast.iCastType);
+
+		if (success && m_Parent->GetCharacter()) {
+			auto* const destroyable = m_Parent->GetComponent<DestroyableComponent>();
+			destroyable->SetImagination(destroyable->GetImagination() - skillTable->GetSkillByID(cast.skillID).imaginationcost);
+		}
+	}
+
+	if (Game::server->GetZoneID() == 1302) return true;
+
+	if (success) {
+		// Echo the cast to every other client
+		auto echoStartSkill = cast.MakeEcho(m_Parent->GetObjectID());
+		echoStartSkill.BroadcastExcept(m_Parent->GetSystemAddress());
+	}
+	return true;
+}
+
+bool SkillComponent::MsgSyncSkill(GameMessages::NetGameMsgEvent<GameMessages::SyncSkill>& event) {
+	if (!event.SenderControlsTarget(m_Parent)) return false;
+	auto& sync = event.msg;
+	auto bs = RakNet::BitStream(reinterpret_cast<unsigned char*>(&sync.sBitStream[0]), sync.sBitStream.size(), false);
+
+	SyncPlayerSkill(sync.uiSkillHandle, sync.uiBehaviorHandle, bs);
+
+	// Echo the sync to every other client
+	GameMessages::EchoSyncSkill echo;
+	echo.target = m_Parent->GetObjectID();
+	echo.bDone = sync.bDone;
+	echo.sBitStream = std::move(sync.sBitStream);
+	echo.uiBehaviorHandle = sync.uiBehaviorHandle;
+	echo.uiSkillHandle = sync.uiSkillHandle;
+	echo.BroadcastExcept(event.sysAddr);
+	return true;
+}
+
+bool SkillComponent::MsgRequestServerProjectileImpact(GameMessages::NetGameMsgEvent<GameMessages::RequestServerProjectileImpact>& event) {
+	if (!event.SenderControlsTarget(m_Parent)) return false;
+	auto& impact = event.msg;
+	auto bs = RakNet::BitStream(reinterpret_cast<unsigned char*>(&impact.sBitStream[0]), impact.sBitStream.size(), false);
+
+	SyncPlayerProjectile(impact.i64LocalID, bs, impact.i64TargetID);
+	return true;
+}
+
+bool SkillComponent::MsgCasterDead(GameMessages::NetGameMsgEvent<GameMessages::CasterDead>& event) {
+	// Only for a caster the server also sees as dead: a client can't cancel a living enemy's attack
+	auto* const caster = Game::entityManager->GetEntity(event.msg.i64Caster);
+	if (!caster) return true;
+	const auto* const destroyable = caster->GetComponent<DestroyableComponent>();
+	if (!destroyable || !destroyable->GetIsDead()) return true;
+	auto* const skillComponent = caster->GetComponent<SkillComponent>();
+	if (skillComponent) skillComponent->EndSkill(event.msg.uiSkillHandle);
+	return true;
 }

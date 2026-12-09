@@ -17,6 +17,13 @@
 
 struct ObjectLoadState;
 
+namespace GameMessages {
+	struct StartSkill;
+	struct SyncSkill;
+	struct RequestServerProjectileImpact;
+	struct CasterDead;
+}
+
 struct ProjectileSyncEntry {
 	LWOOBJID id = LWOOBJID_EMPTY;
 
@@ -72,6 +79,14 @@ public:
 	~SkillComponent() override;
 
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
+
+	// Messages a client sends about the skills of its player (or its vehicle); a client's is only acted on for those.
+	// A cast starts the skill (and is echoed to every other client), a sync feeds it more behavior data, a projectile
+	// impact syncs a player's projectile, and a caster that is dead ends its running skill.
+	bool MsgStartSkill(GameMessages::NetGameMsgEvent<GameMessages::StartSkill>& event);
+	bool MsgSyncSkill(GameMessages::NetGameMsgEvent<GameMessages::SyncSkill>& event);
+	bool MsgRequestServerProjectileImpact(GameMessages::NetGameMsgEvent<GameMessages::RequestServerProjectileImpact>& event);
+	bool MsgCasterDead(GameMessages::NetGameMsgEvent<GameMessages::CasterDead>& event);
 
 	/**
 	 * Computes skill updates. Invokes CalculateUpdate.

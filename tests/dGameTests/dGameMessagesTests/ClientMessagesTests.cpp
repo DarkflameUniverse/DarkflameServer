@@ -7,6 +7,7 @@
 #include "CharacterComponent.h"
 #include "DestroyableComponent.h"
 #include "EntityManager.h"
+#include "ReceivedMsg.h"
 #include "SkillComponent.h"
 #include "SkillMessages.h"
 #include "Entity.h"
@@ -114,7 +115,8 @@ TEST_F(ClientMessagesTests, CasterDeadEndsTheDeadCastersSkill) {
 	skills->CastPlayerSkill(0, 1, empty, player->GetObjectID());
 	skills->CastPlayerSkill(0, 2, empty, player->GetObjectID());
 
-	GameMessages::CasterDead msg;
+	player->AddComponent<SkillComponent>(-1); // the message goes to the skill component of the object it is for
+	GameMessages::Received<GameMessages::CasterDead> msg;
 	msg.i64Caster = caster->GetObjectID();
 	msg.uiSkillHandle = 1;
 	msg.Handle(*player, UNASSIGNED_SYSTEM_ADDRESS);

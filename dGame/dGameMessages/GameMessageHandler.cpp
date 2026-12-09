@@ -174,10 +174,10 @@ namespace {
 
 		// Skills
 		{ SELECT_SKILL, []() { return std::make_unique<SelectSkill>(); } },
-		{ START_SKILL, []() { return std::make_unique<StartSkill>(); } },
-		{ SYNC_SKILL, []() { return std::make_unique<SyncSkill>(); } },
-		{ CASTER_DEAD, []() { return std::make_unique<CasterDead>(); } },
-		{ REQUEST_SERVER_PROJECTILE_IMPACT, []() { return std::make_unique<RequestServerProjectileImpact>(); } },
+		{ START_SKILL, []() { return std::make_unique<Received<StartSkill>>(); } },
+		{ SYNC_SKILL, []() { return std::make_unique<Received<SyncSkill>>(); } },
+		{ CASTER_DEAD, []() { return std::make_unique<Received<CasterDead>>(); } },
+		{ REQUEST_SERVER_PROJECTILE_IMPACT, []() { return std::make_unique<Received<RequestServerProjectileImpact>>(); } },
 
 		// Combat
 		{ REQUEST_DIE, []() { return std::make_unique<RequestDie>(); } },

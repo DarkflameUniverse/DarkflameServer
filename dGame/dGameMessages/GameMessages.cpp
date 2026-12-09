@@ -2,13 +2,22 @@
 
 #include "BitStream.h"
 #include "BitStreamUtils.h"
+#include "Entity.h"
 #include "EntityManager.h"
+#include "PossessableComponent.h"
 #include "Game.h"
 #include "MessageType/Client.h"
 #include "ServiceType.h"
 #include "dServer.h"
 
 namespace GameMessages {
+	bool SenderPlaysOrPossesses(const Entity* const player, const Entity* const target) {
+		if (!player || !target) return false;
+		if (player == target) return true;
+		const auto* const possessable = target->GetComponent<PossessableComponent>();
+		return possessable && possessable->GetPossessor() == player->GetObjectID();
+	}
+
 	bool GameMsg::Send() {
 		return Game::entityManager->SendMessage(*this);
 	}
