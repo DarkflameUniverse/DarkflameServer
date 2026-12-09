@@ -270,6 +270,7 @@ private:
 	void NotifyScriptOfTaming(Entity* const tamer, const ePetTamingNotifyType type);
 
 	friend class PlayerPetReceivedTests; // the tests put pets in the taming and out states directly
+	friend class ReplicaLiveObjectTest; // the live byte tests give a pet its owner directly
 
 	/**
 	 * Sets the object the pet goes to use its ability on (a pet switch or a dig), or none. The pet first goes to it; once it is there
