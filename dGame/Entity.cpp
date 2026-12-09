@@ -209,6 +209,8 @@ Entity::~Entity() {
 		auto* zoneControl = Game::entityManager->GetZoneControlEntity();
 		if (zoneControl) {
 			zoneControl->GetScript()->OnPlayerExit(zoneControl, this);
+			// Out of the minigame's team, after the zone script has seen it leave
+			if (auto* const minigame = zoneControl->GetComponent<MiniGameControlComponent>()) minigame->OnPlayerRemoved(m_ObjectID);
 		}
 
 		std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPTED_ACTIVITY);
