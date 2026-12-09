@@ -392,8 +392,11 @@ namespace GameMessages {
 	// Client -> server. No payload. The news screen asks for today's top properties.
 	struct GetHotPropertyData : public NetGameMsg {
 		GetHotPropertyData() : NetGameMsg(MessageType::Game::GET_HOT_PROPERTY_DATA) {}
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
+	using GetHotPropertyDataEvent = NetGameMsgEvent<GetHotPropertyData>;
+
+	// Answers GetHotPropertyData for a player: the news screen's top properties, sent to that client
+	void SendHotPropertyData(LWOOBJID player, const SystemAddress& sysAddr);
 
 	/**
 	 * Server -> client. The news screen's "Today's Top Properties" (GM 1510), the answer to GetHotPropertyData (GM 1511).

@@ -44,6 +44,16 @@ protected:
 		character.reset();
 		TearDownDependencies();
 	}
+
+	// Hands the player's components a message the player's client sent, as Received does
+	template<typename Msg>
+	void ReceiveAsPlayer(Msg& msg) {
+		msg.target = player->GetObjectID();
+		GameMessages::NetGameMsgEvent<Msg> event(msg);
+		event.sysAddr = ClientAddress();
+		event.sender = player.get();
+		player->HandleMsg(event);
+	}
 };
 
 // SetTooltipFlag (469): bFlag, then the tooltip. Both live samples flagged tooltip 24; live saved ttip="16777216".
@@ -55,7 +65,7 @@ TEST_F(ClientMessagesTests, SetTooltipFlagMatchesLiveCapture) {
 	ExpectTruncatedFails(msg);
 
 	auto* const characterComponent = player->GetComponent<CharacterComponent>();
-	msg.Handle(*player, UNASSIGNED_SYSTEM_ADDRESS);
+	ReceiveAsPlayer(msg);
 	EXPECT_EQ(characterComponent->GetTooltipFlags(), 16777216u);
 }
 
@@ -87,7 +97,7 @@ TEST_F(ClientMessagesTests, SetLastCustomBuildMatchesLiveCapture) {
 
 	// Kept as the rocket config (saved as char@lcbp) without turning on the landing
 	auto* const characterComponent = player->GetComponent<CharacterComponent>();
-	msg.Handle(*player, UNASSIGNED_SYSTEM_ADDRESS);
+	ReceiveAsPlayer(msg);
 	EXPECT_EQ(characterComponent->GetLastRocketConfig(), u"1:14454;1:4714;1:4715;");
 	EXPECT_FALSE(characterComponent->GetIsLanding());
 }

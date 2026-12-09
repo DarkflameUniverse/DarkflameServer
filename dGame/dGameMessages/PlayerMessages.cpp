@@ -89,23 +89,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	// The client sends these for its own character: they are only handled for the character of the sender
-	namespace {
-		CharacterComponent* SendersCharacter(Entity& entity, const SystemAddress& sysAddr) {
-			auto* const characterComponent = entity.GetComponent<CharacterComponent>();
-			if (!characterComponent || characterComponent->GetSystemAddress() != sysAddr) {
-				LOG("Object %llu is not the character of the player that sent a message for it", entity.GetObjectID());
-				return nullptr;
-			}
-			return characterComponent;
-		}
-	}
-
-	void SetTooltipFlag::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* const characterComponent = SendersCharacter(entity, sysAddr);
-		if (characterComponent) characterComponent->SetTooltipFlag(iToolTip, bFlag);
-	}
-
 	void SetLastCustomBuild::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteLengthPrefixed(bitStream, tokenizedLOTList);
 	}
@@ -113,11 +96,6 @@ namespace GameMessages {
 	bool SetLastCustomBuild::Deserialize(RakNet::BitStream& bitStream) {
 		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed(bitStream, tokenizedLOTList));
 		return true;
-	}
-
-	void SetLastCustomBuild::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* const characterComponent = SendersCharacter(entity, sysAddr);
-		if (characterComponent) characterComponent->SetLastCustomBuild(tokenizedLOTList);
 	}
 
 	void ToggleGMInvis::Serialize(RakNet::BitStream& bitStream) const {
@@ -158,14 +136,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ModifyPlayerZoneStatistic::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// Notify the character component that something's changed
-		auto* characterComponent = SendersCharacter(entity, sysAddr);
-		if (characterComponent != nullptr) {
-			characterComponent->HandleZoneStatisticsUpdate(zoneID, statName, statValue);
-		}
-	}
-
 	void UpdatePlayerStatistic::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(updateID);
 		BitStreamUtils::WriteOptional<int64_t>(bitStream, updateValue, 1);
@@ -177,13 +147,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void UpdatePlayerStatistic::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* characterComponent = SendersCharacter(entity, sysAddr);
-		if (characterComponent != nullptr) {
-			characterComponent->UpdatePlayerStatistic(static_cast<StatisticID>(updateID), static_cast<uint64_t>(std::max(updateValue, static_cast<int64_t>(0))), true);
-		}
-	}
-
 	void ParseChatMessage::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(iClientState);
 		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, wsString);
@@ -193,17 +156,6 @@ namespace GameMessages {
 		VALIDATE_READ(bitStream.Read(iClientState));
 		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, wsString));
 		return true;
-	}
-
-	void ParseChatMessage::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// A chat command runs for the player that typed it
-		if (!entity.IsPlayer() || entity.GetSystemAddress() != sysAddr) {
-			LOG("Object %llu (LOT %i) is not the player that sent a chat command for it", entity.GetObjectID(), entity.GetLOT());
-			return;
-		}
-		if (!wsString.empty() && wsString[0] == L'/') {
-			SlashCommandHandler::HandleChatCommand(wsString, &entity, sysAddr);
-		}
 	}
 
 	void ReportBug::Serialize(RakNet::BitStream& bitStream) const {
@@ -219,30 +171,6 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, otherPlayerID));
 		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, selection));
 		return true;
-	}
-
-	void ReportBug::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		IBugReports::Info reportInfo;
-		// The body is stored narrowed to one byte per character, as DLU always did.
-		for (const auto character : body) reportInfo.body.push_back(static_cast<char>(character));
-		reportInfo.clientVersion = clientVersion;
-		reportInfo.otherPlayer = otherPlayerID;
-		reportInfo.selection = selection;
-
-		// From the sender's character
-		auto* const reporter = PlayerManager::GetPlayer(sysAddr);
-		if (!reporter) return;
-		auto character = reporter->GetCharacter();
-		if (character) reportInfo.characterId = character->GetID();
-
-		// Report Abuse about another player sends their ID here (and "0" otherwise); that's a player report, not a bug
-		if (const auto reportedId = GeneralUtils::TryParse<LWOOBJID>(reportInfo.otherPlayer).value_or(LWOOBJID_EMPTY); reportedId != LWOOBJID_EMPTY) {
-			PlayerReports::ReportPlayer(reporter, reportedId, reportInfo.body);
-			return;
-		}
-
-		Database::Get()->InsertNewBugReport(reportInfo);
-		DashboardNotify::Changed("bug_reports");
 	}
 
 	void VerifyAck::Serialize(RakNet::BitStream& bitStream) const {

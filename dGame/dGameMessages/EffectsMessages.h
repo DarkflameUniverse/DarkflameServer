@@ -210,8 +210,8 @@ namespace GameMessages {
 		CelebrationCompleted() : NetGameMsg(MessageType::Game::CELEBRATION_COMPLETED) {}
 		void Serialize(RakNet::BitStream& bitStream) const override {}
 		bool Deserialize(RakNet::BitStream& bitStream) override { return true; }
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
+	using CelebrationCompletedEvent = NetGameMsgEvent<CelebrationCompleted>;
 
 	struct DisplayMessageBox : public NetGameMsg {
 		DisplayMessageBox() : NetGameMsg(MessageType::Game::DISPLAY_MESSAGE_BOX) {}

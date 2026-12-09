@@ -747,7 +747,7 @@ namespace GameMessages {
 		::ControlBehaviors::Instance().ProcessCommand(&entity, *args, command, builder);
 	}
 
-	void GetHotPropertyData::Handle(Entity& entity, const SystemAddress& sysAddr) {
+	void SendHotPropertyData(const LWOOBJID player, const SystemAddress& sysAddr) {
 		// The screen asks every time it opens; the answer is the same for everyone, so it is kept for a little while
 		static std::vector<HotPropertyInfo> cached;
 		static std::chrono::steady_clock::time_point loadedAt{};
@@ -765,7 +765,7 @@ namespace GameMessages {
 		}
 
 		NewsSendHotPropertiesInfoToClient message;
-		message.target = entity.GetObjectID();
+		message.target = player;
 		for (const auto index : HotPropertySlots::NewsOrder(cached.size())) message.properties.push_back(cached[index]);
 		message.Send(sysAddr);
 	}

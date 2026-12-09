@@ -34,6 +34,7 @@ set(DCOMPONENTS_TESTS
 	"SavingTests.cpp"
 	"CharacterSaveFieldsTests.cpp"
 	"CollectibleComponentTests.cpp"
+	"CharacterReceivedTests.cpp"
 	"MissionOfferTests.cpp"
 	"MissionClientRulesTests.cpp"
 	"MissionRewardSpaceTests.cpp"

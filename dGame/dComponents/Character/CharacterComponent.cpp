@@ -46,6 +46,13 @@
 #include "LevelProgressionComponent.h"
 #include "MountControlComponent.h"
 #include "PetCreatorComponent.h"
+#include "ActivityMessages.h"
+#include "DashboardNotify.h"
+#include "IBugReports.h"
+#include "PlayerManager.h"
+#include "PlayerReports.h"
+#include "PropertyMessages.h"
+#include "SlashCommandHandler.h"
 #include "PlayerForcedMovementComponent.h"
 #include "PossessorComponent.h"
 
@@ -74,6 +81,16 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 
 	RegisterMsg(&CharacterComponent::OnGetObjectReportInfo);
 	RegisterMsg(&CharacterComponent::MsgPickupCurrency);
+	RegisterMsg(&CharacterComponent::MsgSetTooltipFlag);
+	RegisterMsg(&CharacterComponent::MsgSetLastCustomBuild);
+	RegisterMsg(&CharacterComponent::MsgModifyPlayerZoneStatistic);
+	RegisterMsg(&CharacterComponent::MsgUpdatePlayerStatistic);
+	RegisterMsg(&CharacterComponent::MsgCelebrationCompleted);
+	RegisterMsg(&CharacterComponent::MsgSendActivitySummaryLeaderboardData);
+	RegisterMsg(&CharacterComponent::MsgParseChatMessage);
+	RegisterMsg(&CharacterComponent::MsgReportBug);
+	RegisterMsg(&CharacterComponent::MsgGetHotPropertyData);
+	RegisterMsg(&CharacterComponent::MsgVerifyAck);
 }
 
 bool CharacterComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
@@ -1189,5 +1206,93 @@ bool CharacterComponent::MsgPickupCurrency(GameMessages::PickupCurrencyEvent& ev
 	if (character && m_Parent->PickupCoins(pickup.currency)) {
 		character->SetCoins(character->GetCoins() + pickup.currency, eLootSourceType::PICKUP, CoinSource::Position(pickup.position));
 	}
+	return true;
+}
+
+bool CharacterComponent::MsgSetTooltipFlag(GameMessages::NetGameMsgEvent<GameMessages::SetTooltipFlag>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	SetTooltipFlag(event.msg.iToolTip, event.msg.bFlag);
+	return true;
+}
+
+bool CharacterComponent::MsgSetLastCustomBuild(GameMessages::NetGameMsgEvent<GameMessages::SetLastCustomBuild>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	SetLastCustomBuild(event.msg.tokenizedLOTList);
+	return true;
+}
+
+bool CharacterComponent::MsgModifyPlayerZoneStatistic(GameMessages::NetGameMsgEvent<GameMessages::ModifyPlayerZoneStatistic>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	// Notify the character component that something's changed
+	HandleZoneStatisticsUpdate(event.msg.zoneID, event.msg.statName, event.msg.statValue);
+	return true;
+}
+
+bool CharacterComponent::MsgUpdatePlayerStatistic(GameMessages::NetGameMsgEvent<GameMessages::UpdatePlayerStatistic>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	UpdatePlayerStatistic(static_cast<StatisticID>(event.msg.updateID), static_cast<uint64_t>(std::max(event.msg.updateValue, static_cast<int64_t>(0))), true);
+	return true;
+}
+
+// The scripts that asked to hear of the player's celebrations ending
+bool CharacterComponent::MsgCelebrationCompleted(GameMessages::NetGameMsgEvent<GameMessages::CelebrationCompleted>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	m_Parent->NotifyCelebrationCompleted();
+	return true;
+}
+
+bool CharacterComponent::MsgSendActivitySummaryLeaderboardData(GameMessages::NetGameMsgEvent<GameMessages::SendActivitySummaryLeaderboardData>& event) {
+	LOG("We got mail!");
+	return true;
+}
+
+bool CharacterComponent::MsgParseChatMessage(GameMessages::NetGameMsgEvent<GameMessages::ParseChatMessage>& event) {
+	// A chat command runs for the player that typed it
+	if (!event.SenderIsTarget(m_Parent)) {
+		LOG("Object %llu (LOT %i) is not the player that sent a chat command for it", m_Parent->GetObjectID(), m_Parent->GetLOT());
+		return false;
+	}
+	const auto& chat = event.msg.wsString;
+	if (!chat.empty() && chat[0] == L'/') {
+		SlashCommandHandler::HandleChatCommand(chat, m_Parent, m_Parent->GetSystemAddress());
+	}
+	return true;
+}
+
+bool CharacterComponent::MsgReportBug(GameMessages::NetGameMsgEvent<GameMessages::ReportBug>& event) {
+	// From the sender's character
+	if (!event.SenderIsTarget(m_Parent) || !event.sender) return false;
+	const auto& report = event.msg;
+
+	IBugReports::Info reportInfo;
+	// The body is stored narrowed to one byte per character, as DLU always did.
+	for (const auto character : report.body) reportInfo.body.push_back(static_cast<char>(character));
+	reportInfo.clientVersion = report.clientVersion;
+	reportInfo.otherPlayer = report.otherPlayerID;
+	reportInfo.selection = report.selection;
+
+	auto* const reporter = event.sender;
+	auto character = reporter->GetCharacter();
+	if (character) reportInfo.characterId = character->GetID();
+
+	// Report Abuse about another player sends their ID here (and "0" otherwise); that's a player report, not a bug
+	if (const auto reportedId = GeneralUtils::TryParse<LWOOBJID>(reportInfo.otherPlayer).value_or(LWOOBJID_EMPTY); reportedId != LWOOBJID_EMPTY) {
+		PlayerReports::ReportPlayer(reporter, reportedId, reportInfo.body);
+		return true;
+	}
+
+	Database::Get()->InsertNewBugReport(reportInfo);
+	DashboardNotify::Changed("bug_reports");
+	return true;
+}
+
+bool CharacterComponent::MsgGetHotPropertyData(GameMessages::NetGameMsgEvent<GameMessages::GetHotPropertyData>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	GameMessages::SendHotPropertyData(m_Parent->GetObjectID(), event.IsFromClient() ? event.sysAddr : m_Parent->GetSystemAddress());
+	return true;
+}
+
+// Nothing is done with it
+bool CharacterComponent::MsgVerifyAck(GameMessages::NetGameMsgEvent<GameMessages::VerifyAck>& event) {
 	return true;
 }

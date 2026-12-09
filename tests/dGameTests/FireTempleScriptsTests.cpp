@@ -255,17 +255,27 @@ TEST_F(FireTempleScriptsTest, CelebrationCompletedReachesSubscribers) {
 	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
 	auto* const manager = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900220);
 	auto* const player = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900221);
+	Character character(1, nullptr);
+	player->AddComponent<CharacterComponent>(-1, &character, GameMessageTestUtils::ClientAddress());
 	CelebrationListener listener;
 	player->Subscribe(manager->GetObjectID(), &listener, "CelebrationCompleted");
 	GameMessages::CelebrationCompleted message;
 	RakNet::BitStream bitStream;
 	message.Serialize(bitStream);
 	EXPECT_EQ(bitStream.GetNumberOfBitsUsed(), 0u);
-	message.Handle(*player, UNASSIGNED_SYSTEM_ADDRESS);
+	// As the player's client sends it
+	const auto receive = [&] {
+		message.target = player->GetObjectID();
+		GameMessages::CelebrationCompletedEvent event(message);
+		event.sysAddr = GameMessageTestUtils::ClientAddress();
+		event.sender = player;
+		player->HandleMsg(event);
+	};
+	receive();
 	ASSERT_EQ(listener.heard.size(), 1u);
 	EXPECT_EQ(listener.heard[0], player->GetObjectID());
 	player->Unsubscribe(manager->GetObjectID(), "CelebrationCompleted");
-	message.Handle(*player, UNASSIGNED_SYSTEM_ADDRESS);
+	receive();
 	EXPECT_EQ(listener.heard.size(), 1u);
 }
 

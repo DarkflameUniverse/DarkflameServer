@@ -197,10 +197,6 @@ namespace GameMessages {
 		if (leaderboard) leaderboard->Serialize(bitStream);
 	}
 
-	void SendActivitySummaryLeaderboardData::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		LOG("We got mail!");
-	}
-
 	void NotifyClientShootingGalleryScore::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(addTime);
 		bitStream.Write(score);

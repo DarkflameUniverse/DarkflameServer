@@ -296,11 +296,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	// The scripts that asked to hear of the player's celebrations ending
-	void CelebrationCompleted::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		entity.NotifyCelebrationCompleted();
-	}
-
 	void MessageBoxRespond::Handle(Entity& entityRef, const SystemAddress& sysAddr) {
 		Entity* entity = &entityRef;
 		LOG("Button: %d; LOT: %u identifier: %s; userData: %s", iButton, entity->GetLOT(), GeneralUtils::UTF16ToWTF8(identifier).c_str(), GeneralUtils::UTF16ToWTF8(userData).c_str());
