@@ -4,6 +4,12 @@
 #include "Component.h"
 #include "eReplicaComponentType.h"
 
+#include <set>
+
+namespace GameMessages {
+	struct EnterProperty1;
+}
+
 /**
  * Component that handles the LUP/WBL rocket launchpad that can be interacted with to travel to WBL worlds.
   *
@@ -33,7 +39,17 @@ public:
 	 * @param index index of the world that was selected
 	 */
 	void OnSelectWorld(Entity* originator, uint32_t index);
+
+	// The world menu was shown to the player (they used the entrance): only then does the entrance take their choice
+	void ShowMenuTo(const Entity& player) { m_MenuShownTo.insert(player.GetObjectID()); }
+	bool IsMenuShownTo(const Entity& player) const { return m_MenuShownTo.contains(player.GetObjectID()); }
+
+	// The player picked a world in the menu this entrance showed them (EnterProperty1). Only the player that sent it.
+	bool MsgEnterProperty1(GameMessages::NetGameMsgEvent<GameMessages::EnterProperty1>& event);
 private:
+	// The players the world menu was shown to
+	std::set<LWOOBJID> m_MenuShownTo;
+
 	/**
 	 * vector of the LUP World Zone IDs, built from CDServer's LUPZoneIDs table
 	 */

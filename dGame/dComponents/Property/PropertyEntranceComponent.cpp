@@ -21,6 +21,8 @@
 
 PropertyEntranceComponent::PropertyEntranceComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&PropertyEntranceComponent::OnRequestUse);
+	RegisterMsg(&PropertyEntranceComponent::MsgPropertyEntranceSync);
+	RegisterMsg(&PropertyEntranceComponent::MsgEnterProperty1);
 	this->propertyQueries = {};
 }
 
@@ -42,6 +44,7 @@ bool PropertyEntranceComponent::OnRequestUse(GameMessages::RequestUseEvent& even
 	auto* rocket = entity->GetComponent<CharacterComponent>()->RocketEquip(entity);
 	if (!rocket) return true;
 
+	ShowMenuTo(*entity);
 	GameMessages::PropertyEntranceBegin msg;
 	msg.target = m_Parent->GetObjectID();
 	msg.Send(entity->GetSystemAddress());
@@ -55,6 +58,21 @@ bool PropertyEntranceComponent::OnRequestUse(GameMessages::RequestUseEvent& even
 	uiMessage.strMessageName = "pushGameState";
 	uiMessage.args = std::move(args);
 	uiMessage.SendToClient(entity->GetSystemAddress());
+	return true;
+}
+
+bool PropertyEntranceComponent::MsgPropertyEntranceSync(GameMessages::NetGameMsgEvent<GameMessages::PropertyEntranceSync>& event) {
+	auto* const player = event.sender;
+	if (!player || !IsMenuShownTo(*player)) return false;
+	const auto& msg = event.msg;
+	OnPropertyEntranceSync(player, msg.includeNullAddress, msg.includeNullDescription, msg.playersOwn, msg.updateUI, msg.numResults, msg.reputationTime, msg.sortMethod, msg.startIndex, msg.filterText, event.sysAddr);
+	return true;
+}
+
+bool PropertyEntranceComponent::MsgEnterProperty1(GameMessages::NetGameMsgEvent<GameMessages::EnterProperty1>& event) {
+	auto* const player = event.sender;
+	if (!player || !IsMenuShownTo(*player)) return false;
+	OnEnterProperty(player, static_cast<uint32_t>(event.msg.index), event.msg.returnToZone, event.sysAddr);
 	return true;
 }
 

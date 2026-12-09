@@ -4,6 +4,10 @@
 #include "Component.h"
 #include "eReplicaComponentType.h"
 
+namespace GameMessages {
+	struct QueryPropertyData;
+}
+
 /**
  * The property guard that stands on a property before it's claimed, allows entities to attempt claiming this property.
  */
@@ -25,6 +29,9 @@ public:
 	 * @param sysAddr the system address to send game message response to
 	 */
 	void OnQueryPropertyData(Entity* originator, const SystemAddress& sysAddr);
+
+	// A player asks the guard for the property's data (as the vendor's window opens): it is sent to that player
+	bool MsgQueryPropertyData(GameMessages::NetGameMsgEvent<GameMessages::QueryPropertyData>& event);
 
 	/**
 	 * Claims the property

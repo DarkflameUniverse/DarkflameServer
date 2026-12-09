@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <set>
 
 #include "Component.h"
 #include "Entity.h"
@@ -73,7 +74,20 @@ public:
 	 */
 	[[nodiscard]] LWOMAPID GetMapID() const noexcept { return m_MapID; };
 
+	// The property menu was shown to the player (they used the entrance): only then does the entrance answer their
+	// browsing and their choice
+	void ShowMenuTo(const Entity& player) { m_MenuShownTo.insert(player.GetObjectID()); }
+	bool IsMenuShownTo(const Entity& player) const { return m_MenuShownTo.contains(player.GetObjectID()); }
+
+	// The player browses the properties (PropertyEntranceSync) or picks one (EnterProperty1) in the menu this entrance
+	// showed them. Only the player that sent it, and not before they used the entrance.
+	bool MsgPropertyEntranceSync(GameMessages::NetGameMsgEvent<GameMessages::PropertyEntranceSync>& event);
+	bool MsgEnterProperty1(GameMessages::NetGameMsgEvent<GameMessages::EnterProperty1>& event);
+
 private:
+	// The players the property menu was shown to
+	std::set<LWOOBJID> m_MenuShownTo;
+
 	/**
 	 * Cache of property information that was queried for property launched, indexed by property ID
 	 */

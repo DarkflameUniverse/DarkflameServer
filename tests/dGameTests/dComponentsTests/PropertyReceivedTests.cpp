@@ -7,10 +7,13 @@
 #include "Amf3.h"
 #include "GameMessages.h"
 #include "ModelComponent.h"
+#include "MultiZoneEntranceComponent.h"
 #include "PropertyEditorComponent.h"
 #include "PropertyManagementComponent.h"
 #include "CppScripts.h"
+#include "PropertyEntranceComponent.h"
 #include "PropertyMessages.h"
+#include "PropertyVendorComponent.h"
 #include "ReceivedMsg.h"
 #include "ScriptComponent.h"
 
@@ -278,4 +281,67 @@ TEST_F(PropertyReceivedTests, ModerationActionIsOnlyTakenFromABuilderForTheirOwn
 	action.characterID = OWNER;
 	action.newModerationStatus = 1; // any other status is a moderator's to set
 	EXPECT_FALSE(Deliver(action, *plaque, owner.get()));
+}
+
+// The plaque and the guard answer a player of the world who asks for the property's data (to the address the player
+// sent it from)
+TEST_F(PropertyReceivedTests, AnyPlayerMayQueryThePropertyData) {
+	info.lot = 9628;
+	Entity guard(0x0000400000000008LL, info);
+	guard.AddComponent<PropertyVendorComponent>(-1);
+
+	for (auto* const target : { plaque.get(), &guard }) {
+		EXPECT_TRUE(Deliver(GameMessages::QueryPropertyData{}, *target, visitor.get()));
+		EXPECT_FALSE(Deliver(GameMessages::QueryPropertyData{}, *target, nullptr));
+	}
+	// an object that is neither takes none
+	EXPECT_FALSE(Deliver(GameMessages::QueryPropertyData{}, *owner, owner.get()));
+}
+
+TEST_F(PropertyReceivedTests, OnlyABuilderReportsThePerformanceCost) {
+	GameMessages::UpdatePropertyPerformanceCost cost;
+	cost.performanceCost = 12.5f;
+	EXPECT_TRUE(Deliver(cost, *plaque, owner.get()));
+	EXPECT_FALSE(Deliver(cost, *plaque, visitor.get()));
+	EXPECT_FALSE(Deliver(cost, *plaque, nullptr));
+	cost.performanceCost = 0.0f; // nothing to store
+	EXPECT_TRUE(Deliver(cost, *plaque, owner.get()));
+	EXPECT_FALSE(Deliver(cost, *plaque, visitor.get()));
+}
+
+// An entrance lists properties for and sends away only a player it showed its menu to
+TEST_F(PropertyReceivedTests, AnEntranceTakesBrowsingAndChoiceOnlyFromAPlayerWhoUsedIt) {
+	info.lot = 14224;
+	Entity entrance(0x0000400000000009LL, info);
+	auto* const component = entrance.AddComponent<PropertyEntranceComponent>(-1);
+
+	GameMessages::PropertyEntranceSync sync;
+	GameMessages::EnterProperty1 enter;
+	EXPECT_FALSE(Deliver(sync, entrance, owner.get()));
+	EXPECT_FALSE(Deliver(enter, entrance, owner.get()));
+
+	component->ShowMenuTo(*owner);
+	EXPECT_TRUE(Deliver(sync, entrance, owner.get()));
+	EXPECT_TRUE(Deliver(enter, entrance, owner.get()));
+	// another player, and an address with no player
+	EXPECT_FALSE(Deliver(sync, entrance, visitor.get()));
+	EXPECT_FALSE(Deliver(enter, entrance, visitor.get()));
+	EXPECT_FALSE(Deliver(sync, entrance, nullptr));
+	EXPECT_FALSE(Deliver(enter, entrance, nullptr));
+	// an object that is not an entrance
+	EXPECT_FALSE(Deliver(sync, *plaque, owner.get()));
+}
+
+TEST_F(PropertyReceivedTests, AWorldEntranceTakesTheChoiceOnlyFromAPlayerWhoUsedIt) {
+	info.lot = 14224;
+	Entity entrance(0x0000400000000010LL, info);
+	auto* const component = entrance.AddComponent<MultiZoneEntranceComponent>(-1);
+
+	GameMessages::EnterProperty1 enter;
+	enter.index = 0;
+	EXPECT_FALSE(Deliver(enter, entrance, owner.get()));
+	component->ShowMenuTo(*owner);
+	EXPECT_TRUE(Deliver(enter, entrance, owner.get()));
+	EXPECT_FALSE(Deliver(enter, entrance, visitor.get()));
+	EXPECT_FALSE(Deliver(enter, entrance, nullptr));
 }

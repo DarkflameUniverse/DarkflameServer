@@ -205,8 +205,8 @@ namespace GameMessages {
 	// Client -> server. No payload.
 	struct QueryPropertyData : public NetGameMsg {
 		QueryPropertyData() : NetGameMsg(MessageType::Game::QUERY_PROPERTY_DATA) {}
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
+	using QueryPropertyDataEvent = NetGameMsgEvent<QueryPropertyData>;
 
 	// Client -> server.
 	struct PropertyEditorBegin : public NetGameMsg {
@@ -318,7 +318,6 @@ namespace GameMessages {
 		PropertyEntranceSync() : NetGameMsg(MessageType::Game::PROPERTY_ENTRANCE_SYNC) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool includeNullAddress{};
 		bool includeNullDescription{};
@@ -330,27 +329,28 @@ namespace GameMessages {
 		int32_t startIndex{};
 		std::string filterText{};
 	};
+	using PropertyEntranceSyncEvent = NetGameMsgEvent<PropertyEntranceSync>;
 
 	// Client -> server. The player picked a property (or a world, on a multi zone entrance).
 	struct EnterProperty1 : public NetGameMsg {
 		EnterProperty1() : NetGameMsg(MessageType::Game::ENTER_PROPERTY1) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		int32_t index{};
 		bool returnToZone{ true };
 	};
+	using EnterProperty1Event = NetGameMsgEvent<EnterProperty1>;
 
 	// Client -> server.
 	struct UpdatePropertyPerformanceCost : public NetGameMsg {
 		UpdatePropertyPerformanceCost() : NetGameMsg(MessageType::Game::UPDATE_PROPERTY_PERFORMANCE_COST) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		float performanceCost{}; // optional
 	};
+	using UpdatePropertyPerformanceCostEvent = NetGameMsgEvent<UpdatePropertyPerformanceCost>;
 
 	// Client -> server.
 	struct ReportOffensiveModel : public NetGameMsg {
