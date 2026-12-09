@@ -134,3 +134,41 @@ TEST_F(PropertyListSqlite, FriendsSearchFindsUnnamedPropertiesWhenAskedTo) {
 	lookup.includeNullName = true;
 	EXPECT_EQ(Owners(db->GetProperties(lookup)), (std::set<LWOOBJID>{ P_ALICE_TWO, P_BOB }));
 }
+
+// properties_contents.model_type: NULL (a model never given a type, and every row saved before the column) reads back
+// as none; a saved type, from the insert or from UpdateModelType (modelTypeChanged), reads back as itself
+TEST_F(PropertyListSqlite, ModelTypeIsSaved) {
+	const LWOOBJID property = PROPERTY_BASE + 1;
+	IPropertyContents::Model untyped;
+	untyped.id = 1152921510000300001;
+	untyped.lot = 12504;
+	db->InsertNewPropertyModel(property, untyped, "Objects_12504_name");
+	IPropertyContents::Model ground;
+	ground.id = 1152921510000300002;
+	ground.lot = 14;
+	ground.ugcId = 1152921510000300100;
+	ground.modelType = 0;
+	db->InsertNewPropertyModel(property, ground, "Objects_14_name");
+
+	const auto typeOf = [property](const LWOOBJID id) {
+		const auto models = db->GetPropertyModels(property);
+		const auto it = std::ranges::find(models, id, &IPropertyContents::Model::id);
+		EXPECT_NE(it, models.end());
+		return it == models.end() ? std::optional<int32_t>(99) : it->modelType;
+	};
+	EXPECT_EQ(typeOf(untyped.id), std::nullopt);
+	EXPECT_EQ(typeOf(ground.id), 0);
+	EXPECT_EQ(db->GetModel(untyped.id)->modelType, std::nullopt);
+	EXPECT_EQ(db->GetModel(ground.id)->modelType, 0);
+
+	db->UpdateModelType(untyped.id, -1);
+	EXPECT_EQ(typeOf(untyped.id), -1);
+	db->UpdateModelType(untyped.id, 2);
+	EXPECT_EQ(db->GetModel(untyped.id)->modelType, 2);
+	// Moving the model (UpdateModel) keeps its type
+	db->UpdateModel(ground.id, NiPoint3(1.0f, 2.0f, 3.0f), QuatUtils::IDENTITY, std::array<std::pair<LWOOBJID, std::string>, 5>{});
+	EXPECT_EQ(typeOf(ground.id), 0);
+
+	db->RemoveModel(untyped.id);
+	db->RemoveModel(ground.id);
+}

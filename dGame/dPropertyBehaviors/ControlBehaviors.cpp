@@ -15,6 +15,7 @@
 #include "tinyxml2.h"
 #include "CDClientDatabase.h"
 #include "CharacterComponent.h"
+#include "PropertyManagementComponent.h"
 
 // Message includes
 #include "Action.h"
@@ -126,7 +127,9 @@ void ControlBehaviors::ProcessCommand(Entity* const modelEntity, const AMFArrayV
 		const auto* const modelType = arguments.Get<double>("ModelType");
 		if (!modelType) return;
 
-		modelEntity->SetVar<int>(u"modelType", modelType->GetValue());
+		auto* const property = PropertyManagementComponent::Instance();
+		if (property) property->SetModelType(*modelEntity, static_cast<int32_t>(modelType->GetValue()));
+		else modelEntity->SetVar<int32_t>(u"modelType", static_cast<int32_t>(modelType->GetValue()));
 	} else if (command == "toggleExecutionUpdates") {
 		// TODO
 	} else if (command == "addStrip") {

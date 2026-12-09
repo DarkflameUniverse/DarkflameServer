@@ -21,6 +21,9 @@ public:
 		std::array<LWOOBJID, 5> behaviors{};
 		// The character who placed the model; 0 (NULL in the database) for the property's owner and older models
 		LWOOBJID placedBy{};
+		// The model type the behavior editor gave it (modelTypeChanged); none (NULL in the database) for a model never
+		// given one, and every model saved before this was kept
+		std::optional<int32_t> modelType;
 	};
 
 	// Inserts a new UGC model into the database. unsplitId is the save it was split from (InsertUnsplitUgcModel), if any.
@@ -50,6 +53,9 @@ public:
 		for (int32_t i = 0; i < behaviors.size(); i++) behaviors[i].first = behaviorIDs[i];
 		UpdateModel(modelID, position, rotation, behaviors);
 	}
+
+	// Sets the model type of a placed model (the behavior editor's modelTypeChanged).
+	virtual void UpdateModelType(const LWOOBJID modelId, const int32_t modelType) = 0;
 
 	// Remove the model for the given property id.
 	virtual void RemoveModel(const LWOOBJID& modelId) = 0;

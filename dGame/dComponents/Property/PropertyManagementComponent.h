@@ -167,13 +167,18 @@ public:
 
 	/**
 	 * The config a placed model object spawns with, as live: its UGID (userModelID), propertyObjectID,
-	 * componentWhitelist, its model type and, only when it has behaviors (the config's userModelBehaviors), their
+	 * componentWhitelist, its model type (the saved one, else DefaultModelType) and, only when it has behaviors (the config's userModelBehaviors), their
 	 * count (modelBehaviors). The client makes a model with modelBehaviors updatable with dynamic physics, one
 	 * without keyframed; ModelComponent keeps the motion state the same way
 	 * @param lot the model object's LOT (14 for a brick built model)
 	 * @param modelId the model's id in properties_contents (its UGID)
+	 * @param modelType the model type the behavior editor gave it, if any (properties_contents.model_type)
 	 */
-	static void InsertModelConfig(LwoNameValue& config, LOT lot, LWOOBJID modelId);
+	static void InsertModelConfig(LwoNameValue& config, LOT lot, LWOOBJID modelId, std::optional<int32_t> modelType = std::nullopt);
+
+	// The behavior editor gave a placed model a model type (modelTypeChanged): it is sent in the model's config from
+	// now on and saved with the model
+	void SetModelType(Entity& model, int32_t modelType);
 
 	// The model type of a model never given one in the behavior editor (live: -1 on premade models, standard (2) on
 	// brick built ones); the client turns animation on for any type but standard
