@@ -165,6 +165,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * **Assembly set imagination trigger (2026-12-08):** the low imagination skill of the Assembly sets is checked on every
   health, armor or imagination update while imagination is 0, as the client checks it; the sets' 11 second cooldown
   still limits it.
+* **Set stat triggers from the client's scripts (2026-12-08):** the Assembly and Sentinel set skills read their stat,
+  operator, value, skill, item count, set and cooldown from the client's `res/scripts/equipmenttriggers` scripts
+  instead of a table in the server, and every stat and operator those scripts can name works. Without those scripts the
+  server logs a warning once and the sets have no stat triggers.
 * **Every client component is a component (2026-12-08):** objects also get the components the client makes that the
   server has nothing to do for: a status effect component with every destroyable, and crafting only above game version
   999 (never with 1.10.64). Nothing new is sent.

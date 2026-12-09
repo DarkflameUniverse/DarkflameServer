@@ -55,6 +55,13 @@ public:
 	void TriggerPassiveAbility(PassiveAbilityTrigger trigger, Entity* target = nullptr);
 
 	/**
+	 * Triggers all the stat abilities in this item set that watch the stat and whose condition the value meets
+	 * @param stat the stat that was updated
+	 * @param value the stat after the update
+	 */
+	void TriggerStat(SetTriggerStat stat, int32_t value);
+
+	/**
 	 * Returns the skills that can be equipped for a specified amount of equipped items
 	 * @param itemCount the amount of items equipped to check for
 	 * @return the skills that can be equipped for a specified amount of equipped items

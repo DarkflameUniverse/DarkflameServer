@@ -192,6 +192,12 @@ void ItemSet::TriggerPassiveAbility(PassiveAbilityTrigger trigger, Entity* targe
 	}
 }
 
+void ItemSet::TriggerStat(SetTriggerStat stat, int32_t value) {
+	for (auto& passiveAbility : m_PassiveAbilities) {
+		passiveAbility.TriggerStat(stat, value);
+	}
+}
+
 std::vector<uint32_t> ItemSet::GetSkillSet(const uint32_t itemCount) const {
 	switch (itemCount) {
 	case 2:
