@@ -23,6 +23,7 @@ namespace GameMessages {
 	template<typename Msg> struct NetGameMsgEvent;
 	struct ActivityNotify;
 	struct ShootingGalleryFire;
+	struct MessageBoxRespond;
 	struct ChildLoaded;
 	struct PlayerResurrectionFinished;
 	struct RequestServerObjectInfo;
@@ -191,6 +192,9 @@ public:
 	bool MsgDropClientLoot(GameMessages::NetGameMsgEvent<GameMessages::DropClientLoot>& event);
 	bool MsgGetFactionTokenType(GameMessages::GetFactionTokenType& msg);
 	bool MsgChildRemoved(GameMessages::ChildRemoved& msg);
+	// A message box answer reaches the scripts of the shooting galleries as well, after the components of the object it
+	// is for (registered once they all exist)
+	bool MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event);
 
 	// This is expceted to never return nullptr, an assert checks this.
 	CppScripts::Script* const GetScript() const;

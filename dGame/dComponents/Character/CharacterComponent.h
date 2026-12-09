@@ -29,6 +29,7 @@ namespace GameMessages {
 	struct PickupCurrency;
 	struct SetTooltipFlag;
 	struct RequestUse;
+	struct CinematicUpdate;
 	struct MatchRequest;
 	struct RequestActivitySummaryLeaderboardData;
 	struct ActivityStateChangeRequest;
@@ -452,6 +453,10 @@ private:
 	bool MsgMatchRequest(GameMessages::NetGameMsgEvent<GameMessages::MatchRequest>& event);
 	bool MsgRequestActivitySummaryLeaderboardData(GameMessages::NetGameMsgEvent<GameMessages::RequestActivitySummaryLeaderboardData>& event);
 	bool MsgActivityStateChangeRequest(GameMessages::NetGameMsgEvent<GameMessages::ActivityStateChangeRequest>& event);
+
+	// The client's player played, changed or ended a cinematic: only for the player that sent it. The scripts of every
+	// scripted object hear of it with the player (OnCinematicUpdate).
+	bool MsgCinematicUpdate(GameMessages::NetGameMsgEvent<GameMessages::CinematicUpdate>& event);
 
 	// Messages a client sends that nothing is done with (the leaderboard summary is only ever sent to a client)
 	bool MsgSendActivitySummaryLeaderboardData(GameMessages::NetGameMsgEvent<GameMessages::SendActivitySummaryLeaderboardData>& event);

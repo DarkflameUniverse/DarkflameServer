@@ -204,6 +204,10 @@ public:
 	 */
 	void HandleMessageBoxResponse(Entity* player, int32_t button, const std::string& id);
 
+	// The player's answer to a message box of the race: for the player that answered, not for an answer to another
+	// player's box.
+	bool MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event);
+
 	/**
 	 * Get the racing data from a player's LWOOBJID.
 	 */

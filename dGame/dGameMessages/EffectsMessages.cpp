@@ -296,41 +296,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void MessageBoxRespond::Handle(Entity& entityRef, const SystemAddress& sysAddr) {
-		Entity* entity = &entityRef;
-		LOG("Button: %d; LOT: %u identifier: %s; userData: %s", iButton, entity->GetLOT(), GeneralUtils::UTF16ToWTF8(identifier).c_str(), GeneralUtils::UTF16ToWTF8(userData).c_str());
-
-		auto* user = UserManager::Instance()->GetUser(sysAddr);
-
-		if (user == nullptr) {
-			return;
-		}
-
-		auto* userEntity = user->GetLastUsedChar()->GetEntity();
-
-		if (userEntity == nullptr) {
-			return;
-		}
-
-		entity->OnMessageBoxResponse(userEntity, iButton, identifier, userData);
-
-		auto* scriptedActivityComponent = entity->GetComponent<ScriptedActivityComponent>();
-
-		if (scriptedActivityComponent != nullptr) {
-			scriptedActivityComponent->HandleMessageBoxResponse(userEntity, GeneralUtils::UTF16ToWTF8(identifier));
-		}
-
-		auto* racingControlComponent = entity->GetComponent<RacingControlComponent>();
-
-		if (racingControlComponent != nullptr) {
-			racingControlComponent->HandleMessageBoxResponse(userEntity, iButton, GeneralUtils::UTF16ToWTF8(identifier));
-		}
-
-		for (auto* shootingGallery : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SHOOTING_GALLERY)) {
-			shootingGallery->OnMessageBoxResponse(userEntity, iButton, identifier, userData);
-		}
-	}
-
 	void ChoiceBoxRespond::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, buttonIdentifier);
 		bitStream.Write(iButton);
@@ -342,25 +307,6 @@ namespace GameMessages {
 		VALIDATE_READ(bitStream.Read(iButton));
 		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, identifier));
 		return true;
-	}
-
-	void ChoiceBoxRespond::Handle(Entity& entityRef, const SystemAddress& sysAddr) {
-		Entity* entity = &entityRef;
-		LOG("Button: %d; LOT: %u buttonIdentifier: %s; userData: %s", iButton, entity->GetLOT(), GeneralUtils::UTF16ToWTF8(buttonIdentifier).c_str(), GeneralUtils::UTF16ToWTF8(identifier).c_str());
-
-		auto* user = UserManager::Instance()->GetUser(sysAddr);
-
-		if (user == nullptr) {
-			return;
-		}
-
-		auto* userEntity = user->GetLastUsedChar()->GetEntity();
-
-		if (userEntity == nullptr) {
-			return;
-		}
-
-		entity->OnChoiceBoxResponse(userEntity, iButton, buttonIdentifier, identifier);
 	}
 
 	void DisplayChatBubble::Serialize(RakNet::BitStream& bitStream) const {
@@ -444,13 +390,6 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, pathTime, -1.0f));
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, waypoint, -1));
 		return true;
-	}
-
-	void CinematicUpdate::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPT);
-		for (Entity* scriptEntity : scriptedActs) {
-			scriptEntity->OnCinematicUpdate(scriptEntity, &entity, event, pathName, pathTime, overallTime, waypoint);
-		}
 	}
 
 	void SlashCommandTextFeedback::Serialize(RakNet::BitStream& bitStream) const {

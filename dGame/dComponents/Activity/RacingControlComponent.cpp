@@ -3,6 +3,9 @@
  */
 
 #include "RacingControlComponent.h"
+#include "EffectsMessages.h"
+#include "GeneralUtils.h"
+#include "ReceivedMsg.h"
 #include "ControllablePhysicsComponent.h"
 
 #include "CharacterComponent.h"
@@ -40,6 +43,7 @@
 
 RacingControlComponent::RacingControlComponent(Entity* parent, const int32_t componentID)
 	: BaseRacingControlComponent(parent, componentID) {
+	RegisterMsg(&RacingControlComponent::MsgMessageBoxRespond);
 	m_PathName = u"MainPath";
 	m_NumberOfLaps = 3;
 	m_RemainingLaps = m_NumberOfLaps;
@@ -991,3 +995,12 @@ void RacingControlComponent::UpdateWrongWay(RacingPlayerInfo& player, const Enti
 	player.wrongWayCount = 0;
 	player.wrongWayTime = -1.0f;
 }
+
+bool RacingControlComponent::MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event) {
+	auto* const user = GameMessages::BoxAnswerer(event, m_Parent);
+	if (!user) return false;
+
+	HandleMessageBoxResponse(user, event.msg.iButton, GeneralUtils::UTF16ToWTF8(event.msg.identifier));
+	return true;
+}
+

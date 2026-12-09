@@ -18,6 +18,8 @@ struct ObjectLoadState;
 
 namespace GameMessages {
 	struct RequestActivityExit;
+	struct MessageBoxRespond;
+	struct ChoiceBoxRespond;
 }
 
 class Entity;
@@ -79,6 +81,11 @@ public:
 	// The player asked to leave the activity this object's script runs (a cancel only): the player named must be the
 	// player that sent it. The script hears of it as OnRequestActivityExit.
 	bool MsgRequestActivityExit(GameMessages::NetGameMsgEvent<GameMessages::RequestActivityExit>& event);
+
+	// The player's answer to a message box or a choice box of this object: the script hears of it with the player that
+	// answered (not for an answer to another player's box).
+	bool MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event);
+	bool MsgChoiceBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::ChoiceBoxRespond>& event);
 
 	// Registers a message from a script to be listened for on the parent object
 	template<typename ScriptClass, typename DerivedMsgType>
