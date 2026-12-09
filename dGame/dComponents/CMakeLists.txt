@@ -15,6 +15,7 @@ set(DGAME_DCOMPONENTS_SOURCES
 	"Character/FlagComponent.cpp"
 	"Character/PetControlComponent.cpp"
 	"Character/PlayerPetTamingComponent.cpp"
+	"Character/TradeComponent.cpp"
 	"Character/GhostComponent.cpp"
 	"InventoryComponent.cpp"
 	"ItemComponent.cpp"
