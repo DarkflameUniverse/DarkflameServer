@@ -2,7 +2,14 @@
 #include "eMissionState.h"
 #include "InventoryComponent.h"
 
-void NpcPirateServer::OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {
+void NpcPirateServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NpcPirateServer::OnMissionDialogueOK>();
+}
+
+void NpcPirateServer::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 	auto* inventory = target->GetComponent<InventoryComponent>();
 	if (inventory != nullptr && missionID == 1881) {
 		auto* luckyShovel = inventory->FindItemByLot(14591);

@@ -7,7 +7,14 @@
 #include "eMissionState.h"
 #include "eReplicaComponentType.h"
 
-void NpcNjAssistantServer::OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {
+void NpcNjAssistantServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NpcNjAssistantServer::OnMissionDialogueOK>();
+}
+
+void NpcNjAssistantServer::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 	if (missionID != mailMission) return;
 
 	if (missionState == eMissionState::COMPLETE || missionState == eMissionState::READY_TO_COMPLETE) {

@@ -6,7 +6,12 @@ void AgBugsprayer::OnQuickBuildComplete(Entity* self, Entity* target) {
 	self->SetOwnerOverride(target->GetObjectID());
 }
 
-void AgBugsprayer::OnTimerDone(Entity* self, std::string timerName) {
+void AgBugsprayer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgBugsprayer::OnTimerDone>();
+}
+
+void AgBugsprayer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "castSkill") {
 		auto* skillComponent = self->GetComponent<SkillComponent>();
 

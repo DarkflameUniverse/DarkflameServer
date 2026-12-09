@@ -7,7 +7,12 @@
 #include "eReplicaComponentType.h"
 #include "ePlayerFlag.h"
 
-void AgCagedBricksServer::OnUse(Entity* self, Entity* user) {
+void AgCagedBricksServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgCagedBricksServer::OnUse>();
+}
+
+void AgCagedBricksServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	//Tell the client to spawn the baby spiderling:
 	auto spooders = Game::entityManager->GetEntitiesInGroup("cagedSpider");
 	for (auto spodder : spooders) {

@@ -1,8 +1,10 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class NpcNjAssistantServer : public CppScripts::Script {
-	void OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState);
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event);
 
 private:
 	int mailMission = 1728; //mission to get the item out of your mailbox

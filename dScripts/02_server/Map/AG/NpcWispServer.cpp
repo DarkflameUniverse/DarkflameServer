@@ -7,7 +7,14 @@
 #include "eMissionState.h"
 #include "Spawner.h"
 
-void NpcWispServer::OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {
+void NpcWispServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NpcWispServer::OnMissionDialogueOK>();
+}
+
+void NpcWispServer::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 	if (missionID != 1849 && missionID != 1883)
 		return;
 

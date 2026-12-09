@@ -19,7 +19,14 @@
 --------------------------------------------------------------
 */
 
-void RemoveRentalGear::OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {
+void RemoveRentalGear::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&RemoveRentalGear::OnMissionDialogueOK>();
+}
+
+void RemoveRentalGear::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 	if (missionID != defaultMission && missionID != 313) return;
 
 	if (missionState == eMissionState::COMPLETE || missionState == eMissionState::READY_TO_COMPLETE) {

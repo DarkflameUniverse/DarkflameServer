@@ -14,7 +14,15 @@ void AgMonumentBirds::OnStartup(Entity* self) {
 	self->SetProximityRadius(flyRadius, "MonumentBirds");
 }
 
-void AgMonumentBirds::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void AgMonumentBirds::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgMonumentBirds::OnProximityUpdate>();
+	registrar.Register<&AgMonumentBirds::OnTimerDone>();
+}
+
+void AgMonumentBirds::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (self->GetVar<bool>(u"IsFlying")) return;
 
 	if (name == "MonumentBirds" && status == "ENTER") {
@@ -25,7 +33,8 @@ void AgMonumentBirds::OnProximityUpdate(Entity* self, Entity* entering, std::str
 	}
 }
 
-void AgMonumentBirds::OnTimerDone(Entity* self, std::string timerName) {
+void AgMonumentBirds::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName != "killBird") return;
 
 	auto* player = Game::entityManager->GetEntity(self->GetVar<LWOOBJID>(u"PlayerID"));
