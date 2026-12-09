@@ -68,7 +68,7 @@ namespace {
 		{ REQUEST_ACTIVITY_EXIT, []() { return std::make_unique<Received<RequestActivityExit>>(); } },
 
 		// Racing
-		{ MODULE_ASSEMBLY_QUERY_DATA, []() { return std::make_unique<ModuleAssemblyQueryData>(); } },
+		{ MODULE_ASSEMBLY_QUERY_DATA, []() { return std::make_unique<Received<ModuleAssemblyQueryData>>(); } },
 		{ VEHICLE_SET_WHEEL_LOCK_STATE, []() { return std::make_unique<Received<VehicleSetWheelLockState>>(); } },
 		{ MODULAR_ASSEMBLY_NIF_COMPLETED, []() { return std::make_unique<ModularAssemblyNIFCompleted>(); } },
 		{ RACING_CLIENT_READY, []() { return std::make_unique<Received<RacingClientReady>>(); } },

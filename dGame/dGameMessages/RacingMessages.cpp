@@ -26,22 +26,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ModuleAssemblyQueryData::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* moduleAssemblyComponent = entity.GetComponent<ModuleAssemblyComponent>();
-
-		LOG("Got Query from %i", entity.GetLOT());
-
-		if (moduleAssemblyComponent != nullptr) {
-			LOG("Returning assembly %s", GeneralUtils::UTF16ToWTF8(moduleAssemblyComponent->GetAssemblyPartsLOTs()).c_str());
-
-			ModuleAssemblyDBDataForClient response;
-			response.target = entity.GetObjectID();
-			response.assemblyID = moduleAssemblyComponent->GetSubKey();
-			response.blob = moduleAssemblyComponent->GetAssemblyPartsLOTs();
-			response.Send(UNASSIGNED_SYSTEM_ADDRESS);
-		}
-	}
-
 	void ModularAssemblyNIFCompleted::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(objectID);
 	}

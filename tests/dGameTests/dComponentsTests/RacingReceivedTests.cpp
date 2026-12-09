@@ -1,9 +1,11 @@
 #include "GameDependencies.h"
 #include <gtest/gtest.h>
 
+#include "CDClientDatabase.h"
 #include "Entity.h"
 #include "GameMessages.h"
 #include "EntityManager.h"
+#include "ModuleAssemblyComponent.h"
 #include "RacingControlComponent.h"
 #include "RacingMessages.h"
 #include "ReceivedMsg.h"
@@ -36,10 +38,14 @@ protected:
 		Game::entityManager->_addEntity(raceEntity.get());
 		Game::entityManager->_addEntity(racer.get());
 		Game::entityManager->_addEntity(bystander.get());
+		AddRacer(*race, RACER, CAR);
+	}
+
+	static void AddRacer(RacingControlComponent& to, const LWOOBJID playerID, const LWOOBJID vehicleID) {
 		RacingPlayerInfo racing{};
-		racing.playerID = RACER;
-		racing.vehicleID = CAR;
-		race->m_RacingPlayers.push_back(racing);
+		racing.playerID = playerID;
+		racing.vehicleID = vehicleID;
+		to.m_RacingPlayers.push_back(racing);
 	}
 
 	void TearDown() override {
@@ -103,4 +109,32 @@ TEST_F(RacingReceivedTests, OnlyTheRaceHandlesIt) {
 	event.sysAddr = ClientAddress();
 	event.sender = racer.get();
 	EXPECT_FALSE(racer->HandleMsg(event));
+}
+
+// The cars of the other racers are loaded by every racer's client: they ask for their parts too
+TEST_F(RacingReceivedTests, AssemblyQueryIsAnsweredForTheCarsOfTheRace) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	info.lot = 999;
+	auto* const zoneControl = Game::entityManager->CreateEntity(info, nullptr, nullptr, true, 0x3FFF'FFFFFFFELL);
+	auto* const zoneRace = zoneControl->AddComponent<RacingControlComponent>(-1);
+	AddRacer(*zoneRace, BYSTANDER, CAR);
+	EXPECT_TRUE(zoneRace->IsRacingVehicle(CAR));
+	EXPECT_FALSE(zoneRace->IsRacingVehicle(CAR + 1));
+
+	Entity otherCar(CAR, info);
+	otherCar.AddComponent<ModuleAssemblyComponent>(-1)->SetAssemblyPartsLOTs(u"8128");
+	Entity strayCar(CAR + 1, info);
+	strayCar.AddComponent<ModuleAssemblyComponent>(-1);
+	const auto query = [&](Entity& car) {
+		GameMessages::ModuleAssemblyQueryData msg;
+		msg.target = car.GetObjectID();
+		GameMessages::NetGameMsgEvent<GameMessages::ModuleAssemblyQueryData> event(msg);
+		event.sysAddr = ClientAddress();
+		event.sender = racer.get();
+		return car.HandleMsg(event);
+	};
+	EXPECT_TRUE(query(otherCar));
+	EXPECT_FALSE(query(strayCar));
 }

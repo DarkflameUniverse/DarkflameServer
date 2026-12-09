@@ -14,6 +14,7 @@
 #include "PossessableComponent.h"
 #include "RacingControlComponent.h"
 #include "RacingMessages.h"
+#include "ModuleAssemblyComponent.h"
 #include "ReceivedMsg.h"
 #include "ScriptComponent.h"
 
@@ -80,6 +81,7 @@ protected:
 		vehicle = std::make_unique<Entity>(VEHICLE, info);
 		vehicle->AddComponent<PossessableComponent>(-1)->SetPossessor(PLAYER);
 		vehicle->AddComponent<HavokVehiclePhysicsComponent>(-1);
+		vehicle->AddComponent<ModuleAssemblyComponent>(-1)->SetAssemblyPartsLOTs(u"8128+8130");
 		info.lot = 0;
 		pickup = std::make_unique<Entity>(PICKUP, info);
 		pickup->AddComponent<ScriptComponent>(-1)->SetScript(&probe);
@@ -172,4 +174,32 @@ TEST_F(VehicleReceivedTests, WheelAndBoostNoticesAreTakenQuietly) {
 	EXPECT_EQ(static_cast<dServerMock*>(Game::server)->GetSentPackets().size(), before);
 	// Objects without the physics component do not take them
 	EXPECT_FALSE(Deliver(GameMessages::VehicleSetWheelLockState{}, *pickup, player.get(), ClientAddress()));
+}
+
+// A client asks for the parts of a car: the answer goes to everyone, for the car its player drives
+TEST_F(VehicleReceivedTests, AssemblyQueryIsAnsweredForTheDriversCar) {
+	auto stranger = ClientAddress();
+	stranger.port = 2005;
+	const auto answers = [] { return SentGameMessages<GameMessages::ModuleAssemblyDBDataForClient>(static_cast<dServerMock*>(Game::server)->GetSentPackets()); };
+
+	// Not the car of this player, and no race to make it a car of: nothing is answered
+	EXPECT_FALSE(Deliver(GameMessages::ModuleAssemblyQueryData{}, *vehicle, other.get(), OtherAddress()));
+	EXPECT_FALSE(Deliver(GameMessages::ModuleAssemblyQueryData{}, *vehicle, nullptr, stranger));
+	EXPECT_TRUE(answers().empty());
+
+	EXPECT_TRUE(Deliver(GameMessages::ModuleAssemblyQueryData{}, *vehicle, player.get(), ClientAddress()));
+	const auto sent = answers();
+	ASSERT_EQ(sent.size(), 1u);
+	EXPECT_EQ(sent[0].target, VEHICLE);
+	EXPECT_EQ(sent[0].blob, u"8128;8130;");
+
+	// A server-internal query is not checked
+	GameMessages::ModuleAssemblyQueryData msg;
+	msg.target = VEHICLE;
+	GameMessages::NetGameMsgEvent<GameMessages::ModuleAssemblyQueryData> event(msg);
+	EXPECT_TRUE(vehicle->HandleMsg(event));
+	EXPECT_EQ(answers().size(), 2u);
+
+	// Objects without an assembly take nothing
+	EXPECT_FALSE(Deliver(GameMessages::ModuleAssemblyQueryData{}, *pickup, player.get(), ClientAddress()));
 }

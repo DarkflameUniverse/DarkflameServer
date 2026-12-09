@@ -223,6 +223,11 @@ public:
 	 */
 	RacingPlayerInfo* GetPlayerData(LWOOBJID playerID);
 
+	/**
+	 * Whether a racer of this race drives the vehicle
+	 */
+	bool IsRacingVehicle(LWOOBJID vehicleID) const;
+
 	bool MsgConfigureRacingControl(const GameMessages::ConfigureRacingControl& msg);
 
 private:
