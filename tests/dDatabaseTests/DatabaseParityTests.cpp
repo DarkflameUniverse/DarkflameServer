@@ -2056,7 +2056,14 @@ TEST_F(ParitySeeded, MessageCaptures) {
 // Runs last (gtest runs tests in the order they are defined): deletes what the other tests wrote about bob
 TEST_F(ParitySeeded, ZZDeleteCharacterAndAccount) {
 	Both("DeleteCharacter", [](GameDatabase& db) { db.DeleteCharacter(CHAR_GM); return json{ db.GetCharacterInfo(CHAR_GM), db.GetCharacterXml(CHAR_GM) }; });
-	Both("DeleteAccount", [](GameDatabase& db) { db.DeleteAccount(2); return json{ db.GetAccountInfo("bob"), db.GetCharacterInfo(CHAR_BOB), db.GetCharacterXml(CHAR_BOB) }; });
+	// bob is still an editor of zone 1200 (ZoneEditing) and takes a lock first: both go with the account
+	const auto deleted = Both("DeleteAccount", [](GameDatabase& db) {
+		db.TakeZoneLock(1300, 2, 1700000700);
+		db.DeleteAccount(2);
+		return json{ db.GetAccountInfo("bob"), db.GetCharacterInfo(CHAR_BOB), db.GetCharacterXml(CHAR_BOB), db.IsZoneEditor(1200, 2), db.GetZoneLock(1300) };
+	});
+	EXPECT_EQ(deleted.at(3), json(false));
+	EXPECT_TRUE(deleted.at(4).is_null());
 	Both("GetDashboardSnapshot", [](GameDatabase& db) { return db.GetDashboardSnapshot(); });
 }
 
