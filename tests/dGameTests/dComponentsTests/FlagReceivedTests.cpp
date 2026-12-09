@@ -3,6 +3,9 @@
 
 #include "CDClientDatabase.h"
 #include "Character.h"
+#include "CharacterComponent.h"
+#include "GameMessageHandler.h"
+#include "ePlayerFlag.h"
 #include "Entity.h"
 #include "User.h"
 #include "EntityManager.h"
@@ -128,4 +131,32 @@ TEST_F(FlagReceivedTests, AnObjectWithoutTheComponentHandlesNothing) {
 	Entity bare(PLAYER + 2, info);
 	GameMessages::GetFlag msg;
 	EXPECT_FALSE(bare.HandleMsg(msg));
+}
+
+// The faction token question of the loot drops is the character component's, answered from the faction flags
+TEST_F(FlagReceivedTests, TheCharacterComponentAnswersTheFactionTokenType) {
+	GameMessages::GetFactionTokenType none;
+	EXPECT_FALSE(entity->HandleMsg(none)); // no character component yet
+
+	entity->AddComponent<CharacterComponent>(-1, character.get(), ClientAddress())->InitializeStatisticsFromString("");
+
+	GameMessages::GetFactionTokenType noFaction;
+	EXPECT_FALSE(entity->HandleMsg(noFaction)); // in no faction
+	EXPECT_EQ(noFaction.tokenType, LOT_NULL);
+
+	const std::pair<ePlayerFlag, LOT> factions[] = {
+		{ ePlayerFlag::ASSEMBLY_FACTION, 8318 }, { ePlayerFlag::SENTINEL_FACTION, 8319 },
+		{ ePlayerFlag::PARADOX_FACTION, 8320 }, { ePlayerFlag::VENTURE_FACTION, 8321 } };
+	for (const auto& [flag, token] : factions) {
+		character->SetPlayerFlag(flag, true);
+		GameMessages::GetFactionTokenType msg;
+		EXPECT_TRUE(entity->HandleMsg(msg));
+		EXPECT_EQ(msg.tokenType, token);
+		character->SetPlayerFlag(flag, false);
+	}
+}
+
+// A server-internal question: no client packet can name it
+TEST_F(FlagReceivedTests, TheFactionTokenTypeIsNotAClientMessage) {
+	EXPECT_EQ(GameMessageHandler::CreateReceived(MessageType::Game::GET_FACTION_TOKEN_TYPE), nullptr);
 }

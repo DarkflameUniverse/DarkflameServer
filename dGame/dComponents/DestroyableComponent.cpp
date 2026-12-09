@@ -109,6 +109,7 @@ DestroyableComponent::DestroyableComponent(Entity* parent, const int32_t compone
 	RegisterMsg(&DestroyableComponent::MsgRequestSmashPlayer);
 	RegisterMsg(&DestroyableComponent::MsgRequestResurrect);
 	RegisterMsg(&DestroyableComponent::MsgResurrect);
+	RegisterMsg(&DestroyableComponent::MsgDropClientLoot);
 }
 
 // The DestructibleComponent row (a character's stats come from its save after this): stats, loot and coins, then the
@@ -1544,5 +1545,25 @@ bool DestroyableComponent::MsgResurrect(GameMessages::NetGameMsgEvent<GameMessag
 			scriptEntity->GetScript()->OnPlayerResurrected(scriptEntity, m_Parent);
 		}
 	}
+	return true;
+}
+
+bool DestroyableComponent::MsgDropClientLoot(GameMessages::NetGameMsgEvent<GameMessages::DropClientLoot>& event) {
+	const auto& dropLootMsg = event.msg;
+	if (dropLootMsg.item != LOT_NULL && dropLootMsg.item != 0) {
+		const auto* const source = Game::entityManager->GetEntity(dropLootMsg.sourceID);
+		Loot::Info info{
+			.id = dropLootMsg.lootID,
+			.lot = dropLootMsg.item,
+			.count = dropLootMsg.count,
+			.sourceLot = source ? source->GetLOT() : 0,
+		};
+		m_Parent->AddLootItem(info);
+	}
+
+	if (dropLootMsg.item == LOT_NULL && dropLootMsg.currency != 0) {
+		m_Parent->RegisterCoinDrop(dropLootMsg.currency);
+	}
+
 	return true;
 }

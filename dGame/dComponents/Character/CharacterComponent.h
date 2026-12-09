@@ -34,6 +34,7 @@ namespace GameMessages {
 	struct SetTooltipFlag;
 	struct RequestUse;
 	struct CinematicUpdate;
+	struct GetFactionTokenType;
 	struct MatchRequest;
 	struct RequestActivitySummaryLeaderboardData;
 	struct ActivityStateChangeRequest;
@@ -462,6 +463,10 @@ private:
 	// The client's player played, changed or ended a cinematic: only for the player that sent it. The scripts of every
 	// scripted object hear of it with the player (OnCinematicUpdate).
 	bool MsgCinematicUpdate(GameMessages::NetGameMsgEvent<GameMessages::CinematicUpdate>& event);
+
+	// The token LOT of the faction the player joined (a server-internal question from the loot drops: false when the
+	// player is in none), from the faction flags
+	bool MsgGetFactionTokenType(GameMessages::GetFactionTokenType& msg);
 
 	// Messages a client sends that nothing is done with (the leaderboard summary is only ever sent to a client)
 	bool MsgSendActivitySummaryLeaderboardData(GameMessages::NetGameMsgEvent<GameMessages::SendActivitySummaryLeaderboardData>& event);
