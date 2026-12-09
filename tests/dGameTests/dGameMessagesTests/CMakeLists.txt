@@ -1,5 +1,6 @@
 SET(DGAMEMESSAGES_TESTS
 	"ActivityMessagesTests.cpp"
+	"UntestedMessagesTests.cpp"
 	"BuildingMessagesTests.cpp"
 	"CombatMessagesTests.cpp"
 	"GameMessageTests.cpp"
