@@ -336,7 +336,7 @@ namespace {
 		{ eReplicaComponentType::GENERIC_ACTIVATOR, &RegistryAllocator<GenericActivatorComponent, eReplicaComponentType::GENERIC_ACTIVATOR, 0> },
 		{ eReplicaComponentType::PROJECTILE_PHYSICS, &RegistryAllocator<ProjectilePhysicsComponent, eReplicaComponentType::PROJECTILE_PHYSICS, 0> },
 		{ eReplicaComponentType::VEHICLE_PHYSICS, &RegistryAllocator<VehiclePhysicsComponent, eReplicaComponentType::VEHICLE_PHYSICS, 0> },
-		{ eReplicaComponentType::PHYSICS_SYSTEM, &RegistryAllocator<PhysicsSystemComponent, eReplicaComponentType::PHYSICS_SYSTEM, 0> },
+		{ eReplicaComponentType::PHYSICS_SYSTEM, &PhysicsSystemComponent::Allocator },
 		{ eReplicaComponentType::SPAWNER, &RegistryAllocator<SpawnerComponent, eReplicaComponentType::SPAWNER, 0> },
 		{ eReplicaComponentType::HF_LIGHT_DIRECTION_GADGET, &RegistryAllocator<HFLightDirectionGadgetComponent, eReplicaComponentType::HF_LIGHT_DIRECTION_GADGET, 0> },
 		{ eReplicaComponentType::PLAYER_FORCED_MOVEMENT, &PlayerForcedMovementComponent::Allocator },
@@ -782,7 +782,7 @@ namespace {
 	constexpr auto SERIALIZATION_ORDER = [] {
 		using enum eReplicaComponentType;
 		return std::array{
-			POSSESSABLE, MODULE_ASSEMBLY, CONTROLLABLE_PHYSICS, HAVOK_VEHICLE_PHYSICS, RIGID_BODY_PHANTOM_PHYSICS, SIMPLE_PHYSICS,
+			POSSESSABLE, MODULE_ASSEMBLY, CONTROLLABLE_PHYSICS, PHYSICS_SYSTEM, HAVOK_VEHICLE_PHYSICS, RIGID_BODY_PHANTOM_PHYSICS, SIMPLE_PHYSICS,
 			PHANTOM_PHYSICS, BUFF, DESTROYABLE, CHARACTER, PLAYER_FORCED_MOVEMENT, PET, INVENTORY, SCRIPT, SKILL, BASE_COMBAT_AI, ITEM,
 			QUICK_BUILD, VENDOR, DONATION_VENDOR, ACHIEVEMENT_VENDOR, SHOOTING_GALLERY, ROLLER, SCRIPTED_ACTIVITY, COLLECTIBLE,
 			MOVING_PLATFORM, CHOICE_BUILD, LUP_EXHIBIT, MODEL, BOUNCER, SWITCH, MINI_GAME_CONTROL, CHEST, RENDER, SOUND_TRIGGER,

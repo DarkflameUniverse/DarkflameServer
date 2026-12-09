@@ -10,6 +10,7 @@
 #include "SimplePhysicsComponent.h"
 #include "ControllablePhysicsComponent.h"
 #include "PathfindingComponent.h"
+#include "PhysicsSystemComponent.h"
 #include "eReplicaComponentType.h"
 #include "CDObjectsTable.h"
 #include "CDClientDatabase.h"
@@ -164,6 +165,48 @@ TEST_F(ModelComponentTests, PhysicsFollowsModelBehaviors) {
 			EXPECT_EQ(physics->GetComponentID(), test.physicsId) << label;
 			EXPECT_EQ(physics->GetPhysicsMotionState(), test.motion) << label;
 			EXPECT_FALSE(model.GetComponent<ControllablePhysicsComponent>()) << label;
+		}
+	}
+}
+
+// LWOPhysicsSystemComponent::Allocator: a "LUP created object" (registry model + physics system, e.g. LOT 7138) gets
+// its physics system from the registry; with model behaviors the id is left to the model case (simple physics with it)
+TEST_F(ModelComponentTests, PhysicsSystemIsLeftToTheModelCase) {
+	constexpr LOT LUP_OBJECT = 7138;
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Factions (faction INTEGER, enemyList TEXT);");
+	auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+	registry.insert_or_assign(static_cast<uint64_t>(eReplicaComponentType::PHYSICS_SYSTEM) << 32 | LUP_OBJECT, 2009);
+	registry.insert_or_assign(static_cast<uint64_t>(eReplicaComponentType::MODEL) << 32 | LUP_OBJECT, 1);
+	registry.insert_or_assign(static_cast<uint64_t>(LUP_OBJECT), 0);
+	CDObjects object{};
+	object.id = LUP_OBJECT;
+	CDClientManager::GetEntriesMutable<CDObjectsTable>().insert_or_assign(LUP_OBJECT, object);
+
+	LWOOBJID id = 288300744895990200;
+	for (const bool behaviors : { false, true }) {
+		EntityInfo modelInfo = info;
+		modelInfo.lot = LUP_OBJECT;
+		// Not a property model (its component whitelist would drop the physics system): a level object, or one
+		// with model behaviors (modelType + modelBehaviors in its config)
+		if (behaviors) {
+			modelInfo.settings.Insert<std::string>(u"userModelBehaviors", "5,0,0,0,0");
+			modelInfo.settings.Insert<int32_t>(u"modelType", 1);
+			modelInfo.settings.Insert<uint32_t>(u"modelBehaviors", 1);
+		}
+		Entity model(id++, modelInfo);
+		model.Initialize();
+		ASSERT_TRUE(model.GetComponent<ModelComponent>()) << behaviors;
+		if (behaviors) {
+			EXPECT_FALSE(model.GetComponent<PhysicsSystemComponent>());
+			auto* const physics = model.GetComponent<SimplePhysicsComponent>();
+			ASSERT_TRUE(physics);
+			EXPECT_EQ(physics->GetComponentID(), 2009);
+		} else {
+			auto* const physics = model.GetComponent<PhysicsSystemComponent>();
+			ASSERT_TRUE(physics);
+			EXPECT_EQ(physics->GetComponentID(), 2009);
+			EXPECT_FALSE(model.GetComponent<SimplePhysicsComponent>());
 		}
 	}
 }
