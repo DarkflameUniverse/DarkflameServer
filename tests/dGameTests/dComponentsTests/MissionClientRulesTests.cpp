@@ -10,6 +10,7 @@
 #include "Mission.h"
 #include "MissionComponent.h"
 #include "MissionMessages.h"
+#include "ReceivedMsg.h"
 #include "MissionPrerequisites.h"
 #include "eMissionState.h"
 
@@ -98,7 +99,7 @@ TEST_F(MissionClientRulesTests, ViewedFlagIsSavedAndLoaded) {
 	EXPECT_FALSE(missions->GetMission(NOT_VIEWED)->GetViewed());
 
 	// SetMissionViewed only changes missions in progress
-	GameMessages::SetMissionViewed message;
+	GameMessages::Received<GameMessages::SetMissionViewed> message;
 	message.missionID = NOT_VIEWED;
 	message.viewed = true;
 	message.Handle(player, UNASSIGNED_SYSTEM_ADDRESS);

@@ -47,31 +47,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void RespondToMission::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		const auto reward = rewardItem;
-		MissionComponent* missionComponent = static_cast<MissionComponent*>(entity.GetComponent(eReplicaComponentType::MISSION));
-		if (!missionComponent) {
-			LOG("Unable to get mission component for entity %llu to handle RespondToMission", playerID);
-			return;
-		}
-
-		Mission* mission = missionComponent->GetMission(missionID);
-		if (mission) {
-			mission->SetReward(reward);
-		} else {
-			LOG("Unable to get mission %i for entity %llu to update reward in RespondToMission", missionID, playerID);
-		}
-
-		Entity* offerer = Game::entityManager->GetEntity(receiver);
-
-		if (offerer == nullptr) {
-			LOG("Unable to get receiver entity %llu for RespondToMission", receiver);
-			return;
-		}
-
-		offerer->GetScript()->OnRespondToMission(offerer, missionID, Game::entityManager->GetEntity(playerID), reward);
-	}
-
 	void NotifyMission::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(missionID);
 		bitStream.Write(missionState);
@@ -297,11 +272,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void SetMissionTypeState::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* const missionComponent = entity.GetComponent<MissionComponent>();
-		if (missionComponent) missionComponent->SetMissionTypeState(type, subtype, state);
-	}
-
 	void SetMissionViewed::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(missionID);
 		bitStream.Write(viewed);
@@ -311,11 +281,6 @@ namespace GameMessages {
 		VALIDATE_READ(bitStream.Read(missionID));
 		VALIDATE_READ(bitStream.Read(viewed));
 		return true;
-	}
-
-	void SetMissionViewed::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* const missionComponent = entity.GetComponent<MissionComponent>();
-		if (missionComponent) missionComponent->SetMissionViewed(missionID, viewed);
 	}
 
 	void NotifyLevelRewards::Serialize(RakNet::BitStream& bitStream) const {

@@ -47,6 +47,9 @@
 #include "MountControlComponent.h"
 #include "PetCreatorComponent.h"
 #include "ActivityMessages.h"
+#include "ObjectMessages.h"
+#include "MissionComponent.h"
+#include "eMissionTaskType.h"
 #include "BrickByBrick.h"
 #include "CppScripts.h"
 #include "DestroyableComponent.h"
@@ -104,6 +107,7 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&CharacterComponent::MsgGetHotPropertyData);
 	RegisterMsg(&CharacterComponent::MsgVerifyAck);
 	RegisterMsg(&CharacterComponent::MsgPlayerLoaded);
+	RegisterMsg(&CharacterComponent::MsgRequestUse);
 }
 
 bool CharacterComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
@@ -1437,3 +1441,31 @@ bool CharacterComponent::MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessa
 		});
 	return true;
 }
+
+bool CharacterComponent::MsgRequestUse(GameMessages::NetGameMsgEvent<GameMessages::RequestUse>& event) {
+	// Only a client's RequestUse is handled here: the use delivered to the used object (a RequestUseEvent) is for its components
+	if (!event.IsFromClient() || !event.SenderIsTarget(m_Parent)) return false;
+	Entity* interactedObject = Game::entityManager->GetEntity(event.msg.object);
+
+	if (interactedObject == nullptr) {
+		LOG("Object %llu tried to interact, but doesn't exist!", event.msg.object);
+
+		return true;
+	}
+
+	if (interactedObject->GetLOT() == 9524 && m_Parent->GetCharacter()) {
+		m_Parent->GetCharacter()->SetBuildMode(true);
+	}
+
+	interactedObject->RequestUse(event.msg, *m_Parent);
+
+	//Perform use task if possible:
+	auto missionComponent = m_Parent->GetComponent<MissionComponent>();
+
+	if (!missionComponent) return true;
+
+	missionComponent->Progress(eMissionTaskType::TALK_TO_NPC, interactedObject->GetLOT(), interactedObject->GetObjectID());
+	missionComponent->Progress(eMissionTaskType::INTERACT, interactedObject->GetLOT(), interactedObject->GetObjectID());
+	return true;
+}
+

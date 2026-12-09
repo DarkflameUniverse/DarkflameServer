@@ -245,30 +245,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void RequestUse::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		Entity* interactedObject = Game::entityManager->GetEntity(object);
-
-		if (interactedObject == nullptr) {
-			LOG("Object %llu tried to interact, but doesn't exist!", object);
-
-			return;
-		}
-
-		if (interactedObject->GetLOT() == 9524 && entity.GetCharacter()) {
-			entity.GetCharacter()->SetBuildMode(true);
-		}
-
-		interactedObject->RequestUse(*this, entity);
-
-		//Perform use task if possible:
-		auto missionComponent = entity.GetComponent<MissionComponent>();
-
-		if (!missionComponent) return;
-
-		missionComponent->Progress(eMissionTaskType::TALK_TO_NPC, interactedObject->GetLOT(), interactedObject->GetObjectID());
-		missionComponent->Progress(eMissionTaskType::INTERACT, interactedObject->GetLOT(), interactedObject->GetObjectID());
-	}
-
 	void RequestServerObjectInfo::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bVerbose);
 		bitStream.Write(clientId);

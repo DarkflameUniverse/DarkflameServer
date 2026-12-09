@@ -28,6 +28,7 @@ namespace GameMessages {
 	struct GetObjectReportInfo;
 	struct PickupCurrency;
 	struct SetTooltipFlag;
+	struct RequestUse;
 	struct SetLastCustomBuild;
 	struct ModifyPlayerZoneStatistic;
 	struct UpdatePlayerStatistic;
@@ -435,6 +436,11 @@ private:
 	// waits for the player to be there happens here, in this order.
 	bool MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessages::PlayerLoaded>& event);
 	bool MsgGetHotPropertyData(GameMessages::NetGameMsgEvent<GameMessages::GetHotPropertyData>& event);
+
+	// The client's player uses an object (the message names the object): only for the player that sent it. The object
+	// takes the use as a RequestUseEvent (its INTERACT trigger, its script, then its components), then the player's
+	// missions to talk to or interact with it progress. The use the object receives is not handled here again.
+	bool MsgRequestUse(GameMessages::NetGameMsgEvent<GameMessages::RequestUse>& event);
 
 	// Messages a client sends that nothing is done with (the leaderboard summary is only ever sent to a client)
 	bool MsgSendActivitySummaryLeaderboardData(GameMessages::NetGameMsgEvent<GameMessages::SendActivitySummaryLeaderboardData>& event);

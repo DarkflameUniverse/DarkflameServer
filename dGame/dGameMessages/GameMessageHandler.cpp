@@ -61,7 +61,7 @@ namespace {
 	using namespace GameMessages;
 	using MessageCreator = std::function<std::unique_ptr<GameMessages::NetGameMsg>()>;
 	std::map<MessageType::Game, MessageCreator> g_MessageHandlers = {
-		{ REQUEST_USE, []() { return std::make_unique<RequestUse>(); }},
+		{ REQUEST_USE, []() { return std::make_unique<Received<RequestUse>>(); }},
 		{ REQUEST_SERVER_OBJECT_INFO, []() { return std::make_unique<Received<RequestServerObjectInfo>>(); } },
 		{ SHOOTING_GALLERY_FIRE, []() { return std::make_unique<ShootingGalleryFire>(); } },
 		{ PICKUP_ITEM, []() { return std::make_unique<Received<PickupItem>>(); } },
@@ -78,13 +78,13 @@ namespace {
 		{ VEHICLE_NOTIFY_HIT_IMAGINATION_SERVER, []() { return std::make_unique<VehicleNotifyHitImaginationServer>(); } },
 
 		// Missions, flags, collectibles
-		{ RESPOND_TO_MISSION, []() { return std::make_unique<RespondToMission>(); } },
+		{ RESPOND_TO_MISSION, []() { return std::make_unique<Received<RespondToMission>>(); } },
 		{ MISSION_DIALOGUE_OK, []() { return std::make_unique<MissionDialogueOK>(); } },
 		{ REQUEST_LINKED_MISSION, []() { return std::make_unique<RequestLinkedMission>(); } },
 		{ SET_FLAG, []() { return std::make_unique<Received<SetFlag>>(); } },
 		{ HAS_BEEN_COLLECTED, []() { return std::make_unique<HasBeenCollected>(); } },
-		{ SET_MISSION_TYPE_STATE, []() { return std::make_unique<SetMissionTypeState>(); } },
-		{ SET_MISSION_VIEWED, []() { return std::make_unique<SetMissionViewed>(); } },
+		{ SET_MISSION_TYPE_STATE, []() { return std::make_unique<Received<SetMissionTypeState>>(); } },
+		{ SET_MISSION_VIEWED, []() { return std::make_unique<Received<SetMissionViewed>>(); } },
 
 		// Effects, emotes, cinematics, UI
 		{ PLAY_EMOTE, []() { return std::make_unique<Received<PlayEmote>>(); } },

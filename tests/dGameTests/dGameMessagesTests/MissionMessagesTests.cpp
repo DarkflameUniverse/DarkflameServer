@@ -1,4 +1,5 @@
 #include "MissionMessages.h"
+#include "ReceivedMsg.h"
 #include "GameDependencies.h"
 #include "GameMessageTestUtils.h"
 #include "Legacy/MissionMessagesLegacy.h"
@@ -315,7 +316,7 @@ TEST_F(MissionMessagesTests, SetMissionTypeStateIsRecorded) {
 	CDClientDatabase::ExecuteDML("CREATE TABLE Missions (id INTEGER, isMission INTEGER);");
 	Entity player(16, info);
 	auto* const missionComponent = player.AddComponent<MissionComponent>(-1);
-	GameMessages::SetMissionTypeState msg;
+	GameMessages::Received<GameMessages::SetMissionTypeState> msg;
 	msg.type = "Location";
 	msg.subtype = "Nimbus Station";
 	msg.Handle(player, UNASSIGNED_SYSTEM_ADDRESS);
