@@ -10,6 +10,7 @@
 #include "EffectsMessages.h"
 #include "CppScripts.h"
 #include "ScriptComponent.h"
+#include "ScriptMessages.h"
 #include "DestroyableComponent.h"
 #include "MovementAIComponent.h"
 #include "ControllablePhysicsComponent.h"
@@ -146,7 +147,10 @@ TEST_F(LupLuaAIScriptsTest, UsePlaysInteract) {
 	bot->GetScript()->OnStartup(bot);
 	auto* const mock = static_cast<dServerMock*>(Game::server);
 	mock->ClearSentPackets();
-	bot->GetScript()->OnUse(bot, nullptr);
+	Entity user(nextID++, info);
+	GameMessages::RequestUse use;
+	GameMessages::RequestUseEvent event(use, user);
+	ScriptComponent::Forward(*bot, event);
 	const auto sent = mock->GetSentPackets();
 	mock->ClearSentPackets();
 	GameMessages::PlayAnimation(bot->GetObjectID(), u"interact").Send(UNASSIGNED_SYSTEM_ADDRESS);

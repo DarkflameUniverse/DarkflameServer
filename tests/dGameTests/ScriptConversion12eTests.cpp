@@ -99,6 +99,17 @@
 #include "ai/SPEC/SpecialCoinSpawner.h"
 #include "ai/SPEC/SpecialPowerupSpawner.h"
 #include "ai/SPEC/SpecialSpeedBuffSpawner.h"
+#include "ai/WILD/AllCrateChicken.h"
+#include "ai/WILD/LupGenericInteract.h"
+#include "ai/WILD/WildAmbientCrab.h"
+#include "ai/WILD/WildAmbients.h"
+#include "ai/WILD/WildAndScared.h"
+#include "ai/WILD/WildGfGlowbug.h"
+#include "ai/WILD/WildMedusa.h"
+#include "ai/WILD/WildNinjaBricks.h"
+#include "ai/WILD/WildNinjaSensei.h"
+#include "ai/WILD/WildNinjaStudent.h"
+#include "ai/WILD/WildPants.h"
 // The scripts 50.12e converted (Enemy, Objects, ai/*): each registers the messages it handles at its script component.
 // Scripts whose base class is not converted yet keep the transitional hooks of that base, so only the messages are checked
 class ScriptConversion12eTests : public GameDependenciesTest {
@@ -180,7 +191,7 @@ TEST_F(ScriptConversion12eTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<TriggerGas>({ COLLISION_PHANTOM, OFF_COLLISION_PHANTOM, TIMER_DONE });
 }
 
-// Part 2: ai/GENERAL, GF, MINIGAME, NP, NS, PETS, PROPERTY, RACING, SPEC. ShootingGalleryCannon (ActivityManager) and WildMedusa, WildSnake (LuaAIScript)
+// Part 2: ai/GENERAL, GF, MINIGAME, NP, NS, PETS, PROPERTY, RACING, SPEC, WILD. SGCannon (ActivityManager) and WildMedusa, WildSnake, LupGenericInteract (LuaAIScript)
 // stand on a base that is not converted yet
 TEST_F(ScriptConversion12eTests, EveryConvertedAiGeneralScriptRegistersItsMessages) {
 	using enum MessageType::Game;
@@ -223,4 +234,16 @@ TEST_F(ScriptConversion12eTests, EveryConvertedAiGeneralScriptRegistersItsMessag
 	ExpectRegistered<SpecialCoinSpawner>({ PROXIMITY_UPDATE }, false, uint32_t{ 1 });
 	ExpectRegistered<SpecialPowerupSpawner>({ PROXIMITY_UPDATE }, false, uint32_t{ 1 });
 	ExpectRegistered<SpecialSpeedBuffSpawner>({ PROXIMITY_UPDATE });
+	ExpectRegistered<AllCrateChicken>({ TIMER_DONE });
+	ExpectRegistered<LupGenericInteract>({ REQUEST_USE }, true);
+	ExpectRegistered<WildAmbientCrab>({ TIMER_DONE, REQUEST_USE });
+	ExpectRegistered<WildAmbients>({ REQUEST_USE });
+	ExpectRegistered<WildAndScared>({ REQUEST_USE });
+	ExpectRegistered<WildGfGlowbug>({ FIRE_EVENT_SERVER_SIDE, REQUEST_USE });
+	ExpectRegistered<WildMedusa>({ NOTIFY_OBJECT }, true);
+	ExpectRegistered<WildSnake>({ NOTIFY_OBJECT }, true);
+	ExpectRegistered<WildNinjaBricks>({ NOTIFY_OBJECT });
+	ExpectRegistered<WildNinjaSensei>({ TIMER_DONE });
+	ExpectRegistered<WildNinjaStudent>({ NOTIFY_OBJECT });
+	ExpectRegistered<WildPants>({ PROXIMITY_UPDATE });
 }
