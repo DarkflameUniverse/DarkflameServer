@@ -25,9 +25,91 @@ namespace GameMessages {
 	struct ActivityStateChangeRequest;
 	struct CinematicUpdate;
 	struct EmoteReceived;
+	struct TimerDone;
+	struct ProximityUpdate;
+	struct CollisionPhantom;
+	struct OffCollisionPhantom;
+	struct OnHit;
+	struct HitOrHealResult;
+	struct PlayerDied;
+	struct PlayerExit;
+	struct RebuildStart;
+	struct ZonePropertyModelPlaced;
+	struct ZonePropertyModelPickedUp;
+	struct ZonePropertyModelRemoved;
+	struct ZonePropertyModelRemovedWhileEquipped;
+	struct ArrivedAtDesiredWaypoint;
+	struct PlatformAtLastWaypoint;
+	struct Departed;
+	struct SkillEventFired;
+	struct CastSkill;
+	struct Die;
+	struct NotifyObject;
+	struct RebuildNotifyState;
+	struct NotifyPetTamingMinigame;
+	struct ZoneLoadedInfo;
+	struct ActivityNotify;
+	struct ChildLoaded;
+	struct ChildRemoved;
+	struct RequestUseEvent;
+	struct FireEventServerSide;
+	struct MissionDialogueOK;
+	struct RespondToMission;
+	struct PlayerLoaded;
+	struct PlayerRailArrivedNotification;
+	struct ShootingGalleryFire;
 }
 
 class Entity;
+
+/**
+ * Transitional (removed once every script registers its messages): a script message delivered to a script that has
+ * not been converted calls its virtual hook, with the same arguments the hook got before.
+ */
+namespace ScriptLegacyHooks {
+	using namespace GameMessages;
+	void Call(CppScripts::Script& script, Entity& self, TimerDone& msg);
+	void Call(CppScripts::Script& script, Entity& self, ProximityUpdate& msg);
+	void Call(CppScripts::Script& script, Entity& self, CollisionPhantom& msg);
+	void Call(CppScripts::Script& script, Entity& self, OffCollisionPhantom& msg);
+	void Call(CppScripts::Script& script, Entity& self, OnHit& msg);
+	void Call(CppScripts::Script& script, Entity& self, HitOrHealResult& msg);
+	void Call(CppScripts::Script& script, Entity& self, PlayerDied& msg);
+	void Call(CppScripts::Script& script, Entity& self, PlayerExit& msg);
+	void Call(CppScripts::Script& script, Entity& self, RebuildStart& msg);
+	void Call(CppScripts::Script& script, Entity& self, ZonePropertyModelPlaced& msg);
+	void Call(CppScripts::Script& script, Entity& self, ZonePropertyModelPickedUp& msg);
+	void Call(CppScripts::Script& script, Entity& self, ZonePropertyModelRemoved& msg);
+	void Call(CppScripts::Script& script, Entity& self, ZonePropertyModelRemovedWhileEquipped& msg);
+	void Call(CppScripts::Script& script, Entity& self, ArrivedAtDesiredWaypoint& msg);
+	void Call(CppScripts::Script& script, Entity& self, PlatformAtLastWaypoint& msg);
+	void Call(CppScripts::Script& script, Entity& self, Departed& msg);
+	void Call(CppScripts::Script& script, Entity& self, SkillEventFired& msg);
+	void Call(CppScripts::Script& script, Entity& self, CastSkill& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<Die>& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<NotifyObject>& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<RebuildNotifyState>& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<NotifyPetTamingMinigame>& msg);
+	void Call(CppScripts::Script& script, Entity& self, ZoneLoadedInfo& msg);
+	void Call(CppScripts::Script& script, Entity& self, ActivityNotify& msg);
+	void Call(CppScripts::Script& script, Entity& self, ChildLoaded& msg);
+	void Call(CppScripts::Script& script, Entity& self, ChildRemoved& msg);
+	void Call(CppScripts::Script& script, Entity& self, EmoteReceived& msg);
+	void Call(CppScripts::Script& script, Entity& self, RequestUseEvent& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<FireEventServerSide>& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<MissionDialogueOK>& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<RespondToMission>& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<PlayerLoaded>& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<MessageBoxRespond>& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<ChoiceBoxRespond>& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<ActivityStateChangeRequest>& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<CinematicUpdate>& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<RequestActivityExit>& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<ZonePropertyModelEquipped>& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<ZonePropertyModelRotated>& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<PlayerRailArrivedNotification>& msg);
+	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<ShootingGalleryFire>& msg);
+}
 
 /**
  * Handles the loading and execution of server side scripts on entities, scripts were originally written in Lua,
@@ -48,6 +130,47 @@ public:
 
 	void LoadDataFromTemplate() override;
 	void LoadConfigData() override;
+
+	// The client's script component Startup: registers every message the script handles on the object, at this
+	// component's place among the object's components
+	void Startup() override;
+
+	/**
+	 * Gives a message to this object's script: the script's handler for it, or (transitional) the virtual hook of a
+	 * script not converted yet. Returns whether the script handled it.
+	 *
+	 * Used by the handlers that own a client's message (validating it first) and by the object's own handlers for
+	 * messages its script hears of (the forwarders RegisterScriptMessages adds). Everything else sends the message to
+	 * the object with HandleMsg.
+	 */
+	template<typename Msg>
+	bool CallScript(Msg& msg) {
+		if (!m_Script) return false;
+		if (const auto thunk = FindHandler(msg.msgId)) return thunk(*m_Script, *m_Parent, msg);
+		if (!m_LegacyHooks) return false;
+		ScriptLegacyHooks::Call(*m_Script, *m_Parent, msg);
+		return true;
+	}
+
+	// CallScript on entity's script component, if it has one
+	template<typename Msg>
+	static bool Forward(Entity& entity, Msg& msg) {
+		auto* const scriptComponent = Of(entity);
+		return scriptComponent && scriptComponent->CallScript(msg);
+	}
+
+	// The entity's script component (nullptr when it has none)
+	static ScriptComponent* Of(Entity& entity);
+
+	// Whether the script registered a handler for a message (tests, reports)
+	bool HandlesMessage(const MessageType::Game msgId) const { return FindHandler(msgId) != nullptr; }
+
+	// Transitional: whether the script is not converted and hears of messages through its virtual hooks
+	bool UsesLegacyHooks() const { return m_LegacyHooks; }
+
+	// Messages a script hears of only through the handler that owns the client's message (which validates it) or
+	// through the object's own handler for it, never through a forwarder of the script component
+	static bool IsOwnerForwarded(const MessageType::Game msgId);
 
 	// The server script an object runs, as the client picks its script: a non-empty custom script (the level config's
 	// custom_script_server) always wins over the ScriptComponent row's; an empty or missing one leaves the row's
@@ -79,7 +202,7 @@ public:
 	/**
 	 * Sets the script itself (it is not owned: scripts are shared singletons)
 	 */
-	void SetScript(CppScripts::Script* const script) { m_Script = script; }
+	void SetScript(CppScripts::Script* const script);
 
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
@@ -124,6 +247,23 @@ public:
 	}
 
 private:
+	CppScripts::ScriptRegistrar::Thunk FindHandler(const MessageType::Game msgId) const {
+		for (const auto& entry : m_Handlers) if (entry.msgId == msgId) return entry.thunk;
+		return nullptr;
+	}
+
+	// Asks the script for its messages and registers a forwarder on the object for each one it hears of through the
+	// script component (once per message: the forwarder calls whatever script is set when the message comes)
+	void RegisterScriptMessages();
+	void AddForwarder(const MessageType::Game msgId);
+
+	// The script's handlers (declared in RegisterMessages)
+	std::vector<CppScripts::ScriptRegistrar::Entry> m_Handlers;
+	// The messages this component registered a forwarder for on the object
+	std::vector<MessageType::Game> m_ForwardedIds;
+	// Transitional: the script is not converted (its virtual hooks are called)
+	bool m_LegacyHooks = false;
+	bool m_Started = false;
 
 	/**
 	 * The script attached to this entity

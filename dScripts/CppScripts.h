@@ -2,7 +2,10 @@
 
 #include <cstdint>
 #include <string>
+#include <type_traits>
 #include <vector>
+
+#include "MessageType/Game.h"
 
 class User;
 class Entity;
@@ -12,10 +15,94 @@ enum class ePetTamingNotifyType : uint32_t;
 enum class eQuickBuildState : uint32_t;
 
 namespace GameMessages {
+	struct GameMsg;
 	struct ShootingGalleryFire;
 };
 
 namespace CppScripts {
+	class Script;
+
+	/**
+	 * What a script declares at its object's script component Startup: the game messages it handles, each bound to one
+	 * of its methods (the client's script component registers every message its script has a handler for). One handler
+	 * per message per script: registering a message again replaces the earlier handler, so a derived script registers
+	 * after its parent's RegisterMessages and wins.
+	 *
+	 * A handler is a method of the script taking (Entity* self, Msg& msg), Msg being the message's struct (the same
+	 * struct the components use), returning void or bool (true: handled). Register<&MyScript::OnTimerDone>().
+	 */
+	class ScriptRegistrar {
+	public:
+		using Thunk = bool (*)(Script& script, Entity& self, GameMessages::GameMsg& msg);
+		struct Entry {
+			MessageType::Game msgId;
+			Thunk thunk;
+		};
+
+		template<auto Handler>
+		void Register() {
+			using Traits = HandlerTraits<decltype(Handler)>;
+			using Msg = typename Traits::Msg;
+			static_assert(std::is_base_of_v<Script, typename Traits::Class>, "A script handler is a method of a script");
+			Add(Msg{}.msgId, &Call<Handler>);
+		}
+
+		// Transitional (removed once every script registers its messages): the script has not been converted and
+		// still hears of every message through its virtual hooks
+		void UseLegacyHooks() { m_LegacyHooks = true; }
+
+		const std::vector<Entry>& GetEntries() const { return m_Entries; }
+		bool UsesLegacyHooks() const { return m_LegacyHooks; }
+
+	private:
+		template<typename>
+		struct HandlerTraits;
+		template<typename Ret, typename C, typename S, typename M>
+		struct HandlerTraits<Ret(C::*)(S, M&)> {
+			using Class = C;
+			using Self = S;
+			using Msg = M;
+		};
+
+		template<auto Handler>
+		static bool Call(Script& script, Entity& self, GameMessages::GameMsg& msg) {
+			using Traits = HandlerTraits<decltype(Handler)>;
+			auto& typedScript = Downcast<typename Traits::Class>(script);
+			auto& typedMsg = static_cast<typename Traits::Msg&>(msg);
+			// self as Entity* (as the virtual hooks) or Entity&
+			auto&& selfArg = [&self]() -> decltype(auto) {
+				if constexpr (std::is_pointer_v<typename Traits::Self>) return &self;
+				else return (self);
+			}();
+			using Result = decltype((typedScript.*Handler)(selfArg, typedMsg));
+			if constexpr (std::is_same_v<Result, bool>) {
+				return (typedScript.*Handler)(selfArg, typedMsg);
+			} else {
+				(typedScript.*Handler)(selfArg, typedMsg);
+				return true;
+			}
+		}
+
+		// A script class that inherits CppScripts::Script virtually (the mixins) needs dynamic_cast
+		template<typename C>
+		static C& Downcast(Script& script) {
+			if constexpr (requires { static_cast<C&>(script); }) return static_cast<C&>(script);
+			else return dynamic_cast<C&>(script);
+		}
+
+		void Add(const MessageType::Game msgId, const Thunk thunk) {
+			for (auto& entry : m_Entries) {
+				if (entry.msgId != msgId) continue;
+				entry.thunk = thunk;
+				return;
+			}
+			m_Entries.push_back({ msgId, thunk });
+		}
+
+		std::vector<Entry> m_Entries;
+		bool m_LegacyHooks = false;
+	};
+
 	/**
 	 * Base class for all scripts. Includes virtual methods to be overridden to handle LUA equivelent events.
 	 *
@@ -33,6 +120,17 @@ namespace CppScripts {
 	 */
 	class Script {
 	public:
+		virtual ~Script() = default;
+
+		/**
+		 * Declares the messages this script handles (see ScriptRegistrar), called by the script component at its Startup.
+		 * A script that overrides it calls its parent script's RegisterMessages first, unless the parent is
+		 * CppScripts::Script itself.
+		 *
+		 * Transitional: the default keeps an unconverted script on its virtual hooks below.
+		 */
+		virtual void RegisterMessages(ScriptRegistrar& registrar) { registrar.UseLegacyHooks(); }
+
 		/**
 		 * Invoked one frame after the script is loaded.
 		 *
