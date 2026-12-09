@@ -36,6 +36,7 @@
 #include "MovingPlatformComponent.h"
 #include "PetComponent.h"
 #include "PhantomPhysicsComponent.h"
+#include "PhysicsSystemComponent.h"
 #include "PlayerForcedMovementComponent.h"
 #include "PossessableComponent.h"
 #include "PossessorComponent.h"
@@ -596,6 +597,31 @@ TEST_F(ReplicaComponentOrderTest, EveryListedComponent) {
 	}, { POSSESSABLE, MODULE_ASSEMBLY, CONTROLLABLE_PHYSICS, HAVOK_VEHICLE_PHYSICS, RIGID_BODY_PHANTOM_PHYSICS, SIMPLE_PHYSICS,
 		PHANTOM_PHYSICS, BUFF, DESTROYABLE, INVENTORY, SCRIPT, SKILL, ITEM, QUICK_BUILD, SCRIPTED_ACTIVITY, COLLECTIBLE, LUP_EXHIBIT,
 		MODEL, BOUNCER, SWITCH, MINI_GAME_CONTROL, RENDER, SOUND_TRIGGER });
+}
+
+// LWOPhysicsSystemComponent::Deserialize reads a position block (flag, position, rotation x y z w) right after the
+// controllable physics: a "LUP created object" (physics system, model, render) writes it first
+TEST_F(ReplicaComponentOrderTest, PhysicsSystemWritesItsPosition) {
+	using enum eReplicaComponentType;
+	ExpectClientOrder([](Entity& entity) {
+		entity.AddComponent<PhysicsSystemComponent>(2009);
+		entity.AddComponent<ModelComponent>(-1);
+		entity.AddComponent<RenderComponent>(-1);
+	}, { PHYSICS_SYSTEM, MODEL, RENDER });
+
+	Entity entity(15, info);
+	entity.AddComponent<PhysicsSystemComponent>(2009)->SetPosition(NiPoint3(1.0f, 2.0f, 3.0f));
+	RakNet::BitStream construction;
+	entity.WriteComponents(construction, eReplicaPacketType::CONSTRUCTION);
+	ASSERT_EQ(construction.GetNumberOfBitsUsed(), 1u + 7u * 32u);
+	bool flag{};
+	float x{}, y{}, z{};
+	construction.Read(flag);
+	construction.Read(x);
+	construction.Read(y);
+	construction.Read(z);
+	EXPECT_TRUE(flag);
+	EXPECT_EQ(NiPoint3(x, y, z), NiPoint3(1.0f, 2.0f, 3.0f));
 }
 
 namespace {
