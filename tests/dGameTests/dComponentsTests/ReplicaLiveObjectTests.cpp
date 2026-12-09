@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include "GameMessages.h"
+#include "BaseCombatAIComponent.h"
 #include "BouncerComponent.h"
 #include "DestroyableComponent.h"
 #include "ItemComponent.h"
@@ -31,6 +32,8 @@ protected:
 		CDClientDatabase::Connect(":memory:");
 		CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
 	}
+
+	static void SetPetOwner(PetComponent& pet, const LWOOBJID owner) { pet.m_Owner = owner; }
 };
 
 // Live (FTP, Avant Gardens 2, idx 4804; LOT 16248 on a property): the model paused. The model block (not pickable,
@@ -75,6 +78,27 @@ TEST_F(ReplicaLiveObjectTest, WildPetStatusIsLive) {
 	auto* const component = pet.AddComponent<PetComponent>(-1);
 	component->SetStatus(2);
 	EXPECT_EQ(Serialized(*component), FromHex("81000000000000000", 68));
+}
+
+// Live (GruntMonkey, Forbidden Valley hidden treasure, idx 4450; LOT 5641): a tamed pet's construction left the combat
+// AI block out (flag 0), as 55 of 69 live tamed pet constructions did; wild pets always had it (state idle, no target).
+TEST_F(ReplicaLiveObjectTest, TamedPetConstructionHasNoCombatAi) {
+	ConnectRegistry();
+	for (const auto* const table : {
+		"BaseCombatAIComponent (id INTEGER, aggroRadius REAL, tetherSpeed REAL, pursuitSpeed REAL, softTetherRadius REAL, hardTetherRadius REAL, minRoundLength REAL, maxRoundLength REAL, combatRoundLength REAL)",
+		"ObjectSkills (objectTemplate INTEGER, skillID INTEGER, castOnType INTEGER, AICombatWeight INTEGER)",
+		"SkillBehavior (skillID INTEGER, behaviorID INTEGER)",
+		}) {
+		CDClientDatabase::ExecuteDML(std::string("CREATE TABLE IF NOT EXISTS ") + table + ";");
+	}
+	info.lot = 5641;
+	Entity pet(1152921510436607100, info);
+	auto* const petComponent = pet.AddComponent<PetComponent>(-1);
+	auto* const ai = pet.AddComponent<BaseCombatAIComponent>(-1);
+	ai->SetState(AiState::idle); // a wild pet that finished spawning
+	EXPECT_EQ(Serialized(*ai, true), FromHex("8000000000000000000000000", 97));
+	SetPetOwner(*petComponent, 1152921510436607007);
+	EXPECT_EQ(Serialized(*ai, true), "0");
 }
 
 // Live (same capture, idx 28177; LOT 9732): a player's first activity value (1) in a scripted activity.

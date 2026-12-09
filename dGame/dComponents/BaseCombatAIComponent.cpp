@@ -1,4 +1,5 @@
 #include "BaseCombatAIComponent.h"
+#include "PetComponent.h"
 #include "BitStream.h"
 
 #include "Entity.h"
@@ -571,8 +572,12 @@ bool BaseCombatAIComponent::IsMech() {
 
 
 void BaseCombatAIComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) {
-	outBitStream.Write(m_DirtyStateOrTarget || bIsInitialUpdate);
-	if (m_DirtyStateOrTarget || bIsInitialUpdate) {
+	// Live left the block out of a tamed pet's construction (55 of 69 live constructions; every wild one had it)
+	const auto* const pet = bIsInitialUpdate ? m_Parent->GetComponent<PetComponent>() : nullptr;
+	const bool tamedPet = pet && pet->GetOwnerId() != LWOOBJID_EMPTY;
+	const bool write = bIsInitialUpdate ? !tamedPet : m_DirtyStateOrTarget;
+	outBitStream.Write(write);
+	if (write) {
 		outBitStream.Write(m_State);
 		outBitStream.Write(m_Target);
 		if (!bIsInitialUpdate) m_DirtyStateOrTarget = false;
