@@ -1,0 +1,132 @@
+#include "GameDependencies.h"
+#include <gtest/gtest.h>
+
+#include "CDClientDatabase.h"
+#include "CDClientManager.h"
+#include "CDComponentsRegistryTable.h"
+#include "CDItemComponentTable.h"
+#include "CDLootMatrixTable.h"
+#include "CDPackageComponentTable.h"
+#include "Character.h"
+#include "CharacterComponent.h"
+#include "Entity.h"
+#include "EntityManager.h"
+#include "InventoryComponent.h"
+#include "InventoryMessages.h"
+#include "Item.h"
+#include "PlayerMessages.h"
+#include "ReceivedMsg.h"
+#include "eReplicaComponentType.h"
+
+#include "dGameMessagesTests/GameMessageTestUtils.h"
+
+using namespace GameMessageTestUtils;
+
+// The inventory messages a client sends to its player are handled by the player's InventoryComponent (and
+// PickupCurrency by its CharacterComponent), and only when the player that sent them is the target.
+class InventoryReceivedTests : public GameDependenciesTest {
+protected:
+	static constexpr LOT HAT = 1000;
+	static constexpr LOT BRICK = 1001;
+	static constexpr LOT PACKAGE = 2998;
+	static constexpr uint32_t PACKAGE_COMPONENT = 97000;
+	static constexpr uint32_t LOOT_MATRIX = 97001;
+	static constexpr LWOOBJID PLAYER = 0x1000000000000001LL;
+
+	std::unique_ptr<Entity> entity;
+	std::unique_ptr<Entity> other; // another player, whose messages must not act on the first
+	std::unique_ptr<Character> character;
+	InventoryComponent* inventory{};
+	CharacterComponent* characterComponent{};
+	LWOOBJID nextId = 0x7000;
+
+	void SetUp() override {
+		SetUpDependencies();
+		CDClientDatabase::Connect(":memory:");
+		CDClientDatabase::ExecuteDML("CREATE TABLE ItemSets (setID INTEGER, itemIDs TEXT);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE ObjectSkills (objectTemplate INTEGER, skillID INTEGER, castOnType INTEGER, AICombatWeight INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE SkillBehavior (skillID INTEGER, behaviorID INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE Missions (id INTEGER, isMission INTEGER);");
+		RegisterLot(HAT, "hair");
+		RegisterLot(BRICK, "");
+		RegisterLot(PACKAGE, "");
+		auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+		registry.insert_or_assign(static_cast<uint64_t>(eReplicaComponentType::PACKAGE) << 32 | static_cast<uint64_t>(PACKAGE), PACKAGE_COMPONENT);
+		CDClientManager::GetEntriesMutable<CDPackageComponentTable>().push_back({ PACKAGE_COMPONENT, LOOT_MATRIX, 0 });
+		CDClientManager::GetEntriesMutable<CDLootMatrixTable>()[LOOT_MATRIX] = {}; // an empty package
+
+		info.lot = 1; // a player
+		registry.insert_or_assign(static_cast<uint64_t>(info.lot), 0);
+		entity = std::make_unique<Entity>(PLAYER, info);
+		inventory = entity->AddComponent<InventoryComponent>(-1);
+		character = std::make_unique<Character>(1, nullptr);
+		entity->SetCharacter(character.get());
+		characterComponent = entity->AddComponent<CharacterComponent>(-1, character.get(), ClientAddress());
+		characterComponent->InitializeStatisticsFromString("");
+		other = std::make_unique<Entity>(PLAYER + 1, info);
+		Game::entityManager->_addEntity(entity.get());
+	}
+
+	void TearDown() override {
+		Game::entityManager->_removeEntity(PLAYER);
+		entity->SetCharacter(nullptr);
+		entity.reset();
+		other.reset();
+		character.reset();
+		CDClientManager::GetEntriesMutable<CDPackageComponentTable>().clear();
+		CDClientManager::GetEntriesMutable<CDLootMatrixTable>().erase(LOOT_MATRIX);
+		TearDownDependencies();
+	}
+
+	static void RegisterLot(const LOT lot, const std::string& equipLocation) {
+		const auto componentID = static_cast<uint32_t>(96000 + lot);
+		auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+		registry.insert_or_assign(static_cast<uint64_t>(lot), componentID);
+		registry.insert_or_assign(static_cast<uint64_t>(eReplicaComponentType::ITEM) << 32 | static_cast<uint64_t>(lot), componentID);
+		CDItemComponent component{};
+		component.id = componentID;
+		component.equipLocation = equipLocation;
+		component.stackSize = 999;
+		CDClientManager::GetEntriesMutable<CDItemComponentTable>().insert_or_assign(componentID, component);
+	}
+
+	Item* Give(const LOT lot, const eInventoryType type, const uint32_t slot, const uint32_t count = 1) {
+		return new Item(nextId++, lot, inventory->GetInventory(type), slot, count, false, {}, LWOOBJID_EMPTY, LWOOBJID_EMPTY, eLootSourceType::NONE);
+	}
+
+	void Equipped(const Item& item) {
+		inventory->UpdateSlot(item.GetInfo().equipLocation, { item.GetId(), item.GetLot(), item.GetCount(), item.GetSlot() });
+	}
+
+	// Delivers a message to the player as a client at the player's address sending it as `sender` (nullptr: an
+	// address with no player), the way Received does
+	template<typename Msg>
+	bool Deliver(Msg msg, Entity* const sender) {
+		msg.target = PLAYER;
+		GameMessages::NetGameMsgEvent<Msg> event(msg);
+		event.sysAddr = ClientAddress();
+		event.sender = sender;
+		return entity->HandleMsg(event);
+	}
+
+	// Whether the item's save entry says it is equipped (the build mode push is not saved as equipped)
+	bool SavedEquipped(const LWOOBJID id) {
+		tinyxml2::XMLDocument doc;
+		doc.Parse("<obj><inv><bag/><items/></inv></obj>");
+		inventory->WriteSaveData(doc);
+		for (auto* bag = doc.FirstChildElement("obj")->FirstChildElement("inv")->FirstChildElement("items")->FirstChildElement("in"); bag; bag = bag->NextSiblingElement("in")) {
+			for (auto* element = bag->FirstChildElement("i"); element; element = element->NextSiblingElement("i")) {
+				if (element->Int64Attribute("id") == id) return element->BoolAttribute("eq");
+			}
+		}
+		ADD_FAILURE() << "item " << id << " was not saved";
+		return false;
+	}
+
+	std::vector<GameMessages::UseItemResult> UseResults(const std::function<void()>& action) {
+		const auto sent = SentGameMessages<GameMessages::UseItemResult>(Capture(action));
+		return sent;
+	}
+};

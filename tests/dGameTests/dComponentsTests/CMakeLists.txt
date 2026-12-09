@@ -43,6 +43,7 @@ set(DCOMPONENTS_TESTS
 	"InventoryGroupTests.cpp"
 	"InventoryMoveTests.cpp"
 	"ItemRemovalTests.cpp"
+	"InventoryReceivedTests.cpp"
 	"UseItemResultTests.cpp"
 	"LootMetricsTests.cpp"
 	"SpawnerComponentTests.cpp"

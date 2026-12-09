@@ -141,9 +141,15 @@ def game_messages():
 			own = s["short"].split("::")[-1]
 			if (mid := re.search(rf"\b{own}::{own}\s*\(\s*\)\s*:\s*NetGameMsg\(\s*MessageType::Game::(\w+)", source.read_text())):
 				s["enum"], s["id"] = "Game", mid.group(1)
+	# A message the dispatcher receives as Received<Msg> is handled by the target's components: no Handle of its own
+	table = pathlib.Path(__file__).resolve().parent.parent / "dGame" / "dGameMessages" / "GameMessageHandler.cpp"
+	received = set(re.findall(r"Received<\s*(\w+)", table.read_text())) if table.exists() else set()
+	for s in structs:
+		if s["short"] in received:
+			s["handle"] = True
 	wire = [s for s in structs if s["enum"] == "Game" and s["id"]]
 	lines = member_lines(reachable(structs, wire))
-	lines.append("// Wire messages: (ID, direction, reader). A struct with Handle is what the server reads from a client.")
+	lines.append("// Wire messages: (ID, direction, reader). A struct with Handle (or received through Received<>) is what the server reads from a client.")
 	lines.append("// Structs with members but no Deserialize can't be read.")
 	lines.append("const std::vector<Entry>& Entries() {")
 	lines.append("\tstatic const std::vector<Entry> entries{")
