@@ -15,6 +15,7 @@
 #include "PossessableComponent.h"
 #include "ReceivedMsg.h"
 #include "ScriptComponent.h"
+#include "ScriptMessages.h"
 #include "SkillComponent.h"
 #include "SkillMessages.h"
 
@@ -292,10 +293,13 @@ namespace {
 		int heard = 0;
 		int32_t lastEmote = 0;
 		Entity* lastBy{};
-		void OnEmoteReceived(Entity* self, int32_t emote, Entity* target) override {
+		void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override {
+			registrar.Register<&EmoteProbe::OnEmoteReceived>();
+		}
+		void OnEmoteReceived(Entity* self, GameMessages::EmoteReceived& msg) {
 			++heard;
-			lastEmote = emote;
-			lastBy = target;
+			lastEmote = msg.emoteID;
+			lastBy = Game::entityManager->GetEntity(msg.senderID);
 		}
 	};
 }

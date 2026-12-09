@@ -45,7 +45,10 @@ namespace {
 	class PlatformMessages : public CppScripts::Script {
 	public:
 		void OnWaypointReached(Entity* self, const uint32_t waypointIndex) override { arrived.push_back(waypointIndex); }
-		void OnDeparted(Entity* self, const uint32_t waypointIndex) override { departed.push_back(waypointIndex); }
+		void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override {
+			registrar.Register<&PlatformMessages::OnDeparted>();
+		}
+		void OnDeparted(Entity* self, GameMessages::Departed& msg) { departed.push_back(msg.waypoint); }
 		std::vector<uint32_t> arrived;
 		std::vector<uint32_t> departed;
 	};

@@ -1,5 +1,6 @@
 #include "GameDependencies.h"
 #include <gtest/gtest.h>
+#include <set>
 
 #include "CDClientDatabase.h"
 #include "Character.h"
@@ -60,20 +61,6 @@ namespace {
 		Entity* killer = nullptr;
 		int deaths = 0;
 		int loaded = 0;
-		// Still a virtual hook: never called for a converted script's message
-		void OnHit(Entity* self, Entity* attacker) override { ++legacyHits; }
-		int legacyHits = 0;
-	};
-
-	// A script not converted: its virtual hooks are called (transitional)
-	class Legacy : public CppScripts::Script {
-	public:
-		void OnTimerDone(Entity* self, std::string timerName) override { timers.push_back(timerName); }
-		void OnMessageBoxResponse(Entity* self, Entity* sender, int32_t button, const std::u16string& identifier, const std::u16string& userData) override { ++boxes; }
-		void OnHit(Entity* self, Entity* attacker) override { ++hits; }
-		std::vector<std::string> timers;
-		int boxes = 0;
-		int hits = 0;
 	};
 
 	// A converted script deriving from a converted one: its own handler for a message replaces the parent's
@@ -87,17 +74,6 @@ namespace {
 		std::vector<std::string> derivedTimers;
 	};
 
-	// A converted script on a parent not converted yet: the parent's hooks stay virtual
-	class OnLegacyParent : public Legacy {
-	public:
-		void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override {
-			Legacy::RegisterMessages(registrar);
-			registrar.Register<&OnLegacyParent::OnMessageBoxResponse>();
-		}
-		void OnMessageBoxResponse(Entity* self, GameMessages::MessageBoxRespondEvent& event) { ++ownBoxes; }
-		int ownBoxes = 0;
-	};
-
 	// A script inheriting CppScripts::Script virtually (the mixins)
 	class Mixin : public virtual CppScripts::Script {};
 	class OnMixin : public Mixin {
@@ -108,8 +84,7 @@ namespace {
 	};
 }
 
-// Scripts register the messages they handle (the client's script component Startup); a script not converted keeps its
-// virtual hooks (transitional), and every server send to a script goes through the same messages
+// Scripts register the messages they handle (the client's script component Startup); every server send to a script goes through the same messages
 class ScriptMessageTests : public GameDependenciesTest {
 protected:
 	static constexpr LWOOBJID PLAYER = 0x1000000000000001LL;
@@ -170,31 +145,20 @@ protected:
 TEST_F(ScriptMessageTests, ConvertedScriptHearsItsMessages) {
 	Registered script;
 	auto* const component = Attach(script);
-	EXPECT_FALSE(component->UsesLegacyHooks());
 	EXPECT_TRUE(component->HandlesMessage(MessageType::Game::TIMER_DONE));
 	EXPECT_FALSE(component->HandlesMessage(MessageType::Game::ON_HIT));
 
 	Timer("a");
 	EXPECT_EQ(script.timers, std::vector<std::string>{ "a" });
 
-	// A message it did not register: its virtual hook is not called
-	object->OnHit(player.get());
-	EXPECT_EQ(script.legacyHits, 0);
+	// A message it did not register is not handled
+	GameMessages::OnHit hit;
+	EXPECT_FALSE(object->HandleMsg(hit));
 
 	// A message with no virtual hook
 	GameMessages::ObjectLoaded loaded;
 	EXPECT_TRUE(object->HandleMsg(loaded));
 	EXPECT_EQ(script.loaded, 1);
-}
-
-TEST_F(ScriptMessageTests, LegacyScriptKeepsItsVirtualHooks) {
-	Legacy script;
-	auto* const component = Attach(script);
-	EXPECT_TRUE(component->UsesLegacyHooks());
-	Timer("b");
-	object->OnHit(player.get());
-	EXPECT_EQ(script.timers, std::vector<std::string>{ "b" });
-	EXPECT_EQ(script.hits, 1);
 }
 
 TEST_F(ScriptMessageTests, DerivedHandlerReplacesParents) {
@@ -203,21 +167,6 @@ TEST_F(ScriptMessageTests, DerivedHandlerReplacesParents) {
 	Timer("c");
 	EXPECT_TRUE(script.timers.empty());
 	EXPECT_EQ(script.derivedTimers, std::vector<std::string>{ "c" });
-}
-
-TEST_F(ScriptMessageTests, ConvertedScriptOnLegacyParent) {
-	OnLegacyParent script;
-	auto* const component = Attach(script);
-	EXPECT_TRUE(component->UsesLegacyHooks());
-	EXPECT_TRUE(component->HandlesMessage(MessageType::Game::MESSAGE_BOX_RESPOND));
-	// The parent's virtual hook for what the script did not register
-	Timer("d");
-	EXPECT_EQ(script.timers, std::vector<std::string>{ "d" });
-
-	// Its own handler for what it did: the parent's virtual hook is not called
-	EXPECT_TRUE(AnswerBox());
-	EXPECT_EQ(script.ownBoxes, 1);
-	EXPECT_EQ(script.boxes, 0);
 }
 
 TEST_F(ScriptMessageTests, VirtualScriptBase) {
@@ -237,17 +186,16 @@ TEST_F(ScriptMessageTests, OneForwarderPerMessage) {
 	EXPECT_EQ(script.timers.size(), 1u);
 
 	// Another script set later hears only its own messages
-	Legacy legacy;
-	component->SetScript(&legacy);
+	Derived derived;
+	component->SetScript(&derived);
 	Timer("g");
 	EXPECT_EQ(script.timers.size(), 1u);
-	EXPECT_EQ(legacy.timers, std::vector<std::string>{ "g" });
+	EXPECT_EQ(derived.derivedTimers, std::vector<std::string>{ "g" });
 }
 
 // The invalid script handles nothing: no forwarder is registered for it
 TEST_F(ScriptMessageTests, InvalidScriptRegistersNothing) {
 	auto* const component = Attach(*CppScripts::GetInvalidScript());
-	EXPECT_FALSE(component->UsesLegacyHooks());
 	GameMessages::TimerDone timer;
 	EXPECT_FALSE(object->HandleMsg(timer));
 }
@@ -304,5 +252,23 @@ TEST_F(ScriptMessageTests, ForwardedScriptMessagesAreNotClientMessages) {
 		NOTIFY_PET_TAMING_MINIGAME, ZONE_LOADED_INFO, ACTIVITY_NOTIFY, CHILD_LOADED, OBJECT_LOADED }) {
 		EXPECT_FALSE(ScriptComponent::IsOwnerForwarded(id)) << static_cast<int>(id);
 		EXPECT_EQ(GameMessageHandler::CreateReceived(id), nullptr) << static_cast<int>(id);
+	}
+}
+
+// Every script of the script map declares its messages through RegisterMessages (a script that handles none declares
+// nothing): no entry without a handler, no message twice
+TEST_F(ScriptMessageTests, EveryScriptOfTheMapRegistersThroughRegisterMessages) {
+	const auto names = CppScripts::GetPortedScriptNames();
+	EXPECT_GT(names.size(), 300u);
+	for (const auto& name : names) {
+		auto* const script = CppScripts::GetScript(object.get(), name);
+		ASSERT_NE(script, nullptr) << name;
+		CppScripts::ScriptRegistrar registrar;
+		script->RegisterMessages(registrar);
+		std::set<MessageType::Game> seen;
+		for (const auto& entry : registrar.GetEntries()) {
+			EXPECT_NE(entry.thunk, nullptr) << name;
+			EXPECT_TRUE(seen.insert(entry.msgId).second) << name << " registers " << static_cast<int>(entry.msgId) << " twice";
+		}
 	}
 }

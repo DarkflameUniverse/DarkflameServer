@@ -83,7 +83,6 @@ TEST_F(ScriptConversionTests, EveryConvertedScriptRegistersItsMessages) {
 	using enum MessageType::Game;
 	FvFong fong;
 	EXPECT_TRUE(Make(fong)->HandlesMessage(MISSION_DIALOGUE_OK));
-	EXPECT_FALSE(object->GetComponent<ScriptComponent>()->UsesLegacyHooks());
 	NsGetFactionMissionServer faction;
 	EXPECT_TRUE(Make(faction)->HandlesMessage(RESPOND_TO_MISSION));
 	AmScrollReaderServer scroll;
@@ -189,7 +188,6 @@ TEST_F(ScriptConversionTests, ShootingGalleryZoneKeepsLoadedPlayer) {
 TEST_F(ScriptConversionTests, FireTempleBossActivatorOnConvertedParents) {
 	FireTempleBossActivatorsServer script;
 	auto* const component = Make(script);
-	EXPECT_FALSE(component->UsesLegacyHooks());
 	EXPECT_TRUE(component->HandlesMessage(MessageType::Game::REQUEST_USE));
 	EXPECT_TRUE(component->HandlesMessage(MessageType::Game::NOTIFY_OBJECT));
 	EXPECT_TRUE(component->HandlesMessage(MessageType::Game::REBUILD_NOTIFY_STATE));

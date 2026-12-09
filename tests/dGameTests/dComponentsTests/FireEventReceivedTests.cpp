@@ -5,6 +5,7 @@
 #include "Character.h"
 #include "CharacterComponent.h"
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 #include "Entity.h"
 #include "EntityManager.h"
 #include "GhostComponent.h"
@@ -30,12 +31,15 @@ namespace {
 		Entity* lastSender{};
 		int32_t lastParam1 = 0;
 		int32_t lastParam3 = 0;
-		void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) override {
+		void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override {
+			registrar.Register<&FireEventProbe::OnFireEventServerSide>();
+		}
+		void OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
 			++heard;
-			lastArgs = args;
-			lastSender = sender;
-			lastParam1 = param1;
-			lastParam3 = param3;
+			lastArgs = GeneralUtils::UTF16ToWTF8(event.msg.args);
+			lastSender = event.sender;
+			lastParam1 = event.msg.param1;
+			lastParam3 = event.msg.param3;
 		}
 	};
 }

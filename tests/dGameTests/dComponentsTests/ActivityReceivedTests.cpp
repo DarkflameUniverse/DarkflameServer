@@ -6,6 +6,7 @@
 #include "Character.h"
 #include "CharacterComponent.h"
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 #include "Entity.h"
 #include "EntityManager.h"
 #include "ReceivedMsg.h"
@@ -27,15 +28,20 @@ namespace {
 		int shots = 0;
 		int exits = 0;
 		LWOOBJID lastExit = LWOOBJID_EMPTY;
-		void OnActivityStateChangeRequest(Entity* self, const LWOOBJID senderID, const int32_t value1, const int32_t value2, const std::u16string& stringValue) override {
+		void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override {
+			registrar.Register<&ActivityProbe::OnActivityStateChangeRequest>();
+			registrar.Register<&ActivityProbe::OnShootingGalleryFire>();
+			registrar.Register<&ActivityProbe::OnRequestActivityExit>();
+		}
+		void OnActivityStateChangeRequest(Entity* self, GameMessages::ActivityStateChangeRequestEvent& event) {
 			++stateChanges;
-			lastChange = stringValue;
+			lastChange = event.msg.stringValue;
 			if (order) order->push_back(name);
 		}
-		void OnShootingGalleryFire(Entity& self, GameMessages::ShootingGalleryFire& fire) override { ++shots; }
-		void OnRequestActivityExit(Entity* sender, LWOOBJID player, bool canceled) override {
+		void OnShootingGalleryFire(Entity& self, GameMessages::ShootingGalleryFireEvent& fire) { ++shots; }
+		void OnRequestActivityExit(Entity* self, GameMessages::RequestActivityExitEvent& event) {
 			++exits;
-			lastExit = player;
+			lastExit = event.msg.userID;
 		}
 	};
 }

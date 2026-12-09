@@ -74,7 +74,6 @@ protected:
 		Entity object(0x1000000000000040LL, info);
 		auto* const component = object.AddComponent<ScriptComponent>(-1, "", false);
 		component->SetScript(&script);
-		EXPECT_FALSE(component->UsesLegacyHooks()) << typeid(T).name();
 		for (const auto id : messages) {
 			EXPECT_TRUE(component->HandlesMessage(id)) << typeid(T).name() << " " << static_cast<int>(id);
 		}

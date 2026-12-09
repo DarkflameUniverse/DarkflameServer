@@ -364,8 +364,11 @@ namespace {
 	class ActivatorListener : public CppScripts::Script {
 	public:
 		std::vector<int32_t> nodes;
-		void OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) override {
-			if (name == "ActivatorUsed") nodes.push_back(param1);
+		void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override {
+			registrar.Register<&ActivatorListener::OnNotifyObject>();
+		}
+		void OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event) {
+			if (GeneralUtils::UTF16ToWTF8(event.msg.name) == "ActivatorUsed") nodes.push_back(event.msg.param1);
 		}
 	};
 }

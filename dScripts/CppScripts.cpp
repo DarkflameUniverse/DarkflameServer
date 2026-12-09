@@ -884,6 +884,13 @@ CppScripts::Script* const CppScripts::GetInvalidScript() {
 	return &InvalidToReturn;
 }
 
+std::vector<std::string> CppScripts::GetPortedScriptNames() {
+	std::vector<std::string> names;
+	names.reserve(scriptLoader.size());
+	for (const auto& [name, loader] : scriptLoader) names.push_back(name);
+	return names;
+}
+
 bool CppScripts::IsPorted(const std::string& scriptName) {
 	return scriptLoader.contains(scriptName) || g_ExcludedScripts.contains(scriptName);
 }

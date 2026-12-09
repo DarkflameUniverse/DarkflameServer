@@ -73,7 +73,6 @@ protected:
 		info.lot = 0;
 		Entity object(0x1000000000000040LL, info);
 		auto* const component = Attach(object, script);
-		EXPECT_FALSE(component->UsesLegacyHooks()) << typeid(T).name();
 		for (const auto id : messages) {
 			EXPECT_TRUE(component->HandlesMessage(id)) << typeid(T).name() << " " << static_cast<int>(id);
 		}

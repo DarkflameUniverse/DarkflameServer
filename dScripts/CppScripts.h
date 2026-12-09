@@ -47,12 +47,7 @@ namespace CppScripts {
 			Add(Msg{}.msgId, &Call<Handler>);
 		}
 
-		// Transitional (removed once every script registers its messages): the script has not been converted and
-		// still hears of every message through its virtual hooks
-		void UseLegacyHooks() { m_LegacyHooks = true; }
-
 		const std::vector<Entry>& GetEntries() const { return m_Entries; }
-		bool UsesLegacyHooks() const { return m_LegacyHooks; }
 
 	private:
 		template<typename>
@@ -100,7 +95,6 @@ namespace CppScripts {
 		}
 
 		std::vector<Entry> m_Entries;
-		bool m_LegacyHooks = false;
 	};
 
 	/**
@@ -126,10 +120,9 @@ namespace CppScripts {
 		 * Declares the messages this script handles (see ScriptRegistrar), called by the script component at its Startup.
 		 * A script that overrides it calls its parent script's RegisterMessages first, unless the parent is
 		 * CppScripts::Script itself.
-		 *
-		 * Transitional: the default keeps an unconverted script on its virtual hooks below.
+		 * A script that handles no message needs no override.
 		 */
-		virtual void RegisterMessages(ScriptRegistrar& registrar) { registrar.UseLegacyHooks(); }
+		virtual void RegisterMessages(ScriptRegistrar& registrar) {}
 
 		/**
 		 * Invoked one frame after the script is loaded.
@@ -139,60 +132,11 @@ namespace CppScripts {
 		virtual void OnStartup(Entity* self) {};
 
 		/**
-		 * Invoked upon an entity entering the phantom collider on self.
-		 *
-		 * Equivalent to 'function onCollisionPhantom(self, msg)'
-		 */
-		virtual void OnCollisionPhantom(Entity* self, Entity* target) {};
-
-		/**
-		 * Invoked upon an entity leaving the phantom collider on self.
-		 *
-		 * Equivalent to 'function onOffCollisionPhantom(self, msg)'
-		 */
-		virtual void OnOffCollisionPhantom(Entity* self, Entity* target) {};
-
-		/**
-		 * Invoked when a player accepted a mission.
-		 *
-		 * Equivalent to 'function onMissionDialogueOK(self, msg)'
-		 */
-		virtual void OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {};
-
-		/**
-		 * Invoked when the client or the server invoked an event server-side.
-		 *
-		 * Equivalent to 'function onFireEventServerSide(self, msg)'
-		 */
-		virtual void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {};
-
-		/**
-		 * Invoked upon sending a object notification.
-		 *
-		 * Equivalent to 'function onNotifyObject(self, msg)'
-		 */
-		virtual void OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1 = 0, int32_t param2 = 0) {};
-
-		/**
 		 * Invoked upon a player exiting the modular build minigame.
 		 *
 		 * Equivalent to 'function onModularBuildExit(self, msg)'
 		 */
 		virtual void OnModularBuildExit(Entity* self, Entity* player, bool bCompleted, std::vector<LOT> modules) {};
-
-		/**
-		 * Invoked when a player has loaded into the zone.
-		 *
-		 * Equivalent to 'function onPlayerLoaded(self, msg)'
-		 */
-		virtual void OnPlayerLoaded(Entity* self, Entity* player) {};
-
-		/**
-		 * Invoked when a player has died.
-		 *
-		 * Equivalent to 'function onPlayerDied(self, msg)'
-		 */
-		virtual void OnPlayerDied(Entity* self, Entity* player) {};
 
 		/**
 		 * Invoked when a player has resurrected.
@@ -202,84 +146,11 @@ namespace CppScripts {
 		virtual void OnPlayerResurrected(Entity* self, Entity* player) {};
 
 		/**
-		 * Invoked when a player has left the zone.
-		 *
-		 * Equivalent to 'function onPlayerExit(self, msg)'
-		 */
-		virtual void OnPlayerExit(Entity* self, Entity* player) {};
-
-		/**
-		 * Invoked when a player has interacted with the proximity collider on self.
-		 *
-		 * Equivalent to 'function onProximityUpdate(self, msg)'
-		 *
-		 * @param name  The name of the proximity collider recviving an interaction.
-		 * @param status "ENTER" if a player has entered the proximity collider; "LEAVE" if a player has left the proximity collider
-		 */
-		virtual void OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {};
-
-		/**
-		 * Invoked when a timer on self has expired.
-		 *
-		 * Equivalent to 'function onTimerDone(self, msg)'
-		 */
-		virtual void OnTimerDone(Entity* self, std::string timerName) {};
-
-		/**
-		 * Invoked when a player interactions with self.
-		 *
-		 * Equivalent to 'function onUse(self, msg)'
-		 */
-		virtual void OnUse(Entity* self, Entity* user) {};
-
-		/**
-		 * Invoked when self has died.
-		 *
-		 * Equivalent to 'function onDie(self, msg)'
-		 */
-		virtual void OnDie(Entity* self, Entity* killer) {};
-
-		/**
-		 * Invoked when self has received a hit.
-		 *
-		 * Equivalent to 'function onHit(self, msg)'
-		 */
-		virtual void OnHit(Entity* self, Entity* attacker) {};
-
-		/**
-		 * Invoked when self has received an emote from a player.
-		 *
-		 * Equivalent to 'function onEmoteReceived(self, msg)'
-		 */
-		virtual void OnEmoteReceived(Entity* self, int32_t emote, Entity* target) {};
-
-		/**
-		 * Invoked when a player has started building this quickbuild.
-		 *
-		 * Equivalent to 'function onQuickBuildStart(self, msg)'
-		 */
-		virtual void OnQuickBuildStart(Entity* self, Entity* target) {};
-
-		/**
-		 * Invoked when this quickbuild has changed state.
-		 *
-		 * Equivalent to 'function onQuickBuildNotifyState(self, msg)'
-		 */
-		virtual void OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) {};
-
-		/**
 		 * Invoked when this quickbuild has been completed.
 		 *
 		 * Equivalent to 'function OnQuickBuildComplete(self, msg)'
 		 */
 		virtual void OnQuickBuildComplete(Entity* self, Entity* target) {};
-
-		/**
-		 * Invoked when self has received either a hit or heal.
-		 *
-		 * Equivalent to 'function onHitOrHealResult(self, msg)'
-		 */
-		virtual void OnHitOrHealResult(Entity* self, Entity* attacker, int32_t damage) {};
 
 		/**
 		 * Invoked when self has received either a hit or heal.  Only used for scripts subscribed to an entity.
@@ -314,13 +185,6 @@ namespace CppScripts {
 		virtual void NotifyPlayerRailArrived(Entity* self, Entity* activator, const std::u16string& pathName, int32_t waypointNumber) {};
 
 		/**
-		 * Invoked when a player has responsed to a mission.
-		 *
-		 * Equivalent to 'function onRespondToMission(self, msg)'
-		 */
-		virtual void OnRespondToMission(Entity* self, int missionID, Entity* player, int reward) {};
-
-		/**
 		 * Invoked once per frame.
 		 *
 		 * No LUA eqivalent.
@@ -349,132 +213,11 @@ namespace CppScripts {
 		virtual void OnZonePropertyEditEnd(Entity* self) {};
 
 		/**
-		 * Invoked when a player has equipped a model while editing this property.
-		 *
-		 * Equivalent to 'function onZonePropertyModelEquipped(self, msg)'
-		 */
-		virtual void OnZonePropertyModelEquipped(Entity* self) {};
-
-		/**
-		 * Invoked when a player has placed a model while editing this property.
-		 *
-		 * Equivalent to 'function onZonePropertyModelPlaced(self, msg)'
-		 */
-		virtual void OnZonePropertyModelPlaced(Entity* self, Entity* player) {};
-
-		/**
-		 * Invoked when a player has picked up a model while editing this property.
-		 *
-		 * Equivalent to 'function onZonePropertyModelPickedUp(self, msg)'
-		 */
-		virtual void OnZonePropertyModelPickedUp(Entity* self, Entity* player) {};
-
-		/**
-		 * Invoked when a player removed a model while editing this property.
-		 *
-		 * Equivalent to 'function onZonePropertyModelRemoved(self, msg)'
-		 */
-		virtual void OnZonePropertyModelRemoved(Entity* self, Entity* player) {};
-
-		/**
-		 * Invoked when a player removed a model while holding it when editing this property.
-		 *
-		 * Equivalent to 'function onZonePropertyModelRemoved(self, msg)'
-		 */
-		virtual void OnZonePropertyModelRemovedWhileEquipped(Entity* self, Entity* player) {};
-
-		/**
-		 * Invoked when a player rotated a model while editing this property.
-		 *
-		 * Equivalent to 'function onZonePropertyModelRotated(self, msg)'
-		 */
-		virtual void OnZonePropertyModelRotated(Entity* self, Entity* player) {};
-
-		/**
-		 * Invoked when the pet taming minigame encounted an event.
-		 *
-		 * Equivalent to 'function onNotifyPetTamingMinigame(self, msg)'
-		 */
-		virtual void OnNotifyPetTamingMinigame(Entity* self, Entity* tamer, ePetTamingNotifyType type) {};
-
-		/**
-		 * Invoked when a player responded to a message box.
-		 *
-		 * Equivalent to 'function onMessageBoxResponse(self, msg)'
-		 */
-		virtual void OnMessageBoxResponse(Entity* self, Entity* sender, int32_t button, const std::u16string& identifier, const std::u16string& userData) {};
-
-		/**
-		 * Invoked when a player responded to a choice box.
-		 *
-		 * Equivalent to 'function onChoiceBoxResponse(self, msg)'
-		 */
-		virtual void OnChoiceBoxResponse(Entity* self, Entity* sender, int32_t button, const std::u16string& buttonIdentifier, const std::u16string& identifier) {};
-
-		/**
 		 * Invoked when self arrived at a moving platform waypoint.
 		 *
 		 * Equivalent to 'function onWaypointReached(self, msg)'
 		 */
 		virtual void OnWaypointReached(Entity* self, uint32_t waypointIndex) {};
-
-		/**
-		 * Invoked when a moving platform stops at the waypoint it was sent to (the client's ArrivedAtDesiredWaypoint).
-		 */
-		virtual void OnArrivedAtDesiredWaypoint(Entity* self, uint32_t waypointIndex) {};
-
-		/**
-		 * Invoked when a moving platform reaches the first or last waypoint of its path (PlatformAtLastWaypoint).
-		 */
-		virtual void OnPlatformAtLastWaypoint(Entity* self) {};
-
-		/**
-		 * Invoked when a moving platform leaves a waypoint after waiting there (the Departed message, path type
-		 * "movingPlatform"), with the waypoint it leaves.
-		 *
-		 * Equivalent to 'function onDeparted(self, msg)'
-		 */
-		virtual void OnDeparted(Entity* self, uint32_t waypointIndex) {};
-
-		/**
-		 * Invoked when a player fired a skill event on self.
-		 *
-		 * Equivalent to 'function onSkillEventFired(self, msg)'
-		 */
-		virtual void OnSkillEventFired(Entity* self, Entity* caster, const std::string& message) {};
-
-		/**
-		 * Invoked when self casted a skill.
-		 *
-		 * Equivalent to 'function onSkillCast(self, msg)'
-		 */
-		virtual void OnSkillCast(Entity* self, uint32_t skillID) {};
-
-		/**
-		 * Invoked when a player on a rail reaches a waypoint
-		 * Equivalent to: 'onPlayerRailArrivedNotification(self, msg)'
-		 * @param self the parent of the script
-		 * @param sender the entity that sent the event
-		 * @param pathName the name of the path the entity was on
-		 * @param waypoint the waypoint number of the path the entity was on
-		 */
-		virtual void OnPlayerRailArrived(Entity* self, Entity* sender, const std::u16string& pathName, int32_t waypoint) {};
-
-		/**
-		 * Used by legacy minigames to indicate something has changed about the activity
-		 * @param self the entity the script belongs to
-		 * @param senderID the sender of the message
-		 * @param value1 some value to represent the change
-		 * @param value2 some other value to represent the change
-		 * @param stringValue some string value to represent the change
-		 */
-		virtual void OnActivityStateChangeRequest(Entity* self, const LWOOBJID senderID, const int32_t value1,
-			const int32_t value2, const std::u16string& stringValue) {
-		};
-
-		virtual void OnCinematicUpdate(Entity* self, Entity* sender, eCinematicEvent event, const std::u16string& pathName,
-			float_t pathTime, float_t totalTime, int32_t waypoint) {
-		};
 
 		/**
 		 * Used by items to tell their owner that they were equipped.
@@ -492,42 +235,6 @@ namespace CppScripts {
 		 */
 		virtual void OnFactionTriggerItemUnequipped(Entity* itemOwner, LWOOBJID itemObjId) {};
 
-		/**
-		 * Handles exiting a scripted activity
-		 *
-		 * @param sender
-		 * @param player the player to remove
-		 * @param canceled if it was done via the cancel button
-		 */
-		virtual void OnRequestActivityExit(Entity* sender, LWOOBJID player, bool canceled) {};
-
-		virtual void OnZoneLoadedInfo(Entity* self, const GameMessages::ZoneLoadedInfo& info) {};
-
-		/**
-		 * @brief Handles notifying when activity data is done
-		 * 
-		 * @param self 
-		 * @param notify The parameters of the notification
-		 */
-		virtual void OnActivityNotify(Entity* self, GameMessages::ActivityNotify& notify) {};
-
-		/**
-		 * @brief handles shooting gallery fire
-		 * 
-		 * @param self 
-		 * @param fire The firing data
-		 */
-		virtual void OnShootingGalleryFire(Entity& self, GameMessages::ShootingGalleryFire& fire) {};
-
-		/**
-		 * @brief Handles when a child is loaded
-		 * 
-		 * @param self 
-		 * @param fire The child info
-		 */
-		virtual void OnChildLoaded(Entity& self, GameMessages::ChildLoaded& childLoaded) {};
-
-		virtual void OnChildRemoved(Entity& self, GameMessages::ChildRemoved& childRemoved) {};
 	};
 
 	Script* const GetScript(Entity* parent, const std::string& scriptName);
@@ -539,4 +246,7 @@ namespace CppScripts {
 
 	// Whether a script name has a C++ port, or is one left out on purpose (the empty script and the like)
 	bool IsPorted(const std::string& scriptName);
+
+	// The names of every script with a C++ port (the script map), for tests and reports
+	std::vector<std::string> GetPortedScriptNames();
 };
