@@ -66,10 +66,10 @@ namespace GameMessages {
 		PlayerLoaded() : NetGameMsg(MessageType::Game::PLAYER_LOADED) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID playerID{};
 	};
+	using PlayerLoadedEvent = NetGameMsgEvent<PlayerLoaded>;
 
 	// Client -> server. The client finished loading an object. Nothing to do.
 	struct ReadyForUpdates : public NetGameMsg {
@@ -143,8 +143,8 @@ namespace GameMessages {
 	// Client -> server. No payload. The client finished showing a level up.
 	struct NotifyServerLevelProcessingComplete : public NetGameMsg {
 		NotifyServerLevelProcessingComplete() : NetGameMsg(MessageType::Game::NOTIFY_SERVER_LEVEL_PROCESSING_COMPLETE) {}
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
+	using NotifyServerLevelProcessingCompleteEvent = NetGameMsgEvent<NotifyServerLevelProcessingComplete>;
 
 	// Server -> client, to one client (UNASSIGNED broadcasts). newState is optional (a flag, then the state when it
 	// isn't INWORLD), as live sent it (e.g. 80 80 00 00 00 for ATTACHED).

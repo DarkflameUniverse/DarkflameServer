@@ -4,6 +4,15 @@
 #include "InventoryComponent.h"
 #include "CharacterComponent.h"
 #include "tinyxml2.h"
+#include "CDClientManager.h"
+#include "CDLevelProgressionLookupTable.h"
+#include "EffectsMessages.h"
+#include "Game.h"
+#include "GeneralUtils.h"
+#include "ZoneMessages.h"
+#include "dConfig.h"
+
+#include <sstream>
 
 #include "CDRewardsTable.h"
 
@@ -12,6 +21,8 @@ LevelProgressionComponent::LevelProgressionComponent(Entity* parent, const int32
 	m_Level = 1;
 	m_SpeedBase = 500.0f;
 	m_CharacterVersion = eCharacterVersion::LIVE;
+
+	RegisterMsg(&LevelProgressionComponent::MsgNotifyServerLevelProcessingComplete);
 }
 
 void LevelProgressionComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
@@ -94,4 +105,61 @@ void LevelProgressionComponent::SetRetroactiveBaseSpeed(){
 	if (m_Level >= 20) m_SpeedBase = 525.0f;
 	auto* controllablePhysicsComponent = m_Parent->GetComponent<ControllablePhysicsComponent>();
 	if (controllablePhysicsComponent) controllablePhysicsComponent->SetSpeedMultiplier(m_SpeedBase / 500.0f);
+}
+
+bool LevelProgressionComponent::MsgNotifyServerLevelProcessingComplete(GameMessages::NetGameMsgEvent<GameMessages::NotifyServerLevelProcessingComplete>& event) {
+	// A player levels themselves up
+	auto& entity = *m_Parent;
+	if (!entity.IsPlayer() || !event.SenderIsTarget(m_Parent)) return false;
+
+	auto* character = entity.GetComponent<CharacterComponent>();
+	if (!character) return false;
+
+	// The next level has to exist and the player needs the score for it
+	const uint32_t nextLevel = GetLevel() + 1;
+	const auto nextLevelEntries = CDClientManager::GetTable<CDLevelProgressionLookupTable>()->Query([nextLevel](const CDLevelProgressionLookup& entry) {
+		return entry.id == nextLevel;
+		});
+
+	if (nextLevelEntries.empty() || character->GetUScore() < static_cast<int64_t>(nextLevelEntries.front().requiredUScore)) {
+		LOG("Player %llu asked for level %u with a score of %lld, which is not enough for it", entity.GetObjectID(), nextLevel, character->GetUScore());
+		return true;
+	}
+
+	//Update our character's level in memory:
+	SetLevel(GetLevel() + 1);
+
+	HandleLevelUp();
+
+	auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
+
+	if (inventoryComponent != nullptr) {
+		auto* inventory = inventoryComponent->GetInventory(ITEMS);
+
+		if (inventory != nullptr && Game::config->GetValue("disable_extra_backpack") != "1") {
+			inventory->SetSize(inventory->GetSize() + 2);
+		}
+	}
+
+	//Play the level up effect:
+	GameMessages::PlayFXEffect(entity.GetObjectID(), 7074, u"create", "7074").Send(UNASSIGNED_SYSTEM_ADDRESS);
+
+	//Send a notification in chat:
+	std::stringstream wss;
+	wss << "level=1:";
+	wss << GetLevel();
+	wss << "\n";
+	wss << "name=0:";
+	wss << character->GetName();
+
+	// FIXME: only really need utf8 conversion for the name, so move that up?
+	std::u16string attrs = GeneralUtils::UTF8ToUTF16(wss.str());
+	std::u16string wsText = u"UI_LEVEL_PROGRESSION_LEVELUP_MESSAGE";
+
+	GameMessages::BroadcastTextToChatbox chatboxText;
+	chatboxText.target = entity.GetObjectID();
+	chatboxText.attrs = attrs;
+	chatboxText.wsText = wsText;
+	chatboxText.Send(UNASSIGNED_SYSTEM_ADDRESS);
+	return true;
 }

@@ -5,11 +5,14 @@
 #include "CDClientDatabase.h"
 #include "CDClientManager.h"
 #include "CDComponentsRegistryTable.h"
+#include "CDLevelProgressionLookupTable.h"
 #include "Character.h"
 #include "CharacterComponent.h"
 #include "CppScripts.h"
 #include "EffectsMessages.h"
 #include "Entity.h"
+#include "LevelProgressionComponent.h"
+#include "ZoneMessages.h"
 #include "EntityManager.h"
 #include "PlayerMessages.h"
 #include "PropertyMessages.h"
@@ -167,4 +170,30 @@ TEST_F(CharacterReceivedTests, VerifyAckAndLeaderboardSummaryAreTaken) {
 TEST_F(CharacterReceivedTests, AnObjectWithoutACharacterHandlesNone) {
 	GameMessages::NetGameMsgEvent<GameMessages::SetTooltipFlag> event;
 	EXPECT_FALSE(other->HandleMsg(event));
+}
+
+// A player's PlayerLoaded: only the player that sent it is reported as loaded
+TEST_F(CharacterReceivedTests, PlayerLoadedOnlyForTheSender) {
+	GameMessages::PlayerLoaded msg;
+	msg.playerID = PLAYER;
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_FALSE(Deliver(msg, nullptr));
+	EXPECT_FALSE(entity->GetPlayerReadyForUpdates());
+}
+
+// The level a player is raised to needs the score for it, and the message only counts for the player that sent it
+TEST_F(CharacterReceivedTests, LevelProcessingOnlyForTheSender) {
+	auto* const level = entity->AddComponent<LevelProgressionComponent>(-1);
+	CDLevelProgressionLookup next{};
+	next.id = level->GetLevel() + 1;
+	next.requiredUScore = 100;
+	CDClientManager::GetEntriesMutable<CDLevelProgressionLookupTable>() = { next };
+	const auto before = level->GetLevel();
+	GameMessages::NotifyServerLevelProcessingComplete msg;
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_FALSE(Deliver(msg, nullptr));
+	// The sender with too little score: handled, and the level stays
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_EQ(level->GetLevel(), before);
+	CDClientManager::GetEntriesMutable<CDLevelProgressionLookupTable>().clear();
 }

@@ -187,9 +187,9 @@ namespace {
 		{ ACTIVATE_BUBBLE_BUFF, []() { return std::make_unique<Received<ActivateBubbleBuff>>(); } },
 		{ DECTIVATE_BUBBLE_BUFF, []() { return std::make_unique<Received<DeactivateBubbleBuff>>(); } },
 		// Zone lifecycle
-		{ PLAYER_LOADED, []() { return std::make_unique<PlayerLoaded>(); } },
+		{ PLAYER_LOADED, []() { return std::make_unique<Received<PlayerLoaded>>(); } },
 		{ READY_FOR_UPDATES, []() { return std::make_unique<ReadyForUpdates>(); } },
-		{ NOTIFY_SERVER_LEVEL_PROCESSING_COMPLETE, []() { return std::make_unique<NotifyServerLevelProcessingComplete>(); } },
+		{ NOTIFY_SERVER_LEVEL_PROCESSING_COMPLETE, []() { return std::make_unique<Received<NotifyServerLevelProcessingComplete>>(); } },
 		{ ZONE_SUMMARY_DISMISSED, []() { return std::make_unique<ZoneSummaryDismissed>(); } },
 		{ MISSION_DIALOGUE_CANCELLED, []() { return std::make_unique<MissionDialogueCancelled>(); } },
 

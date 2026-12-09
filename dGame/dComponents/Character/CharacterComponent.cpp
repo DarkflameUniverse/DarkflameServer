@@ -47,6 +47,18 @@
 #include "MountControlComponent.h"
 #include "PetCreatorComponent.h"
 #include "ActivityMessages.h"
+#include "BrickByBrick.h"
+#include "CppScripts.h"
+#include "DestroyableComponent.h"
+#include "GhostComponent.h"
+#include "InventoryMessages.h"
+#include "MiniGameControlComponent.h"
+#include "PropertyManagementComponent.h"
+#include "RacingControlComponent.h"
+#include "WorldMigration.h"
+#include "ZoneMessages.h"
+#include "ePlayerFlag.h"
+#include "eReplicaComponentType.h"
 #include "DashboardNotify.h"
 #include "IBugReports.h"
 #include "PlayerManager.h"
@@ -91,6 +103,7 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&CharacterComponent::MsgReportBug);
 	RegisterMsg(&CharacterComponent::MsgGetHotPropertyData);
 	RegisterMsg(&CharacterComponent::MsgVerifyAck);
+	RegisterMsg(&CharacterComponent::MsgPlayerLoaded);
 }
 
 bool CharacterComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
@@ -1294,5 +1307,133 @@ bool CharacterComponent::MsgGetHotPropertyData(GameMessages::NetGameMsgEvent<Gam
 
 // Nothing is done with it
 bool CharacterComponent::MsgVerifyAck(GameMessages::NetGameMsgEvent<GameMessages::VerifyAck>& event) {
+	return true;
+}
+
+bool CharacterComponent::MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessages::PlayerLoaded>& event) {
+	auto* const entity = m_Parent;
+	const auto sysAddr = entity->GetSystemAddress();
+	// A player reports that they themselves have loaded
+	if (!entity->IsPlayer() || !event.SenderIsTarget(entity)) {
+		LOG("Object %llu (LOT %i) is not the player that reported it as loaded", entity->GetObjectID(), entity->GetLOT());
+		return false;
+	}
+	const auto* const zoneControlEntity = Game::entityManager->GetZoneControlEntity();
+	// A client that kept its player across a seamless instance move is ready already; PlayerReady would only put
+	// its camera's pitch back to the default (LWOCharacterComponent::iSendMessage)
+	if (!WorldMigration::ArrivesSeamlessly(entity->GetObjectID())) {
+		GameMessages::SendPlayerReady(entity->GetObjectID(), zoneControlEntity ? zoneControlEntity->GetObjectID() : LWOOBJID_EMPTY, sysAddr);
+	}
+	entity->SetPlayerReadyForUpdates();
+
+	// Venture vision from equipped items was sent before the client's UI existed on a fresh login
+	if (auto* characterComponent = entity->GetComponent<CharacterComponent>()) characterComponent->ResendVentureVision();
+
+	auto* ghostComponent = entity->GetComponent<GhostComponent>();
+	if (ghostComponent != nullptr) {
+		ghostComponent->ConstructLimboEntities();
+	}
+
+	InventoryComponent* inv = entity->GetComponent<InventoryComponent>();
+	if (inv) {
+		// Clear server-side skill state so AddItemSkills sends fresh AddSkill
+		// packets to the now-ready client. Skills sent during entity construction
+		// (Serialize) arrive before LWOSkillComponent is initialized and are dropped.
+		inv->ClearSkills();
+		auto items = inv->GetEquippedItems();
+		for (auto pair : items) {
+			const auto item = pair.second;
+
+			inv->AddItemSkills(item.lot);
+		}
+
+		// Fixes a bug where testmapping too fast causes large item inventories to become invisible.
+		// Only affects item inventory
+		GameMessages::SetInventorySize setSize;
+		setSize.target = entity->GetObjectID();
+		setSize.inventoryType = eInventoryType::ITEMS;
+		setSize.size = inv->GetInventory(eInventoryType::ITEMS)->GetSize();
+		setSize.SendToClient(entity->GetSystemAddress());
+	}
+
+	GameMessages::RestoreToPostLoadStats restoreStats;
+	restoreStats.target = entity->GetObjectID();
+	restoreStats.SendToClient(sysAddr);
+
+	auto* const destroyable = entity->GetComponent<DestroyableComponent>();
+	if (destroyable) destroyable->SetImagination(destroyable->GetImagination());
+	Game::entityManager->SerializeEntity(entity);
+
+	std::vector<Entity*> racingControllers = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RACING_CONTROL);
+	for (Entity* racingController : racingControllers) {
+		auto* racingComponent = racingController->GetComponent<RacingControlComponent>();
+		if (racingComponent != nullptr) {
+			racingComponent->OnPlayerLoaded(entity);
+		}
+	}
+
+	Entity* zoneControl = Game::entityManager->GetZoneControlEntity();
+	if (zoneControl) {
+		// The minigame's teams as they are, before the zone script can change them
+		if (auto* const minigame = zoneControl->GetComponent<MiniGameControlComponent>()) minigame->OnPlayerLoaded(entity->GetSystemAddress());
+		zoneControl->GetScript()->OnPlayerLoaded(zoneControl, entity);
+	}
+
+	std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPT);
+	for (Entity* scriptEntity : scriptedActs) {
+		if (!zoneControl || scriptEntity->GetObjectID() != zoneControl->GetObjectID()) { // Don't want to trigger twice on instance worlds
+			scriptEntity->GetScript()->OnPlayerLoaded(scriptEntity, entity);
+		}
+	}
+
+	//Kill player if health == 0
+	if (entity->GetIsDead()) {
+		entity->Smash(entity->GetObjectID());
+	}
+
+	//if the player has moved significantly, move them back:
+	if ((entity->GetPosition().y - entity->GetCharacter()->GetOriginalPos().y) > 2.0f) {
+		// Disabled until fixed
+		//GameMessages::Teleport(entity->GetObjectID(), entity->GetCharacter()->GetOriginalPos(), entity->GetCharacter()->GetOriginalRot(), true).Send(entity->GetSystemAddress());
+	}
+
+	/**
+	 * Invoke the OnZoneLoad event on the player character
+	 */
+	auto* character = entity->GetCharacter();
+
+	if (character != nullptr) {
+		character->OnZoneLoad();
+	}
+
+	// A jetpack that is worn works again in the new world (jetpack mode is not saved)
+	if (auto* const inventory = entity->GetComponent<InventoryComponent>()) inventory->RecastEquippedJetPacks();
+
+	// Moved here from another instance: put back what their save doesn't keep (the pet that was out)
+	WorldMigration::OnPlayerLoaded(entity);
+
+	// A brick by brick build that ended without a save (disconnect, crash): rebuild the autosave or give back the
+	// models that were open
+	BrickByBrick::OnPlayerLoaded(*entity);
+
+	// On a property: whether they are a best friend of the owner, who may build (and the owner arriving lets them)
+	if (auto* property = PropertyManagementComponent::Instance()) property->OnPlayerLoaded(*entity);
+
+	LOG("Player %s (%llu) loaded.", entity->GetCharacter()->GetName().c_str(), entity->GetObjectID());
+
+	// After we've done our thing, tell the client they're ready
+	GameMessages::PlayerReady zoneReady;
+	zoneReady.target = Game::zoneManager->GetZoneControlObject()->GetObjectID();
+	zoneReady.SendToClient(sysAddr);
+
+	if (Game::config->GetValue("allow_players_to_skip_cinematics") != "1"
+		|| !entity->GetCharacter()
+		|| !entity->GetCharacter()->GetPlayerFlag(ePlayerFlag::DLU_SKIP_CINEMATICS)) return true;
+	entity->AddCallbackTimer(0.5f, [entity, sysAddr]() {
+		if (!entity) return;
+		GameMessages::EndCinematic endCinematic;
+		endCinematic.target = entity->GetObjectID();
+		endCinematic.Send(sysAddr);
+		});
 	return true;
 }

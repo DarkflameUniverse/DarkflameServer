@@ -37,6 +37,7 @@ namespace GameMessages {
 	struct ReportBug;
 	struct GetHotPropertyData;
 	struct VerifyAck;
+	struct PlayerLoaded;
 }
 
 /**
@@ -430,6 +431,9 @@ private:
 	bool MsgCelebrationCompleted(GameMessages::NetGameMsgEvent<GameMessages::CelebrationCompleted>& event);
 	bool MsgParseChatMessage(GameMessages::NetGameMsgEvent<GameMessages::ParseChatMessage>& event);
 	bool MsgReportBug(GameMessages::NetGameMsgEvent<GameMessages::ReportBug>& event);
+	// The player's client finished loading the zone and the player: only for the player that sent it. Everything that
+	// waits for the player to be there happens here, in this order.
+	bool MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessages::PlayerLoaded>& event);
 	bool MsgGetHotPropertyData(GameMessages::NetGameMsgEvent<GameMessages::GetHotPropertyData>& event);
 
 	// Messages a client sends that nothing is done with (the leaderboard summary is only ever sent to a client)
