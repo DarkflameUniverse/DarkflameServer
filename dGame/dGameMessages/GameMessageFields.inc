@@ -2588,7 +2588,7 @@ json ToJson(const GameMessages::LocalizedAnnouncementServerToSingleClient& m) {
 	return j;
 }
 
-// Wire messages: (ID, direction, reader). A struct with Handle (or received through Received<>) is what the server reads from a client.
+// Wire messages: (ID, direction, reader). A struct in the dispatcher's whitelist is what the server reads from a client.
 // Structs with members but no Deserialize can't be read.
 const std::vector<Entry>& Entries() {
 	static const std::vector<Entry> entries{
@@ -2891,7 +2891,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::TRANSFER_TO_ZONE, eDirection::TO_CLIENT, "TransferToZone", &ReadWith<GameMessages::TransferToZone> },
 		{ MessageType::Game::TRANSFER_TO_ZONE_CHECKED_IM, eDirection::TO_CLIENT, "TransferToZoneCheckedIM", &ReadWith<GameMessages::TransferToZoneCheckedIM> },
 		{ MessageType::Game::PLAYER_LOADED, eDirection::TO_SERVER, "PlayerLoaded", &ReadWith<GameMessages::PlayerLoaded> },
-		{ MessageType::Game::READY_FOR_UPDATES, eDirection::TO_CLIENT, "ReadyForUpdates", &ReadWith<GameMessages::ReadyForUpdates> },
+		{ MessageType::Game::READY_FOR_UPDATES, eDirection::TO_SERVER, "ReadyForUpdates", &ReadWith<GameMessages::ReadyForUpdates> },
 		{ MessageType::Game::PLAYER_READY, eDirection::TO_CLIENT, "PlayerReady", &ReadWith<GameMessages::PlayerReady> },
 		{ MessageType::Game::RESTORE_TO_POST_LOAD_STATS, eDirection::TO_CLIENT, "RestoreToPostLoadStats", &ReadWith<GameMessages::RestoreToPostLoadStats> },
 		{ MessageType::Game::SERVER_DONE_LOADING_ALL_OBJECTS, eDirection::TO_CLIENT, "ServerDoneLoadingAllObjects", &ReadWith<GameMessages::ServerDoneLoadingAllObjects> },

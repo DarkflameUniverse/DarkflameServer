@@ -65,7 +65,7 @@ namespace GameMessages {
 	};
 
 	/**
-	 * A game message that goes on the wire, to (Serialize) or from (Deserialize + Handle) a client.
+	 * A game message that goes on the wire, to (Serialize) or from (Deserialize) a client; a received message is dispatched through the table in GameMessageHandler.cpp.
 	 * It is not a GameMsg, so it cannot be delivered to local handlers by mistake. When local handlers need to
 	 * observe a network message, wrap it in a NetGameMsgEvent.
 	 */
@@ -97,13 +97,10 @@ namespace GameMessages {
 		virtual void Serialize(RakNet::BitStream& bitStream) const {}
 		virtual bool Deserialize(RakNet::BitStream& bitStream) { return true; }
 
-		// Called for messages received from a client, after a successful Deserialize.
-		virtual void Handle(Entity& entity, const SystemAddress& sysAddr) {};
-
 		MessageType::Game msgId;
 		LWOOBJID target{ LWOOBJID_EMPTY };
 
-		// Minimum GM level the sending client needs for Handle to be called.
+		// Minimum GM level the sending client needs for the message to be dispatched.
 		eGameMasterLevel requiredGmLevel;
 	};
 

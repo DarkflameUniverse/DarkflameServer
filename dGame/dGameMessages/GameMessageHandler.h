@@ -29,6 +29,9 @@ namespace GameMessageHandler {
 	// fixtures read recorded messages with it)
 	std::unique_ptr<GameMessages::NetGameMsg> CreateReceived(MessageType::Game messageID);
 
+	// Hands a message read with CreateReceived(messageID) to the handlers of entity; nothing for a message that is read and dropped
+	void DeliverReceived(MessageType::Game messageID, GameMessages::NetGameMsg& msg, Entity& entity, const SystemAddress& sysAddr);
+
 	// The object a client's message is for: the entity it names, or, for a BuildExitConfirmation naming no entity
 	// (the thinking hat item), the client's player. nullptr when there is none.
 	Entity* GetClientTarget(LWOOBJID objectID, MessageType::Game messageID, Entity* player);

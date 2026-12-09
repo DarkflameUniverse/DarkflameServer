@@ -109,7 +109,7 @@ TEST_F(SenderTargetTests, ReadyForUpdatesForAnyObjectIsTakenQuietly) {
 	EXPECT_TRUE(GameMessageHandler::SenderMayTarget(READY_FOR_UPDATES, player.get(), *npc));
 	auto msg = GameMessageHandler::CreateReceived(READY_FOR_UPDATES);
 	ASSERT_NE(msg, nullptr);
-	const auto sent = PacketTestUtils::Capture([&] { msg->Handle(*npc, GameMessageTestUtils::ClientAddress()); });
+	const auto sent = PacketTestUtils::Capture([&] { GameMessageHandler::DeliverReceived(READY_FOR_UPDATES, *msg, *npc, GameMessageTestUtils::ClientAddress()); });
 	EXPECT_TRUE(sent.empty());
 }
 
