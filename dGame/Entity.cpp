@@ -130,6 +130,7 @@
 #include "VanityUtilities.h"
 #include "ObjectIDManager.h"
 #include "ePlayerFlag.h"
+#include "FlagComponent.h"
 
 // Table includes
 #include "CDComponentsRegistryTable.h"
@@ -367,6 +368,7 @@ ObjectLoadState Entity::DoObjectPreLoad() {
 	// The player's own components (HandleLocalPlayer makes them for the local player, not from the registry)
 	if (m_Character && m_Character->GetParentUser()) {
 		AddComponent<MissionComponent>(-1);
+		AddComponent<FlagComponent>(-1);
 	}
 
 	// markedAsPhantom doesn't count when the registry has phantom physics
@@ -475,7 +477,6 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgDropClientLoot);
 	RegisterMsg(&Entity::MsgGetFactionTokenType);
 	RegisterMsg(&Entity::MsgChildRemoved);
-	RegisterMsg(&Entity::MsgGetFlag);
 	/**
 	 * Setup groups
 	 */
@@ -1907,27 +1908,23 @@ bool Entity::MsgDropClientLoot(GameMessages::DropClientLootEvent& event) {
 	return true;
 }
 
-bool Entity::MsgGetFlag(GameMessages::GetFlag& flagMsg) {
-	if (m_Character) flagMsg.flag = m_Character->GetPlayerFlag(flagMsg.flagID);
-	return true;
-}
 bool Entity::MsgGetFactionTokenType(GameMessages::GetFactionTokenType& tokenMsg) {
 	GameMessages::GetFlag getFlagMsg{};
 
 	getFlagMsg.flagID = ePlayerFlag::ASSEMBLY_FACTION;
-	MsgGetFlag(getFlagMsg);
+	HandleMsg(getFlagMsg);
 	if (getFlagMsg.flag) tokenMsg.tokenType = 8318;
 
 	getFlagMsg.flagID = ePlayerFlag::SENTINEL_FACTION;
-	MsgGetFlag(getFlagMsg);
+	HandleMsg(getFlagMsg);
 	if (getFlagMsg.flag) tokenMsg.tokenType = 8319;
 
 	getFlagMsg.flagID = ePlayerFlag::PARADOX_FACTION;
-	MsgGetFlag(getFlagMsg);
+	HandleMsg(getFlagMsg);
 	if (getFlagMsg.flag) tokenMsg.tokenType = 8320;
 
 	getFlagMsg.flagID = ePlayerFlag::VENTURE_FACTION;
-	MsgGetFlag(getFlagMsg);
+	HandleMsg(getFlagMsg);
 	if (getFlagMsg.flag) tokenMsg.tokenType = 8321;
 
 	LOG("Returning token type %i", tokenMsg.tokenType);

@@ -5,8 +5,11 @@
 #include "CDClientDatabase.h"
 #include "Character.h"
 #include "Entity.h"
+#include "FlagComponent.h"
 #include "MissionMessages.h"
 #include "User.h"
+
+#include "GameMessageTestUtils.h"
 
 #include <gtest/gtest.h>
 #include <memory>
@@ -27,6 +30,7 @@ protected:
 		user = std::make_unique<User>(UNASSIGNED_SYSTEM_ADDRESS, "tester", "key");
 		character = std::make_unique<Character>(1, user.get());
 		entity = std::make_unique<Entity>(1, info);
+		entity->AddComponent<FlagComponent>(-1);
 		entity->SetCharacter(character.get());
 		character->SetEntity(entity.get());
 	}
@@ -43,7 +47,11 @@ protected:
 		GameMessages::SetFlag setFlag;
 		setFlag.iFlagID = flag;
 		setFlag.bFlag = value;
-		setFlag.Handle(*entity, UNASSIGNED_SYSTEM_ADDRESS);
+		// As a client's message for its own player (what Received hands the player's components)
+		GameMessages::SetFlagEvent event(setFlag);
+		event.sysAddr = GameMessageTestUtils::ClientAddress();
+		event.sender = entity.get();
+		entity->HandleMsg(event);
 	}
 
 	std::unique_ptr<User> user;
