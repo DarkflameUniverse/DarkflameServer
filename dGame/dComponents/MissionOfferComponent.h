@@ -17,6 +17,12 @@
 class Entity;
 class MissionComponent;
 
+namespace GameMessages {
+	struct MissionDialogueOK;
+	struct MissionDialogueCancelled;
+	struct RequestLinkedMission;
+}
+
 // One mission of a mission giver for a player, as the client lists them (LWOMissionOfferComponent): the
 // lowest priority comes first. 0 a mission to turn in here, 5 one in progress, 10 a new one, 15 a repeat, 20 a
 // completed one.
@@ -88,6 +94,12 @@ public:
 	 * @param originator the entity that triggered the event
 	 */
 	bool OnRequestUse(GameMessages::RequestUseEvent& event);
+
+	// What a client sends for a mission window of this object. The player they name must be the player that sent it
+	// (a client answers a mission dialogue and asks for linked missions for itself).
+	bool MsgMissionDialogueOK(GameMessages::NetGameMsgEvent<GameMessages::MissionDialogueOK>& event);
+	bool MsgMissionDialogueCancelled(GameMessages::NetGameMsgEvent<GameMessages::MissionDialogueCancelled>& event);
+	bool MsgRequestLinkedMission(GameMessages::NetGameMsgEvent<GameMessages::RequestLinkedMission>& event);
 
 	/**
 	 * Offers all the missions an entity can accept to said entity

@@ -23,6 +23,12 @@
 #include "eMissionState.h"
 
 #include "CDComponentsRegistryTable.h"
+#include "Character.h"
+#include "CppScripts.h"
+#include "EffectsMessages.h"
+#include "EntityManager.h"
+#include "ePlayerFlag.h"
+#include "dConfig.h"
 
 OfferedMission::OfferedMission(const uint32_t missionId, const bool offersMission, const bool acceptsMission) {
 	this->missionId = missionId;
@@ -47,6 +53,9 @@ bool OfferedMission::GetAcceptsMission() const {
 
 MissionOfferComponent::MissionOfferComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&MissionOfferComponent::OnRequestUse);
+	RegisterMsg(&MissionOfferComponent::MsgMissionDialogueOK);
+	RegisterMsg(&MissionOfferComponent::MsgMissionDialogueCancelled);
+	RegisterMsg(&MissionOfferComponent::MsgRequestLinkedMission);
 }
 
 // The MissionNPCComponent rows: the missions this offers and accepts
@@ -258,3 +267,101 @@ std::optional<uint32_t> MissionOfferComponent::GetLinkedMission(std::vector<Miss
 	}
 	return std::nullopt;
 }
+
+namespace {
+	// The player a client's message names, when it is the player that sent it (a server-internal send names any player)
+	Entity* NamedSender(const bool fromClient, Entity* const sender, const LWOOBJID named) {
+		auto* const player = Game::entityManager->GetEntity(named);
+		if (!player || !player->IsPlayer()) return nullptr;
+		if (fromClient && player != sender) return nullptr;
+		return player;
+	}
+}
+
+bool MissionOfferComponent::MsgMissionDialogueOK(GameMessages::NetGameMsgEvent<GameMessages::MissionDialogueOK>& event) {
+	const auto& msg = event.msg;
+	Entity* const entity = m_Parent;
+	// A player answers a mission dialogue for themselves
+	Entity* const player = NamedSender(event.IsFromClient(), event.sender, msg.responder);
+	if (!player) {
+		LOG("Responder %llu of MissionDialogueOK for mission %i is not the player that sent it", msg.responder, msg.missionID);
+		return false;
+	}
+
+	// Get the player's mission component
+	MissionComponent* missionComponent = static_cast<MissionComponent*>(player->GetComponent(eReplicaComponentType::MISSION));
+	if (!missionComponent) {
+		LOG("Unable to get mission component for entity %llu to handle MissionDialogueOK", player->GetObjectID());
+		return true;
+	}
+
+	// The mission has to be one the object the dialogue belongs to gives or takes
+	if (!HasMission(msg.missionID)) {
+		LOG("Object %llu (LOT %i) has no mission %i for player %llu to answer", entity->GetObjectID(), entity->GetLOT(), msg.missionID, player->GetObjectID());
+		return true;
+	}
+
+	const auto iMissionState = msg.iMissionState;
+	const auto missionID = msg.missionID;
+	const bool isAccepting = iMissionState == eMissionState::AVAILABLE || iMissionState == eMissionState::COMPLETE_AVAILABLE;
+	const bool isCompleting = iMissionState == eMissionState::READY_TO_COMPLETE || iMissionState == eMissionState::COMPLETE_READY_TO_COMPLETE;
+
+	if (isAccepting && !missionComponent->CanAccept(missionID)) {
+		LOG("Player %llu tried to accept mission %i, which they can not accept", player->GetObjectID(), missionID);
+		return true;
+	}
+
+	if (isCompleting) {
+		// Only a mission with all of its tasks done can be handed in
+		const auto* const readyMission = missionComponent->GetMission(missionID);
+		if (!readyMission || !readyMission->IsReadyToComplete()) {
+			LOG("Player %llu tried to hand in mission %i, which is not ready to complete", player->GetObjectID(), missionID);
+			return true;
+		}
+	}
+
+	entity->GetScript()->OnMissionDialogueOK(entity, player, missionID, iMissionState);
+
+	if (isAccepting) {
+		missionComponent->AcceptMission(missionID);
+	} else if (isCompleting) {
+		// LWOMissionComponent::MissionWindowOK only turns a mission in when every reward fits
+		// (CanReceiveAllRewards, with the reward the player picked)
+		const auto* const mission = missionComponent->GetMission(missionID);
+		const auto chosen = mission && mission->GetReward() > 0 ? mission->GetReward() : -1;
+		if (!mission || !mission->CanReceiveAllRewards(chosen)) {
+			LOG("Player %llu cannot receive all the rewards of mission %i, not turning it in", player->GetObjectID(), missionID);
+			return true;
+		}
+		missionComponent->CompleteMission(missionID);
+	}
+
+	if (Game::config->GetValue("allow_players_to_skip_cinematics") != "1"
+		|| !player->GetCharacter()
+		|| !player->GetCharacter()->GetPlayerFlag(ePlayerFlag::DLU_SKIP_CINEMATICS)) return true;
+	player->AddCallbackTimer(0.5f, [player]() {
+		if (!player) return;
+		GameMessages::EndCinematic endCinematic;
+		endCinematic.target = player->GetObjectID();
+		endCinematic.Send(player->GetSystemAddress());
+		});
+	return true;
+}
+
+// The player closed the offer without accepting: nothing to do, the client carries on
+bool MissionOfferComponent::MsgMissionDialogueCancelled(GameMessages::NetGameMsgEvent<GameMessages::MissionDialogueCancelled>& event) {
+	return NamedSender(event.IsFromClient(), event.sender, event.msg.responder) != nullptr;
+}
+
+bool MissionOfferComponent::MsgRequestLinkedMission(GameMessages::NetGameMsgEvent<GameMessages::RequestLinkedMission>& event) {
+	// A player asks for the missions offered to themselves
+	auto* const player = NamedSender(event.IsFromClient(), event.sender, event.msg.playerID);
+	if (!player) {
+		LOG("Player %llu of a linked mission request is not the player that sent it", event.msg.playerID);
+		return false;
+	}
+
+	OfferLinkedMission(player, event.msg.missionID);
+	return true;
+}
+

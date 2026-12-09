@@ -2718,7 +2718,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::NOTIFY_MISSION_TASK, eDirection::TO_CLIENT, "NotifyMissionTask", &ReadWith<GameMessages::NotifyMissionTask> },
 		{ MessageType::Game::RESET_MISSIONS, eDirection::TO_CLIENT, "ResetMissions", &ReadWith<GameMessages::ResetMissions> },
 		{ MessageType::Game::MISSION_DIALOGUE_OK, eDirection::TO_SERVER, "MissionDialogueOK", &ReadWith<GameMessages::MissionDialogueOK> },
-		{ MessageType::Game::MISSION_DIALOGUE_CANCELLED, eDirection::TO_CLIENT, "MissionDialogueCancelled", &ReadWith<GameMessages::MissionDialogueCancelled> },
+		{ MessageType::Game::MISSION_DIALOGUE_CANCELLED, eDirection::TO_SERVER, "MissionDialogueCancelled", &ReadWith<GameMessages::MissionDialogueCancelled> },
 		{ MessageType::Game::REQUEST_LINKED_MISSION, eDirection::TO_SERVER, "RequestLinkedMission", &ReadWith<GameMessages::RequestLinkedMission> },
 		{ MessageType::Game::SET_FLAG, eDirection::TO_SERVER, "SetFlag", &ReadWith<GameMessages::SetFlag> },
 		{ MessageType::Game::NOTIFY_CLIENT_FLAG_CHANGE, eDirection::TO_CLIENT, "NotifyClientFlagChange", &ReadWith<GameMessages::NotifyClientFlagChange> },

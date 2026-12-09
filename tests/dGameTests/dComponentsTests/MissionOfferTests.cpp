@@ -7,7 +7,13 @@
 #include "CDClientManager.h"
 #include "CDMissionNPCComponentTable.h"
 #include "CDMissionsTable.h"
+#include "Character.h"
+#include "CharacterComponent.h"
 #include "Entity.h"
+#include "EntityManager.h"
+#include "ReceivedMsg.h"
+#include "MissionMessages.h"
+#include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "GameMessages.h"
 #include "MissionComponent.h"
 #include "MissionOfferComponent.h"
@@ -218,3 +224,80 @@ TEST_F(MissionOfferTests, LinkedMissionOnlyAfterATurnIn) {
 	EXPECT_FALSE(MissionOfferComponent::GetLinkedMission({ { 5, 700, active }, { 10, 698, available } }, 697));
 	EXPECT_FALSE(MissionOfferComponent::GetLinkedMission({}, 697));
 }
+
+// What a client sends for a mission window is handled by the giver, and only for the player that sent it.
+TEST_F(MissionOfferTests, WindowMessagesAreOnlyHandledForTheSendingPlayer) {
+	Giver({ { GIVER, NEW, true, false, "" } });
+	info.lot = 1;
+	Entity player(0x1000000000000044LL, info);
+	Entity other(0x1000000000000045LL, info);
+	Character character(1, nullptr);
+	Character otherCharacter(2, nullptr);
+	player.SetCharacter(&character);
+	other.SetCharacter(&otherCharacter);
+	player.AddComponent<CharacterComponent>(-1, &character, GameMessageTestUtils::ClientAddress());
+	other.AddComponent<CharacterComponent>(-1, &otherCharacter, GameMessageTestUtils::ClientAddress());
+	auto* const missions = player.AddComponent<MissionComponent>(-1);
+	other.AddComponent<MissionComponent>(-1);
+	Game::entityManager->_addEntity(&player);
+	Game::entityManager->_addEntity(&other);
+	info.lot = 0;
+	Entity npc(0x1000000000000046LL, info);
+	auto* const giver = npc.AddComponent<MissionOfferComponent>(GIVER);
+	giver->LoadDataFromTemplate();
+
+	auto deliver = [&](auto msg, Entity* const sender) {
+		msg.target = npc.GetObjectID();
+		GameMessages::NetGameMsgEvent<decltype(msg)> event(msg);
+		event.sysAddr = GameMessageTestUtils::ClientAddress();
+		event.sender = sender;
+		return npc.HandleMsg(event);
+	};
+
+	// Accepting: only the player the message names, when it is the sender
+	GameMessages::MissionDialogueOK ok;
+	ok.iMissionState = eMissionState::AVAILABLE;
+	ok.missionID = NEW;
+	ok.responder = player.GetObjectID();
+	EXPECT_FALSE(deliver(ok, &other));
+	EXPECT_FALSE(deliver(ok, nullptr));
+	EXPECT_EQ(missions->GetMission(NEW), nullptr);
+	ok.responder = other.GetObjectID(); // the sender naming another player
+	EXPECT_FALSE(deliver(ok, &player));
+	EXPECT_EQ(missions->GetMission(NEW), nullptr);
+	ok.responder = player.GetObjectID();
+	EXPECT_TRUE(deliver(ok, &player));
+	EXPECT_NE(missions->GetMission(NEW), nullptr);
+
+	// A mission this giver does not offer is not accepted
+	ok.missionID = LOCKED;
+	EXPECT_TRUE(deliver(ok, &player));
+	EXPECT_EQ(missions->GetMission(LOCKED), nullptr);
+
+	// Closing the window needs no more than the right player
+	GameMessages::MissionDialogueCancelled cancelled;
+	cancelled.responder = player.GetObjectID();
+	EXPECT_FALSE(deliver(cancelled, &other));
+	EXPECT_TRUE(deliver(cancelled, &player));
+
+	// The linked mission is offered to the sender only
+	GameMessages::RequestLinkedMission linked;
+	linked.playerID = player.GetObjectID();
+	linked.missionID = NEW;
+	EXPECT_FALSE(deliver(linked, &other));
+	EXPECT_FALSE(deliver(linked, nullptr));
+	EXPECT_TRUE(deliver(linked, &player));
+
+	// A server-internal send is not held to the sender
+	GameMessages::Received<GameMessages::RequestLinkedMission> internal;
+	internal.playerID = player.GetObjectID();
+	internal.target = npc.GetObjectID();
+	internal.missionID = NEW;
+	internal.Handle(npc, UNASSIGNED_SYSTEM_ADDRESS);
+
+	Game::entityManager->_removeEntity(player.GetObjectID());
+	Game::entityManager->_removeEntity(other.GetObjectID());
+	player.SetCharacter(nullptr);
+	other.SetCharacter(nullptr);
+}
+

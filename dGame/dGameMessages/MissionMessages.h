@@ -72,13 +72,13 @@ namespace GameMessages {
 		MissionDialogueOK() : NetGameMsg(MessageType::Game::MISSION_DIALOGUE_OK) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bIsComplete{};
 		eMissionState iMissionState{};
 		int32_t missionID{};
 		LWOOBJID responder{};
 	};
+	using MissionDialogueOKEvent = NetGameMsgEvent<MissionDialogueOK>;
 
 	// Client -> server. The player closed a mission offer without accepting. Nothing to do: the client carries on.
 	struct MissionDialogueCancelled : public NetGameMsg {
@@ -91,18 +91,19 @@ namespace GameMessages {
 		int32_t missionID{};
 		LWOOBJID responder{};
 	};
+	using MissionDialogueCancelledEvent = NetGameMsgEvent<MissionDialogueCancelled>;
 
 	// Client -> server.
 	struct RequestLinkedMission : public NetGameMsg {
 		RequestLinkedMission() : NetGameMsg(MessageType::Game::REQUEST_LINKED_MISSION) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID playerID{};
 		int32_t missionID{};
 		bool bMissionOffered{};
 	};
+	using RequestLinkedMissionEvent = NetGameMsgEvent<RequestLinkedMission>;
 
 	// Client -> server.
 	struct SetFlag : public NetGameMsg {

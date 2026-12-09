@@ -116,73 +116,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void MissionDialogueOK::Handle(Entity& entityRef, const SystemAddress& sysAddr) {
-		Entity* entity = &entityRef;
-		Entity* player = Game::entityManager->GetEntity(responder);
-		// A player answers a mission dialogue for themselves
-		if (!player || !player->IsPlayer() || player->GetSystemAddress() != sysAddr) {
-			LOG("Responder %llu of MissionDialogueOK for mission %i is not the player that sent it", responder, missionID);
-			return;
-		}
-
-		// Get the player's mission component
-		MissionComponent* missionComponent = static_cast<MissionComponent*>(player->GetComponent(eReplicaComponentType::MISSION));
-		if (!missionComponent) {
-			LOG("Unable to get mission component for entity %llu to handle MissionDialogueOK", player->GetObjectID());
-			return;
-		}
-
-		// The mission has to be one the object the dialogue belongs to gives or takes
-		const auto* const missionOfferComponent = entity->GetComponent<MissionOfferComponent>();
-		if (!missionOfferComponent || !missionOfferComponent->HasMission(missionID)) {
-			LOG("Object %llu (LOT %i) has no mission %i for player %llu to answer", entity->GetObjectID(), entity->GetLOT(), missionID, player->GetObjectID());
-			return;
-		}
-
-		const bool isAccepting = iMissionState == eMissionState::AVAILABLE || iMissionState == eMissionState::COMPLETE_AVAILABLE;
-		const bool isCompleting = iMissionState == eMissionState::READY_TO_COMPLETE || iMissionState == eMissionState::COMPLETE_READY_TO_COMPLETE;
-
-		if (isAccepting && !missionComponent->CanAccept(missionID)) {
-			LOG("Player %llu tried to accept mission %i, which they can not accept", player->GetObjectID(), missionID);
-			return;
-		}
-
-		if (isCompleting) {
-			// Only a mission with all of its tasks done can be handed in
-			const auto* const readyMission = missionComponent->GetMission(missionID);
-			if (!readyMission || !readyMission->IsReadyToComplete()) {
-				LOG("Player %llu tried to hand in mission %i, which is not ready to complete", player->GetObjectID(), missionID);
-				return;
-			}
-		}
-
-		entity->GetScript()->OnMissionDialogueOK(entity, player, missionID, iMissionState);
-
-		if (isAccepting) {
-			missionComponent->AcceptMission(missionID);
-		} else if (isCompleting) {
-			// LWOMissionComponent::MissionWindowOK only turns a mission in when every reward fits
-			// (CanReceiveAllRewards, with the reward the player picked)
-			const auto* const mission = missionComponent->GetMission(missionID);
-			const auto chosen = mission && mission->GetReward() > 0 ? mission->GetReward() : -1;
-			if (!mission || !mission->CanReceiveAllRewards(chosen)) {
-				LOG("Player %llu cannot receive all the rewards of mission %i, not turning it in", player->GetObjectID(), missionID);
-				return;
-			}
-			missionComponent->CompleteMission(missionID);
-		}
-
-		if (Game::config->GetValue("allow_players_to_skip_cinematics") != "1"
-			|| !player->GetCharacter()
-			|| !player->GetCharacter()->GetPlayerFlag(ePlayerFlag::DLU_SKIP_CINEMATICS)) return;
-		player->AddCallbackTimer(0.5f, [player]() {
-			if (!player) return;
-			GameMessages::EndCinematic endCinematic;
-			endCinematic.target = player->GetObjectID();
-			endCinematic.Send(player->GetSystemAddress());
-			});
-	}
-
 	void RequestLinkedMission::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(playerID);
 		bitStream.Write(missionID);
@@ -194,22 +127,6 @@ namespace GameMessages {
 		VALIDATE_READ(bitStream.Read(missionID));
 		VALIDATE_READ(bitStream.Read(bMissionOffered));
 		return true;
-	}
-
-	void RequestLinkedMission::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* player = Game::entityManager->GetEntity(playerID);
-
-		// A player asks for the missions offered to themselves
-		if (!player || !player->IsPlayer() || player->GetSystemAddress() != sysAddr) {
-			LOG("Player %llu of a linked mission request is not the player that sent it", playerID);
-			return;
-		}
-
-		auto* missionOfferComponent = static_cast<MissionOfferComponent*>(entity.GetComponent(eReplicaComponentType::MISSION_OFFER));
-
-		if (missionOfferComponent != nullptr) {
-			missionOfferComponent->OfferLinkedMission(player, missionID);
-		}
 	}
 
 	void SetFlag::Serialize(RakNet::BitStream& bitStream) const {
