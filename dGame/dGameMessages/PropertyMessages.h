@@ -213,19 +213,19 @@ namespace GameMessages {
 		PropertyEditorBegin() : NetGameMsg(MessageType::Game::PROPERTY_EDITOR_BEGIN) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		int32_t distanceType{}; // optional
 		LWOOBJID propertyObjectID{ LWOOBJID_EMPTY }; // optional
 		int32_t startMode{ 1 }; // optional
 		bool startPaused{};
 	};
+	using PropertyEditorBeginEvent = NetGameMsgEvent<PropertyEditorBegin>;
 
 	// Client -> server. No payload.
 	struct PropertyEditorEnd : public NetGameMsg {
 		PropertyEditorEnd() : NetGameMsg(MessageType::Game::PROPERTY_EDITOR_END) {}
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
+	using PropertyEditorEndEvent = NetGameMsgEvent<PropertyEditorEnd>;
 
 	// Client -> server, to the property plaque. The owner started editing a property whose moderation status is not
 	// 0 and asks for it to be 0 again (LWOPropertyManagementComponent). Laid out as the client writes it
@@ -253,10 +253,10 @@ namespace GameMessages {
 		PropertyContentsFromClient() : NetGameMsg(MessageType::Game::PROPERTY_CONTENTS_FROM_CLIENT) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool queryDB{};
 	};
+	using PropertyContentsFromClientEvent = NetGameMsgEvent<PropertyContentsFromClient>;
 
 	// Client -> server (DLU never sends it).
 	struct ZonePropertyModelEquipped : public NetGameMsg {
