@@ -1,8 +1,10 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class FvFreeGfNinjas : public CppScripts::Script {
 public:
-	void OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) override;
-	void OnUse(Entity* self, Entity* user) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event);
+	void OnUse(Entity* self, GameMessages::RequestUseEvent& event);
 };

@@ -39,6 +39,26 @@
 #include "ai/AG/AgSpaceStuff.h"
 #include "ai/AG/AgSpiderBossMessage.h"
 #include "ai/AG/AgTurret.h"
+#include "ai/FV/ActNinjaSensei.h"
+#include "ai/FV/ActNinjaTurret.h"
+#include "ai/FV/ActParadoxPipeFix.h"
+#include "ai/FV/Dragon_Instance/FvDragonInstanceServer.h"
+#include "ai/FV/FvBounceOverWall.h"
+#include "ai/FV/FvBrickPuzzleServer.h"
+#include "ai/FV/FvConsoleLeftQuickbuild.h"
+#include "ai/FV/FvConsoleRightQuickbuild.h"
+#include "ai/FV/FvDragonSmashingGolemQb.h"
+#include "ai/FV/FvFacilityBrick.h"
+#include "ai/FV/FvFacilityPipes.h"
+#include "ai/FV/FvFlyingCreviceDragon.h"
+#include "ai/FV/FvFreeGfNinjas.h"
+#include "ai/FV/FvGuildCreate.h"
+#include "ai/FV/FvMaelstromGeyser.h"
+#include "ai/FV/FvNinjaGuard.h"
+#include "ai/FV/FvPandaServer.h"
+#include "ai/FV/FvPandaSpawnerServer.h"
+#include "ai/FV/FvPassThroughWall.h"
+#include "ai/FV/TriggerGas.h"
 
 // The scripts 50.12e converted (Enemy, Objects, ai/*): each registers the messages it handles at its script component.
 // Scripts whose base class is not converted yet keep the transitional hooks of that base, so only the messages are checked
@@ -99,4 +119,24 @@ TEST_F(ScriptConversion12eTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<AgSpaceStuff>({ TIMER_DONE });
 	ExpectRegistered<AgSpiderBossMessage>({ COLLISION_PHANTOM, OFF_COLLISION_PHANTOM, TIMER_DONE });
 	ExpectRegistered<AgTurret>({ REBUILD_NOTIFY_STATE, REBUILD_START }, true, false);
+	ExpectRegistered<ActNinjaSensei>({ TIMER_DONE });
+	ExpectRegistered<ActNinjaTurret>({ REBUILD_NOTIFY_STATE, FIRE_EVENT_SERVER_SIDE });
+	ExpectRegistered<ActParadoxPipeFix>({ REBUILD_NOTIFY_STATE });
+	ExpectRegistered<FvDragonInstanceServer>({ PLAYER_LOADED });
+	ExpectRegistered<FvBounceOverWall>({ COLLISION_PHANTOM });
+	ExpectRegistered<FvBrickPuzzleServer>({ DIE, TIMER_DONE });
+	ExpectRegistered<FvConsoleLeftQuickbuild>({ REBUILD_NOTIFY_STATE, REQUEST_USE });
+	ExpectRegistered<FvConsoleRightQuickbuild>({ REBUILD_NOTIFY_STATE, REQUEST_USE });
+	ExpectRegistered<FvDragonSmashingGolemQb>({ TIMER_DONE, REBUILD_NOTIFY_STATE });
+	ExpectRegistered<FvFacilityBrick>({ NOTIFY_OBJECT, FIRE_EVENT_SERVER_SIDE });
+	ExpectRegistered<FvFacilityPipes>({ FIRE_EVENT_SERVER_SIDE });
+	ExpectRegistered<FvFlyingCreviceDragon>({ TIMER_DONE });
+	ExpectRegistered<FvFreeGfNinjas>({ MISSION_DIALOGUE_OK, REQUEST_USE });
+	ExpectRegistered<FvGuildCreate>({ REQUEST_USE });
+	ExpectRegistered<FvMaelstromGeyser>({ TIMER_DONE });
+	ExpectRegistered<FvNinjaGuard>({ EMOTE_RECEIVED });
+	ExpectRegistered<FvPandaServer>({ NOTIFY_PET_TAMING_MINIGAME, TIMER_DONE });
+	ExpectRegistered<FvPandaSpawnerServer>({ COLLISION_PHANTOM });
+	ExpectRegistered<FvPassThroughWall>({ COLLISION_PHANTOM });
+	ExpectRegistered<TriggerGas>({ COLLISION_PHANTOM, OFF_COLLISION_PHANTOM, TIMER_DONE });
 }

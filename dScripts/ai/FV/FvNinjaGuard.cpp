@@ -12,7 +12,13 @@ void FvNinjaGuard::OnStartup(Entity* self) {
 	}
 }
 
-void FvNinjaGuard::OnEmoteReceived(Entity* self, const int32_t emote, Entity* target) {
+void FvNinjaGuard::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FvNinjaGuard::OnEmoteReceived>();
+}
+
+void FvNinjaGuard::OnEmoteReceived(Entity* self, GameMessages::EmoteReceived& msg) {
+	[[maybe_unused]] const int32_t emote = msg.emoteID;
+	[[maybe_unused]] Entity* target = Game::entityManager->GetEntity(msg.senderID);
 	if (emote != 392) {
 		RenderComponent::PlayAnimation(self, u"no");
 

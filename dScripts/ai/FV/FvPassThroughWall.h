@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class FvPassThroughWall : public CppScripts::Script
 {
@@ -9,7 +10,9 @@ class FvPassThroughWall : public CppScripts::Script
 	 * @param self The Entity that called this method.
 	 * @param target The Entity that self is targetting.
 	 */
-	void OnCollisionPhantom(Entity* self, Entity* target) override;
+public:
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg);
 private:
 	/**
 	 * Mission ID for Friend of the Ninjas.

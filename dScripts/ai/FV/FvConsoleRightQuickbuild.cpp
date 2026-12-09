@@ -10,7 +10,13 @@ void FvConsoleRightQuickbuild::OnStartup(Entity* self) {
 	self->SetVar(u"AmActive", false);
 }
 
-void FvConsoleRightQuickbuild::OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) {
+void FvConsoleRightQuickbuild::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FvConsoleRightQuickbuild::OnQuickBuildNotifyState>();
+	registrar.Register<&FvConsoleRightQuickbuild::OnUse>();
+}
+
+void FvConsoleRightQuickbuild::OnQuickBuildNotifyState(Entity* self, GameMessages::RebuildNotifyStateEvent& event) {
+	[[maybe_unused]] eQuickBuildState state = event.msg.state;
 	if (state == eQuickBuildState::COMPLETED) {
 		self->SetVar(u"IAmBuilt", true);
 
@@ -31,7 +37,8 @@ void FvConsoleRightQuickbuild::OnQuickBuildNotifyState(Entity* self, eQuickBuild
 	}
 }
 
-void FvConsoleRightQuickbuild::OnUse(Entity* self, Entity* user) {
+void FvConsoleRightQuickbuild::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	if (self->GetVar<bool>(u"AmActive")) {
 		return;
 	}

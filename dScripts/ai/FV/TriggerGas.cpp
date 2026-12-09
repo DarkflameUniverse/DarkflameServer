@@ -9,14 +9,22 @@ void TriggerGas::OnStartup(Entity* self) {
 	self->AddTimer(this->m_TimerName, this->m_Time);
 }
 
-void TriggerGas::OnCollisionPhantom(Entity* self, Entity* target) {
+void TriggerGas::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&TriggerGas::OnCollisionPhantom>();
+	registrar.Register<&TriggerGas::OnOffCollisionPhantom>();
+	registrar.Register<&TriggerGas::OnTimerDone>();
+}
+
+void TriggerGas::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	if (!target->IsPlayer()) return;
 	auto players = self->GetVar<std::vector<Entity*>>(u"players");
 	players.push_back(target);
 	self->SetVar(u"players", players);
 }
 
-void TriggerGas::OnOffCollisionPhantom(Entity* self, Entity* target) {
+void TriggerGas::OnOffCollisionPhantom(Entity* self, GameMessages::OffCollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	auto players = self->GetVar<std::vector<Entity*>>(u"players");
 	if (!target->IsPlayer() || players.empty()) return;
 	auto position = std::find(players.begin(), players.end(), target);
@@ -24,7 +32,8 @@ void TriggerGas::OnOffCollisionPhantom(Entity* self, Entity* target) {
 	self->SetVar(u"players", players);
 }
 
-void TriggerGas::OnTimerDone(Entity* self, std::string timerName) {
+void TriggerGas::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName != this->m_TimerName) return;
 	auto players = self->GetVar<std::vector<Entity*>>(u"players");
 	for (auto player : players) {

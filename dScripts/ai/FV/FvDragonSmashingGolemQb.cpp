@@ -9,13 +9,20 @@ void FvDragonSmashingGolemQb::OnStartup(Entity* self) {
 	self->AddTimer("GolemBreakTimer", 10.5f);
 }
 
-void FvDragonSmashingGolemQb::OnTimerDone(Entity* self, std::string timerName) {
+void FvDragonSmashingGolemQb::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FvDragonSmashingGolemQb::OnTimerDone>();
+	registrar.Register<&FvDragonSmashingGolemQb::OnQuickBuildNotifyState>();
+}
+
+void FvDragonSmashingGolemQb::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "GolemBreakTimer") {
 		self->Smash();
 	}
 }
 
-void FvDragonSmashingGolemQb::OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) {
+void FvDragonSmashingGolemQb::OnQuickBuildNotifyState(Entity* self, GameMessages::RebuildNotifyStateEvent& event) {
+	[[maybe_unused]] eQuickBuildState state = event.msg.state;
 	if (state == eQuickBuildState::COMPLETED) {
 		RenderComponent::PlayAnimation(self, u"dragonsmash");
 

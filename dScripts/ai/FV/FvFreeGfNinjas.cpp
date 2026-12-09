@@ -3,7 +3,15 @@
 #include "MissionComponent.h"
 #include "eMissionState.h"
 
-void FvFreeGfNinjas::OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {
+void FvFreeGfNinjas::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FvFreeGfNinjas::OnMissionDialogueOK>();
+	registrar.Register<&FvFreeGfNinjas::OnUse>();
+}
+
+void FvFreeGfNinjas::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 	if (missionID == 705 && missionState == eMissionState::AVAILABLE) {
 		auto* missionComponent = target->GetComponent<MissionComponent>();
 		if (missionComponent == nullptr)
@@ -24,7 +32,8 @@ void FvFreeGfNinjas::OnMissionDialogueOK(Entity* self, Entity* target, int missi
 	}
 }
 
-void FvFreeGfNinjas::OnUse(Entity* self, Entity* user) {
+void FvFreeGfNinjas::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	// To allow player who already have the mission to progress.
 	auto* missionComponent = user->GetComponent<MissionComponent>();
 	if (missionComponent == nullptr)

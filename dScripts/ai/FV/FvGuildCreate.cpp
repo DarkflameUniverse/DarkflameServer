@@ -6,7 +6,12 @@
 #include "Entity.h"
 #include "PlayerMessages.h"
 
-void FvGuildCreate::OnUse(Entity* self, Entity* user) {
+void FvGuildCreate::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FvGuildCreate::OnUse>();
+}
+
+void FvGuildCreate::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	// A player already in a guild is told so instead of getting the create box, by the Guild Master saying it in local
 	// chat to that player: for a local chat line the client puts a chat bubble over the sender, plays its "talk"
 	// animation and adds the line under the sender's name (PacketHandler_MSG_CHAT_GENERAL_CHAT_MESSAGE). The text is
