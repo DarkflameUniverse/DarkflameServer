@@ -166,6 +166,18 @@ public:
 	Entity* SpawnModel(LOT lot, LWOOBJID modelId, const NiPoint3& position, const NiQuaternion& rotation, const LwoNameValue& config, LWOOBJID placedBy);
 
 	/**
+	 * The config a placed model object spawns with, as live: its UGID (userModelID), propertyObjectID,
+	 * componentWhitelist and its model type
+	 * @param lot the model object's LOT (14 for a brick built model)
+	 * @param modelId the model's id in properties_contents (its UGID)
+	 */
+	static void InsertModelConfig(LwoNameValue& config, LOT lot, LWOOBJID modelId);
+
+	// The model type of a model never given one in the behavior editor (live: -1 on premade models, standard (2) on
+	// brick built ones); the client turns animation on for any type but standard
+	static int32_t DefaultModelType(LOT lot);
+
+	/**
 	 * Places a model item of the builder's on the property, uses the item up and saves the property
 	 * @return the placed model's id, or LWOOBJID_EMPTY if it could not be placed
 	 */

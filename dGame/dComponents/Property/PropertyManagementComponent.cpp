@@ -446,17 +446,25 @@ bool PropertyManagementComponent::EndBuilding(const Entity& builder) {
 	return true;
 }
 
+int32_t PropertyManagementComponent::DefaultModelType(const LOT lot) {
+	return lot == BrickByBrick::MODEL_OBJECT_LOT ? 2 : -1;
+}
+
+void PropertyManagementComponent::InsertModelConfig(LwoNameValue& config, const LOT lot, const LWOOBJID modelId) {
+	// Every placed model: a model object whose UGID is its property model id (GetModelsOnProperty pairs the two)
+	config.Insert<LWOOBJID>(u"userModelID", modelId);
+	config.Insert<int32_t>(u"modelType", DefaultModelType(lot));
+	config.Insert<bool>(u"propertyObjectID", true);
+	config.Insert<int32_t>(u"componentWhitelist", 1);
+	if (lot != BrickByBrick::MODEL_OBJECT_LOT) config.Insert<LWOOBJID>(u"modelBehaviors", 0);
+}
+
 Entity* PropertyManagementComponent::SpawnModel(const LOT lot, const LWOOBJID modelId, const NiPoint3& position, const NiQuaternion& rotation, const LwoNameValue& config, const LWOOBJID placer) {
 	auto* node = new SpawnerNode();
 	node->position = position;
 	node->rotation = rotation;
 	node->config = config;
-	// Every placed model: a model object whose UGID is its property model id (GetModelsOnProperty pairs the two)
-	node->config.Insert<LWOOBJID>(u"userModelID", modelId);
-	node->config.Insert<int>(u"modelType", 2);
-	node->config.Insert<bool>(u"propertyObjectID", true);
-	node->config.Insert<int>(u"componentWhitelist", 1);
-	if (lot != BrickByBrick::MODEL_OBJECT_LOT) node->config.Insert<LWOOBJID>(u"modelBehaviors", 0);
+	InsertModelConfig(node->config, lot, modelId);
 
 	SpawnerInfo info{};
 	info.templateID = lot;
@@ -770,22 +778,9 @@ void PropertyManagementComponent::Load() {
 
 		LwoNameValue& settings = node->config;
 
-		//BBB property models need to have extra stuff set for them:
-		if (databaseModel.lot == 14) {
-			LWOOBJID blueprintID = databaseModel.ugcId;
-
-			settings.Insert<LWOOBJID>(u"blueprintid", blueprintID);
-			settings.Insert<int>(u"componentWhitelist", 1);
-			settings.Insert<int>(u"modelType", 2);
-			settings.Insert<bool>(u"propertyObjectID", true);
-			settings.Insert<LWOOBJID>(u"userModelID", databaseModel.id);
-		} else {
-			settings.Insert<int>(u"modelType", 2);
-			settings.Insert<LWOOBJID>(u"userModelID", databaseModel.id);
-			settings.Insert<LWOOBJID>(u"modelBehaviors", 0);
-			settings.Insert<bool>(u"propertyObjectID", true);
-			settings.Insert<int>(u"componentWhitelist", 1);
-		}
+		// A brick built model's blueprint
+		if (databaseModel.lot == BrickByBrick::MODEL_OBJECT_LOT) settings.Insert<LWOOBJID>(u"blueprintid", databaseModel.ugcId);
+		InsertModelConfig(settings, databaseModel.lot, databaseModel.id);
 
 		std::ostringstream userModelBehavior;
 		bool firstAdded = false;
