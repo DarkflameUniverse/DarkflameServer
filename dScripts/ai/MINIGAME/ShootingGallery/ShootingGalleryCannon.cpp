@@ -520,7 +520,7 @@ void ShootingGalleryCannon::DoSpawn(Entity* self, const uint32_t spawnNum) {
 	// load the object in the world
 	auto* const child = Game::entityManager->CreateEntity(info, nullptr, self);
 	// onChildLoaded, before the clients get it so they get it on its path (live's targets came with their path)
-	OnChildLoaded(self, child);
+	SpawnedChildLoaded(self, child);
 	if (auto* const simplePhysics = child->GetComponent<SimplePhysicsComponent>()) simplePhysics->SetPhysicsMotionState(4);
 	Game::entityManager->ConstructEntity(child);
 }
@@ -937,7 +937,7 @@ void ShootingGalleryCannon::DoGameStartup(Entity* self) {
 // --------------------------------------------------------------
 // onChildLoaded: called when a Child is loaded
 // --------------------------------------------------------------
-void ShootingGalleryCannon::OnChildLoaded(Entity* self, Entity* child) {
+void ShootingGalleryCannon::SpawnedChildLoaded(Entity* self, Entity* child) {
 	// look through spawn data to find the most recent data that matches the template
 	auto* const spawnData = GetLatestSpawnDataByTemplate(self, child->GetLOT());
 	if (spawnData == nullptr) return;
