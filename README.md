@@ -71,6 +71,10 @@ A web dashboard for running and moderating a server, started and supervised by m
   own player does) which runs the equipped item sets' stat triggers; the loot drop registration (DropClientLoot) is the
   destroyable component's and the faction token question (GetFactionTokenType) the character component's. None of them is
   in the client dispatch table.
+* **One list of the messages a client may send (2026-12-09):** the dispatch table in `GameMessageHandler.cpp` is the only
+  way a network message is read and handed to the target's handlers; the messages no longer carry a handler of their own.
+  A test walks every message ID: only the listed ones are read, and each reaches a registered handler or is on the
+  list of messages read and dropped on purpose.
 * **Properties:** property pages with models, rent, reputation, moderation, import/remove/reprocess of models, a 3D
   property view that plays model behaviours, and a public property showcase.
 * **Economy:** economy reports, contraband list with flagging and optional removal, saved views and report emails.
