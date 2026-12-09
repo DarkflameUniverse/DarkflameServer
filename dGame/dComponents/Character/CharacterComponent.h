@@ -387,11 +387,21 @@ public:
 
 	void SetRespawnRot(const NiQuaternion& rotation);
 
-	std::map<LWOOBJID, Loot::Info>& GetDroppedLoot() { return m_DroppedLoot; };
-
+	/**
+	 * Coins dropped for this player that they may still pick up.
+	 */
 	uint64_t GetDroppedCoins() const { return m_DroppedCoins; };
 
-	void SetDroppedCoins(const uint64_t value) { m_DroppedCoins = value; };
+	/**
+	 * The player may pick this many more coins up (the server sent the client the coins' drop). Players only.
+	 */
+	void RegisterCoinDrop(uint64_t count);
+
+	/**
+	 * Takes coins out of what the player may pick up. False (nothing taken) when they asked for more than was dropped
+	 * for them, or are not a player.
+	 */
+	bool PickupCoins(uint64_t count);
 
 	const std::array<uint64_t, 4>& GetClaimCodes() const { return m_ClaimCodes; };
 
@@ -838,8 +848,6 @@ private:
 	NiPoint3 m_respawnPos;
 
 	NiQuaternion m_respawnRot = QuatUtils::IDENTITY;
-
-	std::map<LWOOBJID, Loot::Info> m_DroppedLoot;
 
 	uint64_t m_DroppedCoins = 0;
 

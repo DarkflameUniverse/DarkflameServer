@@ -15,6 +15,8 @@
 #include "InventoryMessages.h"
 #include "Item.h"
 #include "PlayerMessages.h"
+#include "TeamManager.h"
+#include "CDObjectsTable.h"
 #include "ReceivedMsg.h"
 #include "eReplicaComponentType.h"
 
@@ -347,7 +349,7 @@ TEST_F(InventoryReceivedTests, UpdateInventoryGroupContents) {
 }
 
 TEST_F(InventoryReceivedTests, PickupItemFromAClientPicksItUpForTheSenderOnly) {
-	characterComponent->GetDroppedLoot()[0x500] = { 0x500, HAT, 1, 0 };
+	inventory->AddDroppedLoot({ 0x500, HAT, 1, 0 });
 	GameMessages::PickupItem msg;
 	msg.lootID = 0x500;
 	msg.lootOwnerID = PLAYER;
@@ -359,9 +361,9 @@ TEST_F(InventoryReceivedTests, PickupItemFromAClientPicksItUpForTheSenderOnly) {
 }
 
 TEST_F(InventoryReceivedTests, PickupItemFromTheServerForgetsOrPicksUp) {
-	auto& dropped = characterComponent->GetDroppedLoot();
-	dropped[0x501] = { 0x501, HAT, 1, 0 };
-	dropped[0x502] = { 0x502, HAT, 1, 0 };
+	const auto& dropped = inventory->GetDroppedLoot();
+	inventory->AddDroppedLoot({ 0x501, HAT, 1, 0 });
+	inventory->AddDroppedLoot({ 0x502, HAT, 1, 0 });
 
 	// A team member picked up loot owned by someone else: it is no longer ours
 	GameMessages::PickupItem forgotten;
@@ -384,7 +386,7 @@ TEST_F(InventoryReceivedTests, PickupItemFromTheServerForgetsOrPicksUp) {
 // (Adding the coins needs a character loaded from a save, which these tests do not have: they check the handler
 // is the player's CharacterComponent and that another player's message is turned away before touching the coins.)
 TEST_F(InventoryReceivedTests, PickupCurrencyIsHandledByTheSendersCharacterOnly) {
-	characterComponent->SetDroppedCoins(100);
+	characterComponent->RegisterCoinDrop(100);
 	GameMessages::PickupCurrency msg;
 	msg.currency = 60;
 
@@ -407,4 +409,119 @@ TEST_F(InventoryReceivedTests, ReceivedMessageFromAnAddressWithNoPlayerIsTurnedA
 	received.itemToEquip = hat->GetId();
 	received.Handle(*entity, ClientAddress());
 	EXPECT_FALSE(hat->IsEquipped());
+}
+
+// Loot the server dropped for a player is theirs to pick up once; a repeated or invented pickup gives nothing
+TEST_F(InventoryReceivedTests, DroppedLootIsPickedUpOnceAndOnlyWhenDropped) {
+	inventory->AddDroppedLoot({ 0x510, HAT, 2, 0 });
+	EXPECT_EQ(inventory->GetDroppedLoot().size(), 1u);
+
+	inventory->PickupItem(0x511); // never dropped
+	EXPECT_EQ(inventory->GetLotCount(HAT), 0u);
+	EXPECT_EQ(inventory->GetDroppedLoot().size(), 1u);
+
+	inventory->PickupItem(0x510);
+	EXPECT_EQ(inventory->GetLotCount(HAT), 2u);
+	EXPECT_TRUE(inventory->GetDroppedLoot().empty());
+
+	inventory->PickupItem(0x510); // the same drop again: no duplicate
+	EXPECT_EQ(inventory->GetLotCount(HAT), 2u);
+}
+
+// Only players may pick loot up: an object that is not one keeps no drops
+TEST_F(InventoryReceivedTests, ObjectsThatAreNotPlayersKeepNoDroppedLoot) {
+	info.lot = 5555;
+	auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+	registry.insert_or_assign(static_cast<uint64_t>(info.lot), 0);
+	Entity npc(0x4000000000000010LL, info);
+	auto* const npcInventory = npc.AddComponent<InventoryComponent>(-1);
+	npcInventory->AddDroppedLoot({ 0x520, HAT, 1, 0 });
+	EXPECT_TRUE(npcInventory->GetDroppedLoot().empty());
+	npcInventory->PickupItem(0x520);
+	EXPECT_EQ(npcInventory->GetLotCount(HAT), 0u);
+}
+
+// A drop is the dropping player's: another player's pickup of its id finds nothing in their own table
+TEST_F(InventoryReceivedTests, AnotherPlayerCannotPickUpWhatWasDroppedForThePlayer) {
+	Character otherCharacter(2, nullptr);
+	Entity thief(PLAYER + 7, info);
+	auto* const thiefInventory = thief.AddComponent<InventoryComponent>(-1);
+	thief.SetCharacter(&otherCharacter);
+	thief.AddComponent<CharacterComponent>(-1, &otherCharacter, ClientAddress())->InitializeStatisticsFromString("");
+
+	inventory->AddDroppedLoot({ 0x530, HAT, 1, 0 });
+	thiefInventory->PickupItem(0x530);
+	EXPECT_EQ(thiefInventory->GetLotCount(HAT), 0u);
+	EXPECT_EQ(inventory->GetDroppedLoot().size(), 1u);
+	inventory->PickupItem(0x530);
+	EXPECT_EQ(inventory->GetLotCount(HAT), 1u);
+	thief.SetCharacter(nullptr);
+}
+
+// A team splits one drop between its members: whoever the loot was for gets it, the others forget it
+TEST_F(InventoryReceivedTests, TeamPickupGivesTheOwnerTheItemAndTheOthersForgetIt) {
+	Character mateCharacter(3, nullptr);
+	Entity mate(PLAYER + 9, info);
+	auto* const mateInventory = mate.AddComponent<InventoryComponent>(-1);
+	mate.SetCharacter(&mateCharacter);
+	mate.AddComponent<CharacterComponent>(-1, &mateCharacter, ClientAddress())->InitializeStatisticsFromString("");
+	Game::entityManager->_addEntity(&mate);
+	constexpr LWOOBJID TEAM = 0x1000000000000fffLL;
+	TeamManager::Instance()->UpdateTeam(TEAM, 0, { PLAYER, mate.GetObjectID() });
+
+	// The same drop, announced to both; it is the first player's loot
+	inventory->AddDroppedLoot({ 0x540, HAT, 1, 0 });
+	mateInventory->AddDroppedLoot({ 0x540, HAT, 1, 0 });
+	GameMessages::PickupItem msg;
+	msg.lootID = 0x540;
+	msg.lootOwnerID = PLAYER;
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+
+	EXPECT_EQ(inventory->GetLotCount(HAT), 1u);
+	EXPECT_EQ(mateInventory->GetLotCount(HAT), 0u);
+	EXPECT_TRUE(inventory->GetDroppedLoot().empty());
+	EXPECT_TRUE(mateInventory->GetDroppedLoot().empty());
+
+	TeamManager::Instance()->DeleteTeam(TEAM);
+	Game::entityManager->_removeEntity(mate.GetObjectID());
+	mate.SetCharacter(nullptr);
+}
+
+// A powerup is kept when a team mate picks it up, so that every member can have it
+TEST_F(InventoryReceivedTests, ForgettingLootKeepsPowerups) {
+	CDClientDatabase::ExecuteDML("INSERT INTO Objects (id, name, type) VALUES (1001, 'power', 'Powerup');");
+	CDClientManager::GetTable<CDObjectsTable>()->LoadValuesFromDatabase();
+	inventory->AddDroppedLoot({ 0x550, BRICK, 1, 0 });
+	inventory->AddDroppedLoot({ 0x551, HAT, 1, 0 });
+	EXPECT_FALSE(inventory->ForgetDroppedLoot(0x550));
+	EXPECT_EQ(inventory->GetDroppedLoot().count(0x550), 1u);
+	EXPECT_TRUE(inventory->ForgetDroppedLoot(0x551));
+	EXPECT_EQ(inventory->GetDroppedLoot().count(0x551), 0u);
+	EXPECT_TRUE(inventory->ForgetDroppedLoot(0x552)); // not dropped: nothing to forget
+}
+
+// Dropped coins are the player's to pick up, never more than were dropped
+TEST_F(InventoryReceivedTests, CoinsCanBePickedUpOnlyUpToWhatWasDropped) {
+	EXPECT_FALSE(characterComponent->PickupCoins(1)); // nothing dropped yet
+	characterComponent->RegisterCoinDrop(30);
+	characterComponent->RegisterCoinDrop(20);
+	EXPECT_EQ(characterComponent->GetDroppedCoins(), 50u);
+
+	EXPECT_FALSE(characterComponent->PickupCoins(51)); // more than dropped: nothing taken
+	EXPECT_EQ(characterComponent->GetDroppedCoins(), 50u);
+	EXPECT_TRUE(characterComponent->PickupCoins(30));
+	EXPECT_EQ(characterComponent->GetDroppedCoins(), 20u);
+	EXPECT_FALSE(characterComponent->PickupCoins(30)); // the same pickup again
+	EXPECT_TRUE(characterComponent->PickupCoins(20));
+	EXPECT_EQ(characterComponent->GetDroppedCoins(), 0u);
+}
+
+TEST_F(InventoryReceivedTests, ObjectsThatAreNotPlayersKeepNoDroppedCoins) {
+	info.lot = 5556;
+	CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>().insert_or_assign(static_cast<uint64_t>(info.lot), 0);
+	Entity npc(0x4000000000000011LL, info);
+	auto* const npcCharacter = npc.AddComponent<CharacterComponent>(-1, character.get(), ClientAddress());
+	npcCharacter->RegisterCoinDrop(10);
+	EXPECT_EQ(npcCharacter->GetDroppedCoins(), 0u);
+	EXPECT_FALSE(npcCharacter->PickupCoins(1));
 }

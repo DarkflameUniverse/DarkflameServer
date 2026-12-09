@@ -1558,11 +1558,11 @@ bool DestroyableComponent::MsgDropClientLoot(GameMessages::NetGameMsgEvent<GameM
 			.count = dropLootMsg.count,
 			.sourceLot = source ? source->GetLOT() : 0,
 		};
-		m_Parent->AddLootItem(info);
+		if (auto* const inventory = m_Parent->GetComponent<InventoryComponent>()) inventory->AddDroppedLoot(info);
 	}
 
 	if (dropLootMsg.item == LOT_NULL && dropLootMsg.currency != 0) {
-		m_Parent->RegisterCoinDrop(dropLootMsg.currency);
+		if (auto* const characterComponent = m_Parent->GetComponent<CharacterComponent>()) characterComponent->RegisterCoinDrop(dropLootMsg.currency);
 	}
 
 	return true;

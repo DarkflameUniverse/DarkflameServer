@@ -2743,27 +2743,74 @@ bool InventoryComponent::MsgPickupItem(GameMessages::PickupItemEvent& event) {
 				if (memberEntity) teamPickupMsg.Send(memberEntity->GetSystemAddress());
 			}
 		} else {
-			m_Parent->PickupItem(pickupItemMsg.lootID);
+			PickupItem(pickupItemMsg.lootID);
 		}
 		return true;
 	}
 
 	// Sent by the server to a team member: the loot is theirs to pick up, or someone else's to forget
 	if (m_Parent->GetObjectID() == pickupItemMsg.lootOwnerID) {
-		m_Parent->PickupItem(pickupItemMsg.lootID);
-	} else {
-		auto* const characterComponent = m_Parent->GetComponent<CharacterComponent>();
-		if (!characterComponent) return false;
-		auto& droppedLoot = characterComponent->GetDroppedLoot();
-		const auto it = droppedLoot.find(pickupItemMsg.lootID);
-		if (it != droppedLoot.end()) {
-			CDObjectsTable* objectsTable = CDClientManager::GetTable<CDObjectsTable>();
-			const CDObjects& object = objectsTable->GetByID(it->second.lot);
-			if (object.id != 0 && object.type == "Powerup") {
-				return false; // Let powerups be duplicated
+		PickupItem(pickupItemMsg.lootID);
+		return true;
+	}
+
+	return ForgetDroppedLoot(pickupItemMsg.lootID);
+}
+
+void InventoryComponent::AddDroppedLoot(const Loot::Info& info) {
+	if (!m_Parent->IsPlayer()) return;
+
+	LOG("Player %llu has been allowed to pickup %i with id %llu", m_Parent->GetObjectID(), info.lot, info.id);
+	m_DroppedLoot[info.id] = info;
+}
+
+void InventoryComponent::PickupItem(const LWOOBJID& objectID) {
+	if (!m_Parent->IsPlayer()) return;
+	auto* const characterComponent = m_Parent->GetComponent<CharacterComponent>();
+	if (!characterComponent) return;
+
+	const auto itr = m_DroppedLoot.find(objectID);
+	if (itr == m_DroppedLoot.end()) return;
+
+	// A copy: the entry is erased below, and casting the powerup's skills must not see it change
+	const auto info = itr->second;
+	characterComponent->TrackLOTCollection(info.lot);
+
+	CDObjectsTable* objectsTable = CDClientManager::GetTable<CDObjectsTable>();
+	const CDObjects& object = objectsTable->GetByID(info.lot);
+	if (object.id != 0 && object.type == "Powerup") {
+		auto* const skillsTable = CDClientManager::GetTable<CDObjectSkillsTable>();
+		const auto skills = skillsTable->Query([&info](CDObjectSkills entry) {return (entry.objectTemplate == info.lot); });
+		for (const auto& skill : skills) {
+			const auto [skillComponent, missionComponent] = m_Parent->GetComponentsMut<SkillComponent, MissionComponent>();
+			if (skillComponent) skillComponent->CastSkill(skill.skillID, m_Parent->GetObjectID(), m_Parent->GetObjectID(), skill.castOnType);
+
+			if (missionComponent != nullptr) {
+				missionComponent->Progress(eMissionTaskType::POWERUP, skill.skillID);
 			}
 		}
-		droppedLoot.erase(pickupItemMsg.lootID);
+		EconomyLedger::RecordMapEvent(IEconomyLedger::eMapEvent::POWERUP_PICKUPS, info.lot, m_Parent->GetPosition(), 1, m_Parent);
+	} else {
+		// Live told the client which object the item dropped from (all 2,344 live pickups of a dropped item)
+		LootMetrics metrics{};
+		if (info.sourceLot != 0) metrics.sourceLot = info.sourceLot;
+		AddItem(info.lot, info.count, eLootSourceType::PICKUP, eInventoryType::INVALID, {}, LWOOBJID_EMPTY, true, false, LWOOBJID_EMPTY, eInventoryType::INVALID, 1, false, -1, metrics);
+	}
+
+	m_DroppedLoot.erase(objectID);
+}
+
+bool InventoryComponent::ForgetDroppedLoot(const LWOOBJID& objectID) {
+	if (!m_Parent->IsPlayer()) return false;
+
+	const auto it = m_DroppedLoot.find(objectID);
+	if (it != m_DroppedLoot.end()) {
+		CDObjectsTable* objectsTable = CDClientManager::GetTable<CDObjectsTable>();
+		const CDObjects& object = objectsTable->GetByID(it->second.lot);
+		if (object.id != 0 && object.type == "Powerup") {
+			return false; // Let powerups be duplicated
+		}
+		m_DroppedLoot.erase(it);
 	}
 
 	return true;
