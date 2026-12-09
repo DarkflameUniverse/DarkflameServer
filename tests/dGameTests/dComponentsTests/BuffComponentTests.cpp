@@ -165,6 +165,47 @@ namespace {
 	}
 }
 
+// Every attribute of a buff survives a save and a load; buffs that end on a zone change are not saved
+TEST_F(BuffComponentTest, SavedBuffsRoundTrip) {
+	const auto save = SaveWithBuffs(R"(<b id="3" t="12.5" tk="1.5" tt="2.5" s="4" sr="77" b="9" refCount="2" cancelOnDamaged="1" cancelOnDeath="0" cancelOnLogout="1" cancelOnRemoveBuff="0" cancelOnUi="1" cancelOnUnequip="0" cancelOnZone="0" applyOnTeammates="1"/><b id="5" t="1" tk="0" tt="0" s="0" sr="0" b="0" refCount="1" cancelOnZone="1"/>)");
+	buffs->LoadFromSaveData(*save);
+
+	tinyxml2::XMLDocument out;
+	ASSERT_EQ(out.Parse("<obj><dest><buff><b id=\"99\"/></buff></dest></obj>"), tinyxml2::XML_SUCCESS);
+	buffs->WriteSaveData(out);
+	const auto* const buff = out.FirstChildElement("obj")->FirstChildElement("dest")->FirstChildElement("buff");
+	const auto* const entry = buff->FirstChildElement("b");
+	ASSERT_NE(entry, nullptr);
+	EXPECT_EQ(entry->NextSiblingElement("b"), nullptr) << "the old entries are replaced and the zone-bound buff is not saved";
+	EXPECT_EQ(entry->IntAttribute("id"), 3);
+	EXPECT_EQ(entry->FloatAttribute("t"), 12.5f);
+	EXPECT_EQ(entry->FloatAttribute("tk"), 1.5f);
+	EXPECT_EQ(entry->FloatAttribute("tt"), 2.5f);
+	EXPECT_EQ(entry->IntAttribute("s"), 4);
+	EXPECT_EQ(entry->Int64Attribute("sr"), 77);
+	EXPECT_EQ(entry->IntAttribute("b"), 9);
+	EXPECT_EQ(entry->IntAttribute("refCount"), 2);
+	EXPECT_TRUE(entry->BoolAttribute("cancelOnDamaged"));
+	EXPECT_FALSE(entry->BoolAttribute("cancelOnDeath"));
+	EXPECT_TRUE(entry->BoolAttribute("cancelOnLogout"));
+	EXPECT_FALSE(entry->BoolAttribute("cancelOnRemoveBuff"));
+	EXPECT_TRUE(entry->BoolAttribute("cancelOnUi"));
+	EXPECT_FALSE(entry->BoolAttribute("cancelOnUnequip"));
+	EXPECT_FALSE(entry->BoolAttribute("cancelOnZone"));
+	EXPECT_TRUE(entry->BoolAttribute("applyOnTeammates"));
+}
+
+// A save with no <buff> element (an old character) loads nothing and the next save gains an empty one
+TEST_F(BuffComponentTest, OldSaveWithoutBuffElementLoadsNone) {
+	tinyxml2::XMLDocument doc;
+	ASSERT_EQ(doc.Parse("<obj><dest hc=\"5\"/></obj>"), tinyxml2::XML_SUCCESS);
+	buffs->LoadFromSaveData(doc);
+	EXPECT_FALSE(buffs->HasBuff(3));
+	buffs->WriteSaveData(doc);
+	EXPECT_NE(doc.FirstChildElement("obj")->FirstChildElement("dest")->FirstChildElement("buff"), nullptr);
+	EXPECT_EQ(doc.FirstChildElement("obj")->FirstChildElement("dest")->FirstChildElement("buff")->FirstChildElement("b"), nullptr);
+}
+
 // An equipped item adds its buff again on every load: with the saved buff that must not count 2
 TEST_F(BuffComponentTest, ItemAddingASavedBuffAgainWhileLoadingCountsOnce) {
 	const auto save = SaveWithBuffs(R"(<b id="3" t="0" tk="0" tt="0" s="0" sr="0" b="0" refCount="1" cancelOnDamaged="0" cancelOnDeath="0" cancelOnLogout="1" cancelOnRemoveBuff="1" cancelOnUi="0" cancelOnUnequip="1" cancelOnZone="0" applyOnTeammates="0"/>)");
