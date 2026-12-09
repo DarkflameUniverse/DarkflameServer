@@ -51,6 +51,7 @@ namespace GameMessages {
 	struct PushEquippedItemsState;
 	struct PopEquippedItemsState;
 	struct ResyncEquipment;
+	struct SetConsumableItem;
 }
 
 /**
@@ -554,6 +555,9 @@ public:
 	bool MsgPushEquippedItemsState(GameMessages::NetGameMsgEvent<GameMessages::PushEquippedItemsState>& event);
 	bool MsgPopEquippedItemsState(GameMessages::NetGameMsgEvent<GameMessages::PopEquippedItemsState>& event);
 	bool MsgResyncEquipment(GameMessages::NetGameMsgEvent<GameMessages::ResyncEquipment>& event);
+	bool MsgClientItemConsumed(GameMessages::NetGameMsgEvent<GameMessages::ClientItemConsumed>& event);
+	bool MsgUseNonEquipmentItem(GameMessages::NetGameMsgEvent<GameMessages::UseNonEquipmentItem>& event);
+	bool MsgSetConsumableItem(GameMessages::NetGameMsgEvent<GameMessages::SetConsumableItem>& event);
 
 	~InventoryComponent() override;
 

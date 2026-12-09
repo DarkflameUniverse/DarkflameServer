@@ -237,20 +237,20 @@ namespace GameMessages {
 		ClientItemConsumed() : NetGameMsg(MessageType::Game::CLIENT_ITEM_CONSUMED) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID item{};
 	};
+	using ClientItemConsumedEvent = NetGameMsgEvent<ClientItemConsumed>;
 
 	// Client -> server.
 	struct UseNonEquipmentItem : public NetGameMsg {
 		UseNonEquipmentItem() : NetGameMsg(MessageType::Game::USE_NON_EQUIPMENT_ITEM) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID itemToUse{};
 	};
+	using UseNonEquipmentItemEvent = NetGameMsgEvent<UseNonEquipmentItem>;
 
 	// Server -> client.
 	struct UseItemResult : public NetGameMsg {
@@ -276,10 +276,10 @@ namespace GameMessages {
 		SetConsumableItem() : NetGameMsg(MessageType::Game::SET_CONSUMABLE_ITEM) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LOT itemTemplateID{};
 	};
+	using SetConsumableItemEvent = NetGameMsgEvent<SetConsumableItem>;
 
 	// Client -> server. No payload.
 	struct PushEquippedItemsState : public NetGameMsg {

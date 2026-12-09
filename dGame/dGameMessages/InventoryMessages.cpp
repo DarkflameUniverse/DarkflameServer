@@ -321,11 +321,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ClientItemConsumed::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (inventoryComponent) inventoryComponent->OnClientItemConsumed(*this);
-	}
-
 	void UseNonEquipmentItem::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(itemToUse);
 	}
@@ -333,11 +328,6 @@ namespace GameMessages {
 	bool UseNonEquipmentItem::Deserialize(RakNet::BitStream& bitStream) {
 		VALIDATE_READ(bitStream.Read(itemToUse));
 		return true;
-	}
-
-	void UseNonEquipmentItem::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (inventoryComponent) inventoryComponent->OnUseNonEquipmentItem(*this);
 	}
 
 	void UseItemResult::Serialize(RakNet::BitStream& bitStream) const {
@@ -367,11 +357,6 @@ namespace GameMessages {
 	bool SetConsumableItem::Deserialize(RakNet::BitStream& bitStream) {
 		VALIDATE_READ(bitStream.Read(itemTemplateID));
 		return true;
-	}
-
-	void SetConsumableItem::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (inventoryComponent) inventoryComponent->SetConsumable(itemTemplateID);
 	}
 
 	void UpdateInventoryGroup::Serialize(RakNet::BitStream& bitStream) const {
