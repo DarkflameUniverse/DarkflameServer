@@ -82,7 +82,7 @@ namespace {
 		{ MISSION_DIALOGUE_OK, []() { return std::make_unique<Received<MissionDialogueOK>>(); } },
 		{ REQUEST_LINKED_MISSION, []() { return std::make_unique<Received<RequestLinkedMission>>(); } },
 		{ SET_FLAG, []() { return std::make_unique<Received<SetFlag>>(); } },
-		{ HAS_BEEN_COLLECTED, []() { return std::make_unique<HasBeenCollected>(); } },
+		{ HAS_BEEN_COLLECTED, []() { return std::make_unique<Received<HasBeenCollected>>(); } },
 		{ SET_MISSION_TYPE_STATE, []() { return std::make_unique<Received<SetMissionTypeState>>(); } },
 		{ SET_MISSION_VIEWED, []() { return std::make_unique<Received<SetMissionViewed>>(); } },
 

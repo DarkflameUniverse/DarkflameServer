@@ -131,10 +131,10 @@ namespace GameMessages {
 		HasBeenCollected() : NetGameMsg(MessageType::Game::HAS_BEEN_COLLECTED) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID playerID{};
 	};
+	using HasBeenCollectedEvent = NetGameMsgEvent<HasBeenCollected>;
 
 	// Client -> server. LWOMissionComponent sends it when a mission of a journal type/subtype (Missions.defined_type,
 	// defined_subtype) is offered or updated, to mark that journal tab. Every live sample carried the default state

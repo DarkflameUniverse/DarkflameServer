@@ -6,6 +6,10 @@
 
 struct ObjectLoadState;
 
+namespace GameMessages {
+	struct HasBeenCollected;
+}
+
 class CollectibleComponent final : public Component {
 public:
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::COLLECTIBLE;
@@ -20,6 +24,10 @@ public:
 	void Serialize(RakNet::BitStream& outBitStream, bool isConstruction) override;
 
 	bool MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
+
+	// A client's player collected it: the player the message names, which must be the player that sent it, progresses
+	// its collection tasks (when collecting this counts for them, see CountsFor).
+	bool MsgHasBeenCollected(GameMessages::NetGameMsgEvent<GameMessages::HasBeenCollected>& event);
 
 	/**
 	 * Whether a player's collecting it counts. The server-only CollectibleComponent.requirement_mission names the
