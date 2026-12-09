@@ -48,6 +48,8 @@ PropertyManagementComponent::PropertyManagementComponent(Entity* parent, const i
 	RegisterMsg(&PropertyManagementComponent::MsgUpdatePropertyOrModelForFilterCheck);
 	RegisterMsg(&PropertyManagementComponent::MsgRequestLeaveProperty);
 	RegisterMsg(&PropertyManagementComponent::MsgPropertyModerationAction);
+	RegisterMsg(&PropertyManagementComponent::MsgQueryPropertyData);
+	RegisterMsg(&PropertyManagementComponent::MsgUpdatePropertyPerformanceCost);
 	this->owner = LWOOBJID_EMPTY;
 	this->templateId = 0;
 	this->propertyId = LWOOBJID_EMPTY;
@@ -406,6 +408,32 @@ bool PropertyManagementComponent::MsgPropertyModerationAction(GameMessages::NetG
 	}
 
 	LOG_DEBUG("Player %llu started editing a moderated property", player->GetObjectID());
+	return true;
+}
+
+bool PropertyManagementComponent::MsgQueryPropertyData(GameMessages::NetGameMsgEvent<GameMessages::QueryPropertyData>& event) {
+	if (!event.sender) return false;
+	LOG("Entity (%i) requesting data", m_Parent->GetLOT());
+	OnQueryPropertyData(event.sender, event.sysAddr);
+	return true;
+}
+
+bool PropertyManagementComponent::MsgUpdatePropertyPerformanceCost(GameMessages::NetGameMsgEvent<GameMessages::UpdatePropertyPerformanceCost>& event) {
+	if (!event.sender || !CanBuild(*event.sender)) return false;
+	if (event.msg.performanceCost == 0.0f) return true;
+
+	auto zone = Game::zoneManager->GetZone();
+	if (!zone) {
+		LOG("If you see this message, something is very wrong.");
+		return false;
+	}
+
+	const auto* const ownerEntity = GetOwner();
+	const auto* const character = ownerEntity ? ownerEntity->GetCharacter() : nullptr;
+	const auto& zoneID = zone->GetZoneID();
+	if (character && character->GetPropertyCloneID() == zoneID.GetCloneID()) {
+		Database::Get()->UpdatePerformanceCost(zoneID, event.msg.performanceCost);
+	}
 	return true;
 }
 

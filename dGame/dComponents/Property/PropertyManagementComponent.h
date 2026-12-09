@@ -17,6 +17,8 @@ namespace GameMessages {
 	struct UpdatePropertyOrModelForFilterCheck;
 	struct RequestLeaveProperty;
 	struct PropertyModerationAction;
+	struct QueryPropertyData;
+	struct UpdatePropertyPerformanceCost;
 }
 
 /**
@@ -112,6 +114,13 @@ public:
 	// character that sent it, on a property it may edit. Nothing is stored here and nothing is answered: moderators
 	// decide on a property from the dashboard, and the approval of an edited property is taken back when the edit ends.
 	bool MsgPropertyModerationAction(GameMessages::NetGameMsgEvent<GameMessages::PropertyModerationAction>& event);
+
+	// A player of the world asks for the property's data (the plaque is asked as the world loads in): it is sent to that player
+	bool MsgQueryPropertyData(GameMessages::NetGameMsgEvent<GameMessages::QueryPropertyData>& event);
+
+	// The editor reports what the property costs to run (the performance cost the property browser shows): only a player who
+	// can build here reports it, and only the owner's own property in the owner's world stores it
+	bool MsgUpdatePropertyPerformanceCost(GameMessages::NetGameMsgEvent<GameMessages::UpdatePropertyPerformanceCost>& event);
 
 	std::vector<NiPoint3> GetPaths() const;
 

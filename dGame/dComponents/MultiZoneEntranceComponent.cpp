@@ -7,6 +7,7 @@
 
 MultiZoneEntranceComponent::MultiZoneEntranceComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&MultiZoneEntranceComponent::OnRequestUse);
+	RegisterMsg(&MultiZoneEntranceComponent::MsgEnterProperty1);
 	m_Parent = parent;
 }
 
@@ -33,6 +34,7 @@ bool MultiZoneEntranceComponent::OnRequestUse(GameMessages::RequestUseEvent& eve
 	if (!rocket) return true;
 
 	// the LUP world menu is just the property menu, the client knows how to handle it
+	ShowMenuTo(*originator);
 	GameMessages::PropertyEntranceBegin msg;
 	msg.target = m_Parent->GetObjectID();
 	msg.Send(originator->GetSystemAddress());
@@ -44,4 +46,11 @@ void MultiZoneEntranceComponent::OnSelectWorld(Entity* originator, uint32_t inde
 	if (!rocketLaunchpadControlComponent || index >= m_LUPWorlds.size()) return;
 
 	rocketLaunchpadControlComponent->Launch(originator, m_LUPWorlds[index], 0, static_cast<int32_t>(index));
+}
+
+bool MultiZoneEntranceComponent::MsgEnterProperty1(GameMessages::NetGameMsgEvent<GameMessages::EnterProperty1>& event) {
+	auto* const player = event.sender;
+	if (!player || !IsMenuShownTo(*player)) return false;
+	OnSelectWorld(player, static_cast<uint32_t>(event.msg.index));
+	return true;
 }

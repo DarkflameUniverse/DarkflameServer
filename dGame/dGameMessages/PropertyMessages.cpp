@@ -361,22 +361,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void QueryPropertyData::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		LOG("Entity (%i) requesting data", entity.GetLOT());
-
-		auto* propertyVendorComponent = static_cast<PropertyVendorComponent*>(entity.GetComponent(eReplicaComponentType::PROPERTY_VENDOR));
-
-		if (propertyVendorComponent != nullptr) {
-			propertyVendorComponent->OnQueryPropertyData(&entity, sysAddr);
-		}
-
-		auto* propertyManagerComponent = static_cast<PropertyManagementComponent*>(entity.GetComponent(eReplicaComponentType::PROPERTY_MANAGEMENT));
-
-		if (propertyManagerComponent != nullptr) {
-			propertyManagerComponent->OnQueryPropertyData(&entity, sysAddr);
-		}
-	}
-
 	void PropertyEditorBegin::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteOptional(bitStream, distanceType, 0);
 		BitStreamUtils::WriteOptional(bitStream, propertyObjectID, LWOOBJID_EMPTY);
@@ -494,27 +478,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void PropertyEntranceSync::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* player = PlayerManager::GetPlayer(sysAddr);
-
-		auto* entranceComponent = entity.GetComponent<PropertyEntranceComponent>();
-
-		if (entranceComponent == nullptr) return;
-
-		entranceComponent->OnPropertyEntranceSync(player,
-			includeNullAddress,
-			includeNullDescription,
-			playersOwn,
-			updateUI,
-			numResults,
-			reputationTime,
-			sortMethod,
-			startIndex,
-			filterText,
-			sysAddr
-		);
-	}
-
 	void EnterProperty1::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(index);
 		bitStream.Write(returnToZone);
@@ -526,21 +489,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void EnterProperty1::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* player = PlayerManager::GetPlayer(sysAddr);
-
-		auto* entranceComponent = entity.GetComponent<PropertyEntranceComponent>();
-		if (entranceComponent != nullptr) {
-			entranceComponent->OnEnterProperty(player, static_cast<uint32_t>(index), returnToZone, sysAddr);
-			return;
-		}
-
-		auto multiZoneEntranceComponent = entity.GetComponent<MultiZoneEntranceComponent>();
-		if (multiZoneEntranceComponent != nullptr) {
-			multiZoneEntranceComponent->OnSelectWorld(player, static_cast<uint32_t>(index));
-		}
-	}
-
 	void UpdatePropertyPerformanceCost::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteOptional(bitStream, performanceCost, 0.0f);
 	}
@@ -548,24 +496,6 @@ namespace GameMessages {
 	bool UpdatePropertyPerformanceCost::Deserialize(RakNet::BitStream& bitStream) {
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, performanceCost, 0.0f));
 		return true;
-	}
-
-	void UpdatePropertyPerformanceCost::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		if (performanceCost == 0.0f) return;
-
-		auto zone = Game::zoneManager->GetZone();
-		if (!zone) {
-			LOG("If you see this message, something is very wrong.");
-			return;
-		}
-
-		const auto* const propertyManagementComponent = entity.GetComponent<PropertyManagementComponent>();
-		const auto* const ownerEntity = propertyManagementComponent ? propertyManagementComponent->GetOwner() : nullptr;
-		const auto* const character = ownerEntity ? ownerEntity->GetCharacter() : nullptr;
-		const auto& zoneID = zone->GetZoneID();
-		if (character && character->GetPropertyCloneID() == zoneID.GetCloneID()) {
-			Database::Get()->UpdatePerformanceCost(zoneID, performanceCost);
-		}
 	}
 
 	void ReportOffensiveModel::Serialize(RakNet::BitStream& bitStream) const {

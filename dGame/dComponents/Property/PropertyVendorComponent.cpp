@@ -15,6 +15,7 @@
 
 PropertyVendorComponent::PropertyVendorComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&PropertyVendorComponent::OnRequestUse);
+	RegisterMsg(&PropertyVendorComponent::MsgQueryPropertyData);
 }
 
 uint32_t PropertyVendorComponent::GetRequiredMission() const {
@@ -56,6 +57,13 @@ void PropertyVendorComponent::OnQueryPropertyData(Entity* originator, const Syst
 	if (PropertyManagementComponent::Instance() == nullptr) return;
 
 	PropertyManagementComponent::Instance()->OnQueryPropertyData(originator, sysAddr, m_Parent->GetObjectID());
+}
+
+bool PropertyVendorComponent::MsgQueryPropertyData(GameMessages::NetGameMsgEvent<GameMessages::QueryPropertyData>& event) {
+	if (!event.sender) return false;
+	LOG("Entity (%i) requesting data", m_Parent->GetLOT());
+	OnQueryPropertyData(event.sender, event.sysAddr);
+	return true;
 }
 
 void PropertyVendorComponent::OnBuyFromVendor(Entity* originator, const bool confirmed, const LOT lot, const uint32_t count) {
