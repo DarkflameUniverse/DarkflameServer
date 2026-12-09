@@ -1,11 +1,13 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class GfCaptainsCannon : public CppScripts::Script
 {
 public:
-	void OnUse(Entity* self, Entity* user) override;
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnUse(Entity* self, GameMessages::RequestUseEvent& event);
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 private:
 	int32_t m_SharkItemID = 7343;
 };

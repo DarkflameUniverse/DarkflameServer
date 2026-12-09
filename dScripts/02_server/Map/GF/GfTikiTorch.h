@@ -1,13 +1,15 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class GfTikiTorch : public CppScripts::Script
 {
 public:
 	void OnStartup(Entity* self) override;
-	void OnUse(Entity* self, Entity* killer) override;
-	void OnTimerDone(Entity* self, std::string timerName) override;
-	void OnSkillEventFired(Entity* self, Entity* caster, const std::string& message) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnUse(Entity* self, GameMessages::RequestUseEvent& event);
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
+	void OnSkillEventFired(Entity* self, GameMessages::SkillEventFired& msg);
 private:
 	void LightTorch(Entity* self);
 

@@ -15,7 +15,14 @@ void GfTikiTorch::OnStartup(Entity* self) {
 	LightTorch(self);
 }
 
-void GfTikiTorch::OnUse(Entity* self, Entity* killer) {
+void GfTikiTorch::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&GfTikiTorch::OnUse>();
+	registrar.Register<&GfTikiTorch::OnTimerDone>();
+	registrar.Register<&GfTikiTorch::OnSkillEventFired>();
+}
+
+void GfTikiTorch::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* killer = event.user;
 	// In use until the interact animation is done, as in L_GF_TORCH (bIsInUse)
 	if (self->GetBoolean(u"isInUse")) return;
 	self->SetBoolean(u"isInUse", true);
@@ -38,7 +45,8 @@ void GfTikiTorch::OnUse(Entity* self, Entity* killer) {
 	self->AddTimer("InteractionCooldown", cooldownTime > 0.0f ? cooldownTime : 4.0f);
 }
 
-void GfTikiTorch::OnTimerDone(Entity* self, std::string timerName) {
+void GfTikiTorch::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "Relight") {
 		LightTorch(self);
 	} else if (timerName == "InteractionCooldown") {
@@ -65,7 +73,9 @@ void GfTikiTorch::LightTorch(Entity* self) {
 	self->SetBoolean(u"isBurning", true);
 }
 
-void GfTikiTorch::OnSkillEventFired(Entity* self, Entity* caster, const std::string& message) {
+void GfTikiTorch::OnSkillEventFired(Entity* self, GameMessages::SkillEventFired& msg) {
+	[[maybe_unused]] Entity* caster = msg.caster;
+	[[maybe_unused]] const std::string& message = msg.message;
 	if (self->GetBoolean(u"isBurning") && message == "waterspray") {
 		RenderComponent::PlayAnimation(self, u"water");
 

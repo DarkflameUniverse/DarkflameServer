@@ -4,6 +4,8 @@
 #include "Entity.h"
 #include "EffectsMessages.h"
 #include "CppScripts.h"
+#include "ScriptComponent.h"
+#include "ScriptMessages.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 
 #include "02_server/Map/GF/MastTeleport.h"
@@ -41,7 +43,12 @@ TEST_F(GameSpellingsTest, TheMastSwingCinematicTakesTheMastsLeadIn) {
 	mast->SetVar<LWOOBJID>(u"userID", player->GetObjectID());
 
 	MastTeleport script;
-	const auto packets = Capture([&] { script.OnTimerDone(mast, "Start"); });
+	mast->AddComponent<ScriptComponent>(-1, "", false)->SetScript(&script);
+	const auto packets = Capture([&] {
+		GameMessages::TimerDone timer;
+		timer.name = "Start";
+		mast->HandleMsg(timer);
+	});
 	const auto sent = SentGameMessages<GameMessages::PlayCinematic>(packets);
 	ASSERT_EQ(sent.size(), 1u);
 	EXPECT_EQ(sent[0].pathName, u"MastSwing_01");
