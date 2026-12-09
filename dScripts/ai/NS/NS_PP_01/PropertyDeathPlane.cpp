@@ -4,7 +4,12 @@
 #include "MovementMessages.h"
 #include "EntityManager.h"
 
-void PropertyDeathPlane::OnCollisionPhantom(Entity* self, Entity* target) {
+void PropertyDeathPlane::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&PropertyDeathPlane::OnCollisionPhantom>();
+}
+
+void PropertyDeathPlane::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	const auto teleportGroup = Game::entityManager->GetEntitiesInGroup("Teleport");
 
 	if (teleportGroup.size() == 0) {

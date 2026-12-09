@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 enum InstrumentLot {
 	Guitar = 4039,
@@ -11,11 +12,11 @@ enum InstrumentLot {
 class NsConcertInstrument : public CppScripts::Script {
 public:
 	void OnStartup(Entity* self) override;
-	void OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) override;
-	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-		int32_t param3) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnQuickBuildNotifyState(Entity* self, GameMessages::RebuildNotifyStateEvent& event);
+	void OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event);
 	void OnQuickBuildComplete(Entity* self, Entity* target) override;
-	void OnTimerDone(Entity* self, std::string name) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 private:
 	static void StartPlayingInstrument(Entity* self, Entity* player);
 	static void StopPlayingInstrument(Entity* self, Entity* player);

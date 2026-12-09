@@ -76,6 +76,17 @@
 #include "ai/MINIGAME/SG_GF/SERVER/SGCannon.h"
 #include "ai/NP/NpcNpJetpackGuy.h"
 #include "ai/NP/NpcNpSpacemanBob.h"
+#include "ai/NS/NS_PP_01/PropertyDeathPlane.h"
+#include "ai/NS/NsConcertInstrument.h"
+#include "ai/NS/NsConcertQuickBuild.h"
+#include "ai/NS/NsJohnnyMissionServer.h"
+#include "ai/NS/NsQbImaginationStatue.h"
+#include "ai/NS/WH/RockHydrantBroken.h"
+#include "ai/NS/WhFans.h"
+#include "ai/PETS/HydrantSmashable.h"
+#include "ai/PROPERTY/AG/AgPropGuard.h"
+#include "ai/PROPERTY/AgPropguards.h"
+#include "ai/PROPERTY/PropertyFXDamage.h"
 // The scripts 50.12e converted (Enemy, Objects, ai/*): each registers the messages it handles at its script component.
 // Scripts whose base class is not converted yet keep the transitional hooks of that base, so only the messages are checked
 class ScriptConversion12eTests : public GameDependenciesTest {
@@ -157,7 +168,7 @@ TEST_F(ScriptConversion12eTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<TriggerGas>({ COLLISION_PHANTOM, OFF_COLLISION_PHANTOM, TIMER_DONE });
 }
 
-// Part 2: ai/GENERAL, GF, MINIGAME, NP. ShootingGalleryCannon (ActivityManager) and WildMedusa, WildSnake (LuaAIScript)
+// Part 2: ai/GENERAL, GF, MINIGAME, NP, NS, PETS, PROPERTY. ShootingGalleryCannon (ActivityManager) and WildMedusa, WildSnake (LuaAIScript)
 // stand on a base that is not converted yet
 TEST_F(ScriptConversion12eTests, EveryConvertedAiGeneralScriptRegistersItsMessages) {
 	using enum MessageType::Game;
@@ -177,4 +188,15 @@ TEST_F(ScriptConversion12eTests, EveryConvertedAiGeneralScriptRegistersItsMessag
 	ExpectRegistered<SGCannon>({ SHOOTING_GALLERY_FIRE, ACTIVITY_NOTIFY, REQUEST_ACTIVITY_EXIT, NOTIFY_OBJECT }, true);
 	ExpectRegistered<NpcNpJetpackGuy>({ REQUEST_USE });
 	ExpectRegistered<NpcNpSpacemanBob>({ MISSION_DIALOGUE_OK });
+	ExpectRegistered<PropertyDeathPlane>({ COLLISION_PHANTOM });
+	ExpectRegistered<NsConcertInstrument>({ REBUILD_NOTIFY_STATE, FIRE_EVENT_SERVER_SIDE, TIMER_DONE });
+	ExpectRegistered<NsConcertQuickBuild>({ DIE });
+	ExpectRegistered<NsJohnnyMissionServer>({ MISSION_DIALOGUE_OK });
+	ExpectRegistered<NsQbImaginationStatue>({ TIMER_DONE });
+	ExpectRegistered<RockHydrantBroken>({ TIMER_DONE });
+	ExpectRegistered<WhFans>({ DIE, FIRE_EVENT_SERVER_SIDE });
+	ExpectRegistered<HydrantSmashable>({ DIE });
+	ExpectRegistered<AgPropGuard>({ MISSION_DIALOGUE_OK });
+	ExpectRegistered<AgPropguards>({ MISSION_DIALOGUE_OK });
+	ExpectRegistered<PropertyFXDamage>({ COLLISION_PHANTOM });
 }

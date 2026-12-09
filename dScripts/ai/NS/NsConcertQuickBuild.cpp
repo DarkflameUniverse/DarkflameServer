@@ -1,4 +1,5 @@
 #include "NsConcertQuickBuild.h"
+#include "GeneralUtils.h"
 #include "EntityManager.h"
 #include "NsConcertChoiceBuildManager.h"
 #include "DestroyableComponent.h"
@@ -69,7 +70,12 @@ float NsConcertQuickBuild::GetBlinkTime(float time) {
 	return time <= NsConcertQuickBuild::resetBlinkTime ? 1.0f : time - NsConcertQuickBuild::resetBlinkTime;
 }
 
-void NsConcertQuickBuild::OnDie(Entity* self, Entity* killer) {
+void NsConcertQuickBuild::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NsConcertQuickBuild::OnDie>();
+}
+
+void NsConcertQuickBuild::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	auto* managerObject = Game::entityManager->GetEntity(self->GetVar<LWOOBJID>(u"managerObject"));
 	if (managerObject) {
 		managerObject->CancelAllTimers();

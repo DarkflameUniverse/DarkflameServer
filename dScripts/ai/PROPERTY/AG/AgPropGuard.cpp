@@ -9,7 +9,14 @@
 #include "eMissionState.h"
 #include "EffectsMessages.h"
 
-void AgPropGuard::OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {
+void AgPropGuard::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgPropGuard::OnMissionDialogueOK>();
+}
+
+void AgPropGuard::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 	auto* character = target->GetCharacter();
 	auto* missionComponent = target->GetComponent<MissionComponent>();
 	auto* inventoryComponent = target->GetComponent<InventoryComponent>();

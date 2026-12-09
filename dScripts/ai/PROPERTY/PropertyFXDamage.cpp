@@ -2,7 +2,12 @@
 #include "DestroyableComponent.h"
 #include "SkillComponent.h"
 
-void PropertyFXDamage::OnCollisionPhantom(Entity* self, Entity* target) {
+void PropertyFXDamage::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&PropertyFXDamage::OnCollisionPhantom>();
+}
+
+void PropertyFXDamage::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	if (target == nullptr)
 		return;
 

@@ -1,4 +1,5 @@
 #include "NsConcertInstrument.h"
+#include "GeneralUtils.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "MovementMessages.h"
@@ -23,7 +24,14 @@ void NsConcertInstrument::OnStartup(Entity* self) {
 	self->SetVar<LWOOBJID>(u"oldItemRight", LWOOBJID_EMPTY);
 }
 
-void NsConcertInstrument::OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) {
+void NsConcertInstrument::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NsConcertInstrument::OnQuickBuildNotifyState>();
+	registrar.Register<&NsConcertInstrument::OnFireEventServerSide>();
+	registrar.Register<&NsConcertInstrument::OnTimerDone>();
+}
+
+void NsConcertInstrument::OnQuickBuildNotifyState(Entity* self, GameMessages::RebuildNotifyStateEvent& event) {
+	[[maybe_unused]] eQuickBuildState state = event.msg.state;
 	if (state == eQuickBuildState::RESETTING || state == eQuickBuildState::OPEN) {
 		self->SetVar<LWOOBJID>(u"activePlayer", LWOOBJID_EMPTY);
 	}
@@ -45,8 +53,12 @@ void NsConcertInstrument::OnQuickBuildComplete(Entity* self, Entity* target) {
 	}
 }
 
-void NsConcertInstrument::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1,
-	int32_t param2, int32_t param3) {
+void NsConcertInstrument::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	if (args == "stopPlaying") {
 		const auto activePlayerID = self->GetVar<LWOOBJID>(u"activePlayer");
 		if (activePlayerID == LWOOBJID_EMPTY)
@@ -60,7 +72,8 @@ void NsConcertInstrument::OnFireEventServerSide(Entity* self, Entity* sender, st
 	}
 }
 
-void NsConcertInstrument::OnTimerDone(Entity* self, std::string name) {
+void NsConcertInstrument::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string name = msg.name;
 	const auto activePlayerID = self->GetVar<LWOOBJID>(u"activePlayer");
 	if (activePlayerID == LWOOBJID_EMPTY)
 		return;

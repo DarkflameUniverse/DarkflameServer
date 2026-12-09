@@ -20,7 +20,12 @@ void NsQbImaginationStatue::OnQuickBuildComplete(Entity* self, Entity* target) {
 	self->AddTimer("StopSpawner", 10.0f);
 }
 
-void NsQbImaginationStatue::OnTimerDone(Entity* self, std::string timerName) {
+void NsQbImaginationStatue::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NsQbImaginationStatue::OnTimerDone>();
+}
+
+void NsQbImaginationStatue::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "SpawnDelay") {
 		SpawnLoot(self);
 
