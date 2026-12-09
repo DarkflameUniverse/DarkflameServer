@@ -59,175 +59,177 @@
 namespace {
 	using enum MessageType::Game;
 	using namespace GameMessages;
-	using MessageCreator = std::function<std::unique_ptr<GameMessages::NetGameMsg>()>;
-	std::map<MessageType::Game, MessageCreator> g_MessageHandlers = {
-		{ REQUEST_USE, []() { return std::make_unique<Received<RequestUse>>(); }},
-		{ REQUEST_SERVER_OBJECT_INFO, []() { return std::make_unique<Received<RequestServerObjectInfo>>(); } },
-		{ SHOOTING_GALLERY_FIRE, []() { return std::make_unique<Received<ShootingGalleryFire>>(); } },
-		{ PICKUP_ITEM, []() { return std::make_unique<Received<PickupItem>>(); } },
-		{ REQUEST_ACTIVITY_EXIT, []() { return std::make_unique<Received<RequestActivityExit>>(); } },
+
+	// The whitelist: the IDs a client may send, and the only ones the network path deserializes and dispatches.
+	// A server-internal message is never listed, and registering a handler for an ID does not make it reachable.
+	const std::map<MessageType::Game, ReceivedEntry> g_MessageHandlers = {
+		{ REQUEST_USE, Receive<RequestUse>()},
+		{ REQUEST_SERVER_OBJECT_INFO, Receive<RequestServerObjectInfo>() },
+		{ SHOOTING_GALLERY_FIRE, Receive<ShootingGalleryFire>() },
+		{ PICKUP_ITEM, Receive<PickupItem>() },
+		{ REQUEST_ACTIVITY_EXIT, Receive<RequestActivityExit>() },
 
 		// Racing
-		{ MODULE_ASSEMBLY_QUERY_DATA, []() { return std::make_unique<Received<ModuleAssemblyQueryData>>(); } },
-		{ VEHICLE_SET_WHEEL_LOCK_STATE, []() { return std::make_unique<Received<VehicleSetWheelLockState>>(); } },
-		{ MODULAR_ASSEMBLY_NIF_COMPLETED, []() { return std::make_unique<Received<ModularAssemblyNIFCompleted>>(); } },
-		{ RACING_CLIENT_READY, []() { return std::make_unique<Received<RacingClientReady>>(); } },
-		{ NOTIFY_SERVER_VEHICLE_ADD_PASSIVE_BOOST_ACTION, []() { return std::make_unique<Received<VehicleNotifyServerAddPassiveBoostAction>>(); } },
-		{ NOTIFY_SERVER_VEHICLE_REMOVE_PASSIVE_BOOST_ACTION, []() { return std::make_unique<Received<VehicleNotifyServerRemovePassiveBoostAction>>(); } },
-		{ RACING_PLAYER_INFO_RESET_FINISHED, []() { return std::make_unique<Received<RacingPlayerInfoResetFinished>>(); } },
-		{ VEHICLE_NOTIFY_HIT_IMAGINATION_SERVER, []() { return std::make_unique<Received<VehicleNotifyHitImaginationServer>>(); } },
+		{ MODULE_ASSEMBLY_QUERY_DATA, Receive<ModuleAssemblyQueryData>() },
+		{ VEHICLE_SET_WHEEL_LOCK_STATE, Receive<VehicleSetWheelLockState>() },
+		{ MODULAR_ASSEMBLY_NIF_COMPLETED, Receive<ModularAssemblyNIFCompleted>() },
+		{ RACING_CLIENT_READY, Receive<RacingClientReady>() },
+		{ NOTIFY_SERVER_VEHICLE_ADD_PASSIVE_BOOST_ACTION, Receive<VehicleNotifyServerAddPassiveBoostAction>() },
+		{ NOTIFY_SERVER_VEHICLE_REMOVE_PASSIVE_BOOST_ACTION, Receive<VehicleNotifyServerRemovePassiveBoostAction>() },
+		{ RACING_PLAYER_INFO_RESET_FINISHED, Receive<RacingPlayerInfoResetFinished>() },
+		{ VEHICLE_NOTIFY_HIT_IMAGINATION_SERVER, Receive<VehicleNotifyHitImaginationServer>() },
 
 		// Missions, flags, collectibles
-		{ RESPOND_TO_MISSION, []() { return std::make_unique<Received<RespondToMission>>(); } },
-		{ MISSION_DIALOGUE_OK, []() { return std::make_unique<Received<MissionDialogueOK>>(); } },
-		{ REQUEST_LINKED_MISSION, []() { return std::make_unique<Received<RequestLinkedMission>>(); } },
-		{ SET_FLAG, []() { return std::make_unique<Received<SetFlag>>(); } },
-		{ HAS_BEEN_COLLECTED, []() { return std::make_unique<Received<HasBeenCollected>>(); } },
-		{ SET_MISSION_TYPE_STATE, []() { return std::make_unique<Received<SetMissionTypeState>>(); } },
-		{ SET_MISSION_VIEWED, []() { return std::make_unique<Received<SetMissionViewed>>(); } },
+		{ RESPOND_TO_MISSION, Receive<RespondToMission>() },
+		{ MISSION_DIALOGUE_OK, Receive<MissionDialogueOK>() },
+		{ REQUEST_LINKED_MISSION, Receive<RequestLinkedMission>() },
+		{ SET_FLAG, Receive<SetFlag>() },
+		{ HAS_BEEN_COLLECTED, Receive<HasBeenCollected>() },
+		{ SET_MISSION_TYPE_STATE, Receive<SetMissionTypeState>() },
+		{ SET_MISSION_VIEWED, Receive<SetMissionViewed>() },
 
 		// Effects, emotes, cinematics, UI
-		{ PLAY_EMOTE, []() { return std::make_unique<Received<PlayEmote>>(); } },
-		{ MESSAGE_BOX_RESPOND, []() { return std::make_unique<Received<MessageBoxRespond>>(); } },
-		{ CELEBRATION_COMPLETED, []() { return std::make_unique<Received<CelebrationCompleted>>(); } },
-		{ CHOICE_BOX_RESPOND, []() { return std::make_unique<Received<ChoiceBoxRespond>>(); } },
-		{ CINEMATIC_UPDATE, []() { return std::make_unique<Received<CinematicUpdate>>(); } },
+		{ PLAY_EMOTE, Receive<PlayEmote>() },
+		{ MESSAGE_BOX_RESPOND, Receive<MessageBoxRespond>() },
+		{ CELEBRATION_COMPLETED, Receive<CelebrationCompleted>() },
+		{ CHOICE_BOX_RESPOND, Receive<ChoiceBoxRespond>() },
+		{ CINEMATIC_UPDATE, Receive<CinematicUpdate>() },
 
 		// Inventory and items
-		{ EQUIP_INVENTORY, []() { return std::make_unique<Received<EquipInventory>>(); } },
-		{ UN_EQUIP_INVENTORY, []() { return std::make_unique<Received<UnEquipInventory>>(); } },
-		{ REMOVE_ITEM_FROM_INVENTORY, []() { return std::make_unique<Received<RemoveItemFromInventory>>(); } },
-		{ MOVE_ITEM_IN_INVENTORY, []() { return std::make_unique<Received<MoveItemInInventory>>(); } },
-		{ MOVE_ITEM_BETWEEN_INVENTORY_TYPES, []() { return std::make_unique<Received<MoveItemBetweenInventoryTypes>>(); } },
-		{ REQUEST_MOVE_ITEM_BETWEEN_INVENTORY_TYPES, []() { return std::make_unique<Received<RequestMoveItemBetweenInventoryTypes>>(); } },
-		{ PUSH_EQUIPPED_ITEMS_STATE, []() { return std::make_unique<Received<PushEquippedItemsState>>(); } },
-		{ POP_EQUIPPED_ITEMS_STATE, []() { return std::make_unique<Received<PopEquippedItemsState>>(); } },
-		{ RESYNC_EQUIPMENT, []() { return std::make_unique<Received<ResyncEquipment>>(); } },
-		{ CLIENT_ITEM_CONSUMED, []() { return std::make_unique<Received<ClientItemConsumed>>(); } },
-		{ USE_NON_EQUIPMENT_ITEM, []() { return std::make_unique<Received<UseNonEquipmentItem>>(); } },
-		{ SET_CONSUMABLE_ITEM, []() { return std::make_unique<Received<SetConsumableItem>>(); } },
-		{ UPDATE_INVENTORY_GROUP, []() { return std::make_unique<Received<UpdateInventoryGroup>>(); } },
-		{ UPDATE_INVENTORY_GROUP_CONTENTS, []() { return std::make_unique<Received<UpdateInventoryGroupContents>>(); } },
+		{ EQUIP_INVENTORY, Receive<EquipInventory>() },
+		{ UN_EQUIP_INVENTORY, Receive<UnEquipInventory>() },
+		{ REMOVE_ITEM_FROM_INVENTORY, Receive<RemoveItemFromInventory>() },
+		{ MOVE_ITEM_IN_INVENTORY, Receive<MoveItemInInventory>() },
+		{ MOVE_ITEM_BETWEEN_INVENTORY_TYPES, Receive<MoveItemBetweenInventoryTypes>() },
+		{ REQUEST_MOVE_ITEM_BETWEEN_INVENTORY_TYPES, Receive<RequestMoveItemBetweenInventoryTypes>() },
+		{ PUSH_EQUIPPED_ITEMS_STATE, Receive<PushEquippedItemsState>() },
+		{ POP_EQUIPPED_ITEMS_STATE, Receive<PopEquippedItemsState>() },
+		{ RESYNC_EQUIPMENT, Receive<ResyncEquipment>() },
+		{ CLIENT_ITEM_CONSUMED, Receive<ClientItemConsumed>() },
+		{ USE_NON_EQUIPMENT_ITEM, Receive<UseNonEquipmentItem>() },
+		{ SET_CONSUMABLE_ITEM, Receive<SetConsumableItem>() },
+		{ UPDATE_INVENTORY_GROUP, Receive<UpdateInventoryGroup>() },
+		{ UPDATE_INVENTORY_GROUP_CONTENTS, Receive<UpdateInventoryGroupContents>() },
 
 		// Pets
-		{ PET_TAMING_TRY_BUILD, []() { return std::make_unique<Received<PetTamingTryBuild>>(); } },
-		{ NOTIFY_TAMING_BUILD_SUCCESS, []() { return std::make_unique<Received<NotifyTamingBuildSuccess>>(); } },
-		{ REQUEST_SET_PET_NAME, []() { return std::make_unique<Received<RequestSetPetName>>(); } },
-		{ START_SERVER_PET_MINIGAME_TIMER, []() { return std::make_unique<Received<StartServerPetMinigameTimer>>(); } },
-		{ CLIENT_EXIT_TAMING_MINIGAME, []() { return std::make_unique<Received<ClientExitTamingMinigame>>(); } },
-		{ COMMAND_PET, []() { return std::make_unique<Received<CommandPet>>(); } },
-		{ DESPAWN_PET, []() { return std::make_unique<Received<DespawnPet>>(); } },
+		{ PET_TAMING_TRY_BUILD, Receive<PetTamingTryBuild>() },
+		{ NOTIFY_TAMING_BUILD_SUCCESS, Receive<NotifyTamingBuildSuccess>() },
+		{ REQUEST_SET_PET_NAME, Receive<RequestSetPetName>() },
+		{ START_SERVER_PET_MINIGAME_TIMER, Receive<StartServerPetMinigameTimer>() },
+		{ CLIENT_EXIT_TAMING_MINIGAME, Receive<ClientExitTamingMinigame>() },
+		{ COMMAND_PET, Receive<CommandPet>() },
+		{ DESPAWN_PET, Receive<DespawnPet>() },
 
 		// Property
-		{ SET_PROPERTY_ACCESS, []() { return std::make_unique<Received<SetPropertyAccess>>(); } },
-		{ UPDATE_PROPERTY_OR_MODEL_FOR_FILTER_CHECK, []() { return std::make_unique<Received<UpdatePropertyOrModelForFilterCheck>>(); } },
-		{ QUERY_PROPERTY_DATA, []() { return std::make_unique<Received<QueryPropertyData>>(); } },
-		{ PROPERTY_EDITOR_BEGIN, []() { return std::make_unique<Received<PropertyEditorBegin>>(); } },
-		{ PROPERTY_EDITOR_END, []() { return std::make_unique<Received<PropertyEditorEnd>>(); } },
-		{ PROPERTY_CONTENTS_FROM_CLIENT, []() { return std::make_unique<Received<PropertyContentsFromClient>>(); } },
-		{ PROPERTY_MODERATION_ACTION, []() { return std::make_unique<Received<PropertyModerationAction>>(); } },
-		{ REQUEST_LEAVE_PROPERTY, []() { return std::make_unique<Received<RequestLeaveProperty>>(); } },
-		{ ZONE_PROPERTY_MODEL_EQUIPPED, []() { return std::make_unique<Received<ZonePropertyModelEquipped>>(); } },
-		{ ZONE_PROPERTY_MODEL_ROTATED, []() { return std::make_unique<Received<ZonePropertyModelRotated>>(); } },
-		{ PLACE_PROPERTY_MODEL, []() { return std::make_unique<Received<PlacePropertyModel>>(); } },
-		{ CREATE_MODEL_FROM_CLIENT, []() { return std::make_unique<Received<UpdateModelFromClient>>(); } },
-		{ DELETE_MODEL_FROM_CLIENT, []() { return std::make_unique<Received<DeleteModelFromClient>>(); } },
-		{ CONTROL_BEHAVIORS, []() { return std::make_unique<Received<GameMessages::ControlBehaviors>>(); } },
-		{ PROPERTY_ENTRANCE_SYNC, []() { return std::make_unique<Received<PropertyEntranceSync>>(); } },
-		{ ENTER_PROPERTY1, []() { return std::make_unique<Received<EnterProperty1>>(); } },
-		{ UPDATE_PROPERTY_PERFORMANCE_COST, []() { return std::make_unique<Received<UpdatePropertyPerformanceCost>>(); } },
-		{ REPORT_OFFENSIVE_MODEL, []() { return std::make_unique<Received<ReportOffensiveModel>>(); } },
-		{ REPORT_OFFENSIVE_PROPERTY, []() { return std::make_unique<Received<ReportOffensiveProperty>>(); } },
-		{ GET_HOT_PROPERTY_DATA, []() { return std::make_unique<Received<GetHotPropertyData>>(); } },
+		{ SET_PROPERTY_ACCESS, Receive<SetPropertyAccess>() },
+		{ UPDATE_PROPERTY_OR_MODEL_FOR_FILTER_CHECK, Receive<UpdatePropertyOrModelForFilterCheck>() },
+		{ QUERY_PROPERTY_DATA, Receive<QueryPropertyData>() },
+		{ PROPERTY_EDITOR_BEGIN, Receive<PropertyEditorBegin>() },
+		{ PROPERTY_EDITOR_END, Receive<PropertyEditorEnd>() },
+		{ PROPERTY_CONTENTS_FROM_CLIENT, Receive<PropertyContentsFromClient>() },
+		{ PROPERTY_MODERATION_ACTION, Receive<PropertyModerationAction>() },
+		{ REQUEST_LEAVE_PROPERTY, Receive<RequestLeaveProperty>() },
+		{ ZONE_PROPERTY_MODEL_EQUIPPED, Receive<ZonePropertyModelEquipped>() },
+		{ ZONE_PROPERTY_MODEL_ROTATED, Receive<ZonePropertyModelRotated>() },
+		{ PLACE_PROPERTY_MODEL, Receive<PlacePropertyModel>() },
+		{ CREATE_MODEL_FROM_CLIENT, Receive<UpdateModelFromClient>() },
+		{ DELETE_MODEL_FROM_CLIENT, Receive<DeleteModelFromClient>() },
+		{ CONTROL_BEHAVIORS, Receive<GameMessages::ControlBehaviors>() },
+		{ PROPERTY_ENTRANCE_SYNC, Receive<PropertyEntranceSync>() },
+		{ ENTER_PROPERTY1, Receive<EnterProperty1>() },
+		{ UPDATE_PROPERTY_PERFORMANCE_COST, Receive<UpdatePropertyPerformanceCost>() },
+		{ REPORT_OFFENSIVE_MODEL, Receive<ReportOffensiveModel>() },
+		{ REPORT_OFFENSIVE_PROPERTY, Receive<ReportOffensiveProperty>() },
+		{ GET_HOT_PROPERTY_DATA, Receive<GetHotPropertyData>() },
 
 		// Building
-		{ START_BUILDING_WITH_ITEM, []() { return std::make_unique<Received<StartBuildingWithItem>>(); } },
-		{ DONE_ARRANGING_WITH_ITEM, []() { return std::make_unique<Received<DoneArrangingWithItem>>(); } },
-		{ MODULAR_BUILD_FINISH, []() { return std::make_unique<Received<ModularBuildFinish>>(); } },
-		{ MODULAR_BUILD_MOVE_AND_EQUIP, []() { return std::make_unique<Received<ModularBuildMoveAndEquip>>(); } },
-		{ MODULAR_BUILD_CONVERT_MODEL, []() { return std::make_unique<Received<ModularBuildConvertModel>>(); } },
-		{ SET_BUILD_MODE, []() { return std::make_unique<Received<SetBuildMode>>(); } },
-		{ BUILD_MODE_SET, []() { return std::make_unique<Received<BuildModeSet>>(); } },
-		{ BUILD_EXIT_CONFIRMATION, []() { return std::make_unique<Received<BuildExitConfirmation>>(); } },
-		{ UN_USE_BBB_MODEL, []() { return std::make_unique<Received<UnUseBBBModel>>(); } },
-		{ FETCH_MODEL_METADATA_REQUEST, []() { return std::make_unique<Received<FetchModelMetadataRequest>>(); } },
-		{ BBB_LOAD_ITEM_REQUEST, []() { return std::make_unique<Received<BBBLoadItemRequest>>(); } },
-		{ BBB_SAVE_REQUEST, []() { return std::make_unique<Received<BBBSaveRequest>>(); } },
-		{ SET_BBB_AUTOSAVE, []() { return std::make_unique<Received<SetBBBAutosave>>(); } },
-		{ ACTIVATE_BRICK_MODE, []() { return std::make_unique<Received<ActivateBrickMode>>(); } },
-		{ MOVE_INVENTORY_BATCH, []() { return std::make_unique<Received<MoveInventoryBatch>>(); } },
+		{ START_BUILDING_WITH_ITEM, Receive<StartBuildingWithItem>() },
+		{ DONE_ARRANGING_WITH_ITEM, Receive<DoneArrangingWithItem>() },
+		{ MODULAR_BUILD_FINISH, Receive<ModularBuildFinish>() },
+		{ MODULAR_BUILD_MOVE_AND_EQUIP, Receive<ModularBuildMoveAndEquip>() },
+		{ MODULAR_BUILD_CONVERT_MODEL, Receive<ModularBuildConvertModel>() },
+		{ SET_BUILD_MODE, Receive<SetBuildMode>() },
+		{ BUILD_MODE_SET, Receive<BuildModeSet>() },
+		{ BUILD_EXIT_CONFIRMATION, Receive<BuildExitConfirmation>() },
+		{ UN_USE_BBB_MODEL, Receive<UnUseBBBModel>() },
+		{ FETCH_MODEL_METADATA_REQUEST, Receive<FetchModelMetadataRequest>() },
+		{ BBB_LOAD_ITEM_REQUEST, Receive<BBBLoadItemRequest>() },
+		{ BBB_SAVE_REQUEST, Receive<BBBSaveRequest>() },
+		{ SET_BBB_AUTOSAVE, Receive<SetBBBAutosave>() },
+		{ ACTIVATE_BRICK_MODE, Receive<ActivateBrickMode>() },
+		{ MOVE_INVENTORY_BATCH, Receive<MoveInventoryBatch>() },
 
 		// Vendors and donation vendors
-		{ REQUEST_VENDOR_STATUS_UPDATE, []() { return std::make_unique<Received<RequestVendorStatusUpdate>>(); } },
-		{ BUY_FROM_VENDOR, []() { return std::make_unique<Received<BuyFromVendor>>(); } },
-		{ SELL_TO_VENDOR, []() { return std::make_unique<Received<SellToVendor>>(); } },
-		{ BUYBACK_FROM_VENDOR, []() { return std::make_unique<Received<BuybackFromVendor>>(); } },
-		{ ADD_DONATION_ITEM, []() { return std::make_unique<Received<AddDonationItem>>(); } },
-		{ REMOVE_DONATION_ITEM, []() { return std::make_unique<Received<RemoveDonationItem>>(); } },
-		{ CONFIRM_DONATION_ON_PLAYER, []() { return std::make_unique<Received<ConfirmDonationOnPlayer>>(); } },
-		{ CANCEL_DONATION_ON_PLAYER, []() { return std::make_unique<Received<CancelDonationOnPlayer>>(); } },
+		{ REQUEST_VENDOR_STATUS_UPDATE, Receive<RequestVendorStatusUpdate>() },
+		{ BUY_FROM_VENDOR, Receive<BuyFromVendor>() },
+		{ SELL_TO_VENDOR, Receive<SellToVendor>() },
+		{ BUYBACK_FROM_VENDOR, Receive<BuybackFromVendor>() },
+		{ ADD_DONATION_ITEM, Receive<AddDonationItem>() },
+		{ REMOVE_DONATION_ITEM, Receive<RemoveDonationItem>() },
+		{ CONFIRM_DONATION_ON_PLAYER, Receive<ConfirmDonationOnPlayer>() },
+		{ CANCEL_DONATION_ON_PLAYER, Receive<CancelDonationOnPlayer>() },
 
 		// Trading
-		{ CLIENT_TRADE_REQUEST, []() { return std::make_unique<Received<ClientTradeRequest>>(); } },
-		{ CLIENT_TRADE_CANCEL, []() { return std::make_unique<Received<ClientTradeCancel>>(); } },
-		{ CLIENT_TRADE_ACCEPT, []() { return std::make_unique<Received<ClientTradeAccept>>(); } },
-		{ CLIENT_TRADE_UPDATE, []() { return std::make_unique<Received<ClientTradeUpdate>>(); } },
+		{ CLIENT_TRADE_REQUEST, Receive<ClientTradeRequest>() },
+		{ CLIENT_TRADE_CANCEL, Receive<ClientTradeCancel>() },
+		{ CLIENT_TRADE_ACCEPT, Receive<ClientTradeAccept>() },
+		{ CLIENT_TRADE_UPDATE, Receive<ClientTradeUpdate>() },
 
 		// Skills
-		{ SELECT_SKILL, []() { return std::make_unique<Received<SelectSkill>>(); } },
-		{ START_SKILL, []() { return std::make_unique<Received<StartSkill>>(); } },
-		{ SYNC_SKILL, []() { return std::make_unique<Received<SyncSkill>>(); } },
-		{ CASTER_DEAD, []() { return std::make_unique<Received<CasterDead>>(); } },
-		{ REQUEST_SERVER_PROJECTILE_IMPACT, []() { return std::make_unique<Received<RequestServerProjectileImpact>>(); } },
+		{ SELECT_SKILL, Receive<SelectSkill>() },
+		{ START_SKILL, Receive<StartSkill>() },
+		{ SYNC_SKILL, Receive<SyncSkill>() },
+		{ CASTER_DEAD, Receive<CasterDead>() },
+		{ REQUEST_SERVER_PROJECTILE_IMPACT, Receive<RequestServerProjectileImpact>() },
 
 		// Combat
-		{ REQUEST_DIE, []() { return std::make_unique<Received<RequestDie>>(); } },
-		{ REQUEST_SMASH_PLAYER, []() { return std::make_unique<Received<RequestSmashPlayer>>(); } },
-		{ REQUEST_RESURRECT, []() { return std::make_unique<Received<RequestResurrect>>(); } },
-		{ RESURRECT, []() { return std::make_unique<Received<Resurrect>>(); } },
-		{ ACTIVATE_BUBBLE_BUFF, []() { return std::make_unique<Received<ActivateBubbleBuff>>(); } },
-		{ DECTIVATE_BUBBLE_BUFF, []() { return std::make_unique<Received<DeactivateBubbleBuff>>(); } },
+		{ REQUEST_DIE, Receive<RequestDie>() },
+		{ REQUEST_SMASH_PLAYER, Receive<RequestSmashPlayer>() },
+		{ REQUEST_RESURRECT, Receive<RequestResurrect>() },
+		{ RESURRECT, Receive<Resurrect>() },
+		{ ACTIVATE_BUBBLE_BUFF, Receive<ActivateBubbleBuff>() },
+		{ DECTIVATE_BUBBLE_BUFF, Receive<DeactivateBubbleBuff>() },
 		// Zone lifecycle
-		{ PLAYER_LOADED, []() { return std::make_unique<Received<PlayerLoaded>>(); } },
-		{ READY_FOR_UPDATES, []() { return std::make_unique<ReadyForUpdates>(); } },
-		{ NOTIFY_SERVER_LEVEL_PROCESSING_COMPLETE, []() { return std::make_unique<Received<NotifyServerLevelProcessingComplete>>(); } },
-		{ ZONE_SUMMARY_DISMISSED, []() { return std::make_unique<Received<ZoneSummaryDismissed>>(); } },
-		{ MISSION_DIALOGUE_CANCELLED, []() { return std::make_unique<Received<MissionDialogueCancelled>>(); } },
+		{ PLAYER_LOADED, Receive<PlayerLoaded>() },
+		{ READY_FOR_UPDATES, ReadAndDrop<ReadyForUpdates>() },
+		{ NOTIFY_SERVER_LEVEL_PROCESSING_COMPLETE, Receive<NotifyServerLevelProcessingComplete>() },
+		{ ZONE_SUMMARY_DISMISSED, Receive<ZoneSummaryDismissed>() },
+		{ MISSION_DIALOGUE_CANCELLED, Receive<MissionDialogueCancelled>() },
 
 		// Objects and scripts
-		{ FIRE_EVENT_SERVER_SIDE, []() { return std::make_unique<Received<FireEventServerSide>>(); } },
+		{ FIRE_EVENT_SERVER_SIDE, Receive<FireEventServerSide>() },
 
 		// Player state, chat commands, reports
-		{ PARSE_CHAT_MESSAGE, []() { return std::make_unique<Received<ParseChatMessage>>(); } },
-		{ PICKUP_CURRENCY, []() { return std::make_unique<Received<PickupCurrency>>(); } },
-		{ MODIFY_PLAYER_ZONE_STATISTIC, []() { return std::make_unique<Received<ModifyPlayerZoneStatistic>>(); } },
-		{ UPDATE_PLAYER_STATISTIC, []() { return std::make_unique<Received<UpdatePlayerStatistic>>(); } },
-		{ SET_TOOLTIP_FLAG, []() { return std::make_unique<Received<SetTooltipFlag>>(); } },
-		{ SET_LAST_CUSTOM_BUILD, []() { return std::make_unique<Received<SetLastCustomBuild>>(); } },
-		{ REPORT_BUG, []() { return std::make_unique<Received<ReportBug>>(); } },
-		{ VERIFY_ACK, []() { return std::make_unique<Received<VerifyAck>>(); } },
+		{ PARSE_CHAT_MESSAGE, Receive<ParseChatMessage>() },
+		{ PICKUP_CURRENCY, Receive<PickupCurrency>() },
+		{ MODIFY_PLAYER_ZONE_STATISTIC, Receive<ModifyPlayerZoneStatistic>() },
+		{ UPDATE_PLAYER_STATISTIC, Receive<UpdatePlayerStatistic>() },
+		{ SET_TOOLTIP_FLAG, Receive<SetTooltipFlag>() },
+		{ SET_LAST_CUSTOM_BUILD, Receive<SetLastCustomBuild>() },
+		{ REPORT_BUG, Receive<ReportBug>() },
+		{ VERIFY_ACK, Receive<VerifyAck>() },
 
 		// Quickbuilds
-		{ REBUILD_CANCEL, []() { return std::make_unique<Received<RebuildCancel>>(); } },
+		{ REBUILD_CANCEL, Receive<RebuildCancel>() },
 
 		// Activities, matches, leaderboards, shooting galleries
-		{ MATCH_REQUEST, []() { return std::make_unique<Received<MatchRequest>>(); } },
-		{ REQUEST_ACTIVITY_SUMMARY_LEADERBOARD_DATA, []() { return std::make_unique<Received<RequestActivitySummaryLeaderboardData>>(); } },
-		{ SEND_ACTIVITY_SUMMARY_LEADERBOARD_DATA, []() { return std::make_unique<Received<SendActivitySummaryLeaderboardData>>(); } },
-		{ ACTIVITY_STATE_CHANGE_REQUEST, []() { return std::make_unique<Received<ActivityStateChangeRequest>>(); } },
-		{ UPDATE_SHOOTING_GALLERY_ROTATION, []() { return std::make_unique<Received<UpdateShootingGalleryRotation>>(); } },
+		{ MATCH_REQUEST, Receive<MatchRequest>() },
+		{ REQUEST_ACTIVITY_SUMMARY_LEADERBOARD_DATA, Receive<RequestActivitySummaryLeaderboardData>() },
+		{ SEND_ACTIVITY_SUMMARY_LEADERBOARD_DATA, Receive<SendActivitySummaryLeaderboardData>() },
+		{ ACTIVITY_STATE_CHANGE_REQUEST, Receive<ActivityStateChangeRequest>() },
+		{ UPDATE_SHOOTING_GALLERY_ROTATION, Receive<UpdateShootingGalleryRotation>() },
 
 		// Movement: platforms, rails, mounts, ghosting
-		{ REQUEST_PLATFORM_RESYNC, []() { return std::make_unique<Received<RequestPlatformResync>>(); } },
-		{ CLIENT_RAIL_MOVEMENT_READY, []() { return std::make_unique<Received<ClientRailMovementReady>>(); } },
-		{ CANCEL_RAIL_MOVEMENT, []() { return std::make_unique<Received<CancelRailMovement>>(); } },
-		{ PLAYER_RAIL_ARRIVED_NOTIFICATION, []() { return std::make_unique<Received<PlayerRailArrivedNotification>>(); } },
-		{ REQUEST_RAIL_ACTIVATOR_STATE, []() { return std::make_unique<Received<RequestRailActivatorState>>(); } },
-		{ DISMOUNT_COMPLETE, []() { return std::make_unique<Received<DismountComplete>>(); } },
-		{ ACKNOWLEDGE_POSSESSION, []() { return std::make_unique<Received<AcknowledgePossession>>(); } },
-		{ TOGGLE_GHOST_REFERENCE_OVERRIDE, []() { return std::make_unique<Received<ToggleGhostReferenceOverride>>(); } },
-		{ SET_GHOST_REFERENCE_POSITION, []() { return std::make_unique<Received<SetGhostReferencePosition>>(); } },
-		{ MODIFY_GHOSTING_DISTANCE, []() { return std::make_unique<Received<ModifyGhostingDistance>>(); } },
+		{ REQUEST_PLATFORM_RESYNC, Receive<RequestPlatformResync>() },
+		{ CLIENT_RAIL_MOVEMENT_READY, Receive<ClientRailMovementReady>() },
+		{ CANCEL_RAIL_MOVEMENT, Receive<CancelRailMovement>() },
+		{ PLAYER_RAIL_ARRIVED_NOTIFICATION, Receive<PlayerRailArrivedNotification>() },
+		{ REQUEST_RAIL_ACTIVATOR_STATE, Receive<RequestRailActivatorState>() },
+		{ DISMOUNT_COMPLETE, Receive<DismountComplete>() },
+		{ ACKNOWLEDGE_POSSESSION, Receive<AcknowledgePossession>() },
+		{ TOGGLE_GHOST_REFERENCE_OVERRIDE, Receive<ToggleGhostReferenceOverride>() },
+		{ SET_GHOST_REFERENCE_POSITION, Receive<SetGhostReferencePosition>() },
+		{ MODIFY_GHOSTING_DISTANCE, Receive<ModifyGhostingDistance>() },
 	};
 
 	// Messages a client only sends for its own player (or the vehicle or mount that player possesses). Messages a
@@ -339,7 +341,7 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 
 	auto handler = g_MessageHandlers.find(messageID);
 	if (handler != g_MessageHandlers.end()) {
-		auto msg = handler->second();
+		auto msg = handler->second.create();
 
 		if (!SenderMayTarget(messageID, player, *entity)) {
 			uint32_t heldBack = 0;
@@ -365,7 +367,7 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 			LOG("Dropping malformed GM %4i, %s from (%llu) targeting (%llu)", messageID, StringifiedEnum::ToString(messageID).data(), usr->GetLoggedInChar(), objectID);
 			return;
 		}
-		msg->Handle(*entity, sysAddr);
+		DeliverReceived(messageID, *msg, *entity, sysAddr);
 		return;
 	}
 
@@ -377,5 +379,10 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 
 std::unique_ptr<GameMessages::NetGameMsg> GameMessageHandler::CreateReceived(MessageType::Game messageID) {
 	const auto handler = g_MessageHandlers.find(messageID);
-	return handler == g_MessageHandlers.end() ? nullptr : handler->second();
+	return handler == g_MessageHandlers.end() ? nullptr : handler->second.create();
+}
+
+void GameMessageHandler::DeliverReceived(const MessageType::Game messageID, GameMessages::NetGameMsg& msg, Entity& entity, const SystemAddress& sysAddr) {
+	const auto handler = g_MessageHandlers.find(messageID);
+	if (handler != g_MessageHandlers.end() && handler->second.deliver) handler->second.deliver(msg, entity, sysAddr);
 }

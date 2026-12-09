@@ -171,5 +171,4 @@ TEST_F(ClientMessagesTests, ModifyGhostingDistanceMatchesLiveCapture) {
 	msg.fDistanceScalar = 0.5f;
 	EXPECT_EQ(RoundTrip(msg).fDistanceScalar, 0.5f);
 	ExpectTruncatedFails(msg);
-	msg.Handle(*player, UNASSIGNED_SYSTEM_ADDRESS); // nothing to do
 }
