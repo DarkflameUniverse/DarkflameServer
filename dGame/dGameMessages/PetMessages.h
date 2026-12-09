@@ -13,7 +13,7 @@
 
 // Game messages for pets: the taming minigame, naming, commands and pet bouncers.
 // Field names follow the client (legouniverse.exe 1.10.64); fields are listed in wire order.
-// Messages received from a client are handled by the player's taming component, the player's pet control, and the pet (PetComponent).
+// Messages received from a client are handled by the player's taming and pet control components and by the pet (PetComponent).
 namespace GameMessages {
 	// Server -> client.
 	struct NotifyPetTamingMinigame : public NetGameMsg {
@@ -209,7 +209,6 @@ namespace GameMessages {
 		CommandPet() : NetGameMsg(MessageType::Game::COMMAND_PET) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		NiPoint3 GenericPosInfo{};
 		LWOOBJID ObjIDSource{};
@@ -223,7 +222,6 @@ namespace GameMessages {
 		DespawnPet() : NetGameMsg(MessageType::Game::DESPAWN_PET) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bDeletePet{};
 	};

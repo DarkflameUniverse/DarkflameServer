@@ -245,12 +245,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void CommandPet::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* petComponent = entity.GetComponent<PetComponent>();
-		if (petComponent == nullptr) return;
-		petComponent->Command(GenericPosInfo, ObjIDSource, iPetCommandType, iTypeID, overrideObey);
-	}
-
 	void DespawnPet::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bDeletePet);
 	}
@@ -260,14 +254,4 @@ namespace GameMessages {
 		return true;
 	}
 
-	void DespawnPet::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* petComponent = PetComponent::GetActivePet(entity.GetObjectID());
-		if (petComponent == nullptr) return;
-
-		if (bDeletePet) {
-			petComponent->Release();
-		} else {
-			petComponent->Deactivate();
-		}
-	}
 }

@@ -14,6 +14,7 @@ struct ObjectLoadState;
 
 namespace GameMessages {
 	struct PlayEmote;
+	struct CommandPet;
 }
 
 /**
@@ -74,6 +75,11 @@ public:
 	// client sends this after the attempt, also after the imagination ran out and the taming ended). Shown to
 	// everyone as played by the pet when the sender's player is its tamer or near it.
 	bool MsgPlayEmote(GameMessages::NetGameMsgEvent<GameMessages::PlayEmote>& event);
+
+	// A client commands the pet that is out for its player (the command buttons, the pet's emotes). Only its owner is
+	// heard; a wild pet has no owner to command and takes none of them (the client also sends its taming start this
+	// way, which is started by using the pet).
+	bool MsgCommandPet(GameMessages::NetGameMsgEvent<GameMessages::CommandPet>& event);
 
 	// How far from a wild pet a player may be to have it play an emote
 	static constexpr float EMOTE_RANGE = 20.0f;
