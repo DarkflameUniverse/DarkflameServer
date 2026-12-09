@@ -3,6 +3,7 @@
 // and packet.
 #include "GameDependencies.h"
 #include <gtest/gtest.h>
+#include <bit>
 
 #include "CDClientDatabase.h"
 #include "ControllablePhysicsComponent.h"
@@ -149,4 +150,36 @@ TEST_F(ReplicaLivePhysicsTest, VehicleUpdateWithoutFrameIsLive) {
 	auto* const physics = car.AddComponent<HavokVehiclePhysicsComponent>(-1);
 	Serialized(*physics);
 	EXPECT_EQ(Serialized(*physics), FromHex("0", 2));
+}
+
+namespace {
+	float F(const uint32_t bits) { return std::bit_cast<float>(bits); }
+}
+
+// Live (GruntMonkey, Velocity Lane orbs; LOT 8092, a race car): the driver's ping (81 ms) in the remote input info of
+// every frame (idx 3286, the frame, both velocities, steering, not teleporting, wheels not locked), and 0 in the
+// construction (idx 1780, the car at its start, wheels not locked; its end behavior is random)
+TEST_F(ReplicaLivePhysicsTest, VehicleFrameCarriesTheDriversPing) {
+	ConnectRegistry();
+	info.lot = 8092;
+	Entity car(288300744896007686, info);
+	auto* const physics = car.AddComponent<HavokVehiclePhysicsComponent>(-1);
+	physics->SetPosition(NiPoint3(F(0xc18ef99c), F(0x436e44aa), F(0x40ac8c98)));
+	physics->SetRotation(NiQuaternion(F(0x3f36beac), F(0x00000000), F(0xbf3346fb), F(0x00000000)));
+	physics->SetRemoteInputPing(81.0f);
+	const auto construction = Serialized(*physics, true);
+	const auto live = FromHex("ce7cc760d5223721cc465620000000007da319df80000000565f1b1fc2000000000000000000000000004", 339);
+	ASSERT_EQ(construction.size(), live.size());
+	EXPECT_EQ(construction.substr(0, 329), live.substr(0, 329));
+	EXPECT_EQ(construction.substr(337), live.substr(337));
+
+	physics->SetPosition(NiPoint3(F(0xc4065d48), F(0x436e8974), F(0x437762e7)));
+	physics->SetRotation(NiQuaternion(F(0x3f7e641e), F(0x39ebe168), F(0x3dd8064d), F(0x3d1979f7)));
+	physics->SetVelocity(NiPoint3(F(0x41c4fb58), F(0x3ef204ce), F(0x42db1305)));
+	physics->SetAngularVelocity(NiPoint3(F(0xbd1bb8b9), F(0x3e87c86f), F(0xbe42520c)));
+	RemoteInputInfo input;
+	input.m_RemoteInputX = F(0xbf800000);
+	input.m_RemoteInputY = F(0xbe7f9c4d);
+	physics->SetRemoteInputInfo(input);
+	EXPECT_EQ(Serialized(*physics), FromHex("a42e83623a44b721f3b13ba1b470f59ca6836c1efbbc8c9e8f323f1fd58fbc441ce04f23e0513db42dcdc0ddeb7e4439f0629215f20001017e9b38ff7c000051210", 523));
 }

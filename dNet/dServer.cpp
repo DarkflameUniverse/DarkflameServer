@@ -359,7 +359,7 @@ int dServer::GetPing(const SystemAddress& sysAddr) const {
 }
 
 int dServer::GetLatestPing(const SystemAddress& sysAddr) const {
-	return mPeer->GetLastPing(sysAddr);
+	return mPeer ? mPeer->GetLastPing(sysAddr) : 0;
 }
 
 TrafficStats::Peer dServer::PeerOfConnections() const {
