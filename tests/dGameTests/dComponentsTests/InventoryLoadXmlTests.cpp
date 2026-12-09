@@ -193,3 +193,60 @@ TEST_F(InventoryLoadXmlTests, ItemConfigRoundTrips) {
 	ASSERT_NE(plain, nullptr);
 	EXPECT_EQ(plain->FirstChildElement("x"), nullptr);
 }
+
+namespace {
+	// Fills the stack below the caller with a pattern, so a variable that is read before it is set shows a wrong value
+	// instead of the zero a clean stack happens to give
+	[[gnu::noinline]] void DirtyTheStack() {
+		volatile unsigned char scratch[4096];
+		for (auto& byte : scratch) byte = 0xAB;
+	}
+}
+
+// An item or bag attribute the save leaves out reads as what a fresh one has (it was read uninitialised): the item
+// still loads, with the attributes it does have
+TEST_F(InventoryLoadXmlTests, MissingItemAttributesTakeTheDefaults) {
+	tinyxml2::XMLDocument doc;
+	Parse(doc, R"(<obj><inv><bag><b/></bag><items><in><i l="1100" id="1152921508000000041"/></in></items></inv></obj>)");
+	DirtyTheStack();
+	inventory->LoadXml(doc);
+
+	const auto* const items = inventory->GetInventory(eInventoryType::ITEMS);
+	ASSERT_NE(items, nullptr);
+	EXPECT_EQ(items->GetSize(), 20u);
+	const auto* const item = items->FindItemById(1152921508000000041LL);
+	ASSERT_NE(item, nullptr);
+	EXPECT_EQ(item->GetLot(), HAT);
+	EXPECT_EQ(item->GetSlot(), 0u);
+	EXPECT_EQ(item->GetCount(), 1u);
+	EXPECT_FALSE(item->GetBound());
+	EXPECT_EQ(item->GetSubKey(), LWOOBJID_EMPTY);
+	EXPECT_EQ(item->GetParent(), LWOOBJID_EMPTY);
+	EXPECT_EQ(inventory->GetEquippedItems().size(), 0u);
+}
+
+// The attributes that are there survive the load and the next save, and the item written without the optional ones
+// loads the same again
+TEST_F(InventoryLoadXmlTests, ItemWithMissingAttributesKeepsWhatItHas) {
+	tinyxml2::XMLDocument doc;
+	Parse(doc, R"(<obj><inv><bag><b t="1"/></bag><items><in t="1"><i l="1101" id="1152921508000000042" c="9" b="1"/></in></items></inv></obj>)");
+	DirtyTheStack();
+	inventory->LoadXml(doc);
+	inventory->WriteSaveData(doc);
+
+	const auto* const saved = SavedItem(doc, 1152921508000000042LL);
+	ASSERT_NE(saved, nullptr);
+	EXPECT_EQ(saved->IntAttribute("l"), BRICK);
+	EXPECT_EQ(saved->IntAttribute("c"), 9);
+	EXPECT_TRUE(saved->BoolAttribute("b"));
+	EXPECT_EQ(saved->IntAttribute("s"), 0);
+	EXPECT_FALSE(saved->BoolAttribute("eq"));
+
+	Entity next(72, info);
+	auto* const loaded = next.AddComponent<InventoryComponent>(-1);
+	loaded->LoadXml(doc);
+	const auto* const again = loaded->GetInventory(eInventoryType::VAULT_ITEMS)->FindItemById(1152921508000000042LL);
+	ASSERT_NE(again, nullptr);
+	EXPECT_EQ(again->GetCount(), 9u);
+	EXPECT_TRUE(again->GetBound());
+}

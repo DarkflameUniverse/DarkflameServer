@@ -822,10 +822,10 @@ void InventoryComponent::LoadXml(const tinyxml2::XMLDocument& document) {
 	auto* bag = bags->FirstChildElement();
 
 	while (bag != nullptr) {
-		unsigned int type;
-		unsigned int size;
-
+		// What a fresh bag has: the items type and that type's default size
+		unsigned int type = static_cast<unsigned int>(eInventoryType::ITEMS);
 		bag->QueryAttribute("t", &type);
+		unsigned int size = GetDefaultInventorySize(static_cast<eInventoryType>(type));
 		bag->QueryAttribute("m", &size);
 
 		auto* inventory = GetInventory(static_cast<eInventoryType>(type));
@@ -846,7 +846,7 @@ void InventoryComponent::LoadXml(const tinyxml2::XMLDocument& document) {
 	bag = items->FirstChildElement();
 
 	while (bag != nullptr) {
-		unsigned int type;
+		unsigned int type = static_cast<unsigned int>(eInventoryType::ITEMS);
 
 		bag->QueryAttribute("t", &type);
 
@@ -864,12 +864,14 @@ void InventoryComponent::LoadXml(const tinyxml2::XMLDocument& document) {
 		auto* itemElement = bag->FirstChildElement();
 
 		while (itemElement != nullptr) {
-			LWOOBJID id;
-			LOT lot;
-			bool equipped;
-			unsigned int slot;
-			unsigned int count;
-			bool bound;
+			// What a fresh item has when the save does not say: no id, no LOT,
+			// not equipped, slot 0, a count of 1 and not bound
+			LWOOBJID id = LWOOBJID_EMPTY;
+			LOT lot = LOT_NULL;
+			bool equipped = false;
+			unsigned int slot = 0;
+			unsigned int count = 1;
+			bool bound = false;
 			LWOOBJID subKey = LWOOBJID_EMPTY;
 
 			itemElement->QueryAttribute("id", &id);

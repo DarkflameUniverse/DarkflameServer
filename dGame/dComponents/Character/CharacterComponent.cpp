@@ -399,7 +399,8 @@ void CharacterComponent::LoadFromSaveData(const tinyxml2::XMLDocument& doc) {
 			child->QueryUnsigned64Attribute("es", &statistics.m_EnemiesSmashed);
 			child->QueryUnsigned64Attribute("qbc", &statistics.m_QuickBuildsCompleted);
 
-			uint32_t mapID;
+			// A missing map is map 0, what a fresh entry has
+			uint32_t mapID = 0;
 			child->QueryAttribute("map", &mapID);
 
 			m_ZoneStatistics.insert({ static_cast<LWOMAPID>(mapID), statistics });
