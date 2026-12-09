@@ -26,6 +26,9 @@
 
 BaseVendorComponent::BaseVendorComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&BaseVendorComponent::OnRequestUse);
+	RegisterMsg(&BaseVendorComponent::MsgRequestVendorStatusUpdate);
+	RegisterMsg(&BaseVendorComponent::MsgSellToVendor);
+	RegisterMsg(&BaseVendorComponent::MsgBuybackFromVendor);
 	m_HasStandardCostItems = false;
 	m_HasMultiCostItems = false;
 }
@@ -55,6 +58,37 @@ bool BaseVendorComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
 	// Only the entity's VENDOR component sends its stock (achievement and donation vendors never did).
 	auto* vendor = static_cast<BaseVendorComponent*>(m_Parent->GetComponent(eReplicaComponentType::VENDOR));
 	if (vendor) vendor->SendStatusUpdate(originator->GetSystemAddress());
+	return true;
+}
+
+bool BaseVendorComponent::IsPlayerAt(const Entity& player, const Entity& object) {
+	const auto reach = object.GetInteractionDistance() + AT_OBJECT_SLACK;
+	return NiPoint3::DistanceSquared(player.GetPosition(), object.GetPosition()) <= reach * reach;
+}
+
+bool BaseVendorComponent::MayBeUsedBy(const Entity* const sender) const {
+	return sender && IsPlayerAt(*sender, *m_Parent);
+}
+
+bool BaseVendorComponent::MsgRequestVendorStatusUpdate(GameMessages::NetGameMsgEvent<GameMessages::RequestVendorStatusUpdate>& event) {
+	// Only the VENDOR component answers, as before (not achievement or donation vendors).
+	if (m_Parent->GetComponent(eReplicaComponentType::VENDOR) != this) return false;
+	if (!MayBeUsedBy(event.sender)) return false;
+	SendStatusUpdate(event.sysAddr, true);
+	return true;
+}
+
+bool BaseVendorComponent::MsgSellToVendor(GameMessages::NetGameMsgEvent<GameMessages::SellToVendor>& event) {
+	if (m_Parent->GetComponent(eReplicaComponentType::VENDOR) != this) return false;
+	if (!MayBeUsedBy(event.sender)) return false;
+	SellToVendor(*event.sender, event.sysAddr, event.msg.itemObjID, event.msg.count);
+	return true;
+}
+
+bool BaseVendorComponent::MsgBuybackFromVendor(GameMessages::NetGameMsgEvent<GameMessages::BuybackFromVendor>& event) {
+	if (m_Parent->GetComponent(eReplicaComponentType::VENDOR) != this) return false;
+	if (!MayBeUsedBy(event.sender)) return false;
+	BuybackFromVendor(*event.sender, event.sysAddr, event.msg.item, event.msg.count);
 	return true;
 }
 

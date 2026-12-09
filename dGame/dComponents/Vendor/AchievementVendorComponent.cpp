@@ -14,8 +14,17 @@
 #include "Entity.h"
 #include "ObjectLoadState.h"
 #include "ProximityMonitorComponent.h"
+#include "VendorMessages.h"
 
 AchievementVendorComponent::AchievementVendorComponent(Entity* parent, const int32_t componentID) : BaseVendorComponent(parent, componentID) {
+	RegisterMsg(&AchievementVendorComponent::MsgBuyFromVendor);
+}
+
+bool AchievementVendorComponent::MsgBuyFromVendor(GameMessages::NetGameMsgEvent<GameMessages::BuyFromVendor>& event) {
+	if (m_Parent->HasComponent(eReplicaComponentType::VENDOR)) return false;
+	if (!MayBeUsedBy(event.sender)) return false;
+	Buy(event.sender, event.msg.item, event.msg.count);
+	return true;
 }
 
 // The base vendor's template load, then the achievement vendor's stock

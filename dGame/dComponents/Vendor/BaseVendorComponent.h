@@ -9,6 +9,13 @@
 #include "RakNetTypes.h"
 #include "eReplicaComponentType.h"
 
+namespace GameMessages {
+	struct RequestVendorStatusUpdate;
+	struct BuyFromVendor;
+	struct SellToVendor;
+	struct BuybackFromVendor;
+}
+
 enum class eVendorTransactionResult : uint32_t;
 class InventoryComponent;
 class Item;
@@ -35,6 +42,22 @@ public:
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
 
 	bool OnRequestUse(GameMessages::RequestUseEvent& event);
+
+	// The vendor's messages from a client: the window's requests, from a player who is at the vendor. Only the
+	// entity's vendor (16) answers them, as the buy of an achievement vendor and of a property vendor is theirs.
+	bool MsgRequestVendorStatusUpdate(GameMessages::NetGameMsgEvent<GameMessages::RequestVendorStatusUpdate>& event);
+	bool MsgSellToVendor(GameMessages::NetGameMsgEvent<GameMessages::SellToVendor>& event);
+	bool MsgBuybackFromVendor(GameMessages::NetGameMsgEvent<GameMessages::BuybackFromVendor>& event);
+
+	// How far past its interaction distance a player may be from an object and still be at it: the distance is the
+	// client's check when the player uses the object, and the player keeps moving while the window is open.
+	static constexpr float AT_OBJECT_SLACK = 10.0f;
+
+	// Whether the player is at the object (within its interaction distance and the slack)
+	static bool IsPlayerAt(const Entity& player, const Entity& object);
+
+	// Whether a client's message from sender may act on this vendor: sender is the player the client plays (a server send has none), at the vendor
+	bool MayBeUsedBy(const Entity* sender) const;
 	virtual void RefreshInventory(bool isCreation = false);
 	void SetupConstants();
 	bool SellsItem(const LOT item) const;

@@ -22,7 +22,6 @@ namespace GameMessages {
 		RequestVendorStatusUpdate() : NetGameMsg(MessageType::Game::REQUEST_VENDOR_STATUS_UPDATE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
 
 	// Server -> client. The vendor's stock. UNASSIGNED_SYSTEM_ADDRESS broadcasts.
@@ -55,7 +54,6 @@ namespace GameMessages {
 		BuyFromVendor() : NetGameMsg(MessageType::Game::BUY_FROM_VENDOR) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool confirmed{};
 		int32_t count{ 1 }; // optional
@@ -67,7 +65,6 @@ namespace GameMessages {
 		SellToVendor() : NetGameMsg(MessageType::Game::SELL_TO_VENDOR) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		int32_t count{ 1 }; // optional
 		LWOOBJID itemObjID{};
@@ -78,7 +75,6 @@ namespace GameMessages {
 		BuybackFromVendor() : NetGameMsg(MessageType::Game::BUYBACK_FROM_VENDOR) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool confirmed{};
 		int32_t count{ 1 }; // optional
