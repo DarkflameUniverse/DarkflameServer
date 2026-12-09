@@ -23,7 +23,7 @@ set(DGAME_DGAMEMESSAGES_SOURCES
 add_library(dGameMessages OBJECT ${DGAME_DGAMEMESSAGES_SOURCES})
 target_link_libraries(dGameMessages
 	PUBLIC dDatabase
-	INTERFACE dGameBase # TradingManager
+	INTERFACE dGameBase
 )
 target_include_directories(dGameMessages PUBLIC "."
 	PRIVATE

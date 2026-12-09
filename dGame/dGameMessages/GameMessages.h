@@ -22,7 +22,6 @@ class Entity;
 class Item;
 class User;
 class Leaderboard;
-class TradeItem;
 class LDFBaseData;
 
 enum class eAnimationFlags : uint32_t;
