@@ -16,6 +16,7 @@
 #include "Logger.h"
 #include "RenderComponent.h"
 #include "PlayerForcedMovementComponent.h"
+#include "CharacterComponent.h"
 #include "EntityManager.h"
 #include "eStateChangeType.h"
 
@@ -216,6 +217,9 @@ void RailActivatorComponent::SetRiderOnRail(Entity& rider, const bool onRail) {
 	auto* const forcedMovement = rider.GetComponent<PlayerForcedMovementComponent>();
 	if (!forcedMovement || forcedMovement->GetPlayerOnRail() == onRail) return;
 	forcedMovement->SetPlayerOnRail(onRail);
+	// Live never wrote the forced movement block without the character's current activity (unchanged on a rail)
+	auto* const character = rider.GetComponent<CharacterComponent>();
+	if (character) character->RewriteCurrentActivity();
 	Game::entityManager->SerializeEntity(rider);
 }
 

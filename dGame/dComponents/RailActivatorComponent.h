@@ -72,9 +72,10 @@ public:
 	const std::vector<LWOOBJID>& GetEntitiesOnRail() const { return m_EntitiesOnRail; }
 	bool GetNoAggro() const { return m_NoAggro; }
 	bool GetShowNameBillboard() const { return m_ShowNameBillboard; }
-private:
+
 	// Marks the rider on or off the rail in their forced movement info and serializes them when it changes
 	static void SetRiderOnRail(Entity& rider, bool onRail);
+private:
 
 	/**
 	 * The entities that are currently traversing the rail

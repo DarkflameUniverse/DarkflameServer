@@ -56,6 +56,11 @@ public:
 	void SetShowBillboard(bool value) { m_ShowBillboard = value; m_DirtyInfo = true; }
 
 	/**
+	 * Writes the on rail and billboard block in the next update even though neither changed
+	 */
+	void RewriteInfo() { m_DirtyInfo = true; }
+
+	/**
 	 * @brief Get the Player On Rail object
 	 *
 	 * @return true
