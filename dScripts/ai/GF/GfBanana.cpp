@@ -37,7 +37,13 @@ void GfBanana::OnStartup(Entity* self) {
 	SpawnBanana(self);
 }
 
-void GfBanana::OnHit(Entity* self, Entity* attacker) {
+void GfBanana::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&GfBanana::OnHit>();
+	registrar.Register<&GfBanana::OnTimerDone>();
+}
+
+void GfBanana::OnHit(Entity* self, GameMessages::OnHit& msg) {
+	[[maybe_unused]] Entity* attacker = msg.attacker;
 	auto* destroyable = self->GetComponent<DestroyableComponent>();
 
 	destroyable->SetHealth(9999);
@@ -71,7 +77,8 @@ void GfBanana::OnHit(Entity* self, Entity* attacker) {
 	Game::entityManager->ConstructEntity(newEn);
 }
 
-void GfBanana::OnTimerDone(Entity* self, std::string timerName) {
+void GfBanana::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "bananaTimer") {
 		SpawnBanana(self);
 	}

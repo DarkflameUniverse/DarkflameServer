@@ -3,7 +3,15 @@
 #include "Character.h"
 #include "eMissionState.h"
 
-void GfJailkeepMission::OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {
+void GfJailkeepMission::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&GfJailkeepMission::OnMissionDialogueOK>();
+	registrar.Register<&GfJailkeepMission::OnUse>();
+}
+
+void GfJailkeepMission::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 	auto* missionComponent = target->GetComponent<MissionComponent>();
 	if (missionComponent == nullptr)
 		return;
@@ -24,7 +32,8 @@ void GfJailkeepMission::OnMissionDialogueOK(Entity* self, Entity* target, int mi
 	}
 }
 
-void GfJailkeepMission::OnUse(Entity* self, Entity* user) {
+void GfJailkeepMission::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* missionComponent = user->GetComponent<MissionComponent>();
 	if (missionComponent == nullptr)
 		return;

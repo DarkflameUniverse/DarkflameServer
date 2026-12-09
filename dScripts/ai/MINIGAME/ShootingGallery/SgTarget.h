@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 #include "ZoneFile.h"
 
 /**
@@ -12,7 +13,8 @@ class SgTarget : public CppScripts::Script {
 public:
 	void OnStartup(Entity* self) override;
 	void OnWaypointReached(Entity* self, uint32_t waypointIndex) override;
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 
 	// The points a hit gives (the script's GetActivityPoints: its spawn data's score).
 	// Also writes them as user data 5 of the zone control's activity user on the target's own activity, if it has one.

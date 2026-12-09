@@ -7,7 +7,13 @@
 #include "dServer.h"
 #include "eTerminateType.h"
 
-void InstanceExitTransferPlayerToLastNonInstance::OnUse(Entity* self, Entity* user) {
+void InstanceExitTransferPlayerToLastNonInstance::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&InstanceExitTransferPlayerToLastNonInstance::OnUse>();
+	registrar.Register<&InstanceExitTransferPlayerToLastNonInstance::OnMessageBoxResponse>();
+}
+
+void InstanceExitTransferPlayerToLastNonInstance::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto transferText = self->GetVar<std::u16string>(u"transferText");
 	if (transferText.empty())
 		transferText = u"DRAGON_EXIT_QUESTION";
@@ -23,7 +29,11 @@ void InstanceExitTransferPlayerToLastNonInstance::OnUse(Entity* self, Entity* us
 	messageBox.Send(user->GetSystemAddress());
 }
 
-void InstanceExitTransferPlayerToLastNonInstance::OnMessageBoxResponse(Entity* self, Entity* sender, int32_t button, const std::u16string& identifier, const std::u16string& userData) {
+void InstanceExitTransferPlayerToLastNonInstance::OnMessageBoxResponse(Entity* self, GameMessages::MessageBoxRespondEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] int32_t button = event.msg.iButton;
+	[[maybe_unused]] const std::u16string& identifier = event.msg.identifier;
+	[[maybe_unused]] const std::u16string& userData = event.msg.userData;
 	if (!sender->IsPlayer()) return;
 	
 	auto* character = sender->GetCharacter();

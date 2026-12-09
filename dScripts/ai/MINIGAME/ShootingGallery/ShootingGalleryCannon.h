@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ScriptMessages.h"
 #include "GameMessages.h"
 #include "ActivityManager.h"
 #include "ShootingGalleryTypes.h"
@@ -24,12 +25,13 @@ public:
 	virtual ShootingGallery::SpawnTable TargetSettings() const = 0;
 
 	void OnStartup(Entity* self) override;
-	void OnShootingGalleryFire(Entity& self, GameMessages::ShootingGalleryFire& fire) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnShootingGalleryFire(Entity& self, GameMessages::ShootingGalleryFireEvent& event);
 	void OnActivityTimerUpdate(Entity* self, const std::string& name, float_t timeRemaining, float_t elapsedTime) override;
 	void OnActivityTimerDone(Entity* self, const std::string& name) override;
-	void OnActivityNotify(Entity* self, GameMessages::ActivityNotify& notify) override;
-	void OnRequestActivityExit(Entity* self, LWOOBJID player, bool canceled) override;
-	void OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1 = 0, int32_t param2 = 0) override;
+	void OnActivityNotify(Entity* self, GameMessages::ActivityNotify& msg);
+	void OnRequestActivityExit(Entity* self, GameMessages::RequestActivityExitEvent& event);
+	void OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event);
 
 	// RequestActivityEnter{bStart = false, userID} (the zone's enterCannon): the activity takes the player, then
 	// onRequestActivityEnter

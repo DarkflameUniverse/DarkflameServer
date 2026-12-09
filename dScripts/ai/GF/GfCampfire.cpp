@@ -1,4 +1,5 @@
 #include "GfCampfire.h"
+#include "GeneralUtils.h"
 #include "RenderComponent.h"
 #include "SkillComponent.h"
 #include "MissionComponent.h"
@@ -19,8 +20,19 @@ void GfCampfire::OnStartup(Entity* self) {
 	render->PlayEffect(295, u"running", "Burn");
 }
 
-void GfCampfire::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-	int32_t param3) {
+void GfCampfire::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&GfCampfire::OnFireEventServerSide>();
+	registrar.Register<&GfCampfire::OnProximityUpdate>();
+	registrar.Register<&GfCampfire::OnSkillEventFired>();
+	registrar.Register<&GfCampfire::OnTimerDone>();
+}
+
+void GfCampfire::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	if (args == "physicsReady") {
 		auto* render = static_cast<RenderComponent*>(self->GetComponent(eReplicaComponentType::RENDER));
 
@@ -28,7 +40,10 @@ void GfCampfire::OnFireEventServerSide(Entity* self, Entity* sender, std::string
 	}
 }
 
-void GfCampfire::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void GfCampfire::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	auto* skill = self->GetComponent<SkillComponent>();
 
 	if (self->GetBoolean(u"isBurning")) {
@@ -64,7 +79,9 @@ void GfCampfire::OnProximityUpdate(Entity* self, Entity* entering, std::string n
 	}
 }
 
-void GfCampfire::OnSkillEventFired(Entity* self, Entity* caster, const std::string& message) {
+void GfCampfire::OnSkillEventFired(Entity* self, GameMessages::SkillEventFired& msg) {
+	[[maybe_unused]] Entity* caster = msg.caster;
+	[[maybe_unused]] const std::string& message = msg.message;
 	if (message == "waterspray" && self->GetVar<bool>(u"isBurning")) {
 		auto* renderComponent = self->GetComponent<RenderComponent>();
 		if (renderComponent != nullptr) {
@@ -77,7 +94,8 @@ void GfCampfire::OnSkillEventFired(Entity* self, Entity* caster, const std::stri
 	}
 }
 
-void GfCampfire::OnTimerDone(Entity* self, std::string timerName) {
+void GfCampfire::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "TimeBetweenCast") {
 		// L_SPECIAL_FIREPIT: while someone stands in the fire it burns again every FIRE_COOLDOWN seconds and every
 		// character still in range gets the mission 440 progress

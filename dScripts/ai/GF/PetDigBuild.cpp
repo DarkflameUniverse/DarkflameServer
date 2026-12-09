@@ -33,7 +33,12 @@ void PetDigBuild::OnQuickBuildComplete(Entity* self, Entity* target) {
 	self->SetVar<LWOOBJID>(u"chestObj", treasure->GetObjectID());
 }
 
-void PetDigBuild::OnDie(Entity* self, Entity* killer) {
+void PetDigBuild::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&PetDigBuild::OnDie>();
+}
+
+void PetDigBuild::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	auto treasureID = self->GetVar<LWOOBJID>(u"chestObj");
 	if (treasureID == LWOOBJID_EMPTY)
 		return;
