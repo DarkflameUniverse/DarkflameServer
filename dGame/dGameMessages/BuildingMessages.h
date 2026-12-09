@@ -205,7 +205,6 @@ namespace GameMessages {
 		BBBLoadItemRequest() : NetGameMsg(MessageType::Game::BBB_LOAD_ITEM_REQUEST) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID itemID{};
 	};
@@ -215,7 +214,6 @@ namespace GameMessages {
 		BBBSaveRequest() : NetGameMsg(MessageType::Game::BBB_SAVE_REQUEST) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID localID{};
 		std::string lxfmlDataCompressed{}; // u32 byte count, then the bytes
@@ -228,7 +226,6 @@ namespace GameMessages {
 		ActivateBrickMode() : NetGameMsg(MessageType::Game::ACTIVATE_BRICK_MODE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		LWOOBJID buildObjectID{ LWOOBJID_EMPTY }; // optional; the property's build area when entering
 		int32_t buildType{ 2 }; // optional; 0 nowhere, 1 in the world, 2 on a property
@@ -243,7 +240,6 @@ namespace GameMessages {
 		SetBBBAutosave() : NetGameMsg(MessageType::Game::SET_BBB_AUTOSAVE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		std::string lxfmlDataCompressed{}; // u32 byte count, then the bytes
 	};
@@ -310,7 +306,6 @@ namespace GameMessages {
 		FetchModelMetadataRequest() : NetGameMsg(MessageType::Game::FETCH_MODEL_METADATA_REQUEST) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		int32_t context{};
 		LWOOBJID objectID{};

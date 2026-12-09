@@ -150,11 +150,11 @@ namespace {
 		{ BUILD_MODE_SET, []() { return std::make_unique<Received<BuildModeSet>>(); } },
 		{ BUILD_EXIT_CONFIRMATION, []() { return std::make_unique<Received<BuildExitConfirmation>>(); } },
 		{ UN_USE_BBB_MODEL, []() { return std::make_unique<UnUseBBBModel>(); } },
-		{ FETCH_MODEL_METADATA_REQUEST, []() { return std::make_unique<FetchModelMetadataRequest>(); } },
-		{ BBB_LOAD_ITEM_REQUEST, []() { return std::make_unique<BBBLoadItemRequest>(); } },
-		{ BBB_SAVE_REQUEST, []() { return std::make_unique<BBBSaveRequest>(); } },
-		{ SET_BBB_AUTOSAVE, []() { return std::make_unique<SetBBBAutosave>(); } },
-		{ ACTIVATE_BRICK_MODE, []() { return std::make_unique<ActivateBrickMode>(); } },
+		{ FETCH_MODEL_METADATA_REQUEST, []() { return std::make_unique<Received<FetchModelMetadataRequest>>(); } },
+		{ BBB_LOAD_ITEM_REQUEST, []() { return std::make_unique<Received<BBBLoadItemRequest>>(); } },
+		{ BBB_SAVE_REQUEST, []() { return std::make_unique<Received<BBBSaveRequest>>(); } },
+		{ SET_BBB_AUTOSAVE, []() { return std::make_unique<Received<SetBBBAutosave>>(); } },
+		{ ACTIVATE_BRICK_MODE, []() { return std::make_unique<Received<ActivateBrickMode>>(); } },
 		{ MOVE_INVENTORY_BATCH, []() { return std::make_unique<Received<MoveInventoryBatch>>(); } },
 
 		// Vendors and donation vendors

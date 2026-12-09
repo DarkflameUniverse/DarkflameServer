@@ -1,6 +1,7 @@
 #include "GameDependencies.h"
 #include <gtest/gtest.h>
 
+#include "BBBComponent.h"
 #include "BuildBorderComponent.h"
 #include "CDClientDatabase.h"
 #include "CDClientManager.h"
@@ -51,11 +52,13 @@ protected:
 		CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>().insert_or_assign(static_cast<uint64_t>(info.lot), 0);
 		owner = std::make_unique<Entity>(OWNER, info);
 		owner->AddComponent<InventoryComponent>(-1);
+		owner->AddComponent<BBBComponent>(0);
 		ownerCharacter = std::make_unique<Character>(1, nullptr);
 		owner->SetCharacter(ownerCharacter.get());
 		owner->AddComponent<CharacterComponent>(-1, ownerCharacter.get(), ClientAddress())->InitializeStatisticsFromString("");
 		visitor = std::make_unique<Entity>(VISITOR, info);
 		visitor->AddComponent<InventoryComponent>(-1);
+		visitor->AddComponent<BBBComponent>(0);
 		visitorCharacter = std::make_unique<Character>(2, nullptr);
 		visitor->SetCharacter(visitorCharacter.get());
 		visitor->AddComponent<CharacterComponent>(-1, visitorCharacter.get(), ClientAddress())->InitializeStatisticsFromString("");
@@ -277,4 +280,34 @@ TEST_F(BuildingReceivedTests, BuildModeSetAndExitAreOnlyHeardFromThePlayerThemse
 	EXPECT_FALSE(Deliver(exit, *owner, nullptr));
 	exit.playerID = VISITOR; // names another player
 	EXPECT_FALSE(Deliver(exit, *owner, owner.get()));
+}
+
+// Brick by brick building: the player's own messages, to the player that sent them
+TEST_F(BuildingReceivedTests, BrickByBrickMessagesAreOnlyHeardFromThePlayerThemselves) {
+	GameMessages::BBBLoadItemRequest load;
+	load.itemID = 0x1000000000000999LL;
+	GameMessages::FetchModelMetadataRequest fetch;
+	fetch.ugID = 0x1000000000000998LL;
+	GameMessages::SetBBBAutosave autosave; // nothing to keep
+	GameMessages::ActivateBrickMode leave;
+	leave.enterFlag = false;
+
+	ClearSent();
+	EXPECT_FALSE(Deliver(load, *owner, visitor.get()));
+	EXPECT_FALSE(Deliver(load, *owner, nullptr));
+	EXPECT_FALSE(Deliver(fetch, *owner, visitor.get()));
+	EXPECT_FALSE(Deliver(fetch, *owner, nullptr));
+	EXPECT_FALSE(Deliver(autosave, *owner, visitor.get()));
+	EXPECT_FALSE(Deliver(leave, *owner, visitor.get()));
+	EXPECT_FALSE(Deliver(leave, *owner, nullptr));
+	EXPECT_EQ(Sent(), 0u);
+
+	// a model the player does not have: the client is told the load failed
+	EXPECT_TRUE(Deliver(load, *owner, owner.get()));
+	EXPECT_EQ(Sent(), 1u);
+	ClearSent();
+	EXPECT_TRUE(Deliver(fetch, *owner, owner.get()));
+	EXPECT_EQ(Sent(), 1u);
+	EXPECT_TRUE(Deliver(autosave, *owner, owner.get()));
+	EXPECT_TRUE(Deliver(leave, *owner, owner.get()));
 }
