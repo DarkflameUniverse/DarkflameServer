@@ -359,7 +359,6 @@ namespace GameMessages {
 		PickupItem() : NetGameMsg(MessageType::Game::PICKUP_ITEM) {}
 
 		void Serialize(RakNet::BitStream& bitStream) const override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 		bool Deserialize(RakNet::BitStream& stream) override;
 		LWOOBJID lootID{};
 		LWOOBJID lootOwnerID{};

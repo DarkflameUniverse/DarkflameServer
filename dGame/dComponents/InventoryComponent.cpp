@@ -25,6 +25,7 @@
 #include "Database.h"
 #include "CDModularBuildComponentTable.h"
 #include "SkillMessages.h"
+#include "TeamManager.h"
 #include <string_view>
 #include <array>
 #include "eObjectWorldState.h"
@@ -60,6 +61,7 @@
 #include "CDInventoryComponentTable.h"
 #include "CDScriptComponentTable.h"
 #include "CDObjectSkillsTable.h"
+#include "CDObjectsTable.h"
 #include "CDSkillBehaviorTable.h"
 #include "StringifiedEnum.h"
 #include "Amf3.h"
@@ -117,6 +119,7 @@ InventoryComponent::InventoryComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&InventoryComponent::MsgSetConsumableItem);
 	RegisterMsg(&InventoryComponent::MsgUpdateInventoryGroup);
 	RegisterMsg(&InventoryComponent::MsgUpdateInventoryGroupContents);
+	RegisterMsg(&InventoryComponent::MsgPickupItem);
 	this->m_Dirty = true;
 	this->m_Equipped = {};
 	this->m_Pushed = {};
@@ -2716,6 +2719,52 @@ bool InventoryComponent::MsgUpdateInventoryGroup(GameMessages::UpdateInventoryGr
 bool InventoryComponent::MsgUpdateInventoryGroupContents(GameMessages::UpdateInventoryGroupContentsEvent& event) {
 	if (!event.SenderIsTarget(m_Parent)) return false;
 	OnUpdateInventoryGroupContents(event.msg);
+	return true;
+}
+
+bool InventoryComponent::MsgPickupItem(GameMessages::PickupItemEvent& event) {
+	const auto& pickupItemMsg = event.msg;
+
+	if (event.IsFromClient()) {
+		if (!event.SenderIsTarget(m_Parent)) return false;
+
+		auto* team = TeamManager::Instance()->GetTeam(m_Parent->GetObjectID());
+		LOG("Has team %i picking up %llu:%llu", team != nullptr, pickupItemMsg.lootID, pickupItemMsg.lootOwnerID);
+		if (team) {
+			for (const auto memberId : team->members) {
+				GameMessages::PickupItemEvent memberEvent(pickupItemMsg);
+				memberEvent.Send(memberId);
+				GameMessages::TeamPickupItem teamPickupMsg{};
+				teamPickupMsg.target = pickupItemMsg.lootID;
+				teamPickupMsg.lootID = pickupItemMsg.lootID;
+				teamPickupMsg.lootOwnerID = pickupItemMsg.lootOwnerID;
+				const auto* const memberEntity = Game::entityManager->GetEntity(memberId);
+				if (memberEntity) teamPickupMsg.Send(memberEntity->GetSystemAddress());
+			}
+		} else {
+			m_Parent->PickupItem(pickupItemMsg.lootID);
+		}
+		return true;
+	}
+
+	// Sent by the server to a team member: the loot is theirs to pick up, or someone else's to forget
+	if (m_Parent->GetObjectID() == pickupItemMsg.lootOwnerID) {
+		m_Parent->PickupItem(pickupItemMsg.lootID);
+	} else {
+		auto* const characterComponent = m_Parent->GetComponent<CharacterComponent>();
+		if (!characterComponent) return false;
+		auto& droppedLoot = characterComponent->GetDroppedLoot();
+		const auto it = droppedLoot.find(pickupItemMsg.lootID);
+		if (it != droppedLoot.end()) {
+			CDObjectsTable* objectsTable = CDClientManager::GetTable<CDObjectsTable>();
+			const CDObjects& object = objectsTable->GetByID(it->second.lot);
+			if (object.id != 0 && object.type == "Powerup") {
+				return false; // Let powerups be duplicated
+			}
+		}
+		droppedLoot.erase(pickupItemMsg.lootID);
+	}
+
 	return true;
 }
 

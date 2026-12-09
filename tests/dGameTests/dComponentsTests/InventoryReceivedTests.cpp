@@ -346,6 +346,59 @@ TEST_F(InventoryReceivedTests, UpdateInventoryGroupContents) {
 	EXPECT_EQ(inventory->GetGroups().at(eInventoryType::BRICKS).at(0).lots.size(), 1u);
 }
 
+TEST_F(InventoryReceivedTests, PickupItemFromAClientPicksItUpForTheSenderOnly) {
+	characterComponent->GetDroppedLoot()[0x500] = { 0x500, HAT, 1, 0 };
+	GameMessages::PickupItem msg;
+	msg.lootID = 0x500;
+	msg.lootOwnerID = PLAYER;
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_EQ(inventory->GetLotCount(HAT), 0u);
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_EQ(inventory->GetLotCount(HAT), 1u);
+}
+
+TEST_F(InventoryReceivedTests, PickupItemFromTheServerForgetsOrPicksUp) {
+	auto& dropped = characterComponent->GetDroppedLoot();
+	dropped[0x501] = { 0x501, HAT, 1, 0 };
+	dropped[0x502] = { 0x502, HAT, 1, 0 };
+
+	// A team member picked up loot owned by someone else: it is no longer ours
+	GameMessages::PickupItem forgotten;
+	forgotten.lootID = 0x501;
+	forgotten.lootOwnerID = PLAYER + 1;
+	GameMessages::PickupItemEvent forgottenEvent(forgotten);
+	EXPECT_TRUE(entity->HandleMsg(forgottenEvent));
+	EXPECT_EQ(dropped.count(0x501), 0u);
+	EXPECT_EQ(inventory->GetLotCount(HAT), 0u);
+
+	// Loot owned by this player is picked up
+	GameMessages::PickupItem own;
+	own.lootID = 0x502;
+	own.lootOwnerID = PLAYER;
+	GameMessages::PickupItemEvent ownEvent(own);
+	EXPECT_TRUE(entity->HandleMsg(ownEvent));
+	EXPECT_EQ(inventory->GetLotCount(HAT), 1u);
+}
+
+// (Adding the coins needs a character loaded from a save, which these tests do not have: they check the handler
+// is the player's CharacterComponent and that another player's message is turned away before touching the coins.)
+TEST_F(InventoryReceivedTests, PickupCurrencyIsHandledByTheSendersCharacterOnly) {
+	characterComponent->SetDroppedCoins(100);
+	GameMessages::PickupCurrency msg;
+	msg.currency = 60;
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_FALSE(Deliver(msg, nullptr));
+	EXPECT_EQ(character->GetCoins(), 0);
+	EXPECT_EQ(characterComponent->GetDroppedCoins(), 100u);
+
+	// The sender's own message reaches the component (nothing to add for no coins)
+	msg.currency = 0;
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_EQ(characterComponent->GetDroppedCoins(), 100u);
+}
+
 // The dispatcher's path: a message from an address with no player reaches the handlers and is turned away
 TEST_F(InventoryReceivedTests, ReceivedMessageFromAnAddressWithNoPlayerIsTurnedAway) {
 	auto* const hat = Give(HAT, eInventoryType::ITEMS, 0);

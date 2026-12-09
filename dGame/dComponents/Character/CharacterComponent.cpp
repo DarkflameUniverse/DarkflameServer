@@ -73,6 +73,7 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 	m_SystemAddress = systemAddress;
 
 	RegisterMsg(&CharacterComponent::OnGetObjectReportInfo);
+	RegisterMsg(&CharacterComponent::MsgPickupCurrency);
 }
 
 bool CharacterComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
@@ -1177,4 +1178,16 @@ void CharacterComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 		entity.AddComponent<CharacterComponent>(-1, entity.GetCharacter(), systemAddress);
 
 	}
+}
+
+bool CharacterComponent::MsgPickupCurrency(GameMessages::PickupCurrencyEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	const auto& pickup = event.msg;
+	if (pickup.currency == 0) return true;
+
+	auto* const character = m_Parent->GetCharacter();
+	if (character && m_Parent->PickupCoins(pickup.currency)) {
+		character->SetCoins(character->GetCoins() + pickup.currency, eLootSourceType::PICKUP, CoinSource::Position(pickup.position));
+	}
+	return true;
 }

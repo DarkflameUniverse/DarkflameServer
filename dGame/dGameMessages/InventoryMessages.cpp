@@ -423,25 +423,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void PickupItem::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* team = TeamManager::Instance()->GetTeam(entity.GetObjectID());
-		LOG("Has team %i picking up %llu:%llu", team != nullptr, lootID, lootOwnerID);
-		if (team) {
-			for (const auto memberId : team->members) {
-				PickupItemEvent event(*this);
-				event.Send(memberId);
-				TeamPickupItem teamPickupMsg{};
-				teamPickupMsg.target = lootID;
-				teamPickupMsg.lootID = lootID;
-				teamPickupMsg.lootOwnerID = lootOwnerID;
-				const auto* const memberEntity = Game::entityManager->GetEntity(memberId);
-				if (memberEntity) teamPickupMsg.Send(memberEntity->GetSystemAddress());
-			}
-		} else {
-			entity.PickupItem(lootID);
-		}
-	}
-
 	void TeamPickupItem::Serialize(RakNet::BitStream& stream) const {
 		stream.Write(lootID);
 		stream.Write(lootOwnerID);
