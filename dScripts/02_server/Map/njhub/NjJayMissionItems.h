@@ -5,7 +5,7 @@
 #include <vector>
 #include <map>
 
-class NjJayMissionItems : public NjNPCMissionSpinjitzuServer, NPCAddRemoveItem {
+class NjJayMissionItems : public NjNPCMissionSpinjitzuServer, public NPCAddRemoveItem {
 public:
 	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
 	void OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event);

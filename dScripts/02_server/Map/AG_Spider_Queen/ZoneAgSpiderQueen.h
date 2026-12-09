@@ -3,7 +3,7 @@
 #include "ActivityManager.h"
 #include "02_server/Map/Property/AG_Small/ZoneAgProperty.h"
 
-class ZoneAgSpiderQueen : public ZoneAgProperty, ActivityManager {
+class ZoneAgSpiderQueen : public ZoneAgProperty, public ActivityManager {
 public:
 	void OnStartup(Entity* self) override;
 	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
