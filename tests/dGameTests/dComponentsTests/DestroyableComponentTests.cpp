@@ -810,16 +810,23 @@ TEST_F(DestroyableTest, EnemyPreconditionDecidesEnemies) {
 }
 
 namespace {
-	// The armor checks (CheckTriggersAndFireIfNeeded, trigger type 2) an object's destroyable sends: { before, after }
-	std::vector<std::pair<int32_t, int32_t>>& WatchArmorChecks(Entity& entity) {
+	// The checks of one stat (CheckTriggersAndFireIfNeeded, trigger type 2 armor, 3 imagination) an object's
+	// destroyable sends: { before, after }
+	std::vector<std::pair<int32_t, int32_t>>& WatchChecks(Entity& entity, int32_t triggerType) {
 		static std::vector<std::pair<int32_t, int32_t>> checks;
+		static int32_t watched{};
 		checks.clear();
+		watched = triggerType;
 		entity.RegisterMsg(MessageType::Game::CHECK_TRIGGERS_AND_FIRE_IF_NEEDED, [](GameMessages::GameMsg& msg) {
 			auto& check = static_cast<GameMessages::CheckTriggersAndFireIfNeeded&>(msg);
-			if (check.triggerType == GameMessages::CheckTriggersAndFireIfNeeded::Armor) checks.emplace_back(check.param1, check.param2);
+			if (check.triggerType == watched) checks.emplace_back(check.param1, check.param2);
 			return true;
 			});
 		return checks;
+	}
+
+	std::vector<std::pair<int32_t, int32_t>>& WatchArmorChecks(Entity& entity) {
+		return WatchChecks(entity, GameMessages::CheckTriggersAndFireIfNeeded::Armor);
 	}
 }
 
@@ -852,4 +859,18 @@ TEST_F(DestroyableTest, ASmashedObjectChecksNoTriggers) {
 	destroyableComponent->SetArmor(0);
 	destroyableComponent->SetHealth(0);
 	EXPECT_TRUE(checks.empty());
+}
+
+// The low imagination trigger is checked the same way: on every stat update while imagination stays below 1, not only
+// on the drop to 0 (the Assembly sets' 11 second cooldown limits how often it fires)
+TEST_F(DestroyableTest, EveryStatUpdateChecksTheImaginationTrigger) {
+	destroyableComponent->SetImagination(4);
+	auto& checks = WatchChecks(*baseEntity, GameMessages::CheckTriggersAndFireIfNeeded::Imagination);
+
+	destroyableComponent->SetImagination(0);
+	destroyableComponent->SetHealth(20);
+	destroyableComponent->SetArmor(3);
+	destroyableComponent->Damage(1, LWOOBJID_EMPTY, 0, false);
+	const std::vector<std::pair<int32_t, int32_t>> expected = { { 4, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 } };
+	EXPECT_EQ(checks, expected);
 }

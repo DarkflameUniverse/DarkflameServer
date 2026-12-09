@@ -426,11 +426,6 @@ void DestroyableComponent::SetImagination(int32_t value) {
 	m_iImagination = value;
 
 	FireTriggersIfNeeded(before);
-
-	auto* inventroyComponent = m_Parent->GetComponent<InventoryComponent>();
-	if (m_iImagination == 0 && inventroyComponent != nullptr) {
-		inventroyComponent->TriggerPassiveAbility(PassiveAbilityTrigger::AssemblyImagination);
-	}
 }
 
 void DestroyableComponent::SetMaxImagination(float value, bool playAnim) {

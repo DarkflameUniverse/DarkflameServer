@@ -507,7 +507,8 @@ public:
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
 	// The equipped sets' stat triggers (the client's faction trigger components on the items): the low armor trigger
-	// fires on every check while armor is below 1
+	// fires on every check while armor is below 1, the low imagination trigger on every check while imagination is
+	// below 1 (its cooldown limits it)
 	bool OnCheckTriggersAndFireIfNeeded(GameMessages::CheckTriggersAndFireIfNeeded& check);
 
 	// Game messages received from the client (see InventoryMessages.h).
