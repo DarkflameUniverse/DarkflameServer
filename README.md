@@ -86,6 +86,11 @@ A web dashboard for running and moderating a server, started and supervised by m
 * **Replica updates against live bytes (2026-12-09):** 24 tests compare what the components write in an update (enemy
   combat, physics, player, models, pets, activities, vehicles, exhibits) with the same blocks cut from the 2014 live
   captures, bit for bit, some as whole packets.
+* **Save loading keeps what it reads (2026-12-09):** a flag in a character save that is not a number no longer takes the
+  world down (the entry is kept and written back as it was); each part of the character xml (minifig, inventory,
+  character, flags) is read on its own, so one missing part no longer hides the rest; a missing zone statistic map or
+  item attribute takes the value a fresh one has; a mission the client database has no row for is saved with its own id
+  and data instead of the default row's.
 * **Properties:** property pages with models, rent, reputation, moderation, import/remove/reprocess of models, a 3D
   property view that plays model behaviours, and a public property showcase.
 * **Economy:** economy reports, contraband list with flagging and optional removal, saved views and report emails.
