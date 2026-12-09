@@ -3,6 +3,8 @@ set(DCOMPONENTS_TESTS
 	"BuffComponentTests.cpp"
 	"ComponentSaveDataTests.cpp"
 	"MissionSaveDataTests.cpp"
+	"CharacterComponentSaveTests.cpp"
+	"CharacterXmlParseTests.cpp"
 	"InventoryLoadXmlTests.cpp"
 	"BaseCombatAIRadiiTests.cpp"
 	"MovingPlatformComponentTests.cpp"
