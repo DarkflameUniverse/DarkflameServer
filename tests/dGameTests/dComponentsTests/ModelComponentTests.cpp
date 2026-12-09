@@ -6,6 +6,7 @@
 #include "Entity.h"
 #include "GameMessages.h"
 #include "ModelComponent.h"
+#include "PropertyManagementComponent.h"
 
 #include <gtest/gtest.h>
 
@@ -52,4 +53,29 @@ TEST_F(ModelComponentTests, InventoryModelsHaveBehaviorInfo) {
 	inventoryInfo.settings.Insert<bool>(u"inInventory", true);
 	Entity entity(1, inventoryInfo);
 	EXPECT_EQ(SerializedBits(entity), ModelBlockBits + BehaviorBits);
+}
+
+// A placed model never given a type in the behavior editor: live sent modelType -1 on premade models (98 of 98) and
+// standard (2) on brick built ones (LOT 14); the model block carries the same value
+TEST_F(ModelComponentTests, PlacedModelTypeAsLive) {
+	for (const auto& [lot, modelType] : std::vector<std::pair<LOT, int32_t>>{ { 14, 2 }, { 12504, -1 } }) {
+		LwoNameValue config;
+		PropertyManagementComponent::InsertModelConfig(config, lot, 1152921510000400001);
+		ASSERT_NE(config.find(u"modelType"), config.end());
+		EXPECT_EQ(config.find(u"modelType")->second->GetValueAsString(), std::to_string(modelType));
+		EXPECT_EQ(config.find(u"userModelID")->second->GetValueAsString(), "1152921510000400001");
+		EXPECT_NE(config.find(u"propertyObjectID"), config.end());
+		EXPECT_NE(config.find(u"componentWhitelist"), config.end());
+
+		EntityInfo placedInfo = info;
+		placedInfo.settings = config;
+		Entity entity(1, placedInfo);
+		auto* model = entity.AddComponent<ModelComponent>(-1);
+		RakNet::BitStream bitStream;
+		model->Serialize(bitStream, true);
+		bitStream.IgnoreBits(2);
+		int32_t written{};
+		ASSERT_TRUE(bitStream.Read(written));
+		EXPECT_EQ(written, modelType);
+	}
 }
