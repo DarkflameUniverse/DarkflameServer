@@ -460,3 +460,60 @@ TEST_F(ReplicaDecoderTest, LivePlacedModel) {
 	EXPECT_NE(config.find("modelType=1:2"), std::string::npos) << config;
 	EXPECT_EQ((*FieldsOf(*constructed, "MUTABLE_MODEL_BEHAVIORS"))["modelType"], 2u);
 }
+
+// A race car (LOT 8092, Velocity Lane) whose wheels were locked when it came into view: after the construction's end
+// behavior and input lock, the wheel lock option and its extra friction (LWOHavokVehiclePhysicsComponent); then an
+// update with the wheels locked again
+TEST_F(ReplicaDecoderTest, LiveVehicleWheelLock) {
+	const ReplicaDecoder::ComponentTable table{ { 8092, { RENDER, SCRIPT, DESTROYABLE, SKILL, ITEM, HAVOK_VEHICLE_PHYSICS, MODULE_ASSEMBLY, RACING_STATS, POSSESSABLE } } };
+	ReplicaDecoder::Session session(table);
+	const auto constructed = session.Decode(FromHex("24bd6509670080002000024e0f8000000000000000ffbfffffffcfc0000886200620074007000620064007200760062007400700062006600600076006200740072006600660060007600620074007200660064006000760062007400720066006a006a00760062007400720066006c006a007600620074007200660068006a007601928065411d456e435849d1c000000000524733bf0000000056be363f8400000000000000000000000006e4000000000000000000000000000000000000000000000000000000000000000000000002020000000001007e0000000000000000000000000000e084000000000000200fc000000000001c10804000001c400000260000008110000000000000000000000000000000000"), 1);
+	ASSERT_TRUE(constructed);
+	EXPECT_FALSE(constructed->contains("(layout did not match)")) << constructed->dump();
+	const auto* vehicle = FieldsOf(*constructed, "HAVOK_VEHICLE_PHYSICS");
+	ASSERT_TRUE(vehicle);
+	EXPECT_EQ((*vehicle)["remoteInputPing"], 0.0f);
+	EXPECT_EQ((*vehicle)["inputLocked"], true);
+	EXPECT_EQ((*vehicle)["wheelLockOption"], true);
+	EXPECT_EQ((*vehicle)["wheelLockExtraFriction"], true);
+	EXPECT_EQ(Names(*constructed), "POSSESSABLE MODULE_ASSEMBLY HAVOK_VEHICLE_PHYSICS BUFF DESTROYABLE SCRIPT SKILL ITEM RENDER ");
+
+	// idx 1935
+	const auto updated = session.Decode(FromHex("277aca2152cca829e76dc8790a7a38024d92074988e677f479e1a762f7c6c7f41ae7b6f40189d6f83f0b52f31eb3f176d057ad6f94038278800000000000000000001b484c00"), 1);
+	ASSERT_TRUE(updated);
+	EXPECT_FALSE(updated->contains("(layout did not match)")) << updated->dump();
+	vehicle = FieldsOf(*updated, "HAVOK_VEHICLE_PHYSICS");
+	ASSERT_TRUE(vehicle);
+	EXPECT_EQ((*vehicle)["wheelLockOption"], true);
+	EXPECT_EQ((*vehicle)["wheelLockExtraFriction"], true);
+}
+
+// The race's control object (LOT 9306, Velocity Lane): six independent blocks. The construction has the activity's
+// players, the players loading count and the laps and path; the update (idx 8471) only the post-race ranks and the
+// results, both empty.
+TEST_F(ReplicaDecoderTest, LiveRacingControlBlocks) {
+	const ReplicaDecoder::ComponentTable table{ { 9306, { SCRIPT, RACING_CONTROL } } };
+	ReplicaDecoder::Session session(table);
+	const auto constructed = session.Decode(FromHex("24d964ff7fffffff9f80002d12000000218480000088000000041800818004002680308034803700280030803a00340000"), 1);
+	ASSERT_TRUE(constructed);
+	EXPECT_FALSE(constructed->contains("(layout did not match)")) << constructed->dump();
+	const auto* racing = FieldsOf(*constructed, "RACING_CONTROL");
+	ASSERT_TRUE(racing);
+	EXPECT_TRUE(racing->contains("players"));
+	EXPECT_TRUE(racing->contains("expectedPlayers"));
+	EXPECT_FALSE(racing->contains("preRacePlayers"));
+	EXPECT_FALSE(racing->contains("postRacePlayers"));
+	EXPECT_TRUE(racing->contains("pathName"));
+	EXPECT_FALSE(racing->contains("results"));
+
+	const auto updated = session.Decode(FromHex("27b2c90900"), 1);
+	ASSERT_TRUE(updated);
+	EXPECT_FALSE(updated->contains("(layout did not match)")) << updated->dump();
+	racing = FieldsOf(*updated, "RACING_CONTROL");
+	ASSERT_TRUE(racing);
+	EXPECT_FALSE(racing->contains("players"));
+	EXPECT_FALSE(racing->contains("expectedPlayers"));
+	EXPECT_FALSE(racing->contains("preRacePlayers"));
+	EXPECT_EQ((*racing)["postRacePlayers"].size(), 0u);
+	EXPECT_EQ((*racing)["results"].size(), 0u);
+}
