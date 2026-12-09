@@ -374,3 +374,19 @@ TEST_F(ShootingGalleryTest, ThePlayerLeavingTheCannonIsNoLongerItsUser) {
 	ASSERT_TRUE(out.Read(user));
 	EXPECT_EQ(user, LWOOBJID_EMPTY);
 }
+
+// Live (Monkey Brown, Cannon Cove, idx 377): a cannon update with neither the players nor the aim changed wrote neither
+// block (2 bits); live wrote the players block only together with the aim block (992 and 219 updates)
+TEST_F(ShootingGalleryTest, AnUnchangedCannonWritesNeitherBlock) {
+	Entity cannon(288300744895891889, info);
+	auto* const shootingGallery = cannon.AddComponent<ShootingGalleryComponent>(-1);
+	shootingGallery->SetCurrentPlayerID(1152921510436607007);
+	RakNet::BitStream changed;
+	shootingGallery->Serialize(changed, false);
+	EXPECT_GT(changed.GetNumberOfBitsUsed(), 2u);
+
+	RakNet::BitStream unchanged;
+	shootingGallery->Serialize(unchanged, false);
+	EXPECT_EQ(unchanged.GetNumberOfBitsUsed(), 2u);
+	EXPECT_EQ(unchanged.GetData()[0] & 0xc0, 0);
+}
