@@ -1,4 +1,5 @@
 #include "BaseEnemyApe.h"
+#include "GeneralUtils.h"
 #include "BaseCombatAIComponent.h"
 #include "DestroyableComponent.h"
 #include "GameMessages.h"
@@ -16,14 +17,25 @@ void BaseEnemyApe::OnStartup(Entity* self) {
 	self->SetVar<bool>(u"knockedOut", false);
 }
 
-void BaseEnemyApe::OnDie(Entity* self, Entity* killer) {
+void BaseEnemyApe::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&BaseEnemyApe::OnDie>();
+	registrar.Register<&BaseEnemyApe::OnSkillCast>();
+	registrar.Register<&BaseEnemyApe::OnHit>();
+	registrar.Register<&BaseEnemyApe::OnTimerDone>();
+	registrar.Register<&BaseEnemyApe::OnFireEventServerSide>();
+	registrar.Register<&BaseEnemyApe::OnChildRemoved>();
+}
+
+void BaseEnemyApe::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	auto* anchor = Game::entityManager->GetEntity(self->GetVar<LWOOBJID>(u"QB"));
 	if (anchor != nullptr && !anchor->GetIsDead()) {
 		anchor->Smash(self->GetObjectID(), eKillType::SILENT);
 	}
 }
 
-void BaseEnemyApe::OnSkillCast(Entity* self, uint32_t skillID) {
+void BaseEnemyApe::OnSkillCast(Entity* self, GameMessages::CastSkill& msg) {
+	[[maybe_unused]] uint32_t skillID = msg.skillID;
 	const auto groundPoundSkill = self->GetVar<uint32_t>(u"GroundPoundSkill") != 0 ? self->GetVar<uint32_t>(u"GroundPoundSkill") : 725;
 	const auto spawnQuickBuildTime = self->GetVar<float_t>(u"spawnQBTime") != 0.0f ? self->GetVar<float_t>(u"spawnQBTime") : 5.0f;
 
@@ -32,7 +44,8 @@ void BaseEnemyApe::OnSkillCast(Entity* self, uint32_t skillID) {
 	}
 }
 
-void BaseEnemyApe::OnHit(Entity* self, Entity* attacker) {
+void BaseEnemyApe::OnHit(Entity* self, GameMessages::OnHit& msg) {
+	[[maybe_unused]] Entity* attacker = msg.attacker;
 	auto* destroyableComponent = self->GetComponent<DestroyableComponent>();
 	if (destroyableComponent != nullptr && destroyableComponent->GetArmor() < 1 && !self->GetBoolean(u"knockedOut")) {
 		StunApe(self, true);
@@ -53,7 +66,8 @@ void BaseEnemyApe::OnHit(Entity* self, Entity* attacker) {
 	}
 }
 
-void BaseEnemyApe::OnTimerDone(Entity* self, std::string timerName) {
+void BaseEnemyApe::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "reviveTime") {
 
 		// Revives the ape, giving it back some armor
@@ -120,8 +134,12 @@ void BaseEnemyApe::OnTimerDone(Entity* self, std::string timerName) {
 	}
 }
 
-void BaseEnemyApe::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-	int32_t param3) {
+void BaseEnemyApe::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	if (args == "rebuildDone" && sender != nullptr) {
 		self->SetVar<LWOOBJID>(u"smasher", sender->GetObjectID());
 		const auto anchorDamageDelayTime = self->GetVar<float_t>(u"AnchorDamageDelayTime") != 0.0f ? self->GetVar<float_t>(u"AnchorDamageDelayTime") : 0.5f;
@@ -158,7 +176,8 @@ void BaseEnemyApe::StunApe(Entity* self, bool stunState) {
 	}
 }
 
-void BaseEnemyApe::OnChildRemoved(Entity& self, GameMessages::ChildRemoved& childRemoved) {
+void BaseEnemyApe::OnChildRemoved(Entity& self, GameMessages::ChildRemoved& msg) {
+	[[maybe_unused]] GameMessages::ChildRemoved& childRemoved = msg;
 	if (self.GetVar<LWOOBJID>(u"QB") == childRemoved.childID) {
 		self.SetVar<LWOOBJID>(u"QB", LWOOBJID_EMPTY);
 	}

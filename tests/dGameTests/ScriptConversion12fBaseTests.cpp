@@ -30,6 +30,11 @@
 #include "02_server/Map/njhub/NjJayMissionItems.h"
 #include "02_server/Map/njhub/NjColeNPC.h"
 #include "02_server/Map/njhub/NjNyaMissionitems.h"
+#include "BaseWavesGenericEnemy.h"
+#include "02_server/Enemy/General/BaseEnemyApe.h"
+#include "02_server/Enemy/Waves/WaveBossApe.h"
+#include "02_server/Enemy/Waves/WaveBossHammerling.h"
+#include "02_server/Enemy/Survival/AgSurvivalMech.h"
 
 // The base classes 50.12f converted and the classes with two script parents (diamonds). A diamond registers each
 // message once: its parents' RegisterMessages in declaration order, then its own handlers, which replace a parent's for
@@ -208,4 +213,41 @@ TEST_F(ScriptConversion12fBaseTests, JayRunsBothParentsMissionDialogueOnce) {
 	jay->SetVar<std::u16string>(u"element", u"unknown");
 	EXPECT_THROW(dialogueOK(1789), std::out_of_range);
 	EXPECT_EQ(inventory->GetLotCount(SCROLL), 1u);
+}
+
+// Hears its object's death
+class DeathRecorder : public CppScripts::Script {
+public:
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override {
+		registrar.Register<&DeathRecorder::OnDie>();
+	}
+	void OnDie(Entity* self, GameMessages::DieEvent& event) { ++deaths; }
+	int32_t deaths = 0;
+};
+
+// WaveBossApe: both parents handle Die; its handler runs BaseWavesGenericEnemy's (the zone control's Survival_Update,
+// skipped here: the test zone has no zone control object) then BaseEnemyApe's (smash the quickbuild anchor), once
+TEST_F(ScriptConversion12fBaseTests, WaveBossApeRunsBothParentsDeathOnce) {
+	using enum MessageType::Game;
+	ExpectRegistered<BaseWavesGenericEnemy>({ DIE });
+	ExpectRegistered<BaseEnemyApe>({ DIE, CAST_SKILL, ON_HIT, TIMER_DONE, FIRE_EVENT_SERVER_SIDE, CHILD_REMOVED });
+	ExpectRegistered<WaveBossApe>({ DIE, CAST_SKILL, ON_HIT, TIMER_DONE, FIRE_EVENT_SERVER_SIDE, CHILD_REMOVED });
+	ExpectRegistered<WaveBossHammerling>({ DIE, FIRE_EVENT_SERVER_SIDE });
+	ExpectRegistered<AgSurvivalMech>({ DIE });
+
+	DeathRecorder anchorScript;
+	auto* const anchor = Add(0x1000000000000060LL, 12900);
+	Attach(*anchor, anchorScript);
+
+	WaveBossApe script;
+	auto* const ape = Add(0x1000000000000061LL, 0);
+	Attach(*ape, script);
+	ape->SetVar<LWOOBJID>(u"QB", anchor->GetObjectID());
+	auto* const killer = Add(0x1000000000000062LL, 0);
+
+	GameMessages::DieEvent die;
+	die.sender = killer;
+	ape->HandleMsg(die);
+
+	EXPECT_EQ(anchorScript.deaths, 1);
 }
