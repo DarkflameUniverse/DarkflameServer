@@ -230,13 +230,16 @@ void Character::DoQuickXMLDataParse() {
 			const auto* id = currentChild->Attribute("id");
 			const auto* si = currentChild->Attribute("si");
 			if (temp && id) {
-				uint32_t index = 0;
-				uint64_t value = 0;
+				const auto index = GeneralUtils::TryParse<uint32_t>(id);
+				const auto value = GeneralUtils::TryParse<uint64_t>(temp);
 
-				index = std::stoul(id);
-				value = std::stoull(temp);
-
-				m_PlayerFlags.insert(std::make_pair(index, value));
+				if (index && value) {
+					m_PlayerFlags.insert(std::make_pair(index.value(), value.value()));
+				} else {
+					// Not a number: keep the entry as it was read so the next save writes it back unchanged
+					if (m_RawFlagEntries.empty()) LOG("Character %s (%llu) has a flag entry that is not a number (id '%s' v '%s'), keeping it as is", m_Name.c_str(), m_ID, id, temp);
+					m_RawFlagEntries.emplace_back(id, temp);
+				}
 			} else if (si) {
 				auto value = GeneralUtils::TryParse<uint32_t>(si);
 				if (value) m_SessionFlags.insert(value.value());
@@ -318,24 +321,7 @@ void Character::SaveXMLToDatabase() {
 		character->LinkEndChild(emotes);
 	}
 
-	//Export our flags:
-	auto* flags = GetXmlObjChild("flag");
-	if (!flags) {
-		flags = m_Doc.NewElement("flag"); //Create a flags tag if we don't have one
-		obj->LinkEndChild(flags); //Link it to the obj tag so we can find next time
-	}
-
-	flags->DeleteChildren(); //Clear it if we have anything, so that we can fill it up again without dupes
-	for (const auto& [index, flagBucket] : m_PlayerFlags) {
-		auto* f = flags->InsertNewChildElement("f");
-		f->SetAttribute("id", index);
-		f->SetAttribute("v", flagBucket);
-	}
-
-	for (const auto& sessionFlag : m_SessionFlags) {
-		auto* s = flags->InsertNewChildElement("s");
-		s->SetAttribute("si", sessionFlag);
-	}
+	SaveXmlFlags();
 
 	SaveXmlRespawnCheckpoints();
 
@@ -490,6 +476,36 @@ void Character::SetRetroactiveFlags() {
 	// Retroactive check for if player has joined a faction to set their 'joined a faction' flag to true.
 	if (GetPlayerFlag(ePlayerFlag::VENTURE_FACTION) || GetPlayerFlag(ePlayerFlag::ASSEMBLY_FACTION) || GetPlayerFlag(ePlayerFlag::PARADOX_FACTION) || GetPlayerFlag(ePlayerFlag::SENTINEL_FACTION)) {
 		SetPlayerFlag(ePlayerFlag::JOINED_A_FACTION, true);
+	}
+}
+
+void Character::SaveXmlFlags() {
+	auto* const obj = m_Doc.FirstChildElement("obj");
+	if (!obj) return;
+
+	//Export our flags:
+	auto* flags = GetXmlObjChild("flag");
+	if (!flags) {
+		flags = m_Doc.NewElement("flag"); //Create a flags tag if we don't have one
+		obj->LinkEndChild(flags); //Link it to the obj tag so we can find next time
+	}
+
+	flags->DeleteChildren(); //Clear it if we have anything, so that we can fill it up again without dupes
+	for (const auto& [index, flagBucket] : m_PlayerFlags) {
+		auto* f = flags->InsertNewChildElement("f");
+		f->SetAttribute("id", index);
+		f->SetAttribute("v", flagBucket);
+	}
+
+	for (const auto& sessionFlag : m_SessionFlags) {
+		auto* s = flags->InsertNewChildElement("s");
+		s->SetAttribute("si", sessionFlag);
+	}
+
+	for (const auto& [rawId, rawValue] : m_RawFlagEntries) {
+		auto* f = flags->InsertNewChildElement("f");
+		f->SetAttribute("id", rawId.c_str());
+		f->SetAttribute("v", rawValue.c_str());
 	}
 }
 

@@ -521,10 +521,13 @@ public:
 	User* GetParentUser() const { return m_ParentUser; }
 
 	void _doQuickXMLDataParse() { DoQuickXMLDataParse(); }
+	void _saveXmlFlags() { SaveXmlFlags(); }
+	size_t _getRawFlagEntryCount() const { return m_RawFlagEntries.size(); }
 
 	void _setXmlData(const std::string& xmlData) { m_XMLData = xmlData; }
 
 private:
+	void SaveXmlFlags();
 	void UpdateInfoFromDatabase();
 	/**
 	 * The ID of this character.
@@ -715,6 +718,11 @@ private:
 	 * The gameplay flags this character has (not just true values)
 	 */
 	std::unordered_map<uint32_t, uint64_t> m_PlayerFlags;
+
+	/**
+	 * Flag entries whose id or value was not a number, kept as read (id, v) and written back unchanged
+	 */
+	std::vector<std::pair<std::string, std::string>> m_RawFlagEntries;
 
 	/**
 	 * The character XML belonging to this character

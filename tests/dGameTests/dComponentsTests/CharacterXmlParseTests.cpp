@@ -121,3 +121,34 @@ TEST_F(CharacterXmlParseTests, UnlockedEmotesAreRead) {
 	const auto character = Load(R"(<char cc="1"><ue><e id="115"/><e id="383"/></ue></char>)");
 	EXPECT_EQ(character->GetUnlockedEmotes(), (std::vector<int>{ 115, 383 }));
 }
+
+// A flag whose id or value is not a number must not stop the load (it used to throw and take the world down):
+// the numeric flags around it still load and the entry is written back as it was read
+TEST_F(CharacterXmlParseTests, NonNumericFlagEntryDoesNotThrow) {
+	std::unique_ptr<Character> character;
+	EXPECT_NO_THROW(character = Load(R"(<char cc="1"/><flag><f id="0" v="5"/><f id="1" v="abc"/><f id="x" v="3"/><f id="2" v="99999999999999999999999"/><f id="3" v="1"/></flag>)"));
+	ASSERT_NE(character, nullptr);
+	EXPECT_TRUE(character->GetPlayerFlag(0));
+	EXPECT_TRUE(character->GetPlayerFlag(2));
+	EXPECT_TRUE(character->GetPlayerFlag(192));
+	EXPECT_EQ(character->_getRawFlagEntryCount(), 3u);
+}
+
+TEST_F(CharacterXmlParseTests, NonNumericFlagEntriesSurviveASave) {
+	auto character = Load(R"(<char cc="1"/><flag><f id="0" v="5"/><f id="1" v="abc"/><f id="x" v="3"/><s si="7"/></flag>)");
+	character->_saveXmlFlags();
+	const auto xml = Print(character->GetXMLDoc());
+	EXPECT_NE(xml.find(R"(<f id="0" v="5"/>)"), std::string::npos) << xml;
+	EXPECT_NE(xml.find(R"(<f id="1" v="abc"/>)"), std::string::npos) << xml;
+	EXPECT_NE(xml.find(R"(<f id="x" v="3"/>)"), std::string::npos) << xml;
+	EXPECT_NE(xml.find(R"(<s si="7"/>)"), std::string::npos) << xml;
+
+	// Loading what was written gives the same flags and still keeps the two raw entries; a second save changes nothing
+	auto reloaded = std::make_unique<Character>(1, nullptr);
+	reloaded->_setXmlData(xml);
+	reloaded->_doQuickXMLDataParse();
+	EXPECT_TRUE(reloaded->GetPlayerFlag(0));
+	EXPECT_EQ(reloaded->_getRawFlagEntryCount(), 2u);
+	reloaded->_saveXmlFlags();
+	EXPECT_EQ(Print(reloaded->GetXMLDoc()), xml);
+}
