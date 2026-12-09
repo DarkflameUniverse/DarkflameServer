@@ -209,6 +209,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   wheel and boost notices to the car's physics, and a car's part list queries to its assembly. A racer's notices are
   taken only from that racer, a pickup only from the car's driver, and a car's parts only for the sender's own car or a
   car of the race.
+* **Property messages are handled by their components (2026-12-09):** editing, placing, moving and taking off models go
+  to the player's new property editor, behavior commands to the model, access, leaving, moderation requests, data
+  queries and the performance cost to the plaque, and the entrance menus to the entrance. Only a player that can build
+  on the property edits it (and only for themselves), only the owner sets who may visit and the name, behavior commands
+  only reach models of the property, and an entrance only takes browsing and choices from a player who used it.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
