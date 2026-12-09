@@ -170,6 +170,15 @@ namespace GameMessages {
 	};
 
 
+	// An emote was played at the object (or near it, with no target): its script hears of it (OnEmoteReceived)
+	struct EmoteReceived : public GameMsg {
+		EmoteReceived() : GameMsg(MessageType::Game::EMOTE_RECEIVED) {}
+
+		// The object that played it
+		LWOOBJID senderID{};
+		int32_t emoteID{};
+	};
+
 	struct ChildLoaded : public GameMsg {
 		ChildLoaded() : GameMsg(MessageType::Game::CHILD_LOADED) {}
 

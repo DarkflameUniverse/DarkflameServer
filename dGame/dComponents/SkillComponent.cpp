@@ -781,7 +781,10 @@ bool SkillComponent::MsgPlayEmote(GameMessages::NetGameMsgEvent<GameMessages::Pl
 		LOG_DEBUG("Emote target found (%d)", targetEntity != nullptr);
 
 		if (targetEntity != nullptr) {
-			targetEntity->OnEmoteReceived(emoteID, entity);
+			GameMessages::EmoteReceived received;
+			received.senderID = entity->GetObjectID();
+			received.emoteID = emoteID;
+			targetEntity->HandleMsg(received);
 			missionComponent->Progress(eMissionTaskType::EMOTE, emoteID, targetID);
 		}
 	} else {
@@ -793,7 +796,10 @@ bool SkillComponent::MsgPlayEmote(GameMessages::NetGameMsgEvent<GameMessages::Pl
 		for (auto* scripted : scriptedEntities) {
 			if (Vector3::DistanceSquared(scripted->GetPosition(), referencePoint) > 5.0f * 5.0f) continue;
 
-			scripted->OnEmoteReceived(emoteID, entity);
+			GameMessages::EmoteReceived received;
+			received.senderID = entity->GetObjectID();
+			received.emoteID = emoteID;
+			scripted->HandleMsg(received);
 			missionComponent->Progress(eMissionTaskType::EMOTE, emoteID, scripted->GetObjectID());
 		}
 	}
