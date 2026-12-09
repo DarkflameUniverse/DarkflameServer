@@ -1,4 +1,5 @@
 #include "ImgBrickConsoleQB.h"
+#include "GeneralUtils.h"
 #include "QuickBuildComponent.h"
 #include "dZoneManager.h"
 #include "EntityManager.h"
@@ -20,7 +21,14 @@ void ImgBrickConsoleQB::OnStartup(Entity* self) {
 	self->AddTimer("reset", ResetBricks);
 }
 
-void ImgBrickConsoleQB::OnUse(Entity* self, Entity* user) {
+void ImgBrickConsoleQB::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&ImgBrickConsoleQB::OnUse>();
+	registrar.Register<&ImgBrickConsoleQB::OnDie>();
+	registrar.Register<&ImgBrickConsoleQB::OnTimerDone>();
+}
+
+void ImgBrickConsoleQB::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* quickBuildComponent = self->GetComponent<QuickBuildComponent>();
 
 	if (quickBuildComponent->GetState() == eQuickBuildState::COMPLETED) {
@@ -159,7 +167,8 @@ void ImgBrickConsoleQB::OnQuickBuildComplete(Entity* self, Entity* target) {
 	self->AddTimer("Die", ResetConsole);
 }
 
-void ImgBrickConsoleQB::OnDie(Entity* self, Entity* killer) {
+void ImgBrickConsoleQB::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	if (self->GetVar<bool>(u"Died")) {
 		return;
 	}
@@ -227,7 +236,8 @@ void ImgBrickConsoleQB::OnDie(Entity* self, Entity* killer) {
 	self->SetNetworkVar(u"used", false);
 }
 
-void ImgBrickConsoleQB::OnTimerDone(Entity* self, std::string timerName) {
+void ImgBrickConsoleQB::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "reset") {
 		auto* quickBuildComponent = self->GetComponent<QuickBuildComponent>();
 
