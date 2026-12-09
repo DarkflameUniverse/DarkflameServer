@@ -105,11 +105,11 @@ namespace GameMessages {
 		PickupCurrency() : NetGameMsg(MessageType::Game::PICKUP_CURRENCY) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		uint32_t currency{};
 		NiPoint3 position{ NiPoint3Constant::ZERO }; // where the client picked the coins up
 	};
+	using PickupCurrencyEvent = NetGameMsgEvent<PickupCurrency>;
 
 	// Client -> server.
 	struct ModifyPlayerZoneStatistic : public NetGameMsg {

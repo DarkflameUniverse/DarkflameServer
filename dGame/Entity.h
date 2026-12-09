@@ -29,7 +29,6 @@ namespace GameMessages {
 	struct DropClientLoot;
 	struct GetFlag;
 	struct GetFactionTokenType;
-	struct PickupItem;
 	struct RequestUse;
 	struct ChildRemoved;
 	struct ZoneLoadedInfo;
@@ -193,7 +192,6 @@ public:
 	bool MsgDropClientLoot(GameMessages::NetGameMsgEvent<GameMessages::DropClientLoot>& event);
 	bool MsgGetFlag(GameMessages::GetFlag& msg);
 	bool MsgGetFactionTokenType(GameMessages::GetFactionTokenType& msg);
-	bool MsgPickupItem(GameMessages::NetGameMsgEvent<GameMessages::PickupItem>& event);
 	bool MsgChildRemoved(GameMessages::ChildRemoved& msg);
 
 	// This is expceted to never return nullptr, an assert checks this.

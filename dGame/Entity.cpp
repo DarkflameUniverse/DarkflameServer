@@ -474,7 +474,6 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgRequestServerObjectInfo);
 	RegisterMsg(&Entity::MsgDropClientLoot);
 	RegisterMsg(&Entity::MsgGetFactionTokenType);
-	RegisterMsg(&Entity::MsgPickupItem);
 	RegisterMsg(&Entity::MsgChildRemoved);
 	RegisterMsg(&Entity::MsgGetFlag);
 	/**
@@ -1933,28 +1932,6 @@ bool Entity::MsgGetFactionTokenType(GameMessages::GetFactionTokenType& tokenMsg)
 
 	LOG("Returning token type %i", tokenMsg.tokenType);
 	return tokenMsg.tokenType != LOT_NULL;
-}
-
-bool Entity::MsgPickupItem(GameMessages::PickupItemEvent& event) {
-	const auto& pickupItemMsg = event.msg;
-	if (GetObjectID() == pickupItemMsg.lootOwnerID) {
-		PickupItem(pickupItemMsg.lootID);
-	} else {
-		auto* const characterComponent = GetComponent<CharacterComponent>();
-		if (!characterComponent) return false;
-		auto& droppedLoot = characterComponent->GetDroppedLoot();
-		const auto it = droppedLoot.find(pickupItemMsg.lootID);
-		if (it != droppedLoot.end()) {
-			CDObjectsTable* objectsTable = CDClientManager::GetTable<CDObjectsTable>();
-			const CDObjects& object = objectsTable->GetByID(it->second.lot);
-			if (object.id != 0 && object.type == "Powerup") {
-				return false; // Let powerups be duplicated
-			}
-		}
-		droppedLoot.erase(pickupItemMsg.lootID);
-	}
-
-	return true;
 }
 
 bool Entity::MsgChildRemoved(GameMessages::ChildRemoved& msg) {

@@ -52,6 +52,7 @@ namespace GameMessages {
 	struct PopEquippedItemsState;
 	struct ResyncEquipment;
 	struct SetConsumableItem;
+	struct PickupItem;
 }
 
 /**
@@ -560,6 +561,9 @@ public:
 	bool MsgSetConsumableItem(GameMessages::NetGameMsgEvent<GameMessages::SetConsumableItem>& event);
 	bool MsgUpdateInventoryGroup(GameMessages::NetGameMsgEvent<GameMessages::UpdateInventoryGroup>& event);
 	bool MsgUpdateInventoryGroupContents(GameMessages::NetGameMsgEvent<GameMessages::UpdateInventoryGroupContents>& event);
+	// A client's PickupItem picks the loot up for the player's team (or the player alone); the same message sent
+	// to a team member by the server picks it up for that member.
+	bool MsgPickupItem(GameMessages::NetGameMsgEvent<GameMessages::PickupItem>& event);
 
 	~InventoryComponent() override;
 

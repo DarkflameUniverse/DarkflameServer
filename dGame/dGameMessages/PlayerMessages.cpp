@@ -143,15 +143,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void PickupCurrency::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		if (currency == 0) return;
-
-		auto* ch = entity.GetCharacter();
-		if (ch && entity.PickupCoins(currency)) {
-			ch->SetCoins(ch->GetCoins() + currency, eLootSourceType::PICKUP, CoinSource::Position(position));
-		}
-	}
-
 	void ModifyPlayerZoneStatistic::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bSet);
 		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, statName);

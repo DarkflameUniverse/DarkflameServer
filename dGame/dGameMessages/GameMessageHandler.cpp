@@ -63,7 +63,7 @@ namespace {
 		{ REQUEST_USE, []() { return std::make_unique<RequestUse>(); }},
 		{ REQUEST_SERVER_OBJECT_INFO, []() { return std::make_unique<RequestServerObjectInfo>(); } },
 		{ SHOOTING_GALLERY_FIRE, []() { return std::make_unique<ShootingGalleryFire>(); } },
-		{ PICKUP_ITEM, []() { return std::make_unique<PickupItem>(); } },
+		{ PICKUP_ITEM, []() { return std::make_unique<Received<PickupItem>>(); } },
 		{ REQUEST_ACTIVITY_EXIT, []() { return std::make_unique<RequestActivityExit>(); } },
 
 		// Racing
@@ -198,7 +198,7 @@ namespace {
 
 		// Player state, chat commands, reports
 		{ PARSE_CHAT_MESSAGE, []() { return std::make_unique<ParseChatMessage>(); } },
-		{ PICKUP_CURRENCY, []() { return std::make_unique<PickupCurrency>(); } },
+		{ PICKUP_CURRENCY, []() { return std::make_unique<Received<PickupCurrency>>(); } },
 		{ MODIFY_PLAYER_ZONE_STATISTIC, []() { return std::make_unique<ModifyPlayerZoneStatistic>(); } },
 		{ UPDATE_PLAYER_STATISTIC, []() { return std::make_unique<UpdatePlayerStatistic>(); } },
 		{ SET_TOOLTIP_FLAG, []() { return std::make_unique<SetTooltipFlag>(); } },

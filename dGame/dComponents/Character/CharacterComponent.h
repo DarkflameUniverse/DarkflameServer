@@ -26,6 +26,7 @@ class Item;
 
 namespace GameMessages {
 	struct GetObjectReportInfo;
+	struct PickupCurrency;
 }
 
 /**
@@ -404,6 +405,10 @@ public:
 private:
 
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
+
+	// A client picked up dropped coins: they are added to the player's coins when they were dropped for it (only
+	// handled when the player that sent it is the target)
+	bool MsgPickupCurrency(GameMessages::NetGameMsgEvent<GameMessages::PickupCurrency>& event);
 
 	/**
 	 * The map of active venture vision effects
