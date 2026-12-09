@@ -392,20 +392,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void BBBLoadItemRequest::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* player = PlayerManager::GetPlayer(sysAddr);
-		if (!player) return;
-		const auto movedId = BrickByBrick::LoadModel(*player, itemID);
-
-		// A live server answered with the same id: the item keeps it in MODELS_IN_BBB. Without the model the client
-		// shows BBB_ERROR_LOADING_BLUEPRINT and drops the load.
-		ClientPackets::BlueprintLoadItemResponse response;
-		response.success = movedId != LWOOBJID_EMPTY;
-		response.itemId = itemID;
-		response.destItemId = movedId != LWOOBJID_EMPTY ? movedId : itemID;
-		response.Send(sysAddr);
-	}
-
 	void BBBSaveRequest::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(localID);
 		bitStream.Write<uint32_t>(lxfmlDataCompressed.size());
@@ -426,12 +412,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void BBBSaveRequest::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* player = PlayerManager::GetPlayer(sysAddr);
-		if (!player) return;
-		BrickByBrick::Save(*player, localID, lxfmlDataCompressed);
-	}
-
 	void ActivateBrickMode::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteOptional(bitStream, buildObjectID, LWOOBJID_EMPTY);
 		BitStreamUtils::WriteOptional(bitStream, buildType, 2);
@@ -447,11 +427,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ActivateBrickMode::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* player = PlayerManager::GetPlayer(sysAddr);
-		if (player && !enterFlag) BrickByBrick::EndSession(*player);
-	}
-
 	void SetBBBAutosave::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write<uint32_t>(lxfmlDataCompressed.size());
 		if (!lxfmlDataCompressed.empty()) bitStream.Write(lxfmlDataCompressed.data(), lxfmlDataCompressed.size());
@@ -464,12 +439,6 @@ namespace GameMessages {
 		lxfmlDataCompressed.resize(size);
 		if (size != 0) VALIDATE_READ(bitStream.Read(lxfmlDataCompressed.data(), size));
 		return true;
-	}
-
-	void SetBBBAutosave::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* player = PlayerManager::GetPlayer(sysAddr);
-		if (!player) return;
-		BrickByBrick::Autosave(*player, lxfmlDataCompressed);
 	}
 
 	void RebuildBBBAutosaveMsg::Serialize(RakNet::BitStream& bitStream) const {
@@ -558,19 +527,6 @@ namespace GameMessages {
 		VALIDATE_READ(bitStream.Read(requestorID));
 		VALIDATE_READ(bitStream.Read(ugID));
 		return true;
-	}
-
-	void FetchModelMetadataRequest::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		FetchModelMetadataResponse response;
-		response.target = entity.GetObjectID();
-		response.ugID = ugID;
-		response.objectID = objectID;
-		response.requestorID = requestorID;
-		response.context = context;
-		// Looked up among the sender's own models and the placed ones
-		auto* player = PlayerManager::GetPlayer(sysAddr);
-		if (player) BrickByBrick::FillModelMetadata(*player, ugID, response);
-		response.Send(sysAddr);
 	}
 
 	void FetchModelMetadataResponse::Serialize(RakNet::BitStream& bitStream) const {
