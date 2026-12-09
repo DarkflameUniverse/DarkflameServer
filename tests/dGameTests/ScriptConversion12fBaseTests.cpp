@@ -19,6 +19,12 @@
 #include "02_server/Map/Property/NS_Med/ZoneNsMedProperty.h"
 #include "02_server/Map/NS/Waves/ZoneNsWaves.h"
 #include "zone/AG/ZoneAgSurvival.h"
+#include "NtFactionSpyServer.h"
+#include "02_server/Map/NT/NtBcSubmitServer.h"
+#include "02_server/Map/NT/NtDukeServer.h"
+#include "02_server/Map/NT/NtHaelServer.h"
+#include "02_server/Map/NT/NtOverbuildServer.h"
+#include "02_server/Map/NT/NtVandaServer.h"
 
 // The base classes 50.12f converted and the classes with two script parents (diamonds). A diamond registers each
 // message once: its parents' RegisterMessages in declaration order, then its own handlers, which replace a parent's for
@@ -131,4 +137,17 @@ TEST_F(ScriptConversion12fBaseTests, SpiderQueenZoneHandlesEachMessageOnce) {
 	EXPECT_EQ(Server().GetSentPackets().size(), 1u);
 	zone->Update(0.0f);
 	EXPECT_TRUE(zone->HasTimer("tornadoOff"));
+}
+
+// The Nexus Tower spies: NtFactionSpyServer handles ProximityUpdate and CinematicUpdate, NtBcSubmitServer
+// MissionDialogueOK; no message is handled by both, so Hael and Overbuild register both parents' handlers and Duke
+// replaces NtBcSubmitServer's MissionDialogueOK with its own (which still runs NtBcSubmitServer's after the sword)
+TEST_F(ScriptConversion12fBaseTests, NexusTowerSpiesRegisterBothParents) {
+	using enum MessageType::Game;
+	ExpectRegistered<NtFactionSpyServer>({ PROXIMITY_UPDATE, CINEMATIC_UPDATE });
+	ExpectRegistered<NtBcSubmitServer>({ MISSION_DIALOGUE_OK });
+	ExpectRegistered<NtDukeServer>({ PROXIMITY_UPDATE, CINEMATIC_UPDATE, MISSION_DIALOGUE_OK });
+	ExpectRegistered<NtHaelServer>({ PROXIMITY_UPDATE, CINEMATIC_UPDATE, MISSION_DIALOGUE_OK });
+	ExpectRegistered<NtOverbuildServer>({ PROXIMITY_UPDATE, CINEMATIC_UPDATE, MISSION_DIALOGUE_OK });
+	ExpectRegistered<NtVandaServer>({ MISSION_DIALOGUE_OK });
 }

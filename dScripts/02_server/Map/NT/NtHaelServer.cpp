@@ -19,3 +19,8 @@ void NtHaelServer::SetVariables(Entity* self) {
 	// If there's an alternating conversation, indices should be provided using the conversationID variables
 	self->SetVar<std::vector<LWOOBJID>>(m_SpyCinematicObjectsVariable, { self->GetObjectID() });
 }
+
+void NtHaelServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	NtFactionSpyServer::RegisterMessages(registrar);
+	NtBcSubmitServer::RegisterMessages(registrar);
+}

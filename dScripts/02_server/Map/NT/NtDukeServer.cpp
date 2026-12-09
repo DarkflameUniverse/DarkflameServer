@@ -21,7 +21,16 @@ void NtDukeServer::SetVariables(Entity* self) {
 	self->SetVar<std::vector<LWOOBJID>>(m_SpyCinematicObjectsVariable, { self->GetObjectID() });
 }
 
-void NtDukeServer::OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {
+void NtDukeServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	NtFactionSpyServer::RegisterMessages(registrar);
+	NtBcSubmitServer::RegisterMessages(registrar);
+	registrar.Register<&NtDukeServer::OnMissionDialogueOK>();
+}
+
+void NtDukeServer::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 
 	// Handles adding and removing the sword for the Crux Prime Sword mission
 	auto* missionComponent = target->GetComponent<MissionComponent>();
@@ -37,5 +46,5 @@ void NtDukeServer::OnMissionDialogueOK(Entity* self, Entity* target, int mission
 			inventoryComponent->RemoveItem(m_SwordLot, lotCount, eInventoryType::ALL);
 		}
 	}
-	NtBcSubmitServer::OnMissionDialogueOK(self, target, missionID, missionState);
+	NtBcSubmitServer::OnMissionDialogueOK(self, event);
 }
