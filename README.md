@@ -214,6 +214,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   queries and the performance cost to the plaque, and the entrance menus to the entrance. Only a player that can build
   on the property edits it (and only for themselves), only the owner sets who may visit and the name, behavior commands
   only reach models of the property, and an entrance only takes browsing and choices from a player who used it.
+* **Building messages are handled by their components (2026-12-09):** starting to build, arranging and build mode go to the
+  property's plaque or the modular build border, finishing a rocket or car to the border, leaving and confirming build mode
+  to the player, brick by brick requests to the player's BBB component, and model and property reports to any object. The
+  plaque answers only a player that can build there, the border only a player that used it, a finished build needs that
+  player's use of the border, and every message acts only for the player that sent it.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
