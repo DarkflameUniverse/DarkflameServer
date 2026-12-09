@@ -3,6 +3,7 @@
 #include <map>
 
 #include "GameDependencies.h"
+#include "TradeComponent.h"
 #include "TradingManager.h"
 
 namespace {
@@ -35,19 +36,19 @@ namespace {
 
 TEST(TradeOfferTest, AnOfferOfHeldItemsIsKept) {
 	const std::vector<TradeItem> offered = { { 100, 1727, 3 }, { 200, 3040, 1 } };
-	const auto resolved = Trade::ResolveOffer(offered, FindHeld);
+	const auto resolved = TradeComponent::ResolveOffer(offered, FindHeld);
 	ASSERT_TRUE(resolved.has_value());
 	EXPECT_EQ(*resolved, offered);
 }
 
 TEST(TradeOfferTest, AnEmptyOfferIsKept) {
-	const auto resolved = Trade::ResolveOffer({}, FindHeld);
+	const auto resolved = TradeComponent::ResolveOffer({}, FindHeld);
 	ASSERT_TRUE(resolved.has_value());
 	EXPECT_TRUE(resolved->empty());
 }
 
 TEST(TradeOfferTest, TheLotComesFromTheHeldItem) {
-	const auto resolved = Trade::ResolveOffer({ { 100, 7777, 2 } }, FindHeld);
+	const auto resolved = TradeComponent::ResolveOffer({ { 100, 7777, 2 } }, FindHeld);
 	ASSERT_TRUE(resolved.has_value());
 	ASSERT_EQ(resolved->size(), 1);
 	EXPECT_EQ(resolved->front().itemLot, 1727);
@@ -55,78 +56,78 @@ TEST(TradeOfferTest, TheLotComesFromTheHeldItem) {
 }
 
 TEST(TradeOfferTest, TheCountStopsAtTheHeldCount) {
-	const auto resolved = Trade::ResolveOffer({ { 100, 1727, 4000000000U } }, FindHeld);
+	const auto resolved = TradeComponent::ResolveOffer({ { 100, 1727, 4000000000U } }, FindHeld);
 	ASSERT_TRUE(resolved.has_value());
 	ASSERT_EQ(resolved->size(), 1);
 	EXPECT_EQ(resolved->front().itemCount, 5);
 }
 
 TEST(TradeOfferTest, AnItemOfferedTwiceIsRefused) {
-	EXPECT_FALSE(Trade::ResolveOffer({ { 100, 1727, 3 }, { 100, 1727, 3 } }, FindHeld).has_value());
+	EXPECT_FALSE(TradeComponent::ResolveOffer({ { 100, 1727, 3 }, { 100, 1727, 3 } }, FindHeld).has_value());
 }
 
 TEST(TradeOfferTest, AnItemThePlayerDoesNotHoldIsRefused) {
-	EXPECT_FALSE(Trade::ResolveOffer({ { 900, 1727, 1 } }, FindHeld).has_value());
+	EXPECT_FALSE(TradeComponent::ResolveOffer({ { 900, 1727, 1 } }, FindHeld).has_value());
 }
 
 TEST(TradeOfferTest, ACountOfZeroIsRefused) {
-	EXPECT_FALSE(Trade::ResolveOffer({ { 100, 1727, 0 } }, FindHeld).has_value());
+	EXPECT_FALSE(TradeComponent::ResolveOffer({ { 100, 1727, 0 } }, FindHeld).has_value());
 }
 
 TEST(TradeOfferTest, ABoundItemIsRefused) {
-	EXPECT_FALSE(Trade::ResolveOffer({ { 300, 1727, 1 } }, FindHeld).has_value());
-	EXPECT_FALSE(Trade::ResolveOffer({ { 100, 1727, 1 }, { 300, 1727, 1 } }, FindHeld).has_value());
+	EXPECT_FALSE(TradeComponent::ResolveOffer({ { 300, 1727, 1 } }, FindHeld).has_value());
+	EXPECT_FALSE(TradeComponent::ResolveOffer({ { 100, 1727, 1 }, { 300, 1727, 1 } }, FindHeld).has_value());
 }
 
 TEST(TradeOfferTest, AnEquippedItemIsRefused) {
-	EXPECT_FALSE(Trade::ResolveOffer({ { 400, 1727, 1 } }, FindHeld).has_value());
+	EXPECT_FALSE(TradeComponent::ResolveOffer({ { 400, 1727, 1 } }, FindHeld).has_value());
 }
 
 TEST(TradeOfferTest, AnItemThatMayNotBeDeletedIsRefused) {
-	EXPECT_FALSE(Trade::ResolveOffer({ { 500, 1727, 1 } }, FindHeld).has_value());
-	EXPECT_FALSE(Trade::ResolveOffer({ { 100, 1727, 1 }, { 500, 1727, 1 } }, FindHeld).has_value());
+	EXPECT_FALSE(TradeComponent::ResolveOffer({ { 500, 1727, 1 } }, FindHeld).has_value());
+	EXPECT_FALSE(TradeComponent::ResolveOffer({ { 100, 1727, 1 }, { 500, 1727, 1 } }, FindHeld).has_value());
 }
 
 TEST(TradeOfferTest, AModelThatIsNotApprovedIsRefused) {
-	EXPECT_FALSE(Trade::ResolveOffer({ { 600, 6662, 1 } }, FindHeld).has_value());
-	EXPECT_FALSE(Trade::ResolveOffer({ { 100, 1727, 1 }, { 600, 6662, 1 } }, FindHeld).has_value());
+	EXPECT_FALSE(TradeComponent::ResolveOffer({ { 600, 6662, 1 } }, FindHeld).has_value());
+	EXPECT_FALSE(TradeComponent::ResolveOffer({ { 100, 1727, 1 }, { 600, 6662, 1 } }, FindHeld).has_value());
 }
 
 TEST(TradeOfferTest, OnlyAnApprovedBrickBuiltModelIsApproved) {
 	LwoNameValue config;
 	// No moderation status
-	EXPECT_FALSE(Trade::IsApproved(Trade::BrickBuiltModelLot, config));
+	EXPECT_FALSE(TradeComponent::IsApproved(TradeComponent::BrickBuiltModelLot, config));
 
 	config.Insert<int32_t>(u"userModelMod", 0);
-	EXPECT_FALSE(Trade::IsApproved(Trade::BrickBuiltModelLot, config));
+	EXPECT_FALSE(TradeComponent::IsApproved(TradeComponent::BrickBuiltModelLot, config));
 
 	config.Insert<int32_t>(u"userModelMod", 2);
-	EXPECT_FALSE(Trade::IsApproved(Trade::BrickBuiltModelLot, config));
+	EXPECT_FALSE(TradeComponent::IsApproved(TradeComponent::BrickBuiltModelLot, config));
 
 	// Not a number
 	config.Insert<bool>(u"userModelMod", true);
-	EXPECT_FALSE(Trade::IsApproved(Trade::BrickBuiltModelLot, config));
+	EXPECT_FALSE(TradeComponent::IsApproved(TradeComponent::BrickBuiltModelLot, config));
 
-	config.Insert<int32_t>(u"userModelMod", Trade::ApprovedModerationStatus);
-	EXPECT_TRUE(Trade::IsApproved(Trade::BrickBuiltModelLot, config));
+	config.Insert<int32_t>(u"userModelMod", TradeComponent::ApprovedModerationStatus);
+	EXPECT_TRUE(TradeComponent::IsApproved(TradeComponent::BrickBuiltModelLot, config));
 }
 
 TEST(TradeOfferTest, OnlyAPetWithAnApprovedNameOrNoNameIsTradable) {
-	EXPECT_TRUE(Trade::IsPetNameTradable(0)); // no name yet
-	EXPECT_FALSE(Trade::IsPetNameTradable(1)); // waiting for moderation
-	EXPECT_TRUE(Trade::IsPetNameTradable(2)); // approved
-	EXPECT_FALSE(Trade::IsPetNameTradable(3)); // rejected
-	EXPECT_FALSE(Trade::IsPetNameTradable(4)); // has to be renamed
-	EXPECT_TRUE(Trade::IsPetNameTradable(5));
-	EXPECT_FALSE(Trade::IsPetNameTradable(-1));
+	EXPECT_TRUE(TradeComponent::IsPetNameTradable(0)); // no name yet
+	EXPECT_FALSE(TradeComponent::IsPetNameTradable(1)); // waiting for moderation
+	EXPECT_TRUE(TradeComponent::IsPetNameTradable(2)); // approved
+	EXPECT_FALSE(TradeComponent::IsPetNameTradable(3)); // rejected
+	EXPECT_FALSE(TradeComponent::IsPetNameTradable(4)); // has to be renamed
+	EXPECT_TRUE(TradeComponent::IsPetNameTradable(5));
+	EXPECT_FALSE(TradeComponent::IsPetNameTradable(-1));
 }
 
 TEST(TradeOfferTest, AnItemThatIsNotAModelHasNoModerationStatus) {
 	LwoNameValue config;
-	EXPECT_TRUE(Trade::IsApproved(1727, config));
+	EXPECT_TRUE(TradeComponent::IsApproved(1727, config));
 
 	config.Insert<int32_t>(u"userModelMod", 0);
-	EXPECT_TRUE(Trade::IsApproved(1727, config));
+	EXPECT_TRUE(TradeComponent::IsApproved(1727, config));
 }
 
 TEST(TradeOfferTest, AnOfferFillsTheSlotsOfTheTradeWindowAtMost) {
@@ -135,11 +136,11 @@ TEST(TradeOfferTest, AnOfferFillsTheSlotsOfTheTradeWindowAtMost) {
 	};
 
 	std::vector<TradeItem> offered;
-	for (LWOOBJID itemId = 1; itemId <= Trade::MaxOfferedItems; itemId++) offered.push_back({ itemId, 1727, 1 });
-	EXPECT_TRUE(Trade::ResolveOffer(offered, findAny).has_value());
+	for (LWOOBJID itemId = 1; itemId <= TradeComponent::MaxOfferedItems; itemId++) offered.push_back({ itemId, 1727, 1 });
+	EXPECT_TRUE(TradeComponent::ResolveOffer(offered, findAny).has_value());
 
-	offered.push_back({ Trade::MaxOfferedItems + 1, 1727, 1 });
-	EXPECT_FALSE(Trade::ResolveOffer(offered, findAny).has_value());
+	offered.push_back({ TradeComponent::MaxOfferedItems + 1, 1727, 1 });
+	EXPECT_FALSE(TradeComponent::ResolveOffer(offered, findAny).has_value());
 }
 
 TEST_F(TradeAcceptTest, OnlyTheFinalAcceptCounts) {
@@ -175,14 +176,12 @@ TEST_F(TradeAcceptTest, AChangedOfferTakesBothAcceptsBack) {
 
 // The requester hears what became of a trade request (ServerTradeInitialReply)
 TEST_F(TradeAcceptTest, ATradeRequestIsAnsweredAsLiveAnsweredIt) {
-	EXPECT_EQ(TradingManager::InviteResult(false, nullptr, 10), eTradeInviteResult::NOT_FOUND);
-	EXPECT_EQ(TradingManager::InviteResult(true, nullptr, 10), eTradeInviteResult::INVITE_SENT);
+	EXPECT_EQ(TradeComponent::InviteResult(false, LWOOBJID_EMPTY, 10), eTradeInviteResult::NOT_FOUND);
+	EXPECT_EQ(TradeComponent::InviteResult(true, LWOOBJID_EMPTY, 10), eTradeInviteResult::INVITE_SENT);
 
 	// Accepting an invitation is a request to the player who sent it, who is in a trade with the requester
-	Trade withRequester(1, 20, 10);
-	EXPECT_EQ(TradingManager::InviteResult(true, &withRequester, 10), eTradeInviteResult::INVITE_SENT);
+	EXPECT_EQ(TradeComponent::InviteResult(true, 10, 10), eTradeInviteResult::INVITE_SENT);
 
 	// An invitee in a trade with someone else stays in it
-	Trade withSomeoneElse(2, 20, 30);
-	EXPECT_EQ(TradingManager::InviteResult(true, &withSomeoneElse, 10), eTradeInviteResult::ALREADY_TRADING);
+	EXPECT_EQ(TradeComponent::InviteResult(true, 30, 10), eTradeInviteResult::ALREADY_TRADING);
 }
