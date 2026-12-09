@@ -1,4 +1,5 @@
 #include "FvPandaSpawnerServer.h"
+#include "GeneralUtils.h"
 #include "Character.h"
 #include "EntityManager.h"
 #include "GameMessages.h"
@@ -6,7 +7,12 @@
 #include "EntityInfo.h"
 #include "ScriptedActivityComponent.h"
 
-void FvPandaSpawnerServer::OnCollisionPhantom(Entity* self, Entity* target) {
+void FvPandaSpawnerServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FvPandaSpawnerServer::OnCollisionPhantom>();
+}
+
+void FvPandaSpawnerServer::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	auto* character = target->GetCharacter();
 	if (character != nullptr && character->GetPlayerFlag(81)) {
 

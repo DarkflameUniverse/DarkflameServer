@@ -2,7 +2,12 @@
 #include "InventoryComponent.h"
 #include "MissionComponent.h"
 
-void FvPassThroughWall::OnCollisionPhantom(Entity* self, Entity* target) {
+void FvPassThroughWall::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FvPassThroughWall::OnCollisionPhantom>();
+}
+
+void FvPassThroughWall::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	auto missionComponent = target->GetComponent<MissionComponent>();
 	if (missionComponent == nullptr) return;
 

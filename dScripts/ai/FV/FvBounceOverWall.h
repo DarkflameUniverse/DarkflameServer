@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class FvBounceOverWall : public CppScripts::Script
 {
@@ -9,7 +10,9 @@ class FvBounceOverWall : public CppScripts::Script
 	 * @param self The Entity that called this function.
 	 * @param target The target Entity of self.
 	 */
-	void OnCollisionPhantom(Entity* self, Entity* target) override;
+public:
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg);
 private:
 	/**
 	 * MissionId for the Gate Crasher mission.

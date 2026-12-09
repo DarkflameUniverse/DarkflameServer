@@ -14,7 +14,12 @@ void ActNinjaSensei::OnStartup(Entity* self) {
 	self->AddTimer("crane", 5);
 }
 
-void ActNinjaSensei::OnTimerDone(Entity* self, std::string timerName) {
+void ActNinjaSensei::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&ActNinjaSensei::OnTimerDone>();
+}
+
+void ActNinjaSensei::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	auto students = self->GetVar<std::vector<Entity*>>(u"students");
 	if (students.empty()) return;
 

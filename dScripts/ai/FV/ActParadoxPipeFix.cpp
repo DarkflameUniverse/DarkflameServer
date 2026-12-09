@@ -62,7 +62,12 @@ void ActParadoxPipeFix::OnQuickBuildComplete(Entity* self, Entity* target) {
 	}
 }
 
-void ActParadoxPipeFix::OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) {
+void ActParadoxPipeFix::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&ActParadoxPipeFix::OnQuickBuildNotifyState>();
+}
+
+void ActParadoxPipeFix::OnQuickBuildNotifyState(Entity* self, GameMessages::RebuildNotifyStateEvent& event) {
+	[[maybe_unused]] eQuickBuildState state = event.msg.state;
 	if (state == eQuickBuildState::RESETTING) {
 		const auto refinery = Game::entityManager->GetEntitiesInGroup("Paradox");
 

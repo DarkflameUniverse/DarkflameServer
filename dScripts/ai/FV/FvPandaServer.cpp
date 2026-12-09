@@ -11,7 +11,14 @@ void FvPandaServer::OnStartup(Entity* self) {
 	}
 }
 
-void FvPandaServer::OnNotifyPetTamingMinigame(Entity* self, Entity* tamer, ePetTamingNotifyType type) {
+void FvPandaServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FvPandaServer::OnNotifyPetTamingMinigame>();
+	registrar.Register<&FvPandaServer::OnTimerDone>();
+}
+
+void FvPandaServer::OnNotifyPetTamingMinigame(Entity* self, GameMessages::NotifyPetTamingMinigameEvent& event) {
+	[[maybe_unused]] Entity* tamer = event.sender;
+	[[maybe_unused]] ePetTamingNotifyType type = event.msg.notifyType;
 	if (type == ePetTamingNotifyType::BEGIN) {
 		self->CancelAllTimers();
 	} else if (type == ePetTamingNotifyType::QUIT || type == ePetTamingNotifyType::FAILED) {
@@ -28,7 +35,8 @@ void FvPandaServer::OnNotifyPetTamingMinigame(Entity* self, Entity* tamer, ePetT
 	}
 }
 
-void FvPandaServer::OnTimerDone(Entity* self, std::string timerName) {
+void FvPandaServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "killSelf") {
 		const auto* petComponent = self->GetComponent<PetComponent>();
 		if (petComponent != nullptr && petComponent->GetOwner() == nullptr) {

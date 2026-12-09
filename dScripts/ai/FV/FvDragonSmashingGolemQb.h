@@ -1,10 +1,12 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class FvDragonSmashingGolemQb : public CppScripts::Script
 {
 public:
 	void OnStartup(Entity* self) override;
-	void OnTimerDone(Entity* self, std::string timerName) override;
-	void OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
+	void OnQuickBuildNotifyState(Entity* self, GameMessages::RebuildNotifyStateEvent& event);
 };

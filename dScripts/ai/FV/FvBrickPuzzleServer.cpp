@@ -16,7 +16,13 @@ void FvBrickPuzzleServer::OnStartup(Entity* self) {
 	}
 }
 
-void FvBrickPuzzleServer::OnDie(Entity* self, Entity* killer) {
+void FvBrickPuzzleServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FvBrickPuzzleServer::OnDie>();
+	registrar.Register<&FvBrickPuzzleServer::OnTimerDone>();
+}
+
+void FvBrickPuzzleServer::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	const auto myGroup = GeneralUtils::UTF16ToWTF8(self->GetVar<std::u16string>(u"spawner_name"));
 	if (myGroup.size() <= 10) return;
 
@@ -55,7 +61,8 @@ void FvBrickPuzzleServer::OnDie(Entity* self, Entity* killer) {
 
 }
 
-void FvBrickPuzzleServer::OnTimerDone(Entity* self, std::string timerName) {
+void FvBrickPuzzleServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "reset") {
 		auto* quickBuildComponent = self->GetComponent<QuickBuildComponent>();
 

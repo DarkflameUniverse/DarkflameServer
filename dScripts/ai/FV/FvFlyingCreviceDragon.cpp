@@ -9,7 +9,12 @@ void FvFlyingCreviceDragon::OnStartup(Entity* self) {
 	self->AddTimer("waypoint", 5);
 }
 
-void FvFlyingCreviceDragon::OnTimerDone(Entity* self, std::string timerName) {
+void FvFlyingCreviceDragon::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FvFlyingCreviceDragon::OnTimerDone>();
+}
+
+void FvFlyingCreviceDragon::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "waypoint") {
 		auto point = self->GetVar<int32_t>(u"waypoint");
 
