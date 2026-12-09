@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 /**
  * Inherits regular scripts and provides functionality for objects to spawn a set of powerups over time by setting some
@@ -18,6 +19,7 @@ public:
 	 * \param self the object this script belongs to
 	 */
 	static void OnTemplateStartup(Entity* self);
-	void OnTimerDone(Entity* self, std::string message) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 };
 

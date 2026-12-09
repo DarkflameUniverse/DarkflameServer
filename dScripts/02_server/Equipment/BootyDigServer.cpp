@@ -1,4 +1,5 @@
 #include "BootyDigServer.h"
+#include "GeneralUtils.h"
 #include "EntityManager.h"
 #include "RenderComponent.h"
 #include "MissionComponent.h"
@@ -13,7 +14,13 @@ void BootyDigServer::OnStartup(Entity* self) {
 	}
 }
 
-void BootyDigServer::OnPlayerLoaded(Entity* self, Entity* player) {
+void BootyDigServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&BootyDigServer::OnPlayerLoaded>();
+	registrar.Register<&BootyDigServer::OnFireEventServerSide>();
+}
+
+void BootyDigServer::OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event) {
+	[[maybe_unused]] Entity* player = event.sender;
 	auto* zoneControlObject = Game::entityManager->GetZoneControlEntity();
 	if (zoneControlObject != nullptr) {
 		zoneControlObject->OnFireEventServerSide(self, "CheckForPropertyOwner");
@@ -21,8 +28,12 @@ void BootyDigServer::OnPlayerLoaded(Entity* self, Entity* player) {
 }
 
 void
-BootyDigServer::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-	int32_t param3) {
+BootyDigServer::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 
 	auto propertyOwner = self->GetNetworkVar<std::string>(u"PropertyOwnerID");
 	auto* player = self->GetParentEntity();

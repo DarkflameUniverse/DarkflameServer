@@ -14,7 +14,15 @@ void DamagingPets::OnStartup(Entity* self) {
 	}
 }
 
-void DamagingPets::OnPlayerLoaded(Entity* self, Entity* player) {
+void DamagingPets::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&DamagingPets::OnPlayerLoaded>();
+	registrar.Register<&DamagingPets::OnNotifyPetTamingMinigame>();
+	registrar.Register<&DamagingPets::OnSkillEventFired>();
+	registrar.Register<&DamagingPets::OnTimerDone>();
+}
+
+void DamagingPets::OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event) {
+	[[maybe_unused]] Entity* player = event.sender;
 
 	// Makes it so that new players also see the effect
 	self->AddCallbackTimer(2.5f, [self]() {
@@ -34,7 +42,9 @@ void DamagingPets::OnPlayerLoaded(Entity* self, Entity* player) {
 		});
 }
 
-void DamagingPets::OnNotifyPetTamingMinigame(Entity* self, Entity* tamer, ePetTamingNotifyType type) {
+void DamagingPets::OnNotifyPetTamingMinigame(Entity* self, GameMessages::NotifyPetTamingMinigameEvent& event) {
+	[[maybe_unused]] Entity* tamer = event.sender;
+	[[maybe_unused]] ePetTamingNotifyType type = event.msg.notifyType;
 	switch (type) {
 	case ePetTamingNotifyType::SUCCESS:
 	case ePetTamingNotifyType::BEGIN:
@@ -53,7 +63,9 @@ void DamagingPets::OnNotifyPetTamingMinigame(Entity* self, Entity* tamer, ePetTa
 	}
 }
 
-void DamagingPets::OnSkillEventFired(Entity* self, Entity* caster, const std::string& message) {
+void DamagingPets::OnSkillEventFired(Entity* self, GameMessages::SkillEventFired& msg) {
+	[[maybe_unused]] Entity* caster = msg.caster;
+	[[maybe_unused]] const std::string& message = msg.message;
 	const auto infoForPet = GetPetInfo(self);
 	if (infoForPet.skill == message) {
 
@@ -67,7 +79,8 @@ void DamagingPets::OnSkillEventFired(Entity* self, Entity* caster, const std::st
 	}
 }
 
-void DamagingPets::OnTimerDone(Entity* self, std::string message) {
+void DamagingPets::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string message = msg.name;
 	if (message == "GoEvil") {
 		MakeUntamable(self);
 	}

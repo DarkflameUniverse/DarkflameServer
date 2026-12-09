@@ -1,4 +1,5 @@
 #include "DLUVanityTeleportingObject.h"
+#include "GeneralUtils.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "dServer.h"
@@ -15,7 +16,12 @@ void DLUVanityTeleportingObject::OnStartup(Entity* self) {
 	self->AddTimer("setupTeleport", m_TeleportInterval);
 }
 
-void DLUVanityTeleportingObject::OnTimerDone(Entity* self, std::string timerName) {
+void DLUVanityTeleportingObject::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&DLUVanityTeleportingObject::OnTimerDone>();
+}
+
+void DLUVanityTeleportingObject::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "setupTeleport") {
 		RenderComponent::PlayAnimation(self, u"interact");
 		GameMessages::PlayFXEffect(self->GetObjectID(), 6478, u"teleportBeam", "teleportBeam").Send(UNASSIGNED_SYSTEM_ADDRESS);

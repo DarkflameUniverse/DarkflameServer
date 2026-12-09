@@ -1,12 +1,15 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class PersonalFortress : public CppScripts::Script
 {
 public:
 	void OnStartup(Entity* self) override;
 
-	void OnDie(Entity* self, Entity* killer) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
 
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void OnDie(Entity* self, GameMessages::DieEvent& event);
+
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 };

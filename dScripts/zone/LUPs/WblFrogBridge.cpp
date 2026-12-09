@@ -16,7 +16,15 @@ void WblFrogBridge::OnStartup(Entity* self) {
 	self->SetVar<bool>(u"TongueOut", false);
 }
 
-void WblFrogBridge::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void WblFrogBridge::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&WblFrogBridge::OnProximityUpdate>();
+	registrar.Register<&WblFrogBridge::OnTimerDone>();
+}
+
+void WblFrogBridge::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (name == "frog" && status == "ENTER") StickOutTongue(self);
 }
 
@@ -42,7 +50,8 @@ void WblFrogBridge::StickOutTongue(Entity* self) {
 	}
 }
 
-void WblFrogBridge::OnTimerDone(Entity* self, std::string timerName) {
+void WblFrogBridge::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	// Back one piece a second, from the tip, then 7 seconds before the frog looks for players again
 	if (timerName == "tongueWait") {
 		self->AddTimer("back4", 1.0f);

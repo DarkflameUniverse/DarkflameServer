@@ -8,7 +8,13 @@ void PetFromObjectServer::OnStartup(Entity* self) {
 	self->AddTimer("killSelf", 45.0f);
 }
 
-void PetFromObjectServer::OnTimerDone(Entity* self, std::string timerName) {
+void PetFromObjectServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&PetFromObjectServer::OnTimerDone>();
+	registrar.Register<&PetFromObjectServer::OnNotifyPetTamingMinigame>();
+}
+
+void PetFromObjectServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "killSelf") {
 		const auto* petComponent = self->GetComponent<PetComponent>();
 		if (petComponent == nullptr || petComponent->GetOwner() != nullptr)
@@ -17,7 +23,9 @@ void PetFromObjectServer::OnTimerDone(Entity* self, std::string timerName) {
 	}
 }
 
-void PetFromObjectServer::OnNotifyPetTamingMinigame(Entity* self, Entity* tamer, ePetTamingNotifyType type) {
+void PetFromObjectServer::OnNotifyPetTamingMinigame(Entity* self, GameMessages::NotifyPetTamingMinigameEvent& event) {
+	[[maybe_unused]] Entity* tamer = event.sender;
+	[[maybe_unused]] ePetTamingNotifyType type = event.msg.notifyType;
 	switch (type) {
 	case ePetTamingNotifyType::BEGIN:
 		self->CancelAllTimers();

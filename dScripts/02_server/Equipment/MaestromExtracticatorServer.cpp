@@ -14,7 +14,17 @@ void MaestromExtracticatorServer::OnStartup(Entity* self) {
 	self->AddTimer("RemoveSample", destroyAfterNoSampleTime);
 }
 
-void MaestromExtracticatorServer::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void MaestromExtracticatorServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&MaestromExtracticatorServer::OnFireEventServerSide>();
+	registrar.Register<&MaestromExtracticatorServer::OnTimerDone>();
+}
+
+void MaestromExtracticatorServer::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	if (sender == nullptr) return;
 
 	if (args == "attemptCollection") {
@@ -38,7 +48,8 @@ float MaestromExtracticatorServer::PlayAnimAndReturnTime(Entity* self, std::stri
 	return RenderComponent::PlayAnimation(self, animID);
 }
 
-void MaestromExtracticatorServer::OnTimerDone(Entity* self, std::string timerName) {
+void MaestromExtracticatorServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "RemoveSample") {
 		self->ScheduleKillAfterUpdate();
 	} else if (timerName == "PlayFail") {
