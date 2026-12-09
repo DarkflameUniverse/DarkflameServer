@@ -286,6 +286,9 @@ public:
 		m_StateDirty = true;
 	}
 private:
+	// The object's script hears of the state (RebuildNotifyState)
+	void NotifyScriptOfState();
+
 
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 	/**

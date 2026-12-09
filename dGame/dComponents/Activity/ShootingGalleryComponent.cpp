@@ -1,4 +1,5 @@
 #include "ShootingGalleryComponent.h"
+#include "ScriptComponent.h"
 #include "EntityManager.h"
 #include "ScriptedActivityComponent.h"
 #include "ActivityMessages.h"
@@ -97,7 +98,7 @@ bool ShootingGalleryComponent::MsgUpdateShootingGalleryRotation(GameMessages::Ne
 bool ShootingGalleryComponent::MsgShootingGalleryFire(GameMessages::NetGameMsgEvent<GameMessages::ShootingGalleryFire>& event) {
 	// Only the player in the cannon fires it
 	if (!FromThePlayerInTheCannon(event.IsFromClient(), event.sender, m_CurrentPlayerID)) return false;
-	m_Parent->OnShootingGalleryFire(event.msg);
+	ScriptComponent::Forward(*m_Parent, event);
 	return true;
 }
 

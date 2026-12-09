@@ -273,13 +273,9 @@ public:
 	void OnFireEventServerSide(Entity* sender, std::string args, int32_t param1 = -1, int32_t param2 = -1, int32_t param3 = -1, bool fromClient = false);
 	// The zone is loaded (the zone control object; maxPlayersSoft: how many players the instance was started for)
 	void OnZoneLoadedInfo(const GameMessages::ZoneLoadedInfo& info);
-	void OnActivityStateChangeRequest(const LWOOBJID senderID, const int32_t value1, const int32_t value2,
-		const std::u16string& stringValue);
-	void OnCinematicUpdate(Entity* self, Entity* sender, eCinematicEvent event, const std::u16string& pathName,
-		float_t pathTime, float_t totalTime, int32_t waypoint);
 
+	// Sends NotifyObject (from sender) to every client and to this object's script
 	void NotifyObject(Entity* sender, const std::string& name, int32_t param1 = 0, int32_t param2 = 0);
-	void OnEmoteReceived(int32_t emote, Entity* target);
 
 	// The client's RequestUse of this object by user: the INTERACT trigger and the script's OnUse (not for the mission
 	// choice of a multi-interact use), then the components' RequestUse handlers.
@@ -292,20 +288,16 @@ public:
 
 	void OnZonePropertyEditBegin();
 	void OnZonePropertyEditEnd();
-	void OnZonePropertyModelEquipped();
 	void OnZonePropertyModelPlaced(Entity* player);
 	void OnZonePropertyModelPickedUp(Entity* player);
 	void OnZonePropertyModelRemoved(Entity* player);
 	void OnZonePropertyModelRemovedWhileEquipped(Entity* player);
-	void OnZonePropertyModelRotated(Entity* player);
 	void OnActivityNotify(GameMessages::ActivityNotify& notify);
-	void OnShootingGalleryFire(GameMessages::ShootingGalleryFire& notify);
 	void OnChildLoaded(GameMessages::ChildLoaded& childLoaded);
 	void NotifyPlayerResurrectionFinished(GameMessages::PlayerResurrectionFinished& msg);
 
-	void OnMessageBoxResponse(Entity* sender, int32_t button, const std::u16string& identifier, const std::u16string& userData);
-	void OnChoiceBoxResponse(Entity* sender, int32_t button, const std::u16string& buttonIdentifier, const std::u16string& identifier);
-	void RequestActivityExit(Entity* sender, LWOOBJID player, bool canceled);
+	// The object's script hears that player leaves its activity (canceled: the player asked to)
+	void RequestActivityExit(LWOOBJID player, bool canceled);
 
 	void Smash(const LWOOBJID source = LWOOBJID_EMPTY, const eKillType killType = eKillType::VIOLENT, const std::u16string& deathType = u"");
 	void Kill(Entity* murderer = nullptr, const eKillType killType = eKillType::SILENT);

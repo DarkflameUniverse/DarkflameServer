@@ -261,6 +261,39 @@ TEST_F(ScriptMessageTests, ValidatedClientMessageReachesConvertedScript) {
 	EXPECT_EQ(script.boxSender, player.get());
 }
 
+// Server sends: a FireEvent and a NotifyObject name the object that sent them, a death the killer
+TEST_F(ScriptMessageTests, ServerSendsReachConvertedScript) {
+	Registered script;
+	Attach(script);
+	object->OnFireEventServerSide(player.get(), "go", 7);
+	EXPECT_EQ(script.fireEvents, std::vector<std::string>{ "go" });
+	EXPECT_EQ(script.fireSender, player.get());
+	EXPECT_EQ(script.fireParam, 7);
+
+	object->NotifyObject(player.get(), "hello", 1, 2);
+	EXPECT_EQ(script.notifyName, u"hello");
+	EXPECT_EQ(script.notifySender, player.get());
+	EXPECT_EQ(script.notifyParam, 2);
+
+	// As Entity::Kill sends it
+	GameMessages::DieEvent die;
+	die.sender = player.get();
+	object->HandleMsg(die);
+	EXPECT_EQ(script.deaths, 1);
+	EXPECT_EQ(script.killer, player.get());
+}
+
+// An object's timer running out reaches the script as TimerDone
+TEST_F(ScriptMessageTests, TimerReachesScript) {
+	Registered script;
+	Attach(script);
+	object->AddTimer("tick", 0.1f);
+	// The first update starts the timer, the next one runs it out
+	object->Update(0.0f);
+	object->Update(0.2f);
+	EXPECT_EQ(script.timers, std::vector<std::string>{ "tick" });
+}
+
 // The messages a script hears of through a forwarder are never read from a client: none is in the client table
 TEST_F(ScriptMessageTests, ForwardedScriptMessagesAreNotClientMessages) {
 	using enum MessageType::Game;

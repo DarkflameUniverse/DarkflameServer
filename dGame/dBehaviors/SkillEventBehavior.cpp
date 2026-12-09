@@ -1,4 +1,5 @@
 #include "SkillEventBehavior.h"
+#include "ScriptMessages.h"
 #include "BehaviorBranchContext.h"
 #include "BehaviorContext.h"
 #include "EntityManager.h"
@@ -10,7 +11,10 @@ void SkillEventBehavior::Handle(BehaviorContext* context, RakNet::BitStream& bit
 	auto* caster = Game::entityManager->GetEntity(context->originator);
 
 	if (caster != nullptr && target != nullptr && !this->m_effectHandle.empty()) {
-		target->GetScript()->OnSkillEventFired(target, caster, this->m_effectHandle);
+		GameMessages::SkillEventFired fired;
+		fired.caster = caster;
+		fired.message = this->m_effectHandle;
+		target->HandleMsg(fired);
 	}
 }
 
@@ -19,6 +23,9 @@ void SkillEventBehavior::Calculate(BehaviorContext* context, RakNet::BitStream& 
 	auto* caster = Game::entityManager->GetEntity(context->originator);
 
 	if (caster != nullptr && target != nullptr && !this->m_effectHandle.empty()) {
-		target->GetScript()->OnSkillEventFired(target, caster, this->m_effectHandle);
+		GameMessages::SkillEventFired fired;
+		fired.caster = caster;
+		fired.message = this->m_effectHandle;
+		target->HandleMsg(fired);
 	}
 }

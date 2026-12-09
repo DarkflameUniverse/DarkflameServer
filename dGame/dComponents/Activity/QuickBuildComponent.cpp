@@ -1,4 +1,5 @@
 #include "QuickBuildComponent.h"
+#include "ScriptMessages.h"
 #include "CDClientManager.h"
 #include "CDRebuildComponentTable.h"
 #include "Entity.h"
@@ -495,11 +496,12 @@ void QuickBuildComponent::StartQuickBuild(Entity* const user) {
 			movingPlatform->OnQuickBuildInitilized();
 		}
 
-		auto* script = m_Parent->GetScript();
-		script->OnQuickBuildStart(m_Parent, user);
+		GameMessages::RebuildStart rebuildStart;
+		rebuildStart.user = user;
+		m_Parent->HandleMsg(rebuildStart);
 
 		// Notify scripts and possible subscribers
-		script->OnQuickBuildNotifyState(m_Parent, m_State);
+		NotifyScriptOfState();
 		for (const auto& cb : m_QuickBuildStateCallbacks)
 			cb(m_State);
 	}
@@ -586,9 +588,8 @@ void QuickBuildComponent::CompleteQuickBuild(Entity* const user) {
 	}
 
 	// Notify scripts
-	auto* script = m_Parent->GetScript();
-	script->OnQuickBuildComplete(m_Parent, user);
-	script->OnQuickBuildNotifyState(m_Parent, m_State);
+	m_Parent->GetScript()->OnQuickBuildComplete(m_Parent, user);
+	NotifyScriptOfState();
 
 	// Notify subscribers
 	for (const auto& callback : m_QuickBuildStateCallbacks)
@@ -648,7 +649,7 @@ void QuickBuildComponent::ResetQuickBuild(const bool failed) {
 	Game::entityManager->SerializeEntity(m_Parent);
 
 	// Notify scripts and possible subscribers
-	m_Parent->GetScript()->OnQuickBuildNotifyState(m_Parent, m_State);
+	NotifyScriptOfState();
 	for (const auto& cb : m_QuickBuildStateCallbacks)
 		cb(m_State);
 
@@ -693,7 +694,7 @@ void QuickBuildComponent::CancelQuickBuild(Entity* const entity, const eQuickBui
 		RefundItemCosts();
 
 		// Notify scripts and possible subscribers
-		m_Parent->GetScript()->OnQuickBuildNotifyState(m_Parent, m_State);
+		NotifyScriptOfState();
 		for (const auto& cb : m_QuickBuildStateCallbacks)
 			cb(m_State);
 
@@ -809,3 +810,11 @@ bool QuickBuildComponent::MsgRebuildCancel(GameMessages::NetGameMsgEvent<GameMes
 	return true;
 }
 
+
+void QuickBuildComponent::NotifyScriptOfState() {
+	GameMessages::NetGameMsgEvent<GameMessages::RebuildNotifyState> notify;
+	notify.msg.target = m_Parent->GetObjectID();
+	notify.msg.state = m_State;
+	notify.target = m_Parent->GetObjectID();
+	m_Parent->HandleMsg(notify);
+}

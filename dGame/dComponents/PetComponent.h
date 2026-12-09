@@ -266,6 +266,9 @@ public:
 	void AddDrainImaginationTimer(bool fromTaming = false);
 
 private:
+	// The pet's script hears of a taming event (NotifyPetTamingMinigame naming the tamer)
+	void NotifyScriptOfTaming(Entity* const tamer, const ePetTamingNotifyType type);
+
 	friend class PlayerPetReceivedTests; // the tests put pets in the taming and out states directly
 
 	/**

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include "ScriptComponent.h"
 #include "RailActivatorComponent.h"
 #include "ObjectMessages.h"
 #include "CDClientManager.h"
@@ -40,7 +41,7 @@ bool RailActivatorComponent::MsgPlayerRailArrivedNotification(GameMessages::NetG
 	auto* const rider = event.sender;
 	if (!event.IsFromClient() || !rider) return false;
 	if (std::find(m_EntitiesOnRail.begin(), m_EntitiesOnRail.end(), rider->GetObjectID()) == m_EntitiesOnRail.end()) return false;
-	m_Parent->GetScript()->OnPlayerRailArrived(m_Parent, rider, event.msg.pathName, event.msg.waypointNumber);
+	ScriptComponent::Forward(*m_Parent, event);
 	// The activator tells the scripts that asked to hear of its riders
 	m_Parent->NotifyPlayerRailArrived(event.msg.pathName, event.msg.waypointNumber);
 	return true;

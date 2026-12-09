@@ -4,6 +4,7 @@
  */
 
 #include <ctime>
+#include "ScriptComponent.h"
 #include <limits>
 #include <ranges>
 #include <sstream>
@@ -819,7 +820,8 @@ bool MissionComponent::MsgRespondToMission(GameMessages::NetGameMsgEvent<GameMes
 		return true;
 	}
 
-	offerer->GetScript()->OnRespondToMission(offerer, msg.missionID, Game::entityManager->GetEntity(msg.playerID), msg.rewardItem);
+	// The giver's script hears of it (as it is: the player the message names answered)
+	ScriptComponent::Forward(*offerer, event);
 	return true;
 }
 

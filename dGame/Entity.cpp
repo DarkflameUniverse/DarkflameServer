@@ -18,6 +18,9 @@
 #include "MovementMessages.h"
 #include "ObjectMessages.h"
 #include "PlayerMessages.h"
+#include "ScriptMessages.h"
+#include "CombatMessages.h"
+#include "ActivityMessages.h"
 #include "EntityManager.h"
 #include "dZoneManager.h"
 #include "Zone.h"
@@ -223,8 +226,10 @@ Entity::~Entity() {
 		if (auto* property = PropertyManagementComponent::Instance()) property->OnPlayerRemoved(*this);
 
 		auto* zoneControl = Game::entityManager->GetZoneControlEntity();
+		GameMessages::PlayerExit playerExit;
+		playerExit.player = this;
 		if (zoneControl) {
-			zoneControl->GetScript()->OnPlayerExit(zoneControl, this);
+			zoneControl->HandleMsg(playerExit);
 			// Out of the minigame's team, after the zone script has seen it leave
 			if (auto* const minigame = zoneControl->GetComponent<MiniGameControlComponent>()) minigame->OnPlayerRemoved(m_ObjectID);
 		}
@@ -232,7 +237,7 @@ Entity::~Entity() {
 		std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPTED_ACTIVITY);
 		for (Entity* scriptEntity : scriptedActs) {
 			if (zoneControl && scriptEntity->GetObjectID() != zoneControl->GetObjectID()) { // Don't want to trigger twice on instance worlds
-				scriptEntity->GetScript()->OnPlayerExit(scriptEntity, this);
+				scriptEntity->HandleMsg(playerExit);
 			}
 		}
 	}
@@ -904,7 +909,9 @@ void Entity::Update(const float deltaTime) {
 			auto timerName = timer.GetName();
 			m_Timers.erase(m_Timers.begin() + timerPosition);
 			Profiler::Scope profile("Script timer", Profiler::Phase::SCRIPTS);
-			GetScript()->OnTimerDone(this, timerName);
+			GameMessages::TimerDone timerDone;
+			timerDone.name = timerName;
+			HandleMsg(timerDone);
 			VanityUtilities::OnTimerDone(this, timerName);
 
 			TriggerEvent(eTriggerEventType::TIMER_DONE, this);
@@ -977,7 +984,11 @@ void Entity::OnCollisionProximity(LWOOBJID otherEntity, const std::string& proxN
 	Entity* const other = Game::entityManager->GetEntity(otherEntity);
 	if (!other) return;
 
-	GetScript()->OnProximityUpdate(this, other, proxName, status);
+	GameMessages::ProximityUpdate proximityUpdate;
+	proximityUpdate.other = other;
+	proximityUpdate.name = proxName;
+	proximityUpdate.status = status;
+	HandleMsg(proximityUpdate);
 	VanityUtilities::OnProximityUpdate(this, other, proxName, status);
 
 	auto* const rocketComp = GetComponent<RocketLaunchpadControlComponent>();
@@ -990,7 +1001,9 @@ void Entity::OnCollisionPhantom(const LWOOBJID otherEntity) {
 	auto* other = Game::entityManager->GetEntity(otherEntity);
 	if (!other) return;
 
-	GetScript()->OnCollisionPhantom(this, other);
+	GameMessages::CollisionPhantom collision;
+	collision.other = other;
+	HandleMsg(collision);
 
 	for (const auto& callback : m_PhantomCollisionCallbacks) {
 		callback(other);
@@ -1033,7 +1046,9 @@ void Entity::OnCollisionLeavePhantom(const LWOOBJID otherEntity) {
 	auto* const other = Game::entityManager->GetEntity(otherEntity);
 	if (!other) return;
 
-	GetScript()->OnOffCollisionPhantom(this, other);
+	GameMessages::OffCollisionPhantom offCollision;
+	offCollision.other = other;
+	HandleMsg(offCollision);
 
 	TriggerEvent(eTriggerEventType::EXIT, other);
 
@@ -1053,11 +1068,22 @@ void Entity::OnCollisionLeavePhantom(const LWOOBJID otherEntity) {
 }
 
 void Entity::OnZoneLoadedInfo(const GameMessages::ZoneLoadedInfo& info) {
-	GetScript()->OnZoneLoadedInfo(this, info);
+	auto zoneLoadedInfo = info;
+	HandleMsg(zoneLoadedInfo);
 }
 
 void Entity::OnFireEventServerSide(Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3, bool fromClient) {
-	GetScript()->OnFireEventServerSide(this, sender, args, param1, param2, param3);
+	// The script hears of it as a server send naming the object that fired it
+	GameMessages::NetGameMsgEvent<GameMessages::FireEventServerSide> fireEvent;
+	fireEvent.msg.target = m_ObjectID;
+	fireEvent.msg.args = GeneralUtils::UTF8ToUTF16(args);
+	fireEvent.msg.param1 = param1;
+	fireEvent.msg.param2 = param2;
+	fireEvent.msg.param3 = param3;
+	fireEvent.msg.senderID = sender ? sender->GetObjectID() : LWOOBJID_EMPTY;
+	fireEvent.target = m_ObjectID;
+	fireEvent.sender = sender;
+	ScriptComponent::Forward(*this, fireEvent);
 	// The client's triggers take OnCustomEvent from the FireEvent message (the NJ Fire Temple doors start pathing on one)
 	if (!fromClient) TriggerEvent(eTriggerEventType::CUSTOM_EVENT, sender);
 	// The scripts that asked to hear of this object's FireEvents (a Lua notification request); a copy, as one may cancel
@@ -1070,32 +1096,26 @@ void Entity::OnFireEventServerSide(Entity* sender, std::string args, int32_t par
 	}
 }
 
-void Entity::OnActivityStateChangeRequest(LWOOBJID senderID, int32_t value1, int32_t value2, const std::u16string& stringValue) {
-	GetScript()->OnActivityStateChangeRequest(this, senderID, value1, value2, stringValue);
-}
-
-void Entity::OnCinematicUpdate(Entity* self, Entity* sender, eCinematicEvent event, const std::u16string& pathName,
-	float_t pathTime, float_t totalTime, int32_t waypoint) {
-	GetScript()->OnCinematicUpdate(self, sender, event, pathName, pathTime, totalTime, waypoint);
-}
-
 void Entity::NotifyObject(Entity* sender, const std::string& name, int32_t param1, int32_t param2) {
-	GameMessages::NotifyObject(GetObjectID(), sender->GetObjectID(), GeneralUtils::ASCIIToUTF16(name)).Send(UNASSIGNED_SYSTEM_ADDRESS);
+	GameMessages::NotifyObject notify(GetObjectID(), sender->GetObjectID(), GeneralUtils::ASCIIToUTF16(name));
+	notify.Send(UNASSIGNED_SYSTEM_ADDRESS);
 
-	GetScript()->OnNotifyObject(this, sender, name, param1, param2);
-}
-
-void Entity::OnEmoteReceived(const int32_t emote, Entity* target) {
-	GetScript()->OnEmoteReceived(this, emote, target);
+	// The script hears of it as a server send naming the object that notified it
+	GameMessages::NetGameMsgEvent<GameMessages::NotifyObject> notifyEvent(notify);
+	notifyEvent.msg.param1 = param1;
+	notifyEvent.msg.param2 = param2;
+	notifyEvent.sender = sender;
+	HandleMsg(notifyEvent);
 }
 
 void Entity::RequestUse(const GameMessages::RequestUse& msg, Entity& user) {
+	GameMessages::RequestUseEvent event(msg, user);
 	if (!msg.IsMissionChoice()) {
 		TriggerEvent(eTriggerEventType::INTERACT, &user);
-		GetScript()->OnUse(this, &user);
+		// The script hears of the use before the components (as it always has)
+		ScriptComponent::Forward(*this, event);
 	}
 
-	GameMessages::RequestUseEvent event(msg, user);
 	HandleMsg(event);
 }
 
@@ -1107,12 +1127,17 @@ void Entity::OnUse(Entity* originator) {
 }
 
 void Entity::OnHitOrHealResult(Entity* attacker, int32_t damage) {
-	GetScript()->OnHitOrHealResult(this, attacker, damage);
+	GameMessages::HitOrHealResult result;
+	result.attacker = attacker;
+	result.damage = damage;
+	HandleMsg(result);
 }
 
 void Entity::OnHit(Entity* attacker) {
 	TriggerEvent(eTriggerEventType::HIT, attacker);
-	GetScript()->OnHit(this, attacker);
+	GameMessages::OnHit hit;
+	hit.attacker = attacker;
+	HandleMsg(hit);
 }
 
 void Entity::OnZonePropertyEditBegin() {
@@ -1123,48 +1148,36 @@ void Entity::OnZonePropertyEditEnd() {
 	GetScript()->OnZonePropertyEditEnd(this);
 }
 
-void Entity::OnZonePropertyModelEquipped() {
-	GetScript()->OnZonePropertyModelEquipped(this);
-}
-
 void Entity::OnZonePropertyModelPlaced(Entity* player) {
-	GetScript()->OnZonePropertyModelPlaced(this, player);
+	GameMessages::ZonePropertyModelPlaced placed;
+	placed.player = player;
+	HandleMsg(placed);
 }
 
 void Entity::OnZonePropertyModelPickedUp(Entity* player) {
-	GetScript()->OnZonePropertyModelPickedUp(this, player);
+	GameMessages::ZonePropertyModelPickedUp pickedUp;
+	pickedUp.player = player;
+	HandleMsg(pickedUp);
 }
 
 void Entity::OnZonePropertyModelRemoved(Entity* player) {
-	GetScript()->OnZonePropertyModelRemoved(this, player);
+	GameMessages::ZonePropertyModelRemoved removed;
+	removed.player = player;
+	HandleMsg(removed);
 }
 
 void Entity::OnZonePropertyModelRemovedWhileEquipped(Entity* player) {
-	GetScript()->OnZonePropertyModelRemovedWhileEquipped(this, player);
-}
-
-void Entity::OnZonePropertyModelRotated(Entity* player) {
-	GetScript()->OnZonePropertyModelRotated(this, player);
-}
-
-void Entity::OnMessageBoxResponse(Entity* sender, int32_t button, const std::u16string& identifier, const std::u16string& userData) {
-	GetScript()->OnMessageBoxResponse(this, sender, button, identifier, userData);
-}
-
-void Entity::OnChoiceBoxResponse(Entity* sender, int32_t button, const std::u16string& buttonIdentifier, const std::u16string& identifier) {
-	GetScript()->OnChoiceBoxResponse(this, sender, button, buttonIdentifier, identifier);
+	GameMessages::ZonePropertyModelRemovedWhileEquipped removed;
+	removed.player = player;
+	HandleMsg(removed);
 }
 
 void Entity::OnActivityNotify(GameMessages::ActivityNotify& notify) {
-	GetScript()->OnActivityNotify(this, notify);
-}
-
-void Entity::OnShootingGalleryFire(GameMessages::ShootingGalleryFire& fire) {
-	GetScript()->OnShootingGalleryFire(*this, fire);
+	HandleMsg(notify);
 }
 
 void Entity::OnChildLoaded(GameMessages::ChildLoaded& childLoaded) {
-	GetScript()->OnChildLoaded(*this, childLoaded);
+	HandleMsg(childLoaded);
 }
 
 void Entity::NotifyPlayerResurrectionFinished(GameMessages::PlayerResurrectionFinished& msg) {
@@ -1176,8 +1189,13 @@ void Entity::NotifyPlayerResurrectionFinished(GameMessages::PlayerResurrectionFi
 	}
 }
 
-void Entity::RequestActivityExit(Entity* sender, LWOOBJID player, bool canceled) {
-	GetScript()->OnRequestActivityExit(sender, player, canceled);
+void Entity::RequestActivityExit(LWOOBJID player, bool canceled) {
+	GameMessages::NetGameMsgEvent<GameMessages::RequestActivityExit> exit;
+	exit.msg.target = m_ObjectID;
+	exit.msg.userID = player;
+	exit.msg.bUserCancel = canceled;
+	exit.target = m_ObjectID;
+	ScriptComponent::Forward(*this, exit);
 }
 
 CppScripts::Script* const Entity::GetScript() const {
@@ -1217,7 +1235,14 @@ void Entity::Kill(Entity* murderer, const eKillType killType) {
 
 	//お前はもう死んでいる
 
-	GetScript()->OnDie(this, murderer);
+	// Die as a server send naming the killer
+	GameMessages::NetGameMsgEvent<GameMessages::Die> die;
+	die.msg.target = m_ObjectID;
+	die.msg.killerID = murderer ? murderer->GetObjectID() : LWOOBJID_EMPTY;
+	die.msg.killType = killType;
+	die.target = m_ObjectID;
+	die.sender = murderer;
+	HandleMsg(die);
 
 	if (m_Spawner != nullptr) {
 		m_Spawner->NotifyOfEntityDeath(m_ObjectID);
@@ -2046,7 +2071,7 @@ bool Entity::MsgGetFactionTokenType(GameMessages::GetFactionTokenType& tokenMsg)
 }
 
 bool Entity::MsgChildRemoved(GameMessages::ChildRemoved& msg) {
-	GetScript()->OnChildRemoved(*this, msg);
+	ScriptComponent::Forward(*this, msg);
 	return true;
 }
 
