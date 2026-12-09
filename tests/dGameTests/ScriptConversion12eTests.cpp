@@ -110,8 +110,8 @@
 #include "ai/WILD/WildNinjaSensei.h"
 #include "ai/WILD/WildNinjaStudent.h"
 #include "ai/WILD/WildPants.h"
-// The scripts 50.12e converted (Enemy, Objects, ai/*): each registers the messages it handles at its script component.
-// Scripts whose base class is not converted yet keep the transitional hooks of that base, so only the messages are checked
+// The scripts 50.12e converted (Enemy, Objects, ai/*): each registers the messages it handles at its script component,
+// and none is left on the transitional hooks
 class ScriptConversion12eTests : public GameDependenciesTest {
 protected:
 	void SetUp() override {
@@ -121,13 +121,13 @@ protected:
 	void TearDown() override { TearDownDependencies(); }
 
 	template<typename T, typename... Args>
-	void ExpectRegistered(const std::vector<MessageType::Game>& messages, const bool legacyBase = false, Args... args) {
+	void ExpectRegistered(const std::vector<MessageType::Game>& messages, Args... args) {
 		T script{ args... };
 		info.lot = 0;
 		Entity object(0x1000000000000040LL, info);
 		auto* const component = object.AddComponent<ScriptComponent>(-1, "", false);
 		component->SetScript(&script);
-		if (!legacyBase) EXPECT_FALSE(component->UsesLegacyHooks()) << typeid(T).name();
+		EXPECT_FALSE(component->UsesLegacyHooks()) << typeid(T).name();
 		for (const auto id : messages) {
 			EXPECT_TRUE(component->HandlesMessage(id)) << typeid(T).name() << " " << static_cast<int>(id);
 		}
@@ -138,16 +138,16 @@ TEST_F(ScriptConversion12eTests, EveryConvertedScriptRegistersItsMessages) {
 	using enum MessageType::Game;
 	ExpectRegistered<BossSpiderQueenEnemyServer>({ PROXIMITY_UPDATE, FIRE_EVENT_SERVER_SIDE, NOTIFY_OBJECT, DIE, CAST_SKILL, TIMER_DONE, HIT_OR_HEAL_RESULT });
 	ExpectRegistered<AmDarklingDragon>({ DIE, HIT_OR_HEAL_RESULT, TIMER_DONE, FIRE_EVENT_SERVER_SIDE });
-	ExpectRegistered<AmSkeletonEngineer>({ ON_HIT }, true);
+	ExpectRegistered<AmSkeletonEngineer>({ ON_HIT });
 	ExpectRegistered<FvMaelstromCavalry>({ DIE });
 	ExpectRegistered<FvMaelstromDragon>({ DIE, HIT_OR_HEAL_RESULT, TIMER_DONE, FIRE_EVENT_SERVER_SIDE });
 	ExpectRegistered<BaseEnemyMech>({ DIE });
 	ExpectRegistered<CountdownDestroyAI>({ ON_HIT, TIMER_DONE });
 	ExpectRegistered<GfApeSmashingQB>({ TIMER_DONE });
 	ExpectRegistered<TreasureChestDragonServer>({ REQUEST_USE });
-	ExpectRegistered<WaveBossHammerling>({ FIRE_EVENT_SERVER_SIDE }, true);
-	ExpectRegistered<WaveBossHorsemen>({ FIRE_EVENT_SERVER_SIDE }, true);
-	ExpectRegistered<WaveBossSpiderling>({ FIRE_EVENT_SERVER_SIDE }, true);
+	ExpectRegistered<WaveBossHammerling>({ FIRE_EVENT_SERVER_SIDE });
+	ExpectRegistered<WaveBossHorsemen>({ FIRE_EVENT_SERVER_SIDE });
+	ExpectRegistered<WaveBossSpiderling>({ FIRE_EVENT_SERVER_SIDE });
 	ExpectRegistered<AgSurvivalBuffStation>({ TIMER_DONE });
 	ExpectRegistered<HatchlingPets>({ PROXIMITY_UPDATE, TIMER_DONE });
 	ExpectRegistered<NjSpinnerServer>({ REQUEST_USE, FIRE_EVENT_SERVER_SIDE, PROXIMITY_UPDATE, TIMER_DONE });
@@ -155,7 +155,7 @@ TEST_F(ScriptConversion12eTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<ActMine>({ REBUILD_NOTIFY_STATE, PROXIMITY_UPDATE, TIMER_DONE });
 	ExpectRegistered<ActPlayerDeathTrigger>({ COLLISION_PHANTOM });
 	ExpectRegistered<ActVehicleDeathTrigger>({ COLLISION_PHANTOM });
-	ExpectRegistered<BaseFootRaceManager>({ FIRE_EVENT_SERVER_SIDE }, true);
+	ExpectRegistered<BaseFootRaceManager>({ FIRE_EVENT_SERVER_SIDE });
 	ExpectRegistered<ActSharkPlayerDeathTrigger>({ FIRE_EVENT_SERVER_SIDE });
 	ExpectRegistered<AgBusDoor>({ PROXIMITY_UPDATE, TIMER_DONE });
 	ExpectRegistered<AgFans>({ FIRE_EVENT_SERVER_SIDE, DIE });
@@ -168,7 +168,7 @@ TEST_F(ScriptConversion12eTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<AgShipShake>({ TIMER_DONE });
 	ExpectRegistered<AgSpaceStuff>({ TIMER_DONE });
 	ExpectRegistered<AgSpiderBossMessage>({ COLLISION_PHANTOM, OFF_COLLISION_PHANTOM, TIMER_DONE });
-	ExpectRegistered<AgTurret>({ REBUILD_NOTIFY_STATE, REBUILD_START }, true, false);
+	ExpectRegistered<AgTurret>({ REBUILD_NOTIFY_STATE, REBUILD_START }, false);
 	ExpectRegistered<ActNinjaSensei>({ TIMER_DONE });
 	ExpectRegistered<ActNinjaTurret>({ REBUILD_NOTIFY_STATE, FIRE_EVENT_SERVER_SIDE });
 	ExpectRegistered<ActParadoxPipeFix>({ REBUILD_NOTIFY_STATE });
@@ -191,8 +191,7 @@ TEST_F(ScriptConversion12eTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<TriggerGas>({ COLLISION_PHANTOM, OFF_COLLISION_PHANTOM, TIMER_DONE });
 }
 
-// Part 2: ai/GENERAL, GF, MINIGAME, NP, NS, PETS, PROPERTY, RACING, SPEC, WILD. SGCannon (ActivityManager) and WildMedusa, WildSnake, LupGenericInteract (LuaAIScript)
-// stand on a base that is not converted yet
+// Part 2: ai/GENERAL, GF, MINIGAME, NP, NS, PETS, PROPERTY, RACING, SPEC, WILD
 TEST_F(ScriptConversion12eTests, EveryConvertedAiGeneralScriptRegistersItsMessages) {
 	using enum MessageType::Game;
 	ExpectRegistered<ForceFieldEffect>({ COLLISION_PHANTOM });
@@ -208,7 +207,7 @@ TEST_F(ScriptConversion12eTests, EveryConvertedAiGeneralScriptRegistersItsMessag
 	ExpectRegistered<PetDigBuild>({ DIE });
 	ExpectRegistered<PirateRep>({ MISSION_DIALOGUE_OK });
 	ExpectRegistered<SgTarget>({ TIMER_DONE });
-	ExpectRegistered<SGCannon>({ SHOOTING_GALLERY_FIRE, ACTIVITY_NOTIFY, REQUEST_ACTIVITY_EXIT, NOTIFY_OBJECT }, true);
+	ExpectRegistered<SGCannon>({ SHOOTING_GALLERY_FIRE, ACTIVITY_NOTIFY, REQUEST_ACTIVITY_EXIT, NOTIFY_OBJECT });
 	ExpectRegistered<NpcNpJetpackGuy>({ REQUEST_USE });
 	ExpectRegistered<NpcNpSpacemanBob>({ MISSION_DIALOGUE_OK });
 	ExpectRegistered<PropertyDeathPlane>({ COLLISION_PHANTOM });
@@ -222,7 +221,7 @@ TEST_F(ScriptConversion12eTests, EveryConvertedAiGeneralScriptRegistersItsMessag
 	ExpectRegistered<AgPropGuard>({ MISSION_DIALOGUE_OK });
 	ExpectRegistered<AgPropguards>({ MISSION_DIALOGUE_OK });
 	ExpectRegistered<PropertyFXDamage>({ COLLISION_PHANTOM });
-	ExpectRegistered<FvRaceDragon>({ COLLISION_PHANTOM }, false, "lap_01", 2);
+	ExpectRegistered<FvRaceDragon>({ COLLISION_PHANTOM }, "lap_01", 2);
 	ExpectRegistered<FvRacePillarABCServer>({ COLLISION_PHANTOM, TIMER_DONE });
 	ExpectRegistered<FvRacePillarDServer>({ COLLISION_PHANTOM });
 	ExpectRegistered<FvRaceSmashEggImagineServer>({ DIE });
@@ -231,17 +230,17 @@ TEST_F(ScriptConversion12eTests, EveryConvertedAiGeneralScriptRegistersItsMessag
 	ExpectRegistered<RaceSmashServer>({ DIE });
 	ExpectRegistered<VehicleDeathTriggerWaterServer>({ COLLISION_PHANTOM });
 	ExpectRegistered<RaceImaginationServer>({ ZONE_LOADED_INFO });
-	ExpectRegistered<SpecialCoinSpawner>({ PROXIMITY_UPDATE }, false, uint32_t{ 1 });
-	ExpectRegistered<SpecialPowerupSpawner>({ PROXIMITY_UPDATE }, false, uint32_t{ 1 });
+	ExpectRegistered<SpecialCoinSpawner>({ PROXIMITY_UPDATE }, uint32_t{ 1 });
+	ExpectRegistered<SpecialPowerupSpawner>({ PROXIMITY_UPDATE }, uint32_t{ 1 });
 	ExpectRegistered<SpecialSpeedBuffSpawner>({ PROXIMITY_UPDATE });
 	ExpectRegistered<AllCrateChicken>({ TIMER_DONE });
-	ExpectRegistered<LupGenericInteract>({ REQUEST_USE }, true);
+	ExpectRegistered<LupGenericInteract>({ REQUEST_USE });
 	ExpectRegistered<WildAmbientCrab>({ TIMER_DONE, REQUEST_USE });
 	ExpectRegistered<WildAmbients>({ REQUEST_USE });
 	ExpectRegistered<WildAndScared>({ REQUEST_USE });
 	ExpectRegistered<WildGfGlowbug>({ FIRE_EVENT_SERVER_SIDE, REQUEST_USE });
-	ExpectRegistered<WildMedusa>({ NOTIFY_OBJECT }, true);
-	ExpectRegistered<WildSnake>({ NOTIFY_OBJECT }, true);
+	ExpectRegistered<WildMedusa>({ NOTIFY_OBJECT });
+	ExpectRegistered<WildSnake>({ NOTIFY_OBJECT });
 	ExpectRegistered<WildNinjaBricks>({ NOTIFY_OBJECT });
 	ExpectRegistered<WildNinjaSensei>({ TIMER_DONE });
 	ExpectRegistered<WildNinjaStudent>({ NOTIFY_OBJECT });

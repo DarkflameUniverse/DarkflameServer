@@ -58,8 +58,7 @@
 #include "02_server/Map/njhub/boss_instance/NjMonastryBossInstance.h"
 
 // The scripts 50.12d converted (Map: NS, NT, PR, Property, VE, njhub, plus the AM and General bases they use): each
-// registers the messages it handles at its script component. Scripts whose base class is not converted yet
-// (NtVandaServer, SpawnGryphonServer, NjColeNPC, NjMonastryBossInstance) keep the transitional hooks of that base, so only the messages are checked
+// registers the messages it handles at its script component, and none is left on the transitional hooks
 class ScriptConversion12dTests : public GameDependenciesTest {
 protected:
 	void SetUp() override {
@@ -69,13 +68,13 @@ protected:
 	void TearDown() override { TearDownDependencies(); }
 
 	template<typename T>
-	void ExpectRegistered(const std::vector<MessageType::Game>& messages, const bool legacyBase = false) {
+	void ExpectRegistered(const std::vector<MessageType::Game>& messages) {
 		T script;
 		info.lot = 0;
 		Entity object(0x1000000000000040LL, info);
 		auto* const component = object.AddComponent<ScriptComponent>(-1, "", false);
 		component->SetScript(&script);
-		if (!legacyBase) EXPECT_FALSE(component->UsesLegacyHooks()) << typeid(T).name();
+		EXPECT_FALSE(component->UsesLegacyHooks()) << typeid(T).name();
 		for (const auto id : messages) {
 			EXPECT_TRUE(component->HandlesMessage(id)) << typeid(T).name() << " " << static_cast<int>(id);
 		}
@@ -100,13 +99,13 @@ TEST_F(ScriptConversion12dTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<NtParadoxTeleServer>({ PLAYER_LOADED, PROXIMITY_UPDATE });
 	ExpectRegistered<NtSentinelWalkwayServer>({ PROXIMITY_UPDATE });
 	ExpectRegistered<NtSleepingGuard>({ EMOTE_RECEIVED, TIMER_DONE });
-	ExpectRegistered<NtVandaServer>({ MISSION_DIALOGUE_OK }, true);
+	ExpectRegistered<NtVandaServer>({ MISSION_DIALOGUE_OK });
 	ExpectRegistered<NtVentureCannonServer>({ REQUEST_USE });
 	ExpectRegistered<NtVentureSpeedPadServer>({ PROXIMITY_UPDATE });
 	ExpectRegistered<NtXRayServer>({ COLLISION_PHANTOM });
 	ExpectRegistered<HydrantBroken>({ TIMER_DONE });
 	ExpectRegistered<PrSeagullFly>({ PROXIMITY_UPDATE });
-	ExpectRegistered<SpawnGryphonServer>({ REQUEST_USE }, true);
+	ExpectRegistered<SpawnGryphonServer>({ REQUEST_USE });
 	ExpectRegistered<EnemySpiderSpawner>({ FIRE_EVENT_SERVER_SIDE, TIMER_DONE });
 	ExpectRegistered<PropertyBankInteract>({ PLAYER_LOADED, REQUEST_USE, FIRE_EVENT_SERVER_SIDE });
 	ExpectRegistered<VeBricksampleServer>({ REQUEST_USE });
@@ -126,12 +125,12 @@ TEST_F(ScriptConversion12dTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<LightningOrbServer>({ COLLISION_PHANTOM });
 	ExpectRegistered<MonCoreNookDoors>({ FIRE_EVENT_SERVER_SIDE, TIMER_DONE });
 	ExpectRegistered<MonCoreSmashableDoors>({ DIE });
-	ExpectRegistered<NjColeNPC>({ EMOTE_RECEIVED, MISSION_DIALOGUE_OK }, true);
+	ExpectRegistered<NjColeNPC>({ EMOTE_RECEIVED, MISSION_DIALOGUE_OK });
 	ExpectRegistered<NjDragonEmblemChestServer>({ REQUEST_USE });
 	ExpectRegistered<NjGarmadonCelebration>({ COLLISION_PHANTOM });
 	ExpectRegistered<NjScrollChestServer>({ REQUEST_USE });
 	ExpectRegistered<NjWuNPC>({ MISSION_DIALOGUE_OK });
 	ExpectRegistered<OldManNPC>({ REQUEST_USE });
 	ExpectRegistered<RainOfArrows>({ TIMER_DONE });
-	ExpectRegistered<NjMonastryBossInstance>({ ZONE_LOADED_INFO, PLAYER_LOADED, PLAYER_EXIT }, true);
+	ExpectRegistered<NjMonastryBossInstance>({ ZONE_LOADED_INFO, PLAYER_LOADED, PLAYER_EXIT });
 }
