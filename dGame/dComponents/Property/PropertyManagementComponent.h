@@ -19,6 +19,7 @@ namespace GameMessages {
 	struct PropertyModerationAction;
 	struct QueryPropertyData;
 	struct UpdatePropertyPerformanceCost;
+	struct StartBuildingWithItem;
 }
 
 /**
@@ -121,6 +122,14 @@ public:
 	// The editor reports what the property costs to run (the performance cost the property browser shows): only a player who
 	// can build here reports it, and only the owner's own property in the owner's world stores it
 	bool MsgUpdatePropertyPerformanceCost(GameMessages::NetGameMsgEvent<GameMessages::UpdatePropertyPerformanceCost>& event);
+
+	// The player picked what to build with at the plaque (StartBuildingWithItem). Only a player that can build here is
+	// answered (StartArrangingWithItem), and from then on the plaque has them arranging until they leave it.
+	bool MsgStartBuildingWithItem(GameMessages::NetGameMsgEvent<GameMessages::StartBuildingWithItem>& event);
+
+	// Whether the plaque answered this player's start of building and they have not left it since
+	bool IsArranging(const Entity& player) const { return arranging.contains(player.GetObjectID()); }
+	void EndArranging(const Entity& player) { arranging.erase(player.GetObjectID()); }
 
 	std::vector<NiPoint3> GetPaths() const;
 
@@ -384,6 +393,9 @@ private:
 
 	// Whether each player on the property was last told they can build (see SendPropertyData)
 	std::map<LWOOBJID, bool> sentBuildRights;
+
+	// Players the plaque answered a start of building (StartBuildingWithItem) and that have not left arranging since
+	std::set<LWOOBJID> arranging;
 
 	// Players building right now
 	std::set<LWOOBJID> builders;

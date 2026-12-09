@@ -22,6 +22,7 @@ set(DCOMPONENTS_TESTS
 	"MountControlComponentTests.cpp"
 	"ConstructionOnlyComponentTests.cpp"
 	"PropertyEntranceComponentTests.cpp"
+	"BuildingReceivedTests.cpp"
 	"PropertyReceivedTests.cpp"
 	"PropertyVendorComponentTests.cpp"
 	"VendorBuybackTests.cpp"

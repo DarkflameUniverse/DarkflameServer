@@ -88,37 +88,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void StartBuildingWithItem::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		if (!entity.HasComponent(eReplicaComponentType::PROPERTY_MANAGEMENT)) {
-			return;
-		}
-
-		auto arrangedSourceType = sourceType;
-		if (arrangedSourceType == 1) {
-			arrangedSourceType = 4;
-		}
-
-		LOG("Handling start building with item (%i): (%d) (%d) (%i) (%llu) (%i) (%i) (%llu) (%i) (%i)", entity.GetLOT(), firstTime, success, sourceBag, sourceId, sourceLot, arrangedSourceType, targetId, targetLot, targetType);
-
-		auto* player = PlayerManager::GetPlayer(sysAddr);
-		if (!player) return;
-
-		StartArrangingWithItem arranging;
-		arranging.target = player->GetObjectID();
-		arranging.firstTime = firstTime;
-		arranging.buildAreaID = entity.GetObjectID();
-		arranging.buildStartPos = player->GetPosition();
-		arranging.sourceBag = sourceBag;
-		arranging.sourceID = sourceId;
-		arranging.sourceLot = sourceLot;
-		arranging.sourceType = arrangedSourceType;
-		arranging.targetID = targetId;
-		arranging.targetLot = targetLot;
-		arranging.targetPos = targetPos;
-		arranging.targetType = targetType;
-		arranging.SendToClient(sysAddr);
-	}
-
 	void StartArrangingWithItem::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(firstTime);
 		BitStreamUtils::WriteOptional(bitStream, buildAreaID, LWOOBJID_EMPTY);

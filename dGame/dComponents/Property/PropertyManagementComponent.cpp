@@ -50,6 +50,7 @@ PropertyManagementComponent::PropertyManagementComponent(Entity* parent, const i
 	RegisterMsg(&PropertyManagementComponent::MsgPropertyModerationAction);
 	RegisterMsg(&PropertyManagementComponent::MsgQueryPropertyData);
 	RegisterMsg(&PropertyManagementComponent::MsgUpdatePropertyPerformanceCost);
+	RegisterMsg(&PropertyManagementComponent::MsgStartBuildingWithItem);
 	this->owner = LWOOBJID_EMPTY;
 	this->templateId = 0;
 	this->propertyId = LWOOBJID_EMPTY;
@@ -143,6 +144,7 @@ void PropertyManagementComponent::OnPlayerRemoved(Entity& player) {
 	const auto id = player.GetObjectID();
 	const bool wasBuilding = EndBuilding(player);
 	sentBuildRights.erase(id);
+	arranging.erase(id);
 	bestFriends.erase(id);
 	// The owner leaving build mode stops best friends who aren't building from joining
 	if (wasBuilding) UpdateBuildRights();
@@ -389,6 +391,37 @@ bool PropertyManagementComponent::MsgUpdatePropertyOrModelForFilterCheck(GameMes
 	// LWOPropertyEditorComponent::OnUpdateModelDescription) aren't stored yet; they must not rename the property
 	if (!event.msg.isProperty) return false;
 	return OnUpdatePropertyDetails(*event.sender, event.msg.newName, event.msg.newDescription);
+}
+
+bool PropertyManagementComponent::MsgStartBuildingWithItem(GameMessages::NetGameMsgEvent<GameMessages::StartBuildingWithItem>& event) {
+	// The answer goes to the player that sent it, and only when they may build here
+	auto* const player = event.sender;
+	if (!player || !CanBuild(*player)) return false;
+
+	const auto& msg = event.msg;
+	auto arrangedSourceType = msg.sourceType;
+	if (arrangedSourceType == 1) {
+		arrangedSourceType = 4;
+	}
+
+	LOG("Handling start building with item (%i): (%d) (%d) (%i) (%llu) (%i) (%i) (%llu) (%i) (%i)", m_Parent->GetLOT(), msg.firstTime, msg.success, msg.sourceBag, msg.sourceId, msg.sourceLot, arrangedSourceType, msg.targetId, msg.targetLot, msg.targetType);
+
+	GameMessages::StartArrangingWithItem answer;
+	answer.target = player->GetObjectID();
+	answer.firstTime = msg.firstTime;
+	answer.buildAreaID = m_Parent->GetObjectID();
+	answer.buildStartPos = player->GetPosition();
+	answer.sourceBag = msg.sourceBag;
+	answer.sourceID = msg.sourceId;
+	answer.sourceLot = msg.sourceLot;
+	answer.sourceType = arrangedSourceType;
+	answer.targetID = msg.targetId;
+	answer.targetLot = msg.targetLot;
+	answer.targetPos = msg.targetPos;
+	answer.targetType = msg.targetType;
+	answer.SendToClient(player->GetSystemAddress());
+	arranging.insert(player->GetObjectID());
+	return true;
 }
 
 bool PropertyManagementComponent::MsgRequestLeaveProperty(GameMessages::NetGameMsgEvent<GameMessages::RequestLeaveProperty>& event) {
