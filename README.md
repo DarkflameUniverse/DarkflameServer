@@ -245,9 +245,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   (RegisterMessages) and its script component registers them on the object at Startup; every server send to a script
   (timers, proximity, deaths, fire events, notifications, uses, mission answers, ...) is such a message. Client messages
   still reach a script only after the component that owns them checked them. Scripts not converted yet keep their old
-  hooks with no change in behaviour; 241 scripts are converted so far (among them the Fire Temple zone, door indicators
+  hooks with no change in behaviour; 275 scripts are converted, every script that handles a message (among them the Fire Temple zone, door indicators
   and boss rail activators, the shooting gallery zone, the turret, the transport rocks, and the map scripts of Avant
-  Gardens, Ambassador Manor, Forbidden Valley, Gnarled Forest, the shared ones, Nimbus Station, Nexus Tower, Venture Explorer and the Ninjago hub, the enemies and objects, and the shared AI scripts of Avant Gardens, Forbidden Valley, Gnarled Forest, the shooting gallery, Nimbus Station, the wilds, racing and the special spawners).
+  Gardens, Ambassador Manor, Forbidden Valley, Gnarled Forest, the shared ones, Nimbus Station, Nexus Tower, Venture Explorer and the Ninjago hub, the enemies and objects, and the shared AI scripts of Avant Gardens, Forbidden Valley, Gnarled Forest, the shooting gallery, Nimbus Station, the wilds, racing and the special spawners, the shared Lua AI, and the activity, property, survival, waves, ape, Nexus Tower spy and Ninjago mission bases with the classes that inherit from two of them).
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
