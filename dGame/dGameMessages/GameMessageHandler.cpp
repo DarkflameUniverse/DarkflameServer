@@ -141,7 +141,7 @@ namespace {
 		{ GET_HOT_PROPERTY_DATA, []() { return std::make_unique<Received<GetHotPropertyData>>(); } },
 
 		// Building
-		{ START_BUILDING_WITH_ITEM, []() { return std::make_unique<StartBuildingWithItem>(); } },
+		{ START_BUILDING_WITH_ITEM, []() { return std::make_unique<Received<StartBuildingWithItem>>(); } },
 		{ DONE_ARRANGING_WITH_ITEM, []() { return std::make_unique<DoneArrangingWithItem>(); } },
 		{ MODULAR_BUILD_FINISH, []() { return std::make_unique<ModularBuildFinish>(); } },
 		{ MODULAR_BUILD_MOVE_AND_EQUIP, []() { return std::make_unique<ModularBuildMoveAndEquip>(); } },
