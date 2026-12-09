@@ -1,5 +1,4 @@
 #include "TradingManager.h"
-#include "BrickByBrick.h"
 #include "EconomyLedger.h"
 #include "dServer.h"
 #include "EntityManager.h"
@@ -29,67 +28,6 @@ Trade::Trade(LWOOBJID tradeId, LWOOBJID participantA, LWOOBJID participantB) {
 	m_TradeId = tradeId;
 	m_ParticipantA = participantA;
 	m_ParticipantB = participantB;
-}
-
-std::optional<std::vector<TradeItem>> Trade::ResolveOffer(
-	const std::vector<TradeItem>& offered,
-	const std::function<std::optional<HeldTradeItem>(LWOOBJID)>& findHeld) {
-	std::vector<TradeItem> resolved;
-	resolved.reserve(offered.size());
-	std::set<LWOOBJID> seen;
-
-	if (offered.size() > MaxOfferedItems) return std::nullopt;
-
-	for (const auto& tradeItem : offered) {
-		// The client keeps its offer by item ID, so an item is only ever in it once
-		if (tradeItem.itemCount == 0 || !seen.insert(tradeItem.itemId).second) return std::nullopt;
-
-		const auto held = findHeld(tradeItem.itemId);
-		if (!held || held->count == 0 || held->bound || held->equipped || !held->deletable || !held->approved) return std::nullopt;
-
-		resolved.push_back({ tradeItem.itemId, held->lot, std::min(tradeItem.itemCount, held->count) });
-	}
-
-	return resolved;
-}
-
-std::function<std::optional<HeldTradeItem>(LWOOBJID)> Trade::HeldIn(const InventoryComponent& inventory) {
-	return [&inventory](const LWOOBJID itemId) -> std::optional<HeldTradeItem> {
-		const auto* const item = inventory.FindItemById(itemId);
-		if (!item) return std::nullopt;
-		// The blueprint data sent for a stored model says it is approved (BlueprintMetadata), and the client goes
-		// by that over the status the item itself carries
-		const bool hasBlueprint = item->GetLot() == BrickBuiltModelLot
-			&& BrickByBrick::ConfigObjectId(item->GetConfig(), u"blueprintid") != LWOOBJID_EMPTY;
-		bool approved = hasBlueprint || IsApproved(item->GetLot(), item->GetConfig());
-		// A pet item's sub key is its pet. The name's status is in the character's pets; one moderated since they
-		// were loaded is only in pet_names yet.
-		if (approved && item->GetSubKey() != LWOOBJID_EMPTY && inventory.IsPet(item->GetSubKey())) {
-			approved = IsPetNameTradable(inventory.GetDatabasePet(item->GetSubKey()).moderationState);
-			if (!approved) {
-				const auto moderated = Database::Get()->GetPetNameInfo(item->GetSubKey());
-				approved = moderated && IsPetNameTradable(moderated->approvalStatus);
-			}
-		}
-		return HeldTradeItem{
-			item->GetLot(), item->GetCount(), item->GetBound(), item->IsEquipped(),
-			inventory.CanDelete(*item), approved
-		};
-	};
-}
-
-bool Trade::IsApproved(const LOT lot, const LwoNameValue& config) {
-	if (lot != BrickBuiltModelLot) return true;
-
-	const auto status = config.find(u"userModelMod");
-	if (status == config.end() || status->second->GetValueType() != eLDFType::LDF_TYPE_S32) return false;
-
-	return static_cast<const LDFData<int32_t>*>(status->second.get())->GetValue() == ApprovedModerationStatus;
-}
-
-bool Trade::IsPetNameTradable(const int32_t moderationStatus) {
-	// As the client fills in a pet's details for its windows (moderated 1)
-	return moderationStatus == 0 || moderationStatus == 2 || moderationStatus == 5;
 }
 
 Trade::~Trade() {
@@ -249,7 +187,7 @@ bool Trade::CanPerform() const {
 
 	// The inventories may have changed since the offers were made, so check the offers against them again: every
 	// item is still held, as many of it as was offered, and still one the trade window takes
-	if (ResolveOffer(m_ItemsA, HeldIn(*inventoryA)) != m_ItemsA || ResolveOffer(m_ItemsB, HeldIn(*inventoryB)) != m_ItemsB) {
+	if (TradeComponent::ResolveOffer(m_ItemsA, TradeComponent::HeldIn(*inventoryA)) != m_ItemsA || TradeComponent::ResolveOffer(m_ItemsB, TradeComponent::HeldIn(*inventoryB)) != m_ItemsB) {
 		LOG("The items offered by %s and %s no longer match what they hold, aborting trade", characterA->GetName().c_str(), characterB->GetName().c_str());
 		return false;
 	}
@@ -447,10 +385,4 @@ void TradingManager::NewTrade(LWOOBJID participantA, LWOOBJID participantB) {
 	trades.insert_or_assign(tradeId, std::make_unique<Trade>(tradeId, participantA, participantB));
 
 	LOG("Created new trade between (%llu) <-> (%llu)", participantA, participantB);
-}
-
-eTradeInviteResult TradingManager::InviteResult(const bool inviteeFound, const Trade* const inviteeTrade, const LWOOBJID requester) {
-	if (!inviteeFound) return eTradeInviteResult::NOT_FOUND;
-	if (inviteeTrade && !inviteeTrade->IsParticipant(requester)) return eTradeInviteResult::ALREADY_TRADING;
-	return eTradeInviteResult::INVITE_SENT;
 }

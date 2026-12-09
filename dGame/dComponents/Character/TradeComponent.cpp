@@ -1,6 +1,9 @@
 #include "TradeComponent.h"
 
+#include "BrickByBrick.h"
 #include "Character.h"
+#include "Database.h"
+#include "Item.h"
 #include "ChatPackets.h"
 #include "Entity.h"
 #include "EntityManager.h"
@@ -14,11 +17,81 @@
 #include "UserManager.h"
 #include "ePermissionMap.h"
 
+#include <algorithm>
+#include <set>
+
 TradeComponent::TradeComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&TradeComponent::MsgClientTradeRequest);
 	RegisterMsg(&TradeComponent::MsgClientTradeUpdate);
 	RegisterMsg(&TradeComponent::MsgClientTradeCancel);
 	RegisterMsg(&TradeComponent::MsgClientTradeAccept);
+}
+
+std::optional<std::vector<TradeItem>> TradeComponent::ResolveOffer(
+	const std::vector<TradeItem>& offered,
+	const std::function<std::optional<HeldTradeItem>(LWOOBJID)>& findHeld) {
+	std::vector<TradeItem> resolved;
+	resolved.reserve(offered.size());
+	std::set<LWOOBJID> seen;
+
+	if (offered.size() > MaxOfferedItems) return std::nullopt;
+
+	for (const auto& tradeItem : offered) {
+		// The client keeps its offer by item ID, so an item is only ever in it once
+		if (tradeItem.itemCount == 0 || !seen.insert(tradeItem.itemId).second) return std::nullopt;
+
+		const auto held = findHeld(tradeItem.itemId);
+		if (!held || held->count == 0 || held->bound || held->equipped || !held->deletable || !held->approved) return std::nullopt;
+
+		resolved.push_back({ tradeItem.itemId, held->lot, std::min(tradeItem.itemCount, held->count) });
+	}
+
+	return resolved;
+}
+
+std::function<std::optional<HeldTradeItem>(LWOOBJID)> TradeComponent::HeldIn(const InventoryComponent& inventory) {
+	return [&inventory](const LWOOBJID itemId) -> std::optional<HeldTradeItem> {
+		const auto* const item = inventory.FindItemById(itemId);
+		if (!item) return std::nullopt;
+		// The blueprint data sent for a stored model says it is approved (BlueprintMetadata), and the client goes
+		// by that over the status the item itself carries
+		const bool hasBlueprint = item->GetLot() == BrickBuiltModelLot
+			&& BrickByBrick::ConfigObjectId(item->GetConfig(), u"blueprintid") != LWOOBJID_EMPTY;
+		bool approved = hasBlueprint || IsApproved(item->GetLot(), item->GetConfig());
+		// A pet item's sub key is its pet. The name's status is in the character's pets; one moderated since they
+		// were loaded is only in pet_names yet.
+		if (approved && item->GetSubKey() != LWOOBJID_EMPTY && inventory.IsPet(item->GetSubKey())) {
+			approved = IsPetNameTradable(inventory.GetDatabasePet(item->GetSubKey()).moderationState);
+			if (!approved) {
+				const auto moderated = Database::Get()->GetPetNameInfo(item->GetSubKey());
+				approved = moderated && IsPetNameTradable(moderated->approvalStatus);
+			}
+		}
+		return HeldTradeItem{
+			item->GetLot(), item->GetCount(), item->GetBound(), item->IsEquipped(),
+			inventory.CanDelete(*item), approved
+		};
+	};
+}
+
+bool TradeComponent::IsApproved(const LOT lot, const LwoNameValue& config) {
+	if (lot != BrickBuiltModelLot) return true;
+
+	const auto status = config.find(u"userModelMod");
+	if (status == config.end() || status->second->GetValueType() != eLDFType::LDF_TYPE_S32) return false;
+
+	return static_cast<const LDFData<int32_t>*>(status->second.get())->GetValue() == ApprovedModerationStatus;
+}
+
+bool TradeComponent::IsPetNameTradable(const int32_t moderationStatus) {
+	// As the client fills in a pet's details for its windows (moderated 1)
+	return moderationStatus == 0 || moderationStatus == 2 || moderationStatus == 5;
+}
+
+eTradeInviteResult TradeComponent::InviteResult(const bool inviteeFound, const LWOOBJID inviteePartner, const LWOOBJID requester) {
+	if (!inviteeFound) return eTradeInviteResult::NOT_FOUND;
+	if (inviteePartner != LWOOBJID_EMPTY && inviteePartner != requester) return eTradeInviteResult::ALREADY_TRADING;
+	return eTradeInviteResult::INVITE_SENT;
 }
 
 void TradeComponent::OnPlayerRemoved(const Entity& player) {
@@ -56,7 +129,13 @@ bool TradeComponent::MsgClientTradeRequest(GameMessages::NetGameMsgEvent<GameMes
 
 	// Live told the requester what became of the request (ServerTradeInitialReply), also when the request
 	// accepts an invitation
-	const auto result = TradingManager::InviteResult(inviteeFound, inviteeFound ? TradingManager::Instance()->GetPlayerTrade(i64Invitee).get() : nullptr, m_Parent->GetObjectID());
+	LWOOBJID inviteePartner = LWOOBJID_EMPTY;
+	if (inviteeFound) {
+		if (const auto& inviteeTrade = TradingManager::Instance()->GetPlayerTrade(i64Invitee)) {
+			inviteePartner = inviteeTrade->GetParticipantA() == i64Invitee ? inviteeTrade->GetParticipantB() : inviteeTrade->GetParticipantA();
+		}
+	}
+	const auto result = InviteResult(inviteeFound, inviteePartner, m_Parent->GetObjectID());
 	const auto sendReply = [&]() {
 		GameMessages::ServerTradeInitialReply reply;
 		reply.target = m_Parent->GetObjectID();
@@ -125,7 +204,7 @@ bool TradeComponent::MsgClientTradeUpdate(GameMessages::NetGameMsgEvent<GameMess
 	if (!inventoryComponent) return false;
 
 	// The LOT and the count the trade works with come from the items the player holds
-	const auto resolvedItems = Trade::ResolveOffer(items, Trade::HeldIn(*inventoryComponent));
+	const auto resolvedItems = ResolveOffer(items, HeldIn(*inventoryComponent));
 
 	if (!resolvedItems) {
 		LOG("Trade update from (%llu) does not match the items they hold, ignoring it", m_Parent->GetObjectID());
