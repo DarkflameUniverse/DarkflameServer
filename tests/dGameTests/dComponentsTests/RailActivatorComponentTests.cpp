@@ -70,11 +70,30 @@ TEST_F(RailActivatorComponentTests, RequestRailActivatorStateIsAnswered) {
 	using namespace GameMessageTestUtils;
 	entity->AddComponent<RailActivatorComponent>(COMPONENT_ID);
 	GameMessages::RequestRailActivatorState request;
-	const auto packets = Capture([&] { request.Handle(*entity, ClientAddress()); });
+	request.target = entity->GetObjectID();
+	GameMessages::NetGameMsgEvent<GameMessages::RequestRailActivatorState> event(request);
+	event.sysAddr = ClientAddress();
+	const auto packets = Capture([&] { EXPECT_TRUE(entity->HandleMsg(event)); });
 	ASSERT_EQ(packets.size(), 1u);
 	EXPECT_EQ(packets[0].sysAddr, ClientAddress());
 	EXPECT_FALSE(packets[0].broadcast);
 	EXPECT_PACKET_EQ(FromHex("53 05 00 0c 00 00 00 00 01 00 00 00 00 00 00 00 c6 05 80", 145), FromCapture(packets[0]));
+}
+
+// Any client may ask, an object without a rail answers nothing, and the server's own send has no one to tell
+TEST_F(RailActivatorComponentTests, TheStateIsToldOnlyToTheAskingClient) {
+	using namespace GameMessageTestUtils;
+	entity->AddComponent<RailActivatorComponent>(COMPONENT_ID);
+	Entity plain(2, info);
+	GameMessages::RequestRailActivatorState request;
+	GameMessages::NetGameMsgEvent<GameMessages::RequestRailActivatorState> internal(request);
+	EXPECT_TRUE(Capture([&] { EXPECT_FALSE(entity->HandleMsg(internal)); }).empty());
+	GameMessages::NetGameMsgEvent<GameMessages::RequestRailActivatorState> asked(request);
+	asked.sysAddr = ClientAddress();
+	EXPECT_TRUE(Capture([&] { EXPECT_FALSE(plain.HandleMsg(asked)); }).empty());
+	const auto packets = Capture([&] { EXPECT_TRUE(entity->HandleMsg(asked)); });
+	ASSERT_EQ(packets.size(), 1u);
+	EXPECT_EQ(packets[0].sysAddr, ClientAddress());
 }
 
 TEST_F(RailActivatorComponentTests, InactiveRailIsReportedInactive) {

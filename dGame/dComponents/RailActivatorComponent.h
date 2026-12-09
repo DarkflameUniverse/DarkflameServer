@@ -6,6 +6,12 @@
 #include "Component.h"
 #include "eReplicaComponentType.h"
 
+namespace GameMessages {
+	struct RequestRailActivatorState;
+	struct PlayerRailArrivedNotification;
+	template<typename Msg> struct NetGameMsgEvent;
+}
+
 /**
  * Component that handles the traveling using rails, e.g. the ninjago posts that can be used to travel using Spinjitzu.
  * Credits to https://github.com/UchuServer/Uchu/blob/dev/Uchu.World/Objects/Components/ReplicaComponents/RailActivatorComponent.cs
@@ -39,6 +45,15 @@ public:
 	 * @param originator the entity that triggered the event
 	 */
 	void OnCancelRailMovement(Entity* originator);
+
+	// A client's rail activator asks for its state when it is added to the world; live answered NotifyRailActivatorStateChange
+	// to that client. Any player may ask (the answer is only the state), and only the client that asked is told.
+	bool MsgRequestRailActivatorState(GameMessages::NetGameMsgEvent<GameMessages::RequestRailActivatorState>& event);
+
+	// The client of a rider tells the activator that started their rail that it arrived (the activator asked to be told,
+	// LWOPlayerForcedMovementComponent::msgArrived). Only from a rider that is on this activator's rail now: the activator's
+	// script and the scripts that subscribed to it hear of it.
+	bool MsgPlayerRailArrivedNotification(GameMessages::NetGameMsgEvent<GameMessages::PlayerRailArrivedNotification>& event);
 
 	bool GetDamageImmune() const { return m_DamageImmune; }
 

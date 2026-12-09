@@ -251,15 +251,6 @@ namespace GameMessages {
 		return bitStream.Read(bImmediate);
 	}
 
-	void RequestRailActivatorState::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		const auto* const rail = entity.GetComponent<RailActivatorComponent>();
-		if (!rail) return;
-		NotifyRailActivatorStateChange notify;
-		notify.target = entity.GetObjectID();
-		notify.bActive = rail->GetActive();
-		notify.SendToClient(sysAddr);
-	}
-
 	void NotifyRailActivatorStateChange::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bActive);
 	}
@@ -278,23 +269,6 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, pathName));
 		VALIDATE_READ(bitStream.Read(waypointNumber));
 		return true;
-	}
-
-	void PlayerRailArrivedNotification::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// The client sends this to the rail activator that started its rail, when that activator asked to be told
-		// (LWOPlayerForcedMovementComponent::msgArrived), so entity is the activator and the sender is the rider
-		// (the rider is the one of its riders whose client sent it)
-		const auto* const rail = entity.GetComponent<RailActivatorComponent>();
-		if (!rail) return;
-		Entity* rider = nullptr;
-		for (const auto riderID : rail->GetEntitiesOnRail()) {
-			auto* const onRail = Game::entityManager->GetEntity(riderID);
-			if (onRail && onRail->GetSystemAddress() == sysAddr) rider = onRail;
-		}
-		if (!rider) return;
-		entity.GetScript()->OnPlayerRailArrived(&entity, rider, pathName, waypointNumber);
-		// The activator tells the scripts that asked to hear of its riders
-		entity.NotifyPlayerRailArrived(pathName, waypointNumber);
 	}
 
 	void SetMountInventoryID::Serialize(RakNet::BitStream& bitStream) const {

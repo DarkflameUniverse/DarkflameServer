@@ -11,6 +11,7 @@
 #include "QuickBuildComponent.h"
 #include "Preconditions.h"
 #include "Game.h"
+#include "CppScripts.h"
 #include "Logger.h"
 #include "RenderComponent.h"
 #include "PlayerForcedMovementComponent.h"
@@ -19,6 +20,30 @@
 
 RailActivatorComponent::RailActivatorComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&RailActivatorComponent::OnRequestUse);
+	RegisterMsg(&RailActivatorComponent::MsgRequestRailActivatorState);
+	RegisterMsg(&RailActivatorComponent::MsgPlayerRailArrivedNotification);
+}
+
+bool RailActivatorComponent::MsgRequestRailActivatorState(GameMessages::NetGameMsgEvent<GameMessages::RequestRailActivatorState>& event) {
+	// Only a client asks; the answer goes to it alone
+	if (!event.IsFromClient()) return false;
+	GameMessages::NotifyRailActivatorStateChange notify;
+	notify.target = m_Parent->GetObjectID();
+	notify.bActive = m_Active;
+	notify.SendToClient(event.sysAddr);
+	return true;
+}
+
+bool RailActivatorComponent::MsgPlayerRailArrivedNotification(GameMessages::NetGameMsgEvent<GameMessages::PlayerRailArrivedNotification>& event) {
+	// The client sends this to the rail activator that started its rail, so the sender is the rider: the player at the
+	// address, and one that is on this rail
+	auto* const rider = event.sender;
+	if (!event.IsFromClient() || !rider) return false;
+	if (std::find(m_EntitiesOnRail.begin(), m_EntitiesOnRail.end(), rider->GetObjectID()) == m_EntitiesOnRail.end()) return false;
+	m_Parent->GetScript()->OnPlayerRailArrived(m_Parent, rider, event.msg.pathName, event.msg.waypointNumber);
+	// The activator tells the scripts that asked to hear of its riders
+	m_Parent->NotifyPlayerRailArrived(event.msg.pathName, event.msg.waypointNumber);
+	return true;
 }
 
 // The RailActivatorComponent row
