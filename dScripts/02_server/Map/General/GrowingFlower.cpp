@@ -5,7 +5,14 @@
 #include "ScriptedActivityComponent.h"
 #include "Loot.h"
 
-void GrowingFlower::OnSkillEventFired(Entity* self, Entity* target, const std::string& message) {
+void GrowingFlower::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&GrowingFlower::OnSkillEventFired>();
+	registrar.Register<&GrowingFlower::OnTimerDone>();
+}
+
+void GrowingFlower::OnSkillEventFired(Entity* self, GameMessages::SkillEventFired& msg) {
+	[[maybe_unused]] Entity* target = msg.caster;
+	[[maybe_unused]] const std::string& message = msg.message;
 	if (!self->GetVar<bool>(u"blooming") && (message == "waterspray" || message == "shovelgrow")) {
 		self->SetVar<bool>(u"blooming", true);
 		self->SetNetworkVar(u"blooming", true);
@@ -34,7 +41,8 @@ void GrowingFlower::OnSkillEventFired(Entity* self, Entity* target, const std::s
 	}
 }
 
-void GrowingFlower::OnTimerDone(Entity* self, std::string message) {
+void GrowingFlower::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string message = msg.name;
 	if (message == "FlowerDie") {
 		self->Smash();
 	}

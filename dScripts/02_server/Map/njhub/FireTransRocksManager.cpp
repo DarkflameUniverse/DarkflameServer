@@ -1,4 +1,5 @@
 #include "FireTransRocksManager.h"
+#include "GeneralUtils.h"
 
 #include <algorithm>
 
@@ -25,7 +26,16 @@ void FireTransRocksManager::CheckForRocks(Entity* self) {
 	self->AddTimer("StartPlatforms", 5.0f);
 }
 
-void FireTransRocksManager::OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) {
+void FireTransRocksManager::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FireTransRocksManager::OnNotifyObject>();
+	registrar.Register<&FireTransRocksManager::OnTimerDone>();
+}
+
+void FireTransRocksManager::OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] const std::string& name = GeneralUtils::UTF16ToWTF8(event.msg.name);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
 	if (name != "PlatformDown" || !sender) return;
 	auto down = self->GetVar<std::vector<LWOOBJID>>(u"PlatTable");
 	if (std::ranges::find(down, sender->GetObjectID()) != down.end()) return;
@@ -45,7 +55,8 @@ void FireTransRocksManager::SendRocksUp(Entity* self) {
 	}
 }
 
-void FireTransRocksManager::OnTimerDone(Entity* self, std::string timerName) {
+void FireTransRocksManager::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "check") {
 		CheckForRocks(self);
 	} else if (timerName == "StartPlatforms") {

@@ -9,7 +9,13 @@ void FireTransRocks::OnStartup(Entity* self) {
 	if (!self->HasVar(u"RockManagerGroup")) self->SetVar<std::u16string>(u"RockManagerGroup", u"FireTransRocksManager");
 }
 
-void FireTransRocks::OnArrivedAtDesiredWaypoint(Entity* self, const uint32_t waypointIndex) {
+void FireTransRocks::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FireTransRocks::OnArrivedAtDesiredWaypoint>();
+	registrar.Register<&FireTransRocks::OnTimerDone>();
+}
+
+void FireTransRocks::OnArrivedAtDesiredWaypoint(Entity* self, GameMessages::ArrivedAtDesiredWaypoint& msg) {
+	[[maybe_unused]] const uint32_t waypointIndex = msg.waypoint;
 	if (waypointIndex == 1) {
 		self->CancelTimer("PlatHold");
 		self->AddTimer("PlatHold", 3.5f);
@@ -26,7 +32,8 @@ void FireTransRocks::OnArrivedAtDesiredWaypoint(Entity* self, const uint32_t way
 	}
 }
 
-void FireTransRocks::OnTimerDone(Entity* self, std::string timerName) {
+void FireTransRocks::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName != "PlatHold") return;
 	if (auto* const platform = self->GetComponent<MovingPlatformComponent>()) platform->GotoWaypoint(0);
 }
