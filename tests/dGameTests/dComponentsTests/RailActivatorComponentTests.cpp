@@ -4,6 +4,8 @@
 #include "CDComponentsRegistryTable.h"
 #include "CDRailActivatorComponent.h"
 #include "Entity.h"
+#include "EntityManager.h"
+#include "Game.h"
 #include "MovementMessages.h"
 #include "ObjectMessages.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
@@ -134,4 +136,94 @@ TEST_F(RailActivatorComponentTests, ACancelFromSomeoneNotOnTheRailChangesNothing
 	forcedMovement->SetPlayerOnRail(true);
 	rail->OnCancelRailMovement(&user);
 	EXPECT_TRUE(forcedMovement->GetPlayerOnRail());
+}
+
+// The rail messages a client sends are heard by the player's own forced movement component, and only from that player
+class RailMessagesReceivedTests : public RailActivatorComponentTests {
+protected:
+	std::unique_ptr<Entity> rider;
+	std::unique_ptr<Entity> other;
+	RailActivatorComponent* rail{};
+	PlayerForcedMovementComponent* riderMovement{};
+	PlayerForcedMovementComponent* otherMovement{};
+
+	void SetUp() override {
+		RailActivatorComponentTests::SetUp();
+		rail = entity->AddComponent<RailActivatorComponent>(COMPONENT_ID);
+		rider = std::make_unique<Entity>(0x1000000000000001LL, info);
+		riderMovement = rider->AddComponent<PlayerForcedMovementComponent>(-1);
+		other = std::make_unique<Entity>(0x1000000000000002LL, info);
+		otherMovement = other->AddComponent<PlayerForcedMovementComponent>(-1);
+		for (auto* const e : { entity.get(), rider.get(), other.get() }) Game::entityManager->_addEntity(e);
+	}
+
+	void TearDown() override {
+		for (const auto id : { entity->GetObjectID(), rider->GetObjectID(), other->GetObjectID() }) Game::entityManager->_removeEntity(id);
+		rider.reset();
+		other.reset();
+		RailActivatorComponentTests::TearDown();
+	}
+
+	template<typename Msg>
+	bool Deliver(Msg msg, Entity& target, Entity* const sender) {
+		msg.target = target.GetObjectID();
+		GameMessages::NetGameMsgEvent<Msg> event(msg);
+		event.sysAddr = GameMessageTestUtils::ClientAddress();
+		event.sender = sender;
+		return target.HandleMsg(event);
+	}
+
+	void Ride() {
+		GameMessages::RequestUse use;
+		GameMessages::RequestUseEvent event(use, *rider);
+		ASSERT_TRUE(rail->OnRequestUse(event));
+	}
+};
+
+TEST_F(RailMessagesReceivedTests, TheRidersClientStartsTheirRail) {
+	Ride();
+	// not their own player: another player's client, no player, another object
+	EXPECT_FALSE(Deliver(GameMessages::ClientRailMovementReady{}, *rider, other.get()));
+	EXPECT_FALSE(Deliver(GameMessages::ClientRailMovementReady{}, *rider, nullptr));
+	EXPECT_FALSE(Deliver(GameMessages::ClientRailMovementReady{}, *entity, rider.get()));
+	EXPECT_FALSE(riderMovement->GetPlayerOnRail());
+
+	EXPECT_TRUE(Deliver(GameMessages::ClientRailMovementReady{}, *rider, rider.get()));
+	EXPECT_TRUE(riderMovement->GetPlayerOnRail());
+	EXPECT_FALSE(otherMovement->GetPlayerOnRail());
+}
+
+TEST_F(RailMessagesReceivedTests, TheRidersClientEndsTheirRail) {
+	Ride();
+	ASSERT_TRUE(Deliver(GameMessages::ClientRailMovementReady{}, *rider, rider.get()));
+	otherMovement->SetPlayerOnRail(true);
+
+	EXPECT_FALSE(Deliver(GameMessages::CancelRailMovement{}, *rider, other.get()));
+	EXPECT_FALSE(Deliver(GameMessages::CancelRailMovement{}, *rider, nullptr));
+	EXPECT_TRUE(riderMovement->GetPlayerOnRail());
+	EXPECT_EQ(rail->GetEntitiesOnRail(), std::vector<LWOOBJID>{ rider->GetObjectID() });
+
+	EXPECT_TRUE(Deliver(GameMessages::CancelRailMovement{}, *rider, rider.get()));
+	EXPECT_FALSE(riderMovement->GetPlayerOnRail());
+	EXPECT_TRUE(rail->GetEntitiesOnRail().empty());
+	// the other player's flag was theirs alone
+	EXPECT_TRUE(otherMovement->GetPlayerOnRail());
+}
+
+// A cancel with no ride (a respawn sends one too) is heard and changes no rider
+TEST_F(RailMessagesReceivedTests, ACancelWithoutARideIsHeard) {
+	EXPECT_TRUE(Deliver(GameMessages::CancelRailMovement{}, *rider, rider.get()));
+	EXPECT_TRUE(rail->GetEntitiesOnRail().empty());
+	EXPECT_FALSE(riderMovement->GetPlayerOnRail());
+}
+
+// A server-internal send (no client) is the player's own
+TEST_F(RailMessagesReceivedTests, AServerSendCancelsTheRide) {
+	Ride();
+	ASSERT_TRUE(Deliver(GameMessages::ClientRailMovementReady{}, *rider, rider.get()));
+	GameMessages::CancelRailMovement cancel;
+	cancel.target = rider->GetObjectID();
+	GameMessages::NetGameMsgEvent<GameMessages::CancelRailMovement> event(cancel);
+	EXPECT_TRUE(rider->HandleMsg(event));
+	EXPECT_FALSE(riderMovement->GetPlayerOnRail());
 }

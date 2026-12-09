@@ -1,9 +1,35 @@
 #include "PlayerForcedMovementComponent.h"
 #include "Entity.h"
 #include "ObjectLoadState.h"
+#include "EntityManager.h"
+#include "Game.h"
+#include "GameMessages.h"
+#include "MovementMessages.h"
+#include "RailActivatorComponent.h"
 
 PlayerForcedMovementComponent::PlayerForcedMovementComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	m_Parent = parent;
+	RegisterMsg(&PlayerForcedMovementComponent::MsgClientRailMovementReady);
+	RegisterMsg(&PlayerForcedMovementComponent::MsgCancelRailMovement);
+}
+
+bool PlayerForcedMovementComponent::MsgClientRailMovementReady(GameMessages::NetGameMsgEvent<GameMessages::ClientRailMovementReady>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	// Every rail hears it (as before); the one that has this player on it starts the movement
+	for (const auto* const possibleRail : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RAIL_ACTIVATOR)) {
+		const auto* const rail = possibleRail->GetComponent<RailActivatorComponent>();
+		if (rail) rail->OnRailMovementReady(m_Parent);
+	}
+	return true;
+}
+
+bool PlayerForcedMovementComponent::MsgCancelRailMovement(GameMessages::NetGameMsgEvent<GameMessages::CancelRailMovement>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	for (const auto* const possibleRail : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RAIL_ACTIVATOR)) {
+		auto* const rail = possibleRail->GetComponent<RailActivatorComponent>();
+		if (rail) rail->OnCancelRailMovement(m_Parent);
+	}
+	return true;
 }
 
 PlayerForcedMovementComponent::~PlayerForcedMovementComponent() {}
