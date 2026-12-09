@@ -13,6 +13,7 @@
 
 BuildBorderComponent::BuildBorderComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&BuildBorderComponent::OnRequestUse);
+	RegisterMsg(&BuildBorderComponent::MsgDoneArrangingWithItem);
 }
 
 BuildBorderComponent::~BuildBorderComponent() {
@@ -45,6 +46,7 @@ bool BuildBorderComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
 		}
 
 		inventoryComponent->PushEquippedItems();
+		AddUser(*originator);
 
 		LOG("Starting with %llu", buildArea);
 
@@ -76,5 +78,14 @@ bool BuildBorderComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
 		if (!inv) return true;
 		inv->PushEquippedItems(); // technically this is supposed to happen automatically... but it doesnt? so just keep this here
 	}
+	return true;
+}
+
+bool BuildBorderComponent::MsgDoneArrangingWithItem(GameMessages::NetGameMsgEvent<GameMessages::DoneArrangingWithItem>& event) {
+	// The player that sent it, for their own items
+	auto* const player = event.sender;
+	if (!player) return false;
+	GameMessages::ArrangingDone(*m_Parent, *player, event.msg, HasUser(*player));
+	if (event.msg.newSourceType == 0) RemoveUser(*player);
 	return true;
 }

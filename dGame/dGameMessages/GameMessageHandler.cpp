@@ -142,8 +142,8 @@ namespace {
 
 		// Building
 		{ START_BUILDING_WITH_ITEM, []() { return std::make_unique<Received<StartBuildingWithItem>>(); } },
-		{ DONE_ARRANGING_WITH_ITEM, []() { return std::make_unique<DoneArrangingWithItem>(); } },
-		{ MODULAR_BUILD_FINISH, []() { return std::make_unique<ModularBuildFinish>(); } },
+		{ DONE_ARRANGING_WITH_ITEM, []() { return std::make_unique<Received<DoneArrangingWithItem>>(); } },
+		{ MODULAR_BUILD_FINISH, []() { return std::make_unique<Received<ModularBuildFinish>>(); } },
 		{ MODULAR_BUILD_MOVE_AND_EQUIP, []() { return std::make_unique<ModularBuildMoveAndEquip>(); } },
 		{ MODULAR_BUILD_CONVERT_MODEL, []() { return std::make_unique<ModularBuildConvertModel>(); } },
 		{ SET_BUILD_MODE, []() { return std::make_unique<SetBuildMode>(); } },

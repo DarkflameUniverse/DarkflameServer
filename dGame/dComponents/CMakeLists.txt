@@ -56,6 +56,7 @@ set(DGAME_DCOMPONENTS_SOURCES
 	"Vendor/BaseVendorComponent.cpp"
 	"Vendor/VendorComponent.cpp"
 	"BBBComponent.cpp"
+	"ModularBuildComponent.cpp"
 	"ScriptComponent.cpp"
 )
 

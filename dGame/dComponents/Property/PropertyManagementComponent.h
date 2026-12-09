@@ -20,6 +20,7 @@ namespace GameMessages {
 	struct QueryPropertyData;
 	struct UpdatePropertyPerformanceCost;
 	struct StartBuildingWithItem;
+	struct DoneArrangingWithItem;
 }
 
 /**
@@ -126,6 +127,10 @@ public:
 	// The player picked what to build with at the plaque (StartBuildingWithItem). Only a player that can build here is
 	// answered (StartArrangingWithItem), and from then on the plaque has them arranging until they leave it.
 	bool MsgStartBuildingWithItem(GameMessages::NetGameMsgEvent<GameMessages::StartBuildingWithItem>& event);
+
+	// The player picked something new to arrange, or left (DoneArrangingWithItem): what they built with goes back to their
+	// models, and only a player that is arranging here starts again
+	bool MsgDoneArrangingWithItem(GameMessages::NetGameMsgEvent<GameMessages::DoneArrangingWithItem>& event);
 
 	// Whether the plaque answered this player's start of building and they have not left it since
 	bool IsArranging(const Entity& player) const { return arranging.contains(player.GetObjectID()); }
