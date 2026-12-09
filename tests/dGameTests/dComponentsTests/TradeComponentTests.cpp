@@ -39,6 +39,9 @@ TEST_F(TradeComponentTests, TheComponentIsTheClientsTypeAndSendsNothing) {
 #include "TradeMessages.h"
 #include "Database.h"
 #include "User.h"
+#include "eItemType.h"
+
+#include <set>
 
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 
@@ -63,6 +66,8 @@ protected:
 	LWOOBJID C{};
 	static constexpr LOT SWORD = 1002;
 	static constexpr LOT BRICK = 1001;
+	// an item that goes to the items inventory, which does not grow
+	static constexpr LOT HAT = 1003;
 
 	struct Player {
 		std::unique_ptr<User> user;
@@ -82,6 +87,7 @@ protected:
 		CDClientDatabase::ExecuteDML("CREATE TABLE Missions (id INTEGER, isMission INTEGER);");
 		RegisterLot(SWORD, 1);
 		RegisterLot(BRICK, 999);
+		RegisterLot(HAT, 1, eItemType::HAT);
 		CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>().insert_or_assign(1, 0);
 		A = Make(a, 1);
 		B = Make(b, 2);
@@ -100,7 +106,7 @@ protected:
 		TearDownDependencies();
 	}
 
-	static void RegisterLot(const LOT lot, const int32_t stackSize) {
+	static void RegisterLot(const LOT lot, const int32_t stackSize, const eItemType itemType = eItemType::UNKNOWN) {
 		const auto componentID = static_cast<uint32_t>(96000 + lot);
 		auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
 		registry.insert_or_assign(static_cast<uint64_t>(lot), componentID);
@@ -108,6 +114,7 @@ protected:
 		CDItemComponent component{};
 		component.id = componentID;
 		component.stackSize = stackSize;
+		if (itemType != eItemType::UNKNOWN) component.itemType = static_cast<uint32_t>(itemType);
 		CDClientManager::GetEntriesMutable<CDItemComponentTable>().insert_or_assign(componentID, component);
 	}
 
@@ -185,6 +192,20 @@ protected:
 
 	bool Holds(Player& p, const LOT lot, const uint32_t count) { return p.inventory->GetLotCount(lot) == count; }
 	bool InTrade(const LWOOBJID id) { return TradeOf(id)->IsTrading(); }
+
+	// What A and B hold together: their coins, and the count of each LOT in all their inventories. A trade, done or
+	// not, never changes it.
+	struct Totals {
+		int64_t coins{};
+		uint32_t swords{};
+		uint32_t bricks{};
+		bool operator==(const Totals&) const = default;
+	};
+	Totals Together() {
+		return { a.character->GetCoins() + b.character->GetCoins(),
+			a.inventory->GetLotCount(SWORD) + b.inventory->GetLotCount(SWORD),
+			a.inventory->GetLotCount(BRICK) + b.inventory->GetLotCount(BRICK) };
+	}
 };
 
 // A player sends a trade message to their own player only
@@ -249,8 +270,10 @@ TEST_F(TradeReceivedTests, AnAcceptedTradeMovesWhatWasOffered) {
 	auto* const bricks = Give(b, BRICK, 10);
 	EXPECT_TRUE(Deliver(Offer(200, { { sword, 1 } }), a, a.entity.get()));
 	EXPECT_TRUE(Deliver(Offer(0, { { bricks, 4 } }), b, b.entity.get()));
+	const auto before = Together();
 	BothAccept();
 
+	EXPECT_EQ(Together(), before);
 	EXPECT_EQ(a.character->GetCoins(), 300);
 	EXPECT_EQ(b.character->GetCoins(), 250);
 	EXPECT_TRUE(Holds(a, SWORD, 0));
@@ -383,4 +406,212 @@ TEST_F(TradeReceivedTests, ATradeRequestIsForAnotherPlayerFromThePlayerThemselve
 	EXPECT_TRUE(InTrade(A));
 	EXPECT_TRUE(InTrade(B));
 	EXPECT_EQ(SentGameMessages<GameMessages::ServerTradeInvite>(sent).size(), 1u);
+}
+
+// Coins and items both ways, every item a new object: what one gives, the other gets
+TEST_F(TradeReceivedTests, ATradeBothWaysMovesCoinsAndItemsWithNewIds) {
+	Begin(A, B);
+	a.character->SetCoins(1000, eLootSourceType::NONE);
+	b.character->SetCoins(700, eLootSourceType::NONE);
+	auto* const sword = Give(a, SWORD);
+	auto* const aBricks = Give(a, BRICK, 3, Inventory::FindInventoryTypeForLot(BRICK));
+	auto* const bSword = Give(b, SWORD);
+	auto* const bBricks = Give(b, BRICK, 20, Inventory::FindInventoryTypeForLot(BRICK));
+	const std::set<LWOOBJID> oldIds = { sword->GetId(), aBricks->GetId(), bSword->GetId(), bBricks->GetId() };
+	// (the tests' object IDs repeat, so each inventory gets one new object: the bricks merge into the stacks held)
+	EXPECT_TRUE(Deliver(Offer(250, { { sword, 1 }, { aBricks, 2 } }), a, a.entity.get()));
+	EXPECT_TRUE(Deliver(Offer(100, { { bSword, 1 }, { bBricks, 5 } }), b, b.entity.get()));
+	const auto before = Together();
+	auto sent = Capture([&] { BothAccept(); });
+
+	EXPECT_EQ(Together(), before);
+	EXPECT_EQ(a.character->GetCoins(), 850);
+	EXPECT_EQ(b.character->GetCoins(), 850);
+	EXPECT_TRUE(Holds(a, SWORD, 1));
+	EXPECT_TRUE(Holds(b, SWORD, 1));
+	EXPECT_TRUE(Holds(a, BRICK, 6));
+	EXPECT_TRUE(Holds(b, BRICK, 17));
+	// the swords each player now holds are new objects
+	for (auto* const p : { &a, &b }) {
+		for (const auto& [id, item] : p->inventory->GetInventory(Inventory::FindInventoryTypeForLot(SWORD))->GetItems()) {
+			if (item->GetLot() == SWORD) EXPECT_FALSE(oldIds.contains(id));
+		}
+	}
+	// both are told it is about to be performed, then hear the final accepts; no cancel
+	EXPECT_EQ(SentGameMessages<GameMessages::ServerTradeUpdate>(sent).size(), 2u);
+	EXPECT_TRUE(SentGameMessages<GameMessages::ServerTradeCancel>(sent).empty());
+	EXPECT_FALSE(InTrade(A));
+	EXPECT_FALSE(InTrade(B));
+}
+
+// A player with a full inventory who gives an item for one gets it: what they give is taken before anything is given
+// (an item with data needs a free slot of its own)
+TEST_F(TradeReceivedTests, AFullInventoryTradesAnItemForAnItem) {
+	Begin(A, B);
+	const auto type = Inventory::FindInventoryTypeForLot(HAT);
+	ASSERT_EQ(type, eInventoryType::ITEMS);
+	LwoNameValue config;
+	config.Insert<int32_t>(u"tradeTest", 7);
+	auto* const hat = new Item(nextId++, HAT, a.inventory->GetInventory(type), 0, 1, false, config, LWOOBJID_EMPTY, LWOOBJID_EMPTY, eLootSourceType::NONE);
+	auto* const items = b.inventory->GetInventory(type);
+	while (items->GetItems().size() < items->GetSize()) Give(b, HAT, 1, type);
+	auto* const bHat = items->GetItems().begin()->second;
+	const auto hatId = hat->GetId();
+	EXPECT_TRUE(Deliver(Offer(0, { { hat, 1 } }), a, a.entity.get()));
+	EXPECT_TRUE(Deliver(Offer(0, { { bHat, 1 } }), b, b.entity.get()));
+	const auto total = a.inventory->GetLotCount(HAT) + b.inventory->GetLotCount(HAT);
+	const auto bHeld = b.inventory->GetLotCount(HAT);
+	BothAccept();
+
+	EXPECT_EQ(a.inventory->GetLotCount(HAT) + b.inventory->GetLotCount(HAT), total);
+	EXPECT_TRUE(Holds(a, HAT, 1));
+	EXPECT_TRUE(Holds(b, HAT, bHeld));
+	EXPECT_EQ(a.inventory->FindItemById(hatId), nullptr);
+	// the item kept its data
+	bool kept = false;
+	for (const auto& [id, item] : items->GetItems()) {
+		if (item->GetConfig().find(u"tradeTest") != item->GetConfig().end()) kept = true;
+	}
+	EXPECT_TRUE(kept);
+	EXPECT_FALSE(InTrade(A));
+}
+
+// An offered item used up (gone from the inventory) before the final accepts: nothing changes hands
+TEST_F(TradeReceivedTests, AnOfferedItemGoneBeforeTheAcceptsMovesNothing) {
+	Begin(A, B);
+	a.character->SetCoins(300, eLootSourceType::NONE);
+	b.character->SetCoins(300, eLootSourceType::NONE);
+	auto* const bricks = Give(a, BRICK, 5);
+	auto* const bSword = Give(b, SWORD);
+	EXPECT_TRUE(Deliver(Offer(100, { { bricks, 5 } }), a, a.entity.get()));
+	EXPECT_TRUE(Deliver(Offer(100, { { bSword, 1 } }), b, b.entity.get()));
+	Accept(a, true);
+	Accept(b, true);
+	bricks->SetCount(0); // used: the item is gone
+	const auto before = Together();
+	auto sent = Capture([&] { Accept(a, false); Accept(b, false); });
+	EXPECT_EQ(SentGameMessages<GameMessages::ServerTradeCancel>(sent).size(), 2u);
+	EXPECT_EQ(Together(), before);
+	EXPECT_EQ(a.character->GetCoins(), 300);
+	EXPECT_EQ(b.character->GetCoins(), 300);
+	EXPECT_TRUE(Holds(b, SWORD, 1));
+	EXPECT_TRUE(Holds(a, SWORD, 0));
+	EXPECT_FALSE(InTrade(A));
+	EXPECT_FALSE(InTrade(B));
+}
+
+// Both sides no longer hold their offers: both are told, nothing changes hands
+TEST_F(TradeReceivedTests, BothSidesFailingMovesNothing) {
+	Begin(A, B);
+	a.character->SetCoins(500, eLootSourceType::NONE);
+	auto* const aSword = Give(a, SWORD);
+	auto* const bBricks = Give(b, BRICK, 10);
+	EXPECT_TRUE(Deliver(Offer(400, { { aSword, 1 } }), a, a.entity.get()));
+	EXPECT_TRUE(Deliver(Offer(0, { { bBricks, 10 } }), b, b.entity.get()));
+	Accept(a, true);
+	Accept(b, true);
+	a.character->SetCoins(10, eLootSourceType::NONE); // A spent the coins
+	bBricks->SetCount(4); // B used some bricks
+	const auto before = Together();
+	auto sent = Capture([&] { Accept(a, false); Accept(b, false); });
+	const auto cancelled = SentGameMessages<GameMessages::ServerTradeCancel>(sent);
+	ASSERT_EQ(cancelled.size(), 2u);
+	EXPECT_EQ(cancelled[0].target, A); // the player who asked hears it first
+	EXPECT_EQ(cancelled[1].target, B);
+	EXPECT_EQ(Together(), before);
+	EXPECT_TRUE(Holds(a, SWORD, 1));
+	EXPECT_TRUE(Holds(b, BRICK, 4));
+	EXPECT_FALSE(InTrade(A));
+	EXPECT_FALSE(InTrade(B));
+}
+
+// A final accept sent twice does not perform the trade alone, and a trade is performed once
+TEST_F(TradeReceivedTests, ADoubleAcceptPerformsTheTradeOnce) {
+	Begin(A, B);
+	a.character->SetCoins(500, eLootSourceType::NONE);
+	auto* const sword = Give(a, SWORD);
+	EXPECT_TRUE(Deliver(Offer(200, { { sword, 1 } }), a, a.entity.get()));
+	const auto before = Together();
+	Accept(a, true);
+	Accept(a, false);
+	Accept(a, false);
+	EXPECT_TRUE(InTrade(A));
+	EXPECT_TRUE(Holds(a, SWORD, 1));
+	EXPECT_EQ(a.character->GetCoins(), 500);
+
+	Accept(b, false);
+	Accept(b, false); // the trade is over: no trade to accept
+	GameMessages::ClientTradeAccept accept;
+	accept.bFirst = false;
+	EXPECT_FALSE(Deliver(accept, a, a.entity.get()));
+	EXPECT_EQ(Together(), before);
+	EXPECT_EQ(a.character->GetCoins(), 300);
+	EXPECT_EQ(b.character->GetCoins(), 200);
+	EXPECT_TRUE(Holds(b, SWORD, 1));
+	EXPECT_TRUE(Holds(a, SWORD, 0));
+}
+
+// A third player's trade messages change nothing in a trade they are not in
+TEST_F(TradeReceivedTests, AThirdPlayerChangesNothingInATradeTheyAreNotIn) {
+	Begin(A, B);
+	a.character->SetCoins(500, eLootSourceType::NONE);
+	auto* const sword = Give(a, SWORD);
+	EXPECT_TRUE(Deliver(Offer(100, { { sword, 1 } }), a, a.entity.get()));
+	Accept(a, true);
+	Accept(b, true);
+	Accept(a, false);
+	const auto tradeId = TradeOf(A)->GetTradeId();
+
+	// C asks A, who is trading with B: A is already trading
+	GameMessages::ClientTradeRequest request;
+	request.i64Invitee = A;
+	auto sent = Capture([&] { EXPECT_TRUE(Deliver(request, c, c.entity.get())); });
+	const auto replies = SentGameMessages<GameMessages::ServerTradeInitialReply>(sent);
+	ASSERT_EQ(replies.size(), 1u);
+	EXPECT_EQ(replies[0].resultType, static_cast<int32_t>(eTradeInviteResult::ALREADY_TRADING));
+	EXPECT_TRUE(SentGameMessages<GameMessages::ServerTradeInvite>(sent).empty());
+	EXPECT_FALSE(InTrade(C));
+
+	// C's messages to A's and B's players, and to their own
+	GameMessages::ClientTradeAccept accept;
+	accept.bFirst = false;
+	GameMessages::ClientTradeCancel cancel;
+	sent = Capture([&] {
+		for (auto* const target : { &a, &b, &c }) {
+			EXPECT_FALSE(Deliver(Offer(0, {}), *target, c.entity.get()));
+			EXPECT_FALSE(Deliver(accept, *target, c.entity.get()));
+			EXPECT_FALSE(Deliver(cancel, *target, c.entity.get()));
+		}
+	});
+	EXPECT_TRUE(sent.empty());
+	EXPECT_EQ(TradeOf(A)->GetTradeId(), tradeId);
+	EXPECT_EQ(TradeOf(B)->GetTradeId(), tradeId);
+	EXPECT_TRUE(TradeOf(A)->GetAccepted());
+
+	// the trade goes on between A and B
+	Accept(b, false);
+	EXPECT_TRUE(Holds(b, SWORD, 1));
+	EXPECT_EQ(b.character->GetCoins(), 100);
+}
+
+// A request to another player ends the trade the requester was in; that partner is told
+TEST_F(TradeReceivedTests, ARequestToSomeoneElseEndsTheOldTrade) {
+	Begin(A, B);
+	GameMessages::ClientTradeRequest request;
+	request.i64Invitee = C;
+	auto sent = Capture([&] { EXPECT_TRUE(Deliver(request, a, a.entity.get())); });
+	const auto cancelled = SentGameMessages<GameMessages::ServerTradeCancel>(sent);
+	ASSERT_EQ(cancelled.size(), 1u);
+	EXPECT_EQ(cancelled[0].target, B);
+	EXPECT_FALSE(InTrade(B));
+	EXPECT_EQ(TradeOf(A)->GetPartner(), C);
+	EXPECT_EQ(TradeOf(C)->GetPartner(), A);
+
+	// C accepts by asking A: the same trade goes on
+	const auto tradeId = TradeOf(A)->GetTradeId();
+	request.i64Invitee = A;
+	sent = Capture([&] { EXPECT_TRUE(Deliver(request, c, c.entity.get())); });
+	EXPECT_TRUE(SentGameMessages<GameMessages::ServerTradeCancel>(sent).empty());
+	EXPECT_EQ(TradeOf(A)->GetTradeId(), tradeId);
+	EXPECT_EQ(TradeOf(C)->GetTradeId(), tradeId);
 }
