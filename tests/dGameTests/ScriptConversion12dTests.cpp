@@ -26,6 +26,14 @@
 #include "02_server/Map/NT/NtVentureCannonServer.h"
 #include "02_server/Map/NT/NtVentureSpeedPadServer.h"
 #include "02_server/Map/NT/NtXRayServer.h"
+#include "02_server/Map/PR/HydrantBroken.h"
+#include "02_server/Map/PR/PrSeagullFly.h"
+#include "02_server/Map/PR/SpawnGryphonServer.h"
+#include "02_server/Map/Property/AG_Small/EnemySpiderSpawner.h"
+#include "02_server/Map/Property/PropertyBankInteract.h"
+#include "02_server/Map/VE/VeBricksampleServer.h"
+#include "02_server/Map/VE/VeEpsilonServer.h"
+#include "02_server/Map/VE/VeMissionConsole.h"
 
 // The scripts 50.12d converted (Map: NS, NT, PR, Property, VE, njhub, plus the AM and General bases they use): each
 // registers the messages it handles at its script component. Scripts whose base class is not converted yet
@@ -74,4 +82,12 @@ TEST_F(ScriptConversion12dTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<NtVentureCannonServer>({ REQUEST_USE });
 	ExpectRegistered<NtVentureSpeedPadServer>({ PROXIMITY_UPDATE });
 	ExpectRegistered<NtXRayServer>({ COLLISION_PHANTOM });
+	ExpectRegistered<HydrantBroken>({ TIMER_DONE });
+	ExpectRegistered<PrSeagullFly>({ PROXIMITY_UPDATE });
+	ExpectRegistered<SpawnGryphonServer>({ REQUEST_USE }, true);
+	ExpectRegistered<EnemySpiderSpawner>({ FIRE_EVENT_SERVER_SIDE, TIMER_DONE });
+	ExpectRegistered<PropertyBankInteract>({ PLAYER_LOADED, REQUEST_USE, FIRE_EVENT_SERVER_SIDE });
+	ExpectRegistered<VeBricksampleServer>({ REQUEST_USE });
+	ExpectRegistered<VeEpsilonServer>({ MISSION_DIALOGUE_OK });
+	ExpectRegistered<VeMissionConsole>({ REQUEST_USE });
 }

@@ -14,7 +14,13 @@ void SpawnGryphonServer::SetVariables(Entity* self) {
 	self->SetVar<std::u16string>(u"spawnCinematic", u"SentinelPet");
 }
 
-void SpawnGryphonServer::OnUse(Entity* self, Entity* user) {
+void SpawnGryphonServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	SpawnPetBaseServer::RegisterMessages(registrar);
+	registrar.Register<&SpawnGryphonServer::OnUse>();
+}
+
+void SpawnGryphonServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* missionComponent = user->GetComponent<MissionComponent>();
 	auto* inventoryComponent = user->GetComponent<InventoryComponent>();
 

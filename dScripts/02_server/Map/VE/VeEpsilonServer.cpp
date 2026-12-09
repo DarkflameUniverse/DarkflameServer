@@ -6,7 +6,14 @@
 #include "eMissionState.h"
 #include "Entity.h"
 
-void VeEpsilonServer::OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {
+void VeEpsilonServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&VeEpsilonServer::OnMissionDialogueOK>();
+}
+
+void VeEpsilonServer::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 	auto* character = target->GetCharacter();
 	if (character == nullptr)
 		return;

@@ -26,7 +26,12 @@ void HydrantBroken::OnStartup(Entity* self) {
 	self->AddTimer("KillBroken", 25);
 }
 
-void HydrantBroken::OnTimerDone(Entity* self, std::string timerName) {
+void HydrantBroken::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&HydrantBroken::OnTimerDone>();
+}
+
+void HydrantBroken::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "KillBroken") {
 		auto* bouncer = Game::entityManager->GetEntity(self->GetVar<LWOOBJID>(u"bouncer"));
 
