@@ -11,6 +11,8 @@
 #include "CppScripts.h"
 #include "EffectsMessages.h"
 #include "Entity.h"
+#include "GhostComponent.h"
+#include "MovementMessages.h"
 #include "LevelProgressionComponent.h"
 #include "ZoneMessages.h"
 #include "EntityManager.h"
@@ -189,6 +191,7 @@ TEST_F(CharacterReceivedTests, LevelProcessingOnlyForTheSender) {
 	next.requiredUScore = 100;
 	CDClientManager::GetEntriesMutable<CDLevelProgressionLookupTable>() = { next };
 	const auto before = level->GetLevel();
+	characterComponent->SetUScore(10, 0);
 	GameMessages::NotifyServerLevelProcessingComplete msg;
 	EXPECT_FALSE(Deliver(msg, other.get()));
 	EXPECT_FALSE(Deliver(msg, nullptr));
@@ -196,4 +199,28 @@ TEST_F(CharacterReceivedTests, LevelProcessingOnlyForTheSender) {
 	EXPECT_TRUE(Deliver(msg, entity.get()));
 	EXPECT_EQ(level->GetLevel(), before);
 	CDClientManager::GetEntriesMutable<CDLevelProgressionLookupTable>().clear();
+}
+
+// The ghost reference point the client overrides its ghosting with, only for the player that sent it
+TEST_F(CharacterReceivedTests, GhostReferenceMessagesOnlyForTheSender) {
+	auto* const ghost = entity->AddComponent<GhostComponent>(-1);
+	other->AddComponent<GhostComponent>(-1);
+
+	GameMessages::ToggleGhostReferenceOverride toggle;
+	toggle.bOverride = true;
+	EXPECT_FALSE(Deliver(toggle, other.get()));
+	EXPECT_FALSE(Deliver(toggle, nullptr));
+	EXPECT_FALSE(ghost->GetGhostOverride());
+	EXPECT_TRUE(Deliver(toggle, entity.get()));
+	EXPECT_TRUE(ghost->GetGhostOverride());
+
+	GameMessages::SetGhostReferencePosition position;
+	position.pos = NiPoint3(1.0f, 2.0f, 3.0f);
+	EXPECT_FALSE(Deliver(position, other.get()));
+	EXPECT_EQ(ghost->GetGhostOverridePoint(), NiPoint3Constant::ZERO);
+	EXPECT_TRUE(Deliver(position, entity.get()));
+	EXPECT_EQ(ghost->GetGhostOverridePoint(), NiPoint3(1.0f, 2.0f, 3.0f));
+
+	// The distance scale is taken and not used
+	EXPECT_TRUE(Deliver(GameMessages::ModifyGhostingDistance{}, entity.get()));
 }

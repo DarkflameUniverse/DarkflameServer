@@ -2746,7 +2746,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::SET_MOUNT_INVENTORY_ID, eDirection::TO_CLIENT, "SetMountInventoryID", &ReadWith<GameMessages::SetMountInventoryID> },
 		{ MessageType::Game::DISMOUNT_COMPLETE, eDirection::TO_SERVER, "DismountComplete", &ReadWith<GameMessages::DismountComplete> },
 		{ MessageType::Game::ACKNOWLEDGE_POSSESSION, eDirection::TO_SERVER, "AcknowledgePossession", &ReadWith<GameMessages::AcknowledgePossession> },
-		{ MessageType::Game::MODIFY_GHOSTING_DISTANCE, eDirection::TO_CLIENT, "ModifyGhostingDistance", &ReadWith<GameMessages::ModifyGhostingDistance> },
+		{ MessageType::Game::MODIFY_GHOSTING_DISTANCE, eDirection::TO_SERVER, "ModifyGhostingDistance", &ReadWith<GameMessages::ModifyGhostingDistance> },
 		{ MessageType::Game::TOGGLE_GHOST_REFERENCE_OVERRIDE, eDirection::TO_SERVER, "ToggleGhostReferenceOverride", &ReadWith<GameMessages::ToggleGhostReferenceOverride> },
 		{ MessageType::Game::SET_GHOST_REFERENCE_POSITION, eDirection::TO_SERVER, "SetGhostReferencePosition", &ReadWith<GameMessages::SetGhostReferencePosition> },
 		{ MessageType::Game::PLAYER_SET_CAMERA_CYCLING_MODE, eDirection::TO_CLIENT, "PlayerSetCameraCyclingMode", &ReadWith<GameMessages::PlayerSetCameraCyclingMode> },

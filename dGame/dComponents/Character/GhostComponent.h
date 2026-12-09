@@ -8,6 +8,12 @@
 
 class NiPoint3;
 
+namespace GameMessages {
+	struct ToggleGhostReferenceOverride;
+	struct SetGhostReferencePosition;
+	struct ModifyGhostingDistance;
+}
+
 namespace tinyxml2 {
 	class XMLDocument;
 }
@@ -61,6 +67,13 @@ public:
 	bool OnGetGMInvis(GameMessages::GetGMInvis& msg);
 	
 	bool MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& msg);
+
+	// What the client sends about the point its ghosting is measured from: the reference point it overrides with, and
+	// whether it does. Only for the player that sent them. The ghosting distance scale it may send is not used (the
+	// server keeps its own distances), so that message is taken and ignored.
+	bool MsgToggleGhostReferenceOverride(GameMessages::NetGameMsgEvent<GameMessages::ToggleGhostReferenceOverride>& event);
+	bool MsgSetGhostReferencePosition(GameMessages::NetGameMsgEvent<GameMessages::SetGhostReferencePosition>& event);
+	bool MsgModifyGhostingDistance(GameMessages::NetGameMsgEvent<GameMessages::ModifyGhostingDistance>& event);
 
 private:
 
