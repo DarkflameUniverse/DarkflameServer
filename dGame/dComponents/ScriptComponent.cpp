@@ -10,6 +10,9 @@
 #include "GameMessages.h"
 #include "Amf3.h"
 #include "Logger.h"
+#include "ActivityMessages.h"
+#include "Game.h"
+#include "EntityManager.h"
 
 #include <ranges>
 #include <set>
@@ -24,6 +27,7 @@ ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID, cons
 
 	SetScript(scriptName);
 	Component::RegisterMsg(&ScriptComponent::OnGetObjectReportInfo);
+	Component::RegisterMsg(&ScriptComponent::MsgRequestActivityExit);
 }
 
 ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
@@ -32,6 +36,7 @@ ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID) : Co
 	m_FromObject = true;
 	m_Script = nullptr;
 	Component::RegisterMsg(&ScriptComponent::OnGetObjectReportInfo);
+	Component::RegisterMsg(&ScriptComponent::MsgRequestActivityExit);
 }
 
 // The ScriptComponent row's server and client scripts (a character has neither)
@@ -160,3 +165,17 @@ void ScriptComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 		}
 	}
 }
+
+bool ScriptComponent::MsgRequestActivityExit(GameMessages::NetGameMsgEvent<GameMessages::RequestActivityExit>& event) {
+	if (!event.msg.bUserCancel) return false;
+
+	// A player asks to leave the activity themselves
+	auto* const player = Game::entityManager->GetEntity(event.msg.userID);
+	if (!player || !player->IsPlayer() || (event.IsFromClient() && player != event.sender)) {
+		LOG("Player %llu of an activity exit is not the player that sent it", event.msg.userID);
+		return false;
+	}
+	m_Parent->RequestActivityExit(m_Parent, event.msg.userID, event.msg.bUserCancel);
+	return true;
+}
+

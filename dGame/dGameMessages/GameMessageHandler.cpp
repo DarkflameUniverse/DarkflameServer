@@ -65,7 +65,7 @@ namespace {
 		{ REQUEST_SERVER_OBJECT_INFO, []() { return std::make_unique<Received<RequestServerObjectInfo>>(); } },
 		{ SHOOTING_GALLERY_FIRE, []() { return std::make_unique<ShootingGalleryFire>(); } },
 		{ PICKUP_ITEM, []() { return std::make_unique<Received<PickupItem>>(); } },
-		{ REQUEST_ACTIVITY_EXIT, []() { return std::make_unique<RequestActivityExit>(); } },
+		{ REQUEST_ACTIVITY_EXIT, []() { return std::make_unique<Received<RequestActivityExit>>(); } },
 
 		// Racing
 		{ MODULE_ASSEMBLY_QUERY_DATA, []() { return std::make_unique<ModuleAssemblyQueryData>(); } },
@@ -211,10 +211,10 @@ namespace {
 		{ REBUILD_CANCEL, []() { return std::make_unique<RebuildCancel>(); } },
 
 		// Activities, matches, leaderboards, shooting galleries
-		{ MATCH_REQUEST, []() { return std::make_unique<MatchRequest>(); } },
-		{ REQUEST_ACTIVITY_SUMMARY_LEADERBOARD_DATA, []() { return std::make_unique<RequestActivitySummaryLeaderboardData>(); } },
+		{ MATCH_REQUEST, []() { return std::make_unique<Received<MatchRequest>>(); } },
+		{ REQUEST_ACTIVITY_SUMMARY_LEADERBOARD_DATA, []() { return std::make_unique<Received<RequestActivitySummaryLeaderboardData>>(); } },
 		{ SEND_ACTIVITY_SUMMARY_LEADERBOARD_DATA, []() { return std::make_unique<Received<SendActivitySummaryLeaderboardData>>(); } },
-		{ ACTIVITY_STATE_CHANGE_REQUEST, []() { return std::make_unique<ActivityStateChangeRequest>(); } },
+		{ ACTIVITY_STATE_CHANGE_REQUEST, []() { return std::make_unique<Received<ActivityStateChangeRequest>>(); } },
 		{ UPDATE_SHOOTING_GALLERY_ROTATION, []() { return std::make_unique<UpdateShootingGalleryRotation>(); } },
 
 		// Movement: platforms, rails, mounts, ghosting
