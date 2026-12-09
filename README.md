@@ -172,6 +172,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * **Every client component is a component (2026-12-08):** objects also get the components the client makes that the
   server has nothing to do for: a status effect component with every destroyable, and crafting only above game version
   999 (never with 1.10.64). Nothing new is sent.
+* **Minigame teams (2026-12-08):** the zone control object's minigame keeps teams and tells clients about them as the
+  client expects (every change, and the whole state to a player who loads in later), and the minigame team
+  precondition checks them on the server. Nothing puts players in teams yet (FV Siege is not ported), so nothing
+  changes in play.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
