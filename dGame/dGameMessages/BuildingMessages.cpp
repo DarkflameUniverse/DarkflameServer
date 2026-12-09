@@ -301,34 +301,26 @@ namespace GameMessages {
 		return ReadBuildModeFields(bitStream, start, distanceType, modePaused, modeValue, playerId, startPos);
 	}
 
-	void SetBuildMode::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* player = Game::entityManager->GetEntity(playerId);
-
-		// A player sets their own build mode
-		if (!player || !player->IsPlayer() || player->GetSystemAddress() != sysAddr || !player->GetCharacter()) {
-			LOG("Player %llu of a build mode change is not the player that sent it", playerId);
-			return;
-		}
-
-		auto confirmedStartPos = startPos;
+	void ConfirmBuildMode(Entity& buildArea, Entity& player, const SetBuildMode& msg) {
+		auto confirmedStartPos = msg.startPos;
 		if (confirmedStartPos == NiPoint3Constant::ZERO) {
-			confirmedStartPos = player->GetPosition();
+			confirmedStartPos = player.GetPosition();
 		}
 
-		player->GetCharacter()->SetBuildMode(start);
+		player.GetCharacter()->SetBuildMode(msg.start);
 
-		LOG("Sending build mode confirm (%i): (%d) (%i) (%d) (%i) (%llu)", entity.GetLOT(), start, distanceType, modePaused, modeValue, playerId);
+		LOG("Sending build mode confirm (%i): (%d) (%i) (%d) (%i) (%llu)", buildArea.GetLOT(), msg.start, msg.distanceType, msg.modePaused, msg.modeValue, msg.playerId);
 
 		SetBuildModeConfirmed confirmed;
-		confirmed.target = entity.GetObjectID();
-		confirmed.start = start;
-		confirmed.warnVisitors = !start; // as a live server answered: false going in, true coming out
-		confirmed.modePaused = modePaused;
-		confirmed.modeValue = modeValue;
-		confirmed.playerId = playerId;
+		confirmed.target = buildArea.GetObjectID();
+		confirmed.start = msg.start;
+		confirmed.warnVisitors = !msg.start; // as a live server answered: false going in, true coming out
+		confirmed.modePaused = msg.modePaused;
+		confirmed.modeValue = msg.modeValue;
+		confirmed.playerId = msg.playerId;
 		confirmed.startPos = confirmedStartPos;
 		// Only the builder: another player building on the same property must not be put in (or out of) build mode
-		confirmed.Send(sysAddr);
+		confirmed.Send(player.GetSystemAddress());
 	}
 
 	void SetBuildModeConfirmed::Serialize(RakNet::BitStream& bitStream) const {
@@ -360,20 +352,6 @@ namespace GameMessages {
 		return ReadBuildModeFields(bitStream, start, distanceType, modePaused, modeValue, playerId, startPos);
 	}
 
-	void BuildModeSet::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// The client sends it for its own character
-		auto* player = PlayerManager::GetPlayer(sysAddr);
-		if (!player || player != &entity) {
-			LOG("Object %llu of a build mode change is not the player that sent it", entity.GetObjectID());
-			return;
-		}
-		LOG("Set build mode to (%d) for (%llu)", start, entity.GetObjectID());
-
-		if (entity.GetCharacter()) {
-			entity.GetCharacter()->SetBuildMode(start);
-		}
-	}
-
 	void BuildExitConfirmation::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(playerID);
 	}
@@ -381,19 +359,6 @@ namespace GameMessages {
 	bool BuildExitConfirmation::Deserialize(RakNet::BitStream& bitStream) {
 		VALIDATE_READ(bitStream.Read(playerID));
 		return true;
-	}
-
-	void BuildExitConfirmation::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		const auto* const player = PlayerManager::GetPlayer(sysAddr);
-		if (!player) return;
-		if (playerID != player->GetObjectID()) {
-			LOG("Ignored BuildExitConfirmation from %llu for %llu", player->GetObjectID(), playerID);
-			return;
-		}
-
-		// The mode itself was already ended by the messages before this one (BuildModeSet, PropertyEditorEnd,
-		// DoneArrangingWithItem); live answered nothing here, so there is nothing more to do.
-		LOG_DEBUG("Player %llu confirmed leaving build mode", playerID);
 	}
 
 	void UnUseBBBModel::Serialize(RakNet::BitStream& bitStream) const {

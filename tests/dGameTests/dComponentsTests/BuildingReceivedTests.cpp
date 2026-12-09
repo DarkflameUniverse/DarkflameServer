@@ -5,6 +5,8 @@
 #include "CDClientDatabase.h"
 #include "CDClientManager.h"
 #include "CDComponentsRegistryTable.h"
+#include "Character.h"
+#include "CharacterComponent.h"
 #include "Entity.h"
 #include "InventoryComponent.h"
 #include "ModularBuildComponent.h"
@@ -31,6 +33,8 @@ protected:
 	std::unique_ptr<Entity> visitor;
 	std::unique_ptr<Entity> plaque;
 	PropertyManagementComponent* property{};
+	std::unique_ptr<Character> ownerCharacter;
+	std::unique_ptr<Character> visitorCharacter;
 
 	void SetUp() override {
 		SetUpDependencies();
@@ -42,12 +46,19 @@ protected:
 		CDClientDatabase::ExecuteDML("CREATE TABLE ObjectSkills (objectTemplate INTEGER, skillID INTEGER, castOnType INTEGER, AICombatWeight INTEGER);");
 		CDClientDatabase::ExecuteDML("CREATE TABLE SkillBehavior (skillID INTEGER, behaviorID INTEGER);");
 		CDClientDatabase::ExecuteDML("CREATE TABLE Missions (id INTEGER, isMission INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE PlayerFlags (id INTEGER, SessionOnly INTEGER, OnlySetByServer INTEGER, SessionZoneOnly INTEGER);");
 		info.lot = 1; // a player
 		CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>().insert_or_assign(static_cast<uint64_t>(info.lot), 0);
 		owner = std::make_unique<Entity>(OWNER, info);
 		owner->AddComponent<InventoryComponent>(-1);
+		ownerCharacter = std::make_unique<Character>(1, nullptr);
+		owner->SetCharacter(ownerCharacter.get());
+		owner->AddComponent<CharacterComponent>(-1, ownerCharacter.get(), ClientAddress())->InitializeStatisticsFromString("");
 		visitor = std::make_unique<Entity>(VISITOR, info);
 		visitor->AddComponent<InventoryComponent>(-1);
+		visitorCharacter = std::make_unique<Character>(2, nullptr);
+		visitor->SetCharacter(visitorCharacter.get());
+		visitor->AddComponent<CharacterComponent>(-1, visitorCharacter.get(), ClientAddress())->InitializeStatisticsFromString("");
 		info.lot = 3315;
 		plaque = std::make_unique<Entity>(PLAQUE, info);
 		property = plaque->AddComponent<PropertyManagementComponent>(-1);
@@ -56,8 +67,12 @@ protected:
 
 	void TearDown() override {
 		plaque.reset();
+		owner->SetCharacter(nullptr);
+		visitor->SetCharacter(nullptr);
 		owner.reset();
 		visitor.reset();
+		ownerCharacter.reset();
+		visitorCharacter.reset();
 		TearDownDependencies();
 	}
 
@@ -186,4 +201,80 @@ TEST_F(BuildBorderTests, AModularBuildIsFinishedOnlyByAPlayerWhoUsedTheBorder) {
 	// the parts are not in the player's inventory: they are taken out of the build
 	EXPECT_TRUE(Deliver(finish, *border, owner.get()));
 	EXPECT_EQ(Sent(), 2u);
+}
+
+// Going into build mode at the plaque needs a player that may build and that the plaque started arranging for; they must
+// name themselves, and going out is always possible
+TEST_F(BuildingReceivedTests, BuildModeAtThePlaqueNeedsABuilderTheStartAndTheirOwnName) {
+	GameMessages::SetBuildMode mode;
+	mode.start = true;
+	mode.playerId = OWNER;
+	ClearSent();
+
+	EXPECT_FALSE(Deliver(mode, *plaque, owner.get())); // no start of arranging yet
+	ASSERT_TRUE(Deliver(GameMessages::StartBuildingWithItem{}, *plaque, owner.get()));
+	ClearSent();
+	EXPECT_FALSE(Deliver(mode, *plaque, visitor.get())); // names another player
+	EXPECT_FALSE(Deliver(mode, *plaque, nullptr));
+	EXPECT_FALSE(owner->GetCharacter()->GetBuildMode());
+	EXPECT_EQ(Sent(), 0u);
+
+	EXPECT_TRUE(Deliver(mode, *plaque, owner.get()));
+	EXPECT_TRUE(owner->GetCharacter()->GetBuildMode());
+	EXPECT_EQ(Sent(), 1u);
+
+	// a visitor names themselves but may not build here
+	mode.playerId = VISITOR;
+	EXPECT_FALSE(Deliver(mode, *plaque, visitor.get()));
+	EXPECT_FALSE(visitor->GetCharacter()->GetBuildMode());
+	// going out needs nothing but the name
+	mode.start = false;
+	EXPECT_TRUE(Deliver(mode, *plaque, visitor.get()));
+	mode.playerId = OWNER;
+	EXPECT_FALSE(Deliver(mode, *plaque, visitor.get()));
+	EXPECT_TRUE(owner->GetCharacter()->GetBuildMode());
+	EXPECT_TRUE(Deliver(mode, *plaque, owner.get()));
+	EXPECT_FALSE(owner->GetCharacter()->GetBuildMode());
+}
+
+TEST_F(BuildBorderTests, BuildModeAtTheBorderNeedsAPlayerWhoUsedItAndTheirOwnName) {
+	GameMessages::SetBuildMode mode;
+	mode.start = true;
+	mode.playerId = OWNER;
+	ClearSent();
+
+	EXPECT_FALSE(Deliver(mode, *border, owner.get()));
+	borderComponent->AddUser(*owner);
+	EXPECT_FALSE(Deliver(mode, *border, visitor.get()));
+	EXPECT_FALSE(Deliver(mode, *border, nullptr));
+	EXPECT_EQ(Sent(), 0u);
+	EXPECT_TRUE(Deliver(mode, *border, owner.get()));
+	EXPECT_TRUE(owner->GetCharacter()->GetBuildMode());
+	EXPECT_EQ(Sent(), 1u);
+
+	mode.start = false;
+	EXPECT_TRUE(Deliver(mode, *border, owner.get()));
+	EXPECT_FALSE(owner->GetCharacter()->GetBuildMode());
+}
+
+// A player's own messages about leaving build mode: only from that player, to that player
+TEST_F(BuildingReceivedTests, BuildModeSetAndExitAreOnlyHeardFromThePlayerThemselves) {
+	GameMessages::BuildModeSet set;
+	set.start = true;
+	EXPECT_FALSE(Deliver(set, *owner, visitor.get()));
+	EXPECT_FALSE(Deliver(set, *owner, nullptr));
+	EXPECT_FALSE(owner->GetCharacter()->GetBuildMode());
+	EXPECT_TRUE(Deliver(set, *owner, owner.get()));
+	EXPECT_TRUE(owner->GetCharacter()->GetBuildMode());
+	set.start = false;
+	EXPECT_TRUE(Deliver(set, *owner, owner.get()));
+	EXPECT_FALSE(owner->GetCharacter()->GetBuildMode());
+
+	GameMessages::BuildExitConfirmation exit;
+	exit.playerID = OWNER;
+	EXPECT_TRUE(Deliver(exit, *owner, owner.get()));
+	EXPECT_FALSE(Deliver(exit, *owner, visitor.get()));
+	EXPECT_FALSE(Deliver(exit, *owner, nullptr));
+	exit.playerID = VISITOR; // names another player
+	EXPECT_FALSE(Deliver(exit, *owner, owner.get()));
 }

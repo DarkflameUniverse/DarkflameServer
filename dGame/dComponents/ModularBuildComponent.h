@@ -22,6 +22,10 @@ public:
 	// The player finished the build with these parts (3: a rocket, 7: a car). Only a player that used this border is
 	// heard, and the parts must be theirs: the finished build goes to their models.
 	bool MsgModularBuildFinish(GameMessages::NetGameMsgEvent<GameMessages::ModularBuildFinish>& event);
+
+	// The player started or stopped building here (the client's SetBuildMode): they name themselves, and going in needs
+	// that they used this border. They alone are told.
+	bool MsgSetBuildMode(GameMessages::NetGameMsgEvent<GameMessages::SetBuildMode>& event);
 };
 
 #endif // MODULARBUILDCOMPONENT_H

@@ -26,6 +26,8 @@ class Item;
 
 namespace GameMessages {
 	struct GetObjectReportInfo;
+	struct BuildModeSet;
+	struct BuildExitConfirmation;
 	struct PickupCurrency;
 	struct SetTooltipFlag;
 	struct RequestUse;
@@ -466,6 +468,11 @@ private:
 	// The client's player finished loading the parts of a modular assembly (a car or rocket). Only the player that sent it
 	// is heard; the server has nothing to do for it.
 	bool MsgModularAssemblyNIFCompleted(GameMessages::NetGameMsgEvent<GameMessages::ModularAssemblyNIFCompleted>& event);
+
+	// The client's player went into or out of a build mode (a modular build or the property editor), or confirmed it left
+	// one. Only the player that sent them, naming themselves, is heard.
+	bool MsgBuildModeSet(GameMessages::NetGameMsgEvent<GameMessages::BuildModeSet>& event);
+	bool MsgBuildExitConfirmation(GameMessages::NetGameMsgEvent<GameMessages::BuildExitConfirmation>& event);
 
 	/**
 	 * The map of active venture vision effects

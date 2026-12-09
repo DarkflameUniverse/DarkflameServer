@@ -17,6 +17,7 @@
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "PlayerMessages.h"
+#include "BuildingMessages.h"
 #include "Item.h"
 #include "Amf3.h"
 #include "eGameMasterLevel.h"
@@ -110,6 +111,8 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&CharacterComponent::MsgGetHotPropertyData);
 	RegisterMsg(&CharacterComponent::MsgVerifyAck);
 	RegisterMsg(&CharacterComponent::MsgModularAssemblyNIFCompleted);
+	RegisterMsg(&CharacterComponent::MsgBuildModeSet);
+	RegisterMsg(&CharacterComponent::MsgBuildExitConfirmation);
 	RegisterMsg(&CharacterComponent::MsgPlayerLoaded);
 	RegisterMsg(&CharacterComponent::MsgRequestUse);
 	RegisterMsg(&CharacterComponent::MsgMatchRequest);
@@ -1324,6 +1327,34 @@ bool CharacterComponent::MsgVerifyAck(GameMessages::NetGameMsgEvent<GameMessages
 
 bool CharacterComponent::MsgModularAssemblyNIFCompleted(GameMessages::NetGameMsgEvent<GameMessages::ModularAssemblyNIFCompleted>& event) {
 	return event.SenderIsTarget(m_Parent);
+}
+
+bool CharacterComponent::MsgBuildModeSet(GameMessages::NetGameMsgEvent<GameMessages::BuildModeSet>& event) {
+	// The client sends it for its own character
+	if (!event.sender || event.sender != m_Parent) {
+		LOG("Object %llu of a build mode change is not the player that sent it", m_Parent->GetObjectID());
+		return false;
+	}
+	LOG("Set build mode to (%d) for (%llu)", event.msg.start, m_Parent->GetObjectID());
+
+	if (m_Parent->GetCharacter()) {
+		m_Parent->GetCharacter()->SetBuildMode(event.msg.start);
+	}
+	return true;
+}
+
+bool CharacterComponent::MsgBuildExitConfirmation(GameMessages::NetGameMsgEvent<GameMessages::BuildExitConfirmation>& event) {
+	// Addressed to the thinking hat the player wears (the dispatcher hands it to the player), and naming the player
+	if (!event.sender || event.sender != m_Parent) return false;
+	if (event.msg.playerID != m_Parent->GetObjectID()) {
+		LOG("Ignored BuildExitConfirmation from %llu for %llu", m_Parent->GetObjectID(), event.msg.playerID);
+		return false;
+	}
+
+	// The mode itself was already ended by the messages before this one (BuildModeSet, PropertyEditorEnd,
+	// DoneArrangingWithItem); live answered nothing here, so there is nothing more to do.
+	LOG_DEBUG("Player %llu confirmed leaving build mode", event.msg.playerID);
+	return true;
 }
 
 bool CharacterComponent::MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessages::PlayerLoaded>& event) {

@@ -21,6 +21,7 @@ namespace GameMessages {
 	struct UpdatePropertyPerformanceCost;
 	struct StartBuildingWithItem;
 	struct DoneArrangingWithItem;
+	struct SetBuildMode;
 }
 
 /**
@@ -131,6 +132,10 @@ public:
 	// The player picked something new to arrange, or left (DoneArrangingWithItem): what they built with goes back to their
 	// models, and only a player that is arranging here starts again
 	bool MsgDoneArrangingWithItem(GameMessages::NetGameMsgEvent<GameMessages::DoneArrangingWithItem>& event);
+
+	// The player started or stopped building (the client's SetBuildMode): they name themselves, and going in needs that
+	// they may build here and that the plaque started arranging for them. They alone are told.
+	bool MsgSetBuildMode(GameMessages::NetGameMsgEvent<GameMessages::SetBuildMode>& event);
 
 	// Whether the plaque answered this player's start of building and they have not left it since
 	bool IsArranging(const Entity& player) const { return arranging.contains(player.GetObjectID()); }
