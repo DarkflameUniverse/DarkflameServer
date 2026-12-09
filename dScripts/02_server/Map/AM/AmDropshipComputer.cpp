@@ -1,4 +1,5 @@
 #include "AmDropshipComputer.h"
+#include "GeneralUtils.h"
 #include "MissionComponent.h"
 #include "QuickBuildComponent.h"
 #include "InventoryComponent.h"
@@ -9,7 +10,14 @@ void AmDropshipComputer::OnStartup(Entity* self) {
 	self->AddTimer("reset", 45.0f);
 }
 
-void AmDropshipComputer::OnUse(Entity* self, Entity* user) {
+void AmDropshipComputer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AmDropshipComputer::OnUse>();
+	registrar.Register<&AmDropshipComputer::OnDie>();
+	registrar.Register<&AmDropshipComputer::OnTimerDone>();
+}
+
+void AmDropshipComputer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* quickBuildComponent = self->GetComponent<QuickBuildComponent>();
 
 	if (!quickBuildComponent || quickBuildComponent->GetState() != eQuickBuildState::COMPLETED) return;
@@ -27,7 +35,8 @@ void AmDropshipComputer::OnUse(Entity* self, Entity* user) {
 	inventoryComponent->AddItem(m_NexusTalonDataCard, 1, eLootSourceType::NONE);
 }
 
-void AmDropshipComputer::OnDie(Entity* self, Entity* killer) {
+void AmDropshipComputer::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	// Reset this computer's spawner network and start the first one again, however it died.
 	const auto myGroup = GeneralUtils::UTF16ToWTF8(self->GetVar<std::u16string>(u"spawner_name"));
 	const auto pipeGroup = myGroup.substr(0, 10);
@@ -47,7 +56,8 @@ void AmDropshipComputer::OnDie(Entity* self, Entity* killer) {
 	}
 }
 
-void AmDropshipComputer::OnTimerDone(Entity* self, std::string timerName) {
+void AmDropshipComputer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	const auto* const quickBuildComponent = self->GetComponent<QuickBuildComponent>();
 
 	if (!quickBuildComponent) return;

@@ -1,4 +1,5 @@
 #include "AmBridge.h"
+#include "GeneralUtils.h"
 #include "EntityManager.h"
 
 void AmBridge::OnStartup(Entity* self) {
@@ -19,7 +20,12 @@ void AmBridge::OnQuickBuildComplete(Entity* self, Entity* target) {
 	self->AddTimer("SmashBridge", 50);
 }
 
-void AmBridge::OnTimerDone(Entity* self, std::string timerName) {
+void AmBridge::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AmBridge::OnTimerDone>();
+}
+
+void AmBridge::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName != "SmashBridge") {
 		return;
 	}

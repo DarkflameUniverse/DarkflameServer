@@ -4,14 +4,22 @@
 #include "EntityInfo.h"
 #include "Character.h"
 
-void AmBlueX::OnUse(Entity* self, Entity* user) {
+void AmBlueX::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AmBlueX::OnUse>();
+	registrar.Register<&AmBlueX::OnSkillEventFired>();
+}
+
+void AmBlueX::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* skillComponent = user->GetComponent<SkillComponent>();
 	if (skillComponent != nullptr) {
 		skillComponent->CalculateBehavior(m_SwordSkill, m_SwordBehavior, self->GetObjectID());
 	}
 }
 
-void AmBlueX::OnSkillEventFired(Entity* self, Entity* caster, const std::string& message) {
+void AmBlueX::OnSkillEventFired(Entity* self, GameMessages::SkillEventFired& msg) {
+	[[maybe_unused]] Entity* caster = msg.caster;
+	[[maybe_unused]] const std::string& message = msg.message;
 	if (message == "FireDukesStrike") {
 		self->SetNetworkVar<bool>(m_XUsedVariable, true);
 		self->SetNetworkVar<bool>(m_StartEffectVariable, true);

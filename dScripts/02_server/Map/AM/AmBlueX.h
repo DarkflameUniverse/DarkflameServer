@@ -1,9 +1,11 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class AmBlueX : public CppScripts::Script {
-	void OnUse(Entity* self, Entity* user) override;
-	void OnSkillEventFired(Entity* self, Entity* caster, const std::string& message) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnUse(Entity* self, GameMessages::RequestUseEvent& event);
+	void OnSkillEventFired(Entity* self, GameMessages::SkillEventFired& msg);
 private:
 	const float_t m_BombTime = 3.3f;
 	const uint32_t m_MissionID = 1448;

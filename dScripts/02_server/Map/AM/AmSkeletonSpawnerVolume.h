@@ -1,13 +1,15 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 // A volume over the Skullkin area of Crux Prime that spawns more Skullkin while many players are in it.
 class AmSkeletonSpawnerVolume : public CppScripts::Script {
 public:
 	void OnStartup(Entity* self) override;
-	void OnCollisionPhantom(Entity* self, Entity* target) override;
-	void OnOffCollisionPhantom(Entity* self, Entity* target) override;
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg);
+	void OnOffCollisionPhantom(Entity* self, GameMessages::OffCollisionPhantom& msg);
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 
 private:
 	// Sets the spawner networks to the higher or lower counts.

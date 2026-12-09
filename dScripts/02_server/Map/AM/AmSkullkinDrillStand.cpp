@@ -1,4 +1,5 @@
 #include "AmSkullkinDrillStand.h"
+#include "GeneralUtils.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "CombatMessages.h"
@@ -12,11 +13,23 @@ void AmSkullkinDrillStand::OnStartup(Entity* self) {
 	self->SetProximityRadius(new dpEntity(self->GetObjectID(), { 6, 14, 6 }), "knockback");
 }
 
-void AmSkullkinDrillStand::OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) {
+void AmSkullkinDrillStand::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AmSkullkinDrillStand::OnNotifyObject>();
+	registrar.Register<&AmSkullkinDrillStand::OnProximityUpdate>();
+}
+
+void AmSkullkinDrillStand::OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] const std::string& name = GeneralUtils::UTF16ToWTF8(event.msg.name);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
 
 }
 
-void AmSkullkinDrillStand::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void AmSkullkinDrillStand::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (!self->GetVar<bool>(u"bActive")) {
 		return;
 	}

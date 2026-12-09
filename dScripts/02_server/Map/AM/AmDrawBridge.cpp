@@ -1,4 +1,5 @@
 #include "AmDrawBridge.h"
+#include "GeneralUtils.h"
 #include "EntityManager.h"
 #include "GameMessages.h"
 #include "ObjectMessages.h"
@@ -10,7 +11,14 @@ void AmDrawBridge::OnStartup(Entity* self) {
 	self->SetVar(u"BridgeDown", false);
 }
 
-void AmDrawBridge::OnUse(Entity* self, Entity* user) {
+void AmDrawBridge::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AmDrawBridge::OnUse>();
+	registrar.Register<&AmDrawBridge::OnTimerDone>();
+	registrar.Register<&AmDrawBridge::OnNotifyObject>();
+}
+
+void AmDrawBridge::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	auto* bridge = GetBridge(self);
 
 	if (bridge == nullptr) {
@@ -30,7 +38,8 @@ void AmDrawBridge::OnUse(Entity* self, Entity* user) {
 	GameMessages::TerminateInteraction(player->GetObjectID(), eTerminateType::FROM_INTERACTION, self->GetObjectID()).Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
-void AmDrawBridge::OnTimerDone(Entity* self, std::string timerName) {
+void AmDrawBridge::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "ChangeBridge") {
 		auto* bridge = GetBridge(self);
 
@@ -73,7 +82,11 @@ void AmDrawBridge::OnTimerDone(Entity* self, std::string timerName) {
 	}
 }
 
-void AmDrawBridge::OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) {
+void AmDrawBridge::OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] const std::string& name = GeneralUtils::UTF16ToWTF8(event.msg.name);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
 	if (name == "BridgeBuilt") {
 		self->SetVar(u"BridgeID", sender->GetObjectID());
 
