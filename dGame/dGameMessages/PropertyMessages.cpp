@@ -415,25 +415,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void PropertyEditorBegin::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* property = PropertyManagementComponent::Instance();
-		auto* builder = PlayerManager::GetPlayer(sysAddr);
-		if (!property || !builder || !property->CanBuild(*builder)) return;
-		property->OnStartBuilding(*builder);
-
-		Game::zoneManager->GetZoneControlObject()->OnZonePropertyEditBegin();
-	}
-
-	void PropertyEditorEnd::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* property = PropertyManagementComponent::Instance();
-		auto* builder = PlayerManager::GetPlayer(sysAddr);
-		// A builder who lost the right to build was already taken out of build mode (UpdateBuildRights)
-		if (!property || !builder || !property->CanBuild(*builder)) return;
-		property->OnFinishBuilding(*builder);
-
-		Game::zoneManager->GetZoneControlObject()->OnZonePropertyEditEnd();
-	}
-
 	void PropertyModerationAction::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteOptional(bitStream, characterID, LWOOBJID_EMPTY);
 		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, info);
@@ -477,19 +458,6 @@ namespace GameMessages {
 	bool PropertyContentsFromClient::Deserialize(RakNet::BitStream& bitStream) {
 		VALIDATE_READ(bitStream.Read(queryDB));
 		return true;
-	}
-
-	void PropertyContentsFromClient::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		const auto* const player = PlayerManager::GetPlayer(sysAddr);
-		const auto* const propertyManagementComponent = PropertyManagementComponent::Instance();
-		if (!player || !propertyManagementComponent) return;
-
-		const auto& models = propertyManagementComponent->GetModels();
-		GetModelsOnProperty modelsOnProperty;
-		modelsOnProperty.target = player->GetObjectID();
-		modelsOnProperty.models = { models.begin(), models.end() };
-		LOG("Sending property models to (%llu) (%d)", modelsOnProperty.target, true);
-		modelsOnProperty.Send(UNASSIGNED_SYSTEM_ADDRESS);
 	}
 
 	void ZonePropertyModelEquipped::Serialize(RakNet::BitStream& bitStream) const {
