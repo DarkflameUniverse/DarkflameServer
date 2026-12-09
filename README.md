@@ -235,6 +235,12 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   moving platform and is answered to the asking client only; a rail activator's state request likewise. A rider's
   rail ready and cancel go to the player's forced movement component (only from that player), and the rider's arrival is
   heard by the rail activator it is sent to, only from the player on that activator's rail.
+* **Script events from clients are checked (2026-12-09):** a client's FireEventServerSide is handled by the object it
+  is fired at (one handler per object). It is acted on only at the client's own player or an object the server sent to
+  that client, never naming another player as the sender, and a launchpad's ZonePlayer only for the player that pad
+  launched. Activity state changes, cinematics, box answers to the shooting galleries and emotes reach scripts through
+  the script component's handlers, in the same order as before. The rail stun matches the 2014 game: pushed with the
+  rail start and popped once per cancel, not once per rail in the zone.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
