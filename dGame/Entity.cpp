@@ -1885,6 +1885,13 @@ bool Entity::MsgFireEventServerSide(GameMessages::NetGameMsgEvent<GameMessages::
 	const auto& msg = event.msg;
 	auto* const sender = Game::entityManager->GetEntity(msg.senderID);
 
+	// A client's scripts fire events at the objects it has: never at another player, only at an object the server
+	// sent to that client (live: every one of 514 captured sends went to an object constructed for the sender, none
+	// to a player). Its scripts name as sender nobody, the object, another object or the client's own player, never
+	// another player (none of the 514).
+	if (this != &player && (IsPlayer() || !EntityManager::IsSentTo(*this, player))) return false;
+	if (sender && sender != &player && sender->IsPlayer()) return false;
+
 	if (msg.args == u"ZonePlayer") {
 		auto* const rocketPad = GetComponent<RocketLaunchpadControlComponent>();
 		// Only the player the pad launched: a client cannot send itself (or anyone) to another zone from any object
