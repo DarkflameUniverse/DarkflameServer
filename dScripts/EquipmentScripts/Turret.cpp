@@ -26,11 +26,19 @@ void Turret::OnStartup(Entity* self) {
 	}
 }
 
-void Turret::OnQuickBuildStart(Entity* self, Entity* target) {
+void Turret::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&Turret::OnQuickBuildStart>();
+	registrar.Register<&Turret::OnQuickBuildNotifyState>();
+	registrar.Register<&Turret::OnTimerDone>();
+}
+
+void Turret::OnQuickBuildStart(Entity* self, GameMessages::RebuildStart& msg) {
+	[[maybe_unused]] Entity* target = msg.user;
 	self->SetVar<bool>(u"building", true);
 }
 
-void Turret::OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) {
+void Turret::OnQuickBuildNotifyState(Entity* self, GameMessages::RebuildNotifyStateEvent& event) {
+	[[maybe_unused]] eQuickBuildState state = event.msg.state;
 	if (state != eQuickBuildState::COMPLETED) return;
 	SetCombatAI(self, true);
 	self->SetVar<bool>(u"building", false);
@@ -38,7 +46,8 @@ void Turret::OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) {
 	self->AddTimer("TickTime", 1.0f);
 }
 
-void Turret::OnTimerDone(Entity* self, std::string timerName) {
+void Turret::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName != "TickTime") return;
 	const auto currentTime = self->GetVar<int32_t>(u"currentTime") + 1;
 	self->SetVar<int32_t>(u"currentTime", currentTime);

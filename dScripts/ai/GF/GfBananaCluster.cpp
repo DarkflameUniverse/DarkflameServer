@@ -9,14 +9,21 @@ void GfBananaCluster::OnStartup(Entity* self) {
 	self->AddTimer("startup", 100);
 }
 
-void GfBananaCluster::OnTimerDone(Entity* self, std::string timerName) {
+void GfBananaCluster::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&GfBananaCluster::OnTimerDone>();
+	registrar.Register<&GfBananaCluster::OnHit>();
+}
+
+void GfBananaCluster::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "startup") {
 		self->ScheduleKillAfterUpdate(nullptr);
 	}
 }
 
 // Hack in banana loot dropping from tree area since it seemed to do that in live for some reason
-void GfBananaCluster::OnHit(Entity* self, Entity* attacker) {
+void GfBananaCluster::OnHit(Entity* self, GameMessages::OnHit& msg) {
+	[[maybe_unused]] Entity* attacker = msg.attacker;
 	auto* parentEntity = self->GetParentEntity();
 	GameMessages::GetPosition posMsg{};
 	if (parentEntity) {

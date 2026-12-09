@@ -23,6 +23,7 @@
 #include "ai/MINIGAME/ShootingGallery/ShootingGalleryTypes.h"
 #include "ai/MINIGAME/ShootingGallery/SgTarget.h"
 #include "ScriptComponent.h"
+#include "ScriptMessages.h"
 #include "ScriptedActivityComponent.h"
 #include "SimplePhysicsComponent.h"
 #include "Zone.h"
@@ -1180,6 +1181,7 @@ TEST_F(MovingPlatformComponentTest, FireTransRockGoesBackDownAfterItsHold) {
 	auto* const platform = entity.AddComponent<MovingPlatformComponent>(-1, "TestRockPath");
 	auto* const mover = platform->GetMoverSubComponent();
 	FireTransRocks script;
+	entity.AddComponent<ScriptComponent>(-1, "", false)->SetScript(&script);
 	script.OnStartup(&entity);
 	EXPECT_EQ(entity.GetVarAsString(u"RockManagerGroup"), "FireTransRocksManager");
 
@@ -1189,7 +1191,9 @@ TEST_F(MovingPlatformComponentTest, FireTransRockGoesBackDownAfterItsHold) {
 	EXPECT_EQ(mover->mState, 28u);
 	EXPECT_EQ(mover->mCurrentWaypointIndex, 1u);
 
-	script.OnTimerDone(&entity, "PlatHold");
+	GameMessages::TimerDone hold;
+	hold.name = "PlatHold";
+	entity.HandleMsg(hold);
 	EXPECT_EQ(mover->mDesiredWaypointIndex, 0);
 	platform->Run(0.11f);
 	platform->Run(2.1f);

@@ -3,7 +3,12 @@
 #include "EntityInfo.h"
 #include "GeneralUtils.h"
 
-void RockHydrantSmashable::OnDie(Entity* self, Entity* killer) {
+void RockHydrantSmashable::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&RockHydrantSmashable::OnDie>();
+}
+
+void RockHydrantSmashable::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	const auto hydrantName = self->GetVar<std::u16string>(u"hydrant");
 
 	EntityInfo info{};
