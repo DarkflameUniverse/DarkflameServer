@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class BasePropertyServer : virtual public CppScripts::Script {
 public:
@@ -9,13 +10,13 @@ public:
 	virtual void PropGuardCheck(Entity* self, Entity* player);
 
 	void OnStartup(Entity* self) override;
-	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-		int32_t param3) override;
-	void OnPlayerLoaded(Entity* self, Entity* player) override { BasePlayerLoaded(self, player); };
-	void OnPlayerExit(Entity* self, Entity* player) override { BasePlayerExit(self, player); };
-	void OnZonePropertyModelPlaced(Entity* self, Entity* player) override { BaseZonePropertyModelPlaced(self, player); }
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event);
+	void OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event) { BasePlayerLoaded(self, event.sender); };
+	void OnPlayerExit(Entity* self, GameMessages::PlayerExit& msg) { BasePlayerExit(self, msg.player); };
+	void OnZonePropertyModelPlaced(Entity* self, GameMessages::ZonePropertyModelPlaced& msg) { BaseZonePropertyModelPlaced(self, msg.player); }
 	void OnZonePropertyRented(Entity* self, Entity* renter) override { BaseZonePropertyRented(self, renter); };
-	void OnTimerDone(Entity* self, std::string timerName) override { BaseTimerDone(self, timerName); };
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg) { BaseTimerDone(self, msg.name); };
 
 	virtual void BasePlayerLoaded(Entity* self, Entity* player);
 	virtual void BaseZonePropertyRented(Entity* self, Entity* player) const;

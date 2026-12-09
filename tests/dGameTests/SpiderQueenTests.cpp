@@ -84,7 +84,9 @@ TEST_F(SpiderQueenTest, ZoneLooksAgainWhileTheObjectsAreNotSpawned) {
 	EXPECT_TRUE(zone->HasTimer("ProcessGroupObj_ScreamEmitter"));
 
 	Add(SCREAM_EMITTER, 14383, { "Spider_Scream" });
-	zoneScript.OnTimerDone(zone, "ProcessGroupObj_ScreamEmitter");
+	GameMessages::TimerDone scream;
+	scream.name = "ProcessGroupObj_ScreamEmitter";
+	zoneScript.OnTimerDone(zone, scream);
 	EXPECT_EQ(boss->GetVar<LWOOBJID>(u"ScreamEmitter"), SCREAM_EMITTER);
 }
 

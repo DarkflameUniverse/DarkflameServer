@@ -1,4 +1,6 @@
 #pragma once
+#include "ScriptMessages.h"
+#include "GeneralUtils.h"
 #include "ActivityManager.h"
 
 /**
@@ -60,19 +62,18 @@ struct SpawnerNetworks {
 class BaseSurvivalServer : public ActivityManager {
 public:
 	void OnStartup(Entity* self) override { SetGameVariables(self); BaseStartup(self); };
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
 	// The game waits for as many players as the instance was started for (the match's player count)
-	void OnZoneLoadedInfo(Entity* self, const GameMessages::ZoneLoadedInfo& info) override;
-	void OnPlayerLoaded(Entity* self, Entity* player) override { BasePlayerLoaded(self, player); };
-	void OnPlayerExit(Entity* self, Entity* player) override { BasePlayerExit(self, player); };
-	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-		int32_t param3) override {
-		BaseFireEvent(self, sender, args, param1, param2, param3);
+	void OnZoneLoadedInfo(Entity* self, GameMessages::ZoneLoadedInfo& msg);
+	void OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event) { BasePlayerLoaded(self, event.sender); };
+	void OnPlayerExit(Entity* self, GameMessages::PlayerExit& msg) { BasePlayerExit(self, msg.player); };
+	void OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+		BaseFireEvent(self, event.sender, GeneralUtils::UTF16ToWTF8(event.msg.args), event.msg.param1, event.msg.param2, event.msg.param3);
 	};
-	void OnPlayerDied(Entity* self, Entity* player) override { BasePlayerDied(self, player); };
+	void OnPlayerDied(Entity* self, GameMessages::PlayerDied& msg) { BasePlayerDied(self, msg.player); };
 	void OnPlayerResurrected(Entity* self, Entity* player) override { BasePlayerResurrected(self, player); };
-	void OnMessageBoxResponse(Entity* self, Entity* sender, int32_t button, const std::u16string& identifier,
-		const std::u16string& userData) override {
-		BaseMessageBoxResponse(self, sender, button, identifier, userData);
+	void OnMessageBoxResponse(Entity* self, GameMessages::MessageBoxRespondEvent& event) {
+		BaseMessageBoxResponse(self, event.sender, event.msg.iButton, event.msg.identifier, event.msg.userData);
 	};
 
 	void BasePlayerLoaded(Entity* self, Entity* player);

@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 struct ActivityTimer {
 	std::string name;
@@ -24,7 +25,8 @@ public:
 	//    void FreezePlayer(Entity *self, const LWOOBJID playerID, const bool state) const;
 
 		// Activity timer
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 	virtual void OnActivityTimerDone(Entity* self, const std::string& name) {};
 	virtual void OnActivityTimerUpdate(Entity* self, const std::string& name, float_t timeRemaining, float_t elapsedTime) {};
 	void ActivityTimerStart(Entity* self, const std::string& timerName, float_t updateInterval, float_t stopTime = -1.0f);

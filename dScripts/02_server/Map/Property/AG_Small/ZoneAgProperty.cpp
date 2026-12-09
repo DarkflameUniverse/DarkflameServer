@@ -54,7 +54,21 @@ void ZoneAgProperty::OnStartup(Entity* self) {
 	LoadProperty(self);
 }
 
-void ZoneAgProperty::OnPlayerLoaded(Entity* self, Entity* player) {
+void ZoneAgProperty::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	BasePropertyServer::RegisterMessages(registrar);
+	registrar.Register<&ZoneAgProperty::OnPlayerLoaded>();
+	registrar.Register<&ZoneAgProperty::OnFireEventServerSide>();
+	registrar.Register<&ZoneAgProperty::OnTimerDone>();
+	registrar.Register<&ZoneAgProperty::OnZonePropertyModelPlaced>();
+	registrar.Register<&ZoneAgProperty::OnZonePropertyModelPickedUp>();
+	registrar.Register<&ZoneAgProperty::OnZonePropertyModelRemoved>();
+	registrar.Register<&ZoneAgProperty::OnZonePropertyModelRemovedWhileEquipped>();
+	registrar.Register<&ZoneAgProperty::OnZonePropertyModelRotated>();
+	registrar.Register<&ZoneAgProperty::OnZonePropertyModelEquipped>();
+}
+
+void ZoneAgProperty::OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event) {
+	[[maybe_unused]] Entity* player = event.sender;
 	CheckForOwner(self);
 
 	auto rented = self->GetVar<LWOOBJID>(u"PropertyOwner") == LWOOBJID_EMPTY;
@@ -234,7 +248,8 @@ uint32_t ZoneAgProperty::RetrieveSpawnerId(Entity* self, const std::string& spaw
 	return spawnerIDs[0]->m_Info.spawnerID;
 }
 
-void ZoneAgProperty::OnTimerDone(Entity* self, std::string timerName) {
+void ZoneAgProperty::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	BaseTimerDone(self, timerName);
 }
 
@@ -355,7 +370,8 @@ void ZoneAgProperty::OnZonePropertyRented(Entity* self, Entity* player) {
 	character->SetPlayerFlag(108, true);
 }
 
-void ZoneAgProperty::OnZonePropertyModelPlaced(Entity* self, Entity* player) {
+void ZoneAgProperty::OnZonePropertyModelPlaced(Entity* self, GameMessages::ZonePropertyModelPlaced& msg) {
+	[[maybe_unused]] Entity* player = msg.player;
 	auto* character = player->GetCharacter();
 	auto* missionComponent = player->GetComponent<MissionComponent>();
 
@@ -383,7 +399,8 @@ void ZoneAgProperty::OnZonePropertyModelPlaced(Entity* self, Entity* player) {
 	}
 }
 
-void ZoneAgProperty::OnZonePropertyModelPickedUp(Entity* self, Entity* player) {
+void ZoneAgProperty::OnZonePropertyModelPickedUp(Entity* self, GameMessages::ZonePropertyModelPickedUp& msg) {
+	[[maybe_unused]] Entity* player = msg.player;
 	auto* character = player->GetCharacter();
 	auto* missionComponent = player->GetComponent<MissionComponent>();
 
@@ -395,16 +412,21 @@ void ZoneAgProperty::OnZonePropertyModelPickedUp(Entity* self, Entity* player) {
 	}
 }
 
-void ZoneAgProperty::OnZonePropertyModelRemoved(Entity* self, Entity* player) {
+void ZoneAgProperty::OnZonePropertyModelRemoved(Entity* self, GameMessages::ZonePropertyModelRemoved& msg) {
+	[[maybe_unused]] Entity* player = msg.player;
 	auto* character = player->GetCharacter();
 	character->SetPlayerFlag(111, true);
 }
 
-void ZoneAgProperty::OnZonePropertyModelRemovedWhileEquipped(Entity* self, Entity* player) {
-	ZoneAgProperty::OnZonePropertyModelRemoved(self, player);
+void ZoneAgProperty::OnZonePropertyModelRemovedWhileEquipped(Entity* self, GameMessages::ZonePropertyModelRemovedWhileEquipped& msg) {
+	[[maybe_unused]] Entity* player = msg.player;
+	GameMessages::ZonePropertyModelRemoved removed;
+	removed.player = player;
+	ZoneAgProperty::OnZonePropertyModelRemoved(self, removed);
 }
 
-void ZoneAgProperty::OnZonePropertyModelRotated(Entity* self, Entity* player) {
+void ZoneAgProperty::OnZonePropertyModelRotated(Entity* self, GameMessages::ZonePropertyModelRotatedEvent& event) {
+	[[maybe_unused]] Entity* player = event.IsFromClient() ? event.sender : Game::entityManager->GetEntity(event.msg.playerID);
 	auto* character = player->GetCharacter();
 	auto* missionComponent = player->GetComponent<MissionComponent>();
 
@@ -418,7 +440,7 @@ void ZoneAgProperty::OnZonePropertyModelRotated(Entity* self, Entity* player) {
 	}
 }
 
-void ZoneAgProperty::OnZonePropertyModelEquipped(Entity* self) {
+void ZoneAgProperty::OnZonePropertyModelEquipped(Entity* self, GameMessages::ZonePropertyModelEquippedEvent& event) {
 	self->SetNetworkVar<std::u16string>(u"PlayerAction", u"ModelEquipped");
 }
 

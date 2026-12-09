@@ -22,6 +22,7 @@ set(DGAMETEST_SOURCES
 	"ScriptConversion12dTests.cpp"
 	"ScriptConversion12eTests.cpp"
 	"ScriptConversion12fTests.cpp"
+	"ScriptConversion12fBaseTests.cpp"
 	"SaveLocationTests.cpp"
 	"NjSpinnerTests.cpp"
 	"LuaAITests.cpp"

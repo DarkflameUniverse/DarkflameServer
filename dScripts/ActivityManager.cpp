@@ -205,7 +205,12 @@ std::string ActivityManager::GetPrefixedName(const std::string& name) const {
 	return TimerPrefix + "_" + name;
 }
 
-void ActivityManager::OnTimerDone(Entity* self, std::string timerName) {
+void ActivityManager::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&ActivityManager::OnTimerDone>();
+}
+
+void ActivityManager::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	// The name after the prefix, as it was given (it may have '_' in it: sg_cannon.lua's Super_Charge_Timer)
 	const auto prefix = TimerPrefix + "_";
 	if (timerName.size() > prefix.size() && timerName.starts_with(prefix)) {
