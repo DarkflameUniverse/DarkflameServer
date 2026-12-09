@@ -16,6 +16,7 @@
 #include "02_server/Map/General/BossManagerServer.h"
 #include "02_server/Map/General/Ninjago/FireTempleBossActivatorsServer.h"
 #include "ScriptComponent.h"
+#include "ScriptMessages.h"
 #include "EntityManager.h"
 #include "BitStream.h"
 #include "02_server/Map/General/Ninjago/NjIceRailActivator.h"
@@ -111,9 +112,10 @@ TEST_F(FireTempleScriptsTest, DoorIndicatorLightsOnEitherEvent) {
 	Entity entity(288300744895900203, info);
 	info.settings.values.clear();
 	DoorIndicatorServer indicator;
-	indicator.OnFireEventServerSide(&entity, &entity, "Other", 0, 0, 0);
+	entity.AddComponent<ScriptComponent>(-1, "", false)->SetScript(&indicator);
+	entity.OnFireEventServerSide(&entity, "Other", 0, 0, 0);
 	EXPECT_FALSE(entity.GetNetworkVar<bool>(u"FlameOn"));
-	indicator.OnFireEventServerSide(&entity, &entity, "DoorClose", 0, 0, 0);
+	entity.OnFireEventServerSide(&entity, "DoorClose", 0, 0, 0);
 	EXPECT_TRUE(entity.GetNetworkVar<bool>(u"FlameOn"));
 }
 
@@ -133,15 +135,24 @@ TEST_F(FireTempleScriptsTest, FireTempleExitAsksToConfirm) {
 	Entity zone(288300744895900204, info);
 	Entity player(288300744895900205, info);
 	ZoneFireTempleServer script;
+	zone.AddComponent<ScriptComponent>(-1, "", false)->SetScript(&script);
+	// The answers as the zone control's script component passes them on (the player that answered as sender)
+	const auto answer = [&zone, &player](const int32_t button, const std::u16string& identifier) {
+		GameMessages::MessageBoxRespondEvent event;
+		event.sender = &player;
+		event.msg.iButton = button;
+		event.msg.identifier = identifier;
+		ScriptComponent::Forward(zone, event);
+	};
 	auto* const mock = static_cast<dServerMock*>(Game::server);
 	mock->ClearSentPackets();
-	script.OnMessageBoxResponse(&zone, &player, 1, u"ActivityButton", u"");
+	answer(1, u"ActivityButton");
 	EXPECT_EQ(mock->GetSentPackets().size(), 1u);
 	// Asked again before answering: nothing more
-	script.OnMessageBoxResponse(&zone, &player, 1, u"ActivityButton", u"");
+	answer(1, u"ActivityButton");
 	EXPECT_EQ(mock->GetSentPackets().size(), 1u);
-	script.OnMessageBoxResponse(&zone, &player, 0, u"Exit", u"");
-	script.OnMessageBoxResponse(&zone, &player, 1, u"ActivityButton", u"");
+	answer(0, u"Exit");
+	answer(1, u"ActivityButton");
 	EXPECT_EQ(mock->GetSentPackets().size(), 2u);
 }
 
@@ -154,11 +165,12 @@ TEST_F(FireTempleScriptsTest, LaunchSizePicksLargeTeam) {
 	auto* const zone = Game::entityManager->CreateEntity(info, nullptr, nullptr, true, 0x3FFF'FFFFFFFELL);
 	ASSERT_EQ(Game::entityManager->GetZoneControlEntity(), zone);
 	ZoneFireTempleServer zoneScript;
+	zone->AddComponent<ScriptComponent>(-1, "", false)->SetScript(&zoneScript);
 	WavesManagerServer waves;
 	for (const auto [players, large] : { std::pair{ 0, false }, std::pair{ 2, false }, std::pair{ 3, true }, std::pair{ 4, true } }) {
 		GameMessages::ZoneLoadedInfo loaded;
 		loaded.maxPlayersSoft = players;
-		zoneScript.OnZoneLoadedInfo(zone, loaded);
+		zone->OnZoneLoadedInfo(loaded);
 		EXPECT_EQ(zone->GetVar<int32_t>(u"initialPlayerCount"), players);
 
 		Entity manager(288300744895900220 + players, info);
@@ -358,7 +370,12 @@ TEST_F(FireTempleScriptsTest, BossActivatorTellsTheManagerItsNode) {
 	auto* const activator = Game::entityManager->CreateEntity(activatorInfo, nullptr, nullptr, false, 288300744895900251);
 	auto* const player = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900252);
 	FireTempleBossActivatorsServer script;
-	script.OnUse(activator, player);
+	activator->AddComponent<ScriptComponent>(-1, "", false)->SetScript(&script);
+	// The use as Entity::RequestUse passes it to the script
+	GameMessages::RequestUse use;
+	use.object = activator->GetObjectID();
+	GameMessages::RequestUseEvent event(use, *player);
+	ScriptComponent::Forward(*activator, event);
 	ASSERT_EQ(listener.nodes.size(), 1u);
 	EXPECT_EQ(listener.nodes[0], 3);
 }
