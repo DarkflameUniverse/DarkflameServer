@@ -5,6 +5,7 @@
 #include "Character.h"
 #include "CharacterComponent.h"
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 #include "Entity.h"
 #include "EntityManager.h"
 #include "GameMessages.h"
@@ -25,9 +26,12 @@ namespace {
 	public:
 		int told = 0;
 		LWOOBJID lastPlayer = LWOOBJID_EMPTY;
-		void OnRespondToMission(Entity* self, int missionID, Entity* player, int reward) override {
+		void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override {
+			registrar.Register<&CountsResponses::OnRespondToMission>();
+		}
+		void OnRespondToMission(Entity* self, GameMessages::RespondToMissionEvent& event) {
 			++told;
-			lastPlayer = player ? player->GetObjectID() : LWOOBJID_EMPTY;
+			lastPlayer = event.msg.playerID;
 		}
 	};
 }

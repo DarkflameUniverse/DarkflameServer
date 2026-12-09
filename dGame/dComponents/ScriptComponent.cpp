@@ -209,48 +209,10 @@ bool ScriptComponent::IsOwnerForwarded(const MessageType::Game msgId) {
 	}
 }
 
-namespace {
-	// The script messages with a virtual hook that come through a forwarder of the script component (transitional:
-	// registered for every script not converted yet)
-	template<typename Msg>
-	std::function<bool(GameMessages::GameMsg&)> TypedForwarder(ScriptComponent* const component) {
-		return [component](GameMessages::GameMsg& msg) { return component->CallScript(static_cast<Msg&>(msg)); };
-	}
-
-	using ForwarderMaker = std::function<bool(GameMessages::GameMsg&)>(*)(ScriptComponent*);
-	struct LegacyMessage {
-		MessageType::Game msgId;
-		ForwarderMaker make;
-	};
-
-	template<typename Msg>
-	LegacyMessage Legacy() { return { Msg{}.msgId, &TypedForwarder<Msg> }; }
-
-	const std::vector<LegacyMessage>& LegacyMessages() {
-		using namespace GameMessages;
-		static const std::vector<LegacyMessage> messages = {
-			Legacy<TimerDone>(), Legacy<ProximityUpdate>(), Legacy<CollisionPhantom>(), Legacy<OffCollisionPhantom>(),
-			Legacy<OnHit>(), Legacy<HitOrHealResult>(), Legacy<PlayerDied>(), Legacy<PlayerExit>(), Legacy<RebuildStart>(),
-			Legacy<ZonePropertyModelPlaced>(), Legacy<ZonePropertyModelPickedUp>(), Legacy<ZonePropertyModelRemoved>(),
-			Legacy<ZonePropertyModelRemovedWhileEquipped>(), Legacy<ArrivedAtDesiredWaypoint>(), Legacy<PlatformAtLastWaypoint>(),
-			Legacy<Departed>(), Legacy<SkillEventFired>(), Legacy<CastSkill>(), Legacy<NetGameMsgEvent<Die>>(),
-			Legacy<NetGameMsgEvent<NotifyObject>>(), Legacy<NetGameMsgEvent<RebuildNotifyState>>(),
-			Legacy<NetGameMsgEvent<NotifyPetTamingMinigame>>(), Legacy<ZoneLoadedInfo>(), Legacy<ActivityNotify>(),
-			Legacy<ChildLoaded>(),
-		};
-		return messages;
-	}
-}
-
 void ScriptComponent::AddForwarder(const MessageType::Game msgId) {
 	if (std::ranges::find(m_ForwardedIds, msgId) != m_ForwardedIds.end()) return;
 	m_ForwardedIds.push_back(msgId);
-	for (const auto& legacy : LegacyMessages()) {
-		if (legacy.msgId != msgId) continue;
-		m_Parent->RegisterMsg(msgId, legacy.make(this));
-		return;
-	}
-	// A message with no virtual hook: only a registered handler takes it
+	// Only a registered handler takes it
 	m_Parent->RegisterMsg(msgId, [this](GameMessages::GameMsg& msg) {
 		const auto thunk = FindHandler(msg.msgId);
 		return thunk && m_Script && thunk(*m_Script, *m_Parent, msg);
@@ -259,17 +221,11 @@ void ScriptComponent::AddForwarder(const MessageType::Game msgId) {
 
 void ScriptComponent::RegisterScriptMessages() {
 	m_Handlers.clear();
-	m_LegacyHooks = false;
 	if (!m_Script) return;
 	CppScripts::ScriptRegistrar registrar;
 	m_Script->RegisterMessages(registrar);
 	m_Handlers = registrar.GetEntries();
-	m_LegacyHooks = registrar.UsesLegacyHooks();
 
-	// Transitional: a script not converted hears of every script message through its virtual hooks
-	if (m_LegacyHooks) {
-		for (const auto& legacy : LegacyMessages()) AddForwarder(legacy.msgId);
-	}
 	for (const auto& entry : m_Handlers) {
 		if (!IsOwnerForwarded(entry.msgId)) AddForwarder(entry.msgId);
 	}
@@ -385,68 +341,4 @@ bool ScriptComponent::MsgCinematicUpdate(GameMessages::NetGameMsgEvent<GameMessa
 bool ScriptComponent::MsgEmoteReceived(GameMessages::EmoteReceived& msg) {
 	CallScript(msg);
 	return true;
-}
-
-// Transitional: the virtual hooks of scripts not converted, called with the arguments they got before
-namespace ScriptLegacyHooks {
-	void Call(CppScripts::Script& script, Entity& self, TimerDone& msg) { script.OnTimerDone(&self, msg.name); }
-	void Call(CppScripts::Script& script, Entity& self, ProximityUpdate& msg) { script.OnProximityUpdate(&self, msg.other, msg.name, msg.status); }
-	void Call(CppScripts::Script& script, Entity& self, CollisionPhantom& msg) { script.OnCollisionPhantom(&self, msg.other); }
-	void Call(CppScripts::Script& script, Entity& self, OffCollisionPhantom& msg) { script.OnOffCollisionPhantom(&self, msg.other); }
-	void Call(CppScripts::Script& script, Entity& self, OnHit& msg) { script.OnHit(&self, msg.attacker); }
-	void Call(CppScripts::Script& script, Entity& self, HitOrHealResult& msg) { script.OnHitOrHealResult(&self, msg.attacker, msg.damage); }
-	void Call(CppScripts::Script& script, Entity& self, PlayerDied& msg) { script.OnPlayerDied(&self, msg.player); }
-	void Call(CppScripts::Script& script, Entity& self, PlayerExit& msg) { script.OnPlayerExit(&self, msg.player); }
-	void Call(CppScripts::Script& script, Entity& self, RebuildStart& msg) { script.OnQuickBuildStart(&self, msg.user); }
-	void Call(CppScripts::Script& script, Entity& self, ZonePropertyModelPlaced& msg) { script.OnZonePropertyModelPlaced(&self, msg.player); }
-	void Call(CppScripts::Script& script, Entity& self, ZonePropertyModelPickedUp& msg) { script.OnZonePropertyModelPickedUp(&self, msg.player); }
-	void Call(CppScripts::Script& script, Entity& self, ZonePropertyModelRemoved& msg) { script.OnZonePropertyModelRemoved(&self, msg.player); }
-	void Call(CppScripts::Script& script, Entity& self, ZonePropertyModelRemovedWhileEquipped& msg) { script.OnZonePropertyModelRemovedWhileEquipped(&self, msg.player); }
-	void Call(CppScripts::Script& script, Entity& self, ArrivedAtDesiredWaypoint& msg) { script.OnArrivedAtDesiredWaypoint(&self, msg.waypoint); }
-	void Call(CppScripts::Script& script, Entity& self, PlatformAtLastWaypoint& msg) { script.OnPlatformAtLastWaypoint(&self); }
-	void Call(CppScripts::Script& script, Entity& self, Departed& msg) { script.OnDeparted(&self, msg.waypoint); }
-	void Call(CppScripts::Script& script, Entity& self, SkillEventFired& msg) { script.OnSkillEventFired(&self, msg.caster, msg.message); }
-	void Call(CppScripts::Script& script, Entity& self, CastSkill& msg) { script.OnSkillCast(&self, msg.skillID); }
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<Die>& msg) { script.OnDie(&self, msg.sender); }
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<NotifyObject>& msg) {
-		script.OnNotifyObject(&self, msg.sender, GeneralUtils::UTF16ToWTF8(msg.msg.name), msg.msg.param1, msg.msg.param2);
-	}
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<RebuildNotifyState>& msg) { script.OnQuickBuildNotifyState(&self, msg.msg.state); }
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<NotifyPetTamingMinigame>& msg) { script.OnNotifyPetTamingMinigame(&self, msg.sender, msg.msg.notifyType); }
-	void Call(CppScripts::Script& script, Entity& self, ZoneLoadedInfo& msg) { script.OnZoneLoadedInfo(&self, msg); }
-	void Call(CppScripts::Script& script, Entity& self, ActivityNotify& msg) { script.OnActivityNotify(&self, msg); }
-	void Call(CppScripts::Script& script, Entity& self, ChildLoaded& msg) { script.OnChildLoaded(self, msg); }
-	void Call(CppScripts::Script& script, Entity& self, ChildRemoved& msg) { script.OnChildRemoved(self, msg); }
-	void Call(CppScripts::Script& script, Entity& self, EmoteReceived& msg) { script.OnEmoteReceived(&self, msg.emoteID, Game::entityManager->GetEntity(msg.senderID)); }
-	void Call(CppScripts::Script& script, Entity& self, RequestUseEvent& msg) { script.OnUse(&self, msg.user); }
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<FireEventServerSide>& msg) {
-		script.OnFireEventServerSide(&self, msg.sender, GeneralUtils::UTF16ToWTF8(msg.msg.args), msg.msg.param1, msg.msg.param2, msg.msg.param3);
-	}
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<MissionDialogueOK>& msg) { script.OnMissionDialogueOK(&self, msg.sender, msg.msg.missionID, msg.msg.iMissionState); }
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<RespondToMission>& msg) {
-		script.OnRespondToMission(&self, msg.msg.missionID, Game::entityManager->GetEntity(msg.msg.playerID), msg.msg.rewardItem);
-	}
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<PlayerLoaded>& msg) { script.OnPlayerLoaded(&self, msg.sender); }
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<MessageBoxRespond>& msg) {
-		script.OnMessageBoxResponse(&self, msg.sender, msg.msg.iButton, msg.msg.identifier, msg.msg.userData);
-	}
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<ChoiceBoxRespond>& msg) {
-		script.OnChoiceBoxResponse(&self, msg.sender, msg.msg.iButton, msg.msg.buttonIdentifier, msg.msg.identifier);
-	}
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<ActivityStateChangeRequest>& msg) {
-		script.OnActivityStateChangeRequest(&self, msg.msg.objectID, msg.msg.value1, msg.msg.value2, msg.msg.stringValue);
-	}
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<CinematicUpdate>& msg) {
-		script.OnCinematicUpdate(&self, msg.sender, msg.msg.event, msg.msg.pathName, msg.msg.pathTime, msg.msg.overallTime, msg.msg.waypoint);
-	}
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<RequestActivityExit>& msg) { script.OnRequestActivityExit(&self, msg.msg.userID, msg.msg.bUserCancel); }
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<ZonePropertyModelEquipped>& msg) { script.OnZonePropertyModelEquipped(&self); }
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<ZonePropertyModelRotated>& msg) {
-		// A client's names its sender (checked); a server send names the player by ID
-		script.OnZonePropertyModelRotated(&self, msg.IsFromClient() ? msg.sender : Game::entityManager->GetEntity(msg.msg.playerID));
-	}
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<PlayerRailArrivedNotification>& msg) {
-		script.OnPlayerRailArrived(&self, msg.sender, msg.msg.pathName, msg.msg.waypointNumber);
-	}
-	void Call(CppScripts::Script& script, Entity& self, NetGameMsgEvent<ShootingGalleryFire>& msg) { script.OnShootingGalleryFire(self, msg.msg); }
 }

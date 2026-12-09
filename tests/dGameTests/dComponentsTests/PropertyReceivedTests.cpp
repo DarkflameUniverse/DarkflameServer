@@ -11,6 +11,7 @@
 #include "PropertyEditorComponent.h"
 #include "PropertyManagementComponent.h"
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 #include "PropertyEntranceComponent.h"
 #include "PropertyMessages.h"
 #include "PropertyVendorComponent.h"
@@ -28,8 +29,15 @@ namespace {
 		int equipped = 0;
 		int rotated = 0;
 		Entity* rotatedBy{};
-		void OnZonePropertyModelEquipped(Entity* self) override { ++equipped; }
-		void OnZonePropertyModelRotated(Entity* self, Entity* player) override { ++rotated; rotatedBy = player; }
+		void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override {
+			registrar.Register<&CountsModelMessages::OnZonePropertyModelEquipped>();
+			registrar.Register<&CountsModelMessages::OnZonePropertyModelRotated>();
+		}
+		void OnZonePropertyModelEquipped(Entity* self, GameMessages::ZonePropertyModelEquippedEvent& event) { ++equipped; }
+		void OnZonePropertyModelRotated(Entity* self, GameMessages::ZonePropertyModelRotatedEvent& event) {
+			++rotated;
+			rotatedBy = event.IsFromClient() ? event.sender : Game::entityManager->GetEntity(event.msg.playerID);
+		}
 	};
 }
 

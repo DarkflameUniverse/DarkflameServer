@@ -5,6 +5,7 @@
 #include "Character.h"
 #include "CharacterComponent.h"
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 #include "EffectsMessages.h"
 #include "Entity.h"
 #include "EntityManager.h"
@@ -29,21 +30,26 @@ namespace {
 		int cinematics = 0;
 		LWOOBJID lastUser = LWOOBJID_EMPTY;
 		std::u16string lastIdentifier;
-		void OnMessageBoxResponse(Entity* self, Entity* sender, int32_t button, const std::u16string& identifier, const std::u16string& userData) override {
+		void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override {
+			registrar.Register<&BoxProbe::OnMessageBoxResponse>();
+			registrar.Register<&BoxProbe::OnChoiceBoxResponse>();
+			registrar.Register<&BoxProbe::OnCinematicUpdate>();
+		}
+		void OnMessageBoxResponse(Entity* self, GameMessages::MessageBoxRespondEvent& event) {
 			++boxes;
-			lastUser = sender->GetObjectID();
-			lastIdentifier = identifier;
+			lastUser = event.sender->GetObjectID();
+			lastIdentifier = event.msg.identifier;
 			if (order) order->push_back(name);
 		}
-		void OnChoiceBoxResponse(Entity* self, Entity* sender, int32_t button, const std::u16string& buttonIdentifier, const std::u16string& identifier) override {
+		void OnChoiceBoxResponse(Entity* self, GameMessages::ChoiceBoxRespondEvent& event) {
 			++choices;
-			lastUser = sender->GetObjectID();
-			lastIdentifier = buttonIdentifier;
+			lastUser = event.sender->GetObjectID();
+			lastIdentifier = event.msg.buttonIdentifier;
 		}
-		void OnCinematicUpdate(Entity* self, Entity* sender, eCinematicEvent event, const std::u16string& pathName, float_t pathTime, float_t totalTime, int32_t waypoint) override {
+		void OnCinematicUpdate(Entity* self, GameMessages::CinematicUpdateEvent& event) {
 			++cinematics;
-			lastUser = sender->GetObjectID();
-			lastIdentifier = pathName;
+			lastUser = event.sender->GetObjectID();
+			lastIdentifier = event.msg.pathName;
 		}
 	};
 }

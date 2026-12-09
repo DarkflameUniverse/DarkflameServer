@@ -17,6 +17,7 @@
 #include "ModuleAssemblyComponent.h"
 #include "ReceivedMsg.h"
 #include "ScriptComponent.h"
+#include "ScriptMessages.h"
 
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 
@@ -28,10 +29,13 @@ namespace {
 	public:
 		int powerups = 0;
 		LWOOBJID lastDriver = LWOOBJID_EMPTY;
-		void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t, int32_t, int32_t) override {
-			if (args != "powerup") return;
+		void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override {
+			registrar.Register<&PickupProbe::OnFireEventServerSide>();
+		}
+		void OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+			if (GeneralUtils::UTF16ToWTF8(event.msg.args) != "powerup") return;
 			++powerups;
-			lastDriver = sender->GetObjectID();
+			lastDriver = event.sender->GetObjectID();
 		}
 	};
 }
