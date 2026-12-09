@@ -42,6 +42,9 @@ public:
 	void AddUser(const Entity& player) { m_Users.insert(player.GetObjectID()); }
 	void RemoveUser(const Entity& player) { m_Users.erase(player.GetObjectID()); }
 
+	// The player left the world (disconnected or changed zone): none of the borders keeps a build session of theirs
+	static void OnPlayerRemoved(const Entity& player);
+
 private:
 	std::set<LWOOBJID> m_Users;
 };
