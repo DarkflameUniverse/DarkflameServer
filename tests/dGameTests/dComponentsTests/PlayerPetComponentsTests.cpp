@@ -193,14 +193,20 @@ TEST_F(PlayerPetReceivedTests, OnlyTheOwnerSendsThePetAway) {
 	GameMessages::DespawnPet despawn;
 	despawn.bDeletePet = false;
 
-	// no pet is out
-	EXPECT_FALSE(Deliver(despawn, *tamer, tamer.get()));
+	// no pet is out: the client is told it has none (nothing for another player's send)
+	EXPECT_FALSE(Deliver(despawn, *tamer, other.get()));
+	auto none = Capture([&] { EXPECT_TRUE(Deliver(despawn, *tamer, tamer.get())); });
+	const auto forgotten = SentGameMessages<GameMessages::RegisterPetID>(none);
+	ASSERT_EQ(forgotten.size(), 1u);
+	EXPECT_EQ(forgotten[0].target, TAMER);
+	EXPECT_EQ(forgotten[0].objID, LWOOBJID_EMPTY);
 
 	SetOut(TAMER);
 	// another player addressing the owner, an address with no player, the other player addressing themselves
 	EXPECT_FALSE(Deliver(despawn, *tamer, other.get()));
 	EXPECT_FALSE(Deliver(despawn, *tamer, nullptr));
-	EXPECT_FALSE(Deliver(despawn, *other, other.get()));
+	// (the other player has no pet out themselves: they are told so, and the owner's pet stays)
+	EXPECT_TRUE(Deliver(despawn, *other, other.get()));
 	EXPECT_TRUE(IsOut(TAMER));
 	EXPECT_FALSE(IsDespawning());
 
