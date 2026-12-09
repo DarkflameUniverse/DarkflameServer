@@ -165,23 +165,23 @@ namespace GameMessages {
 		UpdateShootingGalleryRotation() : NetGameMsg(MessageType::Game::UPDATE_SHOOTING_GALLERY_ROTATION) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		float angle{};
 		NiPoint3 facing{};
 		NiPoint3 muzzlePos{};
 	};
+	using UpdateShootingGalleryRotationEvent = NetGameMsgEvent<UpdateShootingGalleryRotation>;
 
 	// Client -> server.
 	struct ShootingGalleryFire : public NetGameMsg {
 		ShootingGalleryFire() : NetGameMsg(MessageType::Game::SHOOTING_GALLERY_FIRE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
-		NiPoint3 target{};
+		NiPoint3 targetPos{}; // the point shot at (not the object the message is for)
 		NiQuaternion rotation = QuatUtils::IDENTITY; // written w, x, y, z
 	};
+	using ShootingGalleryFireEvent = NetGameMsgEvent<ShootingGalleryFire>;
 
 	// Client -> server.
 	struct ActivityStateChangeRequest : public NetGameMsg {

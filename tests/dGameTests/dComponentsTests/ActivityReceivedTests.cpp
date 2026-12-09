@@ -22,12 +22,14 @@ namespace {
 	public:
 		int stateChanges = 0;
 		std::u16string lastChange;
+		int shots = 0;
 		int exits = 0;
 		LWOOBJID lastExit = LWOOBJID_EMPTY;
 		void OnActivityStateChangeRequest(Entity* self, const LWOOBJID senderID, const int32_t value1, const int32_t value2, const std::u16string& stringValue) override {
 			++stateChanges;
 			lastChange = stringValue;
 		}
+		void OnShootingGalleryFire(Entity& self, GameMessages::ShootingGalleryFire& fire) override { ++shots; }
 		void OnRequestActivityExit(Entity* sender, LWOOBJID player, bool canceled) override {
 			++exits;
 			lastExit = player;
@@ -163,3 +165,42 @@ TEST_F(ActivityReceivedTests, ActivityExitIsOnlyHandledForTheSender) {
 	received.Handle(*activity, UNASSIGNED_SYSTEM_ADDRESS);
 	EXPECT_EQ(script.exits, 2);
 }
+
+// The cannon of a shooting gallery takes the aim and the shots of the player in it only.
+TEST_F(ActivityReceivedTests, TheCannonOnlyTakesThePlayerInIt) {
+	ActivityProbe cannonScript;
+	auto cannon = std::make_unique<Entity>(ACTIVITY + 2, info);
+	auto* const gallery = cannon->AddComponent<ShootingGalleryComponent>(-1);
+	cannon->AddComponent<ScriptComponent>(-1)->SetScript(&cannonScript);
+	Game::entityManager->_addEntity(cannon.get());
+
+	GameMessages::UpdateShootingGalleryRotation aim;
+	aim.angle = 1.5f;
+	GameMessages::ShootingGalleryFire fire;
+
+	// Nobody in the cannon yet
+	EXPECT_FALSE(Deliver(*cannon, aim, entity.get()));
+	EXPECT_FALSE(Deliver(*cannon, fire, entity.get()));
+	gallery->SetCurrentPlayerID(PLAYER);
+
+	// Another player, or an address with no player
+	EXPECT_FALSE(Deliver(*cannon, aim, other.get()));
+	EXPECT_FALSE(Deliver(*cannon, aim, nullptr));
+	EXPECT_FALSE(Deliver(*cannon, fire, other.get()));
+	EXPECT_FALSE(Deliver(*cannon, fire, nullptr));
+	EXPECT_NE(gallery->GetDynamicParams().cannonAngle, 1.5f);
+	EXPECT_EQ(cannonScript.shots, 0);
+
+	EXPECT_TRUE(Deliver(*cannon, aim, entity.get()));
+	EXPECT_EQ(gallery->GetDynamicParams().cannonAngle, 1.5f);
+	EXPECT_TRUE(Deliver(*cannon, fire, entity.get()));
+	EXPECT_EQ(cannonScript.shots, 1);
+
+	// Through the dispatcher's wrapper (a server-internal send)
+	GameMessages::Received<GameMessages::ShootingGalleryFire> received;
+	received.target = cannon->GetObjectID();
+	received.Handle(*cannon, UNASSIGNED_SYSTEM_ADDRESS);
+	EXPECT_EQ(cannonScript.shots, 2);
+	Game::entityManager->_removeEntity(ACTIVITY + 2);
+}
+

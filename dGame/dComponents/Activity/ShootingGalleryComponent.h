@@ -6,6 +6,11 @@
 #include "eReplicaComponentType.h"
 #include "ActivityComponent.h"
 
+namespace GameMessages {
+	struct UpdateShootingGalleryRotation;
+	struct ShootingGalleryFire;
+}
+
 /**
  * Parameters for the shooting gallery that change during playtime
  */
@@ -124,6 +129,11 @@ public:
 
 	// The player leaving the cannon: no longer its user or one of its activity players (live, after ActivityExit)
 	void RemoveCurrentPlayer();
+
+	// What a client sends for the cannon: only for the player in it. Its aim, and a shot (the cannon's script hears of
+	// it as OnShootingGalleryFire).
+	bool MsgUpdateShootingGalleryRotation(GameMessages::NetGameMsgEvent<GameMessages::UpdateShootingGalleryRotation>& event);
+	bool MsgShootingGalleryFire(GameMessages::NetGameMsgEvent<GameMessages::ShootingGalleryFire>& event);
 private:
 
 	/**
