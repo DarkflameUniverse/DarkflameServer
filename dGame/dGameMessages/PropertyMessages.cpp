@@ -509,12 +509,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ReportOffensiveModel::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// Reported by the sender's character
-		auto* const reporter = PlayerManager::GetPlayer(sysAddr);
-		if (reporter) PlayerReports::ReportOffensiveModel(reporter, description, offensiveObjectID);
-	}
-
 	void ReportOffensiveProperty::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, description);
 		bitStream.Write(propertyPlaqueObjectID);
@@ -524,11 +518,6 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, description));
 		VALIDATE_READ(bitStream.Read(propertyPlaqueObjectID));
 		return true;
-	}
-
-	void ReportOffensiveProperty::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* const reporter = PlayerManager::GetPlayer(sysAddr);
-		if (reporter) PlayerReports::ReportOffensiveProperty(reporter, description, propertyPlaqueObjectID);
 	}
 
 	ControlBehaviors::ControlBehaviors() : NetGameMsg(MessageType::Game::CONTROL_BEHAVIORS) {}

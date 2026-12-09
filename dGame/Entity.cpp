@@ -59,6 +59,8 @@
 #include "MissionOfferComponent.h"
 #include "QuickBuildComponent.h"
 #include "BuildBorderComponent.h"
+#include "PropertyMessages.h"
+#include "PlayerReports.h"
 #include "MovementAIComponent.h"
 #include "VendorComponent.h"
 #include "DonationVendorComponent.h"
@@ -477,6 +479,8 @@ void Entity::LoadConfigData() {
 
 void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgRequestServerObjectInfo);
+	RegisterMsg(&Entity::MsgReportOffensiveModel);
+	RegisterMsg(&Entity::MsgReportOffensiveProperty);
 	RegisterMsg(&Entity::MsgDropClientLoot);
 	RegisterMsg(&Entity::MsgGetFactionTokenType);
 	RegisterMsg(&Entity::MsgChildRemoved);
@@ -1853,6 +1857,19 @@ bool Entity::MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::Me
 	for (auto* const shootingGallery : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SHOOTING_GALLERY)) {
 		shootingGallery->OnMessageBoxResponse(user, event.msg.iButton, event.msg.identifier, event.msg.userData);
 	}
+	return true;
+}
+
+bool Entity::MsgReportOffensiveModel(GameMessages::NetGameMsgEvent<GameMessages::ReportOffensiveModel>& event) {
+	// Reported by the sender's character, whichever object it was addressed to
+	if (!event.IsFromClient() || !event.sender) return false;
+	PlayerReports::ReportOffensiveModel(event.sender, event.msg.description, event.msg.offensiveObjectID);
+	return true;
+}
+
+bool Entity::MsgReportOffensiveProperty(GameMessages::NetGameMsgEvent<GameMessages::ReportOffensiveProperty>& event) {
+	if (!event.IsFromClient() || !event.sender) return false;
+	PlayerReports::ReportOffensiveProperty(event.sender, event.msg.description, event.msg.propertyPlaqueObjectID);
 	return true;
 }
 
