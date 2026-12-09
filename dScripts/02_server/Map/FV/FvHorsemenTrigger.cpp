@@ -1,4 +1,5 @@
 #include "FvHorsemenTrigger.h"
+#include "GeneralUtils.h"
 #include "EntityManager.h"
 #include "MissionComponent.h"
 
@@ -8,7 +9,15 @@ void FvHorsemenTrigger::OnStartup(Entity* self) {
 	self->SetVar<std::vector<LWOOBJID>>(u"players", {});
 }
 
-void FvHorsemenTrigger::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void FvHorsemenTrigger::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FvHorsemenTrigger::OnProximityUpdate>();
+	registrar.Register<&FvHorsemenTrigger::OnFireEventServerSide>();
+}
+
+void FvHorsemenTrigger::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (name != "horsemenTrigger" || !entering->IsPlayer()) {
 		return;
 	}
@@ -27,8 +36,12 @@ void FvHorsemenTrigger::OnProximityUpdate(Entity* self, Entity* entering, std::s
 }
 
 void
-FvHorsemenTrigger::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-	int32_t param3) {
+FvHorsemenTrigger::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	auto players = self->GetVar<std::vector<LWOOBJID>>(u"players");
 
 	if (args == "HorsemenDeath") {

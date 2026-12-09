@@ -8,7 +8,14 @@ void EnemyRoninSpawner::OnStartup(Entity* self) {
 	self->SetProximityRadius(15, "ronin");
 }
 
-void EnemyRoninSpawner::OnTimerDone(Entity* self, std::string timerName) {
+void EnemyRoninSpawner::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&EnemyRoninSpawner::OnTimerDone>();
+	registrar.Register<&EnemyRoninSpawner::OnProximityUpdate>();
+	registrar.Register<&EnemyRoninSpawner::OnHit>();
+}
+
+void EnemyRoninSpawner::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "hatchTime") {
 		auto* renderComponent = self->GetComponent<RenderComponent>();
 
@@ -38,7 +45,10 @@ void EnemyRoninSpawner::OnTimerDone(Entity* self, std::string timerName) {
 	}
 }
 
-void EnemyRoninSpawner::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void EnemyRoninSpawner::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (entering->IsPlayer() && name == "ronin" && status == "ENTER" && !self->GetVar<bool>(u"hatching")) {
 		StartHatching(self);
 
@@ -50,7 +60,8 @@ void EnemyRoninSpawner::OnProximityUpdate(Entity* self, Entity* entering, std::s
 	}
 }
 
-void EnemyRoninSpawner::OnHit(Entity* self, Entity* attacker) {
+void EnemyRoninSpawner::OnHit(Entity* self, GameMessages::OnHit& msg) {
+	[[maybe_unused]] Entity* attacker = msg.attacker;
 	if (!self->GetVar<bool>(u"hatching")) {
 		StartHatching(self);
 	}

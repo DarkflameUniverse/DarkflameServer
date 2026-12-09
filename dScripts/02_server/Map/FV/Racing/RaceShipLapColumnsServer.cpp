@@ -1,4 +1,5 @@
 #include "RaceShipLapColumnsServer.h"
+#include "EntityManager.h"
 
 #include "RacingControlComponent.h"
 #include "MovingPlatformComponent.h"
@@ -23,7 +24,12 @@ void SetMovingToWaypoint(const int32_t waypointIndex, const std::string group) {
 	Game::entityManager->SerializeEntity(entity);
 }
 
-void RaceShipLapColumnsServer::OnCollisionPhantom(Entity* self, Entity* target) {
+void RaceShipLapColumnsServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&RaceShipLapColumnsServer::OnCollisionPhantom>();
+}
+
+void RaceShipLapColumnsServer::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	if (!target) return;
 
 	const auto racingControllers = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RACING_CONTROL);

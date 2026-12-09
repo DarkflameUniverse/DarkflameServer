@@ -1,13 +1,15 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class FvCandle : public CppScripts::Script
 {
 public:
 	void OnStartup(Entity* self);
-	void OnHit(Entity* self, Entity* attacker);
-	void OnSkillEventFired(Entity* self, Entity* caster, const std::string& message) override;
-	void OnTimerDone(Entity* self, std::string timerName);
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnHit(Entity* self, GameMessages::OnHit& msg);
+	void OnSkillEventFired(Entity* self, GameMessages::SkillEventFired& msg);
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 private:
 	void BlowOutCandle(Entity* self, Entity* blower);
 

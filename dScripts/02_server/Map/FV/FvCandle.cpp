@@ -15,12 +15,21 @@ void FvCandle::OnStartup(Entity* self) {
 	self->SetBoolean(u"AmHit", false);
 }
 
-void FvCandle::OnHit(Entity* self, Entity* attacker) {
+void FvCandle::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&FvCandle::OnHit>();
+	registrar.Register<&FvCandle::OnSkillEventFired>();
+	registrar.Register<&FvCandle::OnTimerDone>();
+}
+
+void FvCandle::OnHit(Entity* self, GameMessages::OnHit& msg) {
+	[[maybe_unused]] Entity* attacker = msg.attacker;
 	BlowOutCandle(self, attacker);
 }
 
 // The water gun blows candles out too
-void FvCandle::OnSkillEventFired(Entity* self, Entity* caster, const std::string& message) {
+void FvCandle::OnSkillEventFired(Entity* self, GameMessages::SkillEventFired& msg) {
+	[[maybe_unused]] Entity* caster = msg.caster;
+	[[maybe_unused]] const std::string& message = msg.message;
 	if (message == "waterspray" && caster) BlowOutCandle(self, caster);
 }
 
@@ -49,7 +58,8 @@ void FvCandle::BlowOutCandle(Entity* self, Entity* blower) {
 	self->AddTimer("SmokeTime", self->GetI32(u"Smoke"));
 }
 
-void FvCandle::OnTimerDone(Entity* self, std::string timerName) {
+void FvCandle::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	self->SetBoolean(u"AmHit", false);
 
 	auto* render = static_cast<RenderComponent*>(self->GetComponent(eReplicaComponentType::RENDER));

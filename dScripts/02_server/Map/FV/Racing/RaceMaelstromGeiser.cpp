@@ -16,7 +16,15 @@ void RaceMaelstromGeiser::OnStartup(Entity* self) {
 	self->SetProximityRadius(15, "deathZone");
 }
 
-void RaceMaelstromGeiser::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void RaceMaelstromGeiser::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&RaceMaelstromGeiser::OnProximityUpdate>();
+	registrar.Register<&RaceMaelstromGeiser::OnTimerDone>();
+}
+
+void RaceMaelstromGeiser::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (!entering->IsPlayer() || name != "deathZone" || status != "ENTER") {
 		return;
 	}
@@ -73,7 +81,8 @@ void RaceMaelstromGeiser::OnProximityUpdate(Entity* self, Entity* entering, std:
 	}
 }
 
-void RaceMaelstromGeiser::OnTimerDone(Entity* self, std::string timerName) {
+void RaceMaelstromGeiser::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "downTime") {
 		GameMessages::PlayFXEffect(self->GetObjectID(), 4048, u"rebuild_medium", "geiser").Send(UNASSIGNED_SYSTEM_ADDRESS);
 
