@@ -8,7 +8,12 @@
 #include "Loot.h"
 #include "InventoryMessages.h"
 
-void AgImagSmashable::OnDie(Entity* self, Entity* killer) {
+void AgImagSmashable::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgImagSmashable::OnDie>();
+}
+
+void AgImagSmashable::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	bool maxImagGreaterThanZero = false;
 
 	if (killer) {

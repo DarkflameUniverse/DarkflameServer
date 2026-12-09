@@ -26,6 +26,19 @@
 #include "ai/ACT/ActPlayerDeathTrigger.h"
 #include "ai/ACT/ActVehicleDeathTrigger.h"
 #include "ai/ACT/FootRace/BaseFootRaceManager.h"
+#include "ai/AG/ActSharkPlayerDeathTrigger.h"
+#include "ai/AG/AgBusDoor.h"
+#include "ai/AG/AgFans.h"
+#include "ai/AG/AgImagSmashable.h"
+#include "ai/AG/AgJetEffectServer.h"
+#include "ai/AG/AgPicnicBlanket.h"
+#include "ai/AG/AgQbElevator.h"
+#include "ai/AG/AgShipPlayerDeathTrigger.h"
+#include "ai/AG/AgShipPlayerShockServer.h"
+#include "ai/AG/AgShipShake.h"
+#include "ai/AG/AgSpaceStuff.h"
+#include "ai/AG/AgSpiderBossMessage.h"
+#include "ai/AG/AgTurret.h"
 
 // The scripts 50.12e converted (Enemy, Objects, ai/*): each registers the messages it handles at its script component.
 // Scripts whose base class is not converted yet keep the transitional hooks of that base, so only the messages are checked
@@ -37,9 +50,9 @@ protected:
 	}
 	void TearDown() override { TearDownDependencies(); }
 
-	template<typename T>
-	void ExpectRegistered(const std::vector<MessageType::Game>& messages, const bool legacyBase = false) {
-		T script;
+	template<typename T, typename... Args>
+	void ExpectRegistered(const std::vector<MessageType::Game>& messages, const bool legacyBase = false, Args... args) {
+		T script{ args... };
 		info.lot = 0;
 		Entity object(0x1000000000000040LL, info);
 		auto* const component = object.AddComponent<ScriptComponent>(-1, "", false);
@@ -73,4 +86,17 @@ TEST_F(ScriptConversion12eTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<ActPlayerDeathTrigger>({ COLLISION_PHANTOM });
 	ExpectRegistered<ActVehicleDeathTrigger>({ COLLISION_PHANTOM });
 	ExpectRegistered<BaseFootRaceManager>({ FIRE_EVENT_SERVER_SIDE }, true);
+	ExpectRegistered<ActSharkPlayerDeathTrigger>({ FIRE_EVENT_SERVER_SIDE });
+	ExpectRegistered<AgBusDoor>({ PROXIMITY_UPDATE, TIMER_DONE });
+	ExpectRegistered<AgFans>({ FIRE_EVENT_SERVER_SIDE, DIE });
+	ExpectRegistered<AgImagSmashable>({ DIE });
+	ExpectRegistered<AgJetEffectServer>({ REQUEST_USE, TIMER_DONE });
+	ExpectRegistered<AgPicnicBlanket>({ REQUEST_USE });
+	ExpectRegistered<AgQbElevator>({ PROXIMITY_UPDATE, TIMER_DONE });
+	ExpectRegistered<AgShipPlayerDeathTrigger>({ COLLISION_PHANTOM });
+	ExpectRegistered<AgShipPlayerShockServer>({ REQUEST_USE, TIMER_DONE });
+	ExpectRegistered<AgShipShake>({ TIMER_DONE });
+	ExpectRegistered<AgSpaceStuff>({ TIMER_DONE });
+	ExpectRegistered<AgSpiderBossMessage>({ COLLISION_PHANTOM, OFF_COLLISION_PHANTOM, TIMER_DONE });
+	ExpectRegistered<AgTurret>({ REBUILD_NOTIFY_STATE, REBUILD_START }, true, false);
 }

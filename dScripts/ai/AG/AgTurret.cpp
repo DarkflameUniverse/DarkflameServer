@@ -83,7 +83,14 @@ void AgTurret::OnQuickBuildComplete(Entity* self, Entity* target) {
 	AddTickTimer(self);
 }
 
-void AgTurret::OnQuickBuildNotifyState(Entity* self, const eQuickBuildState state) {
+void AgTurret::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	LuaAIScript::RegisterMessages(registrar);
+	registrar.Register<&AgTurret::OnQuickBuildNotifyState>();
+	registrar.Register<&AgTurret::OnQuickBuildStart>();
+}
+
+void AgTurret::OnQuickBuildNotifyState(Entity* self, GameMessages::RebuildNotifyStateEvent& event) {
+	[[maybe_unused]] const eQuickBuildState state = event.msg.state;
 	// onRebuildCancel: only the AG turret has one
 	if (m_ForShip || state != eQuickBuildState::INCOMPLETE) return;
 	EnableCombatAI(self, false);
@@ -112,7 +119,8 @@ void AgTurret::OnQuickBuildNotifyState(Entity* self, const eQuickBuildState stat
 	if (turret) Game::entityManager->ConstructEntity(turret);
 }
 
-void AgTurret::OnQuickBuildStart(Entity* self, Entity* user) {
+void AgTurret::OnQuickBuildStart(Entity* self, GameMessages::RebuildStart& msg) {
+	[[maybe_unused]] Entity* user = msg.user;
 	GameMessages::LockNodeRotation lockNodeRotation;
 	lockNodeRotation.target = self->GetObjectID();
 	lockNodeRotation.nodeName = "base";

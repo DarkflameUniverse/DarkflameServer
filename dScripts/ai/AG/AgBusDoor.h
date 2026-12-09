@@ -1,12 +1,14 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class AgBusDoor : public CppScripts::Script
 {
 public:
 	void OnStartup(Entity* self);
-	void OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status);
-	void OnTimerDone(Entity* self, std::string timerName);
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg);
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 private:
 	void MoveDoor(Entity* self, bool bOpen);
 	int m_Counter;

@@ -2,6 +2,7 @@
 #define AGSPIDERBOSSMESSAGE_H
 
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 struct Box {
 	LWOOBJID boxTarget{};
@@ -28,9 +29,10 @@ public:
 	Box GetBox(Entity* self) const;
 	void SetBox(Entity* self, const Box& box) const;
 	void MakeBox(Entity* self) const;
-	void OnCollisionPhantom(Entity* self, Entity* target) override;
-	void OnOffCollisionPhantom(Entity* self, Entity* target) override;
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg);
+	void OnOffCollisionPhantom(Entity* self, GameMessages::OffCollisionPhantom& msg);
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 	void ResetBox(Entity* self) const;
 };
 

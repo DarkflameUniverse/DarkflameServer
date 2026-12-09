@@ -1,4 +1,5 @@
 #include "AgBusDoor.h"
+#include "EntityManager.h"
 #include "Entity.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -14,7 +15,15 @@ void AgBusDoor::OnStartup(Entity* self) {
 	if (auto* const platform = self->GetComponent<MovingPlatformComponent>()) platform->StopPathing();
 }
 
-void AgBusDoor::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void AgBusDoor::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgBusDoor::OnProximityUpdate>();
+	registrar.Register<&AgBusDoor::OnTimerDone>();
+}
+
+void AgBusDoor::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (name != "busDoor" && name != "busDoorOuter") return;
 
 	// Make sure only humans are taken into account
@@ -62,7 +71,8 @@ void AgBusDoor::MoveDoor(Entity* self, bool bOpen) {
 	GameMessages::PlayNDAudioEmitter(self->GetObjectID(), "{9a24f1fa-3177-4745-a2df-fbd996d6e1e3}").Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
-void AgBusDoor::OnTimerDone(Entity* self, std::string timerName) {
+void AgBusDoor::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "dustTimer") {
 		GameMessages::PlayFXEffect(self->GetObjectID(), 642, u"create", "busDust").Send(UNASSIGNED_SYSTEM_ADDRESS);
 	}

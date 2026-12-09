@@ -1,4 +1,5 @@
 #include "AgJetEffectServer.h"
+#include "GeneralUtils.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "ObjectMessages.h"
@@ -7,7 +8,13 @@
 #include "eReplicaComponentType.h"
 #include "RenderComponent.h"
 
-void AgJetEffectServer::OnUse(Entity* self, Entity* user) {
+void AgJetEffectServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgJetEffectServer::OnUse>();
+	registrar.Register<&AgJetEffectServer::OnTimerDone>();
+}
+
+void AgJetEffectServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	if (inUse || self->GetLOT() != 6859) return;
 	GameMessages::NotifyClientObject(self->GetObjectID(), u"toggleInUse", 1, 0, LWOOBJID_EMPTY, "").Send(UNASSIGNED_SYSTEM_ADDRESS);
 	inUse = true;
@@ -36,7 +43,8 @@ void AgJetEffectServer::OnQuickBuildComplete(Entity* self, Entity* target) {
 	}
 }
 
-void AgJetEffectServer::OnTimerDone(Entity* self, std::string timerName) {
+void AgJetEffectServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "radarDish") {
 		GameMessages::StopFXEffect(self->GetObjectID(), true, "radarDish").Send(UNASSIGNED_SYSTEM_ADDRESS);
 	} else if (timerName == "PlayEffect") {

@@ -1,4 +1,5 @@
 #include "AgFans.h"
+#include "GeneralUtils.h"
 
 #include "EntityManager.h"
 #include "GameMessages.h"
@@ -71,15 +72,25 @@ void AgFans::ToggleFX(Entity* self, bool hit) {
 	}
 }
 
-void AgFans::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-	int32_t param3) {
+void AgFans::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgFans::OnFireEventServerSide>();
+	registrar.Register<&AgFans::OnDie>();
+}
+
+void AgFans::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	if (args.length() == 0 || !self->GetVar<bool>(u"alive")) return;
 
 	if ((args == "turnOn" && self->GetVar<bool>(u"on")) || (args == "turnOff" && !self->GetVar<bool>(u"on"))) return;
 	ToggleFX(self, false);
 }
 
-void AgFans::OnDie(Entity* self, Entity* killer) {
+void AgFans::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	if (self->GetVar<bool>(u"on")) {
 		ToggleFX(self, true);
 	}

@@ -24,7 +24,12 @@ void AgShipShake::OnStartup(Entity* self) {
 	self->SetVar(u"RandomTime", 10);
 }
 
-void AgShipShake::OnTimerDone(Entity* self, std::string timerName) {
+void AgShipShake::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgShipShake::OnTimerDone>();
+}
+
+void AgShipShake::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	auto* shipFxObject = GetEntityInGroup(ShipFX);
 	auto* shipFxObject2 = GetEntityInGroup(ShipFX2);
 	auto* debrisObject = GetEntityInGroup(DebrisFX);
