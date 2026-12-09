@@ -9,7 +9,7 @@ public:
 	void OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event);
 	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 	void OnChildLoaded(Entity& self, GameMessages::ChildLoaded& msg);
-	void OnChildRemoved(Entity* self, Entity* child);
+	void HandleChildRemoved(Entity* self, Entity* child);
 	void AggroTargetObject(Entity* self, Entity* enemy);
 private:
 	const int m_DefaultMobNum = 3;

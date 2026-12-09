@@ -110,10 +110,10 @@ void AmSkullkinTower::NotifyDie(Entity* self, Entity* other, Entity* killer) {
 
 	self->SetVar(u"Players", players);
 
-	OnChildRemoved(self, other);
+	HandleChildRemoved(self, other);
 }
 
-void AmSkullkinTower::OnChildRemoved(Entity* self, Entity* child) {
+void AmSkullkinTower::HandleChildRemoved(Entity* self, Entity* child) {
 	auto legTable = self->GetVar<std::vector<LWOOBJID>>(u"legTable");
 
 	const auto& iter = std::find(legTable.begin(), legTable.end(), child->GetObjectID());

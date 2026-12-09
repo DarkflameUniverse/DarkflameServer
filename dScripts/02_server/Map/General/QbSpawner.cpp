@@ -115,12 +115,12 @@ void QbSpawner::OnChildLoaded(Entity& self, GameMessages::ChildLoaded& msg) {
 
 	child->AddDieCallback([this, selfID, child]() {
 		auto* self = Game::entityManager->GetEntity(selfID);
-		OnChildRemoved(self, child);
+		HandleChildRemoved(self, child);
 		}
 	);
 }
 
-void QbSpawner::OnChildRemoved(Entity* self, Entity* child) {
+void QbSpawner::HandleChildRemoved(Entity* self, Entity* child) {
 	auto mobTable = self->GetVar<std::vector<LWOOBJID>>(u"mobTable");
 	auto tableLoc = child->GetVar<int>(u"mobTableLoc");
 

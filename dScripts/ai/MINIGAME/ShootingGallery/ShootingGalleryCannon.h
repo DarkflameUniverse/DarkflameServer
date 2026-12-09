@@ -134,7 +134,7 @@ private:
 	void RecordPlayerWaveScore(Entity* self);
 	static void RemovePlayerFromZone(Entity* player);
 	void DoGameStartup(Entity* self);
-	void OnChildLoaded(Entity* self, Entity* child);
+	void SpawnedChildLoaded(Entity* self, Entity* child);
 	bool IsValidActor(LOT templateID) const;
 	bool IsValidEffect(LOT templateID) const;
 	void DoGameShutdown(Entity* self);

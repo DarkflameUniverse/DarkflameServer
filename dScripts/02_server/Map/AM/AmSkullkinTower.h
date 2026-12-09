@@ -15,7 +15,7 @@ public:
 
 	void NotifyDie(Entity* self, Entity* other, Entity* killer);
 
-	void OnChildRemoved(Entity* self, Entity* child);
+	void HandleChildRemoved(Entity* self, Entity* child);
 
 	void OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg);
 
