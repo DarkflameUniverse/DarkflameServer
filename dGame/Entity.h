@@ -27,6 +27,8 @@ namespace GameMessages {
 	struct ChildLoaded;
 	struct PlayerResurrectionFinished;
 	struct RequestServerObjectInfo;
+	struct ReportOffensiveModel;
+	struct ReportOffensiveProperty;
 	struct DropClientLoot;
 	struct GetFactionTokenType;
 	struct RequestUse;
@@ -189,6 +191,10 @@ public:
 	void AddComponent(eReplicaComponentType componentId, Component* component);
 
 	bool MsgRequestServerObjectInfo(GameMessages::NetGameMsgEvent<GameMessages::RequestServerObjectInfo>& event);
+	// A player reports a model or a property (the Report Abuse window). Any object may be addressed (the client names the
+	// reported object in the message); the reporter is always the player that sent it, so a client cannot report as another.
+	bool MsgReportOffensiveModel(GameMessages::NetGameMsgEvent<GameMessages::ReportOffensiveModel>& event);
+	bool MsgReportOffensiveProperty(GameMessages::NetGameMsgEvent<GameMessages::ReportOffensiveProperty>& event);
 	bool MsgDropClientLoot(GameMessages::NetGameMsgEvent<GameMessages::DropClientLoot>& event);
 	bool MsgGetFactionTokenType(GameMessages::GetFactionTokenType& msg);
 	bool MsgChildRemoved(GameMessages::ChildRemoved& msg);

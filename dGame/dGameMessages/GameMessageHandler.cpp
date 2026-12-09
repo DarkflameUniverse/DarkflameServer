@@ -136,8 +136,8 @@ namespace {
 		{ PROPERTY_ENTRANCE_SYNC, []() { return std::make_unique<Received<PropertyEntranceSync>>(); } },
 		{ ENTER_PROPERTY1, []() { return std::make_unique<Received<EnterProperty1>>(); } },
 		{ UPDATE_PROPERTY_PERFORMANCE_COST, []() { return std::make_unique<Received<UpdatePropertyPerformanceCost>>(); } },
-		{ REPORT_OFFENSIVE_MODEL, []() { return std::make_unique<ReportOffensiveModel>(); } },
-		{ REPORT_OFFENSIVE_PROPERTY, []() { return std::make_unique<ReportOffensiveProperty>(); } },
+		{ REPORT_OFFENSIVE_MODEL, []() { return std::make_unique<Received<ReportOffensiveModel>>(); } },
+		{ REPORT_OFFENSIVE_PROPERTY, []() { return std::make_unique<Received<ReportOffensiveProperty>>(); } },
 		{ GET_HOT_PROPERTY_DATA, []() { return std::make_unique<Received<GetHotPropertyData>>(); } },
 
 		// Building

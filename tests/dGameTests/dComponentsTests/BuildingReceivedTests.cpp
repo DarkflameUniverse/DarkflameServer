@@ -15,6 +15,7 @@
 #include "BuildingMessages.h"
 #include "GameMessages.h"
 #include "PropertyManagementComponent.h"
+#include "PropertyMessages.h"
 #include "ReceivedMsg.h"
 
 #include "dGameMessagesTests/GameMessageTestUtils.h"
@@ -310,4 +311,32 @@ TEST_F(BuildingReceivedTests, BrickByBrickMessagesAreOnlyHeardFromThePlayerThems
 	EXPECT_EQ(Sent(), 1u);
 	EXPECT_TRUE(Deliver(autosave, *owner, owner.get()));
 	EXPECT_TRUE(Deliver(leave, *owner, owner.get()));
+}
+
+// Any player may report a model or a property to any object; the report is always from the player that sent it
+TEST_F(BuildingReceivedTests, ReportsAreTakenFromAnyPlayerToAnyObject) {
+	GameMessages::ReportOffensiveModel model;
+	model.description = u"a model";
+	model.offensiveObjectID = 0x1000000000000500LL;
+	GameMessages::ReportOffensiveProperty property;
+	property.description = u"a property";
+	property.propertyPlaqueObjectID = PLAQUE;
+
+	// any object (every object registers the entity's own messages when it is initialized)
+	info.lot = 999;
+	Entity object(0x0000400000000500LL, info);
+	object.Initialize();
+	Entity player(0x1000000000000503LL, info);
+	player.Initialize();
+	for (auto* const target : { &object, &player }) {
+		EXPECT_TRUE(Deliver(model, *target, visitor.get()));
+		EXPECT_TRUE(Deliver(property, *target, visitor.get()));
+	}
+	// an address with no player cannot report
+	EXPECT_FALSE(Deliver(model, object, nullptr));
+	EXPECT_FALSE(Deliver(property, object, nullptr));
+	// and a send of the server's own is not a report
+	GameMessages::NetGameMsgEvent<GameMessages::ReportOffensiveModel> internal(model);
+	internal.sender = visitor.get();
+	EXPECT_FALSE(object.HandleMsg(internal));
 }
