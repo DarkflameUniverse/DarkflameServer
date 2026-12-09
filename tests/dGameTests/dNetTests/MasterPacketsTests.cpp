@@ -761,3 +761,29 @@ TEST(MasterPacketsTests, CappedPasswordSkipsWhatItCut) {
 		EXPECT_EQ(stream.GetNumberOfUnreadBits(), 0u);
 	}
 }
+
+// WORLD_RELOAD_HOLD: the zone and whether its instances are held
+TEST(MasterPacketsTests, WorldReloadHoldRoundTrip) {
+	for (const auto zone : g_Numbers) {
+		for (const bool hold : { false, true }) {
+			WorldReloadHold sent;
+			sent.zoneId = zone;
+			sent.hold = hold;
+			const auto read = RoundTrip(sent);
+			EXPECT_EQ(read.zoneId, zone);
+			EXPECT_EQ(read.hold, hold);
+			ExpectTruncatedFails(sent);
+		}
+	}
+}
+
+// Any non-zero byte holds
+TEST(MasterPacketsTests, WorldReloadHoldReadsNonZeroAsHold) {
+	RakNet::BitStream stream;
+	stream.Write<uint32_t>(1100);
+	stream.Write<uint8_t>(7);
+	WorldReloadHold read;
+	ASSERT_TRUE(read.Deserialize(stream));
+	EXPECT_EQ(read.zoneId, 1100u);
+	EXPECT_TRUE(read.hold);
+}
