@@ -9,7 +9,14 @@ void ActMine::OnStartup(Entity* self) {
 	self->SetProximityRadius(MINE_RADIUS, "mineRadius");
 }
 
-void ActMine::OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) {
+void ActMine::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&ActMine::OnQuickBuildNotifyState>();
+	registrar.Register<&ActMine::OnProximityUpdate>();
+	registrar.Register<&ActMine::OnTimerDone>();
+}
+
+void ActMine::OnQuickBuildNotifyState(Entity* self, GameMessages::RebuildNotifyStateEvent& event) {
+	[[maybe_unused]] eQuickBuildState state = event.msg.state;
 	if (state == eQuickBuildState::COMPLETED) {
 		auto* rebuild = self->GetComponent<QuickBuildComponent>();
 		if (rebuild) {
@@ -24,7 +31,10 @@ void ActMine::OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) {
 
 }
 
-void ActMine::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void ActMine::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	auto* detroyable = self->GetComponent<DestroyableComponent>();
 	if (!detroyable) return;
 	if (status == "ENTER" && self->GetVar<bool>(u"QuickBuildComplete") == true && detroyable->IsEnemy(entering)) {
@@ -33,7 +43,8 @@ void ActMine::OnProximityUpdate(Entity* self, Entity* entering, std::string name
 	}
 }
 
-void ActMine::OnTimerDone(Entity* self, std::string timerName) {
+void ActMine::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "Tick") {
 		if (self->GetVar<int>(u"NumWarnings") >= MAX_WARNINGS) {
 			auto* skill = self->GetComponent<SkillComponent>();

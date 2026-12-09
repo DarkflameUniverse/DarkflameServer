@@ -8,7 +8,12 @@
 #include "PossessorComponent.h"
 
 
-void ActVehicleDeathTrigger::OnCollisionPhantom(Entity* self, Entity* target) {
+void ActVehicleDeathTrigger::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&ActVehicleDeathTrigger::OnCollisionPhantom>();
+}
+
+void ActVehicleDeathTrigger::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	auto* possessableComponent = target->GetComponent<PossessableComponent>();
 
 	Entity* vehicle;

@@ -22,6 +22,10 @@
 #include "02_server/Objects/Hatchlings/HatchlingPets.h"
 #include "02_server/Objects/NjSpinnerServer.h"
 #include "02_server/Objects/StinkyFishTarget.h"
+#include "ai/ACT/ActMine.h"
+#include "ai/ACT/ActPlayerDeathTrigger.h"
+#include "ai/ACT/ActVehicleDeathTrigger.h"
+#include "ai/ACT/FootRace/BaseFootRaceManager.h"
 
 // The scripts 50.12e converted (Enemy, Objects, ai/*): each registers the messages it handles at its script component.
 // Scripts whose base class is not converted yet keep the transitional hooks of that base, so only the messages are checked
@@ -65,4 +69,8 @@ TEST_F(ScriptConversion12eTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<HatchlingPets>({ PROXIMITY_UPDATE, TIMER_DONE });
 	ExpectRegistered<NjSpinnerServer>({ REQUEST_USE, FIRE_EVENT_SERVER_SIDE, PROXIMITY_UPDATE, TIMER_DONE });
 	ExpectRegistered<StinkyFishTarget>({ SKILL_EVENT_FIRED, TIMER_DONE });
+	ExpectRegistered<ActMine>({ REBUILD_NOTIFY_STATE, PROXIMITY_UPDATE, TIMER_DONE });
+	ExpectRegistered<ActPlayerDeathTrigger>({ COLLISION_PHANTOM });
+	ExpectRegistered<ActVehicleDeathTrigger>({ COLLISION_PHANTOM });
+	ExpectRegistered<BaseFootRaceManager>({ FIRE_EVENT_SERVER_SIDE }, true);
 }
