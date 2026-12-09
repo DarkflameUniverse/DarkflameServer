@@ -101,6 +101,7 @@ namespace {
 
 InventoryComponent::InventoryComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&InventoryComponent::OnGetObjectReportInfo);
+	RegisterMsg(&InventoryComponent::OnCheckTriggersAndFireIfNeeded);
 	this->m_Dirty = true;
 	this->m_Equipped = {};
 	this->m_Pushed = {};
@@ -1574,6 +1575,12 @@ void InventoryComponent::TriggerPassiveAbility(PassiveAbilityTrigger trigger, En
 	for (auto* set : m_Itemsets) {
 		set->TriggerPassiveAbility(trigger, target);
 	}
+}
+
+bool InventoryComponent::OnCheckTriggersAndFireIfNeeded(GameMessages::CheckTriggersAndFireIfNeeded& check) {
+	using Trigger = GameMessages::CheckTriggersAndFireIfNeeded;
+	if (check.triggerType == Trigger::Armor && check.param2 < 1) TriggerPassiveAbility(PassiveAbilityTrigger::SentinelArmor);
+	return true;
 }
 
 void InventoryComponent::DespawnPet() {
