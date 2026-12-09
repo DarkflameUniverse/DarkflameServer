@@ -13,6 +13,9 @@ class Item;
 
 namespace GameMessages {
 	struct DownloadPropertyData;
+	struct SetPropertyAccess;
+	struct UpdatePropertyOrModelForFilterCheck;
+	struct RequestLeaveProperty;
 }
 
 /**
@@ -91,6 +94,18 @@ public:
 	 * A player asked to leave the property (RequestLeaveProperty): they go to the return zone
 	 */
 	void OnRequestLeaveProperty(Entity& player) const;
+
+	// A player asked for who may visit (SetPropertyAccess) or for a new name and description (the property's
+	// UpdatePropertyOrModelForFilterCheck): only the owner decides. A best friend who builds sees the owner's plaque too.
+	// False when the player is not the owner.
+	bool OnSetPropertyAccess(const Entity& player, uint8_t accessType);
+	bool OnUpdatePropertyDetails(const Entity& player, const std::u16string& name, const std::u16string& description);
+
+	// The client's messages to the plaque: to set who may visit, to leave (a visitor, when the owner starts building)
+	// and to rename the property. Any player of the world is heard; the owner rules above apply.
+	bool MsgSetPropertyAccess(GameMessages::NetGameMsgEvent<GameMessages::SetPropertyAccess>& event);
+	bool MsgUpdatePropertyOrModelForFilterCheck(GameMessages::NetGameMsgEvent<GameMessages::UpdatePropertyOrModelForFilterCheck>& event);
+	bool MsgRequestLeaveProperty(GameMessages::NetGameMsgEvent<GameMessages::RequestLeaveProperty>& event);
 
 	std::vector<NiPoint3> GetPaths() const;
 

@@ -44,6 +44,9 @@ PropertyManagementComponent* PropertyManagementComponent::instance = nullptr;
 
 PropertyManagementComponent::PropertyManagementComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&PropertyManagementComponent::OnRequestUse);
+	RegisterMsg(&PropertyManagementComponent::MsgSetPropertyAccess);
+	RegisterMsg(&PropertyManagementComponent::MsgUpdatePropertyOrModelForFilterCheck);
+	RegisterMsg(&PropertyManagementComponent::MsgRequestLeaveProperty);
 	this->owner = LWOOBJID_EMPTY;
 	this->templateId = 0;
 	this->propertyId = LWOOBJID_EMPTY;
@@ -358,6 +361,37 @@ void PropertyManagementComponent::OnRequestLeaveProperty(Entity& player) const {
 	const auto zoneId = GetReturnZone();
 	LOG("Player %llu asked to leave the property, sending them to zone %u", player.GetObjectID(), static_cast<uint32_t>(zoneId));
 	characterComponent->SendToZone(zoneId);
+}
+
+bool PropertyManagementComponent::OnSetPropertyAccess(const Entity& player, const uint8_t accessType) {
+	LOG("Set privacy option to: %i", accessType);
+	if (owner != player.GetObjectID()) return false;
+	SetPrivacyOption(static_cast<PropertyPrivacyOption>(accessType));
+	return true;
+}
+
+bool PropertyManagementComponent::OnUpdatePropertyDetails(const Entity& player, const std::u16string& name, const std::u16string& description) {
+	if (owner != player.GetObjectID()) return false;
+	UpdatePropertyDetails(GeneralUtils::UTF16ToWTF8(name), GeneralUtils::UTF16ToWTF8(description));
+	return true;
+}
+
+bool PropertyManagementComponent::MsgSetPropertyAccess(GameMessages::NetGameMsgEvent<GameMessages::SetPropertyAccess>& event) {
+	return event.sender && OnSetPropertyAccess(*event.sender, event.msg.accessType);
+}
+
+bool PropertyManagementComponent::MsgUpdatePropertyOrModelForFilterCheck(GameMessages::NetGameMsgEvent<GameMessages::UpdatePropertyOrModelForFilterCheck>& event) {
+	if (!event.sender) return false;
+	// A model's name and description (the property editor's model info window,
+	// LWOPropertyEditorComponent::OnUpdateModelDescription) aren't stored yet; they must not rename the property
+	if (!event.msg.isProperty) return false;
+	return OnUpdatePropertyDetails(*event.sender, event.msg.newName, event.msg.newDescription);
+}
+
+bool PropertyManagementComponent::MsgRequestLeaveProperty(GameMessages::NetGameMsgEvent<GameMessages::RequestLeaveProperty>& event) {
+	if (!event.sender) return false;
+	OnRequestLeaveProperty(*event.sender);
+	return true;
 }
 
 void PropertyManagementComponent::OnStartBuilding(Entity& builder) {

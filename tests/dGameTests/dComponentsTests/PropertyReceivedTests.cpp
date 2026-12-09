@@ -47,7 +47,7 @@ protected:
 	void SetUp() override {
 		SetUpDependencies();
 		CDClientDatabase::Connect(":memory:");
-		CDClientDatabase::ExecuteDML("CREATE TABLE PropertyTemplate (id INTEGER, mapID INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE PropertyTemplate (id INTEGER, mapID INTEGER, path TEXT);");
 		info.lot = 1; // a player
 		owner = std::make_unique<Entity>(OWNER, info);
 		owner->AddComponent<PropertyEditorComponent>(-1);
@@ -223,4 +223,40 @@ TEST_F(PropertyReceivedTests, BehaviorCommandsNeedABuilderAndAModelOfTheProperty
 	EXPECT_FALSE(model.HandleMsg(event));
 	event.sender = nullptr;
 	EXPECT_FALSE(model.HandleMsg(event));
+}
+
+// Who may visit and what the property is called are the owner's to set, whoever sent the message to whichever object
+TEST_F(PropertyReceivedTests, OnlyTheOwnerSetsTheAccess) {
+	GameMessages::SetPropertyAccess access;
+	access.accessType = static_cast<uint8_t>(PropertyPrivacyOption::Public);
+	EXPECT_FALSE(Deliver(access, *plaque, visitor.get()));
+	EXPECT_FALSE(Deliver(access, *plaque, nullptr));
+	EXPECT_EQ(property->GetPrivacyOption(), PropertyPrivacyOption::Private);
+	EXPECT_TRUE(Deliver(access, *plaque, owner.get()));
+	EXPECT_EQ(property->GetPrivacyOption(), PropertyPrivacyOption::Public);
+}
+
+TEST_F(PropertyReceivedTests, OnlyTheOwnerNamesTheProperty) {
+	GameMessages::UpdatePropertyOrModelForFilterCheck rename;
+	rename.isProperty = true;
+	rename.newName = u"A Name";
+	rename.newDescription = u"A description";
+	// to the player (the client's own) or to the plaque
+	EXPECT_TRUE(Deliver(rename, *owner, owner.get()));
+	EXPECT_TRUE(Deliver(rename, *plaque, owner.get()));
+	EXPECT_FALSE(Deliver(rename, *owner, visitor.get()));
+	EXPECT_FALSE(Deliver(rename, *visitor, visitor.get()));
+	EXPECT_FALSE(Deliver(rename, *plaque, visitor.get()));
+	EXPECT_FALSE(Deliver(rename, *plaque, nullptr));
+	// a model's name is not stored yet: nothing is done, nobody is told it was
+	rename.isProperty = false;
+	EXPECT_FALSE(Deliver(rename, *owner, owner.get()));
+	EXPECT_FALSE(Deliver(rename, *plaque, owner.get()));
+}
+
+// A visitor leaves when the owner starts to build; an address with no player cannot ask
+TEST_F(PropertyReceivedTests, AnyPlayerOfTheWorldMayAskToLeave) {
+	EXPECT_TRUE(Deliver(GameMessages::RequestLeaveProperty{}, *plaque, visitor.get()));
+	EXPECT_TRUE(Deliver(GameMessages::RequestLeaveProperty{}, *plaque, owner.get()));
+	EXPECT_FALSE(Deliver(GameMessages::RequestLeaveProperty{}, *plaque, nullptr));
 }

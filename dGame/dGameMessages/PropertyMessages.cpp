@@ -342,17 +342,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void SetPropertyAccess::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		LOG("Set privacy option to: %i", accessType);
-
-		auto* property = PropertyManagementComponent::Instance();
-		// Only the owner decides who visits (a best friend who builds sees the owner's plaque too)
-		const auto* sender = PlayerManager::GetPlayer(sysAddr);
-		if (!property || !sender || property->GetOwnerId() != sender->GetObjectID()) return;
-
-		property->SetPrivacyOption(static_cast<PropertyPrivacyOption>(accessType));
-	}
-
 	void UpdatePropertyOrModelForFilterCheck::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(isProperty);
 		bitStream.Write(ugcId);
@@ -370,18 +359,6 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, newDescription));
 		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, newName));
 		return true;
-	}
-
-	void UpdatePropertyOrModelForFilterCheck::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// A model's name and description (the property editor's model info window,
-		// LWOPropertyEditorComponent::OnUpdateModelDescription) aren't stored yet; they must not rename the property
-		if (!isProperty) return;
-		auto* property = PropertyManagementComponent::Instance();
-		// Only the owner names the property
-		const auto* sender = PlayerManager::GetPlayer(sysAddr);
-		if (!property || !sender || property->GetOwnerId() != sender->GetObjectID()) return;
-
-		property->UpdatePropertyDetails(GeneralUtils::UTF16ToWTF8(newName), GeneralUtils::UTF16ToWTF8(newDescription));
 	}
 
 	void QueryPropertyData::Handle(Entity& entity, const SystemAddress& sysAddr) {
@@ -442,13 +419,6 @@ namespace GameMessages {
 		// Nothing is stored here and nothing is answered: the approval of an edited property is taken back when the
 		// edit ends (PropertyManagementComponent::EndBuilding), and live sent no PropertyModerationActionResponse.
 		LOG_DEBUG("Player %llu started editing a moderated property", player->GetObjectID());
-	}
-
-	void RequestLeaveProperty::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* property = PropertyManagementComponent::Instance();
-		auto* player = PlayerManager::GetPlayer(sysAddr);
-		if (!property || !player) return;
-		property->OnRequestLeaveProperty(*player);
 	}
 
 	void PropertyContentsFromClient::Serialize(RakNet::BitStream& bitStream) const {
