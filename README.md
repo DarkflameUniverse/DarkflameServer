@@ -204,6 +204,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   box answers, cinematic updates, quickbuild cancels and the zone summary now go to the component of the object they
   are for. A message that names a player must name the one that sent it, a cannon takes shots only from the player in
   it, box answers are never taken for another player's box, and a quickbuild cannot be cancelled by another player.
+* **Racing, vehicle and possession messages are handled by their components (2026-12-09):** possession and dismount
+  acknowledgements go to the player's possessor, a racer's ready and reset notices to the race, imagination pickups and
+  wheel and boost notices to the car's physics, and a car's part list queries to its assembly. A racer's notices are
+  taken only from that racer, a pickup only from the car's driver, and a car's parts only for the sender's own car or a
+  car of the race.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
