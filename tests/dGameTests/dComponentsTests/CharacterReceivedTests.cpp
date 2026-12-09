@@ -17,6 +17,7 @@
 #include "ZoneMessages.h"
 #include "EntityManager.h"
 #include "PlayerMessages.h"
+#include "PossessableComponent.h"
 #include "PropertyMessages.h"
 #include "ReceivedMsg.h"
 
@@ -223,4 +224,76 @@ TEST_F(CharacterReceivedTests, GhostReferenceMessagesOnlyForTheSender) {
 
 	// The distance scale is taken and not used
 	EXPECT_TRUE(Deliver(GameMessages::ModifyGhostingDistance{}, entity.get()));
+}
+
+// While racing, live clients send the player's zone statistics and ghosting point to the car the player drives; the
+// car hands them to its driver, and only when the sender is that driver
+class CharacterReceivedThroughCarTests : public CharacterReceivedTests {
+protected:
+	static constexpr LWOOBJID CAR = 0x1000000000000010LL;
+	std::unique_ptr<Entity> car;
+	PossessableComponent* possessable{};
+
+	void SetUp() override {
+		CharacterReceivedTests::SetUp();
+		CDClientDatabase::ExecuteDML("CREATE TABLE PossessableComponent (id INTEGER, possessionType INTEGER, depossessOnHit INTEGER, skillSet INTEGER);");
+		info.lot = 8092; // a racing car
+		car = std::make_unique<Entity>(CAR, info);
+		possessable = car->AddComponent<PossessableComponent>(-1);
+		possessable->SetPossessor(PLAYER);
+	}
+
+	void TearDown() override {
+		car.reset();
+		CharacterReceivedTests::TearDown();
+	}
+
+	template<typename Msg>
+	bool DeliverToCar(Msg msg, Entity* const sender) {
+		msg.target = CAR;
+		GameMessages::NetGameMsgEvent<Msg> event(msg);
+		event.sysAddr = ClientAddress();
+		event.sender = sender;
+		return car->HandleMsg(event);
+	}
+};
+
+TEST_F(CharacterReceivedThroughCarTests, ModifyPlayerZoneStatisticReachesTheDriver) {
+	GameMessages::ModifyPlayerZoneStatistic msg;
+	msg.statName = u"CoinsCollected";
+	msg.statValue = 4;
+	msg.zoneID = 1203;
+
+	EXPECT_FALSE(DeliverToCar(msg, other.get()));
+	EXPECT_FALSE(DeliverToCar(msg, nullptr));
+	EXPECT_EQ(characterComponent->GetZoneStatistics().count(1203), 0u);
+	EXPECT_TRUE(DeliverToCar(msg, entity.get()));
+	EXPECT_EQ(characterComponent->GetZoneStatistics().at(1203).m_CoinsCollected, 4u);
+
+	// Not once the player left the car
+	possessable->SetPossessor(LWOOBJID_EMPTY);
+	EXPECT_FALSE(DeliverToCar(msg, entity.get()));
+	EXPECT_EQ(characterComponent->GetZoneStatistics().at(1203).m_CoinsCollected, 4u);
+}
+
+TEST_F(CharacterReceivedThroughCarTests, SetGhostReferencePositionReachesTheDriver) {
+	auto* const ghost = entity->AddComponent<GhostComponent>(-1);
+	GameMessages::SetGhostReferencePosition position;
+	position.pos = NiPoint3(4.0f, 5.0f, 6.0f);
+
+	EXPECT_FALSE(DeliverToCar(position, other.get()));
+	EXPECT_EQ(ghost->GetGhostOverridePoint(), NiPoint3Constant::ZERO);
+	EXPECT_TRUE(DeliverToCar(position, entity.get()));
+	EXPECT_EQ(ghost->GetGhostOverridePoint(), NiPoint3(4.0f, 5.0f, 6.0f));
+}
+
+TEST_F(CharacterReceivedThroughCarTests, ToggleGhostReferenceOverrideReachesTheDriver) {
+	auto* const ghost = entity->AddComponent<GhostComponent>(-1);
+	GameMessages::ToggleGhostReferenceOverride toggle;
+	toggle.bOverride = true;
+
+	EXPECT_FALSE(DeliverToCar(toggle, other.get()));
+	EXPECT_FALSE(ghost->GetGhostOverride());
+	EXPECT_TRUE(DeliverToCar(toggle, entity.get()));
+	EXPECT_TRUE(ghost->GetGhostOverride());
 }
