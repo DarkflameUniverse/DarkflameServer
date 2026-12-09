@@ -25,6 +25,11 @@
 #include "02_server/Map/NT/NtHaelServer.h"
 #include "02_server/Map/NT/NtOverbuildServer.h"
 #include "02_server/Map/NT/NtVandaServer.h"
+#include "NPCAddRemoveItem.h"
+#include "02_server/Map/njhub/NjNPCMissionSpinjitzuServer.h"
+#include "02_server/Map/njhub/NjJayMissionItems.h"
+#include "02_server/Map/njhub/NjColeNPC.h"
+#include "02_server/Map/njhub/NjNyaMissionitems.h"
 
 // The base classes 50.12f converted and the classes with two script parents (diamonds). A diamond registers each
 // message once: its parents' RegisterMessages in declaration order, then its own handlers, which replace a parent's for
@@ -150,4 +155,57 @@ TEST_F(ScriptConversion12fBaseTests, NexusTowerSpiesRegisterBothParents) {
 	ExpectRegistered<NtHaelServer>({ PROXIMITY_UPDATE, CINEMATIC_UPDATE, MISSION_DIALOGUE_OK });
 	ExpectRegistered<NtOverbuildServer>({ PROXIMITY_UPDATE, CINEMATIC_UPDATE, MISSION_DIALOGUE_OK });
 	ExpectRegistered<NtVandaServer>({ MISSION_DIALOGUE_OK });
+}
+
+// NjJayMissionItems: both parents handle MissionDialogueOK; its handler runs NjNPCMissionSpinjitzuServer's then
+// NPCAddRemoveItem's, each once
+TEST_F(ScriptConversion12fBaseTests, JayRunsBothParentsMissionDialogueOnce) {
+	using enum MessageType::Game;
+	ExpectRegistered<NjNPCMissionSpinjitzuServer>({ MISSION_DIALOGUE_OK });
+	ExpectRegistered<NjJayMissionItems>({ MISSION_DIALOGUE_OK });
+	ExpectRegistered<NjColeNPC>({ MISSION_DIALOGUE_OK });
+	ExpectRegistered<NjNyaMissionitems>({ MISSION_DIALOGUE_OK });
+
+	constexpr LOT SCROLL = 14474; // removed when mission 1789 is handed in
+	const auto componentID = static_cast<uint32_t>(96000 + SCROLL);
+	auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+	registry.insert_or_assign(static_cast<uint64_t>(SCROLL), componentID);
+	registry.insert_or_assign(static_cast<uint64_t>(eReplicaComponentType::ITEM) << 32 | static_cast<uint64_t>(SCROLL), componentID);
+	CDItemComponent item{};
+	item.id = componentID;
+	item.stackSize = 999;
+	CDClientManager::GetEntriesMutable<CDItemComponentTable>().insert_or_assign(componentID, item);
+
+	registry.insert_or_assign(static_cast<uint64_t>(1), 0);
+	auto* const player = Add(0x1000000000000001LL, 1);
+	auto* const inventory = player->AddComponent<InventoryComponent>(-1);
+	auto* const character = characters.emplace_back(std::make_unique<Character>(1, nullptr)).get();
+	player->SetCharacter(character);
+	player->AddComponent<CharacterComponent>(-1, character, UNASSIGNED_SYSTEM_ADDRESS)->InitializeStatisticsFromString("");
+	inventory->AddItem(SCROLL, 2, eLootSourceType::NONE);
+	ASSERT_EQ(inventory->GetLotCount(SCROLL), 2u);
+
+	NjJayMissionItems script;
+	auto* const jay = Add(0x1000000000000050LL, 0);
+	jay->SetVar<std::u16string>(u"element", u"lightning");
+	Attach(*jay, script);
+	static_cast<CppScripts::Script&>(script).OnStartup(jay);
+
+	const auto dialogueOK = [&](const int32_t missionID) {
+		GameMessages::MissionDialogueOKEvent event;
+		event.sender = player;
+		event.msg.missionID = missionID;
+		event.msg.iMissionState = eMissionState::READY_TO_COMPLETE;
+		ScriptComponent::Forward(*jay, event);
+	};
+
+	// NPCAddRemoveItem: one scroll taken
+	dialogueOK(1789);
+	EXPECT_EQ(inventory->GetLotCount(SCROLL), 1u);
+
+	// NjNPCMissionSpinjitzuServer runs first: it looks the element up (an unknown one throws, as before), so with one
+	// it does not know NPCAddRemoveItem never gets to take a scroll
+	jay->SetVar<std::u16string>(u"element", u"unknown");
+	EXPECT_THROW(dialogueOK(1789), std::out_of_range);
+	EXPECT_EQ(inventory->GetLotCount(SCROLL), 1u);
 }

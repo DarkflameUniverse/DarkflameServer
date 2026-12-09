@@ -40,7 +40,7 @@ void NjColeNPC::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueO
 	[[maybe_unused]] Entity* target = event.sender;
 	[[maybe_unused]] int missionID = event.msg.missionID;
 	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
-	NjNPCMissionSpinjitzuServer::OnMissionDialogueOK(self, target, missionID, missionState);
+	NjNPCMissionSpinjitzuServer::OnMissionDialogueOK(self, event);
 
 	if (missionID == 1818 && missionState >= eMissionState::READY_TO_COMPLETE) {
 		auto* missionComponent = target->GetComponent<MissionComponent>();

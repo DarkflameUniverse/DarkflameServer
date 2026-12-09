@@ -2,7 +2,14 @@
 #include "InventoryComponent.h"
 #include "eMissionState.h"
 
-void NPCAddRemoveItem::OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {
+void NPCAddRemoveItem::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NPCAddRemoveItem::OnMissionDialogueOK>();
+}
+
+void NPCAddRemoveItem::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 	auto* inventory = target->GetComponent<InventoryComponent>();
 	if (inventory == nullptr)
 		return;

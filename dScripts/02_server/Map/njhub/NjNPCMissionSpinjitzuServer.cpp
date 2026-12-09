@@ -3,7 +3,14 @@
 #include "EntityManager.h"
 #include "eMissionState.h"
 
-void NjNPCMissionSpinjitzuServer::OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {
+void NjNPCMissionSpinjitzuServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NjNPCMissionSpinjitzuServer::OnMissionDialogueOK>();
+}
+
+void NjNPCMissionSpinjitzuServer::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 
 	const auto& element = self->GetVar<std::u16string>(ElementVariable);
 	if (missionID == ElementMissions.at(element) && missionState >= eMissionState::READY_TO_COMPLETE) {
