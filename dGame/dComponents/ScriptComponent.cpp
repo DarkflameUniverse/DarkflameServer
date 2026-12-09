@@ -11,6 +11,9 @@
 #include "Amf3.h"
 #include "Logger.h"
 #include "ActivityMessages.h"
+#include "EffectsMessages.h"
+#include "GeneralUtils.h"
+#include "ReceivedMsg.h"
 #include "Game.h"
 #include "EntityManager.h"
 
@@ -28,6 +31,8 @@ ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID, cons
 	SetScript(scriptName);
 	Component::RegisterMsg(&ScriptComponent::OnGetObjectReportInfo);
 	Component::RegisterMsg(&ScriptComponent::MsgRequestActivityExit);
+	Component::RegisterMsg(&ScriptComponent::MsgMessageBoxRespond);
+	Component::RegisterMsg(&ScriptComponent::MsgChoiceBoxRespond);
 }
 
 ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
@@ -37,6 +42,8 @@ ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID) : Co
 	m_Script = nullptr;
 	Component::RegisterMsg(&ScriptComponent::OnGetObjectReportInfo);
 	Component::RegisterMsg(&ScriptComponent::MsgRequestActivityExit);
+	Component::RegisterMsg(&ScriptComponent::MsgMessageBoxRespond);
+	Component::RegisterMsg(&ScriptComponent::MsgChoiceBoxRespond);
 }
 
 // The ScriptComponent row's server and client scripts (a character has neither)
@@ -176,6 +183,26 @@ bool ScriptComponent::MsgRequestActivityExit(GameMessages::NetGameMsgEvent<GameM
 		return false;
 	}
 	m_Parent->RequestActivityExit(m_Parent, event.msg.userID, event.msg.bUserCancel);
+	return true;
+}
+
+bool ScriptComponent::MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event) {
+	const auto& msg = event.msg;
+	LOG("Button: %d; LOT: %u identifier: %s; userData: %s", msg.iButton, m_Parent->GetLOT(), GeneralUtils::UTF16ToWTF8(msg.identifier).c_str(), GeneralUtils::UTF16ToWTF8(msg.userData).c_str());
+	auto* const user = GameMessages::BoxAnswerer(event, m_Parent);
+	if (!user) return false;
+
+	m_Parent->OnMessageBoxResponse(user, msg.iButton, msg.identifier, msg.userData);
+	return true;
+}
+
+bool ScriptComponent::MsgChoiceBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::ChoiceBoxRespond>& event) {
+	const auto& msg = event.msg;
+	LOG("Button: %d; LOT: %u buttonIdentifier: %s; userData: %s", msg.iButton, m_Parent->GetLOT(), GeneralUtils::UTF16ToWTF8(msg.buttonIdentifier).c_str(), GeneralUtils::UTF16ToWTF8(msg.identifier).c_str());
+	auto* const user = GameMessages::BoxAnswerer(event, m_Parent);
+	if (!user) return false;
+
+	m_Parent->OnChoiceBoxResponse(user, msg.iButton, msg.buttonIdentifier, msg.identifier);
 	return true;
 }
 

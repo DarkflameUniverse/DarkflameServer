@@ -14,6 +14,7 @@
 #include "dServer.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
+#include "ReceivedMsg.h"
 #include "MovementMessages.h"
 #include "ObjectMessages.h"
 #include "PlayerMessages.h"
@@ -512,6 +513,9 @@ void Entity::Initialize() {
 		component->LoadConfigData();
 		if (m_Character) component->LoadFromSaveData(m_Character->GetXMLDoc());
 	}
+
+	// After the handlers of the components: the shooting galleries' scripts hear of a message box answer
+	RegisterMsg(&Entity::MsgMessageBoxRespond);
 
 	// Every component exists: the client's Startup step
 	for (auto* const component : m_ComponentList) component->Startup();
@@ -1838,6 +1842,16 @@ bool Entity::HandleMsg(GameMessages::GameMsg& msg) const {
 
 void Entity::RegisterMsg(const MessageType::Game msgId, std::function<bool(GameMessages::GameMsg&)> handler) {
 	m_MsgHandlers[msgId].push_back(std::move(handler));
+}
+
+bool Entity::MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event) {
+	auto* const user = GameMessages::BoxAnswerer(event, this);
+	if (!user) return false;
+
+	for (auto* const shootingGallery : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SHOOTING_GALLERY)) {
+		shootingGallery->OnMessageBoxResponse(user, event.msg.iButton, event.msg.identifier, event.msg.userData);
+	}
+	return true;
 }
 
 bool Entity::MsgRequestServerObjectInfo(GameMessages::RequestServerObjectInfoEvent& event) {

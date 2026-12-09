@@ -113,6 +113,7 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&CharacterComponent::MsgMatchRequest);
 	RegisterMsg(&CharacterComponent::MsgRequestActivitySummaryLeaderboardData);
 	RegisterMsg(&CharacterComponent::MsgActivityStateChangeRequest);
+	RegisterMsg(&CharacterComponent::MsgCinematicUpdate);
 }
 
 bool CharacterComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
@@ -1523,6 +1524,16 @@ bool CharacterComponent::MsgActivityStateChangeRequest(GameMessages::NetGameMsgE
 	}
 
 	m_Parent->OnActivityStateChangeRequest(msg.objectID, msg.value1, msg.value2, msg.stringValue);
+	return true;
+}
+
+bool CharacterComponent::MsgCinematicUpdate(GameMessages::NetGameMsgEvent<GameMessages::CinematicUpdate>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	const auto& msg = event.msg;
+	std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPT);
+	for (Entity* scriptEntity : scriptedActs) {
+		scriptEntity->OnCinematicUpdate(scriptEntity, m_Parent, msg.event, msg.pathName, msg.pathTime, msg.overallTime, msg.waypoint);
+	}
 	return true;
 }
 

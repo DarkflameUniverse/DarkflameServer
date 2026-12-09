@@ -31,6 +31,16 @@ namespace GameMessages {
 			}
 		}
 	};
+
+	// The player that answered a box shown to target (a message box or a choice box): the player at the sender's
+	// address, when the answer is addressed to that player or to an object. A box is never answered for another
+	// player. nullptr when there is no one whose answer to act on (a server-internal send has no one answering).
+	template<typename Msg>
+	Entity* BoxAnswerer(const NetGameMsgEvent<Msg>& event, const Entity* const target) {
+		if (!event.IsFromClient() || !event.sender) return nullptr;
+		if (target != event.sender && target->IsPlayer()) return nullptr;
+		return event.sender;
+	}
 }
 
 #endif // RECEIVEDMSG_H

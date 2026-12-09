@@ -1,4 +1,8 @@
 #include "ActivityComponent.h"
+#include "ScriptedActivityComponent.h"
+#include "EffectsMessages.h"
+#include "GeneralUtils.h"
+#include "ReceivedMsg.h"
 #include "WorldPackets.h"
 #include "ChatServerLink.h"
 #include "ChatPackets.h"
@@ -456,3 +460,16 @@ bool ActivityComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo&
 	activityInfo.PushDebug<AMFIntValue>("ActivityID") = m_ActivityID;
 	return true;
 }
+
+ScriptedActivityComponent::ScriptedActivityComponent(Entity* parent, const int32_t componentID) : ActivityComponent(parent, componentID) {
+	RegisterMsg(&ScriptedActivityComponent::MsgMessageBoxRespond);
+}
+
+bool ScriptedActivityComponent::MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event) {
+	auto* const user = GameMessages::BoxAnswerer(event, m_Parent);
+	if (!user) return false;
+
+	HandleMessageBoxResponse(user, GeneralUtils::UTF16ToWTF8(event.msg.identifier));
+	return true;
+}
+

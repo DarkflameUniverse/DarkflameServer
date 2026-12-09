@@ -231,24 +231,24 @@ namespace GameMessages {
 		MessageBoxRespond() : NetGameMsg(MessageType::Game::MESSAGE_BOX_RESPOND) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		int32_t iButton{};
 		std::u16string identifier{};
 		std::u16string userData{};
 	};
+	using MessageBoxRespondEvent = NetGameMsgEvent<MessageBoxRespond>;
 
 	// Client -> server.
 	struct ChoiceBoxRespond : public NetGameMsg {
 		ChoiceBoxRespond() : NetGameMsg(MessageType::Game::CHOICE_BOX_RESPOND) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		std::u16string buttonIdentifier{};
 		int32_t iButton{};
 		std::u16string identifier{};
 	};
+	using ChoiceBoxRespondEvent = NetGameMsgEvent<ChoiceBoxRespond>;
 
 	// Server -> client.
 	struct DisplayChatBubble : public NetGameMsg {
@@ -317,7 +317,6 @@ namespace GameMessages {
 		CinematicUpdate() : NetGameMsg(MessageType::Game::CINEMATIC_UPDATE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		eCinematicEvent event{ eCinematicEvent::STARTED }; // optional
 		float overallTime{ -1.0f }; // optional
@@ -325,6 +324,7 @@ namespace GameMessages {
 		float pathTime{ -1.0f }; // optional
 		int32_t waypoint{ -1 }; // optional
 	};
+	using CinematicUpdateEvent = NetGameMsgEvent<CinematicUpdate>;
 
 	// Server -> client.
 	struct SlashCommandTextFeedback : public NetGameMsg {

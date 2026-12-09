@@ -88,10 +88,10 @@ namespace {
 
 		// Effects, emotes, cinematics, UI
 		{ PLAY_EMOTE, []() { return std::make_unique<Received<PlayEmote>>(); } },
-		{ MESSAGE_BOX_RESPOND, []() { return std::make_unique<MessageBoxRespond>(); } },
+		{ MESSAGE_BOX_RESPOND, []() { return std::make_unique<Received<MessageBoxRespond>>(); } },
 		{ CELEBRATION_COMPLETED, []() { return std::make_unique<Received<CelebrationCompleted>>(); } },
-		{ CHOICE_BOX_RESPOND, []() { return std::make_unique<ChoiceBoxRespond>(); } },
-		{ CINEMATIC_UPDATE, []() { return std::make_unique<CinematicUpdate>(); } },
+		{ CHOICE_BOX_RESPOND, []() { return std::make_unique<Received<ChoiceBoxRespond>>(); } },
+		{ CINEMATIC_UPDATE, []() { return std::make_unique<Received<CinematicUpdate>>(); } },
 
 		// Inventory and items
 		{ EQUIP_INVENTORY, []() { return std::make_unique<Received<EquipInventory>>(); } },
