@@ -25,7 +25,7 @@
 #include "UserManager.h"
 #include "PlayerManager.h"
 #include "ServiceType.h"
-#include "TradingManager.h"
+#include "TradeComponent.h"
 #include "ClientPackets.h"
 #include "dServer.h"
 #include "eServerDisconnectIdentifiers.h"
@@ -150,9 +150,7 @@ namespace {
 		const auto playerId = player->GetObjectID();
 
 		// Nothing changes hands in a cancelled trade
-		if (const auto& trade = TradingManager::Instance()->GetPlayerTrade(playerId)) {
-			TradingManager::Instance()->CancelTrade(playerId, trade->GetTradeId());
-		}
+		if (auto* const trade = player->GetComponent<TradeComponent>()) trade->CancelTrade(playerId);
 
 		CarriedPlayerState carried;
 		carried.targetZone = order.targetZone;
@@ -228,7 +226,8 @@ namespace {
 			if (!player || g_Leaving.contains(player->GetSystemAddress())) continue;
 			if (active.budget < 1.0f) break;
 			auto* character = player->GetCharacter();
-			const bool inTrade = TradingManager::Instance()->GetPlayerTrade(player->GetObjectID()) != nullptr;
+			const auto* const trade = player->GetComponent<TradeComponent>();
+			const bool inTrade = trade && trade->IsTrading();
 			auto& waited = active.waiting[player->GetObjectID()];
 			const auto decision = DecidePlayer(inTrade, character && character->GetBuildMode(), player->GetIsDead(), waited, active.order.maxWaitSeconds);
 			if (decision == ePlayerDecision::WAIT) {
