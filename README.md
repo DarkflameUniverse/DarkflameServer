@@ -219,6 +219,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   to the player, brick by brick requests to the player's BBB component, and model and property reports to any object. The
   plaque answers only a player that can build there, the border only a player that used it, a finished build needs that
   player's use of the border, and every message acts only for the player that sent it.
+* **Pet messages are handled by their components (2026-12-09):** the taming minigame's messages (build tries, build
+  success, naming, timer, leaving) go to the player's new pet taming component and a pet's despawn to the player's new pet
+  control component (both only on the player the client controls, nothing in a construction); commands go to the pet.
+  A taming message is only heard from the player that is taming the pet, a despawn only from the owner's own player and a
+  command only from the pet's owner. A build border also forgets a player's session when they leave the world.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
