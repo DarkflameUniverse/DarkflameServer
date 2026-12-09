@@ -305,7 +305,6 @@ namespace GameMessages {
 		UpdateInventoryGroup() : NetGameMsg(MessageType::Game::UPDATE_INVENTORY_GROUP) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		std::string action{}; // ADD, MODIFY or REMOVE
 		std::string groupID{};
@@ -313,19 +312,20 @@ namespace GameMessages {
 		eInventoryType inventoryType{};
 		bool locked{};
 	};
+	using UpdateInventoryGroupEvent = NetGameMsgEvent<UpdateInventoryGroup>;
 
 	// Client -> server. Adds a LOT to or removes one from an inventory group.
 	struct UpdateInventoryGroupContents : public NetGameMsg {
 		UpdateInventoryGroupContents() : NetGameMsg(MessageType::Game::UPDATE_INVENTORY_GROUP_CONTENTS) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		std::string action{}; // ADD or REMOVE
 		std::string groupID{};
 		eInventoryType inventoryType{};
 		LOT lot{};
 	};
+	using UpdateInventoryGroupContentsEvent = NetGameMsgEvent<UpdateInventoryGroupContents>;
 
 	struct UseItemOnClient : public NetGameMsg {
 		UseItemOnClient() : NetGameMsg(MessageType::Game::USE_ITEM_ON_CLIENT) {}

@@ -376,11 +376,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void UpdateInventoryGroup::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (inventoryComponent) inventoryComponent->OnUpdateInventoryGroup(*this);
-	}
-
 	void UpdateInventoryGroupContents::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, action);
 		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, groupID);
@@ -394,11 +389,6 @@ namespace GameMessages {
 		VALIDATE_READ(bitStream.Read(inventoryType));
 		VALIDATE_READ(bitStream.Read(lot));
 		return true;
-	}
-
-	void UpdateInventoryGroupContents::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (inventoryComponent) inventoryComponent->OnUpdateInventoryGroupContents(*this);
 	}
 
 	void UseItemOnClient::Serialize(RakNet::BitStream& bitStream) const {

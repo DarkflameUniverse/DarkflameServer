@@ -115,6 +115,8 @@ InventoryComponent::InventoryComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&InventoryComponent::MsgClientItemConsumed);
 	RegisterMsg(&InventoryComponent::MsgUseNonEquipmentItem);
 	RegisterMsg(&InventoryComponent::MsgSetConsumableItem);
+	RegisterMsg(&InventoryComponent::MsgUpdateInventoryGroup);
+	RegisterMsg(&InventoryComponent::MsgUpdateInventoryGroupContents);
 	this->m_Dirty = true;
 	this->m_Equipped = {};
 	this->m_Pushed = {};
@@ -2702,6 +2704,18 @@ bool InventoryComponent::MsgUseNonEquipmentItem(GameMessages::UseNonEquipmentIte
 bool InventoryComponent::MsgSetConsumableItem(GameMessages::SetConsumableItemEvent& event) {
 	if (!event.SenderIsTarget(m_Parent)) return false;
 	SetConsumable(event.msg.itemTemplateID);
+	return true;
+}
+
+bool InventoryComponent::MsgUpdateInventoryGroup(GameMessages::UpdateInventoryGroupEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	OnUpdateInventoryGroup(event.msg);
+	return true;
+}
+
+bool InventoryComponent::MsgUpdateInventoryGroupContents(GameMessages::UpdateInventoryGroupContentsEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	OnUpdateInventoryGroupContents(event.msg);
 	return true;
 }
 
