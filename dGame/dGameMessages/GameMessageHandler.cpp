@@ -102,9 +102,9 @@ namespace {
 		{ PUSH_EQUIPPED_ITEMS_STATE, []() { return std::make_unique<Received<PushEquippedItemsState>>(); } },
 		{ POP_EQUIPPED_ITEMS_STATE, []() { return std::make_unique<Received<PopEquippedItemsState>>(); } },
 		{ RESYNC_EQUIPMENT, []() { return std::make_unique<Received<ResyncEquipment>>(); } },
-		{ CLIENT_ITEM_CONSUMED, []() { return std::make_unique<ClientItemConsumed>(); } },
-		{ USE_NON_EQUIPMENT_ITEM, []() { return std::make_unique<UseNonEquipmentItem>(); } },
-		{ SET_CONSUMABLE_ITEM, []() { return std::make_unique<SetConsumableItem>(); } },
+		{ CLIENT_ITEM_CONSUMED, []() { return std::make_unique<Received<ClientItemConsumed>>(); } },
+		{ USE_NON_EQUIPMENT_ITEM, []() { return std::make_unique<Received<UseNonEquipmentItem>>(); } },
+		{ SET_CONSUMABLE_ITEM, []() { return std::make_unique<Received<SetConsumableItem>>(); } },
 		{ UPDATE_INVENTORY_GROUP, []() { return std::make_unique<UpdateInventoryGroup>(); } },
 		{ UPDATE_INVENTORY_GROUP_CONTENTS, []() { return std::make_unique<UpdateInventoryGroupContents>(); } },
 

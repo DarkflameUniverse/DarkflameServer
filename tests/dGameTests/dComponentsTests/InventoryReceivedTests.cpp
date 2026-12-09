@@ -280,6 +280,39 @@ TEST_F(InventoryReceivedTests, ResyncEquipment) {
 	EXPECT_TRUE(equipmentSent());
 }
 
+TEST_F(InventoryReceivedTests, ClientItemConsumed) {
+	auto* const package = Give(PACKAGE, eInventoryType::ITEMS, 0);
+	GameMessages::ClientItemConsumed msg;
+	msg.item = package->GetId();
+
+	bool handled = true;
+	EXPECT_TRUE(UseResults([&] { handled = Deliver(msg, other.get()); }).empty());
+	EXPECT_FALSE(handled);
+	EXPECT_EQ(UseResults([&] { handled = Deliver(msg, entity.get()); }).size(), 1u);
+	EXPECT_TRUE(handled);
+}
+
+TEST_F(InventoryReceivedTests, UseNonEquipmentItem) {
+	auto* const package = Give(PACKAGE, eInventoryType::ITEMS, 0, 2);
+	GameMessages::UseNonEquipmentItem msg;
+	msg.itemToUse = package->GetId();
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_EQ(package->GetCount(), 2u);
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_EQ(package->GetCount(), 1u);
+}
+
+TEST_F(InventoryReceivedTests, SetConsumableItem) {
+	GameMessages::SetConsumableItem msg;
+	msg.itemTemplateID = 4321;
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_EQ(inventory->GetConsumable(), LOT_NULL);
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_EQ(inventory->GetConsumable(), 4321);
+}
+
 // The dispatcher's path: a message from an address with no player reaches the handlers and is turned away
 TEST_F(InventoryReceivedTests, ReceivedMessageFromAnAddressWithNoPlayerIsTurnedAway) {
 	auto* const hat = Give(HAT, eInventoryType::ITEMS, 0);

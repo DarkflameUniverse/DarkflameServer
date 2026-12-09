@@ -112,6 +112,9 @@ InventoryComponent::InventoryComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&InventoryComponent::MsgPushEquippedItemsState);
 	RegisterMsg(&InventoryComponent::MsgPopEquippedItemsState);
 	RegisterMsg(&InventoryComponent::MsgResyncEquipment);
+	RegisterMsg(&InventoryComponent::MsgClientItemConsumed);
+	RegisterMsg(&InventoryComponent::MsgUseNonEquipmentItem);
+	RegisterMsg(&InventoryComponent::MsgSetConsumableItem);
 	this->m_Dirty = true;
 	this->m_Equipped = {};
 	this->m_Pushed = {};
@@ -2681,6 +2684,24 @@ bool InventoryComponent::MsgResyncEquipment(GameMessages::ResyncEquipmentEvent& 
 	if (!event.SenderIsTarget(m_Parent)) return false;
 	ResyncEquipment();
 	Game::entityManager->SerializeEntity(m_Parent);
+	return true;
+}
+
+bool InventoryComponent::MsgClientItemConsumed(GameMessages::ClientItemConsumedEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	OnClientItemConsumed(event.msg);
+	return true;
+}
+
+bool InventoryComponent::MsgUseNonEquipmentItem(GameMessages::UseNonEquipmentItemEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	OnUseNonEquipmentItem(event.msg);
+	return true;
+}
+
+bool InventoryComponent::MsgSetConsumableItem(GameMessages::SetConsumableItemEvent& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	SetConsumable(event.msg.itemTemplateID);
 	return true;
 }
 
