@@ -194,6 +194,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * **Game messages are checked against the sender (2026-12-08):** the messages a client only sends for its own
   player (inventory, skills, missions, building, pet taming, trades, rails and more, 77 in all) are checked in one place
   before any handler runs, and taken only for the sender's own player or the vehicle or mount it drives.
+* **Skills a client casts are checked against what its player has (2026-12-09):** a client's StartSkill is cast
+  only for a skill of its object (the player's default skill, a car's or cannon's skills), of its equipped items, or of
+  the item the cast uses (a consumable); syncs for a cast that was not taken are dropped too. A taming player's emote
+  for the wild pet is played by the pet again, and the zone statistics and ghosting point a racing client sends to its
+  car reach the driver.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
