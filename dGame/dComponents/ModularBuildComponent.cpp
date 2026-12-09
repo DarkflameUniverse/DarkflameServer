@@ -101,7 +101,11 @@ bool ModularBuildComponent::MsgModularBuildFinish(GameMessages::NetGameMsgEvent<
 		}
 
 		auto* pCharacter = character->GetCharacter();
-		Database::Get()->InsertUgcBuild(GeneralUtils::UTF16ToWTF8(modulesString), newID, pCharacter ? std::optional(character->GetCharacter()->GetID()) : std::nullopt);
+		if (pCharacter) {
+			Database::Get()->InsertUgcBuild(GeneralUtils::UTF16ToWTF8(modulesString), newID, pCharacter->GetID());
+		} else {
+			LOG("The builder %llu has no character, so build %llu is not recorded", character->GetObjectID(), newID);
+		}
 
 		auto* missionComponent = character->GetComponent<MissionComponent>();
 

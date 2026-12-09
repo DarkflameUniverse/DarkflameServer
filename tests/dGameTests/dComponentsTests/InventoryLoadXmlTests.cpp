@@ -5,6 +5,10 @@
 #include "CDClientManager.h"
 #include "CDComponentsRegistryTable.h"
 #include "CDItemComponentTable.h"
+#include "CDModularBuildComponentTable.h"
+#include "Character.h"
+#include "Database.h"
+#include "GameDatabase/TestSQL/TestSQLDatabase.h"
 #include "Entity.h"
 #include "Inventory.h"
 #include "InventoryComponent.h"
@@ -249,4 +253,33 @@ TEST_F(InventoryLoadXmlTests, ItemWithMissingAttributesKeepsWhatItHas) {
 	ASSERT_NE(again, nullptr);
 	EXPECT_EQ(again->GetCount(), 9u);
 	EXPECT_TRUE(again->GetBound());
+}
+
+// A car saved before builds were recorded gets a build id and a ugc_modular_build row made for the building player
+TEST_F(InventoryLoadXmlTests, CarWithoutABuildIdIsRecordedWithItsOwner) {
+	constexpr LOT CAR = 8092;
+	RegisterLot(CAR, 1);
+	CDClientManager::GetEntriesMutable<CDModularBuildComponentTable>().push_back({ .id = 5, .buildType = 6, .createdLOT = CAR, .numberOfParts = 7, .rootPartExampleLOT = 8129 });
+	Character owner(4242, nullptr);
+	entity->SetCharacter(&owner);
+	auto* const db = static_cast<TestSQLDatabase*>(Database::Get());
+	db->m_UgcBuilds.clear();
+
+	tinyxml2::XMLDocument doc;
+	Parse(doc, R"(<obj><inv><bag/><items><in t="0"><i l="8092" id="1152921508000000011" s="0" c="1" sk="0"><x ma="0:1:8129+1:8130"/></i></in></items></inv></obj>)");
+	inventory->LoadXml(doc);
+
+	ASSERT_EQ(db->m_UgcBuilds.size(), 1u);
+	EXPECT_EQ(db->m_UgcBuilds[0].creator, 4242u);
+	const auto* const car = inventory->GetInventory(eInventoryType::ITEMS)->FindItemById(1152921508000000011LL);
+	ASSERT_NE(car, nullptr);
+	EXPECT_EQ(car->GetSubKey(), db->m_UgcBuilds[0].id);
+
+	// With nobody to record it for, no row is made and the car keeps no build id
+	entity->SetCharacter(nullptr);
+	db->m_UgcBuilds.clear();
+	Entity other(72, info);
+	auto* const otherInventory = other.AddComponent<InventoryComponent>(-1);
+	otherInventory->LoadXml(doc);
+	EXPECT_TRUE(db->m_UgcBuilds.empty());
 }

@@ -784,9 +784,10 @@ namespace {
 		if (modules == config.values.end() || !modules->second) return;
 		const auto modulesText = modules->second->GetValueAsString();
 		if (modulesText.empty()) return;
-		const auto id = ObjectIDManager::GetPersistentID();
 		auto* character = owner ? owner->GetCharacter() : nullptr;
-		Database::Get()->InsertUgcBuild(modulesText, id, character ? std::optional(character->GetID()) : std::nullopt);
+		if (!character) return;
+		const auto id = ObjectIDManager::GetPersistentID();
+		Database::Get()->InsertUgcBuild(modulesText, id, character->GetID());
 		item.SetSubKey(id);
 		LOG("Gave the %i build %llu (made before builds were recorded) the build id %llu", item.GetLot(), item.GetId(), id);
 	}

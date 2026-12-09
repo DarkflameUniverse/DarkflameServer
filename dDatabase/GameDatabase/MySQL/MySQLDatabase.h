@@ -464,7 +464,7 @@ public:
 	std::map<uint32_t, uint32_t> GetLeaderboardSizes() override;
 	void DeleteLeaderboardScore(const LWOOBJID playerId, const uint32_t gameId) override;
 	void ResetLeaderboard(const uint32_t gameId) override;
-	void InsertUgcBuild(const std::string& modules, const LWOOBJID bigId, const std::optional<LWOOBJID> characterId) override;
+	void InsertUgcBuild(const std::string& modules, const LWOOBJID bigId, const LWOOBJID characterId) override;
 	void DeleteUgcBuild(const LWOOBJID bigId) override;
 	uint32_t GetAccountCount() override;
 	uint32_t GetCharacterCount() override;

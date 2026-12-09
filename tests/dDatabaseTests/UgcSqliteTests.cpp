@@ -390,8 +390,16 @@ TEST_F(UgcSqlite, MailWithACreationAttached) {
 	EXPECT_TRUE(db->GetUgcMail({ 12345 }, 5).empty());
 }
 
-// The interface takes an optional creator, the table does not: a build with no creator is refused
-TEST_F(UgcSqlite, ModularBuildWithoutCreatorIsRefused) {
-	EXPECT_ANY_THROW(db->InsertUgcBuild("8:800", 1152921510000500341, std::nullopt));
-	EXPECT_FALSE(db->GetModularBuildProcessInfo(1152921510000500341));
+// The creator is required by the interface (both callers pass the building player), so the row always carries it
+TEST_F(UgcSqlite, ModularBuildRecordsItsCreator) {
+	db->InsertUgcBuild("8:800", 1152921510000500341, ANNA);
+	EXPECT_TRUE(db->GetModularBuildProcessInfo(1152921510000500341));
+	const auto list = db->GetModularBuildProcessList(std::nullopt, "", 0, 10);
+	bool found = false;
+	for (const auto& info : list) {
+		if (info.id != 1152921510000500341) continue;
+		found = true;
+		EXPECT_EQ(info.characterId, ANNA);
+	}
+	EXPECT_TRUE(found);
 }
