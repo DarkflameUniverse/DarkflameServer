@@ -557,7 +557,10 @@ void MissionComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
 	for (const auto& pair : m_Missions) {
 		auto* mission = pair.second;
 
-		if (mission) {
+		if (mission && mission->IsUnknown()) {
+			// No row in the client database: write back what was read, with its original id
+			mission->WriteSavedXml(doc, *done, *cur);
+		} else if (mission) {
 			const auto completions = mission->GetCompletions();
 
 			auto* m = doc.NewElement("m");
