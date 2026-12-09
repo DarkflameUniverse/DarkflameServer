@@ -76,6 +76,7 @@ Mission::Mission(MissionComponent* missionComponent, const uint32_t missionId) {
 
 	if (mis == &CDMissionsTable::Default) {
 		LOG("Failed to find mission (%i)!", missionId);
+		m_Unknown = true;
 
 		return;
 	}
@@ -93,7 +94,22 @@ Mission::Mission(MissionComponent* missionComponent, const uint32_t missionId) {
 	}
 }
 
+namespace {
+	std::unique_ptr<tinyxml2::XMLDocument> CopyElement(const tinyxml2::XMLElement& element) {
+		auto copy = std::make_unique<tinyxml2::XMLDocument>();
+		copy->InsertEndChild(element.DeepClone(copy.get()));
+		return copy;
+	}
+}
+
+void Mission::WriteSavedXml(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement& done, tinyxml2::XMLElement& cur) const {
+	if (m_SavedDone) done.InsertEndChild(m_SavedDone->FirstChildElement()->DeepClone(&doc));
+	if (m_SavedCur) cur.InsertEndChild(m_SavedCur->FirstChildElement()->DeepClone(&doc));
+}
+
 void Mission::LoadFromXmlDone(const tinyxml2::XMLElement& element) {
+	if (m_Unknown) m_SavedDone = CopyElement(element);
+
 	// Start custom XML
 	m_State = static_cast<eMissionState>(element.UnsignedAttribute("state"));
 	// End custom XML
@@ -104,6 +120,8 @@ void Mission::LoadFromXmlDone(const tinyxml2::XMLElement& element) {
 }
 
 void Mission::LoadFromXmlCur(const tinyxml2::XMLElement& element) {
+	if (m_Unknown) m_SavedCur = CopyElement(element);
+
 	const auto* const character = GetCharacter();
 	// Start custom XML
 	if (element.Attribute("state") != nullptr) {

@@ -183,3 +183,34 @@ TEST_F(MissionSaveDataTests, MissingTaskEntriesStayAtZero) {
 	EXPECT_EQ(tasks[0]->GetProgress(), 3u);
 	EXPECT_EQ(tasks[1]->GetProgress(), 0u);
 }
+
+// A mission with no row in the client database is written back as it was read, with its own id (it used to be saved
+// with the default row's id and without its progress)
+TEST_F(MissionSaveDataTests, MissionWithoutARowKeepsItsIdAndData) {
+	tinyxml2::XMLDocument doc;
+	EXPECT_EQ(Resave(R"(<obj><mis><done><m id="888001" state="8" cct="3" cts="99"/></done><cur><m id="888002" o="4" state="2" v="1"><sv v="6"/><sv v="7"/></m></cur></mis></obj>)", doc),
+		R"(<obj><mis><done><m id="888001" state="8" cct="3" cts="99"/></done><cur><m id="888002" o="4" state="2" v="1"><sv v="6"/><sv v="7"/></m></cur><ts/></mis></obj>)");
+}
+
+// Known and unknown missions in one save: the known ones are written as before, the unknown one unchanged, and a
+// second load and save changes nothing
+TEST_F(MissionSaveDataTests, UnknownMissionRoundTripsNextToKnownOnes) {
+	const std::string save = R"(<obj><mis><done/><cur><m id="888003" state="2"><sv v="1"/></m><m id="994001" o="3" state="2"><sv v="2"/><sv v="6"/></m></cur></mis></obj>)";
+	tinyxml2::XMLDocument doc;
+	const auto first = Resave(save, doc);
+	EXPECT_NE(first.find(R"(<m id="888003" state="2"><sv v="1"/></m>)"), std::string::npos) << first;
+	EXPECT_NE(first.find(R"(<m o="3" state="2" id="994001")"), std::string::npos) << first;
+	EXPECT_EQ(first.find("4294967295"), std::string::npos) << first;
+
+	// A second character component loading the saved xml saves it again
+	Entity next(61, info);
+	auto* const component = next.AddComponent<MissionComponent>(-1);
+	tinyxml2::XMLDocument again;
+	ASSERT_EQ(again.Parse(first.c_str()), tinyxml2::XML_SUCCESS);
+	component->LoadFromSaveData(again);
+	component->WriteSaveData(again);
+	const auto second = Print(again);
+	EXPECT_NE(second.find(R"(<m id="888003" state="2"><sv v="1"/></m>)"), std::string::npos) << second;
+	EXPECT_NE(second.find(R"(<m o="3" state="2" id="994001")"), std::string::npos) << second;
+	EXPECT_EQ(second.size(), first.size());
+}

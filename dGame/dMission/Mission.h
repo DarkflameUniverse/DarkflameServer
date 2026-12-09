@@ -3,6 +3,7 @@
 #ifndef MISSION_H
 #define MISSION_H
 
+#include <memory>
 #include <vector>
 #include <string>
 
@@ -10,6 +11,7 @@
 #include "MissionTask.h"
 #include "dCommonVars.h"
 #include "Entity.h"
+#include "tinyxml2.h"
 
 namespace tinyxml2 {
 	class XMLElement;
@@ -258,6 +260,17 @@ public:
 	 */
 	bool CanReceiveAllRewards(LOT chosenReward = -1) const;
 
+	/**
+	 * Whether the client database has no row for this mission. Its save elements are kept as read and written back
+	 * unchanged, so the save still says which mission it was
+	 */
+	bool IsUnknown() const { return m_Unknown; }
+
+	/**
+	 * Adds the save elements this unknown mission was loaded from to the done and current lists
+	 */
+	void WriteSavedXml(tinyxml2::XMLDocument& doc, tinyxml2::XMLElement& done, tinyxml2::XMLElement& cur) const;
+
 	bool GetViewed() const { return m_Viewed; }
 	void SetViewed(const bool viewed) { m_Viewed = viewed; }
 
@@ -312,6 +325,13 @@ private:
 	 * Whether the player has looked at this mission in progress
 	 */
 	bool m_Viewed{ false };
+
+	/**
+	 * No row in the client database for this mission, and the save elements it was loaded from (done and current)
+	 */
+	bool m_Unknown{ false };
+	std::unique_ptr<tinyxml2::XMLDocument> m_SavedDone;
+	std::unique_ptr<tinyxml2::XMLDocument> m_SavedCur;
 };
 
 #endif
