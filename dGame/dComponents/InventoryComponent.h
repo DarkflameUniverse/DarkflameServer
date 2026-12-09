@@ -47,6 +47,9 @@ namespace GameMessages {
 	struct UseNonEquipmentItem;
 	struct UpdateInventoryGroup;
 	struct UpdateInventoryGroupContents;
+	struct PushEquippedItemsState;
+	struct PopEquippedItemsState;
+	struct ResyncEquipment;
 }
 
 /**
@@ -537,6 +540,14 @@ public:
 	void OnUseNonEquipmentItem(const GameMessages::UseNonEquipmentItem& msg);
 	void OnUpdateInventoryGroup(const GameMessages::UpdateInventoryGroup& msg);
 	void OnUpdateInventoryGroupContents(const GameMessages::UpdateInventoryGroupContents& msg);
+
+	// The messages a client sends to its player, registered on the player's inventory. A client's message is acted
+	// on only when it is addressed to the player that sent it; server-internal sends have no sender to check.
+	bool MsgEquipInventory(GameMessages::NetGameMsgEvent<GameMessages::EquipInventory>& event);
+	bool MsgUnEquipInventory(GameMessages::NetGameMsgEvent<GameMessages::UnEquipInventory>& event);
+	bool MsgPushEquippedItemsState(GameMessages::NetGameMsgEvent<GameMessages::PushEquippedItemsState>& event);
+	bool MsgPopEquippedItemsState(GameMessages::NetGameMsgEvent<GameMessages::PopEquippedItemsState>& event);
+	bool MsgResyncEquipment(GameMessages::NetGameMsgEvent<GameMessages::ResyncEquipment>& event);
 
 	~InventoryComponent() override;
 

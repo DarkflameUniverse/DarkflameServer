@@ -130,3 +130,76 @@ protected:
 		return sent;
 	}
 };
+
+TEST_F(InventoryReceivedTests, EquipInventory) {
+	auto* const hat = Give(HAT, eInventoryType::ITEMS, 0);
+	GameMessages::EquipInventory msg;
+	msg.itemToEquip = hat->GetId();
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_FALSE(Deliver(msg, nullptr));
+	EXPECT_FALSE(hat->IsEquipped());
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_TRUE(hat->IsEquipped());
+}
+
+TEST_F(InventoryReceivedTests, UnEquipInventory) {
+	auto* const hat = Give(HAT, eInventoryType::ITEMS, 0);
+	Equipped(*hat);
+	GameMessages::UnEquipInventory msg;
+	msg.itemToUnequip = hat->GetId();
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_TRUE(hat->IsEquipped());
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_FALSE(hat->IsEquipped());
+}
+
+TEST_F(InventoryReceivedTests, PushAndPopEquippedItemsState) {
+	GameMessages::PushEquippedItemsState push;
+	GameMessages::PopEquippedItemsState pop;
+	auto* const hat = Give(HAT, eInventoryType::ITEMS, 0);
+	Equipped(*hat);
+
+	// Pushed: what is equipped afterwards is not saved as equipped
+	EXPECT_FALSE(Deliver(push, other.get()));
+	EXPECT_TRUE(Deliver(push, entity.get()));
+	auto* const second = Give(HAT, eInventoryType::ITEMS, 1);
+	Equipped(*second);
+	EXPECT_FALSE(SavedEquipped(second->GetId()));
+
+	// Popped: back to what was pushed. A wrong sender leaves the pushed state
+	EXPECT_FALSE(Deliver(pop, other.get()));
+	EXPECT_FALSE(SavedEquipped(second->GetId()));
+	EXPECT_TRUE(Deliver(pop, entity.get()));
+	EXPECT_TRUE(hat->IsEquipped());
+	EXPECT_FALSE(second->IsEquipped());
+}
+
+TEST_F(InventoryReceivedTests, ResyncEquipment) {
+	GameMessages::ResyncEquipment msg;
+	const auto equipmentSent = [&] {
+		RakNet::BitStream stream;
+		inventory->Serialize(stream, false);
+		bool sent = false;
+		EXPECT_TRUE(stream.Read(sent));
+		return sent;
+	};
+	equipmentSent(); // the first serialization carries it
+	EXPECT_FALSE(equipmentSent());
+
+	EXPECT_FALSE(Deliver(msg, other.get()));
+	EXPECT_FALSE(equipmentSent());
+	EXPECT_TRUE(Deliver(msg, entity.get()));
+	EXPECT_TRUE(equipmentSent());
+}
+
+// The dispatcher's path: a message from an address with no player reaches the handlers and is turned away
+TEST_F(InventoryReceivedTests, ReceivedMessageFromAnAddressWithNoPlayerIsTurnedAway) {
+	auto* const hat = Give(HAT, eInventoryType::ITEMS, 0);
+	GameMessages::Received<GameMessages::EquipInventory> received;
+	received.target = PLAYER;
+	received.itemToEquip = hat->GetId();
+	received.Handle(*entity, ClientAddress());
+	EXPECT_FALSE(hat->IsEquipped());
+}

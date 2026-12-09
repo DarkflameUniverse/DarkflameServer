@@ -166,11 +166,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void EquipInventory::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (inventoryComponent) inventoryComponent->OnEquipInventory(*this);
-	}
-
 	void UnEquipInventory::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bEvenIfDead);
 		bitStream.Write(bIgnoreCooldown);
@@ -186,11 +181,6 @@ namespace GameMessages {
 		VALIDATE_READ(bitStream.Read(itemToUnequip));
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, replacementObjectID, LWOOBJID_EMPTY));
 		return true;
-	}
-
-	void UnEquipInventory::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (inventoryComponent) inventoryComponent->OnUnEquipInventory(*this);
 	}
 
 	void MoveItemInInventory::Serialize(RakNet::BitStream& bitStream) const {
@@ -416,25 +406,6 @@ namespace GameMessages {
 	void SetConsumableItem::Handle(Entity& entity, const SystemAddress& sysAddr) {
 		auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
 		if (inventoryComponent) inventoryComponent->SetConsumable(itemTemplateID);
-	}
-
-	void PushEquippedItemsState::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (inventoryComponent) inventoryComponent->PushEquippedItems();
-	}
-
-	void PopEquippedItemsState::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (!inventoryComponent) return;
-		inventoryComponent->PopEquippedItems();
-		Game::entityManager->SerializeEntity(&entity); // so it updates on client side
-	}
-
-	void ResyncEquipment::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* const inventoryComponent = entity.GetComponent<InventoryComponent>();
-		if (!inventoryComponent) return;
-		inventoryComponent->ResyncEquipment();
-		Game::entityManager->SerializeEntity(&entity);
 	}
 
 	void UpdateInventoryGroup::Serialize(RakNet::BitStream& bitStream) const {

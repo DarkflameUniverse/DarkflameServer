@@ -36,6 +36,7 @@
 #include "VendorMessages.h"
 #include "EffectsMessages.h"
 #include "InventoryMessages.h"
+#include "ReceivedMsg.h"
 #include "PetMessages.h"
 #include "PropertyMessages.h"
 #include "MovementMessages.h"
@@ -92,15 +93,15 @@ namespace {
 		{ CINEMATIC_UPDATE, []() { return std::make_unique<CinematicUpdate>(); } },
 
 		// Inventory and items
-		{ EQUIP_INVENTORY, []() { return std::make_unique<EquipInventory>(); } },
-		{ UN_EQUIP_INVENTORY, []() { return std::make_unique<UnEquipInventory>(); } },
+		{ EQUIP_INVENTORY, []() { return std::make_unique<Received<EquipInventory>>(); } },
+		{ UN_EQUIP_INVENTORY, []() { return std::make_unique<Received<UnEquipInventory>>(); } },
 		{ REMOVE_ITEM_FROM_INVENTORY, []() { return std::make_unique<RemoveItemFromInventory>(); } },
 		{ MOVE_ITEM_IN_INVENTORY, []() { return std::make_unique<MoveItemInInventory>(); } },
 		{ MOVE_ITEM_BETWEEN_INVENTORY_TYPES, []() { return std::make_unique<MoveItemBetweenInventoryTypes>(); } },
 		{ REQUEST_MOVE_ITEM_BETWEEN_INVENTORY_TYPES, []() { return std::make_unique<RequestMoveItemBetweenInventoryTypes>(); } },
-		{ PUSH_EQUIPPED_ITEMS_STATE, []() { return std::make_unique<PushEquippedItemsState>(); } },
-		{ POP_EQUIPPED_ITEMS_STATE, []() { return std::make_unique<PopEquippedItemsState>(); } },
-		{ RESYNC_EQUIPMENT, []() { return std::make_unique<ResyncEquipment>(); } },
+		{ PUSH_EQUIPPED_ITEMS_STATE, []() { return std::make_unique<Received<PushEquippedItemsState>>(); } },
+		{ POP_EQUIPPED_ITEMS_STATE, []() { return std::make_unique<Received<PopEquippedItemsState>>(); } },
+		{ RESYNC_EQUIPMENT, []() { return std::make_unique<Received<ResyncEquipment>>(); } },
 		{ CLIENT_ITEM_CONSUMED, []() { return std::make_unique<ClientItemConsumed>(); } },
 		{ USE_NON_EQUIPMENT_ITEM, []() { return std::make_unique<UseNonEquipmentItem>(); } },
 		{ SET_CONSUMABLE_ITEM, []() { return std::make_unique<SetConsumableItem>(); } },
