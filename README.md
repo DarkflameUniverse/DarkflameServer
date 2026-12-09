@@ -186,6 +186,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   and syncing skills, dying, smashing, resurrecting, emotes and bubble buffs are now handled by the skill,
   destroyable and controllable physics components. A client's message only acts for its own player (or the vehicle it
   drives), where before a skill cast, resurrect request or emote could be aimed at any object that was not another player.
+* **Character and player messages through component handlers (2026-12-08):** 17 of the 18 messages a client sends
+  about its own player (flags, tooltips, statistics, chat commands, bug reports, the news screen, loading into a
+  zone, levelling up, ghosting, the developer's object info) are now handled by the player's components, with a new
+  flag component for the player's flags. A client's message only acts for its own player; before, a bug report, a
+  flag, a statistic or a ghost reference could be aimed at any object that was not another player.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
