@@ -113,6 +113,7 @@
 #include "SpringpadComponent.h"
 #include "ModelBuilderComponent.h"
 #include "ArcadeComponent.h"
+#include "CraftingComponent.h"
 #include "ModuleComponent.h"
 #include "BlueprintComponent.h"
 #include "ChestComponent.h"
@@ -347,6 +348,7 @@ namespace {
 		{ eReplicaComponentType::GATE_RUSH_CONTROL, &RegistryAllocator<GateRushComponent, eReplicaComponentType::GATE_RUSH_CONTROL, 0> },
 		{ eReplicaComponentType::ROLLER, &RegistryAllocator<RollerComponent, eReplicaComponentType::ROLLER, 0> },
 		{ eReplicaComponentType::PROPERTY_PLAQUE, &RegistryAllocator<PropertyPlaqueComponent, eReplicaComponentType::PROPERTY_PLAQUE, 0> },
+		{ eReplicaComponentType::CRAFTING, &RegistryAllocator<CraftingComponent, eReplicaComponentType::CRAFTING, 0> },
 	};
 }
 
@@ -409,11 +411,14 @@ void Entity::DoObjectComponentLoad(ObjectLoadState& state) {
 	 * ComponentOrderVector::Initialize's list), each by its type's allocator: a component that looks at
 	 * another one finds it made when the client's does. Ids a component needs from a later one come from the registry.
 	 */
-	for (const auto type : ClientComponentLoadOrder) {
-		if (state.whitelist && std::ranges::find(*state.whitelist, type) == state.whitelist->end()) continue;
+	const auto allocate = [this, &state](const eReplicaComponentType type) {
+		if (state.whitelist && std::ranges::find(*state.whitelist, type) == state.whitelist->end()) return;
 		const auto allocator = ComponentAllocators.find(type);
 		if (allocator != ComponentAllocators.end()) allocator->second(*this, state);
-	}
+	};
+	for (const auto type : ClientComponentLoadOrder) allocate(type);
+	// Crafting last, only for game versions above 999
+	if (CraftingComponent::IsMade()) allocate(eReplicaComponentType::CRAFTING);
 
 	/**
 	 * Added after the walk, as the client does (DoObjectComponentLoad): the ghost of a character (LWOGhostComponent's
