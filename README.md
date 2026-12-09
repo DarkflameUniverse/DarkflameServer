@@ -80,6 +80,9 @@ A web dashboard for running and moderating a server, started and supervised by m
   respawn points are written, read back and read from older layouts in tests; the 14 game messages no test covered are
   written, read back and refused when cut short; SQLite-only tests cover friends, ignores, leaderboards, persistent IDs,
   traffic, behaviors and AI suggestions; vendor, switch and modular build replica blocks are checked byte for byte.
+* **More tests (2026-12-09):** the UGC database functions (models, unsplit saves, lookup, placements, mail, modular builds)
+  run on SQLite; every game message struct (309) is checked against cut-short and arbitrary payloads and a write, read,
+  write again comparison; the routed chat packet and the world reload hold packet are written and read back.
 * **Properties:** property pages with models, rent, reputation, moderation, import/remove/reprocess of models, a 3D
   property view that plays model behaviours, and a public property showcase.
 * **Economy:** economy reports, contraband list with flagging and optional removal, saved views and report emails.
