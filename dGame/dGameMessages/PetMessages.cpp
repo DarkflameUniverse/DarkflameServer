@@ -58,18 +58,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ClientExitTamingMinigame::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* petComponent = PetComponent::GetTamingPet(entity.GetObjectID());
-		if (petComponent == nullptr) return;
-		petComponent->ClientExitTamingMinigame(bVoluntaryExit);
-	}
-
-	void StartServerPetMinigameTimer::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* petComponent = PetComponent::GetTamingPet(entity.GetObjectID());
-		if (petComponent == nullptr) return;
-		petComponent->StartTimer();
-	}
-
 	void NotifyPetTamingPuzzleSelected::Serialize(RakNet::BitStream& bitStream) const {
 		WriteBricks(bitStream, bricks);
 	}
@@ -87,12 +75,6 @@ namespace GameMessages {
 		VALIDATE_READ(ReadBricks(bitStream, bricks));
 		VALIDATE_READ(bitStream.Read(clientFailed));
 		return true;
-	}
-
-	void PetTamingTryBuild::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* petComponent = PetComponent::GetTamingPet(entity.GetObjectID());
-		if (petComponent == nullptr) return;
-		petComponent->TryBuild(bricks.size(), clientFailed);
 	}
 
 	void PetTamingTryBuildResult::Serialize(RakNet::BitStream& bitStream) const {
@@ -113,12 +95,6 @@ namespace GameMessages {
 	bool NotifyTamingBuildSuccess::Deserialize(RakNet::BitStream& bitStream) {
 		VALIDATE_READ(bitStream.Read(buildPosition));
 		return true;
-	}
-
-	void NotifyTamingBuildSuccess::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* petComponent = PetComponent::GetTamingPet(entity.GetObjectID());
-		if (petComponent == nullptr) return;
-		petComponent->NotifyTamingBuildSuccess(buildPosition);
 	}
 
 	void PetResponse::Serialize(RakNet::BitStream& bitStream) const {
@@ -215,20 +191,6 @@ namespace GameMessages {
 	bool RequestSetPetName::Deserialize(RakNet::BitStream& bitStream) {
 		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, name));
 		return true;
-	}
-
-	void RequestSetPetName::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* petComponent = PetComponent::GetTamingPet(entity.GetObjectID());
-
-		if (petComponent == nullptr) {
-			petComponent = PetComponent::GetActivePet(entity.GetObjectID());
-
-			if (petComponent == nullptr) {
-				return;
-			}
-		}
-
-		petComponent->RequestSetPetName(name);
 	}
 
 	void SetPetName::Serialize(RakNet::BitStream& bitStream) const {

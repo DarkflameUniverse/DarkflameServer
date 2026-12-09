@@ -110,11 +110,11 @@ namespace {
 		{ UPDATE_INVENTORY_GROUP_CONTENTS, []() { return std::make_unique<Received<UpdateInventoryGroupContents>>(); } },
 
 		// Pets
-		{ PET_TAMING_TRY_BUILD, []() { return std::make_unique<PetTamingTryBuild>(); } },
-		{ NOTIFY_TAMING_BUILD_SUCCESS, []() { return std::make_unique<NotifyTamingBuildSuccess>(); } },
-		{ REQUEST_SET_PET_NAME, []() { return std::make_unique<RequestSetPetName>(); } },
-		{ START_SERVER_PET_MINIGAME_TIMER, []() { return std::make_unique<StartServerPetMinigameTimer>(); } },
-		{ CLIENT_EXIT_TAMING_MINIGAME, []() { return std::make_unique<ClientExitTamingMinigame>(); } },
+		{ PET_TAMING_TRY_BUILD, []() { return std::make_unique<Received<PetTamingTryBuild>>(); } },
+		{ NOTIFY_TAMING_BUILD_SUCCESS, []() { return std::make_unique<Received<NotifyTamingBuildSuccess>>(); } },
+		{ REQUEST_SET_PET_NAME, []() { return std::make_unique<Received<RequestSetPetName>>(); } },
+		{ START_SERVER_PET_MINIGAME_TIMER, []() { return std::make_unique<Received<StartServerPetMinigameTimer>>(); } },
+		{ CLIENT_EXIT_TAMING_MINIGAME, []() { return std::make_unique<Received<ClientExitTamingMinigame>>(); } },
 		{ COMMAND_PET, []() { return std::make_unique<CommandPet>(); } },
 		{ DESPAWN_PET, []() { return std::make_unique<DespawnPet>(); } },
 

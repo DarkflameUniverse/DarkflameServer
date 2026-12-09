@@ -1,10 +1,20 @@
 #include "GameDependencies.h"
 #include <gtest/gtest.h>
 
+#include "CDClientDatabase.h"
+#include "CDClientManager.h"
+#include "CDTamingBuildPuzzleTable.h"
+#include "EntityManager.h"
 #include "Entity.h"
+#include "PetComponent.h"
 #include "PetControlComponent.h"
+#include "PetMessages.h"
 #include "PlayerPetTamingComponent.h"
 #include "eReplicaComponentType.h"
+
+#include "dGameMessagesTests/GameMessageTestUtils.h"
+
+using namespace GameMessageTestUtils;
 
 // The player's pet components: the client's own player has them (types 87 and 34), and nothing of them is in a construction
 class PlayerPetComponentsTests : public GameDependenciesTest {
@@ -28,4 +38,149 @@ TEST_F(PlayerPetComponentsTests, TheComponentsAreTheClientsTypesAndSendNothing) 
 		component->Serialize(bitStream, true);
 		EXPECT_EQ(bitStream.GetNumberOfBitsUsed(), 0u);
 	}
+}
+
+// The pet messages a client sends: the taming minigame's to the player that is taming, the despawn to the owner's player,
+// the commands to the pet of the player that owns it
+class PlayerPetReceivedTests : public GameDependenciesTest {
+protected:
+	static constexpr LWOOBJID TAMER = 0x1000000000000001LL;
+	static constexpr LWOOBJID OTHER = 0x1000000000000002LL;
+	static constexpr LWOOBJID PET = 0x0000400000000100LL;
+	static constexpr LOT PET_LOT = 3261;
+	static constexpr float TIME_LIMIT = 42.0f;
+
+	std::unique_ptr<Entity> tamer;
+	std::unique_ptr<Entity> other;
+	std::unique_ptr<Entity> pet;
+	PetComponent* petComponent{};
+
+	void SetUp() override {
+		SetUpDependencies();
+		CDClientDatabase::Connect(":memory:");
+		CDClientDatabase::ExecuteDML("CREATE TABLE Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+		CDTamingBuildPuzzle puzzle{};
+		puzzle.puzzleModelLot = PET_LOT;
+		puzzle.timeLimit = TIME_LIMIT;
+		CDClientManager::GetEntriesMutable<CDTamingBuildPuzzleTable>().insert_or_assign(PET_LOT, puzzle);
+
+		info.lot = 1;
+		tamer = MakePlayer(TAMER);
+		other = MakePlayer(OTHER);
+		info.lot = PET_LOT;
+		pet = std::make_unique<Entity>(PET, info);
+		petComponent = pet->AddComponent<PetComponent>(1);
+		for (auto* const entity : { tamer.get(), other.get(), pet.get() }) Game::entityManager->_addEntity(entity);
+	}
+
+	void TearDown() override {
+		for (const auto id : { TAMER, OTHER, PET }) Game::entityManager->_removeEntity(id);
+		PetComponent::currentActivities.clear();
+		PetComponent::activePets.clear();
+		pet.reset();
+		tamer.reset();
+		other.reset();
+		TearDownDependencies();
+	}
+
+	std::unique_ptr<Entity> MakePlayer(const LWOOBJID id) {
+		auto player = std::make_unique<Entity>(id, info);
+		player->AddComponent<PlayerPetTamingComponent>(-1);
+		player->AddComponent<PetControlComponent>(-1);
+		return player;
+	}
+
+	void SetTaming(const LWOOBJID who) {
+		petComponent->m_Tamer = who;
+		PetComponent::currentActivities.insert_or_assign(who, PET);
+	}
+
+	void SetOut(const LWOOBJID owner) {
+		petComponent->m_Owner = owner;
+		PetComponent::activePets.insert_or_assign(owner, PET);
+	}
+
+	void ClearTaming() {
+		petComponent->m_Tamer = LWOOBJID_EMPTY;
+		PetComponent::currentActivities.clear();
+	}
+
+	float Timer() const { return petComponent->m_Timer; }
+	bool IsTamedBy(const LWOOBJID who) const { return petComponent->m_Tamer == who; }
+	bool IsOut(const LWOOBJID owner) const { return PetComponent::activePets.contains(owner); }
+
+	// Delivers a message to `target` as a client sending it as `sender` (nullptr: an address with no player)
+	template<typename Msg>
+	bool Deliver(Msg msg, Entity& target, Entity* const sender) {
+		msg.target = target.GetObjectID();
+		GameMessages::NetGameMsgEvent<Msg> event(msg);
+		event.sysAddr = ClientAddress();
+		event.sender = sender;
+		return target.HandleMsg(event);
+	}
+
+	// A send of the server's own
+	template<typename Msg>
+	bool DeliverInternal(Msg msg, Entity& target) {
+		msg.target = target.GetObjectID();
+		GameMessages::NetGameMsgEvent<Msg> event(msg);
+		return target.HandleMsg(event);
+	}
+};
+
+// Only the player that is taming a pet is heard, and only for their own player
+TEST_F(PlayerPetReceivedTests, TheTamingMessagesAreHeardOnlyFromThePlayerTamingThePet) {
+	GameMessages::StartServerPetMinigameTimer start;
+	GameMessages::PetTamingTryBuild tryBuild;
+	GameMessages::NotifyTamingBuildSuccess success;
+	GameMessages::ClientExitTamingMinigame exit;
+
+	// nobody is taming: nothing to act on, for anyone
+	EXPECT_FALSE(Deliver(start, *tamer, tamer.get()));
+	EXPECT_FALSE(Deliver(tryBuild, *tamer, tamer.get()));
+	EXPECT_FALSE(Deliver(success, *tamer, tamer.get()));
+	EXPECT_FALSE(Deliver(exit, *tamer, tamer.get()));
+
+	SetTaming(TAMER);
+
+	// another player addressing the tamer, a player addressing themselves who is not taming, an address with no player
+	for (auto* const sender : { other.get(), static_cast<Entity*>(nullptr) }) {
+		EXPECT_FALSE(Deliver(start, *tamer, sender));
+		EXPECT_FALSE(Deliver(tryBuild, *tamer, sender));
+		EXPECT_FALSE(Deliver(success, *tamer, sender));
+		EXPECT_FALSE(Deliver(exit, *tamer, sender));
+	}
+	EXPECT_FALSE(Deliver(start, *other, other.get()));
+	EXPECT_FALSE(Deliver(exit, *other, other.get()));
+	EXPECT_EQ(Timer(), 0.0f);
+	EXPECT_TRUE(IsTamedBy(TAMER));
+
+	// the tamer
+	EXPECT_TRUE(Deliver(start, *tamer, tamer.get()));
+	EXPECT_EQ(Timer(), TIME_LIMIT);
+	EXPECT_TRUE(Deliver(tryBuild, *tamer, tamer.get()));
+	EXPECT_TRUE(Deliver(success, *tamer, tamer.get()));
+	auto sent = Capture([&] { EXPECT_TRUE(Deliver(exit, *tamer, tamer.get())); });
+	EXPECT_FALSE(SentGameMessages<GameMessages::NotifyPetTamingMinigame>(sent).empty());
+	EXPECT_FALSE(IsTamedBy(TAMER)); // the minigame ended
+	EXPECT_FALSE(Deliver(exit, *tamer, tamer.get()));
+}
+
+// The pet is named by its tamer, or its owner when it is out, never by another player
+TEST_F(PlayerPetReceivedTests, OnlyTheTamerOrTheOwnerNamesThePet) {
+	GameMessages::RequestSetPetName name;
+	name.name = u"Rex";
+
+	EXPECT_FALSE(Deliver(name, *tamer, tamer.get())); // no pet
+	SetTaming(TAMER);
+	EXPECT_FALSE(Deliver(name, *tamer, other.get()));
+	EXPECT_FALSE(Deliver(name, *tamer, nullptr));
+	EXPECT_FALSE(Deliver(name, *other, other.get()));
+	EXPECT_TRUE(Deliver(name, *tamer, tamer.get()));
+	ClearTaming();
+
+	SetOut(TAMER);
+	EXPECT_FALSE(Deliver(name, *tamer, other.get()));
+	EXPECT_FALSE(Deliver(name, *other, other.get()));
 }

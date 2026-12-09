@@ -260,6 +260,7 @@ public:
 	void AddDrainImaginationTimer(bool fromTaming = false);
 
 private:
+	friend class PlayerPetReceivedTests; // the tests put pets in the taming and out states directly
 
 	/**
 	 * Sets the object the pet goes to use its ability on (a pet switch or a dig), or none. The pet first goes to it; once it is there

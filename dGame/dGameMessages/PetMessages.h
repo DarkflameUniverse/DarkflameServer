@@ -13,7 +13,7 @@
 
 // Game messages for pets: the taming minigame, naming, commands and pet bouncers.
 // Field names follow the client (legouniverse.exe 1.10.64); fields are listed in wire order.
-// Messages received from a client are handled by the player's taming or active pet (PetComponent).
+// Messages received from a client are handled by the player's taming component, the player's pet control, and the pet (PetComponent).
 namespace GameMessages {
 	// Server -> client.
 	struct NotifyPetTamingMinigame : public NetGameMsg {
@@ -35,7 +35,6 @@ namespace GameMessages {
 		ClientExitTamingMinigame() : NetGameMsg(MessageType::Game::CLIENT_EXIT_TAMING_MINIGAME) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		bool bVoluntaryExit{ true };
 	};
@@ -43,7 +42,6 @@ namespace GameMessages {
 	// Client -> server. No payload.
 	struct StartServerPetMinigameTimer : public NetGameMsg {
 		StartServerPetMinigameTimer() : NetGameMsg(MessageType::Game::START_SERVER_PET_MINIGAME_TIMER) {}
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 	};
 
 	// Server -> client. No payload.
@@ -66,7 +64,6 @@ namespace GameMessages {
 		PetTamingTryBuild() : NetGameMsg(MessageType::Game::PET_TAMING_TRY_BUILD) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		std::vector<Brick> bricks{}; // u32 count, then designerID and materialID per brick
 		bool clientFailed{};
@@ -87,7 +84,6 @@ namespace GameMessages {
 		NotifyTamingBuildSuccess() : NetGameMsg(MessageType::Game::NOTIFY_TAMING_BUILD_SUCCESS) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		NiPoint3 buildPosition{};
 	};
@@ -173,7 +169,6 @@ namespace GameMessages {
 		RequestSetPetName() : NetGameMsg(MessageType::Game::REQUEST_SET_PET_NAME) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
-		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
 
 		std::u16string name{};
 	};
