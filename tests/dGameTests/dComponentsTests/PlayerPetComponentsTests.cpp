@@ -8,6 +8,7 @@
 #include "Entity.h"
 #include "PetComponent.h"
 #include "PetControlComponent.h"
+#include "EffectsMessages.h"
 #include "PetMessages.h"
 #include "PlayerPetTamingComponent.h"
 #include "eReplicaComponentType.h"
@@ -106,6 +107,8 @@ protected:
 		PetComponent::currentActivities.clear();
 	}
 
+	bool IsDespawning() const { return petComponent->m_Despawning; }
+
 	float Timer() const { return petComponent->m_Timer; }
 	bool IsTamedBy(const LWOOBJID who) const { return petComponent->m_Tamer == who; }
 	bool IsOut(const LWOOBJID owner) const { return PetComponent::activePets.contains(owner); }
@@ -183,4 +186,59 @@ TEST_F(PlayerPetReceivedTests, OnlyTheTamerOrTheOwnerNamesThePet) {
 	SetOut(TAMER);
 	EXPECT_FALSE(Deliver(name, *tamer, other.get()));
 	EXPECT_FALSE(Deliver(name, *other, other.get()));
+}
+
+// The pet that is out is sent away only by its owner, through the owner's own player
+TEST_F(PlayerPetReceivedTests, OnlyTheOwnerSendsThePetAway) {
+	GameMessages::DespawnPet despawn;
+	despawn.bDeletePet = false;
+
+	// no pet is out
+	EXPECT_FALSE(Deliver(despawn, *tamer, tamer.get()));
+
+	SetOut(TAMER);
+	// another player addressing the owner, an address with no player, the other player addressing themselves
+	EXPECT_FALSE(Deliver(despawn, *tamer, other.get()));
+	EXPECT_FALSE(Deliver(despawn, *tamer, nullptr));
+	EXPECT_FALSE(Deliver(despawn, *other, other.get()));
+	EXPECT_TRUE(IsOut(TAMER));
+	EXPECT_FALSE(IsDespawning());
+
+	auto sent = Capture([&] { EXPECT_TRUE(Deliver(despawn, *tamer, tamer.get())); });
+	EXPECT_FALSE(IsOut(TAMER));
+	EXPECT_TRUE(IsDespawning());
+	const auto registered = SentGameMessages<GameMessages::RegisterPetID>(sent);
+	ASSERT_EQ(registered.size(), 1u);
+	EXPECT_EQ(registered[0].objID, LWOOBJID_EMPTY); // the client forgets the pet
+}
+
+// A pet is commanded by its owner; a wild pet has no owner and nothing to do
+TEST_F(PlayerPetReceivedTests, OnlyTheOwnerCommandsThePet) {
+	GameMessages::CommandPet emote;
+	emote.iPetCommandType = 1;
+	emote.iTypeID = 115;
+
+	// a wild pet: taken, nothing happens, whoever sends it
+	auto sent = Capture([&] {
+		EXPECT_TRUE(Deliver(emote, *pet, tamer.get()));
+		EXPECT_TRUE(Deliver(emote, *pet, other.get()));
+	});
+	EXPECT_TRUE(sent.empty());
+	EXPECT_FALSE(Deliver(emote, *pet, nullptr));
+
+	SetOut(TAMER);
+	EXPECT_FALSE(Deliver(emote, *pet, other.get()));
+	EXPECT_FALSE(Deliver(emote, *pet, nullptr));
+	sent = Capture([&] { EXPECT_FALSE(Deliver(emote, *pet, other.get())); });
+	EXPECT_TRUE(sent.empty());
+
+	sent = Capture([&] { EXPECT_TRUE(Deliver(emote, *pet, tamer.get())); });
+	const auto played = SentGameMessages<GameMessages::EmotePlayed>(sent);
+	ASSERT_EQ(played.size(), 1u);
+	EXPECT_EQ(played[0].target, TAMER);
+	EXPECT_EQ(played[0].emoteID, 115);
+
+	// the server's own command is not a client's: no sender needed
+	sent = Capture([&] { EXPECT_TRUE(DeliverInternal(emote, *pet)); });
+	EXPECT_EQ(SentGameMessages<GameMessages::EmotePlayed>(sent).size(), 1u);
 }

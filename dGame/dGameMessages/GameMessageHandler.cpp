@@ -115,8 +115,8 @@ namespace {
 		{ REQUEST_SET_PET_NAME, []() { return std::make_unique<Received<RequestSetPetName>>(); } },
 		{ START_SERVER_PET_MINIGAME_TIMER, []() { return std::make_unique<Received<StartServerPetMinigameTimer>>(); } },
 		{ CLIENT_EXIT_TAMING_MINIGAME, []() { return std::make_unique<Received<ClientExitTamingMinigame>>(); } },
-		{ COMMAND_PET, []() { return std::make_unique<CommandPet>(); } },
-		{ DESPAWN_PET, []() { return std::make_unique<DespawnPet>(); } },
+		{ COMMAND_PET, []() { return std::make_unique<Received<CommandPet>>(); } },
+		{ DESPAWN_PET, []() { return std::make_unique<Received<DespawnPet>>(); } },
 
 		// Property
 		{ SET_PROPERTY_ACCESS, []() { return std::make_unique<Received<SetPropertyAccess>>(); } },

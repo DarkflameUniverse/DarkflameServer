@@ -58,6 +58,7 @@ std::unordered_map<LWOOBJID, LWOOBJID> PetComponent::activePets{};
 PetComponent::PetComponent(Entity* parentEntity, const int32_t componentID) : Component{ parentEntity, componentID } {
 	RegisterMsg(&PetComponent::OnRequestUse);
 	RegisterMsg(&PetComponent::MsgPlayEmote);
+	RegisterMsg(&PetComponent::MsgCommandPet);
 	m_Interaction = LWOOBJID_EMPTY;
 	m_Owner = LWOOBJID_EMPTY;
 	m_ModerationStatus = 0;
@@ -283,6 +284,17 @@ bool PetComponent::MsgPlayEmote(GameMessages::NetGameMsgEvent<GameMessages::Play
 	played.emoteID = event.msg.emoteID;
 	played.targetID = event.msg.targetID;
 	played.Send(UNASSIGNED_SYSTEM_ADDRESS);
+	return true;
+}
+
+bool PetComponent::MsgCommandPet(GameMessages::NetGameMsgEvent<GameMessages::CommandPet>& event) {
+	if (event.IsFromClient()) {
+		if (!event.sender) return false;
+		// Only the owner commands a pet that has one; a wild pet has no owner and Command does nothing for it
+		if (m_Owner != LWOOBJID_EMPTY && event.sender->GetObjectID() != m_Owner) return false;
+	}
+	const auto& msg = event.msg;
+	Command(msg.GenericPosInfo, msg.ObjIDSource, msg.iPetCommandType, msg.iTypeID, msg.overrideObey);
 	return true;
 }
 
