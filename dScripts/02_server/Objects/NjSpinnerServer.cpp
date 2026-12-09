@@ -1,4 +1,5 @@
 #include "NjSpinnerServer.h"
+#include "GeneralUtils.h"
 
 #include "BuffComponent.h"
 #include "EffectsMessages.h"
@@ -129,7 +130,15 @@ void NjSpinnerServer::PlayAnim(Entity* self, Entity* player, const std::string& 
 	self->AddTimer("AnimDone_" + animation, time);
 }
 
-void NjSpinnerServer::OnUse(Entity* self, Entity* user) {
+void NjSpinnerServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NjSpinnerServer::OnUse>();
+	registrar.Register<&NjSpinnerServer::OnFireEventServerSide>();
+	registrar.Register<&NjSpinnerServer::OnProximityUpdate>();
+	registrar.Register<&NjSpinnerServer::OnTimerDone>();
+}
+
+void NjSpinnerServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	// The use requirements: not in use, the object's CheckPrecondition, the element's precondition
 	if (self->GetNetworkVar<bool>(u"bIsInUse")) return;
 	const auto preconditions = Text(self, u"CheckPrecondition");
@@ -295,7 +304,12 @@ void NjSpinnerServer::ToggleDamageProx(Entity* self, const bool on) {
 	}
 }
 
-void NjSpinnerServer::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void NjSpinnerServer::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	// The level config names what each incoming event does (event1 -> 0:activate)
 	const auto eventType = Text(self, GeneralUtils::ASCIIToUTF16(args));
 	if (eventType.empty()) return;
@@ -366,7 +380,10 @@ void NjSpinnerServer::OnWaypointReached(Entity* self, uint32_t waypointIndex) {
 	SendEvent(self, active);
 }
 
-void NjSpinnerServer::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void NjSpinnerServer::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (name == "damage" && self->GetVar<bool>(u"bActive")) {
 		if (status == "ENTER") {
 			if (Text(self, u"type") == "blade") {
@@ -392,7 +409,8 @@ void NjSpinnerServer::OnProximityUpdate(Entity* self, Entity* entering, std::str
 	}
 }
 
-void NjSpinnerServer::OnTimerDone(Entity* self, std::string timerName) {
+void NjSpinnerServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "Pulse_Skill") {
 		// An activity timer with an update interval: it keeps pulsing until stopped
 		if (self->GetVar<bool>(u"bActive") && !self->GetVar<bool>(u"bTraveling")) CastSkill(self);
