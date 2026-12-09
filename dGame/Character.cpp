@@ -105,37 +105,33 @@ void Character::DoQuickXMLDataParse() {
 		return;
 	}
 
+	// Each section is read on its own: a save missing one of them still gives the others
 	tinyxml2::XMLElement* mf = obj->FirstChildElement("mf");
-	if (!mf) {
+	if (mf) {
+		mf->QueryAttribute("hc", &m_HairColor);
+		mf->QueryAttribute("hs", &m_HairStyle);
+
+		mf->QueryAttribute("t", &m_ShirtColor);
+		mf->QueryAttribute("l", &m_PantsColor);
+
+		mf->QueryAttribute("lh", &m_LeftHand);
+		mf->QueryAttribute("rh", &m_RightHand);
+
+		mf->QueryAttribute("es", &m_Eyebrows);
+		mf->QueryAttribute("ess", &m_Eyes);
+		mf->QueryAttribute("ms", &m_Mouth);
+	} else {
 		LOG("Failed to find mf tag!");
-		return;
 	}
-
-	mf->QueryAttribute("hc", &m_HairColor);
-	mf->QueryAttribute("hs", &m_HairStyle);
-
-	mf->QueryAttribute("t", &m_ShirtColor);
-	mf->QueryAttribute("l", &m_PantsColor);
-
-	mf->QueryAttribute("lh", &m_LeftHand);
-	mf->QueryAttribute("rh", &m_RightHand);
-
-	mf->QueryAttribute("es", &m_Eyebrows);
-	mf->QueryAttribute("ess", &m_Eyes);
-	mf->QueryAttribute("ms", &m_Mouth);
 
 	tinyxml2::XMLElement* inv = obj->FirstChildElement("inv");
-	if (!inv) {
-		LOG("Char has no inv!");
-		return;
-	}
-
-	auto* const items = inv->FirstChildElement("items");
+	auto* const items = inv ? inv->FirstChildElement("items") : nullptr;
 	tinyxml2::XMLElement* bag = items ? items->FirstChildElement("in") : nullptr;
 
-	if (!bag) {
+	if (!inv) {
+		LOG("Char has no inv!");
+	} else if (!bag) {
 		LOG("Couldn't find bag0!");
-		return;
 	}
 
 	while (bag != nullptr) {

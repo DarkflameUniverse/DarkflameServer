@@ -152,3 +152,56 @@ TEST_F(CharacterXmlParseTests, NonNumericFlagEntriesSurviveASave) {
 	reloaded->_saveXmlFlags();
 	EXPECT_EQ(Print(reloaded->GetXMLDoc()), xml);
 }
+
+namespace {
+	std::unique_ptr<Character> LoadWhole(const std::string& xml) {
+		auto character = std::make_unique<Character>(1, nullptr);
+		character->_setXmlData(xml);
+		character->_doQuickXMLDataParse();
+		return character;
+	}
+
+	constexpr const char* CharAndFlags = R"(<char cc="77" gm="2" lwid="1200"><ue><e id="115"/></ue></char><flag><f id="0" v="5"/></flag>)";
+}
+
+// Each section is read on its own: a save without <mf>, <inv> or the first bag still gives the <char> attributes,
+// the emotes and the flags (the load used to stop at the first missing element)
+TEST_F(CharacterXmlParseTests, SaveWithoutMinifigKeepsTheRest) {
+	const auto character = LoadWhole(std::string(R"(<obj v="1"><inv><items><in t="0"><i l="1" id="1" eq="1"/></in></items></inv>)") + CharAndFlags + "</obj>");
+	EXPECT_EQ(character->GetCoins(), 77);
+	EXPECT_EQ(character->GetGMLevel(), static_cast<eGameMasterLevel>(2));
+	EXPECT_EQ(character->GetZoneID(), 1200u);
+	EXPECT_EQ(character->GetUnlockedEmotes(), (std::vector<int>{ 115 }));
+	EXPECT_TRUE(character->GetPlayerFlag(0));
+	EXPECT_EQ(character->GetEquippedItems(), (std::vector<LOT>{ 1 }));
+}
+
+TEST_F(CharacterXmlParseTests, SaveWithoutInventoryKeepsTheRest) {
+	const auto character = LoadWhole(std::string(R"(<obj v="1"><mf hs="9" hc="4"/>)") + CharAndFlags + "</obj>");
+	EXPECT_EQ(character->GetHairStyle(), 9u);
+	EXPECT_EQ(character->GetHairColor(), 4u);
+	EXPECT_EQ(character->GetCoins(), 77);
+	EXPECT_EQ(character->GetZoneID(), 1200u);
+	EXPECT_EQ(character->GetUnlockedEmotes(), (std::vector<int>{ 115 }));
+	EXPECT_TRUE(character->GetPlayerFlag(0));
+	EXPECT_TRUE(character->GetEquippedItems().empty());
+}
+
+TEST_F(CharacterXmlParseTests, SaveWithoutBagKeepsTheRest) {
+	const auto character = LoadWhole(std::string(R"(<obj v="1"><mf hs="9"/><inv><items/></inv>)") + CharAndFlags + "</obj>");
+	EXPECT_EQ(character->GetHairStyle(), 9u);
+	EXPECT_EQ(character->GetCoins(), 77);
+	EXPECT_TRUE(character->GetPlayerFlag(0));
+
+	const auto noItems = LoadWhole(std::string(R"(<obj v="1"><mf hs="9"/><inv/>)") + CharAndFlags + "</obj>");
+	EXPECT_EQ(noItems->GetHairStyle(), 9u);
+	EXPECT_EQ(noItems->GetCoins(), 77);
+}
+
+// What was read from a save with a missing section is written back unchanged
+TEST_F(CharacterXmlParseTests, FlagsOfASaveWithMissingSectionsRoundTrip) {
+	auto character = LoadWhole(std::string(R"(<obj v="1">)") + CharAndFlags + "</obj>");
+	character->_saveXmlFlags();
+	const auto xml = Print(character->GetXMLDoc());
+	EXPECT_NE(xml.find(R"(<f id="0" v="5"/>)"), std::string::npos) << xml;
+}
