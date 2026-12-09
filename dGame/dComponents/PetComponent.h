@@ -12,6 +12,10 @@
 
 struct ObjectLoadState;
 
+namespace GameMessages {
+	struct PlayEmote;
+}
+
 /**
  * Represents an entity that is a pet. This pet can be tamed and consequently follows the tamer around, allowing it
  * to dig for treasure and activate pet bouncers.
@@ -65,6 +69,14 @@ public:
 	 * @param originator the entity that triggered the event
 	 */
 	bool OnRequestUse(GameMessages::RequestUseEvent& event);
+
+	// A client has a wild pet play an emote while its player tames it (the pet disapproves of a failed build; the
+	// client sends this after the attempt, also after the imagination ran out and the taming ended). Shown to
+	// everyone as played by the pet when the sender's player is its tamer or near it.
+	bool MsgPlayEmote(GameMessages::NetGameMsgEvent<GameMessages::PlayEmote>& event);
+
+	// How far from a wild pet a player may be to have it play an emote
+	static constexpr float EMOTE_RANGE = 20.0f;
 
 	/**
 	 * Attempts to complete the pet minigame by passing a list of bricks to build the minigame model.

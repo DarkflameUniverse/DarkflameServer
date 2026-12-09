@@ -7,6 +7,10 @@
 #include "eReplicaComponentType.h"
 #include "ePetAbilityType.h"
 #include "eStateChangeType.h"
+#include "EffectsMessages.h"
+#include "SimplePhysicsComponent.h"
+
+#include "dGameMessagesTests/GameMessageTestUtils.h"
 
 class PetTest : public GameDependenciesTest {
 protected:
@@ -52,4 +56,37 @@ TEST_F(PetTest, UpdateWritesTheNamesBit) {
 	bool names = true;
 	ASSERT_TRUE(bitStream.Read(names));
 	EXPECT_FALSE(names);
+}
+
+namespace {
+	bool DeliverEmote(Entity& target, Entity& sender, const int32_t emoteID) {
+		GameMessages::PlayEmote emote;
+		emote.target = target.GetObjectID();
+		emote.emoteID = emoteID;
+		GameMessages::NetGameMsgEvent<GameMessages::PlayEmote> event(emote);
+		event.sysAddr = GameMessageTestUtils::ClientAddress();
+		event.sender = &sender;
+		return target.HandleMsg(event);
+	}
+}
+
+// Live: after a failed taming build the tamer's client sends PlayEmote (205, disapprove) to the wild pet itself, and
+// the server shows it to everyone as played by the pet (2014 captures, Pet Cove cat and bunny)
+TEST_F(PetTest, ClientEmoteForANearbyWildPetIsPlayedByThePet) {
+	baseEntity->AddComponent<SimplePhysicsComponent>(-1)->SetPosition({ 10.0f, 0.0f, 0.0f });
+	Entity player(0x1000000000000001LL, GameDependenciesTest::info);
+	auto* const playerPhysics = player.AddComponent<SimplePhysicsComponent>(-1);
+	playerPhysics->SetPosition({ 12.0f, 0.0f, 0.0f });
+
+	auto sent = GameMessageTestUtils::Capture([&] { EXPECT_TRUE(DeliverEmote(*baseEntity, player, 205)); });
+	const auto played = GameMessageTestUtils::SentGameMessages<GameMessages::EmotePlayed>(sent);
+	ASSERT_EQ(played.size(), 1u);
+	EXPECT_EQ(played[0].target, 15);
+	EXPECT_EQ(played[0].emoteID, 205);
+	EXPECT_TRUE(sent[0].broadcast);
+
+	// A player far from a pet it is not taming cannot have it emote
+	playerPhysics->SetPosition({ 10.0f + PetComponent::EMOTE_RANGE + 1.0f, 0.0f, 0.0f });
+	sent = GameMessageTestUtils::Capture([&] { EXPECT_FALSE(DeliverEmote(*baseEntity, player, 205)); });
+	EXPECT_TRUE(sent.empty());
 }

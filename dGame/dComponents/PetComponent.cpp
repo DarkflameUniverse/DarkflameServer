@@ -57,6 +57,7 @@ std::unordered_map<LWOOBJID, LWOOBJID> PetComponent::activePets{};
 
 PetComponent::PetComponent(Entity* parentEntity, const int32_t componentID) : Component{ parentEntity, componentID } {
 	RegisterMsg(&PetComponent::OnRequestUse);
+	RegisterMsg(&PetComponent::MsgPlayEmote);
 	m_Interaction = LWOOBJID_EMPTY;
 	m_Owner = LWOOBJID_EMPTY;
 	m_ModerationStatus = 0;
@@ -266,6 +267,22 @@ bool PetComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
 		characterComponent->SetCurrentActivity(eGameActivity::PET_TAMING);
 		Game::entityManager->SerializeEntity(originator);
 	}
+	return true;
+}
+
+bool PetComponent::MsgPlayEmote(GameMessages::NetGameMsgEvent<GameMessages::PlayEmote>& event) {
+	// The server's own emotes for a pet go straight to the clients; this is only for a client's
+	if (!event.IsFromClient() || !event.sender || m_Owner != LWOOBJID_EMPTY) return false;
+	const auto* const player = event.sender;
+	const bool tamer = m_Tamer == player->GetObjectID();
+	if (!tamer && NiPoint3::DistanceSquared(player->GetPosition(), m_Parent->GetPosition()) > EMOTE_RANGE * EMOTE_RANGE) return false;
+	if (event.msg.emoteID == 0) return true;
+
+	GameMessages::EmotePlayed played;
+	played.target = m_Parent->GetObjectID();
+	played.emoteID = event.msg.emoteID;
+	played.targetID = event.msg.targetID;
+	played.Send(UNASSIGNED_SYSTEM_ADDRESS);
 	return true;
 }
 
