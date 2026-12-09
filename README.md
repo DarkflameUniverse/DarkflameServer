@@ -231,6 +231,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   again when both have accepted (coins, items in the offered quantities, room for what each gets) and ends for both if it
   no longer holds, and it ends for the other player when one leaves the world. Sending away a pet when none is out is
   answered as the 2014 game did.
+* **Rail and platform messages are handled by their components (2026-12-09):** a platform's state request goes to the
+  moving platform and is answered to the asking client only; a rail activator's state request likewise. A rider's
+  rail ready and cancel go to the player's forced movement component (only from that player), and the rider's arrival is
+  heard by the rail activator it is sent to, only from the player on that activator's rail.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
