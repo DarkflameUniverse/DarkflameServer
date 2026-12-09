@@ -199,6 +199,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   the item the cast uses (a consumable); syncs for a cast that was not taken are dropped too. A taming player's emote
   for the wild pet is played by the pet again, and the zone statistics and ghosting point a racing client sends to its
   car reach the driver.
+* **Mission, activity and box messages are handled by their components (2026-12-09):** mission responses and journal
+  state, object use, mission windows, collectibles, activity requests, the shooting gallery cannon, message and choice
+  box answers, cinematic updates, quickbuild cancels and the zone summary now go to the component of the object they
+  are for. A message that names a player must name the one that sent it, a cannon takes shots only from the player in
+  it, box answers are never taken for another player's box, and a quickbuild cannot be cancelled by another player.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
