@@ -6,7 +6,12 @@
 #include "eTerminateType.h"
 #include "InventoryMessages.h"
 
-void AgPicnicBlanket::OnUse(Entity* self, Entity* user) {
+void AgPicnicBlanket::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgPicnicBlanket::OnUse>();
+}
+
+void AgPicnicBlanket::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	GameMessages::TerminateInteraction(user->GetObjectID(), eTerminateType::FROM_INTERACTION, self->GetObjectID()).Send(UNASSIGNED_SYSTEM_ADDRESS);
 	if (self->GetVar<bool>(u"active"))
 		return;

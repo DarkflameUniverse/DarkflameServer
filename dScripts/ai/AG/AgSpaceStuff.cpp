@@ -10,7 +10,12 @@ void AgSpaceStuff::OnStartup(Entity* self) {
 	self->AddTimer("FloaterScale", 5.0f);
 }
 
-void AgSpaceStuff::OnTimerDone(Entity* self, std::string timerName) {
+void AgSpaceStuff::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgSpaceStuff::OnTimerDone>();
+}
+
+void AgSpaceStuff::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "FloaterScale") {
 		int scaleType = GeneralUtils::GenerateRandomNumber<int>(1, 5);
 

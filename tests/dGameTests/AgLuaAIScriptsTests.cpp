@@ -8,6 +8,7 @@
 #include "EntityManager.h"
 #include "CppScripts.h"
 #include "ScriptComponent.h"
+#include "ScriptMessages.h"
 #include "DestroyableComponent.h"
 #include "BaseCombatAIComponent.h"
 #include "ControllablePhysicsComponent.h"
@@ -47,6 +48,18 @@ protected:
 		entity->AddComponent<BaseCombatAIComponent>(-1);
 		entity->AddComponent<ScriptComponent>(-1, "", false)->SetScript(CppScripts::GetScript(entity, script));
 		return entity;
+	}
+
+	static void StartBuild(Entity* turret, Entity* builder) {
+		GameMessages::RebuildStart start;
+		start.user = builder;
+		turret->HandleMsg(start);
+	}
+
+	static void CancelBuild(Entity* turret) {
+		GameMessages::RebuildNotifyStateEvent notify;
+		notify.msg.state = eQuickBuildState::INCOMPLETE;
+		turret->HandleMsg(notify);
 	}
 
 	static void Tick(Entity* turret, const int32_t times) {
@@ -110,7 +123,7 @@ TEST_F(AgLuaAIScriptsTest, TurretDiesAtItsKillTime) {
 
 	auto* const built = Make(6254, TURRET);
 	built->GetScript()->OnStartup(built);
-	built->GetScript()->OnQuickBuildStart(built, nullptr);
+	StartBuild(built, nullptr);
 	Tick(built, AgTurret::KILL_TIME);
 	EXPECT_EQ(built->GetVar<int32_t>(u"currentTime"), AgTurret::KILL_TIME + 1);
 
@@ -129,7 +142,7 @@ TEST_F(AgLuaAIScriptsTest, BuiltTurretFightsForItsBuilder) {
 	playerInfo.lot = 1;
 	auto* const player = Game::entityManager->CreateEntity(playerInfo, nullptr, nullptr, false, nextID++);
 	turret->GetScript()->OnStartup(turret);
-	turret->GetScript()->OnQuickBuildStart(turret, player);
+	StartBuild(turret, player);
 	EXPECT_EQ(turret->GetVar<int32_t>(u"building"), 1);
 	EXPECT_EQ(turret->GetVar<LWOOBJID>(u"playerID"), player->GetObjectID());
 	turret->GetScript()->OnQuickBuildComplete(turret, player);
@@ -142,9 +155,9 @@ TEST_F(AgLuaAIScriptsTest, BuiltTurretFightsForItsBuilder) {
 TEST_F(AgLuaAIScriptsTest, CancelledBuildPutsATurretBack) {
 	auto* const turret = Make(6254, TURRET);
 	turret->GetScript()->OnStartup(turret);
-	turret->GetScript()->OnQuickBuildStart(turret, nullptr);
+	StartBuild(turret, nullptr);
 	Tick(turret, 4);
-	turret->GetScript()->OnQuickBuildNotifyState(turret, eQuickBuildState::INCOMPLETE);
+	CancelBuild(turret);
 	EXPECT_EQ(turret->GetVar<int32_t>(u"building"), 0);
 	const auto turrets = Game::entityManager->GetEntitiesByLOT(AgTurret::QUICKBUILD_TURRET_LOT);
 	ASSERT_EQ(turrets.size(), 2u);
@@ -156,7 +169,7 @@ TEST_F(AgLuaAIScriptsTest, CancelledBuildPutsATurretBack) {
 
 	auto* const ship = Make(8432, SHIP_TURRET);
 	ship->GetScript()->OnStartup(ship);
-	ship->GetScript()->OnQuickBuildNotifyState(ship, eQuickBuildState::INCOMPLETE);
+	CancelBuild(ship);
 	EXPECT_TRUE(Game::entityManager->GetEntitiesByLOT(8432).size() == 1);
 }
 

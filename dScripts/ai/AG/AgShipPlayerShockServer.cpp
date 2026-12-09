@@ -7,7 +7,13 @@
 #include "Entity.h"
 #include "eTerminateType.h"
 
-void AgShipPlayerShockServer::OnUse(Entity* self, Entity* user) {
+void AgShipPlayerShockServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgShipPlayerShockServer::OnUse>();
+	registrar.Register<&AgShipPlayerShockServer::OnTimerDone>();
+}
+
+void AgShipPlayerShockServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	GameMessages::TerminateInteraction(user->GetObjectID(), eTerminateType::FROM_INTERACTION, self->GetObjectID()).Send(UNASSIGNED_SYSTEM_ADDRESS);
 	if (active) {
 		return;
@@ -25,7 +31,8 @@ void AgShipPlayerShockServer::OnUse(Entity* self, Entity* user) {
 	self->AddTimer("FXTime", fxTime);
 }
 
-void AgShipPlayerShockServer::OnTimerDone(Entity* self, std::string timerName) {
+void AgShipPlayerShockServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	GameMessages::StopFXEffect(self->GetObjectID(), true, "console_sparks").Send(UNASSIGNED_SYSTEM_ADDRESS);
 	active = false;
 }

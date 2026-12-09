@@ -1,4 +1,5 @@
 #pragma once
+#include "ScriptMessages.h"
 #include "LuaAIScript.h"
 
 // L_AG_TURRET.lua (forShip false) and L_AG_TURRET_FOR_SHIP.lua (forShip true): a quick build turret on the shared
@@ -13,8 +14,9 @@ public:
 	// onRebuildNotifyState, completed: the player is the builder
 	void OnQuickBuildComplete(Entity* self, Entity* target) override;
 	// onRebuildNotifyState: a cancelled build goes back to incomplete (onRebuildCancel)
-	void OnQuickBuildNotifyState(Entity* self, eQuickBuildState state) override;
-	void OnQuickBuildStart(Entity* self, Entity* user) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnQuickBuildNotifyState(Entity* self, GameMessages::RebuildNotifyStateEvent& event);
+	void OnQuickBuildStart(Entity* self, GameMessages::RebuildStart& msg);
 
 	// Its Set table
 	static const LuaAI::Settings& Settings(bool forShip);

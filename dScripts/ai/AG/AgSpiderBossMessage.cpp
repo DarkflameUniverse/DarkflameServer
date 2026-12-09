@@ -1,4 +1,5 @@
 #include "AgSpiderBossMessage.h"
+#include "EntityManager.h"
 
 #include "Entity.h"
 #include "GameMessages.h"
@@ -33,7 +34,14 @@ void AgSpiderBossMessage::MakeBox(Entity* self) const {
 	tooltip.Send(tgt->GetSystemAddress());
 }
 
-void AgSpiderBossMessage::OnCollisionPhantom(Entity* self, Entity* target) {
+void AgSpiderBossMessage::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgSpiderBossMessage::OnCollisionPhantom>();
+	registrar.Register<&AgSpiderBossMessage::OnOffCollisionPhantom>();
+	registrar.Register<&AgSpiderBossMessage::OnTimerDone>();
+}
+
+void AgSpiderBossMessage::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	if (!target || !target->IsPlayer()) return;
 
 	auto box = GetBox(self);
@@ -58,7 +66,8 @@ void AgSpiderBossMessage::OnCollisionPhantom(Entity* self, Entity* target) {
 	self->AddTimer("EventTimer", 0.1f);
 }
 
-void AgSpiderBossMessage::OnOffCollisionPhantom(Entity* self, Entity* target) {
+void AgSpiderBossMessage::OnOffCollisionPhantom(Entity* self, GameMessages::OffCollisionPhantom& msg) {
+	[[maybe_unused]] Entity* target = msg.other;
 	if (!target) return;
 	auto box = GetBox(self);
 	box.isTouch = false;
@@ -66,7 +75,8 @@ void AgSpiderBossMessage::OnOffCollisionPhantom(Entity* self, Entity* target) {
 	SetBox(self, box);
 }
 
-void AgSpiderBossMessage::OnTimerDone(Entity* self, std::string timerName) {
+void AgSpiderBossMessage::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "BoxTimer") {
 		auto box = GetBox(self);
 		box.isDisplayed = false;

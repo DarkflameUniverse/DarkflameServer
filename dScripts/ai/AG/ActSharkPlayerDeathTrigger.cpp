@@ -1,10 +1,19 @@
 #include "ActSharkPlayerDeathTrigger.h"
+#include "GeneralUtils.h"
 #include "MissionComponent.h"
 #include "eMissionTaskType.h"
 #include "Entity.h"
 
-void ActSharkPlayerDeathTrigger::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1,
-	int32_t param2, int32_t param3) {
+void ActSharkPlayerDeathTrigger::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&ActSharkPlayerDeathTrigger::OnFireEventServerSide>();
+}
+
+void ActSharkPlayerDeathTrigger::OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] std::string args = GeneralUtils::UTF16ToWTF8(event.msg.args);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
+	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	if (args == "achieve") {
 		auto missionComponent = sender->GetComponent<MissionComponent>();
 		if (!missionComponent) return;

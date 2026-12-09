@@ -22,7 +22,15 @@ void AgQbElevator::OnQuickBuildComplete(Entity* self, Entity* target) {
 	self->AddTimer("startKillTimer", killTime);
 }
 
-void AgQbElevator::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void AgQbElevator::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&AgQbElevator::OnProximityUpdate>();
+	registrar.Register<&AgQbElevator::OnTimerDone>();
+}
+
+void AgQbElevator::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	//make sure we haven't already started pathing.
 	if (self->GetBoolean(u"qbPlayerRdy")) return;
 
@@ -41,7 +49,8 @@ void AgQbElevator::OnProximityUpdate(Entity* self, Entity* entering, std::string
 	}
 }
 
-void AgQbElevator::OnTimerDone(Entity* self, std::string timerName) {
+void AgQbElevator::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 
 	if (timerName == "StartElevator") {
 		if (auto* const platform = self->GetComponent<MovingPlatformComponent>()) platform->StartPathing();
