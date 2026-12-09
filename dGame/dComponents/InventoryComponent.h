@@ -3,6 +3,7 @@
 #ifndef INVENTORYCOMPONENT_H
 #define INVENTORYCOMPONENT_H
 
+#include <deque>
 #include <map>
 #include <set>
 #include <stack>
@@ -247,6 +248,12 @@ public:
 	 * @return item in the inventory by object ID
 	 */
 	Item* FindItemById(LWOOBJID id) const;
+
+	/**
+	 * The LOT of an item in this inventory, or of one of the last items consumed (the client may send
+	 * ClientItemConsumed before the cast of the item's skill); LOT_NULL when neither
+	 */
+	LOT GetItemOrConsumedLot(LWOOBJID id) const;
 
 	/**
 	 * Returns an item in the inventory that matches the specified LOT
@@ -583,6 +590,10 @@ private:
 	 * The skills that this entity currently has active
 	 */
 	std::map<BehaviorSlot, uint32_t> m_Skills;
+
+	// The items consumed last (ClientItemConsumed), newest last, as item ID and LOT
+	std::deque<std::pair<LWOOBJID, LOT>> m_RecentlyConsumed;
+	static constexpr size_t RECENTLY_CONSUMED_KEPT = 8;
 
 	/**
 	 * The pets this entity has, mapped by object ID and pet info

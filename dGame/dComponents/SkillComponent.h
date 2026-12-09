@@ -7,6 +7,7 @@
 #define SKILLCOMPONENT_H
 
 #include <map>
+#include <set>
 
 #include "BehaviorContext.h"
 #include "BitStream.h"
@@ -152,6 +153,19 @@ public:
 	 * @return whether a skill with that handle still waits for the client to sync one of its behaviors
 	 */
 	bool IsSkillPending(uint32_t skillUid) const;
+
+	/**
+	 * The skills a client may start for this object: the skills of its own LOT (ObjectSkills: a player's default
+	 * skill, a car's or a shooting gallery cannon's skills, an enemy's combat skills), and the skills its equipped items
+	 * gave it (InventoryComponent::GetSkills, what the client was told with AddSkill; a GM's /setskillslot too).
+	 */
+	std::set<uint32_t> GetClientSkills() const;
+
+	/**
+	 * Whether a client may start skillID for this object: one of GetClientSkills, or the use skill (ObjectSkills cast
+	 * type 3 or 4) of the item the cast names when that item is the caster's (or was consumed just now)
+	 */
+	bool IsClientSkill(uint32_t skillID, LWOOBJID itemID = LWOOBJID_EMPTY) const;
 
 	/**
 	 * Starts a player skill. Should only be called when the server receives a start skill message from the client.

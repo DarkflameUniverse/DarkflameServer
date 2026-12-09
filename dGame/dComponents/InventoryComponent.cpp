@@ -2559,12 +2559,22 @@ void InventoryComponent::OnClientItemConsumed(const GameMessages::ClientItemCons
 	}
 	LOT itemLot = item->GetLot();
 
+	m_RecentlyConsumed.emplace_back(msg.item, itemLot);
+	if (m_RecentlyConsumed.size() > RECENTLY_CONSUMED_KEPT) m_RecentlyConsumed.pop_front();
 	item->Consume();
 
 	auto* missions = static_cast<MissionComponent*>(m_Parent->GetComponent(eReplicaComponentType::MISSION));
 	if (missions != nullptr) {
 		missions->Progress(eMissionTaskType::USE_ITEM, itemLot);
 	}
+}
+
+LOT InventoryComponent::GetItemOrConsumedLot(const LWOOBJID id) const {
+	if (const auto* const item = FindItemById(id)) return item->GetLot();
+	for (const auto& [consumedID, lot] : m_RecentlyConsumed) {
+		if (consumedID == id) return lot;
+	}
+	return LOT_NULL;
 }
 
 void InventoryComponent::OnUseNonEquipmentItem(const GameMessages::UseNonEquipmentItem& msg) {

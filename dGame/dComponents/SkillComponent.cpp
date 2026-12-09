@@ -28,6 +28,7 @@
 #include "eMissionTaskType.h"
 #include "InventoryComponent.h"
 #include "CDEmoteTable.h"
+#include "CDObjectSkillsTable.h"
 #include "EffectsMessages.h"
 #include "NiPoint3.h"
 #include "CDClientManager.h"
@@ -615,6 +616,29 @@ void SkillComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 	if (skillID > -1 || entity.GetCharacter()) {
 		entity.AddComponent<SkillComponent>(skillID);
 	}
+}
+
+std::set<uint32_t> SkillComponent::GetClientSkills() const {
+	std::set<uint32_t> skills;
+	for (const auto& entry : CDClientManager::GetTable<CDObjectSkillsTable>()->Get(m_Parent->GetLOT())) skills.insert(entry.skillID);
+	if (auto* const inventory = m_Parent->GetComponent<InventoryComponent>()) {
+		for (const auto& [slot, skill] : inventory->GetSkills()) skills.insert(skill);
+	}
+	return skills;
+}
+
+bool SkillComponent::IsClientSkill(const uint32_t skillID, const LWOOBJID itemID) const {
+	if (GetClientSkills().contains(skillID)) return true;
+	if (itemID == LWOOBJID_EMPTY) return false;
+
+	// An item used or consumed: the cast names it (StartSkill's consumableItemID)
+	auto* const inventory = m_Parent->GetComponent<InventoryComponent>();
+	const auto lot = inventory ? inventory->GetItemOrConsumedLot(itemID) : LOT_NULL;
+	if (lot == LOT_NULL) return false;
+	for (const auto& entry : CDClientManager::GetTable<CDObjectSkillsTable>()->Get(lot)) {
+		if (entry.skillID == skillID && (entry.castOnType == 3 || entry.castOnType == 4)) return true;
+	}
+	return false;
 }
 
 bool SkillComponent::MsgStartSkill(GameMessages::NetGameMsgEvent<GameMessages::StartSkill>& event) {
