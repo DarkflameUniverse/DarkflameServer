@@ -8,6 +8,9 @@ namespace GameMessages {
 	struct PropertyEditorBegin;
 	struct PropertyEditorEnd;
 	struct PropertyContentsFromClient;
+	struct PlacePropertyModel;
+	struct UpdateModelFromClient;
+	struct DeleteModelFromClient;
 }
 
 class PropertyManagementComponent;
@@ -31,6 +34,12 @@ public:
 
 	// The editor asks for every model on the property
 	bool MsgPropertyContentsFromClient(GameMessages::NetGameMsgEvent<GameMessages::PropertyContentsFromClient>& event);
+
+	// The editor puts a model down (it sends PlacePropertyModel and then places it with UpdateModelFromClient, live), moves
+	// or places it, or takes it off the property
+	bool MsgPlacePropertyModel(GameMessages::NetGameMsgEvent<GameMessages::PlacePropertyModel>& event);
+	bool MsgUpdateModelFromClient(GameMessages::NetGameMsgEvent<GameMessages::UpdateModelFromClient>& event);
+	bool MsgDeleteModelFromClient(GameMessages::NetGameMsgEvent<GameMessages::DeleteModelFromClient>& event);
 
 	/**
 	 * The property of this world when the player may build on it and a client's message came from this player, else

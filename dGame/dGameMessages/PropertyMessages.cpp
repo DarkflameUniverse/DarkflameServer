@@ -471,10 +471,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ZonePropertyModelEquipped::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		Game::zoneManager->GetZoneControlObject()->OnZonePropertyModelEquipped();
-	}
-
 	void ZonePropertyModelRotated::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteOptional(bitStream, playerID, LWOOBJID_EMPTY);
 		BitStreamUtils::WriteOptional(bitStream, propertyID, LWOOBJID_EMPTY);
@@ -486,12 +482,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ZonePropertyModelRotated::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* const player = PlayerManager::GetPlayer(sysAddr);
-		auto* const zoneControl = Game::entityManager->GetZoneControlEntity();
-		if (player && zoneControl) zoneControl->OnZonePropertyModelRotated(player);
-	}
-
 	void PlacePropertyModel::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(modelID);
 	}
@@ -499,12 +489,6 @@ namespace GameMessages {
 	bool PlacePropertyModel::Deserialize(RakNet::BitStream& bitStream) {
 		VALIDATE_READ(bitStream.Read(modelID));
 		return true;
-	}
-
-	void PlacePropertyModel::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		// The client sends this with no model and then places the model with UpdateModelFromClient (live capture);
-		// there is nothing to do here.
-		LOG_DEBUG("PlacePropertyModel (%llu) from %llu", modelID, entity.GetObjectID());
 	}
 
 	void UpdateModelFromClient::Serialize(RakNet::BitStream& bitStream) const {
@@ -520,14 +504,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void UpdateModelFromClient::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* property = PropertyManagementComponent::Instance();
-		// Only players who can build edit the property; the model comes from the builder's inventory
-		auto* builder = PlayerManager::GetPlayer(sysAddr);
-		if (!property || !builder || !property->CanBuild(*builder)) return;
-		property->UpdateModelPosition(*builder, modelID, position, rotation);
-	}
-
 	void DeleteModelFromClient::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteOptional(bitStream, modelID, LWOOBJID_EMPTY);
 		BitStreamUtils::WriteOptional(bitStream, reason, 0);
@@ -537,13 +513,6 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, modelID, LWOOBJID_EMPTY));
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, reason, 0));
 		return true;
-	}
-
-	void DeleteModelFromClient::Handle(Entity& entity, const SystemAddress& sysAddr) {
-		auto* property = PropertyManagementComponent::Instance();
-		auto* builder = PlayerManager::GetPlayer(sysAddr);
-		if (!property || !builder || !property->CanBuild(*builder)) return;
-		property->DeleteModel(*builder, modelID, reason);
 	}
 
 	void PropertyEntranceSync::Serialize(RakNet::BitStream& bitStream) const {
