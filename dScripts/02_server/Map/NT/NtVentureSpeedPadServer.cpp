@@ -8,7 +8,14 @@ void NtVentureSpeedPadServer::OnStartup(Entity* self) {
 }
 
 
-void NtVentureSpeedPadServer::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void NtVentureSpeedPadServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NtVentureSpeedPadServer::OnProximityUpdate>();
+}
+
+void NtVentureSpeedPadServer::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (name != "speedboost" || !entering->IsPlayer() || status != "ENTER") {
 		return;
 	}

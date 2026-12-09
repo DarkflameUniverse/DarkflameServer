@@ -1,12 +1,14 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class NtParadoxTeleServer : public CppScripts::Script
 {
 public:
 	void OnStartup(Entity* self) override;
-	void OnPlayerLoaded(Entity* self, Entity* player) override;
-	void OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event);
+	void OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg);
 	void TeleportPlayer(Entity* self, Entity* player);
 	void UnlockPlayer(Entity* self, Entity* player);
 

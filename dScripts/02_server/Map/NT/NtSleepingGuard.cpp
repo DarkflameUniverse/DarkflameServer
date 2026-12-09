@@ -1,4 +1,5 @@
 #include "NtSleepingGuard.h"
+#include "EntityManager.h"
 #include "GameMessages.h"
 #include "MissionComponent.h"
 #include "RenderComponent.h"
@@ -7,7 +8,14 @@ void NtSleepingGuard::OnStartup(Entity* self) {
 	self->SetNetworkVar<bool>(u"asleep", true);
 }
 
-void NtSleepingGuard::OnEmoteReceived(Entity* self, const int32_t emote, Entity* target) {
+void NtSleepingGuard::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NtSleepingGuard::OnEmoteReceived>();
+	registrar.Register<&NtSleepingGuard::OnTimerDone>();
+}
+
+void NtSleepingGuard::OnEmoteReceived(Entity* self, GameMessages::EmoteReceived& msg) {
+	[[maybe_unused]] const int32_t emote = msg.emoteID;
+	[[maybe_unused]] Entity* target = Game::entityManager->GetEntity(msg.senderID);
 	if (!self->GetNetworkVar<bool>(u"asleep"))
 		return;
 
@@ -29,7 +37,8 @@ void NtSleepingGuard::OnEmoteReceived(Entity* self, const int32_t emote, Entity*
 	self->AddTimer("AsleepAgain", 5.0f);
 }
 
-void NtSleepingGuard::OnTimerDone(Entity* self, std::string timerName) {
+void NtSleepingGuard::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "AsleepAgain") {
 		self->SetNetworkVar<bool>(u"asleep", true);
 	}

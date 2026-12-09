@@ -1,4 +1,5 @@
 #include "NtParadoxTeleServer.h"
+#include "GeneralUtils.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "CombatMessages.h"
@@ -13,11 +14,20 @@ void NtParadoxTeleServer::OnStartup(Entity* self) {
 	self->SetProximityRadius(5, "teleport");
 }
 
-void NtParadoxTeleServer::OnPlayerLoaded(Entity* self, Entity* player) {
+void NtParadoxTeleServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NtParadoxTeleServer::OnPlayerLoaded>();
+	registrar.Register<&NtParadoxTeleServer::OnProximityUpdate>();
+}
+
+void NtParadoxTeleServer::OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event) {
+	[[maybe_unused]] Entity* player = event.sender;
 
 }
 
-void NtParadoxTeleServer::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
+void NtParadoxTeleServer::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
+	[[maybe_unused]] Entity* entering = msg.other;
+	[[maybe_unused]] std::string name = msg.name;
+	[[maybe_unused]] std::string status = msg.status;
 	if (status != "ENTER" || !entering->IsPlayer() || name != "teleport") return;
 
 	auto* player = entering;

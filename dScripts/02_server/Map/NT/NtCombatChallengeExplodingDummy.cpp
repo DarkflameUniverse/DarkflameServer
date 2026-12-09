@@ -6,7 +6,13 @@
 #include "DestroyableComponent.h"
 #include "EffectsMessages.h"
 
-void NtCombatChallengeExplodingDummy::OnDie(Entity* self, Entity* killer) {
+void NtCombatChallengeExplodingDummy::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NtCombatChallengeExplodingDummy::OnDie>();
+	registrar.Register<&NtCombatChallengeExplodingDummy::OnHitOrHealResult>();
+}
+
+void NtCombatChallengeExplodingDummy::OnDie(Entity* self, GameMessages::DieEvent& event) {
+	[[maybe_unused]] Entity* killer = event.sender;
 	const auto challengeObjectID = self->GetVar<LWOOBJID>(u"challengeObjectID");
 
 	auto* challengeObject = Game::entityManager->GetEntity(challengeObjectID);
@@ -20,7 +26,9 @@ void NtCombatChallengeExplodingDummy::OnDie(Entity* self, Entity* killer) {
 	}
 }
 
-void NtCombatChallengeExplodingDummy::OnHitOrHealResult(Entity* self, Entity* attacker, int32_t damage) {
+void NtCombatChallengeExplodingDummy::OnHitOrHealResult(Entity* self, GameMessages::HitOrHealResult& msg) {
+	[[maybe_unused]] Entity* attacker = msg.attacker;
+	[[maybe_unused]] int32_t damage = msg.damage;
 	auto* destroyableComponent = self->GetComponent<DestroyableComponent>();
 	auto numTimesHit = self->GetVar<int32_t>(u"numTimesHit");
 	if (destroyableComponent && numTimesHit == 0) {

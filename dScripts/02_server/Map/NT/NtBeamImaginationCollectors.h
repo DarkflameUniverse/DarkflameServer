@@ -1,12 +1,14 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class NtBeamImaginationCollectors : public CppScripts::Script
 {
 public:
 	void OnStartup(Entity* self) override;
 	int32_t GetRandomNum();
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 
 private:
 	int32_t m_LastRandom = 0;

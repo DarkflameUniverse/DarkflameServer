@@ -1,4 +1,5 @@
 #include "NtDirtCloudServer.h"
+#include "GeneralUtils.h"
 #include "MissionComponent.h"
 
 std::map<std::string, std::vector<int32_t>> NtDirtCloudServer::m_Missions =
@@ -13,7 +14,13 @@ void NtDirtCloudServer::OnStartup(Entity* self) {
 	self->SetVar(u"CloudOn", true);
 }
 
-void NtDirtCloudServer::OnSkillEventFired(Entity* self, Entity* caster, const std::string& message) {
+void NtDirtCloudServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NtDirtCloudServer::OnSkillEventFired>();
+}
+
+void NtDirtCloudServer::OnSkillEventFired(Entity* self, GameMessages::SkillEventFired& msg) {
+	[[maybe_unused]] Entity* caster = msg.caster;
+	[[maybe_unused]] const std::string& message = msg.message;
 	if (message != "soapspray") {
 		return;
 	}

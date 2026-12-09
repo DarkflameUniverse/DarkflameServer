@@ -1,21 +1,22 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class NtCombatChallengeServer : public CppScripts::Script
 {
 public:
-	void OnUse(Entity* self, Entity* user) override;
-	void OnDie(Entity* self, Entity* killer) override;
-	void OnHitOrHealResult(Entity* self, Entity* attacker, int32_t damage) override;
-	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-		int32_t param3) override;
-	void OnMessageBoxResponse(Entity* self, Entity* sender, int32_t button, const std::u16string& identifier, const std::u16string& userData) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnUse(Entity* self, GameMessages::RequestUseEvent& event);
+	void OnDie(Entity* self, GameMessages::DieEvent& event);
+	void OnHitOrHealResult(Entity* self, GameMessages::HitOrHealResult& msg);
+	void OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event);
+	void OnMessageBoxResponse(Entity* self, GameMessages::MessageBoxRespondEvent& event);
 	void SpawnTargetDummy(Entity* self);
 	void SetAttackImmunity(LWOOBJID objID, bool bTurnOn);
-	void OnChildLoaded(Entity& self, GameMessages::ChildLoaded& childLoaded) override;
+	void OnChildLoaded(Entity& self, GameMessages::ChildLoaded& msg);
 	void ResetGame(Entity* self);
 	void OnActivityTimerUpdate(Entity* self, float timeRemaining);
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 
 private:
 	float gameTime = 30.0f;

@@ -9,6 +9,23 @@
 #include "02_server/Map/NS/NsLegoClubDoor.h"
 #include "02_server/Map/NS/NsLupTeleport.h"
 #include "02_server/Map/NS/NsTokenConsoleServer.h"
+#include "02_server/Map/NT/NtAssemblyTubeServer.h"
+#include "02_server/Map/NT/NtBeamImaginationCollectors.h"
+#include "02_server/Map/NT/NtCombatChallengeDummy.h"
+#include "02_server/Map/NT/NtCombatChallengeExplodingDummy.h"
+#include "02_server/Map/NT/NtCombatChallengeServer.h"
+#include "02_server/Map/NT/NtDarkitectRevealServer.h"
+#include "02_server/Map/NT/NtDirtCloudServer.h"
+#include "02_server/Map/NT/NtImagBeamBuffer.h"
+#include "02_server/Map/NT/NtNaomiBreadcrumbServer.h"
+#include "02_server/Map/NT/NtParadoxPanelServer.h"
+#include "02_server/Map/NT/NtParadoxTeleServer.h"
+#include "02_server/Map/NT/NtSentinelWalkwayServer.h"
+#include "02_server/Map/NT/NtSleepingGuard.h"
+#include "02_server/Map/NT/NtVandaServer.h"
+#include "02_server/Map/NT/NtVentureCannonServer.h"
+#include "02_server/Map/NT/NtVentureSpeedPadServer.h"
+#include "02_server/Map/NT/NtXRayServer.h"
 
 // The scripts 50.12d converted (Map: NS, NT, PR, Property, VE, njhub, plus the AM and General bases they use): each
 // registers the messages it handles at its script component. Scripts whose base class is not converted yet
@@ -40,4 +57,21 @@ TEST_F(ScriptConversion12dTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<NsLegoClubDoor>({ REQUEST_USE, MESSAGE_BOX_RESPOND, CHOICE_BOX_RESPOND, TIMER_DONE, FIRE_EVENT_SERVER_SIDE });
 	ExpectRegistered<NsLupTeleport>({ REQUEST_USE, MESSAGE_BOX_RESPOND, CHOICE_BOX_RESPOND, TIMER_DONE, FIRE_EVENT_SERVER_SIDE });
 	ExpectRegistered<NsTokenConsoleServer>({ REQUEST_USE });
+	ExpectRegistered<NtAssemblyTubeServer>({ PLAYER_LOADED, PROXIMITY_UPDATE });
+	ExpectRegistered<NtBeamImaginationCollectors>({ TIMER_DONE });
+	ExpectRegistered<NtCombatChallengeDummy>({ DIE, HIT_OR_HEAL_RESULT });
+	ExpectRegistered<NtCombatChallengeExplodingDummy>({ DIE, HIT_OR_HEAL_RESULT });
+	ExpectRegistered<NtCombatChallengeServer>({ REQUEST_USE, DIE, HIT_OR_HEAL_RESULT, FIRE_EVENT_SERVER_SIDE, MESSAGE_BOX_RESPOND, CHILD_LOADED, TIMER_DONE });
+	ExpectRegistered<NtDarkitectRevealServer>({ REQUEST_USE });
+	ExpectRegistered<NtDirtCloudServer>({ SKILL_EVENT_FIRED });
+	ExpectRegistered<NtImagBeamBuffer>({ PROXIMITY_UPDATE, TIMER_DONE });
+	ExpectRegistered<NtNaomiBreadcrumbServer>({ MISSION_DIALOGUE_OK });
+	ExpectRegistered<NtParadoxPanelServer>({ REQUEST_USE });
+	ExpectRegistered<NtParadoxTeleServer>({ PLAYER_LOADED, PROXIMITY_UPDATE });
+	ExpectRegistered<NtSentinelWalkwayServer>({ PROXIMITY_UPDATE });
+	ExpectRegistered<NtSleepingGuard>({ EMOTE_RECEIVED, TIMER_DONE });
+	ExpectRegistered<NtVandaServer>({ MISSION_DIALOGUE_OK }, true);
+	ExpectRegistered<NtVentureCannonServer>({ REQUEST_USE });
+	ExpectRegistered<NtVentureSpeedPadServer>({ PROXIMITY_UPDATE });
+	ExpectRegistered<NtXRayServer>({ COLLISION_PHANTOM });
 }
