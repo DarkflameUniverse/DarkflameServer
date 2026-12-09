@@ -79,8 +79,8 @@ namespace {
 
 		// Missions, flags, collectibles
 		{ RESPOND_TO_MISSION, []() { return std::make_unique<Received<RespondToMission>>(); } },
-		{ MISSION_DIALOGUE_OK, []() { return std::make_unique<MissionDialogueOK>(); } },
-		{ REQUEST_LINKED_MISSION, []() { return std::make_unique<RequestLinkedMission>(); } },
+		{ MISSION_DIALOGUE_OK, []() { return std::make_unique<Received<MissionDialogueOK>>(); } },
+		{ REQUEST_LINKED_MISSION, []() { return std::make_unique<Received<RequestLinkedMission>>(); } },
 		{ SET_FLAG, []() { return std::make_unique<Received<SetFlag>>(); } },
 		{ HAS_BEEN_COLLECTED, []() { return std::make_unique<HasBeenCollected>(); } },
 		{ SET_MISSION_TYPE_STATE, []() { return std::make_unique<Received<SetMissionTypeState>>(); } },
@@ -192,7 +192,7 @@ namespace {
 		{ READY_FOR_UPDATES, []() { return std::make_unique<ReadyForUpdates>(); } },
 		{ NOTIFY_SERVER_LEVEL_PROCESSING_COMPLETE, []() { return std::make_unique<Received<NotifyServerLevelProcessingComplete>>(); } },
 		{ ZONE_SUMMARY_DISMISSED, []() { return std::make_unique<ZoneSummaryDismissed>(); } },
-		{ MISSION_DIALOGUE_CANCELLED, []() { return std::make_unique<MissionDialogueCancelled>(); } },
+		{ MISSION_DIALOGUE_CANCELLED, []() { return std::make_unique<Received<MissionDialogueCancelled>>(); } },
 
 		// Objects and scripts
 		{ FIRE_EVENT_SERVER_SIDE, []() { return std::make_unique<FireEventServerSide>(); } },

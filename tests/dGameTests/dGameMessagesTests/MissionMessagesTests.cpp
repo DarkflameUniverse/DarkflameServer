@@ -7,6 +7,7 @@
 #include "eMissionLockState.h"
 #include "eMissionState.h"
 #include "MissionComponent.h"
+#include "MissionOfferComponent.h"
 #include "CDClientDatabase.h"
 
 #include <functional>
@@ -274,7 +275,8 @@ TEST_F(MissionMessagesTests, GoldenBytes) {
 // Behaviour fix: a MissionDialogueOK naming a responder that does not exist used to dereference a null player.
 TEST_F(MissionMessagesTests, MissionDialogueOKWithUnknownResponderDoesNotCrash) {
 	Entity missionGiver(15, info);
-	GameMessages::MissionDialogueOK ok;
+	missionGiver.AddComponent<MissionOfferComponent>(-1);
+	GameMessages::Received<GameMessages::MissionDialogueOK> ok;
 	ok.bIsComplete = false;
 	ok.iMissionState = eMissionState::AVAILABLE;
 	ok.missionID = 1727;
