@@ -96,6 +96,14 @@ public:
 	bool GetIsLanding() const { return m_IsLanding; }
 
 	/**
+	 * Marks that a launchpad sent the player to another world: the next load of the character (in that world) is an
+	 * arrival by rocket and sends the landing with the rocket's parts. Saved with the character as char@lpnd and spent
+	 * by that load. Every other way into a world (instance or minigame transfers, respawns, logins) loads without it.
+	 */
+	void SetLandingPending(bool pending) { m_LandingPending = pending; }
+	bool GetLandingPending() const { return m_LandingPending; }
+
+	/**
 	 * Constructions written while this is set tell the client there is no world transition to show (state 3 instead
 	 * of 0 or the rocket landing). For the one construction a client gets of its own player after a seamless instance
 	 * move (docs/SeamlessTransfer.md).
@@ -523,6 +531,9 @@ private:
 	 */
 	bool m_IsLanding;
 
+	/** A launchpad launched the player and its landing is still to be shown (see SetLandingPending) */
+	bool m_LandingPending = false;
+
 	/**
 	 * Whether constructions say there is no world transition to show (SetKeepClientScene)
 	 */
@@ -629,7 +640,6 @@ private:
 	 * @param zoneID the zone to check for
 	 * @return whether the landing animation is enabled for that zone
 	 */
-	bool LandingAnimDisabled(int zoneID);
 
 	/**
 	 * Returns the statistics for a certain statistics ID, from a statistics string

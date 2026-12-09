@@ -439,3 +439,61 @@ TEST_F(CharacterSaveFieldsTests, EditorLevelIsSerializedAfterTheGmLevel) {
 	EXPECT_EQ(gmBlock(eGameMasterLevel::CIVILIAN), (std::pair<bool, uint8_t>{ false, 0 }));
 }
 
+
+// char@lpnd: a launchpad launched the player. The next load in the new world is an arrival by rocket (live's
+// character construction carried the rocket's parts only then), and spends the mark.
+TEST_F(CharacterSaveFieldsTests, LaunchThenLoadLandsOnceAndClearsTheMark) {
+	tinyxml2::XMLDocument doc;
+	Parse(doc, R"(<obj v="1"><mf/><char ls="0" lcbp="1:14454;1:4714;"/></obj>)");
+
+	Character character(1, nullptr);
+	Entity player(30, info);
+	auto* const characterComponent = player.AddComponent<CharacterComponent>(-1, &character, UNASSIGNED_SYSTEM_ADDRESS);
+	characterComponent->LoadFromSaveData(doc);
+	EXPECT_FALSE(characterComponent->GetIsLanding()); // a saved rocket config alone is no arrival by rocket
+
+	characterComponent->SetLandingPending(true); // the launchpad launched the player
+	characterComponent->WriteSaveData(doc);
+	EXPECT_STREQ(doc.FirstChildElement("obj")->FirstChildElement("char")->Attribute("lpnd"), "true");
+
+	Entity destination(31, info); // the world the player arrives in loads the saved character
+	auto* const arrived = destination.AddComponent<CharacterComponent>(-1, &character, UNASSIGNED_SYSTEM_ADDRESS);
+	arrived->LoadFromSaveData(doc);
+	EXPECT_TRUE(arrived->GetIsLanding());
+	EXPECT_FALSE(arrived->GetLandingPending());
+
+	arrived->WriteSaveData(doc); // the next save no longer has the mark
+	EXPECT_EQ(doc.FirstChildElement("obj")->FirstChildElement("char")->Attribute("lpnd"), nullptr);
+
+	Entity relog(32, info); // logging in again after the landing
+	auto* const relogged = relog.AddComponent<CharacterComponent>(-1, &character, UNASSIGNED_SYSTEM_ADDRESS);
+	relogged->LoadFromSaveData(doc);
+	EXPECT_FALSE(relogged->GetIsLanding());
+}
+
+// Instance and minigame transfers, respawns and logins never mark a launch, whatever rocket the character last built.
+TEST_F(CharacterSaveFieldsTests, TransferWithoutLaunchDoesNotLand) {
+	tinyxml2::XMLDocument doc;
+	Parse(doc, R"(<obj v="1"><mf/><char ls="0" lcbp="1:14454;1:4714;" lrid="5"/></obj>)");
+
+	Character character(1, nullptr);
+	character.SetZoneID(1200); // the saved zone is not the one loading
+	Entity player(33, info);
+	auto* const characterComponent = player.AddComponent<CharacterComponent>(-1, &character, UNASSIGNED_SYSTEM_ADDRESS);
+	characterComponent->LoadFromSaveData(doc);
+	EXPECT_FALSE(characterComponent->GetIsLanding());
+	EXPECT_FALSE(characterComponent->GetLandingPending());
+}
+
+// The landing shows the rocket's parts, so a launch without a rocket config lands nothing.
+TEST_F(CharacterSaveFieldsTests, LaunchWithoutRocketConfigDoesNotLand) {
+	tinyxml2::XMLDocument doc;
+	Parse(doc, R"(<obj v="1"><mf/><char ls="0" lpnd="true"/></obj>)");
+
+	Character character(1, nullptr);
+	Entity player(34, info);
+	auto* const characterComponent = player.AddComponent<CharacterComponent>(-1, &character, UNASSIGNED_SYSTEM_ADDRESS);
+	characterComponent->LoadFromSaveData(doc);
+	EXPECT_FALSE(characterComponent->GetIsLanding());
+	EXPECT_FALSE(characterComponent->GetLandingPending());
+}
