@@ -51,6 +51,8 @@ ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID, cons
 	Component::RegisterMsg(&ScriptComponent::MsgChoiceBoxRespond);
 	Component::RegisterMsg(&ScriptComponent::MsgZonePropertyModelEquipped);
 	Component::RegisterMsg(&ScriptComponent::MsgZonePropertyModelRotated);
+	Component::RegisterMsg(&ScriptComponent::MsgActivityStateChangeRequest);
+	Component::RegisterMsg(&ScriptComponent::MsgCinematicUpdate);
 }
 
 ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
@@ -64,6 +66,8 @@ ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID) : Co
 	Component::RegisterMsg(&ScriptComponent::MsgChoiceBoxRespond);
 	Component::RegisterMsg(&ScriptComponent::MsgZonePropertyModelEquipped);
 	Component::RegisterMsg(&ScriptComponent::MsgZonePropertyModelRotated);
+	Component::RegisterMsg(&ScriptComponent::MsgActivityStateChangeRequest);
+	Component::RegisterMsg(&ScriptComponent::MsgCinematicUpdate);
 }
 
 // The ScriptComponent row's server and client scripts (a character has neither)
@@ -236,5 +240,20 @@ bool ScriptComponent::MsgZonePropertyModelRotated(GameMessages::NetGameMsgEvent<
 	auto* const player = ZonePropertyBuilder(event, m_Parent);
 	if (!player) return false;
 	m_Parent->OnZonePropertyModelRotated(player);
+	return true;
+}
+
+bool ScriptComponent::MsgActivityStateChangeRequest(GameMessages::NetGameMsgEvent<GameMessages::ActivityStateChangeRequest>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	const auto& msg = event.msg;
+	m_Parent->OnActivityStateChangeRequest(msg.objectID, msg.value1, msg.value2, msg.stringValue);
+	return true;
+}
+
+bool ScriptComponent::MsgCinematicUpdate(GameMessages::NetGameMsgEvent<GameMessages::CinematicUpdate>& event) {
+	// A client's goes to its player's CharacterComponent, which passes it on here
+	if (event.IsFromClient()) return false;
+	const auto& msg = event.msg;
+	m_Parent->OnCinematicUpdate(m_Parent, event.sender, msg.event, msg.pathName, msg.pathTime, msg.overallTime, msg.waypoint);
 	return true;
 }
