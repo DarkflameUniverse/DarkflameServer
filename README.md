@@ -162,6 +162,12 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   to 0.
 * **Spawner networks as objects (2026-12-08):** a zone's spawner paths are spawner objects whose spawner component owns
   them, like every other spawner; spawning is unchanged.
+* **Assembly set imagination trigger (2026-12-08):** the low imagination skill of the Assembly sets is checked on every
+  health, armor or imagination update while imagination is 0, as the client checks it; the sets' 11 second cooldown
+  still limits it.
+* **Every client component is a component (2026-12-08):** objects also get the components the client makes that the
+  server has nothing to do for: a status effect component with every destroyable, and crafting only above game version
+  999 (never with 1.10.64). Nothing new is sent.
 * **Properties:** optional rent; reputation from visitors that resists farming; best friends of the owner can build
   while the owner has build mode on (off by default); models remember who placed them; optionally log back in on a
   property.
