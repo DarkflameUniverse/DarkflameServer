@@ -80,7 +80,12 @@ void SgTarget::NotifyParentToRespawn(Entity* self) {
 }
 
 // ChangeSpeed: a speed of 1 to 4 every 5 s (the script's startup never starts this timer); Despawn: dies silently
-void SgTarget::OnTimerDone(Entity* self, std::string timerName) {
+void SgTarget::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&SgTarget::OnTimerDone>();
+}
+
+void SgTarget::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "ChangeSpeed") {
 		SetPathingSpeed(self, static_cast<float>(GeneralUtils::GenerateRandomNumber<int32_t>(1, 4)));
 		self->AddTimer("ChangeSpeed", 5.0f);

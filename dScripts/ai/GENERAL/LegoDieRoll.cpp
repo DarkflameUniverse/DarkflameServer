@@ -1,4 +1,5 @@
 #include "LegoDieRoll.h"
+#include "GeneralUtils.h"
 #include "Entity.h"
 #include "GameMessages.h"
 #include "MissionComponent.h"
@@ -10,7 +11,12 @@ void LegoDieRoll::OnStartup(Entity* self) {
 	self->AddTimer("ThrowDice", LegoDieRoll::animTime);
 }
 
-void LegoDieRoll::OnTimerDone(Entity* self, std::string timerName) {
+void LegoDieRoll::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&LegoDieRoll::OnTimerDone>();
+}
+
+void LegoDieRoll::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "DoneRolling") {
 		self->Smash(self->GetObjectID(), eKillType::SILENT);
 	} else if (timerName == "ThrowDice") {

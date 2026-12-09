@@ -4,7 +4,14 @@
 #include "eMissionState.h"
 #include "eReplicaComponentType.h"
 
-void NpcNpSpacemanBob::OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {
+void NpcNpSpacemanBob::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&NpcNpSpacemanBob::OnMissionDialogueOK>();
+}
+
+void NpcNpSpacemanBob::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKEvent& event) {
+	[[maybe_unused]] Entity* target = event.sender;
+	[[maybe_unused]] int missionID = event.msg.missionID;
+	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
 	if (missionState == eMissionState::READY_TO_COMPLETE && missionID == 173) {
 		DestroyableComponent* destroyable = static_cast<DestroyableComponent*>(target->GetComponent(eReplicaComponentType::DESTROYABLE));
 		destroyable->SetImagination(6);

@@ -236,7 +236,16 @@ void ShootingGalleryCannon::PlaySceneEffect(Entity* self, const std::u16string& 
 // --------------------------------------------------------------
 // onShootingGalleryFire: called when the client wants to fire
 // --------------------------------------------------------------
-void ShootingGalleryCannon::OnShootingGalleryFire(Entity& self, GameMessages::ShootingGalleryFire& fire) {
+void ShootingGalleryCannon::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	ActivityManager::RegisterMessages(registrar);
+	registrar.Register<&ShootingGalleryCannon::OnShootingGalleryFire>();
+	registrar.Register<&ShootingGalleryCannon::OnActivityNotify>();
+	registrar.Register<&ShootingGalleryCannon::OnRequestActivityExit>();
+	registrar.Register<&ShootingGalleryCannon::OnNotifyObject>();
+}
+
+void ShootingGalleryCannon::OnShootingGalleryFire(Entity& self, GameMessages::ShootingGalleryFireEvent& event) {
+	[[maybe_unused]] GameMessages::ShootingGalleryFire& fire = event.msg;
 	auto& state = GetState(&self);
 	// CalculateFiringParameters{targetPos, bUseHighArc = false}: the server has no solver for it, so the firing
 	// velocity counts as found (all three of its axes not 0)
@@ -519,7 +528,8 @@ void ShootingGalleryCannon::DoSpawn(Entity* self, const uint32_t spawnNum) {
 // --------------------------------------------------------------
 // onActivityNotify
 // --------------------------------------------------------------
-void ShootingGalleryCannon::OnActivityNotify(Entity* self, GameMessages::ActivityNotify& notify) {
+void ShootingGalleryCannon::OnActivityNotify(Entity* self, GameMessages::ActivityNotify& msg) {
+	[[maybe_unused]] GameMessages::ActivityNotify& notify = msg;
 	auto& state = GetState(self);
 	const auto tKills = state.CannonBallKills;
 	const auto& g_const = GetConstants();
@@ -887,7 +897,9 @@ void ShootingGalleryCannon::RemovePlayerFromZone(Entity* player) {
 // --------------------------------------------------------------
 // onRequestActivityExit: User is exiting via cancel
 // --------------------------------------------------------------
-void ShootingGalleryCannon::OnRequestActivityExit(Entity* self, const LWOOBJID player, const bool canceled) {
+void ShootingGalleryCannon::OnRequestActivityExit(Entity* self, GameMessages::RequestActivityExitEvent& event) {
+	[[maybe_unused]] const LWOOBJID player = event.msg.userID;
+	[[maybe_unused]] const bool canceled = event.msg.bUserCancel;
 	if (canceled) {
 		StopGame(self, canceled);
 		auto* const playerEntity = Game::entityManager->GetEntity(player);
@@ -1123,7 +1135,11 @@ void ShootingGalleryCannon::NotifyObjectLoaded(Entity* self, const LWOOBJID obje
 }
 
 // onNotifyObject
-void ShootingGalleryCannon::OnNotifyObject(Entity* self, Entity* sender, const std::string& name, int32_t param1, int32_t param2) {
+void ShootingGalleryCannon::OnNotifyObject(Entity* self, GameMessages::NotifyObjectEvent& event) {
+	[[maybe_unused]] Entity* sender = event.sender;
+	[[maybe_unused]] const std::string& name = GeneralUtils::UTF16ToWTF8(event.msg.name);
+	[[maybe_unused]] int32_t param1 = event.msg.param1;
+	[[maybe_unused]] int32_t param2 = event.msg.param2;
 	if (name == "FinishedPath" && sender != nullptr) OnTargetFinishedPath(self, sender);
 }
 

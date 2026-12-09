@@ -1,5 +1,6 @@
 #pragma once
 #include "CppScripts.h"
+#include "ScriptMessages.h"
 
 class GfBanana final : public CppScripts::Script
 {
@@ -8,7 +9,9 @@ public:
 
 	void OnStartup(Entity* self) override;
 
-	void OnHit(Entity* self, Entity* attacker) override;
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
 
-	void OnTimerDone(Entity* self, std::string timerName) override;
+	void OnHit(Entity* self, GameMessages::OnHit& msg);
+
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
 };

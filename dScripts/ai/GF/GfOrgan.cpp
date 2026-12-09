@@ -4,7 +4,13 @@
 #include "Entity.h"
 #include "RenderComponent.h"
 
-void GfOrgan::OnUse(Entity* self, Entity* user) {
+void GfOrgan::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&GfOrgan::OnUse>();
+	registrar.Register<&GfOrgan::OnTimerDone>();
+}
+
+void GfOrgan::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	[[maybe_unused]] Entity* user = event.user;
 	if (self->GetBoolean(u"bIsInUse")) {
 		m_canUse = false;
 		return;
@@ -17,7 +23,8 @@ void GfOrgan::OnUse(Entity* self, Entity* user) {
 	RenderComponent::PlayAnimation(user, u"jig");
 }
 
-void GfOrgan::OnTimerDone(Entity* self, std::string timerName) {
+void GfOrgan::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "reset") {
 		self->SetBoolean(u"bIsInUse", false);
 	}

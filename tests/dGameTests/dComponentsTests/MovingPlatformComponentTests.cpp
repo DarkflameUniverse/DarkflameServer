@@ -1506,11 +1506,15 @@ TEST_F(MovingPlatformComponentTest, ShootingGalleryTargetPlayAimAction) {
 TEST_F(MovingPlatformComponentTest, ShootingGalleryTargetChangeSpeedTimer) {
 	Entity entity(288300744895900141, info);
 	SgTarget script;
-	script.OnTimerDone(&entity, "ChangeSpeed");
+	entity.AddComponent<ScriptComponent>(-1, "", false)->SetScript(&script);
+	GameMessages::TimerDone timer;
+	timer.name = "ChangeSpeed";
+	entity.HandleMsg(timer);
 	entity.Update(0.0f);
 	EXPECT_TRUE(entity.HasTimer("ChangeSpeed"));
 	EXPECT_FALSE(SgTarget::DiedSilently(&entity));
-	script.OnTimerDone(&entity, "Despawn");
+	timer.name = "Despawn";
+	entity.HandleMsg(timer);
 	entity.Update(0.0f);
 	EXPECT_FALSE(entity.HasTimer("ChangeSpeed"));
 	EXPECT_TRUE(SgTarget::DiedSilently(&entity));

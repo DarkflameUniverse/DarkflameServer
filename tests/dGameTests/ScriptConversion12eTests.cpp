@@ -60,6 +60,22 @@
 #include "ai/FV/FvPassThroughWall.h"
 #include "ai/FV/TriggerGas.h"
 
+#include "ai/GENERAL/ForceFieldEffect.h"
+#include "ai/GENERAL/InstanceExitTransferPlayerToLastNonInstance.h"
+#include "ai/GENERAL/LegoDieRoll.h"
+#include "ai/GF/GfBanana.h"
+#include "ai/GF/GfCampfire.h"
+#include "ai/GF/GfJailWalls.h"
+#include "ai/GF/GfJailkeepMission.h"
+#include "ai/GF/GfMaelstromGeyser.h"
+#include "ai/GF/GfOrgan.h"
+#include "ai/GF/GfParrotCrash.h"
+#include "ai/GF/PetDigBuild.h"
+#include "ai/GF/PirateRep.h"
+#include "ai/MINIGAME/ShootingGallery/SgTarget.h"
+#include "ai/MINIGAME/SG_GF/SERVER/SGCannon.h"
+#include "ai/NP/NpcNpJetpackGuy.h"
+#include "ai/NP/NpcNpSpacemanBob.h"
 // The scripts 50.12e converted (Enemy, Objects, ai/*): each registers the messages it handles at its script component.
 // Scripts whose base class is not converted yet keep the transitional hooks of that base, so only the messages are checked
 class ScriptConversion12eTests : public GameDependenciesTest {
@@ -139,4 +155,26 @@ TEST_F(ScriptConversion12eTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<FvPandaSpawnerServer>({ COLLISION_PHANTOM });
 	ExpectRegistered<FvPassThroughWall>({ COLLISION_PHANTOM });
 	ExpectRegistered<TriggerGas>({ COLLISION_PHANTOM, OFF_COLLISION_PHANTOM, TIMER_DONE });
+}
+
+// Part 2: ai/GENERAL, GF, MINIGAME, NP. ShootingGalleryCannon (ActivityManager) and WildMedusa, WildSnake (LuaAIScript)
+// stand on a base that is not converted yet
+TEST_F(ScriptConversion12eTests, EveryConvertedAiGeneralScriptRegistersItsMessages) {
+	using enum MessageType::Game;
+	ExpectRegistered<ForceFieldEffect>({ COLLISION_PHANTOM });
+	ExpectRegistered<InstanceExitTransferPlayerToLastNonInstance>({ REQUEST_USE, MESSAGE_BOX_RESPOND });
+	ExpectRegistered<LegoDieRoll>({ TIMER_DONE });
+	ExpectRegistered<GfBanana>({ ON_HIT, TIMER_DONE });
+	ExpectRegistered<GfCampfire>({ FIRE_EVENT_SERVER_SIDE, SKILL_EVENT_FIRED, PROXIMITY_UPDATE, TIMER_DONE });
+	ExpectRegistered<GfJailWalls>({ REBUILD_NOTIFY_STATE });
+	ExpectRegistered<GfJailkeepMission>({ REQUEST_USE, MISSION_DIALOGUE_OK });
+	ExpectRegistered<GfMaelstromGeyser>({ TIMER_DONE });
+	ExpectRegistered<GfOrgan>({ REQUEST_USE, TIMER_DONE });
+	ExpectRegistered<GfParrotCrash>({ FIRE_EVENT_SERVER_SIDE });
+	ExpectRegistered<PetDigBuild>({ DIE });
+	ExpectRegistered<PirateRep>({ MISSION_DIALOGUE_OK });
+	ExpectRegistered<SgTarget>({ TIMER_DONE });
+	ExpectRegistered<SGCannon>({ SHOOTING_GALLERY_FIRE, ACTIVITY_NOTIFY, REQUEST_ACTIVITY_EXIT, NOTIFY_OBJECT }, true);
+	ExpectRegistered<NpcNpJetpackGuy>({ REQUEST_USE });
+	ExpectRegistered<NpcNpSpacemanBob>({ MISSION_DIALOGUE_OK });
 }
