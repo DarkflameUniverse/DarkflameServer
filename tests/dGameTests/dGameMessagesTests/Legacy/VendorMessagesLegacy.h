@@ -20,7 +20,7 @@
 #include "MessageType/Client.h"
 #include "MessageType/Game.h"
 #include "ServiceType.h"
-#include "TradingManager.h"
+#include "TradeComponent.h"
 #include "VendorComponent.h"
 
 #include <string>

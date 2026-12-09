@@ -12,7 +12,6 @@
 #include "InventoryComponent.h"
 #include "Item.h"
 #include "Logger.h"
-#include "TradingManager.h"
 #include "User.h"
 #include "UserManager.h"
 

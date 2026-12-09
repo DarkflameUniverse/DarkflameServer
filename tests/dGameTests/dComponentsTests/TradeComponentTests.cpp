@@ -737,3 +737,34 @@ TEST_F(TradeReceivedTests, APartnerNoLongerInTheWorldEndsTheTrade) {
 	EXPECT_TRUE(Holds(a, SWORD, 1));
 	Game::entityManager->_addEntity(b.entity.get());
 }
+
+// Only the final accept counts, and only the player's own
+TEST_F(TradeReceivedTests, OnlyTheFinalAcceptCounts) {
+	Begin(A, B);
+	EXPECT_FALSE(TradeOf(A)->GetAccepted());
+	Accept(a, true);
+	EXPECT_FALSE(TradeOf(A)->GetAccepted());
+	Accept(a, false);
+	EXPECT_TRUE(TradeOf(A)->GetAccepted());
+	EXPECT_FALSE(TradeOf(B)->GetAccepted());
+	EXPECT_FALSE(TradeOf(C)->GetAccepted());
+}
+
+// A changed offer takes both accepts back, so both have to accept the offers as they are
+TEST_F(TradeReceivedTests, AChangedOfferTakesBothAcceptsBack) {
+	Begin(A, B);
+	auto* const sword = Give(b, SWORD);
+	Accept(a, false);
+	ASSERT_TRUE(TradeOf(A)->GetAccepted());
+
+	EXPECT_TRUE(Deliver(Offer(0, { { sword, 1 } }), b, b.entity.get()));
+	EXPECT_FALSE(TradeOf(A)->GetAccepted());
+	EXPECT_FALSE(TradeOf(B)->GetAccepted());
+
+	// the other player's accept alone does not complete the trade
+	Accept(b, false);
+	EXPECT_TRUE(TradeOf(B)->GetAccepted());
+	EXPECT_FALSE(TradeOf(A)->GetAccepted());
+	EXPECT_TRUE(InTrade(A));
+	EXPECT_TRUE(Holds(b, SWORD, 1));
+}
