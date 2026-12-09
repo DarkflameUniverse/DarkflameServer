@@ -389,6 +389,7 @@ ObjectLoadState Entity::DoObjectPreLoad() {
 	if (m_Character && m_Character->GetParentUser()) {
 		AddComponent<MissionComponent>(-1);
 		AddComponent<FlagComponent>(-1);
+		AddComponent<FactionTriggerComponent>(-1);
 		AddComponent<PlayerPetTamingComponent>(-1);
 		AddComponent<PropertyEditorComponent>(-1);
 		AddComponent<PetControlComponent>(-1);
