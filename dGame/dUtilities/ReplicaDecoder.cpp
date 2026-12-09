@@ -299,7 +299,9 @@ namespace {
 					j["endBehavior"] = r.Get<uint8_t>();
 					j["inputLocked"] = r.Bit();
 				}
-				if (r.Bit()) NotRead(r, j, "trailingFlag");
+				// LWOHavokVehiclePhysicsComponent: the wheel lock option, then, when it is set, the wheel lock's extra
+				// friction (true when not sent)
+				if ((j["wheelLockOption"] = r.Bit()).get<bool>()) j["wheelLockExtraFriction"] = r.Bit();
 			} },
 			{ PHANTOM_PHYSICS, [](Reader& r, json& j, bool, const auto&) {
 				Position(r, j);
@@ -615,19 +617,19 @@ namespace {
 				j["cannonFOV"] = r.Get<float>();
 			} },
 			{ RACING_CONTROL, [](Reader& r, json& j, bool, const auto&) {
+				// Six independent blocks, each behind its own flag: the activity's players, the players loading count,
+				// the pre-race players, the post-race ranks, the laps and path, the results
 				if (r.Bit()) j["players"] = ActivityPlayers(r);
+				if (r.Bit()) j["expectedPlayers"] = r.Get<uint16_t>();
 				if (r.Bit()) {
-					j["expectedPlayers"] = r.Get<uint16_t>();
-					if (r.Bit()) {
-						json loading = json::array();
-						while (r.ok && r.Bit()) {
-							json p{ {"player", r.Id()}, {"vehicle", r.Id()} };
-							p["index"] = r.Get<uint32_t>();
-							p["loaded"] = r.Bit();
-							loading.push_back(p);
-						}
-						j["preRacePlayers"] = loading;
+					json loading = json::array();
+					while (r.ok && r.Bit()) {
+						json p{ {"player", r.Id()}, {"vehicle", r.Id()} };
+						p["index"] = r.Get<uint32_t>();
+						p["loaded"] = r.Bit();
+						loading.push_back(p);
 					}
+					j["preRacePlayers"] = loading;
 				}
 				if (r.Bit()) {
 					json finished = json::array();
