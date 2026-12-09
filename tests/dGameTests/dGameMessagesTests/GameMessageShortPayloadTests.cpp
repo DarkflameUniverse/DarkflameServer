@@ -68,9 +68,7 @@ namespace {
 				T().Serialize(full);
 			}
 			const auto bits = full.GetNumberOfBitsUsed();
-			// These two read a payload they do not use: they accept a message without it on purpose (see their Deserialize)
-			const bool acceptsMissingPayload = name == "SelectSkill" || name == "ConfirmDonationOnPlayer";
-			if (bits > 0 && !acceptsMissingPayload) {
+			if (bits > 0) {
 				for (const uint32_t cut : { 0u, bits / 2, bits - 1 }) {
 					RakNet::BitStream prefix;
 					Prefix(prefix, full, cut);

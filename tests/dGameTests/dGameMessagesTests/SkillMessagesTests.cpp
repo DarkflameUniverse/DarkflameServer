@@ -276,7 +276,7 @@ TEST_F(SkillMessagesTests, EchoesBroadcastExceptTheCaster) {
 	EXPECT_EQ(ours[0].sysAddr, caster);
 }
 
-TEST_F(SkillMessagesTests, SelectSkillAcceptsAnyPayload) {
+TEST_F(SkillMessagesTests, SelectSkillNeedsItsWholePayload) {
 	GameMessages::SelectSkill select;
 	select.bFromSkillSet = true;
 	select.skillID = 1727;
@@ -285,7 +285,12 @@ TEST_F(SkillMessagesTests, SelectSkillAcceptsAnyPayload) {
 	EXPECT_EQ(copy.skillID, 1727);
 	RakNet::BitStream empty;
 	GameMessages::SelectSkill fromEmpty;
-	EXPECT_TRUE(fromEmpty.Deserialize(empty));
+	EXPECT_FALSE(fromEmpty.Deserialize(empty));
+	// the flag alone, without the skill id
+	RakNet::BitStream flagOnly;
+	flagOnly.Write(true);
+	GameMessages::SelectSkill fromFlag;
+	EXPECT_FALSE(fromFlag.Deserialize(flagOnly));
 }
 
 // Independent of the legacy code: hand computed payloads (RakNet writes MSB first).
