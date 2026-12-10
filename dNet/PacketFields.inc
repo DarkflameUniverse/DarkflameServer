@@ -271,6 +271,9 @@ json ToJson(const ChatPackets::TeamUpdate& m) {
 	j["deleteTeam"] = ToJson(m.deleteTeam);
 	j["lootFlag"] = ToJson(m.lootFlag);
 	j["members"] = ToJson(m.members);
+	j["leaderID"] = ToJson(m.leaderID);
+	j["local"] = ToJson(m.local);
+	j["memberZones"] = ToJson(m.memberZones);
 	return j;
 }
 json ToJson(const ChatPackets::AchievementNotify& m) {

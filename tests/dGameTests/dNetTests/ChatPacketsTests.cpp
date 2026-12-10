@@ -571,10 +571,22 @@ TEST_F(ChatPacketsTests, TeamUpdateMatchesLegacyAndWorldReader) {
 			if (!deleteTeam) {
 				update.lootFlag = 1;
 				update.members = members;
+				update.leaderID = members.empty() ? LWOOBJID_EMPTY : members.back();
+				update.local = count % 2 == 1;
+				for (size_t i = 0; i < members.size(); i++) update.memberZones.push_back(g_Zones[i % g_Zones.size()]);
 			}
 			const auto sent = LegacyPacket([&] { update.Broadcast(); });
-			EXPECT_PACKET_EQ(FromCapture(legacy), FromCapture(sent));
 			EXPECT_TRUE(sent.broadcast);
+			if (deleteTeam) {
+				EXPECT_PACKET_EQ(FromCapture(legacy), FromCapture(sent));
+			} else {
+				// The old fields come first, as they were; the leader, local flag and zones follow
+				ASSERT_EQ(sent.bits, legacy.bits + 64 + 1 + members.size() * 64);
+				PacketBytes prefix{ { sent.bytes.begin(), sent.bytes.begin() + legacy.bytes.size() }, legacy.bits };
+				// The bits after the old fields' end, in their last byte, are the new fields'
+				if (legacy.bits % 8 != 0) prefix.bytes.back() &= static_cast<uint8_t>(0xFF << (8 - legacy.bits % 8));
+				EXPECT_PACKET_EQ(FromCapture(legacy), prefix);
+			}
 
 			RakNet::BitStream stream; LoadPayload(stream, update);
 			const auto read = LegacyChat::ReadTeamStatus(stream);
@@ -583,9 +595,47 @@ TEST_F(ChatPacketsTests, TeamUpdateMatchesLegacyAndWorldReader) {
 			EXPECT_EQ(read.deleteTeam, copy.deleteTeam);
 			EXPECT_EQ(static_cast<uint8_t>(read.lootOption), copy.lootFlag);
 			EXPECT_EQ(read.members, copy.members);
+			EXPECT_EQ(copy.leaderID, update.leaderID);
+			EXPECT_EQ(copy.local, update.local);
+			EXPECT_EQ(copy.memberZones, update.memberZones);
 			ExpectTruncatedFails(update);
 		}
 	}
+}
+
+TEST_F(ChatPacketsTests, TeamUpdateBytesCarryTheLeaderLocalFlagAndEachMembersZone) {
+	ChatPackets::TeamUpdate update;
+	update.teamID = 0x0102030405060708LL;
+	update.lootFlag = 1;
+	update.members = { 0x1000000000000001LL, 0x1000000000000002LL };
+	update.leaderID = 0x1000000000000002LL;
+	update.local = true;
+	// One member in Avant Gardens (instance 3, clone 0), one offline
+	update.memberZones = { LWOZONEID(1100, 3, 0), LWOZONEID(0, 0, 0) };
+	// header | team ID | delete (0) | loot 1 | 2 members | the members | leader | local (1) | zones
+	const auto bytes = FromHex(
+		"53 02 00 15 00 00 00 00 08 07 06 05 04 03 02 01 00 81 00 80 00 00 00 00 00 08 01 00 00 00 00 00 00 08 01 00 00"
+		" 00 00 00 00 08 53 01 00 c0 00 00 00 00 00 00 00 00 00 00 00 00 00",
+		8 * 8 + 64 + 1 + 8 + 8 + 128 + 64 + 1 + 128);
+	EXPECT_PACKET_EQ(bytes, StructPacket(update));
+
+	RakNet::BitStream stream(const_cast<uint8_t*>(bytes.bytes.data()), bytes.bytes.size(), false);
+	stream.IgnoreBytes(8);
+	ChatPackets::TeamUpdate read;
+	ASSERT_TRUE(read.Deserialize(stream));
+	EXPECT_EQ(read.teamID, update.teamID);
+	EXPECT_FALSE(read.deleteTeam);
+	EXPECT_EQ(read.lootFlag, 1);
+	EXPECT_EQ(read.members, update.members);
+	EXPECT_EQ(read.leaderID, update.leaderID);
+	EXPECT_TRUE(read.local);
+	EXPECT_EQ(read.memberZones, update.memberZones);
+
+	// An update from before the fields were added (it ends after the members) is not read
+	RakNet::BitStream truncated;
+	truncated.WriteBits(bytes.bytes.data() + 8, 64 + 1 + 8 + 8 + 128, false);
+	ChatPackets::TeamUpdate oldRead;
+	EXPECT_FALSE(oldRead.Deserialize(truncated));
 }
 
 TEST_F(ChatPacketsTests, GMMuteMatchesLegacy) {

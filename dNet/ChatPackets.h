@@ -106,12 +106,18 @@ namespace ChatPackets {
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
 
-	// Chat -> every world: a team changed (or was deleted), so worlds can share loot and credit
+	// Chat -> every world: a team changed (or was deleted), so each member's copy of it in a world matches the client's
 	struct TeamUpdate : public LUBitStream {
 		LWOOBJID teamID{};
 		bool deleteTeam{}; // one bit; nothing follows when set
 		uint8_t lootFlag{};
 		std::vector<LWOOBJID> members; // u8 count
+		// Written after the members (added later; the chat and world servers read and write them together)
+		LWOOBJID leaderID{ LWOOBJID_EMPTY };
+		bool local{}; // one bit
+		// Where each member is, in members' order (no count of its own): u16 map, u16 instance, u32 clone; all 0 for a
+		// member who is offline
+		std::vector<LWOZONEID> memberZones;
 
 		TeamUpdate() : LUBitStream(ServiceType::CHAT, MessageType::Chat::TEAM_GET_STATUS) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;

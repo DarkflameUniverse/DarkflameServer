@@ -134,6 +134,9 @@ namespace ChatPackets {
 		bitStream.Write(lootFlag);
 		bitStream.Write<uint8_t>(members.size());
 		for (const auto member : members) bitStream.Write(member);
+		bitStream.Write(leaderID);
+		bitStream.Write(local);
+		for (size_t i = 0; i < members.size(); i++) WriteZone(bitStream, i < memberZones.size() ? memberZones[i] : LWOZONEID(0, 0, 0));
 	}
 
 	bool TeamUpdate::Deserialize(RakNet::BitStream& bitStream) {
@@ -145,6 +148,10 @@ namespace ChatPackets {
 		VALIDATE_READ(bitStream.Read(count));
 		members.resize(count);
 		for (auto& member : members) VALIDATE_READ(bitStream.Read(member));
+		VALIDATE_READ(bitStream.Read(leaderID));
+		VALIDATE_READ(bitStream.Read(local));
+		memberZones.resize(count);
+		for (auto& zone : memberZones) VALIDATE_READ(ReadZone(bitStream, zone));
 		return true;
 	}
 
