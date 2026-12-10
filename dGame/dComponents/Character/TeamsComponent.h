@@ -44,6 +44,7 @@ public:
 	 * The player loaded into the world. In a local team world, as live: SetLocalTeam to them, then with others here
 	 * TeamCreateLocal (everyone, in the order they came, the player last) to them, and to a lone player already here;
 	 * a team already formed gets TeamAddPlayer (local, the activity's noTeamLootOnDeath, no zone) for them instead.
+	 * The chat server is told first (ActivityWorldEntered): the player's invite team disbands, as live.
 	 */
 	void OnPlayerLoaded();
 

@@ -4,6 +4,8 @@
 #include "CDClientManager.h"
 #include "CDZoneTableTable.h"
 #include "Character.h"
+#include "ChatPackets.h"
+#include "ChatServerLink.h"
 #include "ClientPackets.h"
 #include "Entity.h"
 #include "EntityManager.h"
@@ -225,6 +227,11 @@ void TeamsComponent::OnPlayerLoaded() {
 	if (!IsLocalTeamWorld()) return;
 	const auto playerID = m_Parent->GetObjectID();
 	if (m_IsLocal && IsMember(playerID)) return;
+
+	// Going into an activity world ends the invite team (live: its members are told when the player has loaded)
+	ChatPackets::ActivityWorldEntered entered;
+	entered.playerID = playerID;
+	ChatServerLink::Send(entered);
 
 	// Whoever is on the local team already, in the order they came (every copy of it has the same list)
 	std::vector<LWOOBJID> previous;

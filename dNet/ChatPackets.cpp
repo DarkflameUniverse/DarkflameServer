@@ -715,3 +715,12 @@ bool ChatPackets::MatchTransfer::Deserialize(RakNet::BitStream& bitStream) {
 	for (auto& player : players) VALIDATE_READ(bitStream.Read(player));
 	return true;
 }
+
+void ChatPackets::ActivityWorldEntered::Serialize(RakNet::BitStream& bitStream) const {
+	bitStream.Write(playerID);
+}
+
+bool ChatPackets::ActivityWorldEntered::Deserialize(RakNet::BitStream& bitStream) {
+	VALIDATE_READ(bitStream.Read(playerID));
+	return true;
+}

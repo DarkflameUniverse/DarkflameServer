@@ -5,6 +5,8 @@
 #include "CDActivitiesTable.h"
 #include "CDClientDatabase.h"
 #include "CDClientManager.h"
+#include "ChatPackets.h"
+#include "ChatServerLink.h"
 #include "ClientPackets.h"
 #include "CDZoneTableTable.h"
 #include "Character.h"
@@ -391,6 +393,7 @@ protected:
 	}
 
 	void TearDown() override {
+		ChatServerLink::SetObserver(nullptr);
 		CDClientManager::GetEntriesMutable<CDActivitiesTable>().clear();
 		TeamsTests::TearDown();
 	}
@@ -406,6 +409,15 @@ protected:
 
 	std::vector<CapturedPacket> Load(const LWOOBJID player) {
 		return PacketTestUtils::Capture([&] { Get(player).GetComponent<TeamsComponent>()->OnPlayerLoaded(); });
+	}
+
+	// The players the world told the chat server went into this activity world, from now on
+	std::vector<LWOOBJID> chatEntered;
+	void WatchChat() {
+		chatEntered.clear();
+		ChatServerLink::SetObserver([this](const LUBitStream& msg) {
+			if (const auto* const entered = dynamic_cast<const ChatPackets::ActivityWorldEntered*>(&msg)) chatEntered.push_back(entered->playerID);
+		});
 	}
 
 	// The team messages of type T sent, in order
@@ -582,4 +594,30 @@ TEST_F(LocalTeamsTests, TheLocalTeamSharesLoot) {
 	std::vector<LWOOBJID> owners;
 	for (int i = 0; i < 3; i++) owners.push_back(OwnerOfOneDrop(A));
 	EXPECT_EQ(owners, (std::vector<LWOOBJID>{ B, C, A }));
+}
+
+// Going into an activity world ends the player's invite team: the world tells the chat server as the player loads
+// (the one capture shows the others told right after the player's load handlers, before their own load)
+TEST_F(LocalTeamsTests, LoadingIntoTheActivityWorldTellsChatToDisbandTheInviteTeam) {
+	WatchChat();
+	Load(A);
+	Load(B);
+	EXPECT_EQ(chatEntered, (std::vector<LWOOBJID>{ A, B }));
+}
+
+TEST_F(LocalTeamsTests, ALoadWhileAlreadyOnTheLocalTeamTellsChatNothingMore) {
+	WatchChat();
+	Load(A);
+	Load(A);
+	EXPECT_EQ(chatEntered, (std::vector<LWOOBJID>{ A }));
+}
+
+TEST_F(TeamsTests, LoadingIntoAnotherWorldTellsChatNothing) {
+	std::vector<LWOOBJID> entered;
+	ChatServerLink::SetObserver([&](const LUBitStream& msg) {
+		if (const auto* const enteredMsg = dynamic_cast<const ChatPackets::ActivityWorldEntered*>(&msg)) entered.push_back(enteredMsg->playerID);
+	});
+	Get(A).GetComponent<TeamsComponent>()->OnPlayerLoaded();
+	ChatServerLink::SetObserver(nullptr);
+	EXPECT_TRUE(entered.empty());
 }

@@ -2,6 +2,7 @@ set(DGAMETEST_SOURCES
 	"GameDependencies.cpp"
 	"LoaderSnapshotTests.cpp"
 	"GuildManagerTests.cpp"
+	"ChatTeamsTests.cpp"
 	"LUBitStreamTests.cpp"
 	"MailIdPinTests.cpp"
 	"MailPacketTests.cpp"

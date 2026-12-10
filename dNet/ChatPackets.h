@@ -528,6 +528,16 @@ namespace ChatPackets {
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
 
+	// World -> chat (DLU): the player loaded into an activity world (one team of two or more players). Their invite team
+	// disbands, as live: its members are sent TeamRemovePlayer (disband) with the player as the cause.
+	struct ActivityWorldEntered : public LUBitStream {
+		LWOOBJID playerID{};
+
+		ActivityWorldEntered() : LUBitStream(ServiceType::CHAT, MessageType::Chat::ACTIVITY_WORLD_ENTERED) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+	};
+
 	/**
 	 * Chat-service packets the client receives, from the chat server (routed through the player's world) or from its world.
 	 */
