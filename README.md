@@ -95,6 +95,11 @@ A web dashboard for running and moderating a server, started and supervised by m
   the modular build move and take-apart live in the inventory component, and the news screen's top properties are sent by
   the character component from a property utility, each with tests; a modular build always records its creator, and
   SelectSkill and ConfirmDonationOnPlayer refuse a truncated payload like every other message.
+* **Replica updates as live wrote them (2026-12-09):** the blocks live wrote differently now match it: an enemy's
+  combat AI with its 0 health, a player's forced movement with the current activity, no combat AI in a tamed pet's
+  construction, the driver's ping and wheel lock in vehicle frames, a sound trigger's mixer result, and the shooting
+  gallery, quick build, racing control and pet blocks only when they changed. The capture reader now reads the
+  vehicle's wheel lock and racing control's six blocks, so every live race update reads.
 * **Properties:** property pages with models, rent, reputation, moderation, import/remove/reprocess of models, a 3D
   property view that plays model behaviours, and a public property showcase.
 * **Economy:** economy reports, contraband list with flagging and optional removal, saved views and report emails.
