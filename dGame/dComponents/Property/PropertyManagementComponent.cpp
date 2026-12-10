@@ -14,6 +14,7 @@
 #include "CDPropertyTemplateTable.h"
 #include "UserManager.h"
 #include "GameMessages.h"
+#include "ScriptMessages.h"
 #include "Character.h"
 #include "CDClientDatabase.h"
 #include "dZoneManager.h"
@@ -45,6 +46,7 @@ PropertyManagementComponent* PropertyManagementComponent::instance = nullptr;
 
 PropertyManagementComponent::PropertyManagementComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&PropertyManagementComponent::OnRequestUse);
+	RegisterMsg(&PropertyManagementComponent::MsgPlayerExit);
 	RegisterMsg(&PropertyManagementComponent::MsgSetPropertyAccess);
 	RegisterMsg(&PropertyManagementComponent::MsgUpdatePropertyOrModelForFilterCheck);
 	RegisterMsg(&PropertyManagementComponent::MsgRequestLeaveProperty);
@@ -141,6 +143,11 @@ bool PropertyManagementComponent::CanBuild(const Entity& player) const {
 
 void PropertyManagementComponent::OnPlayerLoaded(Entity& player) {
 	IsBestFriend(player.GetObjectID());
+}
+
+bool PropertyManagementComponent::MsgPlayerExit(GameMessages::PlayerExit& msg) {
+	if (msg.player) OnPlayerRemoved(*msg.player);
+	return false;
 }
 
 void PropertyManagementComponent::OnPlayerRemoved(Entity& player) {

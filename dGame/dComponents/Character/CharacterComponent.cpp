@@ -20,6 +20,7 @@
 #include "Item.h"
 #include "ControllablePhysicsComponent.h"
 #include "EntityManager.h"
+#include "ScriptMessages.h"
 #include "HavokVehiclePhysicsComponent.h"
 #include "GameMessages.h"
 #include "CombatMessages.h"
@@ -1786,4 +1787,19 @@ void CharacterComponent::SetCoins(int64_t coins, const eLootSourceType coinSourc
 bool CharacterComponent::MsgDie(GameMessages::NetGameMsgEvent<GameMessages::Die>& event) {
 	UpdatePlayerStatistic(TimesSmashed);
 	return false;
+}
+
+void CharacterComponent::Preshutdown() {
+	if (!m_Parent->IsPlayer()) return;
+	std::vector<Entity*> listeners;
+	const auto add = [&listeners](Entity* const listener) {
+		if (listener && std::ranges::find(listeners, listener) == listeners.end()) listeners.push_back(listener);
+	};
+	if (auto* const property = PropertyManagementComponent::Instance()) add(property->GetParent());
+	add(Game::entityManager->GetZoneControlEntity());
+	for (auto* const activity : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPTED_ACTIVITY)) add(activity);
+
+	GameMessages::PlayerExit playerExit;
+	playerExit.player = m_Parent;
+	for (auto* const listener : listeners) listener->HandleMsg(playerExit);
 }

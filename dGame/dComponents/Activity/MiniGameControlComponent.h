@@ -10,6 +10,10 @@
 #include <string>
 #include <vector>
 
+namespace GameMessages {
+	struct PlayerExit;
+}
+
 /**
  * Minigame control (50), the zone control object's: an activity component as in the client (LWOMinigameComponent),
  * which also sends what an activity sends.
@@ -22,7 +26,7 @@ class MiniGameControlComponent final : public ActivityComponent {
 public:
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::MINI_GAME_CONTROL;
 
-	MiniGameControlComponent(Entity* parent, const int32_t componentID) : ActivityComponent(parent, componentID) {}
+	MiniGameControlComponent(Entity* parent, const int32_t componentID);
 
 	// New, empty teams (every player leaves its team), as the client makes them for this update
 	void SetParameters(uint32_t numTeams, uint32_t playersPerTeam);
@@ -51,6 +55,8 @@ public:
 
 	// A player left the zone: out of its team
 	void OnPlayerRemoved(LWOOBJID playerID);
+	// The zone hears a player leave: out of its team (after the zone script, whose component is made first)
+	bool MsgPlayerExit(GameMessages::PlayerExit& msg);
 
 	// The player's team in the zone control object's minigame, or 0 (also without one)
 	static uint32_t GetZoneTeam(LWOOBJID playerID);

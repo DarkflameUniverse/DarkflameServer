@@ -2,6 +2,7 @@
 
 #include "ActivityMessages.h"
 #include "Entity.h"
+#include "ScriptMessages.h"
 #include "EntityManager.h"
 #include "Game.h"
 
@@ -104,6 +105,15 @@ void MiniGameControlComponent::OnPlayerLoaded(const SystemAddress& address) cons
 			SendUpdate(GameMessages::MiniGameUpdateClient::PlayerTeam(playerID, teamID), address);
 		}
 	}
+}
+
+MiniGameControlComponent::MiniGameControlComponent(Entity* parent, const int32_t componentID) : ActivityComponent(parent, componentID) {
+	RegisterMsg(&MiniGameControlComponent::MsgPlayerExit);
+}
+
+bool MiniGameControlComponent::MsgPlayerExit(GameMessages::PlayerExit& msg) {
+	if (msg.player) OnPlayerRemoved(msg.player->GetObjectID());
+	return false;
 }
 
 void MiniGameControlComponent::OnPlayerRemoved(const LWOOBJID playerID) {
