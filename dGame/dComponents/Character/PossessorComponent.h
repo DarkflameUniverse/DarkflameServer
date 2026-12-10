@@ -9,6 +9,7 @@ namespace GameMessages {
 	struct Die;
 	struct DismountComplete;
 	struct AcknowledgePossession;
+	struct ReadyForUpdates;
 }
 
 // possession types
@@ -63,6 +64,19 @@ public:
 	bool MsgAcknowledgePossession(GameMessages::NetGameMsgEvent<GameMessages::AcknowledgePossession>& event);
 
 	/**
+	 * The player gets in once their client has the possessable: the possessor goes on the possessable, then on the
+	 * player, in the updates after the client said it is ready for the possessable's updates (live: a race car was
+	 * constructed without its driver, who got in after their client loaded it; the client drops updates for an object
+	 * it is still loading)
+	 * @param possessable the object to get in
+	 * @param type how the player is attached to it
+	 */
+	void PossessWhenReady(LWOOBJID possessable, ePossessionType type);
+
+	// The client finished loading an object: the possessable waiting for it is possessed
+	bool MsgReadyForUpdates(GameMessages::NetGameMsgEvent<GameMessages::ReadyForUpdates>& event);
+
+	/**
 	 * Sets the ID that this entity is possessing
 	 * @param value The ID that this entity is possessing
 	 */
@@ -91,6 +105,8 @@ public:
 	 * @param value The possesible type to set
 	 */
 	void SetPossessableType(ePossessionType value) { m_PossessableType = value; m_DirtyPossesor = true; }
+
+	ePossessionType GetPossessableType() const { return m_PossessableType; }
 
 
 	/**
@@ -134,4 +150,8 @@ private:
 	 * Mount Item ID
 	 */
 	LWOOBJID m_MountItemID = LWOOBJID_EMPTY;
+
+	// The possessable the player gets in once their client has it, and how they are attached to it
+	LWOOBJID m_PendingPossessable = LWOOBJID_EMPTY;
+	ePossessionType m_PendingPossessionType = ePossessionType::NO_POSSESSION;
 };
