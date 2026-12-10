@@ -210,7 +210,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   its gate count and path as the client reads them, tells clients where its gates are, counts a gate for the first
   racer's car to hit it and ends the race for everyone when one racer has the race's gates, ranked by gates. The test
   zones' scripts are ported; their map files are not in the client, so a server only has a gate rush with maps
-  installed.
+  installed. A smashed car is teleported back to the last reset point of the path it passed (the client ignores the
+  racing reset message in a gate rush), and a racer ranked at the end gets the racing finish tasks and a leaderboard
+  row (race time, gates collected, won); a racer who left gets neither.
 * **Shooting gallery and rails on the wire as live (2026-12-08):** the cannon's aim from the player is serialized to
   the clients, the cannon carries the player's score, streak and accuracy after a game and drops the player when
   they leave, quitting sends ActivityExit, and ActivityStop never carries the cancel. A player's name billboard
