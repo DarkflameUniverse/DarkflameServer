@@ -10,6 +10,9 @@ public:
 	struct RecordedUgcBuild { std::string modules; LWOOBJID id; LWOOBJID creator; };
 	std::vector<RecordedUgcBuild> m_UgcBuilds;
 	std::vector<LWOOBJID> m_DeletedUgcBuilds;
+	// The leaderboard rows saved through SaveScore, for tests of the callers
+	struct RecordedScore { LWOOBJID player; uint32_t activity; ILeaderboard::Score score; };
+	std::vector<RecordedScore> m_SavedScores;
 
 private:
 	void Connect() override;
@@ -113,7 +116,7 @@ private:
 	std::vector<ILeaderboard::Entry> GetAscendingLeaderboard(const uint32_t activityId) override { return {}; };
 	std::vector<ILeaderboard::Entry> GetNsLeaderboard(const uint32_t activityId) override { return {}; };
 	std::vector<ILeaderboard::Entry> GetAgsLeaderboard(const uint32_t activityId) override { return {}; };
-	void SaveScore(const LWOOBJID playerId, const uint32_t gameId, const Score& score) override {};
+	void SaveScore(const LWOOBJID playerId, const uint32_t gameId, const Score& score) override { m_SavedScores.push_back({ playerId, gameId, score }); };
 	void UpdateScore(const LWOOBJID playerId, const uint32_t gameId, const Score& score) override {};
 	std::optional<ILeaderboard::Score> GetPlayerScore(const LWOOBJID playerId, const uint32_t gameId) override { return {}; };
 	void IncrementNumWins(const LWOOBJID playerId, const uint32_t gameId) override {};
