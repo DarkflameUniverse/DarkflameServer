@@ -35,6 +35,11 @@ public:
 	void RunRace(float deltaTime) override;
 
 	/**
+	 * A smashed car comes back at the last reset point it passed (teleported: the client's gate rush ignores the reset message)
+	 */
+	void MoveToLastReset(const RacingPlayerInfo& player, Entity& vehicle) override;
+
+	/**
 	 * A player loading in hears of the race's gates (the gates spawned before them)
 	 */
 	void OnPlayerLoaded(Entity* player) override;

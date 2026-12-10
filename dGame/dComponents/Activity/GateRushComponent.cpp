@@ -5,7 +5,11 @@
 #include "GameMessages.h"
 #include "ObjectMessages.h"
 #include "RacingMessages.h"
+#include "MovementMessages.h"
 #include "Logger.h"
+#include "dZoneManager.h"
+#include "Zone.h"
+#include "GeneralUtils.h"
 
 #include <algorithm>
 #include <ranges>
@@ -29,12 +33,27 @@ void GateRushComponent::Serialize(RakNet::BitStream& outBitStream, const bool bI
 }
 
 void GateRushComponent::RunRace(const float deltaTime) {
-	for (const auto& player : m_RacingPlayers) {
+	const auto* const zone = Game::zoneManager->GetZone();
+	const auto* const path = zone ? zone->GetPath(GeneralUtils::UTF16ToWTF8(m_PathName)) : nullptr;
+	for (auto& player : m_RacingPlayers) {
 		auto* const vehicle = Game::entityManager->GetEntity(player.vehicleID);
 		auto* const playerEntity = Game::entityManager->GetEntity(player.playerID);
 		if (!vehicle || !playerEntity) continue;
-		SmashIfBelowMap(*playerEntity, *vehicle);
+		if (SmashIfBelowMap(*playerEntity, *vehicle)) continue;
+
+		// The racer's reset point is the last one of the path they passed (no laps)
+		if (path) ScanResetPoints(player, *vehicle, *path);
 	}
+}
+
+void GateRushComponent::MoveToLastReset(const RacingPlayerInfo& player, Entity& vehicle) {
+	// The client's gate rush does nothing for the racing reset message, so the car is moved the way a car is placed
+	// at the start: teleported (on its driver's client, and here) to the last reset point it passed, which is its
+	// start marker before it passed any
+	vehicle.SetPosition(player.respawnPosition);
+	vehicle.SetRotation(player.respawnRotation);
+	auto* const driver = Game::entityManager->GetEntity(player.playerID);
+	if (driver) GameMessages::Teleport(vehicle.GetObjectID(), player.respawnPosition, player.respawnRotation, true).SendToClient(driver->GetSystemAddress());
 }
 
 void GateRushComponent::OnPlayerLoaded(Entity* player) {
