@@ -539,12 +539,15 @@ namespace {
 		uint64_t expected{};
 		uint64_t received{};
 		bool discard{};   // answered already (refused): what still arrives is dropped
+		bool bodyKnown{}; // the request said how long its body is (expected)
 		TrafficClock::time_point started;
 		TrafficClock::time_point lastData;
 		std::string trafficRoute;
 	};
 	std::unordered_map<unsigned long, Upload> g_Uploads;
 	constexpr auto UPLOAD_IDLE_TIMEOUT = std::chrono::seconds(60);
+	// A refused upload's connection is kept this long for the rest of the body to arrive
+	constexpr auto UPLOAD_DISCARD_TIMEOUT = std::chrono::seconds(10);
 
 	void AbortUpload(Upload& upload) {
 		if (upload.file) {
@@ -555,15 +558,19 @@ namespace {
 		}
 	}
 
-	// Answer an upload now and close its connection once the answer is out; what else arrives is dropped
+	// Answer an upload now; what else arrives is dropped. The connection is closed once the answer is out and the
+	// whole body has arrived, as closing it while the client is still sending resets it, and a client that has the
+	// reset before the answer never sees the answer (a refused body is read and dropped, not left unread). When the
+	// body's length is not known the client closes on the answer ("Connection: close"), or the connection times out.
 	void ReplyAndClose(mg_connection* connection, Upload& upload, HTTPReply& reply) {
 		AbortUpload(upload);
 		upload.discard = true;
+		upload.lastData = TrafficClock::now();
 		reply.headers.push_back("Connection: close");
 		SendReply(connection, reply, nullptr);
 		CountRequest(upload.trafficRoute, static_cast<uint16_t>(reply.status), upload.started, ReplyBytes(reply), false, upload.context.clientIP,
 			upload.received, upload.context.accountId, upload.context.authenticatedUser, upload.context.apiKey ? upload.context.apiKey->name : std::string());
-		connection->is_draining = 1;
+		if (upload.bodyKnown && upload.received >= upload.expected) connection->is_draining = 1;
 	}
 
 	void JsonUploadError(HTTPReply& reply, eHTTPStatusCode status, const char* code, const char* message) {
@@ -611,7 +618,10 @@ namespace {
 	void ReadUpload(mg_connection* connection, Upload& upload, size_t skip) {
 		const size_t available = connection->recv.len > skip ? connection->recv.len - skip : 0;
 		if (upload.discard) {
+			upload.received += available;
+			upload.lastData = TrafficClock::now();
 			connection->recv.len = 0;
+			if (upload.bodyKnown && upload.received >= upload.expected) connection->is_draining = 1;
 			return;
 		}
 		const auto take = static_cast<size_t>(std::min<uint64_t>(available, upload.expected - upload.received));
@@ -619,6 +629,7 @@ namespace {
 			HTTPReply reply;
 			JsonUploadError(reply, eHTTPStatusCode::INSUFFICIENT_STORAGE, "storage", "The upload could not be written");
 			connection->recv.len = 0;
+			upload.received += available;
 			return ReplyAndClose(connection, upload, reply);
 		}
 		upload.received += take;
@@ -654,8 +665,17 @@ namespace {
 		const size_t headLength = http_msg->head.len;
 
 		HTTPReply reply;
+		// How long the body is, if the request says: a refused request's connection is kept until it has all come
+		const auto* lengthHeader = mg_http_get_header(http_msg, "Content-Length");
+		const auto declared = lengthHeader ? GeneralUtils::TryParse<uint64_t>(std::string_view(lengthHeader->buf, lengthHeader->len)) : std::nullopt;
+		if (declared && !mg_http_get_header(http_msg, "Transfer-Encoding")) {
+			upload.expected = *declared;
+			upload.bodyKnown = true;
+		}
+
 		const auto refuse = [&] {
 			// Taking bytes out of the buffer is what tells mongoose the request is ours now
+			upload.received = connection->recv.len > headLength ? connection->recv.len - headLength : 0;
 			connection->recv.len = 0;
 			ReplyAndClose(connection, upload, reply);
 		};
@@ -674,9 +694,8 @@ namespace {
 		}
 
 		// The length has to be known before any of the body is taken
-		const auto* length = mg_http_get_header(http_msg, "Content-Length");
-		const auto parsed = length ? GeneralUtils::TryParse<uint64_t>(std::string_view(length->buf, length->len)) : std::nullopt;
-		if (mg_http_get_header(http_msg, "Transfer-Encoding") || !parsed) {
+		const auto parsed = upload.bodyKnown ? std::optional<uint64_t>(upload.expected) : std::nullopt;
+		if (!parsed) {
 			JsonUploadError(reply, eHTTPStatusCode::LENGTH_REQUIRED, "length_required", "Send the body with a Content-Length");
 			return refuse();
 		}
@@ -684,7 +703,6 @@ namespace {
 			JsonUploadError(reply, eHTTPStatusCode::PAYLOAD_TOO_LARGE, "too_large", "The request is larger than this server takes");
 			return refuse();
 		}
-		upload.expected = *parsed;
 		upload.context.bodyFile = route.spoolFile ? route.spoolFile(upload.context) : std::string();
 		if (!upload.context.bodyFile.empty()) upload.file = fopen(upload.context.bodyFile.c_str(), "wb");
 		if (!upload.file) {
@@ -702,8 +720,8 @@ namespace {
 
 	void CloseIdleUploads(mg_connection* connection) {
 		const auto it = g_Uploads.find(connection->id);
-		if (it == g_Uploads.end() || it->second.discard) return;
-		if (TrafficClock::now() - it->second.lastData < UPLOAD_IDLE_TIMEOUT) return;
+		if (it == g_Uploads.end()) return;
+		if (TrafficClock::now() - it->second.lastData < (it->second.discard ? UPLOAD_DISCARD_TIMEOUT : UPLOAD_IDLE_TIMEOUT)) return;
 		LOG_DEBUG("Closing an upload that stopped arriving");
 		connection->is_closing = 1;
 	}
