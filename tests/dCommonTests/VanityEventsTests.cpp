@@ -4,6 +4,7 @@
 #include <fstream>
 
 #include "VanityEvents.h"
+#include "../TestTempDir.h"
 
 using namespace VanityEvents;
 
@@ -27,13 +28,9 @@ namespace {
 
 	// A throwaway vanity folder, removed at the end of the test
 	struct Folder {
+		TestTempDir temp;
 		std::filesystem::path path;
-		explicit Folder(const std::string& test) {
-			path = std::filesystem::temp_directory_path() / ("vanity-" + test + "-" + std::to_string(::testing::UnitTest::GetInstance()->random_seed()));
-			std::filesystem::remove_all(path);
-			std::filesystem::create_directories(path);
-		}
-		~Folder() { std::filesystem::remove_all(path); }
+		explicit Folder(const std::string& test) : temp("vanity_" + test), path(temp.Path()) {}
 		void Write(const std::string& name, const std::string& text) const { std::ofstream(path / name) << text; }
 	};
 

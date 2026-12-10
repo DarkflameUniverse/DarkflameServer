@@ -8,6 +8,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include "../TestTempDir.h"
 
 namespace {
 	void SetEnv(const char* name, const char* value) {
@@ -117,7 +118,8 @@ TEST(ConfigLayerTests, OwnedValuesComeFromTheOwner) {
 }
 
 TEST(ConfigLayerTests, WhitespaceAroundKeysAndValuesIsIgnored) {
-	const auto path = BinaryPathFinder::GetBinaryDir() / "whitespace_test_config.ini";
+	TestTempDir temp("config_whitespace");
+	const auto path = temp / "whitespace_test_config.ini";
 	{
 		std::ofstream out(path, std::ios::binary);
 		out << "zz_plain=value\n";
@@ -127,12 +129,10 @@ TEST(ConfigLayerTests, WhitespaceAroundKeysAndValuesIsIgnored) {
 		out << "zz_empty=   \n";
 	}
 
-	dConfig config("whitespace_test_config.ini");
+	dConfig config(path.string()); // an absolute path is used as it is, not looked up in the binary folder
 	EXPECT_EQ(config.GetValue("zz_plain"), "value");
 	EXPECT_EQ(config.GetValue("zz_spaced"), "spaced value"); // inner spaces are kept
 	EXPECT_EQ(config.GetValue("zz_tabbed"), "x");
 	EXPECT_EQ(config.GetValue("zz_empty"), "");
 	EXPECT_EQ(config.GetValue(""), "");
-
-	std::filesystem::remove(path);
 }

@@ -10,6 +10,7 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include "../TestTempDir.h"
 
 namespace {
 	std::string Primitive(const std::string& aliases, const std::string& aabb) {
@@ -132,8 +133,8 @@ TEST(BrickBoundsParseTests, BrickDbHasEveryPrimitiveWithABox) {
 }
 
 TEST_F(BrickBoundsTests, LoadsTheClientsBrickDb) {
-	const auto root = std::filesystem::temp_directory_path() / ("dlu_brickbounds_" + std::to_string(::testing::UnitTest::GetInstance()->random_seed()));
-	std::filesystem::remove_all(root);
+	TestTempDir temp("brickbounds");
+	const auto root = temp.Path();
 	std::filesystem::create_directories(root / "res");
 	std::ofstream(root / "res" / "CDServer.sqlite").put('\0');
 	{

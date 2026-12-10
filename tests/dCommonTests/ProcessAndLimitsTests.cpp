@@ -6,6 +6,7 @@
 #include "GeneralUtils.h"
 #include "Process.h"
 #include "SpareBackoff.h"
+#include "../TestTempDir.h"
 
 TEST(LikeEscapeTests, WildcardsAreLiteral) {
 	EXPECT_EQ(GeneralUtils::LikeEscape("50%_off\\"), "50\\%\\_off\\\\");
@@ -25,9 +26,8 @@ TEST(ProcessTests, ShellMetacharactersAreDetected) {
 
 #ifndef _WIN32
 TEST(ProcessTests, RunsWithoutAShell) {
-	const auto dir = std::filesystem::temp_directory_path() / "dlu_process_test";
-	std::filesystem::remove_all(dir);
-	std::filesystem::create_directories(dir);
+	TestTempDir temp("process");
+	const auto dir = temp.Path();
 	const auto marker = dir / "pwned";
 	const auto out = dir / "out.txt";
 	// $(...) is handed to echo as text, not run
@@ -40,7 +40,6 @@ TEST(ProcessTests, RunsWithoutAShell) {
 	EXPECT_NE(Process::Run({ "false" }), 0);
 	EXPECT_NE(Process::Run({ "/no/such/program" }), 0);
 	EXPECT_EQ(Process::Run({}), -1);
-	std::filesystem::remove_all(dir);
 }
 #endif
 

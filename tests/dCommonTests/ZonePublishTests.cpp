@@ -13,6 +13,7 @@
 #include <map>
 #include <string>
 #include "eTriggerCommandType.h"
+#include "../TestTempDir.h"
 
 namespace fs = std::filesystem;
 
@@ -71,12 +72,11 @@ namespace {
 		ZonePublish::Limits limits;
 		std::vector<ZonePublish::Upload> uploads;
 		uint32_t counter = 0;
+		TestTempDir m_Temp{ "zone_publish" };
 
 		void SetUp() override {
 			SetUpDependencies();
-			dir = fs::temp_directory_path() / ("dlu-zone-publish-" + std::to_string(::testing::UnitTest::GetInstance()->random_seed()) + "-" +
-				::testing::UnitTest::GetInstance()->current_test_info()->name());
-			fs::remove_all(dir);
+			dir = m_Temp.Path();
 			fs::create_directories(dir / "in");
 			root = dir / "override";
 			zone.zoneId = 1900;
@@ -85,7 +85,6 @@ namespace {
 			zone.hasFile = [](const std::string&) { return true; };
 		}
 		void TearDown() override {
-			fs::remove_all(dir);
 			TearDownDependencies();
 			Game::logger = nullptr;
 		}

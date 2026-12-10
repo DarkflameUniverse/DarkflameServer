@@ -6,6 +6,7 @@
 
 #include "FdbReader.h"
 #include "../FdbTestWriter.h"
+#include "../TestTempDir.h"
 
 using FdbTestWriter::Value;
 
@@ -41,18 +42,17 @@ namespace {
 
 	class FdbReaderTest : public ::testing::TestWithParam<bool> {
 	protected:
+		TestTempDir m_Temp{ "fdb_reader" };
 		void SetUp() override {
 			// Parameterized test names contain '/'
 			std::string name = ::testing::UnitTest::GetInstance()->current_test_info()->name();
 			for (auto& c : name) if (c == '/') c = '_';
-			m_Path = std::filesystem::temp_directory_path() / ("dlu_fdb_reader_" + name + ".fdb");
+			m_Path = m_Temp / (name + ".fdb");
 			FdbTestWriter::WriteFile(m_Path, FdbTestWriter::Write(SampleTables()));
 		}
 
 		void TearDown() override {
 			m_Reader.Close();
-			std::error_code error;
-			std::filesystem::remove(m_Path, error);
 		}
 
 		std::vector<std::string> NamesWithKey(const FdbReader::Table& table, int64_t key) {
@@ -164,37 +164,34 @@ TEST_P(FdbReaderTest, ReadsTypedValues) {
 }
 
 TEST(FdbReaderFailureTest, MissingEmptyAndTruncatedFiles) {
-	const auto dir = std::filesystem::temp_directory_path();
+	TestTempDir temp("fdb_reader");
+	const auto dir = temp.Path();
 	FdbReader reader;
-	EXPECT_FALSE(reader.Open(dir / "dlu_fdb_reader_does_not_exist.fdb"));
+	EXPECT_FALSE(reader.Open(dir / "does_not_exist.fdb"));
 	EXPECT_FALSE(reader.IsOpen());
 
-	const auto emptyPath = dir / "dlu_fdb_reader_empty.fdb";
+	const auto emptyPath = dir / "empty.fdb";
 	FdbTestWriter::WriteFile(emptyPath, {});
 	EXPECT_FALSE(reader.Open(emptyPath));
 	EXPECT_FALSE(reader.Open(emptyPath, false));
 
 	// Cut before the row data: the headers are still sound, the rows read as missing instead of past the end
 	auto bytes = FdbTestWriter::Write(SampleTables());
-	const auto truncatedPath = dir / "dlu_fdb_reader_truncated.fdb";
+	const auto truncatedPath = dir / "truncated.fdb";
 	FdbTestWriter::WriteFile(truncatedPath, std::vector<uint8_t>(bytes.begin(), bytes.begin() + 20));
 	EXPECT_FALSE(reader.Open(truncatedPath));
 
 	// A table count far past the end of the file
 	bytes[0] = 0xFF;
 	bytes[1] = 0xFF;
-	const auto badCountPath = dir / "dlu_fdb_reader_bad_count.fdb";
+	const auto badCountPath = dir / "bad_count.fdb";
 	FdbTestWriter::WriteFile(badCountPath, bytes);
 	EXPECT_FALSE(reader.Open(badCountPath));
-
-	std::error_code error;
-	std::filesystem::remove(emptyPath, error);
-	std::filesystem::remove(truncatedPath, error);
-	std::filesystem::remove(badCountPath, error);
 }
 
 TEST(FdbReaderFailureTest, MappedFileMovesAndCloses) {
-	const auto path = std::filesystem::temp_directory_path() / "dlu_fdb_mapped_move.fdb";
+	TestTempDir temp("fdb_mapped_move");
+	const auto path = temp / "mapped_move.fdb";
 	FdbTestWriter::WriteFile(path, { 1, 2, 3, 4 });
 	for (const bool map : { true, false }) {
 		FdbMappedFile file;
@@ -211,6 +208,4 @@ TEST(FdbReaderFailureTest, MappedFileMovesAndCloses) {
 		EXPECT_FALSE(moved.IsOpen());
 		EXPECT_EQ(moved.GetSize(), 0u);
 	}
-	std::error_code error;
-	std::filesystem::remove(path, error);
 }
