@@ -2,6 +2,7 @@ set(DCOMPONENTS_TESTS
 	"DeletionRestrictionTests.cpp"
 	"BuffComponentTests.cpp"
 	"ComponentSaveDataTests.cpp"
+	"ComponentDispatchTests.cpp"
 	"MissionSaveDataTests.cpp"
 	"CharacterComponentSaveTests.cpp"
 	"CharacterXmlParseTests.cpp"
