@@ -1373,22 +1373,7 @@ void CleanupDisconnectedUser(const SystemAddress& sysAddr) {
 		entity = PlayerManager::GetPlayer(sysAddr);
 	}
 
-	if (entity) {
-		auto* skillComponent = entity->GetComponent<SkillComponent>();
-
-		if (skillComponent != nullptr) {
-			skillComponent->Reset();
-		}
-
-		// Give back the items a quickbuild took when the build started, before they are saved without them
-		QuickBuildComponent::CancelBuildsBy(*entity);
-
-		if (!savedByMigration) entity->GetCharacter()->SaveXMLToDatabase();
-
-		LOG("Deleting player %llu", entity->GetObjectID());
-
-		Game::entityManager->DestroyEntity(entity);
-	}
+	if (entity) PlayerManager::LeaveWorld(*entity, !savedByMigration);
 
 	{
 		ChatPackets::UnexpectedDisconnect notify;
