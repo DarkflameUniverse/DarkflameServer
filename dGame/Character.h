@@ -445,10 +445,6 @@ public:
 	 */
 	const std::vector<LOT>& GetEquippedItems() const { return m_EquippedItems; }
 
-	bool GetBillboardVisible() { return m_BillboardVisible; }
-
-	void SetBillboardVisible(bool visible);
-
 	User* GetParentUser() const { return m_ParentUser; }
 
 	void _doQuickXMLDataParse() { DoQuickXMLDataParse(); }
@@ -665,11 +661,6 @@ private:
 	 * Set by the launchpad the player used to get to the current world.
 	 */
 	std::string m_TargetScene;
-
-	/**
-	 * True if billboard (referred to as nameplate for end users) is visible, false otherwise
-	 */
-	bool m_BillboardVisible = true;
 
 	/**
 	 * Queries the character XML and updates all the fields of this object

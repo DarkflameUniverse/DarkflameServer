@@ -641,6 +641,30 @@ void CharacterComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
 	m_LastUpdateTimestamp = newUpdateTimestamp;
 }
 
+void CharacterComponent::SetBillboardVisible(const bool visible) {
+	if (m_BillboardVisible == visible) return;
+	m_BillboardVisible = visible;
+
+	GameMessages::SetNameBillboardState billboardState;
+	billboardState.target = m_Parent->GetObjectID();
+	billboardState.Send(UNASSIGNED_SYSTEM_ADDRESS);
+
+	if (!visible) return;
+
+	// The GameMessage we send for turning the nameplate off just deletes the BillboardSubcomponent from the parent component.
+	// Because that same message does not allow for custom parameters, we need to create the BillboardSubcomponent a different way
+	// This workaround involves sending an unrelated GameMessage that does not apply to player entites,
+	// but forces the client to create the necessary SubComponent that controls the billboard.
+	GameMessages::ShowBillboardInteractIcon interactIcon;
+	interactIcon.target = m_Parent->GetObjectID();
+	interactIcon.Send(UNASSIGNED_SYSTEM_ADDRESS);
+
+	// Now turn off the billboard for the owner.
+	GameMessages::SetNameBillboardState ownerBillboardState;
+	ownerBillboardState.target = m_Parent->GetObjectID();
+	ownerBillboardState.Send(m_Parent->GetSystemAddress());
+}
+
 const NiPoint3& CharacterComponent::GetRespawnPoint(const LWOMAPID map) const {
 	const auto it = m_WorldRespawnCheckpoints.find(map);
 	return it == m_WorldRespawnCheckpoints.end() ? NiPoint3Constant::ZERO : it->second;

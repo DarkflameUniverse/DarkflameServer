@@ -415,30 +415,6 @@ void Character::SendMuteNotice() const {
 	ChatPackets::SendSystemMessage(GetEntity()->GetSystemAddress(), u"You are muted until " + timeStr);
 }
 
-void Character::SetBillboardVisible(bool visible) {
-	if (m_BillboardVisible == visible) return;
-	m_BillboardVisible = visible;
-
-	GameMessages::SetNameBillboardState billboardState;
-	billboardState.target = m_OurEntity->GetObjectID();
-	billboardState.Send(UNASSIGNED_SYSTEM_ADDRESS);
-
-	if (!visible) return;
-
-	// The GameMessage we send for turning the nameplate off just deletes the BillboardSubcomponent from the parent component.
-	// Because that same message does not allow for custom parameters, we need to create the BillboardSubcomponent a different way
-	// This workaround involves sending an unrelated GameMessage that does not apply to player entites,
-	// but forces the client to create the necessary SubComponent that controls the billboard.
-	GameMessages::ShowBillboardInteractIcon interactIcon;
-	interactIcon.target = m_OurEntity->GetObjectID();
-	interactIcon.Send(UNASSIGNED_SYSTEM_ADDRESS);
-
-	// Now turn off the billboard for the owner.
-	GameMessages::SetNameBillboardState ownerBillboardState;
-	ownerBillboardState.target = m_OurEntity->GetObjectID();
-	ownerBillboardState.Send(m_OurEntity->GetSystemAddress());
-}
-
 bool Character::SavesLocationInThisZone() {
 	const auto zoneInfo = Game::zoneManager->GetZone()->GetZoneID();
 	if (zoneInfo.GetMapID() == 0 || Game::zoneManager->GetDisableSaveLocation()) return false;

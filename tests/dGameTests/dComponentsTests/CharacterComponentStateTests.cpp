@@ -1,5 +1,5 @@
 // What the character component keeps of the player besides the character record: the unlocked emotes (<char><ue>)
-// and what unlocking one tells the client, and the world respawn checkpoints (<res>).
+// and what unlocking one tells the client, the world respawn checkpoints (<res>) and the name billboard.
 #include "GameDependencies.h"
 
 #include "CDClientDatabase.h"
@@ -163,4 +163,28 @@ TEST_F(CharacterComponentStateTests, ReachingARespawnPointSetsTheCheckpoint) {
 	component->SetRespawnPos(NiPoint3(3.0f, 4.0f, 5.0f));
 	EXPECT_TRUE(component->HasBeenToWorld(world));
 	EXPECT_EQ(component->GetRespawnPoint(world), NiPoint3(3.0f, 4.0f, 5.0f));
+}
+
+// Turning the nameplate off tells every client; turning it on again makes the billboard for the others and hides it
+// from the player's own client
+TEST_F(CharacterComponentStateTests, BillboardToggle) {
+	auto* const server = static_cast<dServerMock*>(Game::server);
+	EXPECT_TRUE(component->GetBillboardVisible());
+	component->SetBillboardVisible(true);
+	EXPECT_TRUE(server->GetSentPackets().empty());
+
+	component->SetBillboardVisible(false);
+	EXPECT_FALSE(component->GetBillboardVisible());
+	EXPECT_EQ(SentGameMessageIds(server->GetSentPackets()), (std::vector<MessageType::Game>{ MessageType::Game::SET_NAME_BILLBOARD_STATE }));
+	EXPECT_TRUE(server->GetSentPackets()[0].broadcast);
+	component->SetBillboardVisible(false);
+	EXPECT_EQ(server->GetSentPackets().size(), 1u);
+
+	server->ClearSentPackets();
+	component->SetBillboardVisible(true);
+	EXPECT_TRUE(component->GetBillboardVisible());
+	EXPECT_EQ(SentGameMessageIds(server->GetSentPackets()), (std::vector<MessageType::Game>{ MessageType::Game::SET_NAME_BILLBOARD_STATE,
+		MessageType::Game::SHOW_BILLBOARD_INTERACT_ICON, MessageType::Game::SET_NAME_BILLBOARD_STATE }));
+	EXPECT_EQ(server->GetSentPackets()[2].sysAddr, ClientAddress());
+	EXPECT_FALSE(server->GetSentPackets()[2].broadcast);
 }
