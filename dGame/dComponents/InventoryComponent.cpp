@@ -1,4 +1,5 @@
 #include "InventoryComponent.h"
+#include "PropertyEditorComponent.h"
 #include "User.h"
 #include "PetControlComponent.h"
 #include "Profiler.h"
@@ -1204,7 +1205,7 @@ void InventoryComponent::EquipItem(Item* item, const bool skipChecks) {
 			return;
 		}
 
-		const auto building = character->GetBuildMode();
+		const auto building = PropertyEditorComponent::InBuildMode(m_Parent);
 
 		const auto type = static_cast<eItemType>(item->GetInfo().itemType);
 
@@ -2366,10 +2367,8 @@ void InventoryComponent::OnMoveItemBetweenInventoryTypes(const GameMessages::Mov
 		}
 	}
 
-	if (m_Parent->GetCharacter()) {
-		if (m_Parent->GetCharacter()->GetBuildMode()) {
-			showFlyingLoot = false;
-		}
+	if (m_Parent->GetCharacter() && PropertyEditorComponent::InBuildMode(m_Parent)) {
+		showFlyingLoot = false;
 	}
 
 	MoveItemToInventory(item, msg.inventoryTypeB, msg.stackCount, showFlyingLoot);

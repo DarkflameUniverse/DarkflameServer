@@ -1,4 +1,5 @@
 #include "WorldMigration.h"
+#include "PropertyEditorComponent.h"
 #include "ZoneMessages.h"
 #include "MasterPackets.h"
 
@@ -227,11 +228,10 @@ namespace {
 		for (auto* player : players) {
 			if (!player || g_Leaving.contains(player->GetSystemAddress())) continue;
 			if (active.budget < 1.0f) break;
-			auto* character = player->GetCharacter();
 			const auto* const trade = player->GetComponent<TradeComponent>();
 			const bool inTrade = trade && trade->IsTrading();
 			auto& waited = active.waiting[player->GetObjectID()];
-			const auto decision = DecidePlayer(inTrade, character && character->GetBuildMode(), player->GetIsDead(), waited, active.order.maxWaitSeconds);
+			const auto decision = DecidePlayer(inTrade, PropertyEditorComponent::InBuildMode(player), player->GetIsDead(), waited, active.order.maxWaitSeconds);
 			if (decision == ePlayerDecision::WAIT) {
 				waited += deltaTime;
 				continue;

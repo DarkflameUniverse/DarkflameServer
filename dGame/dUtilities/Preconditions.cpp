@@ -1,4 +1,5 @@
 #include "Preconditions.h"
+#include "PropertyEditorComponent.h"
 #include "FlagComponent.h"
 
 #include "Game.h"
@@ -182,7 +183,7 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 	case PreconditionType::WithinShape:
 		return true; // Client checks this one
 	case PreconditionType::InBuild:
-		return character->GetBuildMode();
+		return PropertyEditorComponent::InBuildMode(player);
 	case PreconditionType::TeamCheck:
 		// The player's team in the zone control object's minigame (MiniGameGetTeam); no team fails
 		return MinigameTeamPasses(MiniGameControlComponent::GetZoneTeam(player->GetObjectID()), value);

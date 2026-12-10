@@ -1,4 +1,5 @@
 #include "BuildingMessages.h"
+#include "PropertyEditorComponent.h"
 
 #include "PlayerManager.h"
 #include "BitStreamUtils.h"
@@ -266,7 +267,7 @@ namespace GameMessages {
 			confirmedStartPos = player.GetPosition();
 		}
 
-		player.GetCharacter()->SetBuildMode(msg.start);
+		if (auto* const editor = player.GetComponent<PropertyEditorComponent>()) editor->SetBuildMode(msg.start);
 
 		LOG("Sending build mode confirm (%i): (%d) (%i) (%d) (%i) (%llu)", buildArea.GetLOT(), msg.start, msg.distanceType, msg.modePaused, msg.modeValue, msg.playerId);
 

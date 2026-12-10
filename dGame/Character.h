@@ -333,18 +333,6 @@ public:
 	void SetEntity(Entity* entity) { m_OurEntity = entity; }
 
 	/**
-	 * Gets the current build mode of the character (on or off)
-	 * @return the current build mode of the character
-	 */
-	bool GetBuildMode() const { return m_BuildMode; }
-
-	/**
-	 * Sets the current build mode for the character (either on or off)
-	 * @param buildMode the build mode to set
-	 */
-	void SetBuildMode(bool buildMode);
-
-	/**
 	 * Gets the title of an announcement that a character made (reserved for GMs)
 	 * @return the title of the announcement a character made
 	 */
@@ -464,11 +452,6 @@ private:
 	/**
 	 * The current amount of coins of this character
 	 */
-
-	/**
-	 * Whether the character is building
-	 */
-	bool m_BuildMode{};
 
 	/**
 	 * The items equipped by the character on world load

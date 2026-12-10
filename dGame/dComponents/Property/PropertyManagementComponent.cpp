@@ -1,4 +1,5 @@
 #include "PropertyManagementComponent.h"
+#include "PropertyEditorComponent.h"
 #include "ObjectMessages.h"
 #include "PropertyRent.h"
 #include "ChatPackets.h"
@@ -171,7 +172,7 @@ void PropertyManagementComponent::UpdateBuildRights() {
 			confirmed.playerId = id;
 			confirmed.startPos = player->GetPosition();
 			confirmed.Send(player->GetSystemAddress());
-			if (player->GetCharacter()) player->GetCharacter()->SetBuildMode(false);
+			if (auto* const editor = player->GetComponent<PropertyEditorComponent>()) editor->SetBuildMode(false);
 			EndBuilding(*player);
 			Game::zoneManager->GetZoneControlObject()->OnZonePropertyEditEnd();
 			ChatPackets::SendSystemMessage(player->GetSystemAddress(), u"You can't build on this property any more.");

@@ -6,8 +6,11 @@
 #include "Logger.h"
 #include "PropertyManagementComponent.h"
 #include "PropertyMessages.h"
+#include "BuildingMessages.h"
+#include "dZoneManager.h"
 
 PropertyEditorComponent::PropertyEditorComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
+	RegisterMsg(&PropertyEditorComponent::MsgBuildModeSet);
 	RegisterMsg(&PropertyEditorComponent::MsgPropertyEditorBegin);
 	RegisterMsg(&PropertyEditorComponent::MsgPropertyEditorEnd);
 	RegisterMsg(&PropertyEditorComponent::MsgPropertyContentsFromClient);
@@ -15,6 +18,30 @@ PropertyEditorComponent::PropertyEditorComponent(Entity* parent, const int32_t c
 	RegisterMsg(&PropertyEditorComponent::MsgUpdateModelFromClient);
 	RegisterMsg(&PropertyEditorComponent::MsgDeleteModelFromClient);
 	RegisterMsg(&PropertyEditorComponent::MsgUpdatePropertyOrModelForFilterCheck);
+}
+
+void PropertyEditorComponent::SetBuildMode(const bool buildMode) {
+	m_BuildMode = buildMode;
+
+	auto* const controller = Game::zoneManager->GetZoneControlObject();
+	if (controller) controller->OnFireEventServerSide(m_Parent, buildMode ? "OnBuildModeEnter" : "OnBuildModeLeave");
+}
+
+bool PropertyEditorComponent::InBuildMode(const Entity* const player) {
+	const auto* const editor = player ? player->GetComponent<PropertyEditorComponent>() : nullptr;
+	return editor && editor->IsBuilding();
+}
+
+bool PropertyEditorComponent::MsgBuildModeSet(GameMessages::NetGameMsgEvent<GameMessages::BuildModeSet>& event) {
+	// The client sends it for its own character
+	if (!event.sender || event.sender != m_Parent) {
+		LOG("Object %llu of a build mode change is not the player that sent it", m_Parent->GetObjectID());
+		return false;
+	}
+	LOG("Set build mode to (%d) for (%llu)", event.msg.start, m_Parent->GetObjectID());
+
+	SetBuildMode(event.msg.start);
+	return true;
 }
 
 PropertyManagementComponent* PropertyEditorComponent::PropertyToEdit() const {

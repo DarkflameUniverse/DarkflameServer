@@ -1,4 +1,5 @@
 #include "TriggerComponent.h"
+#include "PropertyEditorComponent.h"
 #include "ZoneMessages.h"
 #include "eTriggerEventType.h"
 #include "EntityManager.h"
@@ -361,15 +362,15 @@ void TriggerComponent::HandlePlayCinematic(Entity* targetEntity, std::vector<std
 }
 
 void TriggerComponent::HandleToggleBBB(Entity* targetEntity, std::string args) {
-	auto* character = targetEntity->GetCharacter();
-	if (!character) {
-		LOG_DEBUG("Character was not found!");
+	auto* const editor = targetEntity->GetComponent<PropertyEditorComponent>();
+	if (!editor) {
+		LOG_DEBUG("Property editor was not found!");
 		return;
 	}
-	bool buildMode = !(character->GetBuildMode());
+	bool buildMode = !editor->IsBuilding();
 	if (args == "enter") buildMode = true;
 	else if (args == "exit") buildMode = false;
-	character->SetBuildMode(buildMode);
+	editor->SetBuildMode(buildMode);
 }
 
 void TriggerComponent::HandleUpdateMission(Entity* targetEntity, std::vector<std::string> argArray) {
