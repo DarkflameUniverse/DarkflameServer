@@ -114,6 +114,10 @@ A web dashboard for running and moderating a server, started and supervised by m
   client's own check: the turn in is dropped and nothing is granted.
   Odd `<flag>` children and duplicate `<res>` checkpoints are now kept as read, and a flag task counts a target that
   is also in its target group once.
+  Build mode: the player's property editor component keeps the player's build mode and tells the zone control
+  object's script (OnBuildModeEnter / OnBuildModeLeave); it answers going in and out of build mode and arranging
+  again, and the inventory component moves the temp models back to the models. Hardcore mode's settings belong to
+  the destroyable component. Both are pinned by tests and behave as before (build mode is not saved).
 * **Replica updates as live wrote them (2026-12-09):** the blocks live wrote differently now match it: an enemy's
   combat AI with its 0 health, a player's forced movement with the current activity, no combat AI in a tamed pet's
   construction, the driver's ping and wheel lock in vehicle frames, a sound trigger's mixer result, and the shooting
