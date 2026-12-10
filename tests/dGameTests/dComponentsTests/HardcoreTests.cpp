@@ -121,7 +121,7 @@ protected:
 		Reload();
 	}
 	// The server reads the hardcore settings once it has set the zone up, and again whenever the config reloads
-	static void LoadHardcoreConfig() { Game::entityManager->Initialize(); }
+	static void LoadHardcoreConfig() { DestroyableComponent::InitializeHardcoreConfig(); }
 	static void Reload() { Game::config->ReloadConfig(); } // runs the handlers that read the settings
 
 	static void Revive(Entity& entity) {
