@@ -5,6 +5,7 @@
 
 #include "CDClientDatabase.h"
 #include "Character.h"
+#include "CharacterComponent.h"
 #include "ChatPackets.h"
 #include "Database.h"
 #include "DashboardNotify.h"
@@ -54,19 +55,20 @@ namespace {
 	void Charge(LWOOBJID playerId) {
 		auto* player = Game::entityManager->GetEntity(playerId);
 		auto* character = player ? player->GetCharacter() : nullptr;
-		if (!character || !PropertyRent::Enabled()) return;
+		auto* const characterComponent = player ? player->GetComponent<CharacterComponent>() : nullptr;
+		if (!character || !characterComponent || !PropertyRent::Enabled()) return;
 
 		const auto grace = GraceSeconds();
 		for (const auto& property : Database::Get()->GetPropertiesOfOwner(character->GetID())) {
 			const auto rate = PropertyRent::RateFor(property.zoneId);
 			const auto now = Now();
-			const auto decision = PropertyRentRules::Decide(rate, property.rentDue, now, character->GetCoins(), grace);
+			const auto decision = PropertyRentRules::Decide(rate, property.rentDue, now, characterComponent->GetCoins(), grace);
 			const auto name = property.name.empty() ? "your property" : property.name;
 			switch (decision.outcome) {
 			case PropertyRentRules::eOutcome::NOT_DUE:
 				break;
 			case PropertyRentRules::eOutcome::PAID:
-				character->SetCoins(character->GetCoins() - decision.charge, eLootSourceType::PROPERTY);
+				characterComponent->SetCoins(characterComponent->GetCoins() - decision.charge, eLootSourceType::PROPERTY);
 				Database::Get()->SetPropertyRent(property.id, decision.charge, decision.newDue);
 				DashboardNotify::Changed("properties", property.id);
 				LOG("Charged %lld coins rent for property %llu of %llu:%s", decision.charge, property.id, character->GetID(), character->GetName().c_str());
