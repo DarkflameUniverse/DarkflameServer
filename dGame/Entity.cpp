@@ -524,9 +524,6 @@ void Entity::Initialize() {
 		if (m_Character) component->LoadFromSaveData(m_Character->GetXMLDoc());
 	}
 
-	// After the handlers of the components: the shooting galleries' scripts hear of a message box answer
-	RegisterMsg(&Entity::MsgMessageBoxRespond);
-
 	// Every component exists: the client's Startup step
 	for (auto* const component : m_ComponentList) component->Startup();
 	m_ComponentsStarted = true;
@@ -1688,20 +1685,6 @@ void Entity::RegisterMsg(const MessageType::Game msgId, std::function<bool(GameM
 	// After every handler of the same or an earlier order
 	const auto position = std::ranges::find_if(handlers, [order](const MsgHandler& other) { return other.order > order; });
 	handlers.insert(position, MsgHandler{ order, std::move(handler) });
-}
-
-bool Entity::MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event) {
-	auto* const user = GameMessages::BoxAnswerer(event, this);
-	if (!user) return false;
-
-	// A server send to each gallery naming the player that answered: its script component passes it to the script; its
-	// other handlers take only a client's answer
-	for (auto* const shootingGallery : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SHOOTING_GALLERY)) {
-		GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond> forward(event.msg);
-		forward.sender = user;
-		shootingGallery->HandleMsg(forward);
-	}
-	return true;
 }
 
 bool Entity::MsgFireEventServerSide(GameMessages::NetGameMsgEvent<GameMessages::FireEventServerSide>& event) {

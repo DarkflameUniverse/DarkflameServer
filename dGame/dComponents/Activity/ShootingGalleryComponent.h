@@ -9,6 +9,7 @@
 namespace GameMessages {
 	struct UpdateShootingGalleryRotation;
 	struct ShootingGalleryFire;
+	struct MessageBoxRespond;
 }
 
 /**
@@ -134,6 +135,8 @@ public:
 	// it as OnShootingGalleryFire).
 	bool MsgUpdateShootingGalleryRotation(GameMessages::NetGameMsgEvent<GameMessages::UpdateShootingGalleryRotation>& event);
 	bool MsgShootingGalleryFire(GameMessages::NetGameMsgEvent<GameMessages::ShootingGalleryFire>& event);
+	// The gallery's own boxes (start and stop, shown by its client component) answered by the player in the cannon
+	bool MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event);
 
 	// The cannon's user the clients get while a player is in it, as live; the server keeps the real player in
 	// m_CurrentPlayerID

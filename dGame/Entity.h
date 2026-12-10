@@ -211,9 +211,6 @@ public:
 	// to, never at another player, and never naming another player as the sender.
 	bool MsgFireEventServerSide(GameMessages::NetGameMsgEvent<GameMessages::FireEventServerSide>& event);
 
-	// A message box answer reaches the scripts of the shooting galleries as well, after the components of the object it
-	// is for (registered once they all exist)
-	bool MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event);
 
 	// This is expceted to never return nullptr, an assert checks this.
 	CppScripts::Script* const GetScript() const;

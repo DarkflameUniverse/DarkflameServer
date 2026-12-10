@@ -166,27 +166,51 @@ TEST_F(BoxReceivedTests, ActivityLobbyAnswerIsForTheAnswerer) {
 	EXPECT_TRUE(Deliver(*activity, msg, entity.get()));
 }
 
-// The shooting galleries' scripts hear of every answer after the script of the object it is for.
-TEST_F(BoxReceivedTests, GalleriesHearAfterTheObjectsScript) {
+// An answer to an object reaches that object's script alone: the shooting galleries' scripts do not hear of the boxes of
+// other objects (the gallery's zone control passes on what its cannon needs)
+TEST_F(BoxReceivedTests, GalleriesDoNotHearTheBoxesOfOtherObjects) {
 	BoxProbe galleryScript{ &order, "gallery" };
 	auto gallery = std::make_unique<Entity>(OBJECT + 2, info);
 	gallery->AddComponent<ShootingGalleryComponent>(-1);
 	gallery->AddComponent<ScriptComponent>(-1)->SetScript(&galleryScript);
 	Game::entityManager->_addEntity(gallery.get());
-	// Entity::Initialize registers this once the components exist; these entities are built by hand
-	object->RegisterMsg(MessageType::Game::MESSAGE_BOX_RESPOND, [this](GameMessages::GameMsg& msg) {
-		return object->MsgMessageBoxRespond(static_cast<GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>&>(msg));
-		});
 
 	GameMessages::MessageBoxRespond msg;
 	EXPECT_FALSE(Deliver(*object, msg, nullptr));
-	EXPECT_EQ(galleryScript.boxes, 0);
 	EXPECT_TRUE(Deliver(*object, msg, entity.get()));
-	EXPECT_EQ(order, (std::vector<std::string>{ "object", "gallery" }));
+	EXPECT_EQ(order, (std::vector<std::string>{ "object" }));
+	EXPECT_EQ(galleryScript.boxes, 0);
+	// A box of the gallery's own is heard by its script, once
+	msg.identifier = u"Shooting_Gallery_Stop";
+	EXPECT_TRUE(Deliver(*gallery, msg, entity.get()));
+	EXPECT_EQ(galleryScript.boxes, 1);
 	EXPECT_EQ(galleryScript.lastUser, PLAYER);
-	// Not for another player's box
-	EXPECT_FALSE(Deliver(*other, msg, entity.get()));
+	EXPECT_EQ(galleryScript.lastIdentifier, u"Shooting_Gallery_Stop");
+	// A server send naming nobody is no answer
+	GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond> internal(msg);
+	EXPECT_FALSE(gallery->HandleMsg(internal));
+	EXPECT_EQ(galleryScript.boxes, 1);
 	Game::entityManager->_removeEntity(OBJECT + 2);
+}
+
+// The gallery takes its own start and stop boxes from the player in the cannon only
+TEST_F(BoxReceivedTests, TheGalleryTakesItsBoxesFromThePlayerInTheCannon) {
+	Entity gallery(OBJECT + 3, info);
+	auto* const component = gallery.AddComponent<ShootingGalleryComponent>(-1);
+	GameMessages::MessageBoxRespond msg;
+	msg.iButton = 1;
+	for (const auto* const identifier : { u"Shooting_Gallery_Start", u"Shooting_Gallery_Stop" }) {
+		msg.identifier = identifier;
+		EXPECT_FALSE(Deliver(gallery, msg, entity.get())); // nobody is in the cannon
+	}
+	component->SetCurrentPlayerID(PLAYER);
+	for (const auto* const identifier : { u"Shooting_Gallery_Start", u"Shooting_Gallery_Stop" }) {
+		msg.identifier = identifier;
+		EXPECT_TRUE(Deliver(gallery, msg, entity.get()));
+		EXPECT_FALSE(Deliver(gallery, msg, other.get())); // another player
+	}
+	msg.identifier = u"Shooting_Gallery_Retry"; // the zone control's
+	EXPECT_FALSE(Deliver(gallery, msg, entity.get()));
 }
 
 TEST_F(BoxReceivedTests, CinematicUpdateIsOnlyHandledForTheSender) {
@@ -216,31 +240,4 @@ TEST_F(BoxReceivedTests, CinematicUpdateReachesEveryScriptOnce) {
 	EXPECT_EQ(script.cinematics, 1);
 	EXPECT_EQ(otherScript.cinematics, 1);
 	EXPECT_EQ(otherScript.lastUser, PLAYER);
-}
-
-// The galleries hear of an answer through their handlers: the script once, the gallery's activity not at all (it takes
-// only a client's answer to itself)
-TEST_F(BoxReceivedTests, GalleriesHearAnAnswerOnlyInTheirScript) {
-	BoxProbe galleryScript;
-	auto gallery = std::make_unique<Entity>(OBJECT + 3, info);
-	gallery->AddComponent<ShootingGalleryComponent>(-1);
-	gallery->AddComponent<ScriptComponent>(-1)->SetScript(&galleryScript);
-	gallery->AddComponent<ScriptedActivityComponent>(-1);
-	Game::entityManager->_addEntity(gallery.get());
-	object->RegisterMsg(MessageType::Game::MESSAGE_BOX_RESPOND, [this](GameMessages::GameMsg& msg) {
-		return object->MsgMessageBoxRespond(static_cast<GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>&>(msg));
-		});
-
-	GameMessages::MessageBoxRespond msg;
-	msg.identifier = u"Shooting_Gallery_Retry";
-	EXPECT_TRUE(Deliver(*object, msg, entity.get()));
-	EXPECT_EQ(galleryScript.boxes, 1);
-	EXPECT_EQ(galleryScript.lastUser, PLAYER);
-	EXPECT_EQ(galleryScript.lastIdentifier, u"Shooting_Gallery_Retry");
-
-	// A server send naming nobody is no answer
-	GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond> internal(msg);
-	EXPECT_FALSE(gallery->HandleMsg(internal));
-	EXPECT_EQ(galleryScript.boxes, 1);
-	Game::entityManager->_removeEntity(OBJECT + 3);
 }
