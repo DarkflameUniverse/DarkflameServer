@@ -12,6 +12,25 @@
 #include "eEndBehavior.h"
 #include "eStateChangeType.h"
 
+namespace {
+	// The players this tube is teleporting (its "teleportingPlayerTable" self variable, as the original script):
+	// a player in it is not started again by this tube until the teleport ends
+	constexpr auto TeleportingPlayersVar = u"teleportingPlayerTable";
+
+	bool IsTeleporting(const Entity& self, const LWOOBJID playerID) {
+		const auto& players = self.GetVar<std::vector<LWOOBJID>>(TeleportingPlayersVar);
+		return std::ranges::find(players, playerID) != players.end();
+	}
+
+	void SetTeleporting(Entity& self, const LWOOBJID playerID, const bool teleporting) {
+		auto players = self.GetVar<std::vector<LWOOBJID>>(TeleportingPlayersVar);
+		const auto iter = std::ranges::find(players, playerID);
+		if (teleporting && iter == players.end()) players.push_back(playerID);
+		else if (!teleporting && iter != players.end()) players.erase(iter);
+		self.SetVar<std::vector<LWOOBJID>>(TeleportingPlayersVar, players);
+	}
+}
+
 void NtAssemblyTubeServer::OnStartup(Entity* self) {
 	self->SetProximityRadius(5, "teleport");
 }
@@ -23,7 +42,8 @@ void NtAssemblyTubeServer::RegisterMessages(CppScripts::ScriptRegistrar& registr
 
 void NtAssemblyTubeServer::OnPlayerLoaded(Entity* self, GameMessages::PlayerLoadedEvent& event) {
 	[[maybe_unused]] Entity* player = event.sender;
-
+	// A player back from a teleport that never ended (they left the world during it) can use the tube again
+	if (player) SetTeleporting(*self, player->GetObjectID(), false);
 }
 
 void NtAssemblyTubeServer::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg) {
@@ -47,11 +67,9 @@ void NtAssemblyTubeServer::OnProximityUpdate(Entity* self, GameMessages::Proximi
 void NtAssemblyTubeServer::RunAssemblyTube(Entity* self, Entity* player) {
 	const auto playerID = player->GetObjectID();
 
-	const auto iter = m_TeleportingPlayerTable.find(playerID);
-	if (iter == m_TeleportingPlayerTable.end()) m_TeleportingPlayerTable[playerID] = false;
-	const auto bPlayerBeingTeleported = m_TeleportingPlayerTable[playerID];
+	if (player->IsPlayer() && !IsTeleporting(*self, playerID)) {
+		SetTeleporting(*self, playerID, true);
 
-	if (player->IsPlayer() && !bPlayerBeingTeleported) {
 		auto teleCinematic = self->GetVar<std::u16string>(u"Cinematic");
 
 		GameMessages::SetStunned stun;
@@ -142,7 +160,7 @@ void NtAssemblyTubeServer::TeleportPlayer(Entity* self, Entity* player) {
 void NtAssemblyTubeServer::UnlockPlayer(Entity* self, Entity* player) {
 	const auto playerID = player->GetObjectID();
 
-	m_TeleportingPlayerTable[playerID] = false;
+	SetTeleporting(*self, playerID, false);
 
 	GameMessages::SetStunned stun;
 	stun.target = playerID;

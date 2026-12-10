@@ -204,23 +204,54 @@ TEST_F(ScriptStatePerObjectTests, LupTeleportChoiceBoxIsEachDoorsEveryTime) {
 
 // L_NT_ASSEMBLYTUBE_SERVER / L_NT_PARADOXTELE_SERVER: a player being teleported by a tube is not started again by
 // that tube until the teleport ends
-TEST_F(ScriptStatePerObjectTests, AssemblyTubeNeverMarksAPlayerTeleporting) {
-	NtAssemblyTubeServer script;
-	auto& tube = MakeObject(&script);
-	Server().ClearSentPackets();
-	Enter(tube, *player, "teleport");
-	Enter(tube, *player, "teleport");
-	// (never marked) the second entry starts a second teleport
-	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::SET_STUNNED), 2u);
+template<typename Tube>
+void ExpectTubeTeleportsOncePerPlayer(Tube& script, Entity& tube, Entity& otherTube, Entity& player, Entity& otherPlayer, dServerMock& server,
+	const std::function<void(Entity&, Entity&)>& enter, const float firstWait) {
+	const auto stuns = [&server]() { return CountSent(server.GetSentPackets(), MessageType::Game::SET_STUNNED); };
+	server.ClearSentPackets();
+	enter(tube, player);
+	EXPECT_EQ(stuns(), 1u);
+	EXPECT_EQ(tube.GetVar<std::vector<LWOOBJID>>(u"teleportingPlayerTable"), std::vector<LWOOBJID>{ player.GetObjectID() });
+	// Entering again while being teleported starts nothing
+	enter(tube, player);
+	EXPECT_EQ(stuns(), 1u);
+	// Another tube and another player are not held up by it
+	enter(otherTube, player);
+	EXPECT_EQ(stuns(), 2u);
+	enter(tube, otherPlayer);
+	EXPECT_EQ(stuns(), 3u);
+	EXPECT_EQ(otherTube.GetVar<std::vector<LWOOBJID>>(u"teleportingPlayerTable"), std::vector<LWOOBJID>{ player.GetObjectID() });
+	// The teleport ends (the player is moved, then unlocked; both unlocks pop a stun): the tube takes them again.
+	// (A callback timer starts on the tick after it is added.)
+	tube.Update(0.0f);
+	tube.Update(firstWait + 0.1f);
+	tube.Update(0.0f);
+	tube.Update(2.1f);
+	EXPECT_EQ(tube.GetVar<std::vector<LWOOBJID>>(u"teleportingPlayerTable"), std::vector<LWOOBJID>{});
+	enter(tube, player);
+	EXPECT_EQ(stuns(), 6u);
+	// A player who loads in while still listed (left the world during a teleport) is taken off the list
+	GameMessages::PlayerLoadedEvent loaded;
+	loaded.msg.playerID = player.GetObjectID();
+	loaded.sender = &player;
+	ScriptComponent::Forward(otherTube, loaded);
+	EXPECT_EQ(otherTube.GetVar<std::vector<LWOOBJID>>(u"teleportingPlayerTable"), std::vector<LWOOBJID>{});
 }
 
-TEST_F(ScriptStatePerObjectTests, ParadoxTeleNeverMarksAPlayerTeleporting) {
+TEST_F(ScriptStatePerObjectTests, AssemblyTubeTeleportsAPlayerOnceAtATime) {
+	NtAssemblyTubeServer script;
+	auto& tube = MakeObject(&script);
+	auto& otherTube = MakeObject(&script);
+	ExpectTubeTeleportsOncePerPlayer(script, tube, otherTube, *player, *otherPlayer, Server(),
+		[this](Entity& object, Entity& user) { Enter(object, user, "teleport"); }, 3.0f);
+}
+
+TEST_F(ScriptStatePerObjectTests, ParadoxTeleTeleportsAPlayerOnceAtATime) {
 	NtParadoxTeleServer script;
 	auto& tube = MakeObject(&script);
-	Server().ClearSentPackets();
-	Enter(tube, *player, "teleport");
-	Enter(tube, *player, "teleport");
-	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::SET_STUNNED), 2u);
+	auto& otherTube = MakeObject(&script);
+	ExpectTubeTeleportsOncePerPlayer(script, tube, otherTube, *player, *otherPlayer, Server(),
+		[this](Entity& object, Entity& user) { Enter(object, user, "teleport"); }, 2.0f);
 }
 
 // L_AG_SHIP_PLAYER_SHOCK_SERVER: a console that is sparking ignores uses until its sparks stop; another console does not

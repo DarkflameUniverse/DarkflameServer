@@ -11,7 +11,4 @@ public:
 	void OnProximityUpdate(Entity* self, GameMessages::ProximityUpdate& msg);
 	void TeleportPlayer(Entity* self, Entity* player);
 	void UnlockPlayer(Entity* self, Entity* player);
-
-private:
-	std::map<LWOOBJID, bool> m_TeleportingPlayerTable;
 };
