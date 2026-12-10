@@ -393,6 +393,10 @@ public:
 
 	void SetRespawnRot(const NiQuaternion& rotation);
 
+	// Whether the player's name billboard (the nameplate) shows to the other players; a GM can turn it off
+	bool GetBillboardVisible() const { return m_BillboardVisible; }
+	void SetBillboardVisible(bool visible);
+
 	// The world respawn checkpoints (<res><r w x y z/>): where a death respawns in each world the player has been to
 	void SetRespawnPoint(LWOMAPID map, const NiPoint3& point) { m_WorldRespawnCheckpoints[map] = point; }
 	const NiPoint3& GetRespawnPoint(LWOMAPID map) const;
@@ -865,6 +869,9 @@ private:
 	SystemAddress m_SystemAddress;
 
 	NiPoint3 m_respawnPos;
+
+	// Whether the name billboard shows (not saved)
+	bool m_BillboardVisible = true;
 
 	// The respawn checkpoint of each world the player has been to
 	std::map<LWOMAPID, NiPoint3> m_WorldRespawnCheckpoints;

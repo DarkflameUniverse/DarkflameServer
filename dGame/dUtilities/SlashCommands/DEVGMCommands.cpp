@@ -133,12 +133,13 @@ namespace DEVGMCommands {
 	void ToggleNameplate(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 		if ((Game::config->GetValue("allow_nameplate_off") != "1" && entity->GetGMLevel() < eGameMasterLevel::DEVELOPER)) return;
 
-		auto* character = entity->GetCharacter();
-		if (character && character->GetBillboardVisible()) {
-			character->SetBillboardVisible(false);
+		auto* const characterComponent = entity->GetComponent<CharacterComponent>();
+		if (!characterComponent) return;
+		if (characterComponent->GetBillboardVisible()) {
+			characterComponent->SetBillboardVisible(false);
 			GameMessages::SlashCommandTextFeedback(entity->GetObjectID(), u"Your nameplate has been turned off and is not visible to players currently in this zone.").SendToClient(entity->GetSystemAddress());
 		} else {
-			character->SetBillboardVisible(true);
+			characterComponent->SetBillboardVisible(true);
 			GameMessages::SlashCommandTextFeedback(entity->GetObjectID(), u"Your nameplate is now on and visible to all players.").SendToClient(entity->GetSystemAddress());
 		}
 	}
