@@ -19,6 +19,7 @@
 #include "CDScriptComponentTable.h"
 #include "CDSkillBehaviorTable.h"
 #include "CDBehaviorTemplateTable.h"
+#include "../TestTempDir.h"
 
 // Item set passive abilities come from the CDClient (DarkInspiration set skills) and the item
 // scripts linked to the set items (equipmenttriggers). These tests check both against the values
@@ -117,9 +118,7 @@ namespace {
 	class ClientRes {
 	public:
 		explicit ClientRes(const std::map<std::string, std::string>& scripts) {
-			// ctest runs tests (and other checkouts' ctests) at the same time: the folder is this process's own
-			m_Root = std::filesystem::temp_directory_path() / (std::string("dlu_set_trigger_test_") + std::to_string(getpid()) + "_" + ::testing::UnitTest::GetInstance()->current_test_info()->name());
-			std::filesystem::remove_all(m_Root);
+			m_Root = m_Temp.Path();
 			std::filesystem::create_directories(m_Root / "res" / "scripts" / "equipmenttriggers");
 			std::ofstream(m_Root / "res" / "CDServer.sqlite").close(); // marks an unpacked client
 			for (const auto& [name, text] : scripts) {
@@ -135,10 +134,10 @@ namespace {
 			delete Game::assetManager;
 			Game::assetManager = nullptr;
 			ItemSetPassiveAbility::ClearStatTriggerCache();
-			std::filesystem::remove_all(m_Root);
 		}
 
 	private:
+		TestTempDir m_Temp{ "set_trigger" };
 		std::filesystem::path m_Root;
 	};
 

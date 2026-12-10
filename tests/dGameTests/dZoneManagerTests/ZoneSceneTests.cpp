@@ -11,6 +11,7 @@
 #include "TerrainTestWriter.h"
 #include "Zone.h"
 #include "dZoneManager.h"
+#include "../../TestTempDir.h"
 
 using namespace TerrainTestWriter;
 
@@ -23,11 +24,12 @@ namespace CDZoneTableTable {
 class ZoneSceneTest : public GameDependenciesTest {
 protected:
 	static constexpr LWOMAPID TEST_MAP = 9990;
+	TestTempDir m_Temp{ "zone_scene" };
 	std::filesystem::path root;
 
 	void SetUp() override {
 		SetUpDependencies();
-		root = std::filesystem::temp_directory_path() / (std::string("dlu_zone_scene_test_") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
+		root = m_Temp.Path();
 		std::filesystem::create_directories(root / "res" / "maps" / "testzone");
 		std::ofstream(root / "res" / "CDServer.sqlite").close(); // marks an unpacked client
 		Game::assetManager = new AssetManager(root);
@@ -42,7 +44,6 @@ protected:
 		CDZoneTableTable::entries.erase(TEST_MAP);
 		delete Game::assetManager;
 		Game::assetManager = nullptr;
-		std::filesystem::remove_all(root);
 		TearDownDependencies();
 	}
 

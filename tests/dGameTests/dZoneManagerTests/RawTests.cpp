@@ -10,6 +10,7 @@
 #include "Raw.h"
 #include "SceneColor.h"
 #include "TerrainTestWriter.h"
+#include "../../TestTempDir.h"
 
 using namespace TerrainTestWriter;
 
@@ -347,7 +348,8 @@ TEST_F(RawTest, WritesTheTerrainMeshAsObj) {
 	Raw::TerrainMesh mesh;
 	mesh.vertices = { Raw::SceneVertex(NiPoint3(0.0f, 1.0f, 2.0f), 1), Raw::SceneVertex(NiPoint3(3.0f, 4.0f, 5.0f), 200), Raw::SceneVertex() };
 	mesh.triangles = { 0, 1, 2 };
-	const auto path = (std::filesystem::temp_directory_path() / "dlu_raw_test.obj").string();
+	TestTempDir temp("raw");
+	const auto path = (temp / "raw_test.obj").string();
 	ASSERT_TRUE(Raw::WriteTerrainMeshToOBJ(mesh, path));
 
 	std::vector<std::string> lines;
