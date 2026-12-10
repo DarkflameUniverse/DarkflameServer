@@ -109,8 +109,8 @@ protected:
 	}
 
 	// The two places a coin change goes through
-	int64_t Coins() const { return character->GetCoins(); }
-	void SetCoins(const int64_t coins, const eLootSourceType source, const CoinSource& coinSource = {}) { character->SetCoins(coins, source, coinSource); }
+	int64_t Coins() const { return player->GetComponent<CharacterComponent>()->GetCoins(); }
+	void SetCoins(const int64_t coins, const eLootSourceType source, const CoinSource& coinSource = {}) { player->GetComponent<CharacterComponent>()->SetCoins(coins, source, coinSource); }
 
 	std::vector<PacketBytes> SentSetCurrency() const {
 		std::vector<PacketBytes> sent;

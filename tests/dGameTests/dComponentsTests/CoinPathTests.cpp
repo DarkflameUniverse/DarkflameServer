@@ -142,8 +142,8 @@ protected:
 	}
 
 	// The two places a coin change goes through
-	static int64_t Coins(const Player& p) { return p.character->GetCoins(); }
-	static void SetCoins(Player& p, const int64_t coins) { p.character->SetCoins(coins, eLootSourceType::NONE); }
+	static int64_t Coins(const Player& p) { return p.entity->GetComponent<CharacterComponent>()->GetCoins(); }
+	static void SetCoins(Player& p, const int64_t coins) { p.entity->GetComponent<CharacterComponent>()->SetCoins(coins, eLootSourceType::NONE); }
 
 	// The SetCurrency messages sent while running f, by their new totals
 	static std::vector<int64_t> SetCurrencyTotals(const std::function<void()>& f) {

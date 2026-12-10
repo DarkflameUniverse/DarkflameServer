@@ -22,6 +22,7 @@
 struct ObjectLoadState;
 
 enum class eGameActivity : uint32_t;
+enum class eLootSourceType : uint32_t;
 
 class Item;
 
@@ -56,6 +57,23 @@ namespace GameMessages {
 /**
  * The statistics that can be achieved per zone
  */
+/**
+ * Where a coin change came from, as live filled SetCurrency (18,417 live SetCurrency):
+ * pickups carry the position the client picked the coins up at (the client starts the coin animation there);
+ * mission, achievement and activity rewards name the player (LOT 1); vendors name the vendor and its LOT;
+ * trades carry the trade ID. Everything else (death, mail) names nothing.
+ */
+struct CoinSource {
+	NiPoint3 position{ NiPoint3Constant::ZERO };
+	LWOOBJID object{ LWOOBJID_EMPTY };
+	LOT lot{ LOT_NULL };
+	LWOOBJID tradeID{ LWOOBJID_EMPTY };
+
+	static CoinSource Object(const Entity& source);
+	static CoinSource Position(const NiPoint3& position);
+	static CoinSource Trade(LWOOBJID tradeID);
+};
+
 struct ZoneStatistics {
 	uint64_t m_AchievementsCollected;
 	int64_t m_BricksCollected;
