@@ -107,6 +107,9 @@ A web dashboard for running and moderating a server, started and supervised by m
   Coins: the coins, their `cc` save, SetCoins (the economy ledger, the SetCurrency notice with its source,
   CurrencyCollected) belong to the character component, as on the client; every coin path (trades, vendors, pickups,
   missions, death, mail, GM commands, rent) uses it, with the saved xml and SetCurrency bytes pinned and unchanged.
+  The most coins a character can hold is its `cm` save (the largest int64, as live wrote on every character): a gain
+  past it keeps what fits and the rest is lost, while SetCurrency still carries the coins asked for, as live did for
+  a full wallet; gains add without overflowing (2026-12-10).
   Odd `<flag>` children and duplicate `<res>` checkpoints are now kept as read, and a flag task counts a target that
   is also in its target group once.
 * **Replica updates as live wrote them (2026-12-09):** the blocks live wrote differently now match it: an enemy's
