@@ -974,6 +974,7 @@ void Web::Shutdown() {
 	mg_mgr_free(&mgr);
 	managerFreed = true;
 	enabled = false;
+	listenPort = 0;
 	g_AuthenticatedWSConnections.clear();
 	for (auto& [_, upload] : g_Uploads) AbortUpload(upload);
 	g_Uploads.clear();
@@ -986,10 +987,13 @@ bool Web::Startup(const std::string& listen_ip, const uint32_t listen_port) {
 	LOG("Starting web server on %s", listen_address.c_str());
 
 	// Create HTTP listener
-	if (!mg_http_listen(&mgr, listen_address.c_str(), HandleMessages, NULL)) {
+	mg_connection* listener = mg_http_listen(&mgr, listen_address.c_str(), HandleMessages, NULL);
+	if (!listener) {
 		LOG("Failed to create web server listener on %s", listen_address.c_str());
 		return false;
 	}
+	// The listener's own address holds the real port, which differs from the asked one when that was 0
+	Game::web.listenPort = mg_ntohs(listener->loc.port);
 
 	// Set enabled flag
 	Game::web.enabled = true;

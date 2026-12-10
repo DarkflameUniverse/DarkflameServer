@@ -1,5 +1,6 @@
 set(DWEBTESTS_SOURCES
 	"MiddlewareTests.cpp"
+	"ListenPortTests.cpp"
 	"RouteIntegrationTests.cpp"
 	"ServerStateTests.cpp"
 	"AccountActionTests.cpp"
