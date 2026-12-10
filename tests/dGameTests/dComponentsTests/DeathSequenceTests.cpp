@@ -201,6 +201,27 @@ TEST_F(DeathSequenceTests, AnObjectWithoutADestroyableComponentDiesAtOnce) {
 	EXPECT_FALSE(Exists(id));
 }
 
+// Live never sent Die for an object without a destroyable component (no Die among 19,429 live Die messages went to
+// one; quick build activators, Maelstrom samples and broken hydrants were only destroyed): its death stays on the
+// server and the clients see it go. A smashable crate's smash does send Die.
+TEST_F(DeathSequenceTests, AnObjectWithoutADestroyableComponentSendsNoDie) {
+	auto* const spawner = MakeSpawner(CRATE, "Crates");
+	auto* const bare = spawner->Spawn();
+	ASSERT_NE(bare, nullptr);
+	const auto bareId = bare->GetObjectID();
+	const auto bareSent = Capture([&] { bare->Smash(PLAYER); });
+	EXPECT_TRUE(SentGameMessages<GameMessages::Die>(bareSent).empty());
+	Frame(0.0f);
+	EXPECT_FALSE(Exists(bareId));
+
+	auto* const crate = SpawnCrate(*spawner, true);
+	ASSERT_NE(crate, nullptr);
+	const auto crateSent = Capture([&] { crate->Smash(PLAYER); });
+	const auto dies = SentGameMessages<GameMessages::Die>(crateSent);
+	ASSERT_EQ(dies.size(), 1u);
+	EXPECT_EQ(dies[0].target, crate->GetObjectID());
+}
+
 // grpNameQBShowBricks: the spawners of that name and of that group spawn when the object dies
 TEST_F(DeathSequenceTests, TheShowBricksSpawnersSpawnOnDeath) {
 	auto* const byName = MakeSpawner(BRICKS, "QBBricks");
