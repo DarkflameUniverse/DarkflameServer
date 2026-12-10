@@ -306,7 +306,6 @@ public:
 	void RunDieCallbacks();
 	// Destroys the object now, or after `delay` seconds
 	void ScheduleDestroy(float delay);
-	void Resurrect();
 
 	void ScheduleKillAfterUpdate(Entity* murderer = nullptr);
 	void TriggerEvent(eTriggerEventType event, Entity* optionalTarget = nullptr) const;

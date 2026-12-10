@@ -481,10 +481,10 @@ public:
 	void Die(Entity* murderer, eKillType killType);
 
 	/**
-	 * Brings entity back to life: tells every client (Resurrect), then, once the respawn animation is done,
+	 * Brings the object back to life: tells every client (Resurrect), then, once the respawn animation is done,
 	 * finishes the resurrection and restores a player's health and imagination.
 	 */
-	static void Resurrect(Entity& entity);
+	void Resurrect();
 
 	// The level's EnemyPrecondition: an object asking whether this one is its enemy must meet it, or it is one
 	// (LWODestroyableComponent::msgIsEnemy); its factions don't count then

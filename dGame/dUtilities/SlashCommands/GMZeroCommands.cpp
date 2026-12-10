@@ -256,7 +256,7 @@ namespace GMZeroCommands {
 			return;
 		}
 
-		DestroyableComponent::Resurrect(*entity);
+		if (auto* const destroyable = entity->GetComponent<DestroyableComponent>()) destroyable->Resurrect();
 	}
 
 	void RequestMailCount(Entity* entity, const SystemAddress& sysAddr, const std::string args) {

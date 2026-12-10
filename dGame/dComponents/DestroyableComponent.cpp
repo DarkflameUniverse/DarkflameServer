@@ -1534,14 +1534,14 @@ bool DestroyableComponent::OnIsDead(GameMessages::IsDead& isDead) {
 	return true;
 }
 
-void DestroyableComponent::Resurrect(Entity& entityRef) {
-	Entity* entity = &entityRef;
+void DestroyableComponent::Resurrect() {
+	Entity* const entity = m_Parent;
 	// Restore the players health after the animation for respawning has finished.
 	// This is when the health appered back in live, not immediately upon requesting respawn
 	// Add a half second in case someone decides to cheat and move during the death animation
 	// and just make sure the client has time to be ready.
 	constexpr float respawnTime = 3.66700005531311f + 0.5f;
-	if (auto* const destroyable = entity->GetComponent<DestroyableComponent>()) destroyable->m_IsResurrecting = true;
+	m_IsResurrecting = true;
 	entity->AddCallbackTimer(respawnTime, [=]() {
 		GameMessages::PlayerResurrectionFinished msg;
 		entity->NotifyPlayerResurrectionFinished(msg);
@@ -1633,7 +1633,7 @@ bool DestroyableComponent::MsgRequestSmashPlayer(GameMessages::NetGameMsgEvent<G
 bool DestroyableComponent::MsgRequestResurrect(GameMessages::NetGameMsgEvent<GameMessages::RequestResurrect>& event) {
 	if (!event.SenderIsTarget(m_Parent)) return false;
 	if (!GetIsDead() || GetIsResurrecting()) return true;
-	Resurrect(*m_Parent);
+	Resurrect();
 	return true;
 }
 
