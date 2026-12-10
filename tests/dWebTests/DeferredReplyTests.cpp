@@ -125,8 +125,8 @@ namespace {
 }
 
 TEST(DeferredWebTests, DeferredRequestsDontHoldUpOthers) {
-	constexpr uint32_t PORT = 38631;
-	ASSERT_TRUE(Game::web.Startup("127.0.0.1", PORT));
+	ASSERT_TRUE(Game::web.Startup("127.0.0.1", 0));
+	const uint32_t PORT = Game::web.GetListenPort();
 
 	std::atomic<bool> release{};
 	std::vector<std::thread> workers;
