@@ -59,9 +59,6 @@ public:
 	void OnStaleSave();
 	void UpdateFromDatabase();
 
-	void SaveXmlRespawnCheckpoints();
-	void LoadXmlRespawnCheckpoints();
-
 	const std::string& GetXMLData() const { return m_XMLData; }
 
 	// The stale save guard's generation (see ICharXml::CharacterXml) and whether a save was refused because of it
@@ -263,13 +260,6 @@ public:
 
 
 	/**
-	 * Whether this character has visited a certain zone
-	 * @param mapID the ID of the zone to check for
-	 * @return Whether the character has visited the provided zone
-	 */
-	bool HasBeenToWorld(LWOMAPID mapID) const;
-
-	/**
 	 * Gets the zone ID the character is currently in
 	 * @return the zone ID the character is currently in
 	 */
@@ -341,20 +331,6 @@ public:
 	 * @return the starting rotation of the character
 	 */
 	const NiQuaternion& GetOriginalRot() const { return m_OriginalRotation; }
-
-	/**
-	 * Gets the respawn point of the the character for a certain map
-	 * @param map the map ID to get the respawn point for
-	 * @return the respawn point of the character on the given map
-	 */
-	const NiPoint3& GetRespawnPoint(LWOMAPID map) const;
-
-	/**
-	 * Sets the respawn point of this character for a given map
-	 * @param map the map to set the respawn point for
-	 * @param point the point to set as respawn point on the given map
-	 */
-	void SetRespawnPoint(LWOMAPID map, const NiPoint3& point);
 
 	/**
 	 * Gets the GM level of the character
@@ -695,11 +671,6 @@ private:
 	 * The spawn rotation of this character when loading in
 	 */
 	NiQuaternion m_OriginalRotation = QuatUtils::IDENTITY;
-
-	/**
-	 * The respawn points of this character, per world
-	 */
-	std::map<LWOMAPID, NiPoint3> m_WorldRespawnCheckpoints;
 
 	/**
 	 * The scene where the player will land.

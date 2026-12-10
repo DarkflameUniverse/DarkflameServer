@@ -281,8 +281,6 @@ void ControllablePhysicsComponent::ReadSaveData(const tinyxml2::XMLDocument& doc
 		return;
 	}
 
-	m_Parent->GetCharacter()->LoadXmlRespawnCheckpoints();
-
 	character->QueryAttribute("lzx", &m_Position.x);
 	character->QueryAttribute("lzy", &m_Position.y);
 	character->QueryAttribute("lzz", &m_Position.z);

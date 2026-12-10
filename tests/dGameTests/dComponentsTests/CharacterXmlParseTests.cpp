@@ -1,4 +1,5 @@
-// What Character reads out of the charxml when it is loaded (DoQuickXMLDataParse) and the respawn checkpoints: read from saves in the live layout and from older ones, and the checkpoints written back.
+// What Character reads out of the charxml when it is loaded (DoQuickXMLDataParse): read from saves in the live layout
+// and from older ones.
 #include "GameDependencies.h"
 
 #include "CDClientDatabase.h"
@@ -66,36 +67,6 @@ TEST_F(CharacterXmlParseTests, SaveWithoutZoneAttributes) {
 TEST_F(CharacterXmlParseTests, EquippedItemsAreTheEquippedFlagged) {
 	const auto character = Load(R"(<char cc="1"/>)");
 	EXPECT_EQ(character->GetEquippedItems(), (std::vector<LOT>{ 1, 3 }));
-}
-
-TEST_F(CharacterXmlParseTests, RespawnCheckpointsRoundTrip) {
-	auto character = Load(R"(<char cc="1"/><res><r w="1100" x="1.5" y="2.5" z="-3.5"/><r w="1200" x="4" y="5" z="6"/></res>)");
-	character->LoadXmlRespawnCheckpoints();
-	EXPECT_TRUE(character->HasBeenToWorld(1100));
-	EXPECT_TRUE(character->HasBeenToWorld(1200));
-	EXPECT_FALSE(character->HasBeenToWorld(1300));
-	EXPECT_EQ(character->GetRespawnPoint(1100), NiPoint3(1.5f, 2.5f, -3.5f));
-
-	character->SetRespawnPoint(1300, NiPoint3(7.0f, 8.0f, 9.0f));
-	character->SaveXmlRespawnCheckpoints();
-	const auto xml = Print(character->GetXMLDoc());
-	EXPECT_NE(xml.find(R"(<r w="1100" x="1.5" y="2.5" z="-3.5"/>)"), std::string::npos) << xml;
-	EXPECT_NE(xml.find(R"(<r w="1200" x="4" y="5" z="6"/>)"), std::string::npos) << xml;
-	EXPECT_NE(xml.find(R"(<r w="1300" x="7" y="8" z="9"/>)"), std::string::npos) << xml;
-
-	// Loading what was written gives the same checkpoints; the list is replaced, not added to
-	character->LoadXmlRespawnCheckpoints();
-	EXPECT_TRUE(character->HasBeenToWorld(1300));
-	EXPECT_EQ(character->GetRespawnPoint(1300), NiPoint3(7.0f, 8.0f, 9.0f));
-}
-
-// A save from before respawn points has no <res>: no world was visited, and saving adds the empty element
-TEST_F(CharacterXmlParseTests, SaveWithoutCheckpoints) {
-	auto character = Load(R"(<char cc="1"/>)");
-	character->LoadXmlRespawnCheckpoints();
-	EXPECT_FALSE(character->HasBeenToWorld(1100));
-	character->SaveXmlRespawnCheckpoints();
-	EXPECT_NE(Print(character->GetXMLDoc()).find("<res/>"), std::string::npos);
 }
 
 namespace {

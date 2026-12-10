@@ -31,7 +31,6 @@ protected:
 		printer.ClearBuffer();
 
 		character->_doQuickXMLDataParse();
-		character->LoadXmlRespawnCheckpoints();
 
 		entity->AddComponent<CharacterComponent>(-1, character.get(), UNASSIGNED_SYSTEM_ADDRESS)->LoadFromSaveData(entity->GetCharacter()->GetXMLDoc());
 	}

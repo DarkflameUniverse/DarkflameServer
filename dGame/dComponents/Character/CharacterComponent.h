@@ -11,6 +11,7 @@
 #include "tinyxml2.h"
 #include "eReplicaComponentType.h"
 #include <array>
+#include <map>
 #include <set>
 #include "Loot.h"
 #include "StatisticID.h"
@@ -391,6 +392,11 @@ public:
 	const NiQuaternion& GetRespawnRotation() const { return m_respawnRot; };
 
 	void SetRespawnRot(const NiQuaternion& rotation);
+
+	// The world respawn checkpoints (<res><r w x y z/>): where a death respawns in each world the player has been to
+	void SetRespawnPoint(LWOMAPID map, const NiPoint3& point) { m_WorldRespawnCheckpoints[map] = point; }
+	const NiPoint3& GetRespawnPoint(LWOMAPID map) const;
+	bool HasBeenToWorld(LWOMAPID map) const { return m_WorldRespawnCheckpoints.contains(map); }
 
 	// The emotes the player unlocked (<char><ue><e id/>), in the order they were unlocked
 	const std::vector<int32_t>& GetUnlockedEmotes() const { return m_UnlockedEmotes; }
@@ -859,6 +865,9 @@ private:
 	SystemAddress m_SystemAddress;
 
 	NiPoint3 m_respawnPos;
+
+	// The respawn checkpoint of each world the player has been to
+	std::map<LWOMAPID, NiPoint3> m_WorldRespawnCheckpoints;
 
 	// The unlocked emotes, and the <e> entries whose id is not a number: kept as read (no value: no id) and written
 	// back after the others

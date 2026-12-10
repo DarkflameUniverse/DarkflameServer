@@ -333,6 +333,20 @@ void CharacterComponent::SetGMLevel(eGameMasterLevel gmlevel) {
 }
 
 void CharacterComponent::LoadFromSaveData(const tinyxml2::XMLDocument& doc) {
+	// <res>: the world respawn checkpoints, read whether or not the save has a <char>
+	m_WorldRespawnCheckpoints.clear();
+	const auto* const obj = doc.FirstChildElement("obj");
+	if (const auto* const points = obj ? obj->FirstChildElement("res") : nullptr) {
+		for (const auto* r = points->FirstChildElement("r"); r; r = r->NextSiblingElement("r")) {
+			int32_t map = 0;
+			NiPoint3 point = NiPoint3Constant::ZERO;
+			r->QueryAttribute("w", &map);
+			r->QueryAttribute("x", &point.x);
+			r->QueryAttribute("y", &point.y);
+			r->QueryAttribute("z", &point.z);
+			m_WorldRespawnCheckpoints[map] = point;
+		}
+	}
 
 	auto* character = doc.FirstChildElement("obj")->FirstChildElement("char");
 	if (!character) {
@@ -479,6 +493,24 @@ void CharacterComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
 		characterElement->LinkEndChild(emotes);
 	}
 
+	// <res>: the save keeps it after <flag> (made there when missing), with or without <mf>
+	if (obj) {
+		auto* points = obj->FirstChildElement("res");
+		if (!points) {
+			points = doc.NewElement("res");
+			obj->LinkEndChild(points);
+		}
+		points->DeleteChildren();
+		for (const auto& [map, point] : m_WorldRespawnCheckpoints) {
+			auto* const r = doc.NewElement("r");
+			r->SetAttribute("w", map);
+			r->SetAttribute("x", point.x);
+			r->SetAttribute("y", point.y);
+			r->SetAttribute("z", point.z);
+			points->LinkEndChild(r);
+		}
+	}
+
 	tinyxml2::XMLElement* minifig = doc.FirstChildElement("obj")->FirstChildElement("mf");
 	if (!minifig) {
 		LOG("Failed to find mf tag while updating XML!");
@@ -607,6 +639,11 @@ void CharacterComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
 	if (m_Character && m_Character->GetSessionLogin() != 0) character->SetAttribute("llog", m_Character->GetSessionLogin());
 
 	m_LastUpdateTimestamp = newUpdateTimestamp;
+}
+
+const NiPoint3& CharacterComponent::GetRespawnPoint(const LWOMAPID map) const {
+	const auto it = m_WorldRespawnCheckpoints.find(map);
+	return it == m_WorldRespawnCheckpoints.end() ? NiPoint3Constant::ZERO : it->second;
 }
 
 void CharacterComponent::UnlockEmote(const int32_t emoteID) {
@@ -1168,7 +1205,7 @@ void CharacterComponent::SetRespawnPos(const NiPoint3& position) {
 
 	m_respawnPos = position;
 
-	m_Character->SetRespawnPoint(Game::zoneManager->GetZone()->GetWorldID(), position);
+	SetRespawnPoint(Game::zoneManager->GetZone()->GetWorldID(), position);
 
 }
 

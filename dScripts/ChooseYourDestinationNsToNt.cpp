@@ -1,4 +1,5 @@
 #include "ChooseYourDestinationNsToNt.h"
+#include "CharacterComponent.h"
 #include "Character.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -10,13 +11,13 @@ bool ChooseYourDestinationNsToNt::CheckChoice(Entity* self, Entity* player) {
 	const auto newZoneID = self->GetVar<int32_t>(u"currentZone");
 
 	if (newZoneID == choiceZoneID) {
-		auto* character = player->GetCharacter();
+		auto* const characterComponent = player->GetComponent<CharacterComponent>();
 
-		if (character == nullptr) {
+		if (characterComponent == nullptr) {
 			return false;
 		}
 
-		if (character->HasBeenToWorld(1900)) {
+		if (characterComponent->HasBeenToWorld(1900)) {
 			return true;
 		}
 
