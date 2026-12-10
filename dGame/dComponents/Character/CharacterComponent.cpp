@@ -334,13 +334,25 @@ void CharacterComponent::SetGMLevel(eGameMasterLevel gmlevel) {
 
 void CharacterComponent::LoadFromSaveData(const tinyxml2::XMLDocument& doc) {
 	// <res>: the world respawn checkpoints, read whether or not the save has a <char>
+	// A world read more than once: the last one counts, the earlier ones are kept as read
 	m_WorldRespawnCheckpoints.clear();
+	m_ShadowedRespawnCheckpoints.Clear();
 	const auto* const obj = doc.FirstChildElement("obj");
 	if (const auto* const points = obj ? obj->FirstChildElement("res") : nullptr) {
+		std::map<int32_t, const tinyxml2::XMLElement*> lastOfWorld;
 		for (const auto* r = points->FirstChildElement("r"); r; r = r->NextSiblingElement("r")) {
 			int32_t map = 0;
-			NiPoint3 point = NiPoint3Constant::ZERO;
 			r->QueryAttribute("w", &map);
+			lastOfWorld[map] = r;
+		}
+		for (const auto* r = points->FirstChildElement("r"); r; r = r->NextSiblingElement("r")) {
+			int32_t map = 0;
+			r->QueryAttribute("w", &map);
+			if (lastOfWorld[map] != r) {
+				m_ShadowedRespawnCheckpoints.InsertEndChild(r->DeepClone(&m_ShadowedRespawnCheckpoints));
+				continue;
+			}
+			NiPoint3 point = NiPoint3Constant::ZERO;
 			r->QueryAttribute("x", &point.x);
 			r->QueryAttribute("y", &point.y);
 			r->QueryAttribute("z", &point.z);
@@ -501,6 +513,9 @@ void CharacterComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
 			obj->LinkEndChild(points);
 		}
 		points->DeleteChildren();
+		for (const auto* r = m_ShadowedRespawnCheckpoints.FirstChildElement(); r; r = r->NextSiblingElement()) {
+			points->InsertEndChild(r->DeepClone(&doc));
+		}
 		for (const auto& [map, point] : m_WorldRespawnCheckpoints) {
 			auto* const r = doc.NewElement("r");
 			r->SetAttribute("w", map);

@@ -401,6 +401,7 @@ public:
 	void SetRespawnPoint(LWOMAPID map, const NiPoint3& point) { m_WorldRespawnCheckpoints[map] = point; }
 	const NiPoint3& GetRespawnPoint(LWOMAPID map) const;
 	bool HasBeenToWorld(LWOMAPID map) const { return m_WorldRespawnCheckpoints.contains(map); }
+	const tinyxml2::XMLDocument& GetShadowedRespawnPoints() const { return m_ShadowedRespawnCheckpoints; }
 
 	// The emotes the player unlocked (<char><ue><e id/>), in the order they were unlocked
 	const std::vector<int32_t>& GetUnlockedEmotes() const { return m_UnlockedEmotes; }
@@ -873,8 +874,12 @@ private:
 	// Whether the name billboard shows (not saved)
 	bool m_BillboardVisible = true;
 
-	// The respawn checkpoint of each world the player has been to
+	// The respawn checkpoint of each world the player has been to: the last <r> of a world read wins
 	std::map<LWOMAPID, NiPoint3> m_WorldRespawnCheckpoints;
+
+	// The <r> entries a later one of the same world was read after, kept whole as read and written back before the
+	// others (so the next load still takes the same one)
+	tinyxml2::XMLDocument m_ShadowedRespawnCheckpoints;
 
 	// The unlocked emotes, and the <e> entries whose id is not a number: kept as read (no value: no id) and written
 	// back after the others

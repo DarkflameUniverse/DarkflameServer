@@ -140,6 +140,28 @@ TEST_F(CharacterComponentStateTests, CheckpointsRoundTrip) {
 	EXPECT_EQ(component->GetRespawnPoint(1300), NiPoint3(7.0f, 8.0f, 9.0f));
 }
 
+// A world with more than one <r>: the last one read is the checkpoint (as before), the earlier ones are kept as read
+// and written back first, so the next load takes the same one; the client never reads <res>
+TEST_F(CharacterComponentStateTests, DuplicateCheckpointsAreKept) {
+	tinyxml2::XMLDocument doc;
+	Load(doc, R"(<obj v="1"><mf/><char/><res><r w="1200" x="4" y="5" z="6"/><r w="1100" x="1.50" y="2" z="3" q="1"/><r w="1200" x="7" y="8" z="9"/><r w="1100" x="10" y="11" z="12"/></res></obj>)");
+	EXPECT_EQ(component->GetRespawnPoint(1200), NiPoint3(7.0f, 8.0f, 9.0f));
+	EXPECT_EQ(component->GetRespawnPoint(1100), NiPoint3(10.0f, 11.0f, 12.0f));
+
+	component->SetRespawnPoint(1100, NiPoint3(13.0f, 14.0f, 15.0f));
+	component->WriteSaveData(doc);
+	const auto xml = Section(Print(doc), "res");
+	EXPECT_EQ(xml, R"(<res><r w="1200" x="4" y="5" z="6"/><r w="1100" x="1.50" y="2" z="3" q="1"/><r w="1100" x="13" y="14" z="15"/><r w="1200" x="7" y="8" z="9"/></res>)");
+
+	// Reloading what was written: the same checkpoints, the same kept entries, the same save
+	tinyxml2::XMLDocument again;
+	Load(again, R"(<obj v="1"><mf/><char/>)" + xml + "</obj>");
+	EXPECT_EQ(component->GetRespawnPoint(1100), NiPoint3(13.0f, 14.0f, 15.0f));
+	EXPECT_EQ(component->GetRespawnPoint(1200), NiPoint3(7.0f, 8.0f, 9.0f));
+	component->WriteSaveData(again);
+	EXPECT_EQ(Section(Print(again), "res"), xml);
+}
+
 // A save from before respawn points has no <res>: no world was visited, and saving adds the empty element
 TEST_F(CharacterComponentStateTests, SaveWithoutCheckpoints) {
 	tinyxml2::XMLDocument doc;
