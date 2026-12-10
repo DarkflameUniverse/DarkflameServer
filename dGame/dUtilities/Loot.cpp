@@ -31,7 +31,6 @@
 
 namespace {
 	std::unordered_set<uint32_t> CachedMatrices;
-	constexpr float g_MAX_DROP_RADIUS = 700.0f;
 }
 
 struct LootDropInfo {
@@ -154,16 +153,7 @@ void DropFactionLoot(Entity& player, GameMessages::DropClientLoot& lootMsg) {
 // Drops 1 token for each player on a team
 // token drops are always given to every player on the team.
 void DropFactionLoot(const TeamsComponent& team, GameMessages::DropClientLoot& lootMsg, const bool noTeamLootOnDeath = false) {
-	for (const auto member : team.GetMembers()) {
-		GameMessages::GetPosition memberPosMsg{};
-		memberPosMsg.target = member;
-		memberPosMsg.Send();
-		if (NiPoint3::Distance(memberPosMsg.pos, lootMsg.spawnPos) > g_MAX_DROP_RADIUS) continue;
-
-		GameMessages::IsDead isDeadMsg{};
-		// Skip dead players
-		if (noTeamLootOnDeath && isDeadMsg.Send(member) && isDeadMsg.bDead) continue;
-
+	for (const auto member : team.GetLootMembers(noTeamLootOnDeath)) {
 		GameMessages::GetFactionTokenType factionTokenType{};
 		factionTokenType.target = member;
 		// If we're not in a faction, this message will return false
@@ -211,16 +201,7 @@ void DropPowerupLoot(const TeamsComponent& team, GameMessages::DropClientLoot& l
 	EconomyLedger::RecordMapEvent(IEconomyLedger::eMapEvent::POWERUP_DROPS, lootMsg.item, lootMsg.spawnPos, 1);
 
 	// We want to drop the powerups as the same ID and the same position to all members of the team
-	for (const auto member : team.GetMembers()) {
-		GameMessages::GetPosition memberPosMsg{};
-		memberPosMsg.target = member;
-		memberPosMsg.Send();
-		if (NiPoint3::Distance(memberPosMsg.pos, lootMsg.spawnPos) > g_MAX_DROP_RADIUS) continue;
-
-		GameMessages::IsDead isDeadMsg{};
-		// Skip dead players
-		if (noTeamLootOnDeath && isDeadMsg.Send(member) && isDeadMsg.bDead) continue;
-
+	for (const auto member : team.GetLootMembers(noTeamLootOnDeath)) {
 		lootMsg.target = member;
 		// By sending this message with the same ID to all players on the team, all players on the team are allowed to pick it up.
 		GameMessages::DeliverLocally(lootMsg);
@@ -256,16 +237,7 @@ void DropMissionLoot(Entity& player, GameMessages::DropClientLoot& lootMsg) {
 void DropMissionLoot(const TeamsComponent& team, GameMessages::DropClientLoot& lootMsg, const bool noTeamLootOnDeath = false) {
 	GameMessages::MissionNeedsLot needMsg{};
 	needMsg.item = lootMsg.item;
-	for (const auto member : team.GetMembers()) {
-		GameMessages::GetPosition memberPosMsg{};
-		memberPosMsg.target = member;
-		memberPosMsg.Send();
-		if (NiPoint3::Distance(memberPosMsg.pos, lootMsg.spawnPos) > g_MAX_DROP_RADIUS) continue;
-
-		GameMessages::IsDead isDeadMsg{};
-		// Skip dead players
-		if (noTeamLootOnDeath && isDeadMsg.Send(member) && isDeadMsg.bDead) continue;
-
+	for (const auto member : team.GetLootMembers(noTeamLootOnDeath)) {
 		needMsg.target = member;
 		// Will return false if the item is not required
 		if (needMsg.Send()) {
@@ -303,23 +275,17 @@ void DropRegularLoot(Entity& player, GameMessages::DropClientLoot& lootMsg) {
 // Finds the next loot owner on the team the is in range of the kill and gives them this reward.
 // freeForAll: the team's loot option is free for all, or the drop is forced to be
 void DropRegularLoot(TeamsComponent& team, GameMessages::DropClientLoot& lootMsg, const bool freeForAll, const bool noTeamLootOnDeath = false) {
+	// Nobody to take it (every member dead with noTeamLootOnDeath)
+	const auto lootMembers = team.GetLootMembers(noTeamLootOnDeath);
+	if (lootMembers.empty()) return;
+
 	auto earningPlayer = LWOOBJID_EMPTY;
 	lootMsg.lootID = ObjectIDManager::GenerateObjectID();
 	CalcFinalDropPos(lootMsg);
-	GameMessages::GetPosition memberPosMsg{};
-	GameMessages::IsDead isDeadMsg{};
-	// Find the next loot owner.  Eventually this will run into the `player` passed into this function, since those will
-	// have the same ID, this loop will only ever run at most 4 times.
+	// The next member whose turn it is and who shares the loot: the turn passes over the others
 	do {
 		earningPlayer = team.GetNextLootOwner();
-		memberPosMsg.target = earningPlayer;
-		memberPosMsg.Send();
-		if (noTeamLootOnDeath) {
-			isDeadMsg.target = earningPlayer;
-			// Skip dead players
-			isDeadMsg.Send();
-		}
-	} while (isDeadMsg.bDead || (NiPoint3::Distance(memberPosMsg.pos, lootMsg.spawnPos) > g_MAX_DROP_RADIUS));
+	} while (std::ranges::find(lootMembers, earningPlayer) == lootMembers.end());
 	if (!freeForAll /* Shared loot */) {
 		lootMsg.target = earningPlayer;
 		lootMsg.ownerID = earningPlayer;
@@ -346,10 +312,9 @@ void DropLoot(Entity* player, const LWOOBJID source, const NiPoint3& spawnPositi
 		return;
 	}
 
-	// TODO should be scene based instead of radius based
 	// drop loot to either single player or team
 	// powerups never have an owner when dropped
-	// for every player on the team in a radius of 700 (arbitrary value, not lore)
+	// for every member who shares the loot (TeamsComponent::GetLootMembers: in this world, in the team radius)
 	// if shared loot, drop everything but tokens to the next team member that gets loot,
 	// then tokens to everyone (1 token drop in a 3 person team means everyone gets a token)
 	// if Free for all, drop everything with NO owner, except tokens which follow the same logic as above
@@ -362,23 +327,8 @@ void DropLoot(Entity* player, const LWOOBJID source, const NiPoint3& spawnPositi
 	}
 
 	// Live sent the coins before the items (1498 of 1502 live drops with both)
-	// Filter out dead player if we need to
-	std::vector<LWOOBJID> lootEarners;
-	if (team) {
-		if (noTeamLootOnDeath) {
-			for (const auto member : team->GetMembers()) {
-				GameMessages::IsDead isDeadMsg{};
-				isDeadMsg.target = member;
-				if (isDeadMsg.Send() && !isDeadMsg.bDead) {
-					lootEarners.push_back(member);
-				}
-			}
-		} else {
-			lootEarners = team->GetMembers();
-		}
-	} else {
-		lootEarners.push_back(playerID);
-	}
+	// The members who share the loot (dead ones out if we need to)
+	auto lootEarners = team ? team->GetLootMembers(noTeamLootOnDeath) : std::vector<LWOOBJID>{ playerID };
 
 	// Coin roll is divided up between the members, rounded up, then dropped for each player
 	const uint32_t coinRoll = LiveEvents::ScaleCoins(static_cast<uint32_t>(minCoins + GeneralUtils::GenerateRandomNumber<float>(0, 1) * (maxCoins - minCoins)));

@@ -3,6 +3,7 @@
 #include "GameDependencies.h"
 
 #include "CDClientDatabase.h"
+#include "CDZoneTableTable.h"
 #include "Character.h"
 #include "CharacterComponent.h"
 #include "ControllablePhysicsComponent.h"
@@ -10,6 +11,7 @@
 #include "EntityManager.h"
 #include "InventoryMessages.h"
 #include "Loot.h"
+#include "dZoneManager.h"
 #include "TeamsComponent.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "PacketTestUtils.h"
@@ -20,6 +22,11 @@
 #include <vector>
 
 using namespace GameMessageTestUtils;
+
+// The zone table's storage (CDZoneTableTable.cpp), to give the test world a team radius
+namespace CDZoneTableTable {
+	extern Table entries;
+}
 
 class TeamsTests : public GameDependenciesTest {
 protected:
@@ -50,6 +57,7 @@ protected:
 
 	void TearDown() override {
 		DeleteTeam(TEAM);
+		CDZoneTableTable::entries.erase(Game::zoneManager->GetZoneID().GetMapID());
 		for (auto& player : players) {
 			Game::entityManager->_removeEntity(player.entity->GetObjectID());
 			player.entity->SetCharacter(nullptr);
@@ -68,6 +76,13 @@ protected:
 		player.entity->AddComponent<TeamsComponent>(-1);
 		Game::entityManager->_addEntity(player.entity.get());
 		return *player.entity;
+	}
+
+	// The test world's ZoneTable teamRadius
+	void SetZoneTeamRadius(const float radius) {
+		CDZoneTable zone{};
+		zone.teamRadius = radius;
+		CDZoneTableTable::entries[Game::zoneManager->GetZoneID().GetMapID()] = zone;
 	}
 
 	Entity& Get(const LWOOBJID id) { return *Game::entityManager->GetEntity(id); }
@@ -184,10 +199,58 @@ TEST_F(TeamsTests, TheTurnSkipsAMemberFarFromTheLoot) {
 	EXPECT_EQ(owners, (std::vector<LWOOBJID>{ C, A, C, A }));
 }
 
-TEST_F(TeamsTests, AMemberNearTheLootTakesTheirTurn) {
+// As the client's TeamGetLootMembers: a member shares the loot within 250 of the player whose loot it is (it was 700
+// from the loot before)
+TEST_F(TeamsTests, AMemberOutsideTheTeamRadiusMissesTheirTurn) {
 	UpdateTeam(TEAM, 0, { A, B, C });
 	MoveTo(B, HERE + NiPoint3(300.0f, 0.0f, 0.0f));
+	EXPECT_EQ(OwnerOfOneDrop(A), C);
+}
+
+TEST_F(TeamsTests, AMemberInTheTeamRadiusTakesTheirTurn) {
+	UpdateTeam(TEAM, 0, { A, B, C });
+	MoveTo(B, HERE + NiPoint3(0.0f, 0.0f, 249.0f));
 	EXPECT_EQ(OwnerOfOneDrop(A), B);
+}
+
+// The radius is from the player, wherever the loot is
+TEST_F(TeamsTests, TheTeamRadiusIsFromThePlayer) {
+	UpdateTeam(TEAM, 0, { A, B, C });
+	for (const auto id : { A, B, C }) MoveTo(id, HERE + NiPoint3(5000.0f, 0.0f, 0.0f));
+	EXPECT_EQ(OwnerOfOneDrop(A), B);
+	EXPECT_EQ(OwnerOfOneDrop(A), C);
+}
+
+// The world's ZoneTable teamRadius replaces 250 (Nimbus Station's 200, 89's 30)
+TEST_F(TeamsTests, TheWorldsTeamRadiusReplacesTheDefault) {
+	SetZoneTeamRadius(30.0f);
+	UpdateTeam(TEAM, 0, { A, B, C });
+	MoveTo(B, HERE + NiPoint3(31.0f, 0.0f, 0.0f));
+	EXPECT_EQ(OwnerOfOneDrop(A), C);
+	EXPECT_EQ(TeamsComponent::GetTeamRadius(Game::zoneManager->GetZoneID().GetMapID()), 30.0f);
+}
+
+// A radius below 0 (the -1 of the battle and racing worlds): every member in the world shares the loot
+TEST_F(TeamsTests, ANegativeTeamRadiusTakesEveryMemberInTheWorld) {
+	SetZoneTeamRadius(-1.0f);
+	UpdateTeam(TEAM, 0, { A, B, C, AWAY });
+	MoveTo(B, HERE + NiPoint3(10000.0f, 0.0f, 0.0f));
+	EXPECT_EQ(Get(A).GetComponent<TeamsComponent>()->GetLootMembers(false), (std::vector<LWOOBJID>{ A, B, C }));
+	EXPECT_EQ(OwnerOfOneDrop(A), B);
+}
+
+// A member in another world never shares the loot
+TEST_F(TeamsTests, AMemberInAnotherWorldMissesTheirTurn) {
+	UpdateTeam(TEAM, 0, { A, AWAY, C });
+	std::vector<LWOOBJID> owners;
+	for (int i = 0; i < 3; i++) owners.push_back(OwnerOfOneDrop(A));
+	EXPECT_EQ(owners, (std::vector<LWOOBJID>{ C, A, C }));
+	EXPECT_EQ(Get(A).GetComponent<TeamsComponent>()->GetLootMembers(false), (std::vector<LWOOBJID>{ A, C }));
+}
+
+TEST_F(TeamsTests, TheDefaultTeamRadiusIsTheClients) {
+	EXPECT_EQ(TeamsComponent::DEFAULT_TEAM_RADIUS, 250.0f);
+	EXPECT_EQ(TeamsComponent::GetTeamRadius(Game::zoneManager->GetZoneID().GetMapID()), 250.0f);
 }
 
 // Free for all: no owner, the same drop for every member

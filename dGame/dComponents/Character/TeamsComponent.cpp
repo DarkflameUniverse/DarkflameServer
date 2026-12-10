@@ -1,9 +1,11 @@
 #include "TeamsComponent.h"
 
+#include "CDZoneTableTable.h"
 #include "Entity.h"
 #include "EntityManager.h"
 #include "Game.h"
 #include "GameMessages.h"
+#include "dZoneManager.h"
 
 #include <algorithm>
 
@@ -85,6 +87,30 @@ TeamsComponent* TeamsComponent::GetTeam(const LWOOBJID player) {
 
 bool TeamsComponent::IsMember(const LWOOBJID player) const {
 	return std::ranges::find(m_Members, player) != m_Members.end();
+}
+
+std::vector<LWOOBJID> TeamsComponent::GetLootMembers(const bool noLootOnDeath) const {
+	std::vector<LWOOBJID> lootMembers;
+	const auto radius = GetTeamRadius(Game::zoneManager->GetZoneID().GetMapID());
+	const auto playerID = m_Parent->GetObjectID();
+	const auto position = m_Parent->GetPosition();
+	for (const auto member : m_Members) {
+		const auto* const entity = member == playerID ? m_Parent : Game::entityManager->GetEntity(member);
+		// Not in this world
+		if (!entity) continue;
+		if (radius >= 0.0f && member != playerID && NiPoint3::DistanceSquared(position, entity->GetPosition()) > radius * radius) continue;
+		if (noLootOnDeath) {
+			GameMessages::IsDead isDead;
+			if (isDead.Send(member) && isDead.bDead) continue;
+		}
+		lootMembers.push_back(member);
+	}
+	return lootMembers;
+}
+
+float TeamsComponent::GetTeamRadius(const uint32_t mapID) {
+	const auto* const zone = CDZoneTableTable::Query(mapID);
+	return zone && zone->teamRadius != 0.0f ? zone->teamRadius : DEFAULT_TEAM_RADIUS;
 }
 
 LWOOBJID TeamsComponent::GetNextLootOwner() {
