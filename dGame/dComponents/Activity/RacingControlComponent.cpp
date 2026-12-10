@@ -432,7 +432,32 @@ void RacingControlComponent::Serialize(RakNet::BitStream& outBitStream, bool bIs
 	// the players loading count and the laps and path; the loading players went in updates until all had loaded, then
 	// from the race's start every update had the post-race ranks and the results (1,257 of 1,281 live updates had
 	// only those two)
+	WriteRaceBase(outBitStream, bIsInitialUpdate);
 
+	outBitStream.Write(bIsInitialUpdate);
+	if (bIsInitialUpdate) {
+		outBitStream.Write(m_RemainingLaps);
+		outBitStream.Write<uint16_t>(m_PathName.size());
+		for (const auto character : m_PathName) {
+			outBitStream.Write(character);
+		}
+	}
+
+	outBitStream.Write(m_Started);
+	if (m_Started) {
+		for (const auto& player : m_RacingPlayers) {
+			if (player.finished == 0) continue;
+			outBitStream.Write1(); // Has more data
+			outBitStream.Write(player.playerID);
+			outBitStream.Write<float>(player.bestLapTime.count() / 1000.0f);
+			outBitStream.Write<float>(player.raceTime.count() / 1000.0f);
+		}
+
+		outBitStream.Write0(); // No more data
+	}
+}
+
+void RacingControlComponent::WriteRaceBase(RakNet::BitStream& outBitStream, const bool bIsInitialUpdate) {
 	// BEGIN Scripted Activity
 	const bool writePlayers = bIsInitialUpdate || m_DirtyRacingPlayers;
 	outBitStream.Write(writePlayers);
@@ -484,28 +509,6 @@ void RacingControlComponent::Serialize(RakNet::BitStream& outBitStream, bool bIs
 
 			outBitStream.Write(player.playerID);
 			outBitStream.Write(player.finished);
-		}
-
-		outBitStream.Write0(); // No more data
-	}
-
-	outBitStream.Write(bIsInitialUpdate);
-	if (bIsInitialUpdate) {
-		outBitStream.Write(m_RemainingLaps);
-		outBitStream.Write<uint16_t>(m_PathName.size());
-		for (const auto character : m_PathName) {
-			outBitStream.Write(character);
-		}
-	}
-
-	outBitStream.Write(m_Started);
-	if (m_Started) {
-		for (const auto& player : m_RacingPlayers) {
-			if (player.finished == 0) continue;
-			outBitStream.Write1(); // Has more data
-			outBitStream.Write(player.playerID);
-			outBitStream.Write<float>(player.bestLapTime.count() / 1000.0f);
-			outBitStream.Write<float>(player.raceTime.count() / 1000.0f);
 		}
 
 		outBitStream.Write0(); // No more data
@@ -728,6 +731,26 @@ void RacingControlComponent::Run(float deltaTime) {
 		return;
 	}
 
+	RunRace(deltaTime);
+}
+
+bool RacingControlComponent::SmashIfBelowMap(Entity& playerEntity, Entity& vehicle) {
+	// If the player is this far below the map, safe to assume they should
+	// be smashed by death plane
+	if (vehicle.GetPosition().y >= -500) return false;
+
+	GameMessages::Die die;
+	die.target = vehicle.GetObjectID();
+	die.bClientDeath = true;
+	die.bSpawnLoot = false;
+	die.killerID = m_Parent->GetObjectID();
+	die.Send(UNASSIGNED_SYSTEM_ADDRESS);
+
+	OnRequestDie(&playerEntity);
+	return true;
+}
+
+void RacingControlComponent::RunRace(const float deltaTime) {
 	// Race routines
 	auto* path = Game::zoneManager->GetZone()->GetPath(
 		GeneralUtils::UTF16ToWTF8(m_PathName));
@@ -743,20 +766,7 @@ void RacingControlComponent::Run(float deltaTime) {
 
 		const auto vehiclePosition = vehicle->GetPosition();
 
-		// If the player is this far below the map, safe to assume they should
-		// be smashed by death plane
-		if (vehiclePosition.y < -500) {
-			GameMessages::Die die;
-			die.target = vehicle->GetObjectID();
-			die.bClientDeath = true;
-			die.bSpawnLoot = false;
-			die.killerID = m_Parent->GetObjectID();
-			die.Send(UNASSIGNED_SYSTEM_ADDRESS);
-
-			OnRequestDie(playerEntity);
-
-			continue;
-		}
+		if (SmashIfBelowMap(*playerEntity, *vehicle)) continue;
 
 		if (m_Finished != 0) Game::entityManager->SerializeEntity(m_Parent);
 
