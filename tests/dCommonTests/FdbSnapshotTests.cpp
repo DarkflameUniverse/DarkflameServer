@@ -6,6 +6,7 @@
 
 #include "FdbSnapshot.h"
 #include "../FdbTestWriter.h"
+#include "../TestTempDir.h"
 
 namespace {
 	using FdbTestWriter::Value;
@@ -21,16 +22,15 @@ namespace {
 	class FdbSnapshotTest : public ::testing::Test {
 	protected:
 		void SetUp() override {
-			m_Dir = std::filesystem::temp_directory_path() / ("dlu_fdb_snapshot_" + std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()));
-			std::filesystem::remove_all(m_Dir);
+			m_Dir = m_Temp.Path();
 			std::filesystem::create_directories(m_Dir / "res");
 			std::filesystem::create_directories(m_Dir / "resServer");
 		}
-		void TearDown() override { std::filesystem::remove_all(m_Dir); }
 
 		std::filesystem::path Client() const { return m_Dir / "res" / "cdclient.fdb"; }
 		std::filesystem::path Server() const { return m_Dir / "resServer"; }
 
+		TestTempDir m_Temp{ "fdb_snapshot" };
 		std::filesystem::path m_Dir;
 	};
 }
