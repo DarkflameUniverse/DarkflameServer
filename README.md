@@ -161,6 +161,11 @@ A web dashboard for running and moderating a server, started and supervised by m
   vehicle physics takes a driver's update for the car, and a mount's controllable physics takes a rider's. WorldServer
   only hands the packet to the player's physics. Pinned by tests (player, car, mount, platform, rail, a car not yet
   possessed) before the move; nothing about racing changed.
+  Brick by brick building (2026-12-10): a player's building session is their BBB component's, as in the client:
+  opening a model, the quick save, saving, putting a model back, leaving brick mode and rebuilding a build left over
+  from a disconnect or a crash. The inventory component moves bricks between the brick bags itself (the client's
+  inventory takes that message). The shared rules stay in BrickByBrick. Pinned by tests before the move (the UGC rows,
+  the autosave, the inventories, the placed models, what is sent and the save file); nothing changed in play.
 * **Replica updates as live wrote them (2026-12-09):** the blocks live wrote differently now match it: an enemy's
   combat AI with its 0 health, a player's forced movement with the current activity, no combat AI in a tamed pet's
   construction, the driver's ping and wheel lock in vehicle frames, a sound trigger's mixer result, and the shooting
