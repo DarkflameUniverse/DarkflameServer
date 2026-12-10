@@ -75,6 +75,7 @@ target_include_directories(dComponents PUBLIC ${DLU_COMPONENT_INCLUDE_DIRS}
 	"${PROJECT_SOURCE_DIR}/dGame/dInventory" # via InventoryComponent.h
 	PRIVATE
 	"${PROJECT_SOURCE_DIR}/dCommon"
+	"${PROJECT_SOURCE_DIR}/dCommon/dClient" # BBBComponent.cpp (the brick boxes a saved build is placed by)
 	"${PROJECT_SOURCE_DIR}/dCommon/dEnums"
 	"${PROJECT_SOURCE_DIR}/dDatabase/CDClientDatabase"
 	"${PROJECT_SOURCE_DIR}/dDatabase/CDClientDatabase/CDClientTables"

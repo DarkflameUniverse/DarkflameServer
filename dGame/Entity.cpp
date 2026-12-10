@@ -64,7 +64,6 @@
 #include "BuildBorderComponent.h"
 #include "PropertyMessages.h"
 #include "BuildingMessages.h"
-#include "BrickByBrick.h"
 #include "PlayerReports.h"
 #include "MovementAIComponent.h"
 #include "VendorComponent.h"
@@ -1670,7 +1669,8 @@ bool Entity::MsgModularBuildConvertModel(GameMessages::NetGameMsgEvent<GameMessa
 
 bool Entity::MsgUnUseBBBModel(GameMessages::NetGameMsgEvent<GameMessages::UnUseBBBModel>& event) {
 	if (!event.IsFromClient() || !event.sender) return false;
-	BrickByBrick::ReturnModel(*event.sender, event.msg.modelID, event.msg.bHasWorldTransform, event.msg.worldPos, event.msg.worldRot);
+	// The sender's own building session puts its model back
+	if (auto* const bbb = event.sender->GetComponent<BBBComponent>()) bbb->ReturnModel(event.msg.modelID, event.msg.bHasWorldTransform, event.msg.worldPos, event.msg.worldRot);
 	return true;
 }
 
