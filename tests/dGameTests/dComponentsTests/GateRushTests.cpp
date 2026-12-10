@@ -21,6 +21,7 @@
 #include "ZoneFile.h"
 
 #include <algorithm>
+#include <thread>
 
 // The gate rush's construction and updates, read the way the client reads them (the racing base, then the gate
 // rush's block)
@@ -365,6 +366,36 @@ TEST_F(GateRushGateTests, TheFirstToTheCountEndsTheRace) {
 	// Over: nothing more is collected
 	Gate(GATE + 3);
 	EXPECT_FALSE(Hit(CAR, GATE + 3));
+}
+
+// Racers with as many gates as each other: whoever reached that count first ranks ahead, whichever the racer order
+TEST_F(GateRushGateTests, EqualGatesRankTheFirstToGetThereAhead) {
+	constexpr LWOOBJID THIRD = 0x1000000000000003LL;
+	constexpr LWOOBJID THIRD_CAR = 0x1000000000000042LL;
+	Race(3);
+	Make(THIRD, 1);
+	Make(THIRD_CAR, 8092);
+	AddRacer(*race, THIRD, THIRD_CAR);
+	for (int i = 0; i < 6; i++) Gate(GATE + i);
+	const auto pause = [] { std::this_thread::sleep_for(std::chrono::milliseconds(3)); };
+
+	// The third racer's gate first, then the first racer's: the third is ahead although it is later in the racers
+	EXPECT_TRUE(Hit(THIRD_CAR, GATE));
+	pause();
+	EXPECT_TRUE(Hit(CAR, GATE + 1));
+	pause();
+	EXPECT_TRUE(Hit(OTHER_CAR, GATE + 2));
+	EXPECT_EQ(race->GetPlayerData(OTHER)->finished, 0u);
+	EXPECT_EQ(race->GetGatesCollected(OTHER), 1u);
+	EXPECT_EQ(race->GetGatesCollected(THIRD), 1u);
+	EXPECT_EQ(race->GetGatesCollected(RACER), 1u);
+	// The other racer gets to the count: the winner, then the two with a gate each in the order they got it
+	EXPECT_TRUE(Hit(OTHER_CAR, GATE + 4));
+	pause();
+	EXPECT_TRUE(Hit(OTHER_CAR, GATE + 5));
+	EXPECT_EQ(race->GetPlayerData(OTHER)->finished, 1u);
+	EXPECT_EQ(race->GetPlayerData(THIRD)->finished, 2u);
+	EXPECT_EQ(race->GetPlayerData(RACER)->finished, 3u);
 }
 
 // A player loading in hears of the gates already there
