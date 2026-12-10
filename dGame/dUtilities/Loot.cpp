@@ -595,7 +595,7 @@ void Loot::GiveActivityLoot(Entity* player, const LWOOBJID source, uint32_t acti
 	uint32_t coins = static_cast<uint32_t>(minCoins + GeneralUtils::GenerateRandomNumber<float>(0, 1) * (maxCoins - minCoins));
 
 	auto* const characterComponent = player->GetComponent<CharacterComponent>();
-	if (characterComponent) characterComponent->SetCoins(characterComponent->GetCoins() + coins, eLootSourceType::ACTIVITY, CoinSource::Object(*player));
+	if (characterComponent) characterComponent->AddCoins(coins, eLootSourceType::ACTIVITY, CoinSource::Object(*player));
 }
 
 namespace {

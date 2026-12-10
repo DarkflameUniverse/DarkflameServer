@@ -363,7 +363,7 @@ void BaseVendorComponent::SellToVendor(Entity& player, const SystemAddress& sysA
 	}
 
 	const uint64_t coins = VendorPricing::GetPricePerItem(itemComp.baseValue, sellScalar, soldCount);
-	character->SetCoins(character->GetCoins() + static_cast<int64_t>(coins), eLootSourceType::VENDOR, CoinSource::Object(*m_Parent));
+	character->AddCoins(static_cast<int64_t>(std::min<uint64_t>(coins, INT64_MAX)), eLootSourceType::VENDOR, CoinSource::Object(*m_Parent));
 	SendTransactionResult(m_Parent->GetObjectID(), sysAddr, eVendorTransactionResult::SELL_SUCCESS);
 }
 

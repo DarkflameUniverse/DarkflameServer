@@ -215,7 +215,7 @@ namespace {
 		auto* const characterComponent = player->GetComponent<CharacterComponent>();
 		const auto coins = std::clamp<int64_t>(event.config.value("coins", int64_t{ 0 }), 0, 100000);
 		// Not ACTIVITY: the client holds ACTIVITY coins back for an activity's summary, so the HUD wouldn't show them until the next login
-		if (characterComponent && coins > 0) characterComponent->SetCoins(characterComponent->GetCoins() + coins, eLootSourceType::CURRENCY);
+		if (characterComponent && coins > 0) characterComponent->AddCoins(coins, eLootSourceType::CURRENCY);
 		const LOT item = event.config.value("itemLot", 0);
 		const auto itemCount = std::clamp<uint32_t>(event.config.value("itemCount", 1u), 1, 999);
 		if (auto* inventory = player->GetComponent<InventoryComponent>(); inventory && item > 0) inventory->AddItem(item, itemCount, eLootSourceType::ACTIVITY);
@@ -496,7 +496,7 @@ namespace {
 			given += reward.coins;
 		}
 		if (given <= 0) return 0;
-		characterComponent->SetCoins(characterComponent->GetCoins() + given, eLootSourceType::CURRENCY); // not ACTIVITY, see TreasureFound
+		characterComponent->AddCoins(given, eLootSourceType::CURRENCY); // not ACTIVITY, see TreasureFound
 		Tell(player->GetSystemAddress(), "You received " + std::to_string(given) + " coins for your part in a community challenge. Thank you!");
 		return 1;
 	}

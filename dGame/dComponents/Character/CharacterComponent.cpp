@@ -1335,7 +1335,7 @@ bool CharacterComponent::MsgPickupCurrency(GameMessages::PickupCurrencyEvent& ev
 
 	auto* const character = m_Parent->GetCharacter();
 	if (character && PickupCoins(pickup.currency)) {
-		SetCoins(m_Coins + pickup.currency, eLootSourceType::PICKUP, CoinSource::Position(pickup.position));
+		AddCoins(static_cast<int64_t>(pickup.currency), eLootSourceType::PICKUP, CoinSource::Position(pickup.position));
 	}
 	return true;
 }
@@ -1770,6 +1770,12 @@ GameMessages::SetCurrency CharacterComponent::MakeSetCurrency(const LWOOBJID pla
 	setCurrency.sourceTradeID = source.tradeID;
 	setCurrency.sourceType = coinSource;
 	return setCurrency;
+}
+
+void CharacterComponent::AddCoins(const int64_t coins, const eLootSourceType coinSource, const CoinSource& source) {
+	int64_t sum{};
+	if (__builtin_add_overflow(m_Coins, coins, &sum)) sum = coins > 0 ? std::numeric_limits<int64_t>::max() : 0;
+	SetCoins(sum, coinSource, source);
 }
 
 void CharacterComponent::SetCoins(int64_t coins, const eLootSourceType coinSource, const CoinSource& source) {

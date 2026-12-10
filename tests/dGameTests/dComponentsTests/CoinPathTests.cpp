@@ -28,6 +28,7 @@
 #include "VendorMessages.h"
 #include "dConfig.h"
 #include "dZoneManager.h"
+#include "tinyxml2.h"
 #include "eLootSourceType.h"
 #include "eReplicaComponentType.h"
 #include "eVendorTransactionResult.h"
@@ -144,6 +145,13 @@ protected:
 	// The two places a coin change goes through
 	static int64_t Coins(const Player& p) { return p.entity->GetComponent<CharacterComponent>()->GetCoins(); }
 	static void SetCoins(Player& p, const int64_t coins) { p.entity->GetComponent<CharacterComponent>()->SetCoins(coins, eLootSourceType::NONE); }
+
+	// The player's coins and the most they can hold, as a save loads them
+	static void Wallet(Player& p, const int64_t coins, const int64_t most) {
+		tinyxml2::XMLDocument doc;
+		doc.Parse(("<obj v=\"1\"><mf/><char cc=\"" + std::to_string(coins) + "\" cm=\"" + std::to_string(most) + "\"/></obj>").c_str());
+		p.entity->GetComponent<CharacterComponent>()->LoadFromSaveData(doc);
+	}
 
 	// The SetCurrency messages sent while running f, by their new totals
 	static std::vector<int64_t> SetCurrencyTotals(const std::function<void()>& f) {
@@ -378,4 +386,71 @@ TEST_F(CoinPathTests, PropertyRent) {
 	a.entity->Update(0.0f); // the timer is added
 	a.entity->Update(6.0f);
 	EXPECT_EQ(Coins(a), 399);
+}
+
+// The most coins a player can hold (cm): a gain past it keeps what fits, the rest is lost, as live; the client is
+// still told the coins asked for. Pickups, vendor sells and mission rewards are not refused.
+TEST_F(CoinPathTests, PickupPastTheMost) {
+	Wallet(a, 90, 100);
+	GameMessages::DropClientLoot drop;
+	drop.target = drop.ownerID = a.entity->GetObjectID();
+	drop.currency = 30;
+	drop.item = LOT_NULL;
+	GameMessages::DeliverLocally(drop);
+	GameMessages::PickupCurrency pickup;
+	pickup.currency = 30;
+	EXPECT_EQ(SetCurrencyTotals([&] { Deliver(pickup, *a.entity, *a.entity); }), std::vector<int64_t>{ 120 });
+	EXPECT_EQ(Coins(a), 100);
+	// The dropped coins were picked up: not again
+	EXPECT_TRUE(SetCurrencyTotals([&] { Deliver(pickup, *a.entity, *a.entity); }).empty());
+	EXPECT_EQ(Coins(a), 100);
+}
+
+TEST_F(CoinPathTests, VendorSellPastTheMost) {
+	MakeVendor();
+	Wallet(a, 100, 100);
+	a.inventory->AddItem(HAT, 1, eLootSourceType::NONE);
+	auto* const hat = Held(a, eInventoryType::ITEMS);
+	ASSERT_NE(hat, nullptr);
+	GameMessages::SellToVendor sell;
+	sell.itemObjID = hat->GetId();
+	sell.count = 1;
+	EXPECT_EQ(SetCurrencyTotals([&] { EXPECT_TRUE(Deliver(sell, *vendor, *a.entity)); }), std::vector<int64_t>{ 125 });
+	EXPECT_EQ(Coins(a), 100);
+	EXPECT_NE(Held(a, eInventoryType::VENDOR_BUYBACK), nullptr);
+}
+
+TEST_F(CoinPathTests, MissionRewardPastTheMost) {
+	CDMissions row{};
+	row.id = REWARD_MISSION;
+	row.isMission = true;
+	row.cooldownTime = -1;
+	row.reward_currency = 300;
+	row.reward_item1_count = row.reward_item2_count = row.reward_item3_count = row.reward_item4_count = -1;
+	row.reward_item1_repeat_count = row.reward_item2_repeat_count = row.reward_item3_repeat_count = row.reward_item4_repeat_count = -1;
+	CDClientManager::GetEntriesMutable<CDMissionsTable>().push_back(row);
+	Wallet(a, 290, 300);
+	auto* const missions = a.entity->GetComponent<MissionComponent>();
+	missions->AcceptMission(REWARD_MISSION, true);
+	EXPECT_EQ(SetCurrencyTotals([&] { missions->CompleteMission(REWARD_MISSION, true); }), std::vector<int64_t>{ 590 });
+	EXPECT_EQ(Coins(a), 300);
+}
+
+// The GM coin command past the largest int64 stops there instead of wrapping around to nothing
+TEST_F(CoinPathTests, SlashCommandPastTheMost) {
+	SetCoins(a, 100);
+	DEVGMCommands::FreeMoney(a.entity.get(), ClientAddress(), "9223372036854775807");
+	EXPECT_EQ(Coins(a), INT64_MAX);
+	EXPECT_EQ(SetCurrencyTotals([&] { DEVGMCommands::FreeMoney(a.entity.get(), ClientAddress(), "5"); }), std::vector<int64_t>{ INT64_MAX });
+	EXPECT_EQ(Coins(a), INT64_MAX);
+	DEVGMCommands::FreeMoney(a.entity.get(), ClientAddress(), "-9223372036854775808");
+	EXPECT_EQ(Coins(a), 0);
+	DEVGMCommands::FreeMoney(a.entity.get(), ClientAddress(), "-9223372036854775808");
+	EXPECT_EQ(Coins(a), 0);
+
+	Wallet(a, 10, 50);
+	DEVGMCommands::FreeMoney(a.entity.get(), ClientAddress(), "100");
+	EXPECT_EQ(Coins(a), 50);
+	DEVGMCommands::SetCurrency(a.entity.get(), ClientAddress(), "70");
+	EXPECT_EQ(Coins(a), 50);
 }
