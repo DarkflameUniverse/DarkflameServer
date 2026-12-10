@@ -69,6 +69,7 @@ RacingControlComponent::RacingControlComponent(Entity* parent, const int32_t com
 
 	RegisterMsg(&RacingControlComponent::MsgConfigureRacingControl);
 	RegisterMsg(&RacingControlComponent::MsgPlayerExit);
+	RegisterMsg(&RacingControlComponent::MsgZoneLoadedInfo);
 }
 
 // After the activity's own loading: the race's activity is the one of this world (42 when none)
@@ -439,13 +440,15 @@ void RacingControlComponent::Serialize(RakNet::BitStream& outBitStream, bool bIs
 	if (!bIsInitialUpdate) m_DirtyRacingPlayers = false;
 	// END Scripted Activity
 
-	// Live knew how many were coming and wrote it in the construction only; here it is the players so far, written
-	// again when it grows so the client's loading screen counts them all
-	const bool writeCount = bIsInitialUpdate || m_WrittenPlayerCount != static_cast<uint32_t>(m_RacingPlayers.size());
+	// The players loading count: live wrote how many racers were coming (the match's players) in the construction only.
+	// A race not started for a match does not know it, so it writes the players so far, again when that grows.
+	const bool expected = m_ExpectedPlayers != 0;
+	const auto count = expected ? m_ExpectedPlayers : static_cast<uint32_t>(m_RacingPlayers.size());
+	const bool writeCount = bIsInitialUpdate || (!expected && m_WrittenPlayerCount != count);
 	outBitStream.Write(writeCount);
 	if (writeCount) {
-		outBitStream.Write<uint16_t>(m_RacingPlayers.size());
-		if (!bIsInitialUpdate) m_WrittenPlayerCount = static_cast<uint32_t>(m_RacingPlayers.size());
+		outBitStream.Write<uint16_t>(count);
+		if (!bIsInitialUpdate) m_WrittenPlayerCount = count;
 	}
 
 	const bool writeLoading = !m_AllPlayersReady && !m_RacingPlayers.empty();
@@ -938,6 +941,11 @@ void RacingControlComponent::SendRaceStart(const LWOOBJID raceID, const std::vec
 		unlockInput.bLockWheels = true;
 		unlockInput.Send(driver);
 	}
+}
+
+bool RacingControlComponent::MsgZoneLoadedInfo(GameMessages::ZoneLoadedInfo& msg) {
+	m_ExpectedPlayers = static_cast<uint32_t>(std::max(msg.maxPlayersSoft, 0));
+	return false;
 }
 
 bool RacingControlComponent::MsgPlayerExit(GameMessages::PlayerExit& msg) {

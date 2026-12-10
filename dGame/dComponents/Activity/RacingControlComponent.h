@@ -125,6 +125,7 @@ struct PathWaypoint;
 namespace GameMessages {
 	struct RacingClientReady;
 	struct PlayerExit;
+	struct ZoneLoadedInfo;
 	struct RacingPlayerInfoResetFinished;
 }
 
@@ -242,6 +243,9 @@ public:
 
 	bool MsgConfigureRacingControl(const GameMessages::ConfigureRacingControl& msg);
 
+	// The zone is loaded: how many racers the race was started for (the match's players; 0 when none)
+	bool MsgZoneLoadedInfo(GameMessages::ZoneLoadedInfo& msg);
+
 	// A player left the world: a racer among them has left the race
 	bool MsgPlayerExit(GameMessages::PlayerExit& msg);
 
@@ -356,6 +360,11 @@ private:
 	 * The players loading count the last update wrote
 	 */
 	uint32_t m_WrittenPlayerCount = 0;
+
+	/**
+	 * How many racers the race was started for (the match's players), 0 when it was not started for a match
+	 */
+	uint32_t m_ExpectedPlayers = 0;
 
 	/**
 	 * @brief The number of laps in this race. Configurable in the ConfigureRacingControl msg
