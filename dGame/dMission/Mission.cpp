@@ -168,7 +168,8 @@ void Mission::LoadFromXmlCur(const tinyxml2::XMLElement& element) {
 			curTask->SetUnique(uniques);
 		} else if (type == eMissionTaskType::PLAYER_FLAG && flagComponent) {
 			int32_t progress = 0; // Update the progress to not include session flags which are unset between logins
-			for (const auto flag : curTask->GetAllTargets()) {
+			// Each flag once: a target that is also in the target group is one flag
+			for (const auto flag : curTask->GetDistinctTargets()) {
 				if (flagComponent->GetFlag(flag)) progress++;
 			}
 			curTask->SetProgress(progress, false);
@@ -452,7 +453,8 @@ void Mission::Catchup() {
 			}
 		} else if (type == eMissionTaskType::PLAYER_FLAG) {
 			const auto* const flagComponent = GetAssociate()->GetComponent<FlagComponent>();
-			for (int32_t target : task->GetAllTargets()) {
+			// Each flag once: a target that is also in the target group is one flag
+			for (int32_t target : task->GetDistinctTargets()) {
 				const auto flag = flagComponent && flagComponent->GetFlag(target);
 
 				if (!flag) {

@@ -36,6 +36,9 @@ namespace {
 	constexpr uint32_t FLAG_MISSION = 993001;
 	constexpr uint32_t FLAG_TARGET = 700;
 	constexpr uint32_t OTHER_FLAG_TARGET = 701;
+	// A task whose target is also in its target group (as some live tasks are): two flags, 710 and 711
+	constexpr uint32_t REPEATED_TARGET_MISSION = 993002;
+	constexpr uint32_t REPEATED_TARGET = 710;
 }
 
 class FlagComponentTests : public GameDependenciesTest {
@@ -51,7 +54,7 @@ protected:
 		CDClientDatabase::ExecuteDML("INSERT INTO PlayerFlags VALUES (9101, 1, 0, 0);");
 		CDClientDatabase::ExecuteDML("CREATE TABLE Missions (id INTEGER, isMission INTEGER);");
 		auto& missions = CDClientManager::GetEntriesMutable<CDMissionsTable>();
-		for (const auto id : { FLAG_MISSION, 319u }) {
+		for (const auto id : { FLAG_MISSION, 319u, REPEATED_TARGET_MISSION }) {
 			CDMissions row{};
 			row.id = id;
 			row.isMission = true;
@@ -64,6 +67,11 @@ protected:
 		task.taskType = static_cast<uint32_t>(eMissionTaskType::PLAYER_FLAG);
 		task.target = FLAG_TARGET;
 		task.targetGroup = std::to_string(OTHER_FLAG_TARGET); // the task's flags are its target and its target group
+		task.targetValue = 2;
+		CDClientManager::GetEntriesMutable<CDMissionTasksTable>().push_back(task);
+		task.id = REPEATED_TARGET_MISSION;
+		task.target = REPEATED_TARGET;
+		task.targetGroup = "710,711";
 		task.targetValue = 2;
 		CDClientManager::GetEntriesMutable<CDMissionTasksTable>().push_back(task);
 
@@ -258,6 +266,47 @@ TEST_F(FlagComponentTests, MissionsLoadedAfterTheFlagsCountThem) {
 	auto* const mission = missions->GetMission(FLAG_MISSION);
 	ASSERT_NE(mission, nullptr);
 	EXPECT_EQ(mission->GetTasks()[0]->GetProgress(), 2u);
+}
+
+// A task whose target is also in its target group counts that flag once: with only it set, one of the two flags is
+// done when the flags were loaded before the mission
+TEST_F(FlagComponentTests, ATargetAlsoInTheGroupCountsOnce) {
+	const auto bucket = std::to_string(1ULL << (REPEATED_TARGET % 64));
+	const auto flagXml = R"(<flag><f id=")" + std::to_string(REPEATED_TARGET / 64) + R"(" v=")" + bucket + R"("/></flag>)";
+	tinyxml2::XMLDocument doc;
+	Load(doc, R"(<obj v="1">)" + flagXml + R"(<mis><done/><cur><m id="993002"><sv v="0"/></m></cur></mis></obj>)");
+	auto* const missions = player->AddComponent<MissionComponent>(-1);
+	missions->LoadFromSaveData(doc);
+	auto* const mission = missions->GetMission(REPEATED_TARGET_MISSION);
+	ASSERT_NE(mission, nullptr);
+	EXPECT_EQ(mission->GetTasks()[0]->GetProgress(), 1u);
+	EXPECT_FALSE(mission->GetTasks()[0]->IsComplete());
+
+	// Setting the flag again changes nothing; the other flag finishes the task
+	flags->SetFlag(REPEATED_TARGET, true);
+	EXPECT_EQ(mission->GetTasks()[0]->GetProgress(), 1u);
+	flags->SetFlag(REPEATED_TARGET + 1, true);
+	EXPECT_EQ(mission->GetTasks()[0]->GetProgress(), 2u);
+	EXPECT_TRUE(mission->GetTasks()[0]->IsComplete());
+}
+
+// and when a mission catches up on the flags already set (as when it is accepted)
+TEST_F(FlagComponentTests, ATargetAlsoInTheGroupCountsOnceOnCatchup) {
+	auto* const missions = player->AddComponent<MissionComponent>(-1);
+	tinyxml2::XMLDocument doc;
+	Load(doc, R"(<obj v="1"><mis><done/><cur><m id="993002"><sv v="0"/></m></cur></mis></obj>)");
+	missions->LoadFromSaveData(doc);
+	auto* const mission = missions->GetMission(REPEATED_TARGET_MISSION);
+	ASSERT_NE(mission, nullptr);
+	ASSERT_EQ(mission->GetTasks()[0]->GetProgress(), 0u);
+
+	// The flag is set without the missions hearing of it, then the mission is accepted and catches up
+	tinyxml2::XMLDocument flagDoc;
+	Load(flagDoc, R"(<obj v="1"><flag><f id=")" + std::to_string(REPEATED_TARGET / 64) + R"(" v=")" + std::to_string(1ULL << (REPEATED_TARGET % 64)) + R"("/></flag></obj>)");
+	ASSERT_TRUE(flags->GetFlag(REPEATED_TARGET));
+	mission->Accept();
+	EXPECT_EQ(mission->GetTasks()[0]->GetProgress(), 1u);
+	EXPECT_FALSE(mission->GetTasks()[0]->IsComplete());
 }
 
 TEST_F(FlagComponentTests, RetroactiveFactionFlag) {

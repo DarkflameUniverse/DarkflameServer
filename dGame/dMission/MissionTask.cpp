@@ -142,6 +142,14 @@ std::vector<uint32_t> MissionTask::GetAllTargets() const {
 	return targets;
 }
 
+std::vector<uint32_t> MissionTask::GetDistinctTargets() const {
+	std::vector<uint32_t> distinct;
+	for (const auto target : GetAllTargets()) {
+		if (std::find(distinct.begin(), distinct.end(), target) == distinct.end()) distinct.push_back(target);
+	}
+	return distinct;
+}
+
 
 bool MissionTask::InTargets(const uint32_t value) const {
 	auto targets = GetTargets();
