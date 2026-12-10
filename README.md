@@ -166,6 +166,12 @@ A web dashboard for running and moderating a server, started and supervised by m
   from a disconnect or a crash. The inventory component moves bricks between the brick bags itself (the client's
   inventory takes that message). The shared rules stay in BrickByBrick. Pinned by tests before the move (the UGC rows,
   the autosave, the inventories, the placed models, what is sent and the save file); nothing changed in play.
+  Property reputation and the behavior editor (2026-12-10): the property's component follows its visitors for
+  reputation in its Run (WorldServer no longer ticks it), and a model runs the behavior editor's commands itself
+  (list, blocks, add, edit, rename, remove, move to inventory, model type). The client's block definitions are a
+  static table read on the first command; without them, or without a client, commands do nothing. Pinned by tests
+  before the move (totals, caps, rows written; every command's effect, the messages sent back and the saved
+  behaviors loading back); nothing changed in play.
 * **Replica updates as live wrote them (2026-12-09):** the blocks live wrote differently now match it: an enemy's
   combat AI with its 0 health, a player's forced movement with the current activity, no combat AI in a tamed pet's
   construction, the driver's ping and wheel lock in vehicle frames, a sound trigger's mixer result, and the shooting
