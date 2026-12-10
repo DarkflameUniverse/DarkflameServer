@@ -447,6 +447,10 @@ public:
 	// too), while the coins kept, the ledger and CurrencyCollected only count what fits.
 	void SetCoins(int64_t coins, eLootSourceType coinSource, const CoinSource& source = {});
 
+	// Adds coins (takes them when negative) through SetCoins: a sum past the largest int64 is the largest int64,
+	// so a huge gain stops at the most the player can hold instead of wrapping around
+	void AddCoins(int64_t coins, eLootSourceType coinSource, const CoinSource& source = {});
+
 	// The SetCurrency live sent for a coin change
 	static GameMessages::SetCurrency MakeSetCurrency(LWOOBJID player, int64_t coins, eLootSourceType coinSource, const CoinSource& source);
 

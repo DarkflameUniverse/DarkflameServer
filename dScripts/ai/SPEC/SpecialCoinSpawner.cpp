@@ -19,6 +19,6 @@ void SpecialCoinSpawner::OnProximityUpdate(Entity* self, GameMessages::Proximity
 	auto* const character = entering->GetComponent<CharacterComponent>();
 	if (!character) return;
 	GameMessages::PlayFXEffect(self->GetObjectID(), -1, u"pickup", "").Send(UNASSIGNED_SYSTEM_ADDRESS);
-	character->SetCoins(character->GetCoins() + this->m_CurrencyDenomination, eLootSourceType::CURRENCY);
+	character->AddCoins(this->m_CurrencyDenomination, eLootSourceType::CURRENCY);
 	self->Smash(entering->GetObjectID(), eKillType::SILENT);
 }

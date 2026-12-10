@@ -40,6 +40,7 @@ TEST_F(TradeComponentTests, TheComponentIsTheClientsTypeAndSendsNothing) {
 #include "Database.h"
 #include "User.h"
 #include "eItemType.h"
+#include "tinyxml2.h"
 
 #include <set>
 
@@ -285,6 +286,21 @@ TEST_F(TradeReceivedTests, AnAcceptedTradeMovesWhatWasOffered) {
 	EXPECT_TRUE(Holds(b, BRICK, 6));
 	EXPECT_FALSE(InTrade(A));
 	EXPECT_FALSE(InTrade(B));
+}
+
+// A player receiving more coins than they can hold (cm) keeps what fits; the giver still gives the coins offered
+TEST_F(TradeReceivedTests, CoinsPastTheMostAreLost) {
+	Begin(A, B);
+	a.entity->GetComponent<CharacterComponent>()->SetCoins(500, eLootSourceType::NONE);
+	tinyxml2::XMLDocument doc;
+	doc.Parse(R"(<obj v="1"><mf/><char cc="50" cm="100"/></obj>)");
+	b.entity->GetComponent<CharacterComponent>()->LoadFromSaveData(doc);
+	EXPECT_TRUE(Deliver(Offer(200, {}), a, a.entity.get()));
+	EXPECT_TRUE(Deliver(Offer(0, {}), b, b.entity.get()));
+	BothAccept();
+	EXPECT_EQ(a.entity->GetComponent<CharacterComponent>()->GetCoins(), 300);
+	EXPECT_EQ(b.entity->GetComponent<CharacterComponent>()->GetCoins(), 100);
+	EXPECT_FALSE(InTrade(A));
 }
 
 // What a player offered is checked again when both have accepted: a trade that no longer holds is ended for both

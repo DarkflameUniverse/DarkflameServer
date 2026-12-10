@@ -1083,7 +1083,7 @@ namespace DEVGMCommands {
 		}
 
 		auto* const characterComponent = entity->GetComponent<CharacterComponent>();
-		if (characterComponent) characterComponent->SetCoins(characterComponent->GetCoins() + money.value(), eLootSourceType::MODERATION);
+		if (characterComponent) characterComponent->AddCoins(money.value(), eLootSourceType::MODERATION);
 	}
 
 	void SetCurrency(Entity* entity, const SystemAddress& sysAddr, const std::string args) {

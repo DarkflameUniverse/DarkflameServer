@@ -291,8 +291,9 @@ void TradeComponent::Perform(TradeComponent& partner) {
 	EconomyLedger::ScopedItemTransfer transfer;
 	auto* const playerA = m_Parent->GetComponent<CharacterComponent>();
 	auto* const playerB = partner.m_Parent->GetComponent<CharacterComponent>();
-	playerA->SetCoins(playerA->GetCoins() - coinsA + coinsB, eLootSourceType::TRADE, CoinSource::Trade(m_TradeId));
-	playerB->SetCoins(playerB->GetCoins() - coinsB + coinsA, eLootSourceType::TRADE, CoinSource::Trade(m_TradeId));
+	// (each offer is no more than its player's coins, checked above)
+	playerA->AddCoins(static_cast<int64_t>(coinsB) - static_cast<int64_t>(coinsA), eLootSourceType::TRADE, CoinSource::Trade(m_TradeId));
+	playerB->AddCoins(static_cast<int64_t>(coinsA) - static_cast<int64_t>(coinsB), eLootSourceType::TRADE, CoinSource::Trade(m_TradeId));
 
 	const auto zone = Game::server ? Game::server->GetZoneID() : 0;
 	const auto recordCoins = [zone](const uint64_t coins, const LWOOBJID from, const LWOOBJID to) {
