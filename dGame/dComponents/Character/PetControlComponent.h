@@ -7,6 +7,8 @@
 
 #include <unordered_map>
 
+class PetComponent;
+
 namespace GameMessages {
 	struct DespawnPet;
 }
@@ -53,7 +55,19 @@ public:
 	std::unordered_map<LWOOBJID, DatabasePet>& GetPetsMut() { return m_Pets; }
 	const std::unordered_map<LWOOBJID, DatabasePet>& GetPets() const { return m_Pets; }
 
+	// The pet that is out for the player, nullptr when none is (or it is gone)
+	PetComponent* GetActivePet() const;
+
+	// The pet that came out for the player
+	void SetActivePet(LWOOBJID petObjectId) { m_ActivePet = petObjectId; }
+
+	// The pet went away; a pet that is no longer the one out changes nothing
+	void ClearActivePet(LWOOBJID petObjectId);
+
 private:
+	// The object ID of the pet that is out
+	LWOOBJID m_ActivePet = LWOOBJID_EMPTY;
+
 	// The player's pets by pet ID
 	std::unordered_map<LWOOBJID, DatabasePet> m_Pets;
 };

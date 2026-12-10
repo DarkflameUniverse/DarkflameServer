@@ -344,11 +344,6 @@ private:
 	};
 
 	/**
-	 * Cache of all the pets that are currently spawned, indexed by tamer
-	 */
-	static std::unordered_map<LWOOBJID, LWOOBJID> activePets;
-
-	/**
 	 * Cache of all the pets that are currently being tamed, indexed by tamer
 	 */
 	static std::unordered_map<LWOOBJID, LWOOBJID> currentActivities;

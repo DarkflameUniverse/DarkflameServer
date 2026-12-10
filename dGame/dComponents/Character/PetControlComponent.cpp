@@ -5,6 +5,7 @@
 #include "PetComponent.h"
 #include "PetMessages.h"
 #include "Database.h"
+#include "EntityManager.h"
 
 #include "tinyxml2.h"
 
@@ -14,7 +15,7 @@ PetControlComponent::PetControlComponent(Entity* parent, const int32_t component
 
 bool PetControlComponent::MsgDespawnPet(GameMessages::NetGameMsgEvent<GameMessages::DespawnPet>& event) {
 	if (!event.SenderIsTarget(m_Parent)) return false;
-	auto* const pet = PetComponent::GetActivePet(m_Parent->GetObjectID());
+	auto* const pet = GetActivePet();
 	if (!pet) {
 		// no pet is out: the client is told it has none
 		GameMessages::RegisterPetID msg;
@@ -107,4 +108,14 @@ bool PetControlComponent::IsPet(const LWOOBJID id) const {
 
 void PetControlComponent::RemoveDatabasePet(const LWOOBJID id) {
 	m_Pets.erase(id);
+}
+
+PetComponent* PetControlComponent::GetActivePet() const {
+	if (m_ActivePet == LWOOBJID_EMPTY) return nullptr;
+	auto* const pet = Game::entityManager->GetEntity(m_ActivePet);
+	return pet ? pet->GetComponent<PetComponent>() : nullptr;
+}
+
+void PetControlComponent::ClearActivePet(const LWOOBJID petObjectId) {
+	if (m_ActivePet == petObjectId) m_ActivePet = LWOOBJID_EMPTY;
 }
