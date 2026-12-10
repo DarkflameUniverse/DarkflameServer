@@ -18,6 +18,7 @@
 #include "eInventoryType.h"
 #include <optional>
 #include <chrono>
+#include <limits>
 
 struct ObjectLoadState;
 
@@ -436,8 +437,14 @@ public:
 	// The player's coins (<char cc>), which the client's character component keeps too (GetCurrency / SetCurrency)
 	int64_t GetCoins() const { return m_Coins; }
 
-	// Sets the coins (never fewer than 0): the economy ledger records the change, the client is told (SetCurrency,
-	// with where the coins came from) and a gain counts towards CurrencyCollected
+	// The most coins the player can hold (<char cm>): the largest int64 unless the save says otherwise, as the client
+	// keeps it. Live wrote the largest int64 on every character and never sent SetMaxCurrency.
+	int64_t GetMaxCoins() const { return m_MaxCoins; }
+
+	// Sets the coins (never fewer than 0, never more than GetMaxCoins): the economy ledger records the change, the
+	// client is told (SetCurrency, with where the coins came from) and a gain counts towards CurrencyCollected. As live,
+	// SetCurrency carries the coins asked for even above the most the player can hold (the client stops them there
+	// too), while the coins kept, the ledger and CurrencyCollected only count what fits.
 	void SetCoins(int64_t coins, eLootSourceType coinSource, const CoinSource& source = {});
 
 	// The SetCurrency live sent for a coin change
@@ -921,6 +928,9 @@ private:
 
 	// The player's coins
 	int64_t m_Coins{};
+
+	// The most coins the player can hold (<char cm>)
+	int64_t m_MaxCoins = std::numeric_limits<int64_t>::max();
 
 	std::set<LWOZONEID> m_VisitedLevels;
 };

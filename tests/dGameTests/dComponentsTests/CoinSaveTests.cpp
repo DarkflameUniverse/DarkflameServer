@@ -272,3 +272,78 @@ TEST_F(CoinSaveTests, CoinsAreInNoConstruction) {
 	characterComponent->Serialize(after, true);
 	EXPECT_PACKET_EQ(FromBitStream(before), FromBitStream(after));
 }
+
+// The most coins the player can hold is cm, the largest int64 without it; a save keeps the one it has
+TEST_F(CoinSaveTests, MaxCoinsAreRead) {
+	Load(Usual);
+	EXPECT_EQ(player->GetComponent<CharacterComponent>()->GetMaxCoins(), INT64_MAX);
+	EXPECT_NE(Save().find(R"( cm="9223372036854775807" )"), std::string::npos);
+
+	Load(R"(<obj v="1"><mf/><char cc="10" cm="5000" gm="0"/></obj>)");
+	EXPECT_EQ(player->GetComponent<CharacterComponent>()->GetMaxCoins(), 5000);
+	const auto saved = Save();
+	EXPECT_NE(saved.find(R"(<char cc="10" cm="5000" gm="0" )"), std::string::npos) << saved;
+	Load(saved);
+	EXPECT_EQ(player->GetComponent<CharacterComponent>()->GetMaxCoins(), 5000);
+	EXPECT_NE(Save().find(R"(<char cc="10" cm="5000" gm="0" )"), std::string::npos);
+
+	// Coins above it stay as they are until they change (the client loads them the same way)
+	Load(R"(<obj v="1"><mf/><char cc="22609" cm="5000" gm="0"/></obj>)");
+	EXPECT_EQ(Coins(), 22609);
+	EXPECT_NE(Save().find(R"(<char cc="22609" cm="5000" )"), std::string::npos);
+}
+
+// Coins can be gained up to the most the player can hold: a gain that ends there is kept whole
+TEST_F(CoinSaveTests, GainUpToTheMax) {
+	Load(R"(<obj v="1"><mf/><char cc="90" cm="100" gm="0"/></obj>)");
+	player->GetComponent<CharacterComponent>()->InitializeStatisticsFromString(Stats);
+	SetCoins(100, eLootSourceType::PICKUP);
+	EXPECT_EQ(Coins(), 100);
+	EXPECT_EQ(CurrencyCollected(), 10u);
+	const auto flows = Ledger();
+	ASSERT_EQ(flows.size(), 1u);
+	EXPECT_EQ(flows[0].gained, 10);
+	EXPECT_NE(Save().find(R"( cc="100" cm="100" )"), std::string::npos);
+}
+
+// A gain past the most the player can hold keeps only what fits, as live did for a full wallet: the client is still
+// told the coins asked for (a wallet at its most that picked up 3 was sent its most plus 3), the ledger and
+// CurrencyCollected count what was kept
+TEST_F(CoinSaveTests, GainOverTheMaxKeepsWhatFits) {
+	Load(R"(<obj v="1"><mf/><char cc="98" cm="100" gm="0"/></obj>)");
+	player->GetComponent<CharacterComponent>()->InitializeStatisticsFromString(Stats);
+	SetCoins(103, eLootSourceType::PICKUP);
+	EXPECT_EQ(Coins(), 100);
+	EXPECT_EQ(CurrencyCollected(), 2u);
+	// At the most already: nothing is kept or counted
+	SetCoins(101, eLootSourceType::PICKUP);
+	EXPECT_EQ(Coins(), 100);
+	EXPECT_EQ(CurrencyCollected(), 2u);
+
+	const auto sent = SentSetCurrency();
+	ASSERT_EQ(sent.size(), 2u);
+	GameMessages::SetCurrency expected;
+	expected.target = PLAYER;
+	expected.sourceType = eLootSourceType::PICKUP;
+	expected.currency = 103;
+	EXPECT_PACKET_EQ(StructPacket(expected), sent[0]);
+	expected.currency = 101;
+	EXPECT_PACKET_EQ(StructPacket(expected), sent[1]);
+
+	const auto flows = Ledger();
+	ASSERT_EQ(flows.size(), 1u);
+	EXPECT_EQ(flows[0].gained, 2);
+	EXPECT_EQ(flows[0].spent, 0);
+	EXPECT_NE(Save().find(R"( cc="100" cm="100" )"), std::string::npos);
+}
+
+// Coins above the most the player can hold (a save that had them) are stopped at it by the next change, as the
+// client stops them
+TEST_F(CoinSaveTests, ChangeAboveTheMaxStopsAtIt) {
+	Load(R"(<obj v="1"><mf/><char cc="22609" cm="5000" gm="0"/></obj>)");
+	SetCoins(22509, eLootSourceType::VENDOR);
+	EXPECT_EQ(Coins(), 5000);
+	const auto flows = Ledger();
+	ASSERT_EQ(flows.size(), 1u);
+	EXPECT_EQ(flows[0].spent, 17609);
+}

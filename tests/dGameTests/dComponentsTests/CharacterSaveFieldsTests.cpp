@@ -137,7 +137,7 @@ TEST_F(CharacterSaveFieldsTests, LiveCharacterAttributesRoundTrip) {
 	characterComponent->WriteSaveData(doc);
 	const auto* const saved = doc.FirstChildElement("obj")->FirstChildElement("char");
 	EXPECT_STREQ(saved->Attribute("cc"), "22609");
-	EXPECT_STREQ(saved->Attribute("cm"), "5000"); // kept, not replaced and not applied
+	EXPECT_STREQ(saved->Attribute("cm"), "5000"); // kept, not replaced; the coins above it are not cut at load
 	EXPECT_STREQ(saved->Attribute("mldt"), "1301715419");
 	EXPECT_STREQ(saved->Attribute("edit"), "0");
 	EXPECT_STREQ(saved->Attribute("gid"), "0");
