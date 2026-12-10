@@ -222,6 +222,14 @@ public:
 	static void SendCountdownStart(LWOOBJID raceID);
 
 	/**
+	 * A racer is put back at their last reset point, as the server did when racing worked (at car load and at the
+	 * countdown): every client hears the racer's reset info (SendResetInfo), then is told to reset the racer to it
+	 * (SendResetToLastReset; at car load a second later)
+	 */
+	static void SendResetInfo(LWOOBJID raceID, const RacingPlayerInfo& player);
+	static void SendResetToLastReset(LWOOBJID raceID, LWOOBJID playerID);
+
+	/**
 	 * The race starting, as live: ActivityStart to everyone, then each racer's vehicle unlocked on the racer's own
 	 * client. drivers: each vehicle with its driver's address.
 	 */

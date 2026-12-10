@@ -4,6 +4,7 @@
 #include "RacingMessages.h"
 #include "ActivityMessages.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
+#include "dGameMessagesTests/Legacy/RacingMessagesLegacy.h"
 
 #include <gtest/gtest.h>
 
@@ -130,4 +131,28 @@ TEST_F(RacingControlMessagesTests, TheCountdownStartsWithoutResettingAnyCar) {
 	EXPECT_TRUE(sent[0].broadcast);
 	EXPECT_EQ(FromCapture(sent[0]).bytes,
 		FromHex("5305000c00000000feffffffff3f00006e058080000000000000000000000000000000000000000000000000000000").bytes);
+}
+
+// A racer back at their last reset point, as the server sent at car load and at the countdown when racing worked: the
+// reset info, then the reset, both to every client, written as that server wrote them
+TEST_F(RacingControlMessagesTests, AResetToTheStartIsTheResetInfoThenTheReset) {
+	player.respawnPosition = NiPoint3(-18.7f, 238.25f, -18.5f);
+	RacingControlComponent::SendResetInfo(raceID, player);
+	RacingControlComponent::SendResetToLastReset(raceID, playerID);
+	const auto sent = Sent();
+	ASSERT_EQ(SentGameMessageIds(sent),
+		(std::vector{ MessageType::Game::RACING_SET_PLAYER_RESET_INFO, MessageType::Game::RACING_RESET_PLAYER_TO_LAST_RESET }));
+	EXPECT_TRUE(sent[0].broadcast);
+	EXPECT_TRUE(sent[1].broadcast);
+
+	// The earlier server's functions (the first packet each sent)
+	auto* const server = static_cast<dServerMock*>(Game::server);
+	server->ClearSentPackets();
+	LegacyGameMessages::SendRacingSetPlayerResetInfo(raceID, 0, 0, playerID, player.respawnPosition, 1, UNASSIGNED_SYSTEM_ADDRESS);
+	ASSERT_FALSE(Sent().empty());
+	EXPECT_EQ(FromCapture(sent[0]).bytes, FromCapture(Sent()[0]).bytes);
+	server->ClearSentPackets();
+	LegacyGameMessages::SendRacingResetPlayerToLastReset(raceID, playerID, UNASSIGNED_SYSTEM_ADDRESS);
+	ASSERT_FALSE(Sent().empty());
+	EXPECT_EQ(FromCapture(sent[1]).bytes, FromCapture(Sent()[0]).bytes);
 }
