@@ -92,8 +92,17 @@ namespace PropertyReputation {
 		return params;
 	}
 
-	void Tick() {
-		const auto nowSteady = std::chrono::steady_clock::now();
+	void Reset() {
+		g_LastTick = {};
+		g_PropertyId = {};
+		g_OwnerAccount = 0;
+		g_Linked.clear();
+		g_Day = 0;
+		g_PropertyToday = 0;
+		g_Visitors.clear();
+	}
+
+	void Tick(const std::chrono::steady_clock::time_point nowSteady) {
 		if (nowSteady - g_LastTick < INTERVAL) return;
 		g_LastTick = nowSteady;
 

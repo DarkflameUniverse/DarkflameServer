@@ -1,6 +1,8 @@
 #ifndef __PROPERTYREPUTATION__H__
 #define __PROPERTYREPUTATION__H__
 
+#include <chrono>
+
 #include "PropertyReputationRules.h"
 
 /**
@@ -14,7 +16,10 @@ namespace PropertyReputation {
 	PropertyReputationRules::Params LoadParams();
 
 	// Called every frame on property worlds; does its work once a minute
-	void Tick();
+	void Tick(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
+
+	// Forgets the property and its visitors
+	void Reset();
 }
 
 #endif  //!__PROPERTYREPUTATION__H__
