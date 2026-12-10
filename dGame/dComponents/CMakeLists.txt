@@ -39,6 +39,7 @@ set(DGAME_DCOMPONENTS_SOURCES
 	"Property/PropertyEditorComponent.cpp"
 	"Property/PropertyEntranceComponent.cpp"
 	"Property/PropertyManagementComponent.cpp"
+	"Property/PropertyManagementReputation.cpp"
 	"Property/PropertyVendorComponent.cpp"
 	"ProximityMonitorComponent.cpp"
 	"Activity/GateRushComponent.cpp"

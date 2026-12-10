@@ -8,6 +8,7 @@
 #include "Component.h"
 #include "eReplicaComponentType.h"
 #include "LDFFormat.h"
+#include "PropertyReputationRules.h"
 
 class Item;
 
@@ -289,9 +290,16 @@ public:
 
 	LWOOBJID GetId() const noexcept { return propertyId; }
 
-	// Reputation visitors just gave (PropertyReputation.h; the database is updated there), so property data shows it
+	// Reputation visitors just gave (the database is updated by TickReputation), so property data shows it
 	void AddReputation(uint32_t points) { reputation += points; }
 	uint32_t GetReputation() const noexcept { return reputation; }
+
+	// Visitors earn the property reputation once a minute (PropertyReputation.h; the rules are in
+	// PropertyReputationRules.h). Only the property this world is for follows its visitors.
+	void Run(float deltaTime) override;
+
+	// The minute's work when `now` is a minute after the last: who is visiting, what they earned and what is written
+	void TickReputation(std::chrono::steady_clock::time_point now);
 
 
 	void OnChatMessageReceived(const std::string& sMessage, const LWOOBJID sender) const;
@@ -414,4 +422,27 @@ private:
 
 	// Who placed each model, by its id in properties_contents (LWOOBJID_EMPTY: the owner)
 	std::map<LWOOBJID, LWOOBJID> placedBy;
+
+	// A visitor being followed for reputation, one per account
+	struct ReputationVisitor {
+		LWOOBJID playerId{};
+		PropertyReputationRules::Visit visit;
+		PropertyReputationRules::Position last;
+		bool eligible{};
+		int64_t pendingSeconds{};
+	};
+
+	// The reputation tick: when it last ran, whose property it follows, the day's total and the visitors by account
+	std::chrono::steady_clock::time_point reputationLastTick{};
+	LWOOBJID reputationPropertyId{};
+	uint32_t reputationOwnerAccount{};
+	std::set<uint32_t> reputationLinked;
+	uint32_t reputationDay{};
+	int64_t reputationToday{};
+	std::map<uint32_t, ReputationVisitor> reputationVisitors;
+
+	// Loads who owns the property and which accounts are linked to the owner's
+	void LoadReputationOwner();
+	// Writes what a visitor gave the property (points) and the time they spent since the last write
+	void FlushReputation(uint32_t accountId, ReputationVisitor& visitor, int64_t points);
 };
