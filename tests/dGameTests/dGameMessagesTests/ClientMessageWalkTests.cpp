@@ -26,6 +26,7 @@
 #include "LevelProgressionComponent.h"
 #include "PossessorComponent.h"
 #include "TriggerComponent.h"
+#include "GateRushComponent.h"
 #include "MessageType/Game.h"
 
 using enum MessageType::Game;
@@ -67,7 +68,7 @@ namespace {
 		REQUEST_ACTIVITY_SUMMARY_LEADERBOARD_DATA, SEND_ACTIVITY_SUMMARY_LEADERBOARD_DATA, ACTIVITY_STATE_CHANGE_REQUEST, UPDATE_SHOOTING_GALLERY_ROTATION,
 		REQUEST_PLATFORM_RESYNC, CLIENT_RAIL_MOVEMENT_READY, CANCEL_RAIL_MOVEMENT, PLAYER_RAIL_ARRIVED_NOTIFICATION,
 		REQUEST_RAIL_ACTIVATOR_STATE, DISMOUNT_COMPLETE, ACKNOWLEDGE_POSSESSION, TOGGLE_GHOST_REFERENCE_OVERRIDE,
-		SET_GHOST_REFERENCE_POSITION, MODIFY_GHOSTING_DISTANCE,
+		SET_GHOST_REFERENCE_POSITION, MODIFY_GHOSTING_DISTANCE, GATE_RUSH_VEHICLE_HIT_GATE,
 	};
 
 	// Client messages the server reads and deliberately does nothing with: no component registers a handler, so
@@ -166,6 +167,16 @@ TEST_F(ClientMessageWalkTest, EveryClientMessageReachesAHandlerOrIsDropped) {
 		collect(triggered);
 		info.lot = 1;
 		player.SetCharacter(nullptr);
+	}
+
+	// A gate rush (the zone control of the test zones 312 and 314, LOTs 13905 and 14588, which not every client's
+	// database has an Objects row for)
+	{
+		info.lot = 14588;
+		Entity gateRush(0x1000000000000003LL, info);
+		gateRush.AddComponent<GateRushComponent>(57);
+		collect(gateRush);
+		info.lot = 1;
 	}
 
 	// Every object of the table, one for each distinct set of components (a scripted object by its LOT: the script

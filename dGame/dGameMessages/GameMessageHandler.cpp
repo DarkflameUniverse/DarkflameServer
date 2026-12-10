@@ -78,6 +78,7 @@ namespace {
 		{ NOTIFY_SERVER_VEHICLE_REMOVE_PASSIVE_BOOST_ACTION, Receive<VehicleNotifyServerRemovePassiveBoostAction>() },
 		{ RACING_PLAYER_INFO_RESET_FINISHED, Receive<RacingPlayerInfoResetFinished>() },
 		{ VEHICLE_NOTIFY_HIT_IMAGINATION_SERVER, Receive<VehicleNotifyHitImaginationServer>() },
+		{ GATE_RUSH_VEHICLE_HIT_GATE, Receive<GateRushVehicleHitGate>() },
 
 		// Missions, flags, collectibles
 		{ RESPOND_TO_MISSION, Receive<RespondToMission>() },

@@ -2881,7 +2881,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::RACING_CLIENT_READY, eDirection::TO_SERVER, "RacingClientReady", &ReadWith<GameMessages::RacingClientReady> },
 		{ MessageType::Game::RACING_PLAYER_INFO_RESET_FINISHED, eDirection::TO_SERVER, "RacingPlayerInfoResetFinished", &ReadWith<GameMessages::RacingPlayerInfoResetFinished> },
 		{ MessageType::Game::VEHICLE_NOTIFY_HIT_IMAGINATION_SERVER, eDirection::TO_SERVER, "VehicleNotifyHitImaginationServer", &ReadWith<GameMessages::VehicleNotifyHitImaginationServer> },
-		{ MessageType::Game::GATE_RUSH_VEHICLE_HIT_GATE, eDirection::TO_CLIENT, "GateRushVehicleHitGate", &ReadWith<GameMessages::GateRushVehicleHitGate> },
+		{ MessageType::Game::GATE_RUSH_VEHICLE_HIT_GATE, eDirection::TO_SERVER, "GateRushVehicleHitGate", &ReadWith<GameMessages::GateRushVehicleHitGate> },
 		{ MessageType::Game::GATE_RUSH_PLAYER_COLLECTED_GATE, eDirection::TO_CLIENT, "GateRushPlayerCollectedGate", &ReadWith<GameMessages::GateRushPlayerCollectedGate> },
 		{ MessageType::Game::GATE_RUSH_ADD_GATE, eDirection::TO_CLIENT, "GateRushAddGate", &ReadWith<GameMessages::GateRushAddGate> },
 		{ MessageType::Game::GATE_RUSH_REMOVE_GATE, eDirection::TO_CLIENT, "GateRushRemoveGate", &ReadWith<GameMessages::GateRushRemoveGate> },

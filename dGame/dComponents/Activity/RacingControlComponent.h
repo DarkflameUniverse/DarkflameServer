@@ -165,7 +165,7 @@ public:
 	/**
 	 * Invoked when a player loads into the zone.
 	 */
-	void OnPlayerLoaded(Entity* player);
+	virtual void OnPlayerLoaded(Entity* player);
 
 	/**
 	 * Moves the player's reset planes as they drive through them and puts them back on the track when they have been

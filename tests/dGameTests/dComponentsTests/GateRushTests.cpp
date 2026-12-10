@@ -7,6 +7,10 @@
 #include "GameMessages.h"
 #include "GateRushComponent.h"
 #include "ScriptMessages.h"
+#include "SimplePhysicsComponent.h"
+#include "ObjectMessages.h"
+#include "RacingMessages.h"
+#include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "ReplicaLiveBits.h"
 
 #include <algorithm>
@@ -42,6 +46,8 @@ protected:
 		config.racingSettings.Insert<std::u16string>(u"Race_PathName", path);
 		raceEntity->HandleMsg(config);
 	}
+
+	static void SetStarted(RacingControlComponent& to, const bool started) { to.m_Started = started; }
 
 	static void AddRacer(RacingControlComponent& to, const LWOOBJID playerID, const LWOOBJID vehicleID) {
 		RacingPlayerInfo racing{};
@@ -191,4 +197,175 @@ TEST_F(GateRushTests, TheGateRushIsTheZonesRace) {
 	Entity none(RACE + 2, info);
 	EXPECT_EQ(RacingControlComponent::Of(&none), nullptr);
 	EXPECT_EQ(RacingControlComponent::Of(nullptr), nullptr);
+}
+
+// The gates: a gate's script tells the race of it (AddGate, RemoveGate) and every client hears of it; a racer's car
+// hitting a live gate collects it for them and every client hears of it; the first racer to the race's count ends the
+// race, ranked by gates
+class GateRushGateTests : public GateRushTests {
+protected:
+	static constexpr LWOOBJID OTHER = 0x1000000000000002LL;
+	static constexpr LWOOBJID OTHER_CAR = 0x1000000000000041LL;
+	static constexpr LWOOBJID GATE = 0x1000000000000100LL;
+
+	std::vector<std::unique_ptr<Entity>> entities;
+
+	Entity* Make(const LWOOBJID id, const LOT lot, const NiPoint3& position = NiPoint3Constant::ZERO) {
+		info.lot = lot;
+		info.pos = position;
+		entities.push_back(std::make_unique<Entity>(id, info));
+		entities.back()->AddComponent<SimplePhysicsComponent>(-1)->SetPosition(position);
+		Game::entityManager->_addEntity(entities.back().get());
+		return entities.back().get();
+	}
+
+	void TearDown() override {
+		for (const auto& entity : entities) Game::entityManager->_removeEntity(entity->GetObjectID());
+		entities.clear();
+		GateRushTests::TearDown();
+	}
+
+	dServerMock& Mock() { return *static_cast<dServerMock*>(Game::server); }
+
+	void Notify(Entity& gate, const std::u16string& name) {
+		GameMessages::NotifyObject notify(RACE, gate.GetObjectID(), name);
+		GameMessages::NetGameMsgEvent<GameMessages::NotifyObject> event(notify);
+		event.sender = &gate;
+		raceEntity->HandleMsg(event);
+	}
+
+	bool Hit(const LWOOBJID vehicle, const LWOOBJID gate, Entity* const sender = nullptr, const bool fromClient = false) {
+		GameMessages::GateRushVehicleHitGate hit;
+		hit.target = RACE;
+		hit.vehicleID = vehicle;
+		hit.objHit = gate;
+		GameMessages::NetGameMsgEvent<GameMessages::GateRushVehicleHitGate> event(hit);
+		if (fromClient) event.sysAddr = GameMessageTestUtils::ClientAddress();
+		event.sender = sender;
+		return raceEntity->HandleMsg(event);
+	}
+
+	// Two racers with their cars, a running race of `gates` gates
+	void Race(const int32_t gates) {
+		Configure(gates);
+		Make(RACER, 1);
+		Make(OTHER, 1);
+		Make(CAR, 8092);
+		Make(OTHER_CAR, 8092);
+		AddRacer(*race, RACER, CAR);
+		AddRacer(*race, OTHER, OTHER_CAR);
+		SetStarted(*race, true);
+	}
+
+	Entity* Gate(const LWOOBJID id, const NiPoint3& position = NiPoint3(1.0f, 2.0f, 3.0f)) {
+		auto* const gate = Make(id, 9941, position);
+		Notify(*gate, u"AddGate");
+		return gate;
+	}
+};
+
+TEST_F(GateRushGateTests, AGateTellsEveryClientWhereItIs) {
+	Mock().ClearSentPackets();
+	Gate(GATE, NiPoint3(1.0f, 2.0f, 3.0f));
+	const auto added = GameMessageTestUtils::SentGameMessages<GameMessages::GateRushAddGate>(Mock().GetSentPackets());
+	ASSERT_EQ(added.size(), 1u);
+	EXPECT_EQ(added[0].target, RACE);
+	EXPECT_EQ(added[0].objectID, GATE);
+	EXPECT_EQ(added[0].pos, NiPoint3(1.0f, 2.0f, 3.0f));
+	EXPECT_TRUE(Mock().GetSentPackets()[0].broadcast);
+	EXPECT_EQ(race->GetGates().count(GATE), 1u);
+
+	Notify(*Game::entityManager->GetEntity(GATE), u"RemoveGate");
+	const auto removed = GameMessageTestUtils::SentGameMessages<GameMessages::GateRushRemoveGate>(Mock().GetSentPackets());
+	ASSERT_EQ(removed.size(), 1u);
+	EXPECT_EQ(removed[0].objectID, GATE);
+	EXPECT_TRUE(race->GetGates().empty());
+}
+
+// A client can't add a gate
+TEST_F(GateRushGateTests, OnlyAGateOnTheServerIsAGate) {
+	auto* const gate = Make(GATE, 9941);
+	GameMessages::NotifyObject notify(RACE, GATE, u"AddGate");
+	GameMessages::NetGameMsgEvent<GameMessages::NotifyObject> event(notify);
+	event.sysAddr = GameMessageTestUtils::ClientAddress();
+	event.sender = gate;
+	EXPECT_FALSE(raceEntity->HandleMsg(event));
+	EXPECT_TRUE(race->GetGates().empty());
+}
+
+TEST_F(GateRushGateTests, AHitGateIsTheRacersOnce) {
+	Race(9);
+	Gate(GATE);
+	Mock().ClearSentPackets();
+	EXPECT_TRUE(Hit(CAR, GATE));
+	EXPECT_EQ(race->GetGatesCollected(RACER), 1u);
+	const auto collected = GameMessageTestUtils::SentGameMessages<GameMessages::GateRushPlayerCollectedGate>(Mock().GetSentPackets());
+	ASSERT_EQ(collected.size(), 1u);
+	EXPECT_EQ(collected[0].target, RACE);
+	EXPECT_EQ(collected[0].playerID, RACER);
+
+	// The other racer's car, a moment later: the gate is gone
+	EXPECT_FALSE(Hit(OTHER_CAR, GATE));
+	EXPECT_EQ(race->GetGatesCollected(OTHER), 0u);
+}
+
+TEST_F(GateRushGateTests, NotAGateOrNotARacersCarCollectsNothing) {
+	Race(9);
+	Gate(GATE);
+	EXPECT_FALSE(Hit(CAR, GATE + 1));
+	EXPECT_FALSE(Hit(CAR + 5, GATE));
+	EXPECT_EQ(race->GetGatesCollected(RACER), 0u);
+	EXPECT_EQ(race->GetGates().count(GATE), 1u);
+}
+
+// A client tells of its own car only
+TEST_F(GateRushGateTests, AClientCantHitForAnotherRacersCar) {
+	Race(9);
+	Gate(GATE);
+	EXPECT_FALSE(Hit(CAR, GATE, Game::entityManager->GetEntity(OTHER), true));
+	EXPECT_EQ(race->GetGatesCollected(RACER), 0u);
+}
+
+TEST_F(GateRushGateTests, BeforeTheStartGatesAreNotCollected) {
+	Race(9);
+	SetStarted(*race, false);
+	Gate(GATE);
+	EXPECT_FALSE(Hit(CAR, GATE));
+}
+
+// The first to the count ends the race for everyone: ranks by gates, each racer told they finished
+TEST_F(GateRushGateTests, TheFirstToTheCountEndsTheRace) {
+	Race(2);
+	Gate(GATE);
+	Gate(GATE + 1);
+	Gate(GATE + 2);
+	EXPECT_TRUE(Hit(OTHER_CAR, GATE));
+	EXPECT_TRUE(Hit(CAR, GATE + 1));
+	EXPECT_EQ(race->GetPlayerData(RACER)->finished, 0u);
+	Mock().ClearSentPackets();
+	EXPECT_TRUE(Hit(OTHER_CAR, GATE + 2));
+	EXPECT_EQ(race->GetPlayerData(OTHER)->finished, 1u);
+	EXPECT_EQ(race->GetPlayerData(RACER)->finished, 2u);
+	const auto finished = GameMessageTestUtils::SentGameMessages<GameMessages::NotifyRacingClient>(Mock().GetSentPackets());
+	EXPECT_EQ(finished.size(), 8u); // four leaderboard notices each, as a racing control's finish
+
+	// The post-race ranks: the winner first
+	RakNet::BitStream stream;
+	race->Serialize(stream, false);
+	const auto read = ReadAsClient(stream);
+	EXPECT_TRUE(read.ranks);
+
+	// Over: nothing more is collected
+	Gate(GATE + 3);
+	EXPECT_FALSE(Hit(CAR, GATE + 3));
+}
+
+// A player loading in hears of the gates already there
+TEST_F(GateRushGateTests, ALoadingPlayerHearsOfTheGates) {
+	Gate(GATE);
+	Gate(GATE + 1);
+	Mock().ClearSentPackets();
+	auto* const player = Make(RACER, 1);
+	race->OnPlayerLoaded(player);
+	EXPECT_EQ(GameMessageTestUtils::SentGameMessages<GameMessages::GateRushAddGate>(Mock().GetSentPackets()).size(), 2u);
 }
