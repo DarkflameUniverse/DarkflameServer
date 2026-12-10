@@ -15,6 +15,7 @@ set(DGAMETEST_SOURCES
 	"KnockbackTests.cpp"
 	"ShootingGalleryTests.cpp"
 	"ShootingGalleryBoxTests.cpp"
+	"ScriptStatePerObjectTests.cpp"
 	"MedusaScriptsTests.cpp"
 	"AgLuaAIScriptsTests.cpp"
 	"LupLuaAIScriptsTests.cpp"
