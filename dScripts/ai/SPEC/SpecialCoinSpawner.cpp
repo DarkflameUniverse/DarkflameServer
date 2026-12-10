@@ -16,7 +16,7 @@ void SpecialCoinSpawner::OnProximityUpdate(Entity* self, GameMessages::Proximity
 	[[maybe_unused]] const std::string status = msg.status;
 	if (name != "powerupEnter" && status != "ENTER") return;
 	if (!entering->IsPlayer()) return;
-	auto character = entering->GetCharacter();
+	auto* const character = entering->GetComponent<CharacterComponent>();
 	if (!character) return;
 	GameMessages::PlayFXEffect(self->GetObjectID(), -1, u"pickup", "").Send(UNASSIGNED_SYSTEM_ADDRESS);
 	character->SetCoins(character->GetCoins() + this->m_CurrencyDenomination, eLootSourceType::CURRENCY);

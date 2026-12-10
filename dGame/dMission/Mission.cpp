@@ -546,8 +546,6 @@ void Mission::YieldRewards() {
 		return;
 	}
 
-	auto* character = GetCharacter();
-
 	auto* inventoryComponent = entity->GetComponent<InventoryComponent>();
 	auto* levelComponent = entity->GetComponent<LevelProgressionComponent>();
 	auto* characterComponent = entity->GetComponent<CharacterComponent>();
@@ -632,7 +630,7 @@ void Mission::YieldRewards() {
 
 		if (info.reward_currency_repeatable > 0 || coinsToSend > 0) {
 			eLootSourceType lootSource = info.isMission ? eLootSourceType::MISSION : eLootSourceType::ACHIEVEMENT;
-			character->SetCoins(character->GetCoins() + info.reward_currency_repeatable + coinsToSend, lootSource, CoinSource::Object(*entity));
+			if (characterComponent) characterComponent->SetCoins(characterComponent->GetCoins() + info.reward_currency_repeatable + coinsToSend, lootSource, CoinSource::Object(*entity));
 		}
 
 		return;
@@ -660,7 +658,7 @@ void Mission::YieldRewards() {
 
 	if (info.reward_currency > 0 || coinsToSend > 0) {
 		eLootSourceType lootSource = info.isMission ? eLootSourceType::MISSION : eLootSourceType::ACHIEVEMENT;
-		character->SetCoins(character->GetCoins() + info.reward_currency + coinsToSend, lootSource, CoinSource::Object(*entity));
+		if (characterComponent) characterComponent->SetCoins(characterComponent->GetCoins() + info.reward_currency + coinsToSend, lootSource, CoinSource::Object(*entity));
 	}
 
 	if (info.reward_maxinventory > 0) {

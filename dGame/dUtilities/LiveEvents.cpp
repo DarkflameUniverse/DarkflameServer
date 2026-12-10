@@ -23,6 +23,7 @@
 #include "EntityManager.h"
 #include "PlayerManager.h"
 #include "Character.h"
+#include "CharacterComponent.h"
 #include "User.h"
 #include "InventoryComponent.h"
 #include "DestroyableComponent.h"
@@ -211,10 +212,10 @@ namespace {
 		if (!player) return; // smashed by something else: lost
 		event.found++;
 		AddScore(event, player, 1);
-		auto* character = player->GetCharacter();
+		auto* const characterComponent = player->GetComponent<CharacterComponent>();
 		const auto coins = std::clamp<int64_t>(event.config.value("coins", int64_t{ 0 }), 0, 100000);
 		// Not ACTIVITY: the client holds ACTIVITY coins back for an activity's summary, so the HUD wouldn't show them until the next login
-		if (character && coins > 0) character->SetCoins(character->GetCoins() + coins, eLootSourceType::CURRENCY);
+		if (characterComponent && coins > 0) characterComponent->SetCoins(characterComponent->GetCoins() + coins, eLootSourceType::CURRENCY);
 		const LOT item = event.config.value("itemLot", 0);
 		const auto itemCount = std::clamp<uint32_t>(event.config.value("itemCount", 1u), 1, 999);
 		if (auto* inventory = player->GetComponent<InventoryComponent>(); inventory && item > 0) inventory->AddItem(item, itemCount, eLootSourceType::ACTIVITY);
@@ -487,14 +488,15 @@ namespace {
 	// Give online players the challenge coins waiting for them
 	uint32_t GiveWaitingCoins(Entity* player) {
 		auto* character = player ? player->GetCharacter() : nullptr;
-		if (!character) return 0;
+		auto* const characterComponent = player ? player->GetComponent<CharacterComponent>() : nullptr;
+		if (!character || !characterComponent) return 0;
 		int64_t given = 0;
 		for (const auto& reward : Database::Get()->GetUnclaimedChallengeCoins(character->GetID())) {
 			if (!Database::Get()->ClaimChallengeCoins(reward.challengeId, reward.characterId, Now())) continue;
 			given += reward.coins;
 		}
 		if (given <= 0) return 0;
-		character->SetCoins(character->GetCoins() + given, eLootSourceType::CURRENCY); // not ACTIVITY, see TreasureFound
+		characterComponent->SetCoins(characterComponent->GetCoins() + given, eLootSourceType::CURRENCY); // not ACTIVITY, see TreasureFound
 		Tell(player->GetSystemAddress(), "You received " + std::to_string(given) + " coins for your part in a community challenge. Thank you!");
 		return 1;
 	}
