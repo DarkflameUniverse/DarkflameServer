@@ -23,6 +23,17 @@
 #include "ReceivedMsg.h"
 
 #include "dGameMessagesTests/GameMessageTestUtils.h"
+#include "BuildModeTestUtils.h"
+#include "SimplePhysicsComponent.h"
+#include "PropertyEditorComponent.h"
+#include "ScriptComponent.h"
+#include "ScriptMessages.h"
+#include "CppScripts.h"
+#include "dZoneManager.h"
+#include "LUTriggers.h"
+#include "TriggerComponent.h"
+#include "eTriggerCommandType.h"
+#include "eTriggerEventType.h"
 
 using namespace GameMessageTestUtils;
 
@@ -58,12 +69,14 @@ protected:
 		owner = std::make_unique<Entity>(OWNER, info);
 		owner->AddComponent<InventoryComponent>(-1);
 		owner->AddComponent<BBBComponent>(0);
+		owner->AddComponent<PropertyEditorComponent>(-1);
 		ownerCharacter = std::make_unique<Character>(1, nullptr);
 		owner->SetCharacter(ownerCharacter.get());
 		owner->AddComponent<CharacterComponent>(-1, ownerCharacter.get(), ClientAddress())->InitializeStatisticsFromString("");
 		visitor = std::make_unique<Entity>(VISITOR, info);
 		visitor->AddComponent<InventoryComponent>(-1);
 		visitor->AddComponent<BBBComponent>(0);
+		visitor->AddComponent<PropertyEditorComponent>(-1);
 		visitorCharacter = std::make_unique<Character>(2, nullptr);
 		visitor->SetCharacter(visitorCharacter.get());
 		visitor->AddComponent<CharacterComponent>(-1, visitorCharacter.get(), ClientAddress())->InitializeStatisticsFromString("");
@@ -224,25 +237,25 @@ TEST_F(BuildingReceivedTests, BuildModeAtThePlaqueNeedsABuilderTheStartAndTheirO
 	ClearSent();
 	EXPECT_FALSE(Deliver(mode, *plaque, visitor.get())); // names another player
 	EXPECT_FALSE(Deliver(mode, *plaque, nullptr));
-	EXPECT_FALSE(owner->GetCharacter()->GetBuildMode());
+	EXPECT_FALSE(BuildModeTestUtils::InBuildMode(*owner));
 	EXPECT_EQ(Sent(), 0u);
 
 	EXPECT_TRUE(Deliver(mode, *plaque, owner.get()));
-	EXPECT_TRUE(owner->GetCharacter()->GetBuildMode());
+	EXPECT_TRUE(BuildModeTestUtils::InBuildMode(*owner));
 	EXPECT_EQ(Sent(), 1u);
 
 	// a visitor names themselves but may not build here
 	mode.playerId = VISITOR;
 	EXPECT_FALSE(Deliver(mode, *plaque, visitor.get()));
-	EXPECT_FALSE(visitor->GetCharacter()->GetBuildMode());
+	EXPECT_FALSE(BuildModeTestUtils::InBuildMode(*visitor));
 	// going out needs nothing but the name
 	mode.start = false;
 	EXPECT_TRUE(Deliver(mode, *plaque, visitor.get()));
 	mode.playerId = OWNER;
 	EXPECT_FALSE(Deliver(mode, *plaque, visitor.get()));
-	EXPECT_TRUE(owner->GetCharacter()->GetBuildMode());
+	EXPECT_TRUE(BuildModeTestUtils::InBuildMode(*owner));
 	EXPECT_TRUE(Deliver(mode, *plaque, owner.get()));
-	EXPECT_FALSE(owner->GetCharacter()->GetBuildMode());
+	EXPECT_FALSE(BuildModeTestUtils::InBuildMode(*owner));
 }
 
 TEST_F(BuildBorderTests, BuildModeAtTheBorderNeedsAPlayerWhoUsedItAndTheirOwnName) {
@@ -257,12 +270,12 @@ TEST_F(BuildBorderTests, BuildModeAtTheBorderNeedsAPlayerWhoUsedItAndTheirOwnNam
 	EXPECT_FALSE(Deliver(mode, *border, nullptr));
 	EXPECT_EQ(Sent(), 0u);
 	EXPECT_TRUE(Deliver(mode, *border, owner.get()));
-	EXPECT_TRUE(owner->GetCharacter()->GetBuildMode());
+	EXPECT_TRUE(BuildModeTestUtils::InBuildMode(*owner));
 	EXPECT_EQ(Sent(), 1u);
 
 	mode.start = false;
 	EXPECT_TRUE(Deliver(mode, *border, owner.get()));
-	EXPECT_FALSE(owner->GetCharacter()->GetBuildMode());
+	EXPECT_FALSE(BuildModeTestUtils::InBuildMode(*owner));
 }
 
 // A player's own messages about leaving build mode: only from that player, to that player
@@ -271,12 +284,12 @@ TEST_F(BuildingReceivedTests, BuildModeSetAndExitAreOnlyHeardFromThePlayerThemse
 	set.start = true;
 	EXPECT_FALSE(Deliver(set, *owner, visitor.get()));
 	EXPECT_FALSE(Deliver(set, *owner, nullptr));
-	EXPECT_FALSE(owner->GetCharacter()->GetBuildMode());
+	EXPECT_FALSE(BuildModeTestUtils::InBuildMode(*owner));
 	EXPECT_TRUE(Deliver(set, *owner, owner.get()));
-	EXPECT_TRUE(owner->GetCharacter()->GetBuildMode());
+	EXPECT_TRUE(BuildModeTestUtils::InBuildMode(*owner));
 	set.start = false;
 	EXPECT_TRUE(Deliver(set, *owner, owner.get()));
-	EXPECT_FALSE(owner->GetCharacter()->GetBuildMode());
+	EXPECT_FALSE(BuildModeTestUtils::InBuildMode(*owner));
 
 	GameMessages::BuildExitConfirmation exit;
 	exit.playerID = OWNER;
@@ -438,4 +451,265 @@ TEST_F(BuildBorderTests, ADestroyedPlayerIsOffTheBorders) {
 	player.reset();
 	Entity again(PLAYER, info);
 	EXPECT_FALSE(borderComponent->HasUser(again));
+}
+
+namespace {
+	// The zone control object's script: what it hears of build mode and the property editor, in order
+	class BuildModeRecorder : public CppScripts::Script {
+	public:
+		std::vector<std::string> log;
+		void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override {
+			registrar.Register<&BuildModeRecorder::OnFireEventServerSide>();
+		}
+		void OnFireEventServerSide(Entity* self, GameMessages::FireEventServerSideEvent& event) {
+			const auto* const sender = event.sender;
+			log.push_back(GeneralUtils::UTF16ToWTF8(event.msg.args) + "@" + (sender ? std::to_string(sender->GetObjectID()) : "none"));
+		}
+		void OnZonePropertyEditBegin(Entity* self) override { log.push_back("PropertyEditBegin"); }
+		void OnZonePropertyEditEnd(Entity* self) override { log.push_back("PropertyEditEnd"); }
+	};
+}
+
+// Build mode events and answers, pinned against the code that kept the mode on the character
+class BuildModeTests : public BuildingReceivedTests {
+protected:
+	static constexpr LWOOBJID ZONE_CONTROL = 0x3FFFFFFFFFFELL;
+	std::unique_ptr<Entity> zoneControl;
+	BuildModeRecorder recorder;
+
+	void SetUp() override {
+		BuildingReceivedTests::SetUp();
+		// where the player stands, and the entity the server's events name as theirs
+		owner->AddComponent<SimplePhysicsComponent>(-1);
+		ownerCharacter->SetEntity(owner.get());
+		info.lot = 2365;
+		zoneControl = std::make_unique<Entity>(ZONE_CONTROL, info);
+		zoneControl->AddComponent<ScriptComponent>(-1, "", false)->SetScript(&recorder);
+		Game::zoneManager->_setZoneControlObject(zoneControl.get());
+	}
+
+	void TearDown() override {
+		Game::zoneManager->_setZoneControlObject(nullptr);
+		ownerCharacter->SetEntity(nullptr);
+		zoneControl.reset();
+		BuildingReceivedTests::TearDown();
+	}
+
+	// The packets of one message the server sent, parsed
+	template<typename Msg>
+	std::vector<Msg> SentOf(const MessageType::Game id, const bool toClientAddress = true) {
+		std::vector<Msg> sent;
+		for (const auto& packet : static_cast<dServerMock*>(Game::server)->GetSentPackets()) {
+			RakNet::BitStream bitStream(const_cast<unsigned char*>(packet.bytes.data()), packet.bytes.size(), false);
+			LWOOBJID target{};
+			MessageType::Game msgId{};
+			if (!GameMessages::NetGameMsg::ReadPacketHeader(bitStream, target, msgId) || msgId != id) continue;
+			if (toClientAddress) EXPECT_EQ(packet.sysAddr, ClientAddress());
+			EXPECT_FALSE(packet.broadcast);
+			Msg msg;
+			msg.target = target;
+			EXPECT_TRUE(msg.Deserialize(bitStream));
+			sent.push_back(msg);
+		}
+		return sent;
+	}
+
+	std::string Who(const LWOOBJID id) { return std::to_string(id); }
+};
+
+// The answer to going into or out of build mode: only the builder, naming the build area
+TEST_F(BuildModeTests, TheAnswerToBuildModeNamesTheAreaAndComesOnlyToTheBuilder) {
+	ASSERT_TRUE(Deliver(GameMessages::StartBuildingWithItem{}, *plaque, owner.get()));
+	owner->SetPosition(NiPoint3(5.0f, 6.0f, 7.0f));
+	GameMessages::SetBuildMode mode;
+	mode.start = true;
+	mode.playerId = OWNER;
+	mode.distanceType = -1;
+	mode.modePaused = true;
+	mode.modeValue = 3;
+	ClearSent();
+	ASSERT_TRUE(Deliver(mode, *plaque, owner.get()));
+
+	auto confirmed = SentOf<GameMessages::SetBuildModeConfirmed>(MessageType::Game::SET_BUILD_MODE_CONFIRMED);
+	ASSERT_EQ(confirmed.size(), 1u);
+	EXPECT_EQ(confirmed[0].target, PLAQUE);
+	EXPECT_TRUE(confirmed[0].start);
+	EXPECT_FALSE(confirmed[0].warnVisitors); // false going in
+	EXPECT_TRUE(confirmed[0].modePaused);
+	EXPECT_EQ(confirmed[0].modeValue, 3);
+	EXPECT_EQ(confirmed[0].playerId, OWNER);
+	EXPECT_EQ(confirmed[0].startPos, NiPoint3(5.0f, 6.0f, 7.0f)); // no start position: where the player stands
+
+	ClearSent();
+	mode.start = false;
+	mode.startPos = NiPoint3(1.0f, 2.0f, 3.0f);
+	ASSERT_TRUE(Deliver(mode, *plaque, owner.get()));
+	confirmed = SentOf<GameMessages::SetBuildModeConfirmed>(MessageType::Game::SET_BUILD_MODE_CONFIRMED);
+	ASSERT_EQ(confirmed.size(), 1u);
+	EXPECT_FALSE(confirmed[0].start);
+	EXPECT_TRUE(confirmed[0].warnVisitors); // true coming out
+	EXPECT_EQ(confirmed[0].startPos, NiPoint3(1.0f, 2.0f, 3.0f)); // one that was named is kept
+}
+
+// The zone control object's script hears the mode change, naming the player, in the order things happen
+TEST_F(BuildModeTests, TheZoneControlHearsEveryModeChangeInOrder) {
+	ASSERT_TRUE(Deliver(GameMessages::StartBuildingWithItem{}, *plaque, owner.get()));
+	GameMessages::SetBuildMode mode;
+	mode.start = true;
+	mode.playerId = OWNER;
+	ASSERT_TRUE(Deliver(mode, *plaque, owner.get()));
+	EXPECT_EQ(recorder.log, (std::vector<std::string>{ "OnBuildModeEnter@" + Who(OWNER) }));
+
+	// the mode set again is heard again
+	ASSERT_TRUE(Deliver(mode, *plaque, owner.get()));
+	EXPECT_EQ(recorder.log.size(), 2u);
+
+	mode.start = false;
+	ASSERT_TRUE(Deliver(mode, *plaque, owner.get()));
+	EXPECT_EQ(recorder.log.back(), "OnBuildModeLeave@" + Who(OWNER));
+	EXPECT_EQ(recorder.log.size(), 3u);
+
+	// a refused change is not heard
+	recorder.log.clear();
+	mode.start = true;
+	EXPECT_FALSE(Deliver(mode, *plaque, visitor.get()));
+	EXPECT_TRUE(recorder.log.empty());
+
+	// the client's own BuildModeSet and the plaque of a build border
+	GameMessages::BuildModeSet set;
+	set.start = true;
+	ASSERT_TRUE(Deliver(set, *owner, owner.get()));
+	set.start = false;
+	ASSERT_TRUE(Deliver(set, *owner, owner.get()));
+	EXPECT_EQ(recorder.log, (std::vector<std::string>{ "OnBuildModeEnter@" + Who(OWNER), "OnBuildModeLeave@" + Who(OWNER) }));
+}
+
+// A trigger toggles the player's build mode: no argument flips it, enter and exit set it
+TEST_F(BuildModeTests, ATriggerTogglesBuildMode) {
+	auto* const triggerComponent = plaque->AddComponent<TriggerComponent>(-1, "0:0");
+	auto* const trigger = triggerComponent->GetTrigger();
+	trigger->enabled = true;
+	LUTriggers::Command flip{ eTriggerCommandType::TOGGLE_BBB, "target", "", "" };
+	LUTriggers::Command enter{ eTriggerCommandType::TOGGLE_BBB, "target", "", "enter" };
+	LUTriggers::Command exit{ eTriggerCommandType::TOGGLE_BBB, "target", "", "exit" };
+	LUTriggers::Event onEnter{ eTriggerEventType::ENTER, { &flip } };
+	LUTriggers::Event onExit{ eTriggerEventType::EXIT, { &exit } };
+	LUTriggers::Event onCustom{ eTriggerEventType::CUSTOM_EVENT, { &enter } };
+	trigger->events = { &onEnter, &onExit, &onCustom };
+
+	triggerComponent->TriggerEvent(eTriggerEventType::ENTER, owner.get());
+	EXPECT_TRUE(BuildModeTestUtils::InBuildMode(*owner));
+	triggerComponent->TriggerEvent(eTriggerEventType::ENTER, owner.get());
+	EXPECT_FALSE(BuildModeTestUtils::InBuildMode(*owner));
+	triggerComponent->TriggerEvent(eTriggerEventType::CUSTOM_EVENT, owner.get());
+	triggerComponent->TriggerEvent(eTriggerEventType::CUSTOM_EVENT, owner.get());
+	EXPECT_TRUE(BuildModeTestUtils::InBuildMode(*owner));
+	EXPECT_FALSE(BuildModeTestUtils::InBuildMode(*visitor));
+	triggerComponent->TriggerEvent(eTriggerEventType::EXIT, owner.get());
+	EXPECT_FALSE(BuildModeTestUtils::InBuildMode(*owner));
+	EXPECT_EQ(recorder.log, (std::vector<std::string>{
+		"OnBuildModeEnter@" + Who(OWNER), "OnBuildModeLeave@" + Who(OWNER), "OnBuildModeEnter@" + Who(OWNER),
+		"OnBuildModeEnter@" + Who(OWNER), "OnBuildModeLeave@" + Who(OWNER) }));
+	trigger->events.clear();
+}
+
+// A player's build mode is their own: another player's is untouched, and one that never was in it starts out of it
+TEST_F(BuildModeTests, BuildModeBelongsToThePlayer) {
+	EXPECT_FALSE(BuildModeTestUtils::InBuildMode(*owner));
+	BuildModeTestUtils::SetBuildMode(*owner, true);
+	EXPECT_TRUE(BuildModeTestUtils::InBuildMode(*owner));
+	EXPECT_FALSE(BuildModeTestUtils::InBuildMode(*visitor));
+	BuildModeTestUtils::SetBuildMode(*owner, false);
+	EXPECT_FALSE(BuildModeTestUtils::InBuildMode(*owner));
+}
+
+// Picking something new while arranging is answered with a start of arranging naming the build area, from the player's
+// position, with what they picked; the answer's bytes are those of the start message
+TEST_F(BuildModeTests, ArrangingAgainIsAnsweredWithTheStartOfArranging) {
+	ASSERT_TRUE(Deliver(GameMessages::StartBuildingWithItem{}, *plaque, owner.get()));
+	owner->SetPosition(NiPoint3(5.0f, 6.0f, 7.0f));
+	GameMessages::DoneArrangingWithItem pick;
+	pick.newSourceBag = 1;
+	pick.newSourceID = 0x1000000000000123LL;
+	pick.newSourceLot = 6086;
+	pick.newSourceType = 4;
+	pick.newTargetID = 0x1000000000000456LL;
+	pick.newTargetLot = 3315;
+	pick.newTargetType = 2;
+	pick.newTargetPosition = NiPoint3(8.0f, 9.0f, 10.0f);
+	ClearSent();
+	ASSERT_TRUE(Deliver(pick, *plaque, owner.get()));
+
+	const auto sent = SentOf<GameMessages::StartArrangingWithItem>(MessageType::Game::START_ARRANGING_WITH_ITEM);
+	ASSERT_EQ(sent.size(), 1u);
+	const auto& answer = sent[0];
+	EXPECT_EQ(answer.target, OWNER);
+	EXPECT_FALSE(answer.firstTime);
+	EXPECT_EQ(answer.buildAreaID, PLAQUE);
+	EXPECT_EQ(answer.buildStartPos, NiPoint3(5.0f, 6.0f, 7.0f));
+	EXPECT_EQ(answer.sourceBag, 1);
+	EXPECT_EQ(answer.sourceID, 0x1000000000000123LL);
+	EXPECT_EQ(answer.sourceLot, 6086);
+	EXPECT_EQ(answer.sourceType, 4);
+	EXPECT_EQ(answer.targetID, 0x1000000000000456LL);
+	EXPECT_EQ(answer.targetLot, 3315);
+	EXPECT_EQ(answer.targetType, 2);
+	EXPECT_EQ(answer.targetPos, NiPoint3(8.0f, 9.0f, 10.0f));
+}
+
+// Done arranging, at the plaque or the border, hands what the player built with back to their models: their own, and
+// leaving too (newSourceType 0) with no answer
+TEST_F(BuildModeTests, DoneArrangingMovesTheTempModelsToTheModels) {
+	constexpr LOT CAR = 8092;
+	const auto componentID = 96000u + CAR;
+	auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+	registry.insert_or_assign(static_cast<uint64_t>(CAR), componentID);
+	registry.insert_or_assign(static_cast<uint64_t>(eReplicaComponentType::ITEM) << 32 | static_cast<uint64_t>(CAR), componentID);
+	CDItemComponent component{};
+	component.id = componentID;
+	component.stackSize = 1;
+	CDClientManager::GetEntriesMutable<CDItemComponentTable>().insert_or_assign(componentID, component);
+	auto* const ownerInventory = owner->GetComponent<InventoryComponent>();
+	auto* const visitorInventory = visitor->GetComponent<InventoryComponent>();
+	new Item(0x7101, CAR, ownerInventory->GetInventory(eInventoryType::TEMP_MODELS), 0, 1, false, {}, LWOOBJID_EMPTY, LWOOBJID_EMPTY, eLootSourceType::NONE);
+	new Item(0x7102, CAR, visitorInventory->GetInventory(eInventoryType::TEMP_MODELS), 0, 1, false, {}, LWOOBJID_EMPTY, LWOOBJID_EMPTY, eLootSourceType::NONE);
+
+	GameMessages::DoneArrangingWithItem leave;
+	leave.newSourceType = 0;
+	ClearSent();
+	ASSERT_TRUE(Deliver(leave, *plaque, owner.get()));
+	EXPECT_EQ(ownerInventory->GetInventory(eInventoryType::TEMP_MODELS)->GetLotCount(CAR), 0u);
+	EXPECT_EQ(ownerInventory->GetInventory(eInventoryType::MODELS)->GetLotCount(CAR), 1u);
+	// the other player's are theirs
+	EXPECT_EQ(visitorInventory->GetInventory(eInventoryType::TEMP_MODELS)->GetLotCount(CAR), 1u);
+	EXPECT_EQ(visitorInventory->GetInventory(eInventoryType::MODELS)->GetLotCount(CAR), 0u);
+	EXPECT_TRUE(SentOf<GameMessages::StartArrangingWithItem>(MessageType::Game::START_ARRANGING_WITH_ITEM).empty());
+
+	// and at a border
+	info.lot = 9980;
+	Entity border(0x0000400000000009LL, info);
+	auto* const borderComponent = border.AddComponent<BuildBorderComponent>(-1);
+	border.AddComponent<ModularBuildComponent>(-1);
+	borderComponent->AddUser(*visitor);
+	ASSERT_TRUE(Deliver(leave, border, visitor.get()));
+	EXPECT_EQ(visitorInventory->GetInventory(eInventoryType::TEMP_MODELS)->GetLotCount(CAR), 0u);
+	EXPECT_EQ(visitorInventory->GetInventory(eInventoryType::MODELS)->GetLotCount(CAR), 1u);
+}
+
+// A border takes a player into build mode the same way, and out of it
+TEST_F(BuildModeTests, TheBorderAnswersBuildModeToo) {
+	info.lot = 9980;
+	Entity border(0x0000400000000009LL, info);
+	auto* const borderComponent = border.AddComponent<BuildBorderComponent>(-1);
+	border.AddComponent<ModularBuildComponent>(-1);
+	borderComponent->AddUser(*owner);
+	GameMessages::SetBuildMode mode;
+	mode.start = true;
+	mode.playerId = OWNER;
+	ClearSent();
+	ASSERT_TRUE(Deliver(mode, border, owner.get()));
+	const auto confirmed = SentOf<GameMessages::SetBuildModeConfirmed>(MessageType::Game::SET_BUILD_MODE_CONFIRMED);
+	ASSERT_EQ(confirmed.size(), 1u);
+	EXPECT_EQ(confirmed[0].target, border.GetObjectID());
+	EXPECT_EQ(recorder.log, (std::vector<std::string>{ "OnBuildModeEnter@" + Who(OWNER) }));
 }

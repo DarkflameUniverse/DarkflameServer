@@ -23,6 +23,7 @@ set(DCOMPONENTS_TESTS
 	"FlagComponentTests.cpp"
 	"CoinSaveTests.cpp"
 	"CoinPathTests.cpp"
+	"HardcoreTests.cpp"
 	"CharacterComponentStateTests.cpp"
 	"JetpackFlyingTests.cpp"
 	"GmItemStripTests.cpp"
