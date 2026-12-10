@@ -8,6 +8,8 @@
 #include <memory>
 #include <string>
 
+#include <unistd.h>
+
 #include "GameDependencies.h"
 #include "ItemSetPassiveAbility.h"
 #include "AssetManager.h"
@@ -115,7 +117,8 @@ namespace {
 	class ClientRes {
 	public:
 		explicit ClientRes(const std::map<std::string, std::string>& scripts) {
-			m_Root = std::filesystem::temp_directory_path() / (std::string("dlu_set_trigger_test_") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
+			// ctest runs tests (and other checkouts' ctests) at the same time: the folder is this process's own
+			m_Root = std::filesystem::temp_directory_path() / (std::string("dlu_set_trigger_test_") + std::to_string(getpid()) + "_" + ::testing::UnitTest::GetInstance()->current_test_info()->name());
 			std::filesystem::remove_all(m_Root);
 			std::filesystem::create_directories(m_Root / "res" / "scripts" / "equipmenttriggers");
 			std::ofstream(m_Root / "res" / "CDServer.sqlite").close(); // marks an unpacked client
@@ -125,6 +128,8 @@ namespace {
 			Game::assetManager = new AssetManager(m_Root);
 			ItemSetPassiveAbility::ClearStatTriggerCache();
 		}
+
+		const std::filesystem::path& Root() const { return m_Root; }
 
 		~ClientRes() {
 			delete Game::assetManager;
@@ -281,7 +286,7 @@ TEST_F(ItemSetPassiveAbilityClientTest, MissingClientScriptsGiveNoTriggers) {
 
 	// A client without the folder
 	ClientRes client({});
-	std::filesystem::remove_all(std::filesystem::temp_directory_path() / (std::string("dlu_set_trigger_test_") + ::testing::UnitTest::GetInstance()->current_test_info()->name()) / "res" / "scripts");
+	std::filesystem::remove_all(client.Root() / "res" / "scripts");
 	EXPECT_EQ(ItemSetPassiveAbility::GetStatTriggerForScript("scripts\\equipmenttriggers\\sentinelknight1.lua"), nullptr);
 	EXPECT_TRUE(ItemSetPassiveAbility::FindStatTriggers(7, {}).empty());
 }
