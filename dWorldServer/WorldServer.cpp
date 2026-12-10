@@ -114,6 +114,7 @@
 #include "MissionComponent.h"
 #include "SlashCommandHandler.h"
 #include "InventoryComponent.h"
+#include "PetControlComponent.h"
 #include "Item.h"
 #include "eFunnessTypes.h"
 #include "WorldMigration.h"
@@ -1164,11 +1165,11 @@ void LoadPlayer(const SystemAddress& sysAddr) {
 					LOG("Fixing pet IDs");
 
 					// First copy the original ids
-					const auto pets = inventoryComponent->GetPetsMut();
+					auto* const petControl = player->GetComponent<PetControlComponent>();
+					const auto pets = petControl ? petControl->GetPets() : std::unordered_map<LWOOBJID, DatabasePet>{};
 
 					// Then clear the pets so we can re-add them with the updated IDs
-					auto& invPets = inventoryComponent->GetPetsMut();
-					invPets.clear();
+					if (petControl) petControl->GetPetsMut().clear();
 					for (auto& [id, databasePet] : pets) {
 						const auto originalID = id;
 						const auto newId = GeneralUtils::ClearBit(id, 32); // Persistent bit that didn't exist
@@ -1177,7 +1178,7 @@ void LoadPlayer(const SystemAddress& sysAddr) {
 						if (item) {
 							LOG("item subkey %llu", item->GetSubKey());
 							item->SetSubKey(newId);
-							invPets[newId] = databasePet;
+							petControl->SetDatabasePet(newId, databasePet);
 						}
 					}
 					levelComponent->SetCharacterVersion(eCharacterVersion::PET_IDS);

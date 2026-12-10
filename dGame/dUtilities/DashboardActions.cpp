@@ -25,6 +25,7 @@
 #include "InventoryComponent.h"
 #include "Amf3.h"
 #include "PetComponent.h"
+#include "PetControlComponent.h"
 #include "PropertyManagementComponent.h"
 #include "GeneralUtils.h"
 #include "VanityUtilities.h"
@@ -204,8 +205,8 @@ namespace {
 		}
 		// Tell whoever owns it
 		for (auto* player : PlayerManager::GetAllPlayers()) {
-			auto* inventory = player ? player->GetComponent<InventoryComponent>() : nullptr;
-			if (!inventory || !inventory->GetPetsMut().contains(petId)) continue;
+			const auto* const petControl = player ? player->GetComponent<PetControlComponent>() : nullptr;
+			if (!petControl || !petControl->IsPet(petId)) continue;
 			Tell(player, approved ? "Your pet's name \"" + name + "\" was approved." : "Your pet's name \"" + name + "\" was not approved. You can give it a new one.");
 			affected++;
 		}

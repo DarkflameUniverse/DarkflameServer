@@ -4,6 +4,9 @@
 #include "GameMessages.h"
 #include "PetComponent.h"
 #include "PetMessages.h"
+#include "Database.h"
+
+#include "tinyxml2.h"
 
 PetControlComponent::PetControlComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&PetControlComponent::MsgDespawnPet);
@@ -27,4 +30,81 @@ bool PetControlComponent::MsgDespawnPet(GameMessages::NetGameMsgEvent<GameMessag
 		pet->Deactivate();
 	}
 	return true;
+}
+
+void PetControlComponent::LoadFromSaveData(const tinyxml2::XMLDocument& doc) {
+	m_Pets.clear();
+	const auto* const obj = doc.FirstChildElement("obj");
+	const auto* const petInventoryElement = obj ? obj->FirstChildElement("pet") : nullptr;
+	if (!petInventoryElement) return;
+
+	for (const auto* petElement = petInventoryElement->FirstChildElement(); petElement; petElement = petElement->NextSiblingElement()) {
+		LWOOBJID id{};
+		LOT lot{};
+		int32_t moderationStatus{};
+
+		petElement->QueryAttribute("id", &id);
+		petElement->QueryAttribute("l", &lot);
+		petElement->QueryAttribute("m", &moderationStatus);
+		const char* const name = petElement->Attribute("n");
+
+		DatabasePet databasePet;
+		databasePet.lot = lot;
+		databasePet.moderationState = moderationStatus;
+		databasePet.name = name ? name : "";
+
+		SetDatabasePet(id, databasePet);
+
+		// Pets named before pet_names recorded their LOT get it now that their owner is loaded
+		if (id != LWOOBJID_EMPTY && lot > 0) Database::Get()->SetPetLotIfMissing(id, lot);
+	}
+}
+
+void PetControlComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
+	auto* const obj = doc.FirstChildElement("obj");
+	if (!obj) return;
+
+	auto* petInventoryElement = obj->FirstChildElement("pet");
+	if (!petInventoryElement) {
+		petInventoryElement = doc.NewElement("pet");
+		obj->LinkEndChild(petInventoryElement);
+	}
+
+	petInventoryElement->DeleteChildren();
+
+	// The client reads a as its active pet's database ID (LWOPetControlComponent::LoadFromSaveData). The
+	// charxml is only read when the player loads, when no pet is out yet (a pet is summoned again after the load and
+	// registers itself), so live wrote a="0" on every character (226 live charxmls)
+	petInventoryElement->SetAttribute("a", 0);
+
+	for (const auto& [id, pet] : m_Pets) {
+		auto* const petElement = doc.NewElement("p");
+
+		petElement->SetAttribute("id", id);
+		petElement->SetAttribute("l", pet.lot);
+		petElement->SetAttribute("m", pet.moderationState);
+		petElement->SetAttribute("n", pet.name.c_str());
+		// The taming type: the client sets it to 0 for every pet added (AddPetToPlayer in
+		// LWOPetControlComponent::HandleMessage) and live saved 0 for every pet
+		petElement->SetAttribute("t", 0);
+
+		petInventoryElement->LinkEndChild(petElement);
+	}
+}
+
+void PetControlComponent::SetDatabasePet(const LWOOBJID id, const DatabasePet& data) {
+	m_Pets.insert_or_assign(id, data);
+}
+
+const DatabasePet& PetControlComponent::GetDatabasePet(const LWOOBJID id) const {
+	const auto it = m_Pets.find(id);
+	return it == m_Pets.end() ? DATABASE_PET_INVALID : it->second;
+}
+
+bool PetControlComponent::IsPet(const LWOOBJID id) const {
+	return m_Pets.contains(id);
+}
+
+void PetControlComponent::RemoveDatabasePet(const LWOOBJID id) {
+	m_Pets.erase(id);
 }

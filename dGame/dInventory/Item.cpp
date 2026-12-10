@@ -1,4 +1,5 @@
 #include "Item.h"
+#include "PetControlComponent.h"
 #include "EconomyLedger.h"
 
 #include <sstream>
@@ -364,8 +365,8 @@ void Item::UseNonEquip(Item* item) {
 		}
 	} else if (type == eItemType::PET_INVENTORY_ITEM && subKey != LWOOBJID_EMPTY) {
 		if (Game::zoneManager->GetPetsAllowed()) {
-			const auto& databasePet = playerInventoryComponent->GetDatabasePet(subKey);
-			if (databasePet.lot != LOT_NULL) {
+			const auto* const petControl = playerEntity->GetComponent<PetControlComponent>();
+			if (petControl && petControl->GetDatabasePet(subKey).lot != LOT_NULL) {
 				playerInventoryComponent->SpawnPet(this);
 			}
 		} else {
