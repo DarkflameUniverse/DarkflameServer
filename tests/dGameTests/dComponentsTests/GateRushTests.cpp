@@ -28,6 +28,11 @@
 #include "GameDatabase/TestSQL/TestSQLDatabase.h"
 #include "Zone.h"
 #include "ZoneFile.h"
+#include "InventoryComponent.h"
+#include "CDComponentsRegistryTable.h"
+#include "CDItemComponentTable.h"
+#include "eReplicaComponentType.h"
+#include "CDActivitiesTable.h"
 
 #include <algorithm>
 #include <thread>
@@ -657,4 +662,106 @@ TEST_F(GateRushRespawnTests, BeforePassingAnyPointTheCarComesBackAtItsStart) {
 	const auto teleports = CarTeleports();
 	ASSERT_EQ(teleports.size(), 1u);
 	EXPECT_EQ(teleports[0].pos, START);
+}
+
+// A player loading into a race's world: let in with a car (and the race's cost, taken), sent back without one. The
+// gate rush's activity (57) has no cost: its empty cost columns are read as -1
+class GateRushLoadTests : public GateRushTests {
+protected:
+	static constexpr LOT CAR_LOT = 8092;
+	static constexpr LOT TOKEN = 3039;
+	static constexpr LWOOBJID PLAYER = 0x1000000000000002LL;
+	std::unique_ptr<Entity> player;
+	InventoryComponent* inventory{};
+
+	void SetUp() override {
+		GateRushTests::SetUp();
+		RegisterItem(CAR_LOT, 22); // a vehicle: the models inventory
+		RegisterItem(TOKEN, 14);
+		info.lot = 1;
+		player = std::make_unique<Entity>(PLAYER, info);
+		inventory = player->AddComponent<InventoryComponent>(-1);
+		Game::entityManager->_addEntity(player.get());
+	}
+
+	void TearDown() override {
+		Game::entityManager->_removeEntity(PLAYER);
+		player.reset();
+		CDClientManager::GetEntriesMutable<CDActivitiesTable>().clear();
+		GateRushTests::TearDown();
+	}
+
+	static void RegisterItem(const LOT lot, const int32_t itemType) {
+		const auto componentID = static_cast<uint32_t>(97000 + lot);
+		auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+		registry.insert_or_assign(static_cast<uint64_t>(lot), componentID);
+		registry.insert_or_assign(static_cast<uint64_t>(eReplicaComponentType::ITEM) << 32 | static_cast<uint64_t>(lot), componentID);
+		CDItemComponent component{};
+		component.id = componentID;
+		component.stackSize = 999;
+		component.itemType = itemType;
+		CDClientManager::GetEntriesMutable<CDItemComponentTable>().insert_or_assign(componentID, component);
+	}
+
+	// The race's activity row, with this cost
+	void SetCost(const int32_t lot, const int32_t count) {
+		auto& activities = CDClientManager::GetEntriesMutable<CDActivitiesTable>();
+		activities.clear();
+		CDActivities activity{};
+		activity.ActivityID = 57;
+		activity.optionalCostLOT = lot;
+		activity.optionalCostCount = count;
+		activities.push_back(activity);
+		race->LoadActivityData(57);
+	}
+
+	void SetLoaded() { race->m_Loaded = true; }
+
+	bool LetIn() const { return std::ranges::find(race->m_LobbyPlayers, PLAYER) != race->m_LobbyPlayers.end(); }
+};
+
+TEST_F(GateRushLoadTests, APlayerWithACarInTheirModelsIsLetIntoTheGateRush) {
+	SetCost(-1, -1);
+	inventory->AddItem(CAR_LOT, 1, eLootSourceType::NONE, eInventoryType::MODELS);
+	ASSERT_NE(inventory->FindItemByLot(CAR_LOT), nullptr);
+	race->OnPlayerLoaded(player.get());
+	EXPECT_TRUE(LetIn());
+}
+
+TEST_F(GateRushLoadTests, APlayerWithoutACarIsNotLetIn) {
+	SetCost(-1, -1);
+	race->OnPlayerLoaded(player.get());
+	EXPECT_FALSE(LetIn());
+}
+
+TEST_F(GateRushLoadTests, APlayerArrivingAfterTheStartIsNotLetIn) {
+	SetCost(-1, -1);
+	inventory->AddItem(CAR_LOT, 1, eLootSourceType::NONE, eInventoryType::MODELS);
+	SetLoaded(); // the race has started
+	race->OnPlayerLoaded(player.get());
+	EXPECT_FALSE(LetIn());
+}
+
+// The other races cost one of their token, taken as the player loads
+TEST_F(GateRushLoadTests, ARaceWithACostTakesIt) {
+	SetCost(TOKEN, 1);
+	inventory->AddItem(CAR_LOT, 1, eLootSourceType::NONE, eInventoryType::MODELS);
+	inventory->AddItem(TOKEN, 2, eLootSourceType::NONE, eInventoryType::ITEMS);
+	race->OnPlayerLoaded(player.get());
+	EXPECT_TRUE(LetIn());
+	EXPECT_EQ(inventory->GetLotCount(TOKEN), 1u);
+}
+
+TEST_F(GateRushLoadTests, ARaceWithACostTheyCannotPayDoesNotLetThemIn) {
+	SetCost(TOKEN, 1);
+	inventory->AddItem(CAR_LOT, 1, eLootSourceType::NONE, eInventoryType::MODELS);
+	race->OnPlayerLoaded(player.get());
+	EXPECT_FALSE(LetIn());
+}
+
+TEST_F(GateRushLoadTests, AnActivityWithoutACostTakesNothing) {
+	SetCost(-1, -1);
+	EXPECT_TRUE(race->TakeCost(player.get()));
+	SetCost(0, 0);
+	EXPECT_TRUE(race->TakeCost(player.get()));
 }
