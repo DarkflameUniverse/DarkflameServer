@@ -20,6 +20,7 @@
 #include "MessageType/Game.h"
 #include "MessageType/Master.h"
 #include "PetComponent.h"
+#include "PetControlComponent.h"
 #include "PropertyManagementComponent.h"
 #include "ControllablePhysicsComponent.h"
 #include "UserManager.h"
@@ -432,8 +433,9 @@ void WorldMigration::OnPlayerLoaded(Entity* player) {
 	LOG("Player %llu arrived from a migrated instance", state.characterId);
 	if (state.petItemId != LWOOBJID_EMPTY) {
 		auto* inventory = player->GetComponent<InventoryComponent>();
+		auto* petControl = player->GetComponent<PetControlComponent>();
 		auto* item = inventory ? inventory->FindItemById(state.petItemId) : nullptr;
-		if (item) inventory->SpawnPet(item);
+		if (item && petControl) petControl->SpawnPet(item);
 	}
 }
 

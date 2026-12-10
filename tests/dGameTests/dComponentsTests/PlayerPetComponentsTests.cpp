@@ -7,6 +7,9 @@
 #include "EntityManager.h"
 #include "Entity.h"
 #include "PetComponent.h"
+#include "InventoryComponent.h"
+#include "Item.h"
+#include "CDComponentsRegistryTable.h"
 #include "PetControlComponent.h"
 #include "EffectsMessages.h"
 #include "PetMessages.h"
@@ -107,6 +110,8 @@ protected:
 	}
 
 	bool IsDespawning() const { return petComponent->m_Despawning; }
+
+	void SetDatabaseId(const LWOOBJID id) { petComponent->m_DatabaseId = id; }
 
 	float Timer() const { return petComponent->m_Timer; }
 	bool IsTamedBy(const LWOOBJID who) const { return petComponent->m_Tamer == who; }
@@ -296,4 +301,33 @@ TEST_F(PlayerPetReceivedTests, AnOwnerLeavingWithThePetOutLeavesNothingBehind) {
 	EXPECT_EQ(PetComponent::GetActivePet(TAMER), nullptr);
 	petComponent->Deactivate();
 	EXPECT_EQ(other->GetComponent<PetControlComponent>()->GetActivePet(), nullptr);
+}
+
+// The owner's pet control sends the pet that is out back; with none out nothing happens
+TEST_F(PlayerPetReceivedTests, DespawnSendsThePetThatIsOutBack) {
+	auto* const control = tamer->GetComponent<PetControlComponent>();
+	control->DespawnPet();
+	EXPECT_FALSE(IsDespawning());
+
+	SetOut(TAMER);
+	control->DespawnPet();
+	EXPECT_TRUE(IsDespawning());
+	EXPECT_EQ(control->GetActivePet(), nullptr);
+}
+
+// Using the item of the pet that is out only sends it back
+TEST_F(PlayerPetReceivedTests, SummoningThePetThatIsOutSendsItBack) {
+	constexpr LWOOBJID PET_DB_ID = 1152921510000000001LL;
+	CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>().insert_or_assign(1, 0);
+	auto* const inventory = tamer->AddComponent<InventoryComponent>(-1);
+	auto* const models = inventory->GetInventory(eInventoryType::MODELS);
+	auto* const item = new Item(0x2000000000000001LL, PET_LOT, models, 0, 1, false, {}, LWOOBJID_EMPTY, PET_DB_ID, eLootSourceType::NONE);
+	SetDatabaseId(PET_DB_ID);
+	SetOut(TAMER);
+
+	const auto entitiesBefore = Game::entityManager->GetEntitiesByLOT(PET_LOT).size();
+	tamer->GetComponent<PetControlComponent>()->SpawnPet(item);
+	EXPECT_TRUE(IsDespawning());
+	EXPECT_EQ(tamer->GetComponent<PetControlComponent>()->GetActivePet(), nullptr);
+	EXPECT_EQ(Game::entityManager->GetEntitiesByLOT(PET_LOT).size(), entitiesBefore); // no new pet
 }

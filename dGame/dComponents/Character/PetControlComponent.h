@@ -8,6 +8,7 @@
 #include <unordered_map>
 
 class PetComponent;
+class Item;
 
 namespace GameMessages {
 	struct DespawnPet;
@@ -63,6 +64,12 @@ public:
 
 	// The pet went away; a pet that is no longer the one out changes nothing
 	void ClearActivePet(LWOOBJID petObjectId);
+
+	// Sends the pet that is out back to the inventory, if one is
+	void DespawnPet();
+
+	// Summons the pet of the item (the pet that is out goes back first; the same pet's item only sends it back)
+	void SpawnPet(Item* item);
 
 private:
 	// The object ID of the pet that is out

@@ -1602,53 +1602,6 @@ void InventoryComponent::TriggerSetStat(const SetTriggerStat stat, const int32_t
 	}
 }
 
-void InventoryComponent::DespawnPet() {
-	auto* current = PetComponent::GetActivePet(m_Parent->GetObjectID());
-
-	if (current != nullptr) {
-		current->Deactivate();
-	}
-}
-
-void InventoryComponent::SpawnPet(Item* item) {
-	auto* current = PetComponent::GetActivePet(m_Parent->GetObjectID());
-
-	if (current != nullptr) {
-		current->Deactivate();
-
-		if (current->GetDatabaseId() == item->GetSubKey()) {
-			return;
-		}
-	}
-
-	// First check if we can summon the pet.  You need 1 imagination to do so.
-	auto destroyableComponent = m_Parent->GetComponent<DestroyableComponent>();
-
-	if (Game::config->GetValue("pets_take_imagination") == "1" && destroyableComponent && destroyableComponent->GetImagination() <= 0) {
-		GameMessages::UseItemRequirementsResponse requirementsResponse;
-		requirementsResponse.target = m_Parent->GetObjectID();
-		requirementsResponse.eUseResponse = eUseItemResponse::NoImaginationForPet;
-		requirementsResponse.SendToClient(m_Parent->GetSystemAddress());
-		return;
-	}
-
-	EntityInfo info{};
-	info.lot = item->GetLot();
-	info.pos = m_Parent->GetPosition();
-	info.rot = QuatUtils::IDENTITY;
-	info.spawnerID = m_Parent->GetObjectID();
-
-	auto* pet = Game::entityManager->CreateEntity(info);
-
-	auto* petComponent = pet->GetComponent<PetComponent>();
-
-	if (petComponent != nullptr) {
-		petComponent->Activate(item);
-	}
-
-	Game::entityManager->ConstructEntity(pet);
-}
-
 BehaviorSlot InventoryComponent::FindBehaviorSlot(const std::string& equipLocation) {
 	// Skill slot is determined by equipLocation, not itemType.
 	// Mapping confirmed against live captures and client data (issue #1339).
@@ -2441,9 +2394,9 @@ void InventoryComponent::OnRequestMoveItemBetweenInventoryTypes(const GameMessag
 		}
 
 		// Despawn the pet if we are moving that pet to the vault.
-		auto* petComponent = PetComponent::GetActivePet(m_Parent->GetObjectID());
-		if (petComponent && petComponent->GetDatabaseId() == item->GetSubKey()) {
-			DespawnPet();
+		if (auto* const petControl = m_Parent->GetComponent<PetControlComponent>()) {
+			auto* const petComponent = petControl->GetActivePet();
+			if (petComponent && petComponent->GetDatabaseId() == item->GetSubKey()) petControl->DespawnPet();
 		}
 
 		MoveItemToInventory(item, msg.invTypeDst, msg.iStackCount, msg.showFlyingLoot, false, false, msg.destSlot);
