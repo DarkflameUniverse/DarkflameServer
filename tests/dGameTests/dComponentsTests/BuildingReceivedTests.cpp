@@ -175,9 +175,11 @@ protected:
 		border = std::make_unique<Entity>(BORDER, info);
 		borderComponent = border->AddComponent<BuildBorderComponent>(-1);
 		border->AddComponent<ModularBuildComponent>(-1);
+		Game::entityManager->_addEntity(border.get()); // in the world, where a player leaving is heard
 	}
 
 	void TearDown() override {
+		Game::entityManager->_removeEntity(BORDER);
 		border.reset();
 		BuildingReceivedTests::TearDown();
 	}
@@ -417,26 +419,15 @@ TEST_F(BuildingReceivedTests, ModularBuildMoveActsOnTheSendersInventoryOnly) {
 	EXPECT_EQ(ownerInventory->GetInventory(eInventoryType::MODELS)->GetLotCount(CAR), 0u);
 }
 
-// A player's build session at a border ends with the player (disconnect or zone change) and with the border
-TEST_F(BuildBorderTests, TheSessionEndsWhenThePlayerLeavesOrTheBorderGoes) {
+// A player's build session at a border ends when the border hears the player leave (disconnect or zone change)
+TEST_F(BuildBorderTests, TheSessionEndsWhenThePlayerLeaves) {
 	borderComponent->AddUser(*owner);
 	borderComponent->AddUser(*visitor);
-	BuildBorderComponent::OnPlayerRemoved(*owner);
+	GameMessages::PlayerExit exit;
+	exit.player = owner.get();
+	border->HandleMsg(exit);
 	EXPECT_FALSE(borderComponent->HasUser(*owner));
 	EXPECT_TRUE(borderComponent->HasUser(*visitor));
-
-	// every border, not only one
-	info.lot = 9980;
-	Entity other(0x000040000000000ALL, info);
-	auto* const otherBorder = other.AddComponent<BuildBorderComponent>(-1);
-	otherBorder->AddUser(*visitor);
-	BuildBorderComponent::OnPlayerRemoved(*visitor);
-	EXPECT_FALSE(otherBorder->HasUser(*visitor));
-	EXPECT_FALSE(borderComponent->HasUser(*visitor));
-
-	// a border that is gone is no longer visited (the player leaving afterwards is harmless)
-	border.reset();
-	BuildBorderComponent::OnPlayerRemoved(*owner);
 }
 
 // Destroying a player entity (what a disconnect and a zone change do) takes them off the borders

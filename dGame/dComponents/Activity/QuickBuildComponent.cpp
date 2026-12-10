@@ -40,6 +40,7 @@
 QuickBuildComponent::QuickBuildComponent(Entity* const entity, const int32_t componentID) : ActivityComponent{ entity, componentID } {
 	RegisterMsg(&QuickBuildComponent::OnRequestUse);
 	RegisterMsg(&QuickBuildComponent::MsgRebuildCancel);
+	RegisterMsg(&QuickBuildComponent::MsgPlayerExit);
 	RegisterMsg(&QuickBuildComponent::OnGetObjectReportInfo);
 }
 
@@ -713,13 +714,10 @@ void QuickBuildComponent::CancelQuickBuild(Entity* const entity, const eQuickBui
 	}
 }
 
-void QuickBuildComponent::CancelBuildsBy(Entity& player) {
-	for (auto* const entity : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::QUICK_BUILD)) {
-		auto* const quickBuild = entity->GetComponent<QuickBuildComponent>();
-		if (quickBuild && quickBuild->m_State == eQuickBuildState::BUILDING && quickBuild->m_Builder == player.GetObjectID()) {
-			quickBuild->CancelQuickBuild(&player, eQuickBuildFailReason::BUILD_ENDED, true);
-		}
-	}
+bool QuickBuildComponent::MsgPlayerExit(GameMessages::PlayerExit& msg) {
+	if (!msg.player || m_State != eQuickBuildState::BUILDING || m_Builder != msg.player->GetObjectID()) return false;
+	CancelQuickBuild(msg.player, eQuickBuildFailReason::BUILD_ENDED, true);
+	return false;
 }
 
 void QuickBuildComponent::TakeItemCosts(Entity& user) {

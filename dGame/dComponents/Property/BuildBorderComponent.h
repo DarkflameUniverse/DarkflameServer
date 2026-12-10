@@ -15,6 +15,7 @@
 
 namespace GameMessages {
 	struct DoneArrangingWithItem;
+	struct PlayerExit;
 }
 
  /**
@@ -25,7 +26,6 @@ public:
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::BUILD_BORDER;
 
 	BuildBorderComponent(Entity* parent, const int32_t componentID);
-	~BuildBorderComponent() override;
 
 	/**
 	 * Causes the originator to start build with this entity as a reference point
@@ -42,8 +42,8 @@ public:
 	void AddUser(const Entity& player) { m_Users.insert(player.GetObjectID()); }
 	void RemoveUser(const Entity& player) { m_Users.erase(player.GetObjectID()); }
 
-	// The player left the world (disconnected or changed zone): none of the borders keeps a build session of theirs
-	static void OnPlayerRemoved(const Entity& player);
+	// The player left the world (disconnected or changed zone): their build session here ends
+	bool MsgPlayerExit(GameMessages::PlayerExit& msg);
 
 private:
 	std::set<LWOOBJID> m_Users;

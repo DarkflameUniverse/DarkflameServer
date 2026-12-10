@@ -11,25 +11,17 @@
 #include "InventoryComponent.h"
 #include "Item.h"
 #include "PropertyManagementComponent.h"
-
-namespace {
-	// Every build border there is, so a player leaving can be taken off all of them
-	std::set<BuildBorderComponent*> g_Borders;
-}
+#include "ScriptMessages.h"
 
 BuildBorderComponent::BuildBorderComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
-	g_Borders.insert(this);
 	RegisterMsg(&BuildBorderComponent::OnRequestUse);
 	RegisterMsg(&BuildBorderComponent::MsgDoneArrangingWithItem);
+	RegisterMsg(&BuildBorderComponent::MsgPlayerExit);
 }
 
-BuildBorderComponent::~BuildBorderComponent() {
-	// The sessions go with the border
-	g_Borders.erase(this);
-}
-
-void BuildBorderComponent::OnPlayerRemoved(const Entity& player) {
-	for (auto* const border : g_Borders) border->RemoveUser(player);
+bool BuildBorderComponent::MsgPlayerExit(GameMessages::PlayerExit& msg) {
+	if (msg.player) RemoveUser(*msg.player);
+	return false;
 }
 
 bool BuildBorderComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {

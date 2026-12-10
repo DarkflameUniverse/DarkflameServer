@@ -17,6 +17,7 @@ struct ObjectLoadState;
 
 namespace GameMessages {
 	struct RebuildCancel;
+	struct PlayerExit;
 }
 
 class Entity;
@@ -238,11 +239,8 @@ public:
 	 */
 	void CancelQuickBuild(Entity* const builder, const eQuickBuildFailReason failReason, const bool skipChecks = false);
 
-	/**
-	 * Cancels the quickbuilds the player is building, giving back the items they took. For a player leaving the world.
-	 * @param player the player
-	 */
-	static void CancelBuildsBy(Entity& player);
+	// The player building it left the world: the build is cancelled, giving back the items it took (before they are saved)
+	bool MsgPlayerExit(GameMessages::PlayerExit& msg);
 
 	void SetState(const eQuickBuildState state) {
 		if (m_State == state) return;
