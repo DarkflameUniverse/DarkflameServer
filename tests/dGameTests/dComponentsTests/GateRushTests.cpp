@@ -17,6 +17,15 @@
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "ReplicaLiveBits.h"
 #include "dZoneManager.h"
+#include "MissionComponent.h"
+#include "Mission.h"
+#include "MissionTask.h"
+#include "CDMissionsTable.h"
+#include "CDMissionTasksTable.h"
+#include "CDClientManager.h"
+#include "eMissionTaskType.h"
+#include "eRacingTaskParam.h"
+#include "GameDatabase/TestSQL/TestSQLDatabase.h"
 #include "Zone.h"
 #include "ZoneFile.h"
 
@@ -55,7 +64,10 @@ protected:
 		raceEntity->HandleMsg(config);
 	}
 
-	static void SetStarted(RacingControlComponent& to, const bool started) { to.m_Started = started; }
+	static void SetStarted(RacingControlComponent& to, const bool started) {
+		to.m_Started = started;
+		if (started) to.m_StartTime = std::chrono::high_resolution_clock::now();
+	}
 
 	static void AddRacer(RacingControlComponent& to, const LWOOBJID playerID, const LWOOBJID vehicleID) {
 		RacingPlayerInfo racing{};
@@ -396,6 +408,123 @@ TEST_F(GateRushGateTests, EqualGatesRankTheFirstToGetThereAhead) {
 	EXPECT_EQ(race->GetPlayerData(OTHER)->finished, 1u);
 	EXPECT_EQ(race->GetPlayerData(THIRD)->finished, 2u);
 	EXPECT_EQ(race->GetPlayerData(RACER)->finished, 3u);
+}
+
+// What a finish counts for: the racing tasks a finished race counts for (not lap times), and the race's score on the
+// activity's leaderboard (time, gates as the laps, whether they won), for racers who finished only
+class GateRushFinishTests : public GateRushGateTests {
+protected:
+	static constexpr uint32_t SAFE_MISSION = 9100;
+	static constexpr uint32_t TIME_MISSION = 9101;
+	static constexpr uint32_t COMPETE_MISSION = 9102;
+
+	void SetUp() override {
+		GateRushGateTests::SetUp();
+		CDClientDatabase::Connect(":memory:");
+		CDClientDatabase::ExecuteDML("CREATE TABLE Missions (id INTEGER, isMission INTEGER);");
+		auto& missions = CDClientManager::GetEntriesMutable<CDMissionsTable>();
+		auto& tasks = CDClientManager::GetEntriesMutable<CDMissionTasksTable>();
+		for (const auto& [id, param, value] : { std::tuple{ SAFE_MISSION, eRacingTaskParam::SAFE_DRIVER, 5 },
+			std::tuple{ TIME_MISSION, eRacingTaskParam::TOTAL_TRACK_TIME, 600000 },
+			std::tuple{ COMPETE_MISSION, eRacingTaskParam::COMPETED_IN_RACE, 5 } }) {
+			CDMissions row{};
+			row.id = id;
+			row.isMission = true;
+			row.cooldownTime = -1;
+			missions.push_back(row);
+			CDMissionTasks task{};
+			task.id = id;
+			task.taskType = static_cast<uint32_t>(eMissionTaskType::RACING);
+			task.target = Game::zoneManager->GetZone()->GetWorldID(); // the test zone
+			task.targetValue = value;
+			task.taskParam1 = std::to_string(static_cast<int32_t>(param));
+			tasks.push_back(task);
+		}
+	}
+
+	void TearDown() override {
+		CDClientManager::GetEntriesMutable<CDMissionsTable>().clear();
+		CDClientManager::GetEntriesMutable<CDMissionTasksTable>().clear();
+		GateRushGateTests::TearDown();
+	}
+
+	// A race of `gates` gates (and two more) with two racers, both on the three racing missions
+	void MissionRace(const int32_t gates) {
+		Race(gates);
+		for (const auto id : { RACER, OTHER }) {
+			auto* const missions = Game::entityManager->GetEntity(id)->AddComponent<MissionComponent>(-1);
+			for (const auto mission : { SAFE_MISSION, TIME_MISSION, COMPETE_MISSION }) missions->AcceptMission(mission, true);
+		}
+		for (int i = 0; i < gates + 2; i++) Gate(GATE + i); // some left for the other racer
+	}
+
+	static uint32_t Progress(const LWOOBJID player, const uint32_t mission) {
+		auto* const component = Game::entityManager->GetEntity(player)->GetComponent<MissionComponent>();
+		const auto* const found = component->GetMission(mission);
+		return found ? found->GetTasks()[0]->GetProgress() : 0;
+	}
+
+	static const std::vector<TestSQLDatabase::RecordedScore>& Saved() { return static_cast<TestSQLDatabase*>(Database::Get())->m_SavedScores; }
+};
+
+TEST_F(GateRushFinishTests, FinishingCountsTheRacingTasks) {
+	MissionRace(2);
+	EXPECT_TRUE(Hit(CAR, GATE));
+	// Mid-race: nothing yet
+	EXPECT_EQ(Progress(RACER, SAFE_MISSION), 0u);
+	EXPECT_TRUE(Hit(CAR, GATE + 1));
+	for (const auto id : { RACER, OTHER }) {
+		EXPECT_EQ(Progress(id, SAFE_MISSION), 1u) << id; // finished without being smashed
+		EXPECT_GE(Progress(id, TIME_MISSION), 1u) << id; // under the race time asked
+		EXPECT_EQ(Progress(id, COMPETE_MISSION), 1u) << id;
+	}
+}
+
+TEST_F(GateRushFinishTests, ASmashedRacerDoesNotCountSafeDriving) {
+	MissionRace(2);
+	race->GetPlayerData(OTHER)->smashedTimes = 1;
+	EXPECT_TRUE(Hit(CAR, GATE));
+	EXPECT_TRUE(Hit(CAR, GATE + 1));
+	EXPECT_EQ(Progress(RACER, SAFE_MISSION), 1u);
+	EXPECT_EQ(Progress(OTHER, SAFE_MISSION), 0u);
+	EXPECT_EQ(Progress(OTHER, COMPETE_MISSION), 1u);
+}
+
+TEST_F(GateRushFinishTests, TheLeaderboardGetsTheGatesCollected) {
+	GameMessages::ConfigureRacingControl config;
+	config.racingSettings.Insert<int32_t>(u"activityID", 57);
+	raceEntity->HandleMsg(config);
+	MissionRace(3);
+	EXPECT_TRUE(Hit(OTHER_CAR, GATE));
+	EXPECT_TRUE(Hit(CAR, GATE + 1));
+	EXPECT_TRUE(Hit(CAR, GATE + 2));
+	EXPECT_TRUE(Saved().empty()); // not before the end
+	EXPECT_TRUE(Hit(CAR, GATE + 3));
+
+	// The winner's row, then the other racer's: the race time, the gates collected as the laps, won
+	ASSERT_EQ(Saved().size(), 2u);
+	EXPECT_EQ(Saved()[0].player, RACER);
+	EXPECT_EQ(Saved()[0].activity, 57u);
+	EXPECT_GE(Saved()[0].score.primaryScore, 0.0f);
+	EXPECT_EQ(Saved()[0].score.secondaryScore, 3.0f);
+	EXPECT_EQ(Saved()[0].score.tertiaryScore, 1.0f);
+	EXPECT_EQ(Saved()[1].player, OTHER);
+	EXPECT_EQ(Saved()[1].score.secondaryScore, 1.0f);
+	EXPECT_EQ(Saved()[1].score.tertiaryScore, 0.0f);
+}
+
+// A racer who left is not ranked: no score, no tasks
+TEST_F(GateRushFinishTests, ARacerWhoLeftGetsNothing) {
+	MissionRace(2);
+	EXPECT_TRUE(Hit(OTHER_CAR, GATE));
+	race->OnRacerLeft(OTHER);
+	EXPECT_TRUE(Hit(CAR, GATE + 1));
+	EXPECT_TRUE(Hit(CAR, GATE + 2));
+	ASSERT_EQ(Saved().size(), 1u);
+	EXPECT_EQ(Saved()[0].player, RACER);
+	EXPECT_EQ(Progress(RACER, COMPETE_MISSION), 1u);
+	EXPECT_EQ(Progress(OTHER, COMPETE_MISSION), 0u);
+	EXPECT_EQ(Progress(OTHER, SAFE_MISSION), 0u);
 }
 
 // A player loading in hears of the gates already there

@@ -165,6 +165,11 @@ public:
 	static void ScanResetPoints(RacingPlayerInfo& player, const Entity& vehicle, const Path& path, const std::function<bool(uint32_t)>& onReached = {});
 
 	/**
+	 * What a racer who finished counts for in the missions and statistics (not the lap times)
+	 */
+	void ProgressFinishedRace(const RacingPlayerInfo& player, Entity& playerEntity);
+
+	/**
 	 * A smashed car comes back: racing tells the clients to reset the player to their last reset point
 	 */
 	virtual void MoveToLastReset(const RacingPlayerInfo& player, Entity& vehicle);

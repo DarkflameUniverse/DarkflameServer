@@ -7,6 +7,7 @@
 #include "RacingMessages.h"
 #include "MovementMessages.h"
 #include "Logger.h"
+#include "LeaderboardManager.h"
 #include "dZoneManager.h"
 #include "Zone.h"
 #include "GeneralUtils.h"
@@ -161,7 +162,12 @@ void GateRushComponent::EndRace() {
 		player->finished = ++m_Finished;
 		player->raceTime = raceTime;
 		auto* const playerEntity = Game::entityManager->GetEntity(player->playerID);
-		if (playerEntity) SendPlayerFinished(m_Parent->GetObjectID(), *player, playerEntity->GetSystemAddress());
+		if (!playerEntity) continue;
+
+		// The race time, the gates collected (the client shows gates as laps) and whether they won, as a race's score
+		LeaderboardManager::SaveScore(player->playerID, m_ActivityID, static_cast<float>(raceTime.count()) / 1000.0f, static_cast<float>(m_Collected[player->playerID].gates), static_cast<float>(player->finished == 1));
+		SendPlayerFinished(m_Parent->GetObjectID(), *player, playerEntity->GetSystemAddress());
+		ProgressFinishedRace(*player, *playerEntity);
 	}
 	m_FinishedPlayersPending = true;
 	Game::entityManager->SerializeEntity(m_Parent);
