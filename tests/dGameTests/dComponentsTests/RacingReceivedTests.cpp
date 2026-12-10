@@ -8,6 +8,7 @@
 #include "ModuleAssemblyComponent.h"
 #include "RacingControlComponent.h"
 #include "RacingMessages.h"
+#include "ScriptMessages.h"
 #include "ReceivedMsg.h"
 #include "ReplicaLiveBits.h"
 
@@ -43,6 +44,37 @@ protected:
 	}
 
 	static void Start(RacingControlComponent& race) { race.m_Started = true; }
+	static void AllReady(RacingControlComponent& race) { race.m_AllPlayersReady = true; }
+
+	// A racer finishing (place, race time and best lap in milliseconds), as the race's run marks it
+	static void Finish(RacingControlComponent& race, const LWOOBJID playerID, const uint32_t place, const int64_t raceMs, const int64_t bestLapMs) {
+		auto* const racer = race.GetPlayerData(playerID);
+		racer->finished = place;
+		racer->raceTime = std::chrono::milliseconds(raceMs);
+		racer->bestLapTime = std::chrono::milliseconds(bestLapMs);
+		race.m_Finished = place;
+		race.m_DirtyRacingPlayers = true;
+	}
+
+	// A float as the bits a stream writes for it
+	static std::string FloatBits(const float value) {
+		RakNet::BitStream stream;
+		stream.Write(value);
+		return ReplicaLiveBits::Of(stream);
+	}
+
+	// Live's race times were not whole milliseconds (DLU keeps them in milliseconds): each live time in the live bits
+	// becomes what DLU writes for the nearest millisecond
+	static void ReplaceTime(std::string& bits, const float live, const int64_t ms) {
+		const auto from = FloatBits(live);
+		const auto to = FloatBits(ms / 1000.0f);
+		size_t found = 0;
+		for (auto at = bits.find(from); at != std::string::npos; at = bits.find(from, at + 32)) {
+			bits.replace(at, 32, to);
+			found++;
+		}
+		EXPECT_GT(found, 0u);
+	}
 
 	static void AddRacer(RacingControlComponent& to, const LWOOBJID playerID, const LWOOBJID vehicleID) {
 		RacingPlayerInfo racing{};
@@ -172,4 +204,42 @@ TEST_F(RacingReceivedTests, RacerLoadingUpdateHasPlayersAndLoading) {
 	const auto bits = ReplicaLiveBits::Of(first);
 	EXPECT_EQ(bits[0], '1'); // the players
 	EXPECT_EQ(ReplicaLiveBits::Serialized(*race).substr(0, 2), "00"); // written once
+}
+
+// Live (GruntMonkey, talk to Velocity Lane, idx 13845; network ID 46542): the winner left (NotifyRacingClient EXIT, then
+// REMOVE_PLAYER and their car and character gone) and the next update had the players block without them; the ranks
+// and the results still had them. The racing control blocks of that update (the packet's children changed too).
+TEST_F(RacingReceivedTests, ARacerWhoLeftIsRemovedFromThePlayers) {
+	constexpr LWOOBJID WINNER = 1152921507172426977;
+	constexpr LWOOBJID DRIVING = 1152921507817115447;
+	constexpr LWOOBJID SECOND = 1152921510436607007;
+	Entity other(RACE + 1, info);
+	auto* const fresh = other.AddComponent<RacingControlComponent>(-1);
+	AddRacer(*fresh, WINNER, CAR);
+	AddRacer(*fresh, DRIVING, CAR + 1);
+	AddRacer(*fresh, SECOND, CAR + 2);
+	AllReady(*fresh);
+	Start(*fresh);
+	Finish(*fresh, WINNER, 1, 191068, 62914);
+	Finish(*fresh, SECOND, 2, 191631, 60404);
+	ReplicaLiveBits::Serialized(*fresh);
+
+	Entity winner(WINNER, info);
+	GameMessages::PlayerExit exit;
+	exit.player = &winner;
+	other.HandleMsg(exit);
+	ASSERT_TRUE(fresh->GetPlayerData(WINNER)->left);
+
+	auto live = ReplicaLiveBits::FromHex(
+		"810000001be7ac5f80000008000000000000000000000000000000000000000000000000000000000000000000000000000000000f8a3dad8"
+		"08000080000000040509fa1804f38a1000000000000000000000000000000000000000000000000000000001f0d275cc000000080080000"
+		"047c51ed6c0400004008000000f8693ae600000004002a1ed0a0044fd0e3e28f6b602000020013ce28501427e860", 1260);
+	ReplaceTime(live, 191.068359375f, 191068);
+	ReplaceTime(live, 62.9140625f, 62914);
+	ReplaceTime(live, 191.630859375f, 191631);
+	ReplaceTime(live, 60.404296875f, 60404);
+	EXPECT_EQ(ReplicaLiveBits::Serialized(*fresh), live);
+	// Leaving again (their character going after the exit button) changes nothing
+	other.HandleMsg(exit);
+	EXPECT_EQ(ReplicaLiveBits::Serialized(*fresh).substr(0, 1), "0");
 }
