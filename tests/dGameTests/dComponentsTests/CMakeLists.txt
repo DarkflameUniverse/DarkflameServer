@@ -54,6 +54,7 @@ set(DCOMPONENTS_TESTS
 	"ConstructionOnlyComponentTests.cpp"
 	"PropertyEntranceComponentTests.cpp"
 	"BuildingReceivedTests.cpp"
+	"BBBSessionTests.cpp"
 	"PropertyReceivedTests.cpp"
 	"PropertyVendorComponentTests.cpp"
 	"VendorBuybackTests.cpp"
