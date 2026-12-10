@@ -138,7 +138,9 @@ A web dashboard for running and moderating a server, started and supervised by m
   border and quickbuild (PlayerExit, each once), so the property ends their building, the minigame takes them off its
   team, a border ends their build session and a quickbuild they were building gives its items back; their trade ends
   (nothing can change hands after the save), they leave the local team and their skills in flight end. Pinned by
-  tests before the move.
+  tests before the move. Checked against live: a smashed race car keeps its driver (Die and Resurrect go to the car,
+  the racer stays in it), and an object without a destroyable component never had Die sent for it (it is only
+  destroyed); both are pinned by tests.
 * **Replica updates as live wrote them (2026-12-09):** the blocks live wrote differently now match it: an enemy's
   combat AI with its 0 health, a player's forced movement with the current activity, no combat AI in a tamed pet's
   construction, the driver's ping and wheel lock in vehicle frames, a sound trigger's mixer result, and the shooting
