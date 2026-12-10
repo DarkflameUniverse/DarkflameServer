@@ -52,6 +52,9 @@ public:
 	void Update(float deltaTime);
 	Entity* GetZoneControlObject() { return m_ZoneControlObject; }
 	bool GetPlayerLoseCoinOnDeath() { return m_PlayerLoseCoinsOnDeath; }
+	// Tests only: the zone table's PlayerLoseCoinsOnDeath and the WorldConfig row without the CDClient
+	void _setPlayerLoseCoinsOnDeath(const bool lose) { m_PlayerLoseCoinsOnDeath = lose; }
+	void _setWorldConfig(const WorldConfig& config) { m_WorldConfig = config; }
 	bool GetDisableSaveLocation() { return m_DisableSaveLocation; }
 	bool GetMountsAllowed() { return m_MountsAllowed; }
 	bool GetPetsAllowed() { return m_PetsAllowed; }
