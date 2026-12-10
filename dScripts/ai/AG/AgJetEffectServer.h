@@ -11,7 +11,4 @@ public:
 	void OnQuickBuildComplete(Entity* self, Entity* target) override;
 
 	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
-private:
-	LWOOBJID builder;
-	bool inUse;
 };

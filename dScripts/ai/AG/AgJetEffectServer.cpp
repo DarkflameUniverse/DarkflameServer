@@ -15,9 +15,10 @@ void AgJetEffectServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar)
 
 void AgJetEffectServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
 	[[maybe_unused]] Entity* user = event.user;
-	if (inUse || self->GetLOT() != 6859) return;
+	// In use until the cinematic is done (the console's "isInUse" self variable, as the original script)
+	if (self->GetVar<bool>(u"isInUse") || self->GetLOT() != 6859) return;
 	GameMessages::NotifyClientObject(self->GetObjectID(), u"toggleInUse", 1, 0, LWOOBJID_EMPTY, "").Send(UNASSIGNED_SYSTEM_ADDRESS);
-	inUse = true;
+	self->SetVar<bool>(u"isInUse", true);
 
 	auto entities = Game::entityManager->GetEntitiesInGroup("Jet_FX");
 	if (entities.empty()) return;
@@ -33,8 +34,8 @@ void AgJetEffectServer::OnQuickBuildComplete(Entity* self, Entity* target) {
 	if (entities.empty()) return;
 	RenderComponent::PlayAnimation(entities.at(0), u"jetFX");
 
-	// So we can give kill credit to person who build this
-	builder = target->GetObjectID();
+	// So we can give kill credit to person who build this (this radar's builder only)
+	self->SetVar<LWOOBJID>(u"builder", target->GetObjectID());
 
 	auto groups = self->GetGroups();
 	if (!groups.empty() && groups.at(0) == "Base_Radar") {
@@ -55,12 +56,12 @@ void AgJetEffectServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) 
 		auto* mortar = entities.at(selected);
 
 		// so we give proper credit to the builder for the kills from this skill
-		mortar->SetOwnerOverride(builder);
+		mortar->SetOwnerOverride(self->GetVar<LWOOBJID>(u"builder"));
 
 		auto* skillComponent = mortar->GetComponent<SkillComponent>();
 		if (skillComponent) skillComponent->CastSkill(318);
 	} else if (timerName == "CineDone") {
 		GameMessages::NotifyClientObject(self->GetObjectID(), u"toggleInUse", -1, 0, LWOOBJID_EMPTY, "").Send(UNASSIGNED_SYSTEM_ADDRESS);
-		inUse = false;
+		self->SetVar<bool>(u"isInUse", false);
 	}
 }

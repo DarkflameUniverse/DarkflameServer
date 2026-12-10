@@ -15,10 +15,11 @@ void AgShipPlayerShockServer::RegisterMessages(CppScripts::ScriptRegistrar& regi
 void AgShipPlayerShockServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
 	[[maybe_unused]] Entity* user = event.user;
 	GameMessages::TerminateInteraction(user->GetObjectID(), eTerminateType::FROM_INTERACTION, self->GetObjectID()).Send(UNASSIGNED_SYSTEM_ADDRESS);
-	if (active) {
+	// Sparking ignores uses until the sparks stop (this console's "bActive" self variable, as the original script)
+	if (self->GetVar<bool>(u"bActive")) {
 		return;
 	}
-	active = true;
+	self->SetVar<bool>(u"bActive", true);
 	RenderComponent::PlayAnimation(user, shockAnim);
 	GameMessages::Knockback knockback;
 	knockback.target = user->GetObjectID();
@@ -34,5 +35,5 @@ void AgShipPlayerShockServer::OnUse(Entity* self, GameMessages::RequestUseEvent&
 void AgShipPlayerShockServer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
 	[[maybe_unused]] std::string timerName = msg.name;
 	GameMessages::StopFXEffect(self->GetObjectID(), true, "console_sparks").Send(UNASSIGNED_SYSTEM_ADDRESS);
-	active = false;
+	self->SetVar<bool>(u"bActive", false);
 }

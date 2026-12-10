@@ -302,23 +302,30 @@ TEST_F(ScriptStatePerObjectTests, BeamCollectorsKeepTheirOwnLastWait) {
 }
 
 // L_AG_SHIP_PLAYER_SHOCK_SERVER: a console that is sparking ignores uses until its sparks stop; another console does not
-TEST_F(ScriptStatePerObjectTests, ShipShockConsolesShareTheirSparking) {
+TEST_F(ScriptStatePerObjectTests, ShipShockConsolesSparkOnTheirOwn) {
 	AgShipPlayerShockServer script;
 	auto& first = MakeObject(&script);
 	auto& second = MakeObject(&script);
 	Server().ClearSentPackets();
 	Use(first, *player);
 	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::KNOCKBACK), 1u);
-	Use(second, *otherPlayer);
-	// (shared) the second console is sparking too
+	EXPECT_TRUE(first.GetVar<bool>(u"bActive"));
+	// The sparking console ignores a use; the other one does not
+	Use(first, *otherPlayer);
 	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::KNOCKBACK), 1u);
-	Timer(first, "FXTime");
 	Use(second, *otherPlayer);
 	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::KNOCKBACK), 2u);
+	// Once its sparks stop, it shocks again
+	Timer(first, "FXTime");
+	EXPECT_FALSE(first.GetVar<bool>(u"bActive"));
+	EXPECT_TRUE(second.GetVar<bool>(u"bActive"));
+	Use(first, *otherPlayer);
+	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::KNOCKBACK), 3u);
 }
 
-// L_AG_JET_EFFECT_SERVER: the mortar a radar fires credits that radar's builder
-TEST_F(ScriptStatePerObjectTests, JetEffectBuilderIsSharedWithTheConsole) {
+// L_AG_JET_EFFECT_SERVER: the mortar a radar fires credits that radar's builder (a server addition: the original
+// script gives no credit); the console (6859) has no builder, and is in use until its cinematic is done
+TEST_F(ScriptStatePerObjectTests, JetEffectBuilderIsTheRadarsOwn) {
 	AgJetEffectServer script;
 	auto& jetFx = MakeObject(nullptr);
 	jetFx.AddToGroup("Jet_FX");
@@ -328,9 +335,19 @@ TEST_F(ScriptStatePerObjectTests, JetEffectBuilderIsSharedWithTheConsole) {
 	auto& console = MakeObject(&script, 6859);
 	script.OnQuickBuildComplete(&radar, player.get());
 	Use(console, *otherPlayer);
+	EXPECT_TRUE(console.GetVar<bool>(u"isInUse"));
 	Timer(console, "PlayEffect");
-	// (shared) the console's mortar credits the radar's builder
+	EXPECT_EQ(mortar.GetOwner(), &mortar);
+	Timer(radar, "PlayEffect");
 	EXPECT_EQ(mortar.GetOwner(), player.get());
+	// The console in use takes no use until its cinematic is done
+	Server().ClearSentPackets();
+	Use(console, *otherPlayer);
+	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::NOTIFY_CLIENT_OBJECT), 0u);
+	Timer(console, "CineDone");
+	EXPECT_FALSE(console.GetVar<bool>(u"isInUse"));
+	Use(console, *otherPlayer);
+	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::NOTIFY_CLIENT_OBJECT), 2u);
 }
 
 // L_FV_NINJA_GUARDS: a roar at one guard makes the guards of the other kind laugh
