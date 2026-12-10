@@ -36,12 +36,17 @@ namespace {
 		}
 	}
 
-	// The activity of this world (its instanceMapID) has team members who are dead share no loot
-	bool NoTeamLootOnDeath() {
+	// The activities played in this world (their instanceMapID)
+	std::vector<CDActivities> ActivitiesOfThisWorld() {
 		const auto mapID = Game::zoneManager->GetZoneID().GetMapID();
-		const auto activities = CDClientManager::GetTable<CDActivitiesTable>()->Query([mapID](const CDActivities& activity) {
+		return CDClientManager::GetTable<CDActivitiesTable>()->Query([mapID](const CDActivities& activity) {
 			return activity.instanceMapID == mapID;
 		});
+	}
+
+	// The activity of this world has team members who are dead share no loot
+	bool NoTeamLootOnDeath() {
+		const auto activities = ActivitiesOfThisWorld();
 		return std::ranges::any_of(activities, [](const CDActivities& activity) { return activity.noTeamLootOnDeath; });
 	}
 
@@ -210,9 +215,13 @@ std::vector<TeamsComponent*> TeamsComponent::CopiesInWorld() const {
 	return copies;
 }
 
+bool TeamsComponent::IsLocalTeamActivity(const CDActivities& activity) {
+	return activity.maxTeams == 1 && activity.maxTeamSize >= 2;
+}
+
 bool TeamsComponent::IsLocalTeamWorld() {
-	const auto* const zone = CDZoneTableTable::Query(Game::zoneManager->GetZoneID().GetMapID());
-	return zone && zone->teamRadius < 0.0f;
+	const auto activities = ActivitiesOfThisWorld();
+	return std::ranges::any_of(activities, IsLocalTeamActivity);
 }
 
 void TeamsComponent::SetLocalTeam(const std::vector<LWOOBJID>& members, const bool noLootOnDeath, const uint32_t lootRound) {
