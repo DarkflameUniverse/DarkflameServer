@@ -23,14 +23,6 @@ void JetPackBehavior::Handle(BehaviorContext* context, RakNet::BitStream& bit_st
 	jetPackMode.iWarningEffectID = this->m_WarningEffectID;
 	jetPackMode.Send(UNASSIGNED_SYSTEM_ADDRESS);
 	if (auto* const physics = entity->GetComponent<ControllablePhysicsComponent>()) physics->SetJetPackMode(jetPackMode.bUse, jetPackMode.effectID, jetPackMode.bBypassChecks);
-
-	if (entity->IsPlayer()) {
-		auto* character = entity->GetCharacter();
-
-		if (character) {
-			character->SetIsFlying(true);
-		}
-	}
 }
 
 void JetPackBehavior::UnCast(BehaviorContext* context, BehaviorBranchContext branch) {
@@ -42,14 +34,6 @@ void JetPackBehavior::UnCast(BehaviorContext* context, BehaviorBranchContext bra
 	jetPackMode.bUse = false;
 	jetPackMode.Send(UNASSIGNED_SYSTEM_ADDRESS);
 	if (auto* const physics = entity->GetComponent<ControllablePhysicsComponent>()) physics->SetJetPackMode(jetPackMode.bUse, jetPackMode.effectID, jetPackMode.bBypassChecks);
-
-	if (entity->IsPlayer()) {
-        auto* character = entity->GetCharacter();
-
-        if (character) {
-            character->SetIsFlying(false);
-        }
-    }
 }
 
 void JetPackBehavior::Calculate(BehaviorContext* context, RakNet::BitStream& bit_stream, const BehaviorBranchContext branch) {

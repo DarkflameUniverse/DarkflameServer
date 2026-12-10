@@ -197,50 +197,44 @@ namespace GMGreaterThanZeroCommands {
 
 	void Fly(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 		const auto splitArgs = GeneralUtils::SplitString(args, ' ');
-		auto* character = entity->GetCharacter();
+		// Flying is the jetpack mode of the player's physics (a race or a mount ends it too)
+		auto* const physics = entity->GetComponent<ControllablePhysicsComponent>();
+		if (!physics) return;
 
-		if (character) {
-			bool isFlying = character->GetIsFlying();
+		if (physics->GetInJetpackMode()) {
+			GameMessages::SetJetPackMode jetPackMode;
+			jetPackMode.target = entity->GetObjectID();
+			jetPackMode.bUse = false;
+			jetPackMode.Send(UNASSIGNED_SYSTEM_ADDRESS);
+			physics->SetJetPackMode(jetPackMode.bUse, jetPackMode.effectID, jetPackMode.bBypassChecks);
+		} else {
+			float speedScale = 1.0f;
 
-			if (isFlying) {
-				GameMessages::SetJetPackMode jetPackMode;
-				jetPackMode.target = entity->GetObjectID();
-				jetPackMode.bUse = false;
-				jetPackMode.Send(UNASSIGNED_SYSTEM_ADDRESS);
-				if (auto* const physics = entity->GetComponent<ControllablePhysicsComponent>()) physics->SetJetPackMode(jetPackMode.bUse, jetPackMode.effectID, jetPackMode.bBypassChecks);
+			if (splitArgs.size() >= 1) {
+				const auto tempScaleStore = GeneralUtils::TryParse<float>(splitArgs.at(0));
 
-				character->SetIsFlying(false);
-			} else {
-				float speedScale = 1.0f;
-
-				if (splitArgs.size() >= 1) {
-					const auto tempScaleStore = GeneralUtils::TryParse<float>(splitArgs.at(0));
-
-					if (tempScaleStore) {
-						speedScale = tempScaleStore.value();
-					} else {
-						ChatPackets::SendSystemMessage(sysAddr, u"Failed to parse speed scale argument.");
-					}
+				if (tempScaleStore) {
+					speedScale = tempScaleStore.value();
+				} else {
+					ChatPackets::SendSystemMessage(sysAddr, u"Failed to parse speed scale argument.");
 				}
-
-				float airSpeed = 20 * speedScale;
-				float maxAirSpeed = 30 * speedScale;
-				float verticalVelocity = 1.5 * speedScale;
-
-				GameMessages::SetJetPackMode jetPackMode;
-				jetPackMode.target = entity->GetObjectID();
-				jetPackMode.bUse = true;
-				jetPackMode.bBypassChecks = true;
-				jetPackMode.bDoHover = false;
-				jetPackMode.effectID = 167;
-				jetPackMode.fAirspeed = airSpeed;
-				jetPackMode.fMaxAirspeed = maxAirSpeed;
-				jetPackMode.fVertVel = verticalVelocity;
-				jetPackMode.Send(UNASSIGNED_SYSTEM_ADDRESS);
-				if (auto* const physics = entity->GetComponent<ControllablePhysicsComponent>()) physics->SetJetPackMode(jetPackMode.bUse, jetPackMode.effectID, jetPackMode.bBypassChecks);
-
-				character->SetIsFlying(true);
 			}
+
+			float airSpeed = 20 * speedScale;
+			float maxAirSpeed = 30 * speedScale;
+			float verticalVelocity = 1.5 * speedScale;
+
+			GameMessages::SetJetPackMode jetPackMode;
+			jetPackMode.target = entity->GetObjectID();
+			jetPackMode.bUse = true;
+			jetPackMode.bBypassChecks = true;
+			jetPackMode.bDoHover = false;
+			jetPackMode.effectID = 167;
+			jetPackMode.fAirspeed = airSpeed;
+			jetPackMode.fMaxAirspeed = maxAirSpeed;
+			jetPackMode.fVertVel = verticalVelocity;
+			jetPackMode.Send(UNASSIGNED_SYSTEM_ADDRESS);
+			physics->SetJetPackMode(jetPackMode.bUse, jetPackMode.effectID, jetPackMode.bBypassChecks);
 		}
 	}
 
