@@ -9,7 +9,4 @@ public:
 	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
 	void OnEmoteReceived(Entity* self, GameMessages::EmoteReceived& msg);
 
-private:
-	LWOOBJID m_LeftGuard;
-	LWOOBJID m_RightGuard;
 };

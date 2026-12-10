@@ -5,11 +5,8 @@
 #include "EntityManager.h"
 
 void FvNinjaGuard::OnStartup(Entity* self) {
-	if (self->GetLOT() == 7412) {
-		m_LeftGuard = self->GetObjectID();
-	} else if (self->GetLOT() == 11128) {
-		m_RightGuard = self->GetObjectID();
-	}
+	// Both guards are found through their group, as in the original script
+	self->AddToGroup("ninjaguard");
 }
 
 void FvNinjaGuard::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
@@ -27,17 +24,11 @@ void FvNinjaGuard::OnEmoteReceived(Entity* self, GameMessages::EmoteReceived& ms
 
 	RenderComponent::PlayAnimation(self, u"scared");
 
-	if (self->GetLOT() == 7412) {
-		auto* rightGuard = Game::entityManager->GetEntity(m_RightGuard);
-
-		if (rightGuard != nullptr) {
-			RenderComponent::PlayAnimation(rightGuard, u"laugh_rt");
-		}
-	} else if (self->GetLOT() == 11128) {
-		auto* leftGuard = Game::entityManager->GetEntity(m_LeftGuard);
-
-		if (leftGuard != nullptr) {
-			RenderComponent::PlayAnimation(leftGuard, u"laugh_lt");
-		}
+	// The guards of the other kind laugh
+	const LOT laughingLot = self->GetLOT() == 7412 ? 11128 : self->GetLOT() == 11128 ? 7412 : LOT_NULL;
+	const auto* const laugh = self->GetLOT() == 7412 ? u"laugh_rt" : u"laugh_lt";
+	if (laughingLot == LOT_NULL) return;
+	for (auto* const guard : Game::entityManager->GetEntitiesInGroup("ninjaguard")) {
+		if (guard->GetLOT() == laughingLot) RenderComponent::PlayAnimation(guard, laugh);
 	}
 }
