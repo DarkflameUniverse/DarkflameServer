@@ -308,3 +308,73 @@ TEST_F(TeamsTests, AMemberWhoArrivesLaterCopiesATeammate) {
 	EXPECT_EQ(OwnerOfOneDrop(AWAY), AWAY);
 	EXPECT_EQ(OwnerOfOneDrop(B), A);
 }
+
+// The copy holds what the client's does: the leader, whether the team is local, and where each member is
+TEST_F(TeamsTests, TheCopyHoldsTheLeaderLocalFlagAndWhereEachMemberIs) {
+	const auto here = Game::zoneManager->GetZoneID();
+	const LWOZONEID elsewhere(1100, 7, 0);
+	TeamsComponent::OnTeamUpdate(TEAM, 0, { A, B, AWAY }, B, false, { here, here, elsewhere });
+	for (const auto id : { A, B }) {
+		const auto* const teams = TeamsComponent::GetTeam(id);
+		ASSERT_NE(teams, nullptr);
+		EXPECT_EQ(teams->GetLeaderID(), B);
+		EXPECT_TRUE(teams->IsLeader(B));
+		EXPECT_FALSE(teams->IsLeader(A));
+		EXPECT_FALSE(teams->IsLocal());
+		EXPECT_EQ(teams->GetMemberZone(AWAY), elsewhere);
+		EXPECT_EQ(teams->GetMemberZone(A), here);
+		EXPECT_EQ(teams->GetMemberZone(C), LWOZONEID(0, 0, 0));
+		EXPECT_TRUE(teams->IsOnWorldMember(A));
+		EXPECT_FALSE(teams->IsOnWorldMember(AWAY));
+		EXPECT_FALSE(teams->IsOnWorldMember(C));
+		EXPECT_EQ(teams->GetOnWorldMembers(), (std::vector<LWOOBJID>{ A, B }));
+		EXPECT_EQ(teams->GetSize(true), 2u);
+		EXPECT_EQ(teams->GetSize(false), 3u);
+	}
+
+	// A promotion and a local team, as the next update has them
+	TeamsComponent::OnTeamUpdate(TEAM, 0, { A, B, AWAY }, A, true, { here, here, elsewhere });
+	EXPECT_TRUE(TeamsComponent::GetTeam(B)->IsLeader(A));
+	EXPECT_TRUE(TeamsComponent::GetTeam(B)->IsLocal());
+}
+
+// The off-world flag is the zone: a member the chat server puts in another world is not here, even before their
+// player is gone; one it puts here is, though only a loaded player shares loot
+TEST_F(TeamsTests, AMemberIsInThisWorldWhenTheirZoneIsThisWorlds) {
+	const auto here = Game::zoneManager->GetZoneID();
+	TeamsComponent::OnTeamUpdate(TEAM, 0, { A, B, C, AWAY }, A, false, { here, LWOZONEID(1200, 1, 0), here, here });
+	const auto* const teams = TeamsComponent::GetTeam(A);
+	EXPECT_EQ(teams->GetOnWorldMembers(), (std::vector<LWOOBJID>{ A, C, AWAY }));
+	EXPECT_EQ(teams->GetLootMembers(false), (std::vector<LWOOBJID>{ A, C }));
+}
+
+// Offline members (zone 0) are off-world
+TEST_F(TeamsTests, AnOfflineMemberIsNotInThisWorld) {
+	const auto here = Game::zoneManager->GetZoneID();
+	TeamsComponent::OnTeamUpdate(TEAM, 0, { A, B }, A, false, { here, LWOZONEID(0, 0, 0) });
+	EXPECT_EQ(TeamsComponent::GetTeam(A)->GetOnWorldMembers(), (std::vector<LWOOBJID>{ A }));
+	EXPECT_EQ(TeamsComponent::GetTeam(A)->GetSize(true), 1u);
+}
+
+// A member arriving after the update copies the leader, local flag and zones, and is here in their own copy
+TEST_F(TeamsTests, AMemberWhoArrivesLaterCopiesTheLeaderAndZones) {
+	const auto here = Game::zoneManager->GetZoneID();
+	TeamsComponent::OnTeamUpdate(TEAM, 0, { A, B, AWAY }, AWAY, false, { here, here, LWOZONEID(1100, 7, 0) });
+	const auto* const teams = AddPlayer(AWAY).GetComponent<TeamsComponent>();
+	ASSERT_TRUE(teams->IsOnTeam());
+	EXPECT_EQ(teams->GetLeaderID(), AWAY);
+	EXPECT_EQ(teams->GetMemberZone(AWAY), here);
+	EXPECT_EQ(teams->GetOnWorldMembers(), (std::vector<LWOOBJID>{ A, B, AWAY }));
+}
+
+// Leaving the team forgets all of it
+TEST_F(TeamsTests, LeavingForgetsTheLeaderAndZones) {
+	const auto here = Game::zoneManager->GetZoneID();
+	TeamsComponent::OnTeamUpdate(TEAM, 0, { A, B, C }, A, true, { here, here, here });
+	TeamsComponent::OnTeamUpdate(TEAM, 0, { A, B }, A, true, { here, here });
+	const auto* const left = Get(C).GetComponent<TeamsComponent>();
+	EXPECT_FALSE(left->IsOnTeam());
+	EXPECT_EQ(left->GetLeaderID(), LWOOBJID_EMPTY);
+	EXPECT_FALSE(left->IsLocal());
+	EXPECT_EQ(left->GetSize(false), 0u);
+}

@@ -37,11 +37,18 @@ TeamsComponent::TeamsComponent(Entity* parent, const int32_t componentID) : Comp
 		const auto* const teammate = entity->GetComponent<TeamsComponent>();
 		if (!teammate || teammate == this || !teammate->IsOnTeam() || !teammate->IsMember(playerID)) continue;
 		SetTeam(teammate->m_TeamID, teammate->m_LootOption, teammate->m_Members, teammate->m_LootRound);
+		m_LeaderID = teammate->m_LeaderID;
+		m_IsLocal = teammate->m_IsLocal;
+		m_NoLootOnDeath = teammate->m_NoLootOnDeath;
+		m_MemberZones = teammate->m_MemberZones;
+		// The player is here, whatever the teammate's copy last heard
+		const auto self = std::ranges::find(m_Members, playerID) - m_Members.begin();
+		if (static_cast<size_t>(self) < m_MemberZones.size()) m_MemberZones[self] = Game::zoneManager->GetZoneID();
 		return;
 	}
 }
 
-void TeamsComponent::OnTeamUpdate(const LWOOBJID teamID, const uint8_t lootOption, const std::vector<LWOOBJID>& members) {
+void TeamsComponent::OnTeamUpdate(const LWOOBJID teamID, const uint8_t lootOption, const std::vector<LWOOBJID>& members, const LWOOBJID leaderID, const bool local, const std::vector<LWOZONEID>& memberZones) {
 	const auto holders = HoldersOf(teamID);
 	if (holders.empty() && members.size() <= 1) return;
 
@@ -57,7 +64,11 @@ void TeamsComponent::OnTeamUpdate(const LWOOBJID teamID, const uint8_t lootOptio
 
 	for (const auto member : members) {
 		auto* const teams = GetTeamsComponentOf(member);
-		if (teams) teams->SetTeam(teamID, lootOption, members, lootRound);
+		if (!teams) continue;
+		teams->SetTeam(teamID, lootOption, members, lootRound);
+		teams->m_LeaderID = leaderID;
+		teams->m_IsLocal = local;
+		teams->m_MemberZones = memberZones.size() == members.size() ? memberZones : std::vector<LWOZONEID>{};
 	}
 }
 
@@ -89,6 +100,27 @@ bool TeamsComponent::IsMember(const LWOOBJID player) const {
 	return std::ranges::find(m_Members, player) != m_Members.end();
 }
 
+LWOZONEID TeamsComponent::GetMemberZone(const LWOOBJID player) const {
+	const auto index = static_cast<size_t>(std::ranges::find(m_Members, player) - m_Members.begin());
+	return index < m_MemberZones.size() ? m_MemberZones[index] : LWOZONEID(0, 0, 0);
+}
+
+bool TeamsComponent::IsOnWorldMember(const LWOOBJID player) const {
+	if (!IsMember(player)) return false;
+	if (m_MemberZones.empty()) return Game::entityManager->GetEntity(player) != nullptr;
+	return GetMemberZone(player) == Game::zoneManager->GetZoneID();
+}
+
+std::vector<LWOOBJID> TeamsComponent::GetOnWorldMembers() const {
+	std::vector<LWOOBJID> onWorld;
+	for (const auto member : m_Members) if (IsOnWorldMember(member)) onWorld.push_back(member);
+	return onWorld;
+}
+
+uint32_t TeamsComponent::GetSize(const bool onWorldOnly) const {
+	return static_cast<uint32_t>(onWorldOnly ? GetOnWorldMembers().size() : m_Members.size());
+}
+
 std::vector<LWOOBJID> TeamsComponent::GetLootMembers(const bool noLootOnDeath) const {
 	std::vector<LWOOBJID> lootMembers;
 	const auto radius = GetTeamRadius(Game::zoneManager->GetZoneID().GetMapID());
@@ -96,8 +128,8 @@ std::vector<LWOOBJID> TeamsComponent::GetLootMembers(const bool noLootOnDeath) c
 	const auto position = m_Parent->GetPosition();
 	for (const auto member : m_Members) {
 		const auto* const entity = member == playerID ? m_Parent : Game::entityManager->GetEntity(member);
-		// Not in this world
-		if (!entity) continue;
+		// Not in this world (the player always is), or not loaded yet
+		if (!entity || (member != playerID && !IsOnWorldMember(member))) continue;
 		if (radius >= 0.0f && member != playerID && NiPoint3::DistanceSquared(position, entity->GetPosition()) > radius * radius) continue;
 		if (noLootOnDeath) {
 			GameMessages::IsDead isDead;
@@ -134,6 +166,10 @@ void TeamsComponent::LeaveTeam() {
 	m_LootOption = 0;
 	m_Members.clear();
 	m_LootRound = 0;
+	m_LeaderID = LWOOBJID_EMPTY;
+	m_IsLocal = false;
+	m_NoLootOnDeath = false;
+	m_MemberZones.clear();
 }
 
 std::vector<TeamsComponent*> TeamsComponent::CopiesInWorld() const {

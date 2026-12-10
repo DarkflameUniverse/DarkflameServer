@@ -849,7 +849,7 @@ namespace {
 					LOG("Added member (%llu) to the team", member);
 				}
 
-				TeamsComponent::OnTeamUpdate(teamID, update.lootFlag, update.members);
+				TeamsComponent::OnTeamUpdate(teamID, update.lootFlag, update.members, update.leaderID, update.local, update.memberZones);
 			});
 			return handlers;
 		}();
