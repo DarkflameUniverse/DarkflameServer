@@ -71,6 +71,7 @@ set(DCOMPONENTS_TESTS
 	"MissionOfferTests.cpp"
 	"MissionClientRulesTests.cpp"
 	"MissionRewardSpaceTests.cpp"
+	"MissionCoinCapTests.cpp"
 	"ReplicaComponentOrderTests.cpp"
 	"QuickBuildCompleteTests.cpp"
 	"RocketLaunchTests.cpp"
