@@ -224,16 +224,19 @@ bool TradeComponent::CanPerform(const TradeComponent& partner) const {
 	auto* characterA = entityA->GetCharacter();
 	auto* characterB = entityB->GetCharacter();
 
-	if (inventoryA == nullptr || inventoryB == nullptr || characterA == nullptr || characterB == nullptr || missionsA == nullptr || missionsB == nullptr) return false;
+	const auto* const coinsA = entityA->GetComponent<CharacterComponent>();
+	const auto* const coinsB = entityB->GetComponent<CharacterComponent>();
+
+	if (inventoryA == nullptr || inventoryB == nullptr || characterA == nullptr || characterB == nullptr || missionsA == nullptr || missionsB == nullptr || coinsA == nullptr || coinsB == nullptr) return false;
 
 	const auto& itemsA = m_Items;
 	const auto& itemsB = partner.m_Items;
 
 	// Both players have the coins asked of them
-	const auto hasCoins = [](const Character& character, const uint64_t coins) {
-		return character.GetCoins() >= 0 && static_cast<uint64_t>(character.GetCoins()) >= coins;
+	const auto hasCoins = [](const CharacterComponent& player, const uint64_t coins) {
+		return player.GetCoins() >= 0 && static_cast<uint64_t>(player.GetCoins()) >= coins;
 	};
-	if (!hasCoins(*characterA, m_Coins) || !hasCoins(*characterB, partner.m_Coins)) {
+	if (!hasCoins(*coinsA, m_Coins) || !hasCoins(*coinsB, partner.m_Coins)) {
 		LOG("Possible coin trade cheating attempt! Aborting trade.");
 		return false;
 	}
@@ -286,8 +289,10 @@ void TradeComponent::Perform(TradeComponent& partner) {
 
 	// Now actually do the trade. Nothing is created or destroyed, so the economy ledger records transfers instead.
 	EconomyLedger::ScopedItemTransfer transfer;
-	characterA->SetCoins(characterA->GetCoins() - coinsA + coinsB, eLootSourceType::TRADE, CoinSource::Trade(m_TradeId));
-	characterB->SetCoins(characterB->GetCoins() - coinsB + coinsA, eLootSourceType::TRADE, CoinSource::Trade(m_TradeId));
+	auto* const playerA = m_Parent->GetComponent<CharacterComponent>();
+	auto* const playerB = partner.m_Parent->GetComponent<CharacterComponent>();
+	playerA->SetCoins(playerA->GetCoins() - coinsA + coinsB, eLootSourceType::TRADE, CoinSource::Trade(m_TradeId));
+	playerB->SetCoins(playerB->GetCoins() - coinsB + coinsA, eLootSourceType::TRADE, CoinSource::Trade(m_TradeId));
 
 	const auto zone = Game::server ? Game::server->GetZoneID() : 0;
 	const auto recordCoins = [zone](const uint64_t coins, const LWOOBJID from, const LWOOBJID to) {
