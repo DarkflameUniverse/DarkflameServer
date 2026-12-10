@@ -527,6 +527,9 @@ public:
 	bool MsgMoveItemBetweenInventoryTypes(GameMessages::NetGameMsgEvent<GameMessages::MoveItemBetweenInventoryTypes>& event);
 	bool MsgRequestMoveItemBetweenInventoryTypes(GameMessages::NetGameMsgEvent<GameMessages::RequestMoveItemBetweenInventoryTypes>& event);
 	bool MsgMoveInventoryBatch(GameMessages::NetGameMsgEvent<GameMessages::MoveInventoryBatch>& event);
+	// MoveInventoryBatch (the client's inventory component takes it): bricks between BRICKS and BRICKS_IN_BBB while
+	// building brick by brick. The client already took them out of srcBag; nothing else moves.
+	void MoveBetweenBrickBags(const GameMessages::MoveInventoryBatch& move);
 	bool MsgPushEquippedItemsState(GameMessages::NetGameMsgEvent<GameMessages::PushEquippedItemsState>& event);
 	bool MsgPopEquippedItemsState(GameMessages::NetGameMsgEvent<GameMessages::PopEquippedItemsState>& event);
 	bool MsgResyncEquipment(GameMessages::NetGameMsgEvent<GameMessages::ResyncEquipment>& event);

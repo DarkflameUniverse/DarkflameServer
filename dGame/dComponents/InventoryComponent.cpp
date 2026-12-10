@@ -2555,8 +2555,44 @@ bool InventoryComponent::MsgRequestMoveItemBetweenInventoryTypes(GameMessages::R
 
 bool InventoryComponent::MsgMoveInventoryBatch(GameMessages::MoveInventoryBatchEvent& event) {
 	if (!event.SenderIsTarget(m_Parent)) return false;
-	BrickByBrick::MoveBricks(*m_Parent, event.msg);
+	MoveBetweenBrickBags(event.msg);
 	return true;
+}
+
+void InventoryComponent::MoveBetweenBrickBags(const GameMessages::MoveInventoryBatch& move) {
+	const auto isBrickBag = [](const eInventoryType type) { return type == eInventoryType::BRICKS || type == eInventoryType::BRICKS_IN_BBB; };
+	if (!isBrickBag(move.srcBag) || !isBrickBag(move.dstBag) || move.srcBag == move.dstBag || move.moveLOT == LOT_NULL || move.count == 0) {
+		LOG_DEBUG("Ignoring MoveInventoryBatch from %i to %i of %i", move.srcBag, move.dstBag, move.moveLOT);
+		return;
+	}
+
+	auto* source = GetInventory(move.srcBag);
+	if (!source) return;
+
+	const auto available = source->GetLotCount(move.moveLOT);
+	const auto toMove = std::min(move.count, available);
+	if (toMove == 0 || (!move.bAllowPartial && toMove < move.count)) {
+		LOG("Player %llu moved %u of %i between brick inventories but has %u", m_Parent->GetObjectID(), move.count, move.moveLOT, available);
+		return;
+	}
+
+	EconomyLedger::ScopedItemTransfer moving;
+	// The client already took them out of the source bag, so that side is silent
+	Item* item = move.startObjectID != LWOOBJID_EMPTY ? FindItemById(move.startObjectID) : nullptr;
+	uint32_t left = toMove;
+	while (left > 0) {
+		if (!item || item->GetInventory() != source || item->GetLot() != move.moveLOT) item = source->FindItemByLot(move.moveLOT);
+		if (!item) break;
+		const auto delta = std::min(item->GetCount(), left);
+		left -= delta;
+		item->SetCount(item->GetCount() - delta, true, false);
+		item = nullptr;
+	}
+
+	const auto moved = toMove - left;
+	if (moved == 0) return;
+	ReceiveItem(LWOOBJID_EMPTY, move.moveLOT, moved, eLootSourceType::RELOCATE, {}, LWOOBJID_EMPTY, false,
+		{ .inventory = move.dstBag, .showFlyingLoot = move.showFlyingLoot, .sourceInventory = move.srcBag });
 }
 
 bool InventoryComponent::MsgPushEquippedItemsState(GameMessages::PushEquippedItemsStateEvent& event) {
