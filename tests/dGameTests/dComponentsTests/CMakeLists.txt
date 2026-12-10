@@ -21,6 +21,8 @@ set(DCOMPONENTS_TESTS
 	"FlagReceivedTests.cpp"
 	"PlayerStateSaveTests.cpp"
 	"FlagComponentTests.cpp"
+	"CoinSaveTests.cpp"
+	"CoinPathTests.cpp"
 	"CharacterComponentStateTests.cpp"
 	"JetpackFlyingTests.cpp"
 	"GmItemStripTests.cpp"
