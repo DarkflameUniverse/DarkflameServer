@@ -3,11 +3,13 @@
 #include "EntityManager.h"
 #include "ScriptedActivityComponent.h"
 #include "ActivityMessages.h"
+#include "EffectsMessages.h"
 #include "Game.h"
 
 ShootingGalleryComponent::ShootingGalleryComponent(Entity* parent, const int32_t componentID) : ActivityComponent(parent, componentID) {
 	RegisterMsg(&ShootingGalleryComponent::MsgUpdateShootingGalleryRotation);
 	RegisterMsg(&ShootingGalleryComponent::MsgShootingGalleryFire);
+	RegisterMsg(&ShootingGalleryComponent::MsgMessageBoxRespond);
 }
 
 void ShootingGalleryComponent::SetStaticParams(const StaticShootingGalleryParams& params) {
@@ -109,3 +111,10 @@ bool ShootingGalleryComponent::MsgShootingGalleryFire(GameMessages::NetGameMsgEv
 	return true;
 }
 
+bool ShootingGalleryComponent::MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event) {
+	// Only the player in the cannon answers its boxes. The client's component acts on them itself (the start box
+	// sends its RequestActivityEnter, the stop box its RequestActivityExit), so the server has nothing more to do: the
+	// scripts' own boxes (retry, exit) are the zone control's
+	if (!event.IsFromClient() || !FromThePlayerInTheCannon(true, event.sender, m_CurrentPlayerID)) return false;
+	return event.msg.identifier == u"Shooting_Gallery_Start" || event.msg.identifier == u"Shooting_Gallery_Stop";
+}

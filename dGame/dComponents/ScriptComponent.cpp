@@ -303,7 +303,7 @@ bool ScriptComponent::MsgRequestActivityExit(GameMessages::NetGameMsgEvent<GameM
 bool ScriptComponent::MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event) {
 	const auto& msg = event.msg;
 	if (event.IsFromClient()) LOG("Button: %d; LOT: %u identifier: %s; userData: %s", msg.iButton, m_Parent->GetLOT(), GeneralUtils::UTF16ToWTF8(msg.identifier).c_str(), GeneralUtils::UTF16ToWTF8(msg.userData).c_str());
-	// A client's answer, or the server passing one on (to the shooting galleries) with the player that answered
+	// A client's answer, or a server's own naming the player that answered
 	auto* const user = event.IsFromClient() ? GameMessages::BoxAnswerer(event, m_Parent) : event.sender;
 	if (!user) return false;
 
