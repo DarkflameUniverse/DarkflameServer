@@ -20,6 +20,10 @@ namespace PlayerManager {
 	Entity* GetPlayer(LWOOBJID playerID);
 
 	const std::vector<Entity*>& GetAllPlayers();
+
+	// A player leaving this world (a disconnect or a zone change): what they were doing here ends, they are saved when
+	// `save` (a player sent to another instance was saved when they were sent), and their object is destroyed
+	void LeaveWorld(Entity& player, bool save);
 };
 
 #endif  //!__PLAYERMANAGER__H__

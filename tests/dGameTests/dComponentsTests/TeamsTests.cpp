@@ -17,6 +17,7 @@
 #include "InventoryMessages.h"
 #include "Loot.h"
 #include "dZoneManager.h"
+#include "PlayerManager.h"
 #include "TeamsComponent.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "PacketTestUtils.h"
@@ -598,6 +599,27 @@ TEST_F(LocalTeamsTests, APlayerAlreadyOnTheTeamIsNotAddedAgain) {
 
 // Leaving: every member left gets TeamRemovePlayer (local, no leader) for the leaver, who gets it too when they
 // asked to go; the rest keep the team in the same order
+// A player's object destroyed (a disconnect or a zone change) leaves the local team: only the others are told
+TEST_F(LocalTeamsTests, ADestroyedPlayerLeavesTheLocalTeam) {
+	Load(A);
+	Load(B);
+	Load(C);
+	auto it = std::ranges::find_if(players, [](const Player& p) { return p.entity->GetObjectID() == B; });
+	ASSERT_NE(it, players.end());
+	PlayerManager::AddPlayer(it->entity.get()); // in the world, as a login makes them
+	const auto sent = PacketTestUtils::Capture([&] {
+		Game::entityManager->_removeEntity(B);
+		it->entity->SetCharacter(nullptr);
+		players.erase(it);
+	});
+	const auto removed = Sent<ClientPackets::TeamRemovePlayer>(sent);
+	ASSERT_EQ(removed.size(), 2u);
+	EXPECT_EQ(removed[0].target, A);
+	EXPECT_EQ(removed[1].target, C);
+	EXPECT_EQ(Copy(A).GetMembers(), (std::vector<LWOOBJID>{ A, C }));
+	EXPECT_EQ(Copy(C).GetMembers(), (std::vector<LWOOBJID>{ A, C }));
+}
+
 TEST_F(LocalTeamsTests, ALeaverIsRemovedFromEveryCopy) {
 	Load(A);
 	Load(B);

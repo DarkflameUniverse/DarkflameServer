@@ -18,6 +18,7 @@
 #include "EntityManager.h"
 #include "BuildingMessages.h"
 #include "GameMessages.h"
+#include "PlayerManager.h"
 #include "PropertyManagementComponent.h"
 #include "PropertyMessages.h"
 #include "ReceivedMsg.h"
@@ -451,6 +452,21 @@ TEST_F(BuildBorderTests, ADestroyedPlayerIsOffTheBorders) {
 	player.reset();
 	Entity again(PLAYER, info);
 	EXPECT_FALSE(borderComponent->HasUser(again));
+}
+
+// A player's object destroyed while arranging at the plaque (a disconnect or a zone change): they are no longer
+// arranging there
+TEST_F(BuildingReceivedTests, ADestroyedPlayerIsNoLongerArranging) {
+	GameMessages::StartBuildingWithItem start;
+	start.sourceLot = 6086;
+	ASSERT_TRUE(Deliver(start, *plaque, owner.get()));
+	ASSERT_TRUE(property->IsArranging(*owner));
+	PlayerManager::AddPlayer(owner.get()); // in the world, as a login makes them
+	owner->SetCharacter(nullptr);
+	owner.reset();
+	Entity again(OWNER, info);
+	EXPECT_FALSE(property->IsArranging(again));
+	owner = std::make_unique<Entity>(OWNER, info);
 }
 
 namespace {

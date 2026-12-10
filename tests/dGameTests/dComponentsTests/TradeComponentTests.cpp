@@ -393,6 +393,31 @@ TEST_F(TradeReceivedTests, APlayerLeavingMidTradeEndsItWithNothingMoved) {
 	EXPECT_TRUE(Holds(a, SWORD, 1));
 }
 
+// A player's object destroyed mid-trade (a disconnect or a zone change): the partner is told once, nothing moves, and
+// the partner is free again
+TEST_F(TradeReceivedTests, ADestroyedPlayerEndsTheTradeWithNothingMoved) {
+	Begin(A, B);
+	auto* const sword = Give(a, SWORD);
+	auto* const bricks = Give(b, BRICK, 10);
+	EXPECT_TRUE(Deliver(Offer(0, { { sword, 1 } }), a, a.entity.get()));
+	EXPECT_TRUE(Deliver(Offer(0, { { bricks, 4 } }), b, b.entity.get()));
+	Accept(a, true);
+	Accept(b, true);
+	const auto sent = Capture([&] {
+		Game::entityManager->_removeEntity(B);
+		b.entity.reset();
+	});
+	const auto cancelled = SentGameMessages<GameMessages::ServerTradeCancel>(sent);
+	ASSERT_EQ(cancelled.size(), 1u);
+	EXPECT_EQ(cancelled[0].target, A);
+	EXPECT_FALSE(InTrade(A));
+	EXPECT_TRUE(Holds(a, SWORD, 1));
+	GameMessages::ClientTradeAccept accept;
+	accept.bFirst = false;
+	EXPECT_FALSE(Deliver(accept, a, a.entity.get()));
+	EXPECT_TRUE(Holds(a, SWORD, 1));
+}
+
 // A player who leaves a trade that was only invited is not left holding the other in it
 TEST_F(TradeReceivedTests, APlayerLeavingBeforeTheInvitationIsAnsweredFreesTheOther) {
 	Begin(A, B);

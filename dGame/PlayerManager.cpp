@@ -1,6 +1,12 @@
 #include "PlayerManager.h"
 
 #include "Character.h"
+#include "Entity.h"
+#include "EntityManager.h"
+#include "Game.h"
+#include "Logger.h"
+#include "QuickBuildComponent.h"
+#include "SkillComponent.h"
 #include "User.h"
 #include "UserManager.h"
 #include "eReplicaComponentType.h"
@@ -64,4 +70,18 @@ Entity* PlayerManager::GetPlayer(LWOOBJID playerID) {
 	}
 
 	return playerToReturn;
+}
+
+void PlayerManager::LeaveWorld(Entity& player, const bool save) {
+	auto* const skillComponent = player.GetComponent<SkillComponent>();
+	if (skillComponent != nullptr) skillComponent->Reset();
+
+	// Give back the items a quickbuild took when the build started, before they are saved without them
+	QuickBuildComponent::CancelBuildsBy(player);
+
+	if (save) player.GetCharacter()->SaveXMLToDatabase();
+
+	LOG("Deleting player %llu", player.GetObjectID());
+
+	Game::entityManager->DestroyEntity(&player);
 }
