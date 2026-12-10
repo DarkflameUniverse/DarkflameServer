@@ -331,6 +331,12 @@ public:
 	const LocalSpaceInfo& GetLocalSpaceInfo() const noexcept { return m_LocalSpaceInfo; }
 
 	/**
+	 * A mount's position, from the update its rider's client sent: position, rotation, ground and rail flags and
+	 * the velocities (no local space)
+	 */
+	void ProcessMountPositionUpdate(const PositionUpdate& update);
+
+	/**
 	 * Where a local space position is in the world: the object's position plus the offset (not turned with the
 	 * object, as the client). Nothing when the object is not there.
 	 */

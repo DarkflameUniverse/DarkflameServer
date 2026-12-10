@@ -52,6 +52,17 @@ void HavokVehiclePhysicsComponent::SetIsOnRail(bool val) {
 	m_IsOnRail = val;
 }
 
+void HavokVehiclePhysicsComponent::ProcessPositionUpdate(const PositionUpdate& update, const float ping) {
+	SetPosition(update.position);
+	SetRotation(update.rotation);
+	SetIsOnGround(update.onGround);
+	SetIsOnRail(update.onRail);
+	SetVelocity(update.velocity);
+	SetAngularVelocity(update.angularVelocity);
+	SetRemoteInputInfo(update.remoteInputInfo);
+	SetRemoteInputPing(ping);
+}
+
 void HavokVehiclePhysicsComponent::SetRemoteInputInfo(const RemoteInputInfo& remoteInputInfo) {
 	if (remoteInputInfo == m_RemoteInputInfo) return;
 	this->m_RemoteInputInfo = remoteInputInfo;
