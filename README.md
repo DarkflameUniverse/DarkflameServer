@@ -145,6 +145,16 @@ A web dashboard for running and moderating a server, started and supervised by m
   tests before the move. Checked against live: a smashed race car keeps its driver (Die and Resurrect go to the car,
   the racer stays in it), and an object without a destroyable component never had Die sent for it (it is only
   destroyed); both are pinned by tests.
+  Components hear their own messages (2026-12-10): what an object's components do when a thing enters or leaves its
+  volume, a timer ends, it is used or the server fires an event at it is now each component's own handler, registered
+  at its Startup as the client's are, instead of Entity calling them: the switch, the bouncer and the combat AI (which
+  keeps the fighter's list of what is in its volume) take the phantom enter and leave, the level's trigger takes
+  ENTER, EXIT, TIMER_DONE, INTERACT and (the server's) CUSTOM_EVENT, and points of interest are a script
+  (L_POI_MISSION.lua). A handler may register with an order, so a use still runs the trigger, then the script, then the
+  components, as before. The vanity NPCs' chat reactions register on the NPC when it is set up. A message box answer
+  is no longer passed to every shooting gallery in the zone: live (Cannon Cove) the client answers the retry and exit
+  boxes to the zone control, whose script already tells the cannon, and its own stop box to the cannon, whose
+  component takes it. Pinned by tests before the move.
 * **Replica updates as live wrote them (2026-12-09):** the blocks live wrote differently now match it: an enemy's
   combat AI with its 0 health, a player's forced movement with the current activity, no combat AI in a tamed pet's
   construction, the driver's ping and wheel lock in vehicle frames, a sound trigger's mixer result, and the shooting
