@@ -257,6 +257,17 @@ public:
 	 */
 	bool IsRacingVehicle(LWOOBJID vehicleID) const;
 
+	/**
+	 * The race of an object: its racing control, or its gate rush (the client's gate rush answers as a racing control
+	 * to whatever asks for one)
+	 */
+	static RacingControlComponent* Of(const Entity* entity);
+
+	/**
+	 * Every race of the world (racing controls and gate rushes)
+	 */
+	static std::vector<RacingControlComponent*> All();
+
 	bool MsgConfigureRacingControl(const GameMessages::ConfigureRacingControl& msg);
 
 	// The zone is loaded: how many racers the race was started for (the match's players; 0 when none)

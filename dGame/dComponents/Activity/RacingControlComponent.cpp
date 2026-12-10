@@ -1102,6 +1102,22 @@ bool RacingControlComponent::MsgRacingPlayerInfoResetFinished(GameMessages::NetG
 	return true;
 }
 
+RacingControlComponent* RacingControlComponent::Of(const Entity* const entity) {
+	if (!entity) return nullptr;
+	if (auto* const race = entity->GetComponent<RacingControlComponent>()) return race;
+	return dynamic_cast<RacingControlComponent*>(entity->GetComponent(eReplicaComponentType::GATE_RUSH_CONTROL));
+}
+
+std::vector<RacingControlComponent*> RacingControlComponent::All() {
+	std::vector<RacingControlComponent*> races;
+	for (const auto type : { eReplicaComponentType::RACING_CONTROL, eReplicaComponentType::GATE_RUSH_CONTROL }) {
+		for (auto* const entity : Game::entityManager->GetEntitiesByComponent(type)) {
+			if (auto* const race = Of(entity)) races.push_back(race);
+		}
+	}
+	return races;
+}
+
 bool RacingControlComponent::IsRacingVehicle(const LWOOBJID vehicleID) const {
 	return std::ranges::any_of(m_RacingPlayers, [vehicleID](const RacingPlayerInfo& racer) { return racer.vehicleID == vehicleID; });
 }

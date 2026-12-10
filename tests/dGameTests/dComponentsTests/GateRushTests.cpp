@@ -9,6 +9,8 @@
 #include "ScriptMessages.h"
 #include "ReplicaLiveBits.h"
 
+#include <algorithm>
+
 // The gate rush's construction and updates, read the way the client reads them (the racing base, then the gate
 // rush's block)
 class GateRushTests : public GameDependenciesTest {
@@ -173,4 +175,20 @@ TEST_F(GateRushTests, WrittenInTheObjectsComponents) {
 	auto read = ReadAsClient(stream);
 	EXPECT_EQ(read.gates, 9);
 	EXPECT_EQ(stream.GetReadOffset(), stream.GetNumberOfBitsUsed());
+}
+
+// Whatever asks for the race of the zone (a player loading, a car smashed, a pickup, a car's assembly) finds the gate
+// rush: the client's gate rush answers as a racing control
+TEST_F(GateRushTests, TheGateRushIsTheZonesRace) {
+	EXPECT_EQ(RacingControlComponent::Of(raceEntity.get()), race);
+	const auto races = RacingControlComponent::All();
+	EXPECT_NE(std::ranges::find(races, race), races.end());
+
+	Entity other(RACE + 1, info);
+	auto* const racing = other.AddComponent<RacingControlComponent>(-1);
+	EXPECT_EQ(RacingControlComponent::Of(&other), racing);
+
+	Entity none(RACE + 2, info);
+	EXPECT_EQ(RacingControlComponent::Of(&none), nullptr);
+	EXPECT_EQ(RacingControlComponent::Of(nullptr), nullptr);
 }
