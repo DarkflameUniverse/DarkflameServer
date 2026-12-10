@@ -337,10 +337,7 @@ void RacingControlComponent::OnRequestDie(Entity* player, const std::u16string& 
 		// Respawn the player in 2 seconds, as was done in live.  Not sure if this value is in a setting somewhere else...
 		vehicle->AddCallbackTimer(2.0f, [=, this]() {
 			if (!vehicle || !this->m_Parent) return;
-			GameMessages::RacingResetPlayerToLastReset resetPlayer;
-			resetPlayer.target = m_Parent->GetObjectID();
-			resetPlayer.playerID = racingPlayer.playerID;
-			resetPlayer.Send(UNASSIGNED_SYSTEM_ADDRESS);
+			MoveToLastReset(racingPlayer, *vehicle);
 
 			GameMessages::VehicleStopBoost stopBoost;
 			stopBoost.target = vehicle->GetObjectID();
@@ -375,6 +372,13 @@ void RacingControlComponent::OnRequestDie(Entity* player, const std::u16string& 
 			characterComponent->UpdatePlayerStatistic(RacingTimesWrecked);
 		}
 	}
+}
+
+void RacingControlComponent::MoveToLastReset(const RacingPlayerInfo& player, Entity&) {
+	GameMessages::RacingResetPlayerToLastReset resetPlayer;
+	resetPlayer.target = m_Parent->GetObjectID();
+	resetPlayer.playerID = player.playerID;
+	resetPlayer.Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
 void RacingControlComponent::OnRacingPlayerInfoResetFinished(Entity*) {
@@ -764,69 +768,23 @@ void RacingControlComponent::RunRace(const float deltaTime) {
 			continue;
 		}
 
-		const auto vehiclePosition = vehicle->GetPosition();
-
 		if (SmashIfBelowMap(*playerEntity, *vehicle)) continue;
 
 		if (m_Finished != 0) Game::entityManager->SerializeEntity(m_Parent);
 
 		if (path && player.lap < m_NumberOfLaps) UpdateWrongWay(player, *vehicle, *path, deltaTime);
 
-		// Loop through all the waypoints and see if the player has reached a
-		// new checkpoint
-		uint32_t respawnIndex = 0;
-		for (const auto& waypoint : path->pathWaypoints) {
-			if (player.lap == m_NumberOfLaps) {
-				break;
-			}
+		if (!path || player.lap >= m_NumberOfLaps) continue;
 
-			if (player.respawnIndex == respawnIndex) {
-				++respawnIndex;
-
-				continue;
-			}
-
-			const auto& position = waypoint.position;
-
-			if (std::abs(static_cast<int>(respawnIndex) - static_cast<int>(player.respawnIndex)) > 10 &&
-				player.respawnIndex != path->pathWaypoints.size() - 1) {
-				++respawnIndex;
-
-				continue;
-			}
-
-			if (Vector3::DistanceSquared(position, vehiclePosition) > 50 * 50) {
-				++respawnIndex;
-
-				continue;
-			}
-
-			// Only go upwards, except if we've lapped
-			// Not sure how we are supposed to check if they've reach a
-			// checkpoint, within 50 units seems safe
-			if (!(respawnIndex > player.respawnIndex ||
-				player.respawnIndex == path->pathWaypoints.size() - 1)) {
-				++respawnIndex;
-
-				continue;
-			}
-
-			// Some offset up to make they don't fall through the terrain on a
-			// respawn, seems to fix itself to the track anyhow
-			if (waypoint.racing.isResetNode) {
-				player.respawnPosition = position + NiPoint3Constant::UNIT_Y * 5;
-				player.respawnRotation = vehicle->GetRotation();
-			}
-			player.respawnIndex = respawnIndex;
-
-			// Reached the start point, lapped
-			if (respawnIndex == 0) {
+		// The reset points the car reaches; reaching the start point is a lap
+		ScanResetPoints(player, *vehicle, *path, [&](const uint32_t index) {
+			if (index == 0) {
 				const auto now = std::chrono::high_resolution_clock::now();
 				const auto lapTime = std::chrono::duration_cast<std::chrono::milliseconds>(now - (player.lap == 0 ? m_StartTime : player.lapTime));
 
 				// Cheating check
 				if (lapTime.count() < 40000) {
-					continue;
+					return false;
 				}
 
 				player.lapTime = now;
@@ -893,9 +851,58 @@ void RacingControlComponent::RunRace(const float deltaTime) {
 
 			LOG("Reached point (%i)/(%i)", player.respawnIndex,
 				path->pathWaypoints.size());
+			return true;
+		});
+	}
+}
 
-			break;
+void RacingControlComponent::ScanResetPoints(RacingPlayerInfo& player, const Entity& vehicle, const Path& path, const std::function<bool(uint32_t)>& onReached) {
+	const auto vehiclePosition = vehicle.GetPosition();
+
+	// Loop through all the waypoints and see if the player has reached a
+	// new checkpoint
+	uint32_t respawnIndex = 0;
+	for (const auto& waypoint : path.pathWaypoints) {
+		if (player.respawnIndex == respawnIndex) {
+			++respawnIndex;
+
+			continue;
 		}
+
+		const auto& position = waypoint.position;
+
+		if (std::abs(static_cast<int>(respawnIndex) - static_cast<int>(player.respawnIndex)) > 10 &&
+			player.respawnIndex != path.pathWaypoints.size() - 1) {
+			++respawnIndex;
+
+			continue;
+		}
+
+		if (Vector3::DistanceSquared(position, vehiclePosition) > 50 * 50) {
+			++respawnIndex;
+
+			continue;
+		}
+
+		// Only go upwards, except if we've lapped
+		// Not sure how we are supposed to check if they've reach a
+		// checkpoint, within 50 units seems safe
+		if (!(respawnIndex > player.respawnIndex ||
+			player.respawnIndex == path.pathWaypoints.size() - 1)) {
+			++respawnIndex;
+
+			continue;
+		}
+
+		// Some offset up to make they don't fall through the terrain on a
+		// respawn, seems to fix itself to the track anyhow
+		if (waypoint.racing.isResetNode) {
+			player.respawnPosition = position + NiPoint3Constant::UNIT_Y * 5;
+			player.respawnRotation = vehicle.GetRotation();
+		}
+		player.respawnIndex = respawnIndex;
+
+		if (!onReached || onReached(respawnIndex)) break;
 	}
 }
 

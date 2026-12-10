@@ -13,8 +13,12 @@
 #include "SimplePhysicsComponent.h"
 #include "ObjectMessages.h"
 #include "RacingMessages.h"
+#include "MovementMessages.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "ReplicaLiveBits.h"
+#include "dZoneManager.h"
+#include "Zone.h"
+#include "ZoneFile.h"
 
 #include <algorithm>
 
@@ -412,4 +416,85 @@ TEST_F(GateRushGateTests, AGatesScriptTellsTheZonesRace) {
 	GameMessages::DieEvent die;
 	static_cast<GateRushGateServer*>(script)->OnDie(gate, die);
 	EXPECT_TRUE(zoneRace->GetGates().empty());
+}
+
+// A smashed car comes back at the last reset point of the path its racer passed (the client's gate rush ignores the
+// racing reset message, so the car is teleported); before any point it is the start marker
+class GateRushRespawnTests : public GateRushGateTests {
+protected:
+	static constexpr NiPoint3 START{ 5.0f, 6.0f, 7.0f };
+
+	void SetUp() override {
+		GateRushGateTests::SetUp();
+		// A track along +Z, reset points every 100 units
+		Path path;
+		path.pathName = "MainPath";
+		for (int i = 0; i < 4; i++) {
+			auto& waypoint = path.pathWaypoints.emplace_back();
+			waypoint.position = NiPoint3(0.0f, 0.0f, 100.0f * static_cast<float>(i));
+			waypoint.racing.isResetNode = true;
+		}
+		path.waypointCount = 4;
+		const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+		Race(9);
+		auto* const racer = race->GetPlayerData(RACER);
+		racer->respawnPosition = START;
+		racer->respawnRotation = QuatUtils::IDENTITY;
+	}
+
+	void Drive(const NiPoint3& to) {
+		Game::entityManager->GetEntity(CAR)->SetPosition(to);
+		race->RunRace(0.1f);
+	}
+
+	// The teleports of the car sent so far
+	std::vector<GameMessages::Teleport> CarTeleports() {
+		auto found = GameMessageTestUtils::SentGameMessages<GameMessages::Teleport>(Mock().GetSentPackets());
+		std::erase_if(found, [](const GameMessages::Teleport& teleport) { return teleport.target != CAR; });
+		return found;
+	}
+
+	// The racer's car smashed and its two seconds up
+	void Smash() {
+		race->OnRequestDie(Game::entityManager->GetEntity(RACER));
+		auto* const car = Game::entityManager->GetEntity(CAR);
+		car->Update(0.0f); // the timer is taken up
+		car->Update(2.5f);
+	}
+};
+
+TEST_F(GateRushRespawnTests, DrivingThePathMovesTheResetPoint) {
+	EXPECT_EQ(race->GetPlayerData(RACER)->respawnPosition, START);
+	Drive(NiPoint3(0.0f, 0.0f, 205.0f));
+	EXPECT_EQ(race->GetPlayerData(RACER)->respawnIndex, 2u);
+	EXPECT_EQ(race->GetPlayerData(RACER)->respawnPosition, NiPoint3(0.0f, 5.0f, 200.0f));
+	// Driving on past the last point is not a lap: the start is not a reset point again
+	Drive(NiPoint3(0.0f, 0.0f, 300.0f));
+	EXPECT_EQ(race->GetPlayerData(RACER)->respawnIndex, 3u);
+	Drive(NiPoint3(0.0f, 0.0f, 0.0f));
+	EXPECT_EQ(race->GetPlayerData(RACER)->lap, 0u);
+	EXPECT_EQ(race->GetPlayerData(RACER)->finished, 0u);
+}
+
+TEST_F(GateRushRespawnTests, ASmashedCarComesBackAtTheLastResetPointItPassed) {
+	Drive(NiPoint3(0.0f, 0.0f, 105.0f));
+	Drive(NiPoint3(30.0f, 0.0f, 150.0f)); // past point 1, not yet at 2
+	Mock().ClearSentPackets();
+	Smash();
+	auto* const car = Game::entityManager->GetEntity(CAR);
+	EXPECT_EQ(car->GetPosition(), NiPoint3(0.0f, 5.0f, 100.0f));
+	const auto teleports = CarTeleports();
+	ASSERT_EQ(teleports.size(), 1u);
+	EXPECT_EQ(teleports[0].pos, NiPoint3(0.0f, 5.0f, 100.0f));
+	EXPECT_TRUE(teleports[0].bSetRotation);
+}
+
+TEST_F(GateRushRespawnTests, BeforePassingAnyPointTheCarComesBackAtItsStart) {
+	Game::entityManager->GetEntity(CAR)->SetPosition(NiPoint3(500.0f, 0.0f, 500.0f));
+	Mock().ClearSentPackets();
+	Smash();
+	EXPECT_EQ(Game::entityManager->GetEntity(CAR)->GetPosition(), START);
+	const auto teleports = CarTeleports();
+	ASSERT_EQ(teleports.size(), 1u);
+	EXPECT_EQ(teleports[0].pos, START);
 }

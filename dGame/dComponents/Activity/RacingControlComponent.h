@@ -9,6 +9,7 @@
 #include "BaseRacingControlComponent.h"
 #include "eReplicaComponentType.h"
 #include <chrono>
+#include <functional>
 
  /**
   * Information for each player in the race
@@ -156,6 +157,17 @@ public:
 	 * The race's own part of a running race (Run's, once it has started): the racers' laps along the race's path
 	 */
 	virtual void RunRace(float deltaTime);
+
+	/**
+	 * Moves the racer's reset point along the path as their car drives it (the last reset point passed is where a
+	 * smashed car comes back). onReached is told each path point the car reaches, in order; it returns true to stop.
+	 */
+	static void ScanResetPoints(RacingPlayerInfo& player, const Entity& vehicle, const Path& path, const std::function<bool(uint32_t)>& onReached = {});
+
+	/**
+	 * A smashed car comes back: racing tells the clients to reset the player to their last reset point
+	 */
+	virtual void MoveToLastReset(const RacingPlayerInfo& player, Entity& vehicle);
 
 	/**
 	 * Smashes the racer's car when it is far below the map (a death plane); true when it did
