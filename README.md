@@ -80,6 +80,7 @@ A web dashboard for running and moderating a server, started and supervised by m
   respawn points are written, read back and read from older layouts in tests; the 14 game messages no test covered are
   written, read back and refused when cut short; SQLite-only tests cover friends, ignores, leaderboards, persistent IDs,
   traffic, behaviors and AI suggestions; vendor, switch and modular build replica blocks are checked byte for byte.
+* **Tests that failed only in parallel runs (2026-12-09):** the item set trigger test no longer shares a folder with other runs of itself, a refused upload (413 and the like) is answered and its body read and dropped before the connection closes instead of resetting the client, and the client zone file checks read each file in one go and walk the clients once (about forty seconds instead of a thousand).
 * **More tests (2026-12-09):** the UGC database functions (models, unsplit saves, lookup, placements, mail, modular builds)
   run on SQLite; every game message struct (309) is checked against cut-short and arbitrary payloads and a write, read,
   write again comparison; the routed chat packet and the world reload hold packet are written and read back.
