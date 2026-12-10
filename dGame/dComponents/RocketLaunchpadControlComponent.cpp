@@ -212,10 +212,6 @@ bool RocketLaunchpadControlComponent::OnRequestUse(GameMessages::RequestUseEvent
 	return true;
 }
 
-void RocketLaunchpadControlComponent::OnProximityUpdate(Entity* entering, std::string name, std::string status) {
-	// Proximity rockets are handled by item equipment
-}
-
 void RocketLaunchpadControlComponent::SetSelectedMapId(LWOOBJID player, LWOMAPID mapID) {
 	m_SelectedMapIds[player] = mapID;
 }

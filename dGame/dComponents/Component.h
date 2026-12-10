@@ -1,5 +1,7 @@
 #pragma once
 
+#include "MsgOrder.h"
+
 namespace tinyxml2 {
 	class XMLDocument;
 }
@@ -70,7 +72,7 @@ public:
 	virtual void Serialize(RakNet::BitStream& outBitStream, bool isConstruction) {}
 protected:
 	template<typename GameObjClass, typename DerivedMsg>
-	inline void RegisterMsg(bool (GameObjClass::*handler)(DerivedMsg&)) {
+	inline void RegisterMsg(bool (GameObjClass::*handler)(DerivedMsg&), const MsgOrder order = MsgOrder::Normal) {
 		static_assert(std::is_base_of_v<GameMessages::GameMsg, DerivedMsg>, "DerivedMsg must inherit from GameMsg");
 		static_assert(std::is_base_of_v<Component, GameObjClass>, "GameObjClass must inherit from Component");
 		const auto handlerBound = std::bind(handler, static_cast<GameObjClass*>(this), std::placeholders::_1);
@@ -79,7 +81,7 @@ protected:
 		};
 
 		DerivedMsg msg;
-		m_Parent->RegisterMsg(msg.msgId, castWrapper);
+		m_Parent->RegisterMsg(msg.msgId, castWrapper, order);
 	}
 
 	/**

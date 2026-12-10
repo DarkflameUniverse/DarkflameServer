@@ -201,6 +201,9 @@ private:
 	// script component (once per message: the forwarder calls whatever script is set when the message comes)
 	void RegisterScriptMessages();
 	void AddForwarder(const MessageType::Game msgId);
+	// A use of the object: the script hears of it before the components, but not of the mission choice of a
+	// multi-interact use
+	void AddUseForwarder();
 
 	// The script's handlers (declared in RegisterMessages)
 	std::vector<CppScripts::ScriptRegistrar::Entry> m_Handlers;

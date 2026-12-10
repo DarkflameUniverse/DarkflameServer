@@ -74,11 +74,6 @@ public:
 	bool OnRequestUse(GameMessages::RequestUseEvent& event);
 
 	/**
-	 * Currently unused
-	 */
-	void OnProximityUpdate(Entity* entering, std::string name, std::string status);
-
-	/**
 	 * Sets the map ID that a player will go to
 	 * @param player the entity to set the map ID for
 	 * @param cloneId the map ID of the property to set

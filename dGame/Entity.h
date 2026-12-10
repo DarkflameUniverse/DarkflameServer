@@ -17,6 +17,7 @@
 #include "Observable.h"
 #include "Profiler.h"
 #include "ObjectLoadState.h"
+#include "MsgOrder.h"
 
 namespace GameMessages {
 	struct GameMsg;
@@ -418,7 +419,7 @@ public:
 	// The zone scene the object was placed in (EntityInfo::scene), -1 when it came from none
 	int32_t GetScene() const { return m_Scene; }
 
-	void RegisterMsg(const MessageType::Game msgId, std::function<bool(GameMessages::GameMsg&)> handler);
+	void RegisterMsg(const MessageType::Game msgId, std::function<bool(GameMessages::GameMsg&)> handler, MsgOrder order = MsgOrder::Normal);
 
 	bool HandleMsg(GameMessages::GameMsg& msg) const;
 
@@ -543,7 +544,11 @@ private:
 
 	// Each message's handlers in the order they registered: the object's own, then its components' in load order
 	// (LWOGameObject::registeredGameMessages)
-	std::unordered_map<MessageType::Game, std::vector<std::function<bool(GameMessages::GameMsg&)>>> m_MsgHandlers;
+	struct MsgHandler {
+		MsgOrder order;
+		std::function<bool(GameMessages::GameMsg&)> handler;
+	};
+	std::unordered_map<MessageType::Game, std::vector<MsgHandler>> m_MsgHandlers;
 };
 
 /**
