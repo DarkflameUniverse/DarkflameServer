@@ -12,6 +12,7 @@
 #include "PacketTestUtils.h"
 #include "EntityManager.h"
 #include "TeamManager.h"
+#include "TeamsComponent.h"
 #include "tinyxml2.h"
 
 class BuffComponentTest : public GameDependenciesTest {
@@ -118,7 +119,9 @@ TEST_F(BuffComponentTest, TeammateCopyNamesItsSource) {
 // Live: a team buff goes to each teammate in the world as their copy, named after the caster
 TEST_F(BuffComponentTest, TeamBuffGoesToTeammates) {
 	auto* const caster = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900310);
+	caster->AddComponent<TeamsComponent>(-1);
 	auto* const teammate = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900311);
+	teammate->AddComponent<TeamsComponent>(-1);
 	auto* const casterBuffs = caster->AddComponent<BuffComponent>(-1);
 	auto* const teammateBuffs = teammate->AddComponent<BuffComponent>(-1);
 	constexpr LWOOBJID teamID = 78;
@@ -142,7 +145,9 @@ TEST_F(BuffComponentTest, TeamBuffGoesToTeammates) {
 // Without apply_on_teammates the buff stays on its target
 TEST_F(BuffComponentTest, OwnBuffStaysOnItsTarget) {
 	auto* const caster = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900312);
+	caster->AddComponent<TeamsComponent>(-1);
 	auto* const teammate = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900313);
+	teammate->AddComponent<TeamsComponent>(-1);
 	auto* const casterBuffs = caster->AddComponent<BuffComponent>(-1);
 	auto* const teammateBuffs = teammate->AddComponent<BuffComponent>(-1);
 	constexpr LWOOBJID teamID = 79;
@@ -369,8 +374,11 @@ TEST_F(BuffComponentTest, DeadObjectOnlyTakesATeammatesCopy) {
 // their own team buff and the teammates' copies stay while the team lasts
 TEST_F(BuffComponentTest, LeavingATeamTakesTheTeamBuffCopies) {
 	auto* const caster = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900320);
+	caster->AddComponent<TeamsComponent>(-1);
 	auto* const leaver = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900321);
+	leaver->AddComponent<TeamsComponent>(-1);
 	auto* const stayer = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900322);
+	stayer->AddComponent<TeamsComponent>(-1);
 	auto* const casterBuffs = caster->AddComponent<BuffComponent>(-1);
 	auto* const leaverBuffs = leaver->AddComponent<BuffComponent>(-1);
 	auto* const stayerBuffs = stayer->AddComponent<BuffComponent>(-1);

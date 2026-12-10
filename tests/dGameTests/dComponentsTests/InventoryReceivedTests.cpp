@@ -19,6 +19,7 @@
 #include "GameDatabase/TestSQL/TestSQLDatabase.h"
 #include "BuildingMessages.h"
 #include "TeamManager.h"
+#include "TeamsComponent.h"
 #include "CDObjectsTable.h"
 #include "ReceivedMsg.h"
 #include "eReplicaComponentType.h"
@@ -466,6 +467,8 @@ TEST_F(InventoryReceivedTests, TeamPickupGivesTheOwnerTheItemAndTheOthersForgetI
 	Character mateCharacter(3, nullptr);
 	Entity mate(PLAYER + 9, info);
 	auto* const mateInventory = mate.AddComponent<InventoryComponent>(-1);
+	entity->AddComponent<TeamsComponent>(-1);
+	mate.AddComponent<TeamsComponent>(-1);
 	mate.SetCharacter(&mateCharacter);
 	mate.AddComponent<CharacterComponent>(-1, &mateCharacter, ClientAddress())->InitializeStatisticsFromString("");
 	Game::entityManager->_addEntity(&mate);
