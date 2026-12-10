@@ -11,12 +11,14 @@
 #include "ControllablePhysicsComponent.h"
 #include "SkillMessages.h"
 #include "CombatMessages.h"
+#include "ZoneMessages.h"
 
 PossessorComponent::PossessorComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	m_Possessable = LWOOBJID_EMPTY;
 	RegisterMsg(&PossessorComponent::MsgDismountComplete);
 	RegisterMsg(&PossessorComponent::MsgAcknowledgePossession);
 	RegisterMsg(&PossessorComponent::MsgDie);
+	RegisterMsg(&PossessorComponent::MsgReadyForUpdates);
 }
 
 PossessorComponent::~PossessorComponent() {
@@ -176,4 +178,26 @@ bool PossessorComponent::MsgDie(GameMessages::NetGameMsgEvent<GameMessages::Die>
 	auto* const mount = Game::entityManager->GetEntity(m_Possessable);
 	if (mount) Dismount(mount, true);
 	return false;
+}
+
+void PossessorComponent::PossessWhenReady(const LWOOBJID possessable, const ePossessionType type) {
+	m_PendingPossessable = possessable;
+	m_PendingPossessionType = type;
+}
+
+bool PossessorComponent::MsgReadyForUpdates(GameMessages::NetGameMsgEvent<GameMessages::ReadyForUpdates>& event) {
+	if (!event.SenderIsTarget(m_Parent)) return false;
+	if (m_PendingPossessable == LWOOBJID_EMPTY || event.msg.objectID != m_PendingPossessable) return true;
+	auto* const mount = Game::entityManager->GetEntity(m_PendingPossessable);
+	m_PendingPossessable = LWOOBJID_EMPTY;
+	auto* const possessable = mount ? mount->GetComponent<PossessableComponent>() : nullptr;
+	if (!possessable) return true;
+
+	// The possessable's update first, then the player's (live order)
+	possessable->SetPossessor(m_Parent->GetObjectID());
+	SetPossessable(mount->GetObjectID());
+	SetPossessableType(m_PendingPossessionType);
+	Game::entityManager->SerializeEntity(mount);
+	Game::entityManager->SerializeEntity(m_Parent);
+	return true;
 }

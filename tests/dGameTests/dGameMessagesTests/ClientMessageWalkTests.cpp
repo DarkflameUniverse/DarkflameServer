@@ -74,7 +74,7 @@ namespace {
 	// Client messages the server reads and deliberately does nothing with: no component registers a handler, so
 	// they are taken (deserialized, checked) and dropped.
 	const std::set<MessageType::Game> kDeliberatelyDropped = {
-		READY_FOR_UPDATES, MODIFY_GHOSTING_DISTANCE,
+		MODIFY_GHOSTING_DISTANCE,
 	};
 
 	constexpr uint32_t kIdRange = 1u << 16;

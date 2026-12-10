@@ -71,7 +71,8 @@ namespace GameMessages {
 	};
 	using PlayerLoadedEvent = NetGameMsgEvent<PlayerLoaded>;
 
-	// Client -> server. The client finished loading an object. Nothing to do.
+	// Client -> server, to the local player. The client finished loading an object and takes its updates from now on
+	// (it drops the updates of an object it is still loading). A possessable waiting for it gets its driver.
 	struct ReadyForUpdates : public NetGameMsg {
 		ReadyForUpdates() : NetGameMsg(MessageType::Game::READY_FOR_UPDATES) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;

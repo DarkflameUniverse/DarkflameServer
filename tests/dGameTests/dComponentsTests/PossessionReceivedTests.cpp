@@ -5,6 +5,10 @@
 #include "EntityManager.h"
 #include "MovementMessages.h"
 #include "PossessorComponent.h"
+#include "PossessableComponent.h"
+#include "ReplicaLiveBits.h"
+#include "ZoneMessages.h"
+#include "CDClientDatabase.h"
 #include "ReceivedMsg.h"
 
 #include "dGameMessagesTests/GameMessageTestUtils.h"
@@ -103,4 +107,45 @@ TEST_F(PossessionReceivedTests, ServerInternalSendsAreNotChecked) {
 	GameMessages::NetGameMsgEvent<GameMessages::DismountComplete> event(msg);
 	EXPECT_TRUE(player->HandleMsg(event));
 	EXPECT_EQ(possessor->GetPossessable(), LWOOBJID_EMPTY);
+}
+
+// A race car is constructed without its driver; the racer gets in once their client said it has loaded the car (live
+// Velocity Lane race: the car's construction had no possessor, its next update had it, then the racer's update)
+TEST_F(PossessionReceivedTests, APossessableWaitingForTheClientIsPossessedOnceItIsLoaded) {
+	if (!CDClientDatabase::isConnected) CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS PossessableComponent (id INTEGER, possessionType INTEGER, depossessOnHit INTEGER, skillSet INTEGER);");
+	auto* const possessable = mount->AddComponent<PossessableComponent>(-1);
+	ReplicaLiveBits::Serialized(*possessable, true);
+	possessor->PossessWhenReady(MOUNT, ePossessionType::ATTACHED_VISIBLE);
+	EXPECT_EQ(possessable->GetPossessor(), LWOOBJID_EMPTY);
+	EXPECT_EQ(possessor->GetPossessable(), LWOOBJID_EMPTY);
+
+	GameMessages::ReadyForUpdates ready;
+	// Another object loading, or another player's client, changes nothing
+	ready.objectID = PLAYER + 1;
+	EXPECT_TRUE(Deliver(*player, ready, player.get()));
+	ready.objectID = MOUNT;
+	EXPECT_FALSE(Deliver(*player, ready, other.get()));
+	EXPECT_EQ(possessable->GetPossessor(), LWOOBJID_EMPTY);
+	EXPECT_EQ(possessor->GetPossessable(), LWOOBJID_EMPTY);
+
+	EXPECT_TRUE(Deliver(*player, ready, player.get()));
+	EXPECT_EQ(possessable->GetPossessor(), PLAYER);
+	EXPECT_EQ(possessor->GetPossessable(), MOUNT);
+	EXPECT_EQ(possessor->GetPossessableType(), ePossessionType::ATTACHED_VISIBLE);
+	// The possessable's update has its possessor (the live bits, for this player): dirty, possessor, no animation
+	// flag, not depossessing immediately
+	RakNet::BitStream expected;
+	expected.Write1();
+	expected.Write1();
+	expected.Write(PLAYER);
+	expected.Write0();
+	expected.Write0();
+	EXPECT_EQ(ReplicaLiveBits::Serialized(*possessable), ReplicaLiveBits::Of(expected));
+
+	// Once only: the client loading the car again does not put the player back in
+	possessable->SetPossessor(LWOOBJID_EMPTY);
+	EXPECT_TRUE(Deliver(*player, ready, player.get()));
+	EXPECT_EQ(possessable->GetPossessor(), LWOOBJID_EMPTY);
 }

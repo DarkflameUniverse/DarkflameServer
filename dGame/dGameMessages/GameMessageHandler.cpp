@@ -192,7 +192,7 @@ namespace {
 		{ DECTIVATE_BUBBLE_BUFF, Receive<DeactivateBubbleBuff>() },
 		// Zone lifecycle
 		{ PLAYER_LOADED, Receive<PlayerLoaded>() },
-		{ READY_FOR_UPDATES, ReadAndDrop<ReadyForUpdates>() },
+		{ READY_FOR_UPDATES, Receive<ReadyForUpdates>() },
 		{ NOTIFY_SERVER_LEVEL_PROCESSING_COMPLETE, Receive<NotifyServerLevelProcessingComplete>() },
 		{ ZONE_SUMMARY_DISMISSED, Receive<ZoneSummaryDismissed>() },
 		{ MISSION_DIALOGUE_CANCELLED, Receive<MissionDialogueCancelled>() },
