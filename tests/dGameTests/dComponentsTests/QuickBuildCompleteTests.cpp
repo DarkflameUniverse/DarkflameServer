@@ -10,6 +10,7 @@
 #include "ObjectMessages.h"
 #include "QuickBuildComponent.h"
 #include "QuickBuildMessages.h"
+#include "ReplicaLiveBits.h"
 #include "TriggerComponent.h"
 #include "ZoneMessages.h"
 #include "eQuickBuildState.h"
@@ -186,3 +187,24 @@ TEST_F(QuickBuildCompleteTests, ZoneSummaryDismissedIsOnlyForTheSender) {
 	EXPECT_TRUE(deliver(player->GetObjectID(), player.get()));
 }
 
+
+// Live (GruntMonkey, Avant Gardens flags, idx 52000; LOT 5903): an update of a quick build whose own state did not
+// change wrote neither its players nor its state (2 bits, 5,654 live updates); the players went only with a state
+// change (1,620). This build has no destroyable component, so its 2 bits of that block come first.
+TEST_F(QuickBuildCompleteTests, PlayersGoOnlyWithTheState) {
+	RakNet::BitStream construction;
+	quickBuild->Serialize(construction, true);
+	RakNet::BitStream pending;
+	quickBuild->Serialize(pending, false);
+	RakNet::BitStream unchanged;
+	quickBuild->Serialize(unchanged, false);
+	EXPECT_EQ(ReplicaLiveBits::Of(unchanged), "0000");
+
+	quickBuild->SetState(eQuickBuildState::BUILDING);
+	RakNet::BitStream changed;
+	quickBuild->Serialize(changed, false);
+	const auto bits = ReplicaLiveBits::Of(changed);
+	ASSERT_GT(bits.size(), 36u);
+	EXPECT_EQ(bits.substr(0, 35), "001" + std::string(32, '0')); // the players block: no builder
+	EXPECT_EQ(bits[35], '1'); // the state block
+}
