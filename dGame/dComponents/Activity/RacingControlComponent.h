@@ -367,6 +367,12 @@ private:
 	uint32_t m_ExpectedPlayers = 0;
 
 	/**
+	 * A racer finished: the update that carries the new rank and results goes first, the players block (their race
+	 * values) in the update after it
+	 */
+	bool m_FinishedPlayersPending = false;
+
+	/**
 	 * @brief The number of laps in this race. Configurable in the ConfigureRacingControl msg
 	 * with the key `Number_of_Laps`.
 	 * 
