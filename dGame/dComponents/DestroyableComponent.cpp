@@ -60,6 +60,38 @@
 #include "InventoryMessages.h"
 #include "Entity.h"
 #include "ObjectLoadState.h"
+#include "GeneralUtils.h"
+#include <set>
+
+namespace {
+	// The hardcore settings (worldconfig hardcore_*): read once the zone is set up and again whenever the config reloads
+	struct HardcoreSettings {
+		bool mode{};
+		uint32_t loseUscoreOnDeathPercent{ 10 };
+		bool dropInventoryOnDeath{};
+		uint32_t uscoreEnemiesMultiplier{ 2 };
+		std::set<LOT> excludedItemDrops;
+		float uscoreReduction{ 1.0f };
+		bool uscoreReduced{};
+		std::set<LOT> uscoreReducedLots;
+		std::set<LOT> uscoreExcludedEnemies;
+		std::set<LWOMAPID> disabledWorlds;
+		float coinKeep{};
+	};
+	HardcoreSettings g_Hardcore;
+
+	template<typename T>
+	void ParseDelimSetting(std::set<T>& setting, const std::string_view settingName, const char delim = ',') {
+		const auto str = Game::config->GetValue(settingName.data());
+		setting.clear();
+		for (const auto& strVal : GeneralUtils::SplitString(str, delim)) {
+			const auto val = GeneralUtils::TryParse<T>(strVal);
+			if (val) {
+				setting.insert(val.value());
+			}
+		}
+	}
+}
 
 Implementation<bool, const Entity*> DestroyableComponent::IsEnemyImplentation;
 Implementation<bool, const Entity*> DestroyableComponent::IsFriendImplentation;
@@ -856,7 +888,7 @@ void DestroyableComponent::Smash(const LWOOBJID source, const eKillType killType
 	if (m_IsDead) return;
 
 	//check if hardcore mode is enabled
-	if (Game::entityManager->GetHardcoreMode()) {
+	if (g_Hardcore.mode) {
 		DoHardcoreModeDrops(source);
 	}
 
@@ -965,7 +997,7 @@ void DestroyableComponent::Smash(const LWOOBJID source, const eKillType killType
 		}
 	} else {
 		//Check if this zone allows coin drops
-		if (Game::zoneManager->GetPlayerLoseCoinOnDeath() && !Game::entityManager->GetHardcoreMode()) {
+		if (Game::zoneManager->GetPlayerLoseCoinOnDeath() && !g_Hardcore.mode) {
 			auto* const character = m_Parent->GetComponent<CharacterComponent>();
 			uint64_t coinsTotal = character ? character->GetCoins() : 0;
 			const uint64_t minCoinsToLose = Game::zoneManager->GetWorldConfig().coinsLostOnDeathMin;
@@ -1190,6 +1222,41 @@ void DestroyableComponent::AddOnHitCallback(const std::function<void(Entity*)>& 
 	m_OnHitCallbacks.push_back(callback);
 }
 
+void DestroyableComponent::ReloadHardcoreConfig() {
+	auto hcmode = Game::config->GetValue("hardcore_mode");
+	g_Hardcore.mode = hcmode.empty() ? false : (hcmode == "1");
+	auto hcUscorePercent = Game::config->GetValue("hardcore_lose_uscore_on_death_percent");
+	g_Hardcore.loseUscoreOnDeathPercent = hcUscorePercent.empty() ? 10 : GeneralUtils::TryParse<uint32_t>(hcUscorePercent).value_or(10);
+	auto hcUscoreMult = Game::config->GetValue("hardcore_uscore_enemies_multiplier");
+	g_Hardcore.uscoreEnemiesMultiplier = hcUscoreMult.empty() ? 2 : GeneralUtils::TryParse<uint32_t>(hcUscoreMult).value_or(2);
+	auto hcDropInv = Game::config->GetValue("hardcore_dropinventory_on_death");
+	g_Hardcore.dropInventoryOnDeath = hcDropInv.empty() ? false : (hcDropInv == "1");
+	ParseDelimSetting<LOT>(g_Hardcore.excludedItemDrops, "hardcore_excluded_item_drops");
+
+	// We don't need to save the worlds, just need to check if this one is in the list
+	std::set<LWOMAPID> worlds;
+	ParseDelimSetting<LWOMAPID>(worlds, "hardcore_uscore_reduced_worlds");
+	g_Hardcore.uscoreReduced = worlds.contains(Game::zoneManager->GetZoneID().GetMapID());
+
+	ParseDelimSetting<LOT>(g_Hardcore.uscoreReducedLots, "hardcore_uscore_reduced_lots");
+	ParseDelimSetting<LOT>(g_Hardcore.uscoreExcludedEnemies, "hardcore_uscore_excluded_enemies");
+	ParseDelimSetting<LWOMAPID>(g_Hardcore.disabledWorlds, "hardcore_disabled_worlds");
+
+	auto hcXpReduction = Game::config->GetValue("hardcore_uscore_reduction");
+	g_Hardcore.uscoreReduction = hcXpReduction.empty() ? 1.0f : GeneralUtils::TryParse<float>(hcXpReduction).value_or(1.0f);
+	g_Hardcore.mode = g_Hardcore.disabledWorlds.contains(Game::zoneManager->GetZoneID().GetMapID()) ? false : g_Hardcore.mode;
+	auto hcCoinKeep = Game::config->GetValue("hardcore_coin_keep");
+	g_Hardcore.coinKeep = hcCoinKeep.empty() ? 0.0f : GeneralUtils::TryParse<float>(hcCoinKeep).value_or(0.0f);
+}
+
+void DestroyableComponent::InitializeHardcoreConfig() {
+	Game::config->AddConfigHandler([]() { ReloadHardcoreConfig(); });
+	ReloadHardcoreConfig();
+	// If cloneID is not zero, then hardcore mode is disabled
+	// aka minigames and props
+	if (Game::zoneManager->GetZoneID().GetCloneID() != 0) g_Hardcore.mode = false;
+}
+
 void DestroyableComponent::DoHardcoreModeDrops(const LWOOBJID source) {
 	//check if this is a player:
 	if (m_Parent->IsPlayer()) {
@@ -1199,7 +1266,7 @@ void DestroyableComponent::DoHardcoreModeDrops(const LWOOBJID source) {
 
 		auto uscore = character->GetUScore();
 
-		auto uscoreToLose = static_cast<uint64_t>(uscore * (Game::entityManager->GetHardcoreLoseUscoreOnDeathPercent() / 100.0f));
+		auto uscoreToLose = static_cast<uint64_t>(uscore * (g_Hardcore.loseUscoreOnDeathPercent / 100.0f));
 		LOG("Player %llu has lost %llu uscore!", m_Parent->GetObjectID(), uscoreToLose);
 		character->SetUScore(uscore - uscoreToLose, EconomyLedger::HARDCORE_DEATH_SOURCE);
 
@@ -1209,7 +1276,7 @@ void DestroyableComponent::DoHardcoreModeDrops(const LWOOBJID source) {
 		modifyScore.sourceType = eLootSourceType::MISSION;
 		modifyScore.SendToClient(m_Parent->GetSystemAddress());
 
-		if (Game::entityManager->GetHardcoreDropinventoryOnDeath()) {
+		if (g_Hardcore.dropInventoryOnDeath) {
 			//drop all items from inventory:
 			auto* inventory = m_Parent->GetComponent<InventoryComponent>();
 			if (inventory) {
@@ -1220,7 +1287,7 @@ void DestroyableComponent::DoHardcoreModeDrops(const LWOOBJID source) {
 					if (!itemMap.empty()) {
 						for (const auto item : itemMap | std::views::values) {
 							// Don't drop excluded items or null ones
-							if (!item || Game::entityManager->GetHardcoreExcludedItemDrops().contains(item->GetLot())) continue;
+							if (!item || g_Hardcore.excludedItemDrops.contains(item->GetLot())) continue;
 							GameMessages::DropClientLoot lootMsg{};
 							lootMsg.target = m_Parent->GetObjectID();
 							lootMsg.ownerID = m_Parent->GetObjectID();
@@ -1242,7 +1309,7 @@ void DestroyableComponent::DoHardcoreModeDrops(const LWOOBJID source) {
 		if (chars) {
 			auto oldCoins = chars->GetCoins();
 			// Floor this so there arent coins generated from rounding
-			auto coins = static_cast<uint64_t>(oldCoins * Game::entityManager->GetHardcoreCoinKeep());
+			auto coins = static_cast<uint64_t>(oldCoins * g_Hardcore.coinKeep);
 			auto coinsToDrop = oldCoins - coins;
 			LOG("Player had %llu coins, will lose %i coins to have %i", oldCoins, coinsToDrop, coins);
 
@@ -1279,16 +1346,16 @@ void DestroyableComponent::DoHardcoreModeDrops(const LWOOBJID source) {
 	if (player && player->IsPlayer()) {
 		const auto lot = m_Parent->GetLOT();
 		auto* playerStats = player->GetComponent<CharacterComponent>();
-		if (playerStats && GetMaxHealth() > 0 && !Game::entityManager->GetHardcoreUscoreExcludedEnemies().contains(lot)) {
+		if (playerStats && GetMaxHealth() > 0 && !g_Hardcore.uscoreExcludedEnemies.contains(lot)) {
 			//get the maximum health from this enemy:
 			auto maxHealth = GetMaxHealth();
-			const auto uscoreMultiplier = Game::entityManager->GetHardcoreUscoreEnemiesMultiplier();
+			const auto uscoreMultiplier = g_Hardcore.uscoreEnemiesMultiplier;
 			const bool isUscoreReducedLot =
-				Game::entityManager->GetHardcoreUscoreReducedLots().contains(lot) ||
-				Game::entityManager->GetHardcoreUscoreReduced();
-			const auto uscoreReduction = isUscoreReducedLot ? Game::entityManager->GetHardcoreUscoreReduction() : 1.0f;
+				g_Hardcore.uscoreReducedLots.contains(lot) ||
+				g_Hardcore.uscoreReduced;
+			const auto uscoreReduction = isUscoreReducedLot ? g_Hardcore.uscoreReduction : 1.0f;
 
-			int uscore = maxHealth * Game::entityManager->GetHardcoreUscoreEnemiesMultiplier() * uscoreReduction;
+			int uscore = maxHealth * g_Hardcore.uscoreEnemiesMultiplier * uscoreReduction;
 			LOG("Rewarding player %llu with %i uscore for killing enemy %i", player->GetObjectID(), uscore, lot);
 			playerStats->SetUScore(playerStats->GetUScore() + uscore, EconomyLedger::HARDCORE_KILL_SOURCE);
 			GameMessages::ModifyLEGOScore modifyScore;

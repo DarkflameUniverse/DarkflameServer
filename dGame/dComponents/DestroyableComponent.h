@@ -572,10 +572,19 @@ public:
 
 	void SetIsDead(const bool value) { m_IsDead = value; }
 
+	/**
+	 * Reads the hardcore settings (worldconfig hardcore_*, the death and kill rules of hardcore mode) and again
+	 * whenever the config reloads. The world server calls it once the zone is set up; hardcore mode is off in a zone
+	 * with a clone id (minigames and properties).
+	 */
+	static void InitializeHardcoreConfig();
+
 	static Implementation<bool, const Entity*> IsEnemyImplentation;
 	static Implementation<bool, const Entity*> IsFriendImplentation;
 
 private:
+	static void ReloadHardcoreConfig();
+
 	/**
 	 * Whether or not the health should be serialized
 	 */
