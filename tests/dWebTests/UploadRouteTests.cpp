@@ -97,10 +97,9 @@ namespace {
 		static void SetUpTestSuite() {
 			g_Temp = std::make_unique<TestTempDir>("upload_route");
 			g_Dir = g_Temp->Path();
-			for (uint32_t attempt = 0; attempt < 20 && !g_Started; ++attempt) {
-				g_Port = 38000 + (static_cast<uint32_t>(getpid()) * 7 + attempt * 131) % 2000;
-				g_Started = Game::web.Startup("127.0.0.1", g_Port);
-			}
+			// Port 0: the system hands out one nothing else holds, and the server says which
+			g_Started = Game::web.Startup("127.0.0.1", 0);
+			g_Port = Game::web.GetListenPort();
 			if (!g_Started) return;
 			Game::web.RegisterUploadRoute({ .path = "/upload/:id", .method = eHTTPMethod::POST,
 				.middleware = { std::make_shared<DenyOnHeader>() },
