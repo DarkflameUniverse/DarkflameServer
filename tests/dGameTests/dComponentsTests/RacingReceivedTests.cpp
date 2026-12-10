@@ -2,10 +2,14 @@
 #include <gtest/gtest.h>
 
 #include "CDClientDatabase.h"
+#include "CombatMessages.h"
+#include "DestroyableComponent.h"
 #include "Entity.h"
 #include "GameMessages.h"
 #include "EntityManager.h"
 #include "ModuleAssemblyComponent.h"
+#include "PossessableComponent.h"
+#include "PossessorComponent.h"
 #include "RacingControlComponent.h"
 #include "RacingMessages.h"
 #include "ScriptMessages.h"
@@ -349,4 +353,48 @@ TEST_F(RacingReceivedTests, TheSecondFinishersPlayersAreLive) {
 	ReplaceTime(live, 198.947265625f, 198947);
 	ReplaceTime(live, 63.1171875f, 63117);
 	EXPECT_EQ(HexBits(ReplicaLiveBits::SerializationHex(other, 51634)), live);
+}
+
+// A smashed car keeps its driver, as live: Die goes to the car only, the racer stays possessing it (no possession
+// change and no Die for the racer), and the car comes back with Resurrect two seconds later (live race captures: 22
+// car smashes, each Die to the car then Resurrect to it, no possession message in between)
+TEST_F(RacingReceivedTests, ASmashedCarKeepsItsDriver) {
+	CDClientDatabase::Connect(":memory:");
+	for (const auto* const table : {
+		"ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER)",
+		"Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL)",
+		"PossessableComponent (id INTEGER, possessionType INTEGER, depossessOnHit INTEGER, skillSet INTEGER)",
+		}) {
+		CDClientDatabase::ExecuteDML(std::string("CREATE TABLE IF NOT EXISTS ") + table + ";");
+	}
+	info.lot = 8092;
+	Entity car(CAR, info);
+	auto* const possessable = car.AddComponent<PossessableComponent>(-1);
+	car.AddComponent<DestroyableComponent>(-1)->SetMaxImagination(60.0f);
+	Game::entityManager->_addEntity(&car);
+	auto* const possessor = racer->AddComponent<PossessorComponent>(-1);
+	auto* const racerDestroyable = racer->AddComponent<DestroyableComponent>(-1);
+	racerDestroyable->SetMaxHealth(4.0f);
+	racerDestroyable->SetHealth(4);
+	possessable->SetPossessor(RACER);
+	possessor->SetPossessable(CAR);
+
+	const auto smashed = Capture([&] { race->OnRequestDie(racer.get()); });
+	const auto dies = SentGameMessages<GameMessages::Die>(smashed);
+	ASSERT_EQ(dies.size(), 1u);
+	EXPECT_EQ(dies[0].target, CAR);
+	EXPECT_EQ(possessor->GetPossessable(), CAR);
+	EXPECT_EQ(possessable->GetPossessor(), RACER);
+	EXPECT_FALSE(possessor->GetIsDismounting());
+	EXPECT_FALSE(racerDestroyable->GetIsDead());
+
+	car.Update(0.0f); // the respawn timer starts with the next update
+	const auto back = Capture([&] { car.Update(2.5f); });
+	const auto resurrects = SentGameMessages<GameMessages::Resurrect>(back);
+	ASSERT_EQ(resurrects.size(), 1u);
+	EXPECT_EQ(resurrects[0].target, CAR);
+	EXPECT_TRUE(SentGameMessages<GameMessages::Die>(back).empty());
+	EXPECT_EQ(possessor->GetPossessable(), CAR);
+	EXPECT_EQ(possessable->GetPossessor(), RACER);
+	Game::entityManager->_removeEntity(CAR);
 }
