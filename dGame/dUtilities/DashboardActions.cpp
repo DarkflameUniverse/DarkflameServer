@@ -200,7 +200,8 @@ namespace {
 		uint32_t affected = 0;
 		// A pet that is out updates for everyone at once
 		for (auto* player : PlayerManager::GetAllPlayers()) {
-			auto* pet = player ? PetComponent::GetActivePet(player->GetObjectID()) : nullptr;
+			const auto* const petControl = player ? player->GetComponent<PetControlComponent>() : nullptr;
+			auto* pet = petControl ? petControl->GetActivePet() : nullptr;
 			if (pet && pet->GetDatabaseId() == petId) pet->ApplyNameModeration(approved);
 		}
 		// Tell whoever owns it

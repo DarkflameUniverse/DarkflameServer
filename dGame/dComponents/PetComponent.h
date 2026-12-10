@@ -244,20 +244,6 @@ public:
 	void LoadPetNameFromModeration();
 
 	/**
-	 * Returns the component of the pet some entity is currently taming (if any)
-	 * @param tamer the entity that's currently taming
-	 * @return the pet component of the entity that's being tamed
-	 */
-	static PetComponent* GetTamingPet(LWOOBJID tamer);
-
-	/**
-	 * Returns the pet that's currently spawned for some entity (if any)
-	 * @param owner the owner of the pet that's spawned
-	 * @return the pet component of the entity that was spawned by the owner
-	 */
-	static PetComponent* GetActivePet(LWOOBJID owner);
-
-	/**
 	 * Adds the timer to the owner of this pet to drain imagination at the rate
 	 * specified by the parameter imaginationDrainRate
 	 *

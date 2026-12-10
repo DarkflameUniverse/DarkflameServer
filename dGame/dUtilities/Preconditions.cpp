@@ -15,6 +15,8 @@
 #include "ObjectMessages.h"
 #include "eMissionState.h"
 #include "PetComponent.h"
+#include "PetControlComponent.h"
+#include "PlayerPetTamingComponent.h"
 #include "MiniGameControlComponent.h"
 
 std::map<uint32_t, Precondition*> Preconditions::cache = {};
@@ -141,6 +143,10 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 		return false;
 	}
 
+	// The player's pet that is out and the pet they are taming
+	const auto* const petControl = player->GetComponent<PetControlComponent>();
+	const auto* const petTaming = player->GetComponent<PlayerPetTamingComponent>();
+
 	Mission* mission;
 
 	switch (type) {
@@ -168,7 +174,7 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 		if (missionComponent == nullptr) return false;
 		return missionComponent->GetMissionState(value) >= eMissionState::COMPLETE;
 	case PreconditionType::PetDeployed:
-		return PetComponent::GetActivePet(player->GetObjectID()) != nullptr;
+		return petControl && petControl->GetActivePet() != nullptr;
 	case PreconditionType::HasFlag:
 		return character->GetPlayerFlag(value);
 	case PreconditionType::WithinShape:
@@ -179,7 +185,7 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 		// The player's team in the zone control object's minigame (MiniGameGetTeam); no team fails
 		return MinigameTeamPasses(MiniGameControlComponent::GetZoneTeam(player->GetObjectID()), value);
 	case PreconditionType::IsPetTaming:
-		return PetComponent::GetTamingPet(player->GetObjectID()) != nullptr;
+		return petTaming && petTaming->GetTamingPet() != nullptr;
 	case PreconditionType::HasFaction:
 		for (const auto faction : destroyableComponent->GetFactionIDs()) {
 			if (faction == static_cast<int>(value)) {
@@ -206,7 +212,7 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 		// Passes while the player is not interacting with anything (GetPlayerInteraction answers no object). The
 		// client keeps that itself and does not tell the server when most interactions end; taming a pet is the
 		// one the server follows from start to end.
-		return PetComponent::GetTamingPet(player->GetObjectID()) == nullptr;
+		return !petTaming || petTaming->GetTamingPet() == nullptr;
 	case PreconditionType::HasLevel:
 		return levelComponent->GetLevel() >= value;
 	case PreconditionType::NotFreeTrial:
