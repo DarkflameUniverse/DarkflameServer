@@ -177,14 +177,44 @@ TEST_F(RacingReceivedTests, AssemblyQueryIsAnsweredForTheCarsOfTheRace) {
 }
 
 // Live (GruntMonkey, Velocity Lane orbs, idx 1361; LOT 9306): the race's construction. The players (none yet), the
-// players loading count, no loading players, no ranks, the laps (3) and path (MainPath), no results. Live's count was
-// the 6 it expected; here it is the players so far (0).
+// players loading count (the 6 racers of the match), no loading players, no ranks, the laps (3) and path (MainPath),
+// no results. The count comes from the instance's launch (the match's players, as ZoneLoadedInfo's maxPlayersSoft).
 TEST_F(RacingReceivedTests, ConstructionBlocksAreLive) {
 	Entity other(RACE + 1, info);
 	auto* const fresh = other.AddComponent<RacingControlComponent>(-1);
-	auto live = ReplicaLiveBits::FromHex("8000000041800818004002680308034803700280030803a0034000", 214);
-	live.replace(34, 16, std::string(16, '0'));
-	EXPECT_EQ(ReplicaLiveBits::Serialized(*fresh, true), live);
+	GameMessages::ZoneLoadedInfo loaded;
+	loaded.maxPlayersSoft = 6;
+	other.HandleMsg(loaded);
+	EXPECT_EQ(ReplicaLiveBits::Serialized(*fresh, true), ReplicaLiveBits::FromHex("8000000041800818004002680308034803700280030803a0034000", 214));
+}
+
+// Live (same capture, idx 1547, 1891, 2197): racers added while loading: the players and the loading players, never
+// the count again (live wrote it in the construction only)
+TEST_F(RacingReceivedTests, TheExpectedCountIsNotWrittenAgain) {
+	Entity other(RACE + 1, info);
+	auto* const fresh = other.AddComponent<RacingControlComponent>(-1);
+	GameMessages::ZoneLoadedInfo loaded;
+	loaded.maxPlayersSoft = 6;
+	other.HandleMsg(loaded);
+	ReplicaLiveBits::Serialized(*fresh, true);
+	for (LWOOBJID i = 0; i < 6; i++) {
+		AddRacer(*fresh, RACER + i, CAR + i);
+		const auto bits = ReplicaLiveBits::Serialized(*fresh);
+		const size_t countFlag = 1 + 32 + (i + 1) * (64 + 10 * 32); // after the players block
+		EXPECT_EQ(bits.substr(0, 1), "1");
+		EXPECT_EQ(bits.substr(countFlag, 2), "01"); // no count, the loading players
+	}
+}
+
+// A race not started for a match (no launch count) writes the players so far, again when that grows
+TEST_F(RacingReceivedTests, WithoutALaunchCountTheCountFollowsTheRacers) {
+	Entity other(RACE + 1, info);
+	auto* const fresh = other.AddComponent<RacingControlComponent>(-1);
+	auto construction = ReplicaLiveBits::Serialized(*fresh, true);
+	EXPECT_EQ(construction.substr(33, 17), "1" + std::string(16, '0'));
+	AddRacer(*fresh, RACER, CAR);
+	const auto bits = ReplicaLiveBits::Serialized(*fresh);
+	EXPECT_EQ(bits.substr(1 + 32 + 64 + 10 * 32, 17), "1" "0000000100000000"); // the count, 1 (little endian)
 }
 
 // Live (same capture, idx 8471, the whole update 27b2c90900): after the race's start, an update with nothing else
