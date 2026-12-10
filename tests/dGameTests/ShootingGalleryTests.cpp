@@ -13,6 +13,14 @@
 #include "ShootingGalleryComponent.h"
 #include "ActivityMessages.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
+#include "dComponentsTests/ReplicaLiveBits.h"
+#include "InventoryComponent.h"
+#include "CDClientManager.h"
+#include "CDComponentsRegistryTable.h"
+#include "RenderComponent.h"
+#include "ScriptComponent.h"
+#include "SimplePhysicsComponent.h"
+#include "SkillComponent.h"
 
 #include <gtest/gtest.h>
 
@@ -295,7 +303,8 @@ TEST_F(ShootingGalleryTest, QuittingSendsActivityExit) {
 }
 
 // The player's aim goes to the clients through the cannon's serialization, as live: a Cannon Cove
-// UpdateShootingGalleryRotation, and the cannon serialization live sent after it (from its dirty flag on)
+// UpdateShootingGalleryRotation, and the cannon serialization live sent after it (from its dirty flag on); the user is
+// live's placeholder for a cannon in use
 TEST_F(ShootingGalleryTest, TheAimIsSerializedAsLive) {
 	const auto rotation = GameMessageTestUtils::FromLiveClientCapture<GameMessages::UpdateShootingGalleryRotation>(
 		"5304000500000000b109000000400004c001007bc4be000000000000000000000000f78890c39e456d430d053240");
@@ -324,7 +333,7 @@ TEST_F(ShootingGalleryTest, TheAimIsSerializedAsLive) {
 	std::vector<uint8_t> written((galleryBits + 7) / 8);
 	ASSERT_TRUE(out.ReadBits(written.data(), galleryBits, false));
 	EXPECT_EQ(written, GameMessageTestUtils::FromHex(
-		"800000000010302000000000000044a00000000000001f207bc44861cf22b6a186829920003de25f0000000000000000000000000f8a3dad808000080000405fb333352100").bytes);
+		"800000000010302000000000000044a00000000000001f207bc44861cf22b6a186829920003de25f000000000000000000000000008000000060768f8000405fb333352100").bytes);
 }
 
 // The game's end: the cannon's serialization carries the player's score, streak and accuracy as activity values
@@ -389,4 +398,58 @@ TEST_F(ShootingGalleryTest, AnUnchangedCannonWritesNeitherBlock) {
 	shootingGallery->Serialize(unchanged, false);
 	EXPECT_EQ(unchanged.GetNumberOfBitsUsed(), 2u);
 	EXPECT_EQ(unchanged.GetData()[0] & 0xc0, 0);
+}
+
+namespace {
+	// The Cannon Cove cannon (LOT 1864) as live serialized it: simple physics, inventory, script, skill, the gallery and
+	// render, with its dynamic params from the construction
+	ShootingGalleryComponent& CannonCoveCannon(Entity& cannon) {
+		CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>().insert_or_assign(static_cast<uint64_t>(cannon.GetLOT()), 0);
+		cannon.AddComponent<SimplePhysicsComponent>(-1);
+		cannon.AddComponent<InventoryComponent>(-1);
+		cannon.AddComponent<ScriptComponent>(-1, "", false);
+		cannon.AddComponent<SkillComponent>(-1);
+		auto* const shootingGallery = cannon.AddComponent<ShootingGalleryComponent>(-1);
+		cannon.AddComponent<RenderComponent>(-1);
+		DynamicShootingGalleryParams params{};
+		params.cameraBarrelOffset = NiPoint3(0.0f, 4.3f, 9.0f);
+		params.cannonVelocity = 129.0;
+		params.cannonRefireRate = 800.0;
+		params.cannonMinDistance = 30.0;
+		params.cannonTimeout = -1.0f;
+		params.cannonFOV = 58.6f;
+		shootingGallery->SetDynamicParams(params);
+		// What the construction left to send
+		ReplicaLiveBits::SerializationHex(cannon, 24208);
+		return *shootingGallery;
+	}
+}
+
+// Live (Monkey Brown, Cannon Cove, idx 344, the whole update): a player took the cannon. The activity players with the
+// player, and the aim block with live's placeholder as the cannon's user, not the player (461 of 497 live updates); the
+// server still knows the real player
+TEST_F(ShootingGalleryTest, ACannonInUseHasTheLiveUserPlaceholder) {
+	info.lot = 1864;
+	Entity cannon(288300744895913723, info);
+	auto& shootingGallery = CannonCoveCannon(cannon);
+	shootingGallery.SetCurrentPlayerID(1152921507051526996);
+	EXPECT_EQ(shootingGallery.GetCurrentPlayerID(), 1152921507051526996);
+	EXPECT_EQ(ReplicaLiveBits::SerializationHex(cannon, 24208),
+		"27905e0202000000a9b76d220000002000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+		"000000000020604000000000000089400000000000003e40000000009a998940000010410000000000000000000000000000000001000000"
+		"00c0ed1f000080bf66666a42");
+}
+
+// Live (same capture, idx 3524, the whole update): the player left the cannon. No activity players and no user (0)
+TEST_F(ShootingGalleryTest, ACannonLeftHasNoUser) {
+	info.lot = 1864;
+	Entity cannon(288300744895913723, info);
+	auto& shootingGallery = CannonCoveCannon(cannon);
+	shootingGallery.SetCurrentPlayerID(1152921507051526996);
+	shootingGallery.SetAim(0.0f, NiPoint3(0.9999995827674866f, 0.00040018660365603864f, -0.0008719052420929074f), NiPoint3(0.0f, 4.3f, 9.0f));
+	ReplicaLiveBits::SerializationHex(cannon, 24208);
+	shootingGallery.RemoveCurrentPlayer();
+	EXPECT_EQ(ReplicaLiveBits::SerializationHex(cannon, 24208),
+		"27905e0200000001000000000020604000000000000089400000000000003e40000000009a9989400000104100000000f9ff7f3f23d0d139"
+		"929064ba0000000000000000000080bf66666a42");
 }

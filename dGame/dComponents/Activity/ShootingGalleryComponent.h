@@ -134,6 +134,10 @@ public:
 	// it as OnShootingGalleryFire).
 	bool MsgUpdateShootingGalleryRotation(GameMessages::NetGameMsgEvent<GameMessages::UpdateShootingGalleryRotation>& event);
 	bool MsgShootingGalleryFire(GameMessages::NetGameMsgEvent<GameMessages::ShootingGalleryFire>& event);
+
+	// The cannon's user the clients get while a player is in it, as live; the server keeps the real player in
+	// m_CurrentPlayerID
+	static constexpr LWOOBJID SERIALIZED_USER_IN_USE = 0x1fedc00000000001;
 private:
 
 	/**
