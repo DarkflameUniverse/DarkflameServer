@@ -28,7 +28,7 @@
 #include "Database.h"
 #include "CDModularBuildComponentTable.h"
 #include "SkillMessages.h"
-#include "TeamManager.h"
+#include "TeamsComponent.h"
 #include <string_view>
 #include <array>
 #include "eObjectWorldState.h"
@@ -2615,10 +2615,10 @@ bool InventoryComponent::MsgPickupItem(GameMessages::PickupItemEvent& event) {
 	if (event.IsFromClient()) {
 		if (!event.SenderIsTarget(m_Parent)) return false;
 
-		auto* team = TeamManager::Instance()->GetTeam(m_Parent->GetObjectID());
+		const auto* const team = TeamsComponent::GetTeam(m_Parent);
 		LOG("Has team %i picking up %llu:%llu", team != nullptr, pickupItemMsg.lootID, pickupItemMsg.lootOwnerID);
 		if (team) {
-			for (const auto memberId : team->members) {
+			for (const auto memberId : team->GetMembers()) {
 				GameMessages::PickupItemEvent memberEvent(pickupItemMsg);
 				memberEvent.Send(memberId);
 				GameMessages::TeamPickupItem teamPickupMsg{};

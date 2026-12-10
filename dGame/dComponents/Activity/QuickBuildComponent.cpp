@@ -27,7 +27,7 @@
 #include "MovingPlatformComponent.h"
 #include "Preconditions.h"
 #include "Loot.h"
-#include "TeamManager.h"
+#include "TeamsComponent.h"
 #include "RenderComponent.h"
 
 #include "CppScripts.h"
@@ -567,9 +567,9 @@ void QuickBuildComponent::CompleteQuickBuild(Entity* const user) {
 	auto* builder = GetBuilder();
 
 	if (builder) {
-		auto* team = TeamManager::Instance()->GetTeam(builder->GetObjectID());
+		const auto* const team = TeamsComponent::GetTeam(builder);
 		if (team) {
-			for (const auto memberId : team->members) { // progress missions for all team members
+			for (const auto memberId : team->GetMembers()) { // progress missions for all team members
 				auto* member = Game::entityManager->GetEntity(memberId);
 				if (member) {
 					auto* missionComponent = member->GetComponent<MissionComponent>();

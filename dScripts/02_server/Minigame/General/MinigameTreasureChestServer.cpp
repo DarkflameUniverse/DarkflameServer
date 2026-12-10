@@ -1,6 +1,6 @@
 #include "MinigameTreasureChestServer.h"
 #include "ScriptedActivityComponent.h"
-#include "TeamManager.h"
+#include "TeamsComponent.h"
 #include "EntityManager.h"
 #include "dZoneManager.h"
 #include "Loot.h"
@@ -41,9 +41,9 @@ void MinigameTreasureChestServer::OnUse(Entity* self, GameMessages::RequestUseEv
 
 std::vector<Entity*> MinigameTreasureChestServer::Rewarded(Entity* user) {
 	std::vector<Entity*> players;
-	auto* const team = TeamManager::Instance()->GetTeam(user->GetObjectID());
+	const auto* const team = TeamsComponent::GetTeam(user);
 	if (team) {
-		for (const auto memberID : team->members) {
+		for (const auto memberID : team->GetMembers()) {
 			if (auto* const member = Game::entityManager->GetEntity(memberID)) players.push_back(member);
 		}
 	}
@@ -52,8 +52,8 @@ std::vector<Entity*> MinigameTreasureChestServer::Rewarded(Entity* user) {
 }
 
 uint32_t MinigameTreasureChestServer::CalculateActivityRating(Entity* self, LWOOBJID playerID) {
-	auto* team = TeamManager::Instance()->GetTeam(playerID);
-	const auto size = team != nullptr ? static_cast<uint32_t>(team->members.size()) : 0;
+	const auto* const team = TeamsComponent::GetTeam(playerID);
+	const auto size = team != nullptr ? static_cast<uint32_t>(team->GetMembers().size()) : 0;
 	return size == 0 ? 1 : size;
 }
 

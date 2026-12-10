@@ -30,7 +30,7 @@
 #include "Character.h"
 #include "Spawner.h"
 #include "BaseCombatAIComponent.h"
-#include "TeamManager.h"
+#include "TeamsComponent.h"
 #include "BuffComponent.h"
 #include "Preconditions.h"
 #include "SkillComponent.h"
@@ -912,7 +912,7 @@ void DestroyableComponent::Smash(const LWOOBJID source, const eKillType killType
 	if (owner != nullptr) {
 		owner = owner->GetOwner(); // If the owner is overwritten, we collect that here
 
-		auto* team = TeamManager::Instance()->GetTeam(owner->GetObjectID());
+		const auto* const team = TeamsComponent::GetTeam(owner);
 
 		const auto isEnemy = m_Parent->GetComponent<BaseCombatAIComponent>() != nullptr;
 
@@ -932,7 +932,7 @@ void DestroyableComponent::Smash(const LWOOBJID source, const eKillType killType
 
 		if (missions != nullptr) {
 			if (team != nullptr) {
-				for (const auto memberId : team->members) {
+				for (const auto memberId : team->GetMembers()) {
 					auto* member = Game::entityManager->GetEntity(memberId);
 
 					if (member == nullptr) continue;
