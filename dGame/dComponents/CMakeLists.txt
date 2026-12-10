@@ -41,6 +41,7 @@ set(DGAME_DCOMPONENTS_SOURCES
 	"Property/PropertyManagementComponent.cpp"
 	"Property/PropertyVendorComponent.cpp"
 	"ProximityMonitorComponent.cpp"
+	"Activity/GateRushComponent.cpp"
 	"Activity/RacingControlComponent.cpp"
 	"RailActivatorComponent.cpp"
 	"RollerComponent.cpp"
