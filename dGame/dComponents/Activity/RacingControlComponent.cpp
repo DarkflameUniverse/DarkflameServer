@@ -437,7 +437,15 @@ void RacingControlComponent::Serialize(RakNet::BitStream& outBitStream, bool bIs
 	const bool writePlayers = bIsInitialUpdate || m_DirtyRacingPlayers;
 	outBitStream.Write(writePlayers);
 	if (writePlayers) WriteRacingPlayers(outBitStream);
-	if (!bIsInitialUpdate) m_DirtyRacingPlayers = false;
+	if (!bIsInitialUpdate) {
+		m_DirtyRacingPlayers = false;
+		// A finish: this update has the new rank and results, the next one (the race serializes every tick once
+		// someone has finished) the players
+		if (m_FinishedPlayersPending) {
+			m_FinishedPlayersPending = false;
+			m_DirtyRacingPlayers = true;
+		}
+	}
 	// END Scripted Activity
 
 	// The players loading count: live wrote how many racers were coming (the match's players) in the construction only.
@@ -836,9 +844,9 @@ void RacingControlComponent::Run(float deltaTime) {
 						const auto raceTime = std::chrono::duration_cast<std::chrono::milliseconds>(now - m_StartTime);
 
 						player.raceTime = raceTime;
-						// The activity values (race time, best lap, won) go with the new rank and results in the same update, as
-						// in 6 of 7 live finishes
-						m_DirtyRacingPlayers = true;
+						// The activity values (race time, best lap, won) go in the update after the one with the new rank and
+						// results, as live (17 ms later)
+						m_FinishedPlayersPending = true;
 
 						LOG("Completed time %llums %fs", raceTime.count(), raceTime.count() / 1000.0f);
 
