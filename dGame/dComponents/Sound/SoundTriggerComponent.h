@@ -50,7 +50,8 @@ struct MixerProgram {
 	std::string name;
 	uint32_t result;
 
-	MixerProgram(std::string name, uint32_t result = 0){
+	// Live wrote result 1 for every mixer program, as for the cues and ambient sounds
+	MixerProgram(std::string name, uint32_t result = 1){
 		this->name = name;
 		this->result = result;
 	}

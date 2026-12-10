@@ -19,6 +19,7 @@
 #include "PossessableComponent.h"
 #include "ReplicaLiveBits.h"
 #include "ScriptedActivityComponent.h"
+#include "SoundTriggerComponent.h"
 
 using namespace ReplicaLiveBits;
 
@@ -151,4 +152,17 @@ TEST_F(ReplicaLiveObjectTest, LupExhibitChangeIsLive) {
 	component->NextLUPExhibit();
 	EXPECT_EQ(Serialized(*component), FromHex("e59700000", 33));
 	EXPECT_EQ(Serialized(*component), "0");
+}
+
+// Live (GruntMonkey, Pet Cove treasure hunter, idx 21583; LOT 9741, the concert stage): the construction's mixer
+// program, "Concert" with result 1 (as in every live sound trigger); the block's last 104 bits
+TEST_F(ReplicaLiveObjectTest, SoundTriggerMixerProgramIsLive) {
+	info.lot = 9741;
+	Entity stage(288300744895889447, info);
+	stage.SetVar<std::string>(u"NDAudioMixerProgram_Name", "Concert");
+	auto* const sound = stage.AddComponent<SoundTriggerComponent>(-1); // reads the config
+	const auto written = Serialized(*sound, true);
+	const auto live = FromHex("810921b7b731b2b93a2fa13932b0b5afa132b0ba008000000000405f8721b7b731b2b93a2fa3bab4ba30b9008000000000405f800000c104c12ab7854724cdade26abb12a4cd808000000083a1b7b731b2b93a008000000", 697);
+	ASSERT_GE(written.size(), 104u);
+	EXPECT_EQ(written.substr(written.size() - 104), live.substr(live.size() - 104));
 }
