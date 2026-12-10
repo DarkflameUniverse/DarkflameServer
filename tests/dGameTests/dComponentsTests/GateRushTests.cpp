@@ -7,6 +7,9 @@
 #include "GameMessages.h"
 #include "GateRushComponent.h"
 #include "ScriptMessages.h"
+#include "CppScripts.h"
+#include "CDClientDatabase.h"
+#include "ai/RACING/GATE_RUSH/GateRushGateServer.h"
 #include "SimplePhysicsComponent.h"
 #include "ObjectMessages.h"
 #include "RacingMessages.h"
@@ -368,4 +371,45 @@ TEST_F(GateRushGateTests, ALoadingPlayerHearsOfTheGates) {
 	auto* const player = Make(RACER, 1);
 	race->OnPlayerLoaded(player);
 	EXPECT_EQ(GameMessageTestUtils::SentGameMessages<GameMessages::GateRushAddGate>(Mock().GetSentPackets()).size(), 2u);
+}
+
+// The gate rush test zones' scripts are ported: the zone control (the race's configuration), the gates and the
+// activators (as the racing activators)
+TEST_F(GateRushTests, TheGateRushScriptsArePorted) {
+	for (const auto* const name : {
+		"scripts\\TestAndExample\\test_shane\\GATERUSH_Control_Server.lua",
+		"scripts\\TestAndExample\\test_shane\\GATERUSH_FANCY_Control_Server.lua",
+		"scripts\\TestAndExample\\test_shane\\GATERUSH_Gate_Volume_Server.lua",
+		"scripts\\TestAndExample\\test_shane\\GATERUSH_Activator_Server.lua",
+		"scripts\\TestAndExample\\test_shane\\GATERUSH_FANCY_Activator_Server.lua" }) {
+		EXPECT_TRUE(CppScripts::IsPorted(name)) << name;
+		EXPECT_NE(CppScripts::GetScript(raceEntity.get(), name), CppScripts::GetInvalidScript()) << name;
+	}
+}
+
+// The zone control's script configures the race: 9 gates on MainPath
+TEST_F(GateRushTests, TheZoneScriptConfiguresNineGates) {
+	CppScripts::GetScript(raceEntity.get(), "scripts\\TestAndExample\\test_shane\\GATERUSH_FANCY_Control_Server.lua")->OnStartup(raceEntity.get());
+	const auto read = Serialize(true);
+	EXPECT_EQ(read.gates, 9);
+	EXPECT_EQ(read.path, u"MainPath");
+}
+
+// A gate tells the zone's race when it spawns and when it dies
+TEST_F(GateRushGateTests, AGatesScriptTellsTheZonesRace) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	info.lot = 14588;
+	auto* const zone = Game::entityManager->CreateEntity(info, nullptr, nullptr, true, 0x3FFF'FFFFFFFELL);
+	ASSERT_EQ(Game::entityManager->GetZoneControlEntity(), zone);
+	auto* const zoneRace = zone->AddComponent<GateRushComponent>(57);
+	auto* const gate = Make(GATE, 9941, NiPoint3(4.0f, 5.0f, 6.0f));
+	auto* const script = CppScripts::GetScript(gate, "scripts\\TestAndExample\\test_shane\\GATERUSH_Gate_Volume_Server.lua");
+	script->OnStartup(gate);
+	ASSERT_EQ(zoneRace->GetGates().count(GATE), 1u);
+	EXPECT_EQ(zoneRace->GetGates().at(GATE), NiPoint3(4.0f, 5.0f, 6.0f));
+	GameMessages::DieEvent die;
+	static_cast<GateRushGateServer*>(script)->OnDie(gate, die);
+	EXPECT_TRUE(zoneRace->GetGates().empty());
 }
