@@ -1,4 +1,5 @@
 #include "NjWuNPC.h"
+#include "FlagComponent.h"
 #include "MissionComponent.h"
 #include "Character.h"
 #include "EntityManager.h"
@@ -20,9 +21,9 @@ void NjWuNPC::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKE
 
 	// The Dragon statue daily mission
 	if (missionID == m_MainDragonMissionID) {
-		auto* character = target->GetCharacter();
+		auto* const flagComponent = target->GetComponent<FlagComponent>();
 		auto* missionComponent = target->GetComponent<MissionComponent>();
-		if (character == nullptr || missionComponent == nullptr)
+		if (flagComponent == nullptr || missionComponent == nullptr)
 			return;
 
 		switch (missionState) {
@@ -35,7 +36,7 @@ void NjWuNPC::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKE
 				missionComponent->AcceptMission(subMissionID);
 			}
 
-			character->SetPlayerFlag(ePlayerFlag::NJ_WU_SHOW_DAILY_CHEST, false);
+			flagComponent->SetFlag(ePlayerFlag::NJ_WU_SHOW_DAILY_CHEST, false);
 
 			// Hide the chest
 			for (auto* chest : Game::entityManager->GetEntitiesInGroup(m_DragonChestGroup)) {
@@ -47,7 +48,7 @@ void NjWuNPC::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogueOKE
 		case eMissionState::READY_TO_COMPLETE:
 		case eMissionState::COMPLETE_READY_TO_COMPLETE:
 		{
-			character->SetPlayerFlag(ePlayerFlag::NJ_WU_SHOW_DAILY_CHEST, true);
+			flagComponent->SetFlag(ePlayerFlag::NJ_WU_SHOW_DAILY_CHEST, true);
 
 			// Show the chest
 			for (auto* chest : Game::entityManager->GetEntitiesInGroup(m_DragonChestGroup)) {

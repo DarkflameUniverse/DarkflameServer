@@ -1,4 +1,5 @@
 #include "AgPropGuard.h"
+#include "FlagComponent.h"
 #include "GameMessages.h"
 #include "Entity.h"
 #include "Character.h"
@@ -17,14 +18,14 @@ void AgPropGuard::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogu
 	[[maybe_unused]] Entity* target = event.sender;
 	[[maybe_unused]] int missionID = event.msg.missionID;
 	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
-	auto* character = target->GetCharacter();
+	auto* const flagComponent = target->GetComponent<FlagComponent>();
 	auto* missionComponent = target->GetComponent<MissionComponent>();
 	auto* inventoryComponent = target->GetComponent<InventoryComponent>();
 
 	const auto state = missionComponent->GetMissionState(320);
 	if (missionID == 768 && missionState == eMissionState::AVAILABLE) {
 		// Players who have not touched the orb yet get a camera pan showing where it is.
-		if (character && !character->GetPlayerFlag(71)) {
+		if (flagComponent && !flagComponent->GetFlag(71)) {
 			GameMessages::PlayCinematic cinematic;
 			cinematic.target = target->GetObjectID();
 			cinematic.pathName = u"MissionCam";
@@ -46,8 +47,8 @@ void AgPropGuard::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialogu
 		) {
 		//GameMessages::SendNotifyClientObject(Game::entityManager->GetZoneControlEntity()->GetObjectID(), u"GuardChat", target->GetObjectID(), 0, target->GetObjectID(), "", target->GetSystemAddress());
 
-		auto* const character = target->GetCharacter();
-		if (character) character->SetPlayerFlag(113, true);
+		auto* const flagComponent = target->GetComponent<FlagComponent>();
+		if (flagComponent) flagComponent->SetFlag(113, true);
 
 		Game::entityManager->GetZoneControlEntity()->AddTimer("GuardFlyAway", 1.0f);
 	}

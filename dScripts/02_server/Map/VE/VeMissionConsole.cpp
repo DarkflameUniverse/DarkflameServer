@@ -1,4 +1,5 @@
 #include "VeMissionConsole.h"
+#include "FlagComponent.h"
 #include "GeneralUtils.h"
 #include "InventoryComponent.h"
 #include "Character.h"
@@ -25,9 +26,9 @@ void VeMissionConsole::OnUse(Entity* self, GameMessages::RequestUseEvent& event)
 	const auto flagNumber = self->GetVar<std::u16string>(m_NumberVariable);
 	const int32_t flag = GeneralUtils::TryParse("101" + GeneralUtils::UTF16ToWTF8(flagNumber), 0);
 
-	auto* character = user->GetCharacter();
-	if (character != nullptr) {
-		character->SetPlayerFlag(flag, true);
+	auto* const flagComponent = user->GetComponent<FlagComponent>();
+	if (flagComponent != nullptr) {
+		flagComponent->SetFlag(flag, true);
 	}
 
 	GameMessages::NotifyClientObject(self->GetObjectID(), u"").Send(UNASSIGNED_SYSTEM_ADDRESS);

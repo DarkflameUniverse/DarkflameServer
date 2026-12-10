@@ -1,4 +1,5 @@
 #include "NjRailActivatorsServer.h"
+#include "FlagComponent.h"
 #include "BaseCombatAIComponent.h"
 #include "EntityManager.h"
 #include "QuickBuildComponent.h"
@@ -26,6 +27,6 @@ void NjRailActivatorsServer::OnUse(Entity* self, GameMessages::RequestUseEvent& 
 	}
 
 	if (!self->HasVar(u"RailFlagNum")) return;
-	auto* character = user->GetCharacter();
-	if (character != nullptr) character->SetPlayerFlag(self->GetVar<int32_t>(u"RailFlagNum"), true);
+	auto* const flagComponent = user->GetComponent<FlagComponent>();
+	if (flagComponent != nullptr) flagComponent->SetFlag(self->GetVar<int32_t>(u"RailFlagNum"), true);
 }

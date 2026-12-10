@@ -1,4 +1,5 @@
 #include "FvPandaServer.h"
+#include "FlagComponent.h"
 #include "PetComponent.h"
 #include "Character.h"
 #include "ePetTamingNotifyType.h"
@@ -28,9 +29,9 @@ void FvPandaServer::OnNotifyPetTamingMinigame(Entity* self, GameMessages::Notify
 		self->RemoveFromGroup("pandas");
 		self->RemoveFromGroup("panda" + std::to_string(tamer->GetObjectID()));
 
-		auto* character = tamer->GetCharacter();
-		if (character != nullptr) {
-			character->SetPlayerFlag(82, true);
+		auto* const flagComponent = tamer->GetComponent<FlagComponent>();
+		if (flagComponent != nullptr) {
+			flagComponent->SetFlag(82, true);
 		}
 	}
 }

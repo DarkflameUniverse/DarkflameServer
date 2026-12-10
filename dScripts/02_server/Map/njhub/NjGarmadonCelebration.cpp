@@ -1,4 +1,5 @@
 #include "NjGarmadonCelebration.h"
+#include "FlagComponent.h"
 #include "Character.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -10,14 +11,14 @@ void NjGarmadonCelebration::RegisterMessages(CppScripts::ScriptRegistrar& regist
 
 void NjGarmadonCelebration::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
 	[[maybe_unused]] Entity* target = msg.other;
-	auto* character = target->GetCharacter();
+	auto* const flagComponent = target->GetComponent<FlagComponent>();
 
-	if (character == nullptr) {
+	if (flagComponent == nullptr) {
 		return;
 	}
 
-	if (!character->GetPlayerFlag(ePlayerFlag::NJ_GARMADON_CINEMATIC_SEEN)) {
-		character->SetPlayerFlag(ePlayerFlag::NJ_GARMADON_CINEMATIC_SEEN, true);
+	if (!flagComponent->GetFlag(ePlayerFlag::NJ_GARMADON_CINEMATIC_SEEN)) {
+		flagComponent->SetFlag(ePlayerFlag::NJ_GARMADON_CINEMATIC_SEEN, true);
 
 		GameMessages::StartCelebrationEffect celebration;
 		celebration.target = target->GetObjectID();

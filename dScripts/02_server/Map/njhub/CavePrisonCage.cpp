@@ -1,4 +1,5 @@
 #include "CavePrisonCage.h"
+#include "FlagComponent.h"
 #include "GeneralUtils.h"
 #include "EntityManager.h"
 #include "QuickBuildComponent.h"
@@ -174,8 +175,8 @@ void CavePrisonCage::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
 		const auto flagNum = 2020 + self->GetVarAs<int32_t>(u"myNumber");
 
 		// Set the flag on the builder character
-		auto* const character = builder->GetCharacter();
-		if (character) character->SetPlayerFlag(flagNum, true);
+		auto* const flagComponent = builder->GetComponent<FlagComponent>();
+		if (flagComponent) flagComponent->SetFlag(flagNum, true);
 
 		// Setup a timer named 'VillagerEscape' to be triggered in 5 seconds
 		self->AddTimer("VillagerEscape", 5.0f);

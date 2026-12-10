@@ -1,4 +1,5 @@
 #include "AgCagedBricksServer.h"
+#include "FlagComponent.h"
 #include "InventoryComponent.h"
 #include "GameMessages.h"
 #include "ObjectMessages.h"
@@ -20,11 +21,11 @@ void AgCagedBricksServer::OnUse(Entity* self, GameMessages::RequestUseEvent& eve
 	}
 
 	//Set the flag & mission status:
-	auto character = user->GetCharacter();
+	auto* const flagComponent = user->GetComponent<FlagComponent>();
 
-	if (!character) return;
+	if (!flagComponent) return;
 
-	character->SetPlayerFlag(ePlayerFlag::CAGED_SPIDER, true);
+	flagComponent->SetFlag(ePlayerFlag::CAGED_SPIDER, true);
 
 	//Remove the maelstrom cube:
 	auto inv = static_cast<InventoryComponent*>(user->GetComponent(eReplicaComponentType::INVENTORY));

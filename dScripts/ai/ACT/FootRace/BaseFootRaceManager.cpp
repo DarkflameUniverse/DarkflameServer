@@ -1,4 +1,5 @@
 #include "BaseFootRaceManager.h"
+#include "FlagComponent.h"
 #include "GeneralUtils.h"
 #include "EntityManager.h"
 #include "Character.h"
@@ -34,25 +35,25 @@ void BaseFootRaceManager::OnFireEventServerSide(Entity* self, GameMessages::Fire
 				UpdatePlayer(self, player->GetObjectID());
 			} else if (IsPlayerInActivity(self, player->GetObjectID())) {
 				if (eventName == "initialActivityScore") {
-					auto* character = player->GetCharacter();
-					if (character != nullptr) {
-						character->SetPlayerFlag(115, true);
+					auto* const flagComponent = player->GetComponent<FlagComponent>();
+					if (flagComponent != nullptr) {
+						flagComponent->SetFlag(115, true);
 					}
 
 					SetActivityScore(self, player->GetObjectID(), 1);
 				} else if (eventName == "updatePlayerTrue") {
-					auto* character = player->GetCharacter();
-					if (character != nullptr) {
-						character->SetPlayerFlag(115, false);
+					auto* const flagComponent = player->GetComponent<FlagComponent>();
+					if (flagComponent != nullptr) {
+						flagComponent->SetFlag(115, false);
 					}
 
 					UpdatePlayer(self, player->GetObjectID(), true);
 				} else if (eventName == "PlayerWon") {
-					auto* character = player->GetCharacter();
-					if (character != nullptr) {
-						character->SetPlayerFlag(115, false);
+					auto* const flagComponent = player->GetComponent<FlagComponent>();
+					if (flagComponent != nullptr) {
+						flagComponent->SetFlag(115, false);
 						if (param2 != -1) // Certain footraces set a flag
-							character->SetPlayerFlag(param2, true);
+							flagComponent->SetFlag(param2, true);
 					}
 
 					StopActivity(self, player->GetObjectID(), 0, param1);

@@ -1,4 +1,5 @@
 #include "RemoveRentalGear.h"
+#include "FlagComponent.h"
 #include "InventoryComponent.h"
 #include "Item.h"
 #include "eMissionState.h"
@@ -43,7 +44,7 @@ void RemoveRentalGear::OnMissionDialogueOK(Entity* self, GameMessages::MissionDi
 		}
 
 		//reset the equipment flag
-		auto character = target->GetCharacter();
-		if (character) character->SetPlayerFlag(ePlayerFlag::EQUPPED_TRIAL_FACTION_GEAR, false);
+		auto* const flagComponent = target->GetComponent<FlagComponent>();
+		if (flagComponent) flagComponent->SetFlag(ePlayerFlag::EQUPPED_TRIAL_FACTION_GEAR, false);
 	}
 }

@@ -1,4 +1,5 @@
 #include "NtParadoxPanelServer.h"
+#include "FlagComponent.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
 #include "CombatMessages.h"
@@ -41,8 +42,8 @@ void NtParadoxPanelServer::OnUse(Entity* self, GameMessages::RequestUseEvent& ev
 
 			const auto flag = self->GetVar<int32_t>(u"flag");
 
-			auto* const character = player->GetCharacter();
-			if (character) character->SetPlayerFlag(flag, true);
+			auto* const flagComponent = player->GetComponent<FlagComponent>();
+			if (flagComponent) flagComponent->SetFlag(flag, true);
 
 			RenderComponent::PlayAnimation(player, u"rebuild-celebrate");
 

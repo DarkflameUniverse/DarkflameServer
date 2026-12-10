@@ -1,4 +1,5 @@
 #include "dZoneManager.h"
+#include "FlagComponent.h"
 #include "PetDigServer.h"
 #include "GeneralUtils.h"
 #include "MissionComponent.h"
@@ -113,10 +114,10 @@ void PetDigServer::HandleXBuildDig(const Entity* self, Entity* owner, Entity* pe
 		return;
 
 	auto* playerEntity = Game::entityManager->GetEntity(playerID);
-	if (!playerEntity || !playerEntity->GetCharacter())
+	auto* const flagComponent = playerEntity ? playerEntity->GetComponent<FlagComponent>() : nullptr;
+	if (!flagComponent)
 		return;
 
-	auto* player = playerEntity->GetCharacter();
 	const auto groupID = self->GetVar<std::u16string>(u"groupID");
 	int32_t playerFlag = 0;
 
@@ -130,14 +131,14 @@ void PetDigServer::HandleXBuildDig(const Entity* self, Entity* owner, Entity* pe
 	}
 
 	// If the player doesn't have the flag yet
-	if (playerFlag != 0 && !player->GetPlayerFlag(playerFlag)) {
+	if (playerFlag != 0 && !flagComponent->GetFlag(playerFlag)) {
 		auto* petComponent = pet->GetComponent<PetComponent>();
 		if (petComponent != nullptr) {
 			// TODO: Pet state = 9 ??
 		}
 
 		// Shows the flag object to the player
-		player->SetPlayerFlag(playerFlag, true);
+		flagComponent->SetFlag(playerFlag, true);
 	}
 
 	auto* xObject = Game::entityManager->GetEntity(self->GetVar<LWOOBJID>(u"X"));
@@ -179,12 +180,12 @@ void PetDigServer::ProgressPetDigMissions(const Entity* owner, const Entity* che
 		if (excavatorMissionState == eMissionState::ACTIVE) {
 			if (chest->HasVar(u"PetDig")) {
 				int32_t playerFlag = 1260 + chest->GetVarAs<int32_t>(u"PetDig");
-				Character* player = owner->GetCharacter();
+				auto* const flagComponent = owner->GetComponent<FlagComponent>();
 
 				// check if player flag is set
-				if (!player->GetPlayerFlag(playerFlag)) {
+				if (flagComponent && !flagComponent->GetFlag(playerFlag)) {
 					missionComponent->ForceProgress(505, 767, 1);
-					player->SetPlayerFlag(playerFlag, 1);
+					flagComponent->SetFlag(playerFlag, true);
 				}
 			}
 		}

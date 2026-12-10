@@ -1,4 +1,5 @@
 #include "AgPropguards.h"
+#include "FlagComponent.h"
 #include "Character.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -15,8 +16,8 @@ void AgPropguards::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialog
 	[[maybe_unused]] Entity* target = event.sender;
 	[[maybe_unused]] int missionID = event.msg.missionID;
 	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
-	auto* character = target->GetCharacter();
-	if (character == nullptr)
+	auto* const flagComponent = target->GetComponent<FlagComponent>();
+	if (flagComponent == nullptr)
 		return;
 
 	const auto flag = GetFlagForMission(missionID);
@@ -24,7 +25,7 @@ void AgPropguards::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialog
 		return;
 
 	if ((missionState == eMissionState::AVAILABLE || missionState == eMissionState::ACTIVE)
-		&& !character->GetPlayerFlag(flag)) {
+		&& !flagComponent->GetFlag(flag)) {
 		// If the player just started the mission, play a cinematic highlighting the target
 		GameMessages::PlayCinematic cinematic;
 		cinematic.target = target->GetObjectID();

@@ -1,4 +1,5 @@
 #include "ZoneAgProperty.h"
+#include "FlagComponent.h"
 #include "GeneralUtils.h"
 #include "BossSpiderQueenEnemyServer.h"
 #include "EntityManager.h"
@@ -363,35 +364,35 @@ void ZoneAgProperty::BaseTimerDone(Entity* self, const std::string& timerName) {
 void ZoneAgProperty::OnZonePropertyRented(Entity* self, Entity* player) {
 	BaseZonePropertyRented(self, player);
 
-	auto* character = player->GetCharacter();
-	if (character == nullptr)
+	auto* const flagComponent = player->GetComponent<FlagComponent>();
+	if (flagComponent == nullptr)
 		return;
 
-	character->SetPlayerFlag(108, true);
+	flagComponent->SetFlag(108, true);
 }
 
 void ZoneAgProperty::OnZonePropertyModelPlaced(Entity* self, GameMessages::ZonePropertyModelPlaced& msg) {
 	[[maybe_unused]] Entity* player = msg.player;
-	auto* character = player->GetCharacter();
+	auto* const flagComponent = player->GetComponent<FlagComponent>();
 	auto* missionComponent = player->GetComponent<MissionComponent>();
 
-	if (!character->GetPlayerFlag(101)) {
+	if (!flagComponent->GetFlag(101)) {
 		BaseZonePropertyModelPlaced(self, player);
-		character->SetPlayerFlag(101, true);
+		flagComponent->SetFlag(101, true);
 		if (missionComponent->GetMissionState(871) == eMissionState::ACTIVE) {
 			self->SetNetworkVar<std::u16string>(u"Tooltip", u"AnotherModel");
 		}
 
-	} else if (!character->GetPlayerFlag(102)) {
-		character->SetPlayerFlag(102, true);
+	} else if (!flagComponent->GetFlag(102)) {
+		flagComponent->SetFlag(102, true);
 		if (missionComponent->GetMissionState(871) == eMissionState::ACTIVE) {
 			self->SetNetworkVar<std::u16string>(u"Tooltip", u"TwoMoreModels");
 		}
 
-	} else if (!character->GetPlayerFlag(103)) {
-		character->SetPlayerFlag(103, true);
-	} else if (!character->GetPlayerFlag(104)) {
-		character->SetPlayerFlag(104, true);
+	} else if (!flagComponent->GetFlag(103)) {
+		flagComponent->SetFlag(103, true);
+	} else if (!flagComponent->GetFlag(104)) {
+		flagComponent->SetFlag(104, true);
 		self->SetNetworkVar<std::u16string>(u"Tooltip", u"TwoMoreModelsOff");
 	} else if (self->GetVar<std::string>(u"tutorial") == "place_model") {
 		self->SetVar<std::string>(u"tutorial", "");
@@ -401,12 +402,12 @@ void ZoneAgProperty::OnZonePropertyModelPlaced(Entity* self, GameMessages::ZoneP
 
 void ZoneAgProperty::OnZonePropertyModelPickedUp(Entity* self, GameMessages::ZonePropertyModelPickedUp& msg) {
 	[[maybe_unused]] Entity* player = msg.player;
-	auto* character = player->GetCharacter();
+	auto* const flagComponent = player->GetComponent<FlagComponent>();
 	auto* missionComponent = player->GetComponent<MissionComponent>();
 
-	if (!character->GetPlayerFlag(109)) {
-		character->SetPlayerFlag(109, true);
-		if (missionComponent->GetMissionState(891) == eMissionState::ACTIVE && !character->GetPlayerFlag(110)) {
+	if (!flagComponent->GetFlag(109)) {
+		flagComponent->SetFlag(109, true);
+		if (missionComponent->GetMissionState(891) == eMissionState::ACTIVE && !flagComponent->GetFlag(110)) {
 			self->SetNetworkVar<std::u16string>(u"Tooltip", u"Rotate");
 		}
 	}
@@ -414,8 +415,8 @@ void ZoneAgProperty::OnZonePropertyModelPickedUp(Entity* self, GameMessages::Zon
 
 void ZoneAgProperty::OnZonePropertyModelRemoved(Entity* self, GameMessages::ZonePropertyModelRemoved& msg) {
 	[[maybe_unused]] Entity* player = msg.player;
-	auto* character = player->GetCharacter();
-	character->SetPlayerFlag(111, true);
+	auto* const flagComponent = player->GetComponent<FlagComponent>();
+	flagComponent->SetFlag(111, true);
 }
 
 void ZoneAgProperty::OnZonePropertyModelRemovedWhileEquipped(Entity* self, GameMessages::ZonePropertyModelRemovedWhileEquipped& msg) {
@@ -427,11 +428,11 @@ void ZoneAgProperty::OnZonePropertyModelRemovedWhileEquipped(Entity* self, GameM
 
 void ZoneAgProperty::OnZonePropertyModelRotated(Entity* self, GameMessages::ZonePropertyModelRotatedEvent& event) {
 	[[maybe_unused]] Entity* player = event.IsFromClient() ? event.sender : Game::entityManager->GetEntity(event.msg.playerID);
-	auto* character = player->GetCharacter();
+	auto* const flagComponent = player->GetComponent<FlagComponent>();
 	auto* missionComponent = player->GetComponent<MissionComponent>();
 
-	if (!character->GetPlayerFlag(110)) {
-		character->SetPlayerFlag(110, true);
+	if (!flagComponent->GetFlag(110)) {
+		flagComponent->SetFlag(110, true);
 
 		if (missionComponent->GetMissionState(891) == eMissionState::ACTIVE) {
 			self->SetNetworkVar<std::u16string>(u"Tooltip", u"PlaceModel");
@@ -491,8 +492,8 @@ void ZoneAgProperty::BaseOnFireEventServerSide(Entity* self, Entity* sender, std
 		if (player == nullptr)
 			return;
 
-		auto* const character = player->GetCharacter();
-		if (character) character->SetPlayerFlag(self->GetVar<int32_t>(defeatedProperyFlag), true);
+		auto* const flagComponent = player->GetComponent<FlagComponent>();
+		if (flagComponent) flagComponent->SetFlag(self->GetVar<int32_t>(defeatedProperyFlag), true);
 		GameMessages::NotifyClientObject(self->GetObjectID(), u"PlayCinematic", 0, 0, LWOOBJID_EMPTY, destroyedCinematic).Send(UNASSIGNED_SYSTEM_ADDRESS);
 
 		self->AddTimer("tornadoOff", 0.5f);
