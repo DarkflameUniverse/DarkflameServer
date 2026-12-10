@@ -73,16 +73,16 @@ protected:
 
 TEST_F(FlagReceivedTests, TheClientSetsAndClearsItsOwnFlag) {
 	EXPECT_TRUE(Deliver(true, FLAG, entity.get()));
-	EXPECT_TRUE(character->GetPlayerFlag(FLAG));
+	EXPECT_TRUE(entity->GetComponent<FlagComponent>()->GetFlag(FLAG));
 	EXPECT_TRUE(Deliver(false, FLAG, entity.get()));
-	EXPECT_FALSE(character->GetPlayerFlag(FLAG));
+	EXPECT_FALSE(entity->GetComponent<FlagComponent>()->GetFlag(FLAG));
 }
 
 // Another player's, or an address with no player, cannot set a flag for it
 TEST_F(FlagReceivedTests, SetFlagFromAnotherSenderDoesNothing) {
 	EXPECT_FALSE(Deliver(true, FLAG, other.get()));
 	EXPECT_FALSE(Deliver(true, FLAG, nullptr));
-	EXPECT_FALSE(character->GetPlayerFlag(FLAG));
+	EXPECT_FALSE(entity->GetComponent<FlagComponent>()->GetFlag(FLAG));
 }
 
 // A message for an object that is not the sender's player is not acted on
@@ -95,15 +95,15 @@ TEST_F(FlagReceivedTests, SetFlagSentToAnotherObjectDoesNothing) {
 	event.sysAddr = ClientAddress();
 	event.sender = entity.get();
 	EXPECT_FALSE(other->HandleMsg(event));
-	EXPECT_FALSE(character->GetPlayerFlag(FLAG));
+	EXPECT_FALSE(entity->GetComponent<FlagComponent>()->GetFlag(FLAG));
 }
 
 // The client refuses a flag only the server sets; the server itself still sets it
 TEST_F(FlagReceivedTests, AServerOnlyFlagIsSetOnlyByTheServer) {
 	EXPECT_TRUE(Deliver(true, SERVER_ONLY_FLAG, entity.get()));
-	EXPECT_FALSE(character->GetPlayerFlag(SERVER_ONLY_FLAG));
+	EXPECT_FALSE(entity->GetComponent<FlagComponent>()->GetFlag(SERVER_ONLY_FLAG));
 	EXPECT_TRUE(Deliver(true, SERVER_ONLY_FLAG, nullptr, false));
-	EXPECT_TRUE(character->GetPlayerFlag(SERVER_ONLY_FLAG));
+	EXPECT_TRUE(entity->GetComponent<FlagComponent>()->GetFlag(SERVER_ONLY_FLAG));
 }
 
 TEST_F(FlagReceivedTests, TheNewsScreenFlagMarksTheFirstLoad) {
@@ -113,8 +113,8 @@ TEST_F(FlagReceivedTests, TheNewsScreenFlagMarksTheFirstLoad) {
 	EXPECT_TRUE(entity->GetVar<bool>(u"dlu_first_time_load"));
 }
 
-TEST_F(FlagReceivedTests, GetFlagAnswersFromTheCharacter) {
-	character->SetPlayerFlag(FLAG, true);
+TEST_F(FlagReceivedTests, GetFlagAnswersFromTheFlags) {
+	entity->GetComponent<FlagComponent>()->SetFlag(FLAG, true);
 	GameMessages::GetFlag msg;
 	msg.flagID = FLAG;
 	msg.target = PLAYER;
@@ -148,11 +148,11 @@ TEST_F(FlagReceivedTests, TheCharacterComponentAnswersTheFactionTokenType) {
 		{ ePlayerFlag::ASSEMBLY_FACTION, 8318 }, { ePlayerFlag::SENTINEL_FACTION, 8319 },
 		{ ePlayerFlag::PARADOX_FACTION, 8320 }, { ePlayerFlag::VENTURE_FACTION, 8321 } };
 	for (const auto& [flag, token] : factions) {
-		character->SetPlayerFlag(flag, true);
+		entity->GetComponent<FlagComponent>()->SetFlag(flag, true);
 		GameMessages::GetFactionTokenType msg;
 		EXPECT_TRUE(entity->HandleMsg(msg));
 		EXPECT_EQ(msg.tokenType, token);
-		character->SetPlayerFlag(flag, false);
+		entity->GetComponent<FlagComponent>()->SetFlag(flag, false);
 	}
 }
 

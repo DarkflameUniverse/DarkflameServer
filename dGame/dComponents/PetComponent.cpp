@@ -1,4 +1,5 @@
 #include "PetComponent.h"
+#include "FlagComponent.h"
 #include "DashboardNotify.h"
 #include "GameMessages.h"
 #include "PetMessages.h"
@@ -646,7 +647,7 @@ void PetComponent::NotifyTamingBuildSuccess(NiPoint3 position) {
 
 	// Triggers the catch a pet missions
 	constexpr auto PET_FLAG_BASE = 800;
-	tamer->GetCharacter()->SetPlayerFlag(PET_FLAG_BASE + m_ComponentID, true);
+	if (auto* const flagComponent = tamer->GetComponent<FlagComponent>()) flagComponent->SetFlag(PET_FLAG_BASE + m_ComponentID, true);
 
 	auto* missionComponent = tamer->GetComponent<MissionComponent>();
 
@@ -1048,7 +1049,7 @@ void PetComponent::Activate(Item* item, bool registerPet, bool fromTaming) {
 
 	Game::entityManager->SerializeEntity(m_Parent);
 
-	owner->GetCharacter()->SetPlayerFlag(ePlayerFlag::FIRST_MANUAL_PET_HIBERNATE, true);
+	if (auto* const flagComponent = owner->GetComponent<FlagComponent>()) flagComponent->SetFlag(ePlayerFlag::FIRST_MANUAL_PET_HIBERNATE, true);
 
 	if (registerPet) {
 		{
