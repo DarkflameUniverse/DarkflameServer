@@ -171,7 +171,7 @@ namespace CharacterXmlCheck {
 				for (const auto* f = flags.FirstChildElement(); f; f = f->NextSiblingElement()) {
 					const char* id = f->Attribute("id");
 					const char* v = f->Attribute("v");
-					// Character::DoQuickXMLDataParse reads both with std::stoul/std::stoull, which throw
+					// FlagComponent::LoadFromSaveData keeps an entry that is not a number as it is, but it is no flag
 					if (id && v) {
 						if (!GeneralUtils::TryParse<uint32_t>(id)) Error(std::string("<flag>: id=\"") + id + "\" must be a non-negative whole number");
 						if (!GeneralUtils::TryParse<uint64_t>(v)) Error(std::string("<flag>: v=\"") + v + "\" must be a non-negative whole number");

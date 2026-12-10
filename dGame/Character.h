@@ -491,12 +491,6 @@ public:
 	void SendMuteNotice() const;
 
 	/**
-	 * Sets any flags that are meant to have been set that may not have been set due to them being
-	 * missing in a previous patch.
-	 */
-	void SetRetroactiveFlags();
-
-	/**
 	 * Get the equipped items for this character, only used for character creation
 	 * @return the equipped items for this character on world load
 	 */
@@ -521,13 +515,10 @@ public:
 	User* GetParentUser() const { return m_ParentUser; }
 
 	void _doQuickXMLDataParse() { DoQuickXMLDataParse(); }
-	void _saveXmlFlags() { SaveXmlFlags(); }
-	size_t _getRawFlagEntryCount() const { return m_RawFlagEntries.size(); }
 
 	void _setXmlData(const std::string& xmlData) { m_XMLData = xmlData; }
 
 private:
-	void SaveXmlFlags();
 	void UpdateInfoFromDatabase();
 	/**
 	 * The ID of this character.
@@ -709,22 +700,6 @@ private:
 	uint64_t m_SessionLogin{};
 
 	/**
-	 * Flags only set for the duration of a session
-	 * 
-	 */
-	std::set<uint32_t> m_SessionFlags;
-
-	/**
-	 * The gameplay flags this character has (not just true values)
-	 */
-	std::unordered_map<uint32_t, uint64_t> m_PlayerFlags;
-
-	/**
-	 * Flag entries whose id or value was not a number, kept as read (id, v) and written back unchanged
-	 */
-	std::vector<std::pair<std::string, std::string>> m_RawFlagEntries;
-
-	/**
 	 * The character XML belonging to this character
 	 */
 	tinyxml2::XMLDocument m_Doc;
@@ -775,9 +750,6 @@ private:
 	 * NOTE: quick as there's no DB lookups
 	 */
 	void DoQuickXMLDataParse();
-public:
-	const decltype(m_PlayerFlags)& GetPlayerFlags() const { return m_PlayerFlags; }
-	const decltype(m_SessionFlags)& GetSessionFlags() const { return m_SessionFlags; }
 };
 
 #endif // CHARACTER_H

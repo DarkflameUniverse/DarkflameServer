@@ -387,8 +387,9 @@ ObjectLoadState Entity::DoObjectPreLoad() {
 
 	// The player's own components (HandleLocalPlayer makes them for the local player, not from the registry)
 	if (m_Character && m_Character->GetParentUser()) {
-		AddComponent<MissionComponent>(-1);
+		// The flags first: the missions' flag tasks count them as the missions load
 		AddComponent<FlagComponent>(-1);
+		AddComponent<MissionComponent>(-1);
 		AddComponent<FactionTriggerComponent>(-1);
 		AddComponent<PlayerPetTamingComponent>(-1);
 		AddComponent<PropertyEditorComponent>(-1);

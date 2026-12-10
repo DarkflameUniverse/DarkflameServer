@@ -1,0 +1,248 @@
+// The flag component keeps the player's flags: the <flag> section of the save (buckets, session flags, entries that
+// are not numbers), setting and clearing flags, what the client is told and the PLAYER_FLAG missions.
+#include "GameDependencies.h"
+
+#include "CDClientDatabase.h"
+#include "CDClientManager.h"
+#include "CDMissionTasksTable.h"
+#include "CDMissionsTable.h"
+#include "Entity.h"
+#include "FlagComponent.h"
+#include "GameMessages.h"
+#include "MissionComponent.h"
+#include "MissionMessages.h"
+#include "Mission.h"
+#include "MissionTask.h"
+#include "eMissionState.h"
+#include "eMissionTaskType.h"
+#include "ePlayerFlag.h"
+#include "tinyxml2.h"
+
+#include "dGameMessagesTests/GameMessageTestUtils.h"
+
+#include <gtest/gtest.h>
+#include <string>
+
+using namespace GameMessageTestUtils;
+
+namespace {
+	std::string Print(const tinyxml2::XMLDocument& doc) {
+		tinyxml2::XMLPrinter printer(nullptr, true);
+		doc.Print(&printer);
+		return printer.CStr();
+	}
+
+	constexpr uint32_t SESSION_FLAG = 9101;
+	constexpr uint32_t FLAG_MISSION = 993001;
+	constexpr uint32_t FLAG_TARGET = 700;
+	constexpr uint32_t OTHER_FLAG_TARGET = 701;
+}
+
+class FlagComponentTests : public GameDependenciesTest {
+protected:
+	static constexpr LWOOBJID PLAYER = 0x1000000000000007LL;
+	std::unique_ptr<Entity> player;
+	FlagComponent* flags{};
+
+	void SetUp() override {
+		SetUpDependencies();
+		CDClientDatabase::Connect(":memory:");
+		CDClientDatabase::ExecuteDML("CREATE TABLE PlayerFlags (id INTEGER, SessionOnly INTEGER, OnlySetByServer INTEGER, SessionZoneOnly INTEGER);");
+		CDClientDatabase::ExecuteDML("INSERT INTO PlayerFlags VALUES (9101, 1, 0, 0);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE Missions (id INTEGER, isMission INTEGER);");
+		auto& missions = CDClientManager::GetEntriesMutable<CDMissionsTable>();
+		for (const auto id : { FLAG_MISSION, 319u }) {
+			CDMissions row{};
+			row.id = id;
+			row.isMission = true;
+			row.cooldownTime = -1;
+			missions.push_back(row);
+		}
+		// One task: two flags
+		CDMissionTasks task{};
+		task.id = FLAG_MISSION;
+		task.taskType = static_cast<uint32_t>(eMissionTaskType::PLAYER_FLAG);
+		task.target = FLAG_TARGET;
+		task.targetGroup = std::to_string(FLAG_TARGET) + "," + std::to_string(OTHER_FLAG_TARGET);
+		task.targetValue = 2;
+		CDClientManager::GetEntriesMutable<CDMissionTasksTable>().push_back(task);
+
+		player = std::make_unique<Entity>(PLAYER, info);
+		flags = player->AddComponent<FlagComponent>(-1);
+	}
+
+	void TearDown() override {
+		player.reset();
+		CDClientManager::GetEntriesMutable<CDMissionsTable>().clear();
+		CDClientManager::GetEntriesMutable<CDMissionTasksTable>().clear();
+		TearDownDependencies();
+	}
+
+	void Load(tinyxml2::XMLDocument& doc, const std::string& xml) {
+		ASSERT_EQ(doc.Parse(xml.c_str()), tinyxml2::XML_SUCCESS);
+		flags->LoadFromSaveData(doc);
+	}
+
+	std::vector<GameMessages::NotifyClientFlagChange> Sent() {
+		return SentGameMessages<GameMessages::NotifyClientFlagChange>(static_cast<dServerMock*>(Game::server)->GetSentPackets());
+	}
+};
+
+// <flag><f id v/>: bit n of bucket id is flag id * 64 + n
+TEST_F(FlagComponentTests, BucketsAreRead) {
+	tinyxml2::XMLDocument doc;
+	Load(doc, R"(<obj v="1"><flag><f id="0" v="5"/><f id="1" v="1"/></flag></obj>)");
+	EXPECT_TRUE(flags->GetFlag(0));
+	EXPECT_FALSE(flags->GetFlag(1));
+	EXPECT_TRUE(flags->GetFlag(2));
+	EXPECT_TRUE(flags->GetFlag(64));
+	EXPECT_FALSE(flags->GetFlag(65));
+	EXPECT_FALSE(flags->GetFlag(130));
+}
+
+// A save with no <flag> (or no <obj>) has none set, and saving adds the empty element
+TEST_F(FlagComponentTests, SaveWithoutFlags) {
+	tinyxml2::XMLDocument doc;
+	Load(doc, R"(<obj v="1"><char cc="1"/></obj>)");
+	EXPECT_FALSE(flags->GetFlag(0));
+	EXPECT_FALSE(flags->GetFlag(64));
+	flags->WriteSaveData(doc);
+	EXPECT_EQ(Print(doc), R"(<obj v="1"><char cc="1"/><flag/></obj>)");
+
+	tinyxml2::XMLDocument empty;
+	Load(empty, R"(<nothing/>)");
+	flags->WriteSaveData(empty);
+	EXPECT_EQ(Print(empty), R"(<nothing/>)");
+}
+
+// A flag whose id or value is not a number must not stop the load: the numeric flags around it still load and the
+// entry is written back as it was read
+TEST_F(FlagComponentTests, NonNumericEntriesAreKept) {
+	tinyxml2::XMLDocument doc;
+	EXPECT_NO_FATAL_FAILURE(Load(doc, R"(<obj v="1"><flag><f id="0" v="5"/><f id="1" v="abc"/><f id="x" v="3"/><f id="2" v="99999999999999999999999"/><f id="3" v="1"/></flag></obj>)"));
+	EXPECT_TRUE(flags->GetFlag(0));
+	EXPECT_TRUE(flags->GetFlag(2));
+	EXPECT_TRUE(flags->GetFlag(192));
+	EXPECT_EQ(flags->GetRawFlagEntryCount(), 3u);
+}
+
+TEST_F(FlagComponentTests, NonNumericEntriesSurviveASave) {
+	tinyxml2::XMLDocument doc;
+	Load(doc, R"(<obj v="1"><flag><f id="0" v="5"/><f id="1" v="abc"/><f id="x" v="3"/><s si="7"/></flag></obj>)");
+	flags->WriteSaveData(doc);
+	const auto xml = Print(doc);
+	EXPECT_EQ(xml, R"(<obj v="1"><flag><f id="0" v="5"/><s si="7"/><f id="1" v="abc"/><f id="x" v="3"/></flag></obj>)");
+
+	// Loading what was written gives the same flags and still keeps the two raw entries; a second save changes nothing
+	Entity reloaded(PLAYER + 1, info);
+	auto* const reloadedFlags = reloaded.AddComponent<FlagComponent>(-1);
+	tinyxml2::XMLDocument again;
+	ASSERT_EQ(again.Parse(xml.c_str()), tinyxml2::XML_SUCCESS);
+	reloadedFlags->LoadFromSaveData(again);
+	EXPECT_TRUE(reloadedFlags->GetFlag(0));
+	EXPECT_EQ(reloadedFlags->GetRawFlagEntryCount(), 2u);
+	reloadedFlags->WriteSaveData(again);
+	EXPECT_EQ(Print(again), xml);
+}
+
+TEST_F(FlagComponentTests, SetAndClear) {
+	flags->SetFlag(70, true);
+	flags->SetFlag(71, true);
+	EXPECT_TRUE(flags->GetFlag(70));
+	EXPECT_TRUE(flags->GetFlag(71));
+	EXPECT_EQ(flags->GetFlagBuckets().at(1), (1ULL << 6) | (1ULL << 7));
+	flags->SetFlag(70, false);
+	EXPECT_FALSE(flags->GetFlag(70));
+	EXPECT_TRUE(flags->GetFlag(71));
+	// A bucket stays when its last flag is cleared, as 0; clearing in a bucket that is not there adds none
+	flags->SetFlag(71, false);
+	EXPECT_EQ(flags->GetFlagBuckets().at(1), 0u);
+	flags->SetFlag(200, false);
+	EXPECT_FALSE(flags->GetFlagBuckets().contains(3));
+
+	tinyxml2::XMLDocument doc;
+	ASSERT_EQ(doc.Parse(R"(<obj v="1"/>)"), tinyxml2::XML_SUCCESS);
+	flags->WriteSaveData(doc);
+	EXPECT_EQ(Print(doc), R"(<obj v="1"><flag><f id="1" v="0"/></flag></obj>)");
+}
+
+// The highest bit of a bucket
+TEST_F(FlagComponentTests, LastBitOfABucket) {
+	flags->SetFlag(127, true);
+	EXPECT_EQ(flags->GetFlagBuckets().at(1), 1ULL << 63);
+	EXPECT_FALSE(flags->GetFlag(128));
+}
+
+// A session-only flag is kept apart from the buckets and saved as <s si/>
+TEST_F(FlagComponentTests, SessionFlags) {
+	flags->SetFlag(SESSION_FLAG, true);
+	EXPECT_TRUE(flags->GetFlag(SESSION_FLAG));
+	EXPECT_TRUE(flags->GetFlagBuckets().empty());
+	EXPECT_TRUE(flags->GetSessionFlags().contains(SESSION_FLAG));
+
+	tinyxml2::XMLDocument doc;
+	ASSERT_EQ(doc.Parse(R"(<obj v="1"/>)"), tinyxml2::XML_SUCCESS);
+	flags->WriteSaveData(doc);
+	EXPECT_EQ(Print(doc), R"(<obj v="1"><flag><s si="9101"/></flag></obj>)");
+
+	flags->SetFlag(SESSION_FLAG, false);
+	EXPECT_FALSE(flags->GetFlag(SESSION_FLAG));
+	flags->WriteSaveData(doc);
+	EXPECT_EQ(Print(doc), R"(<obj v="1"><flag/></obj>)");
+}
+
+// The client is told of every change, and of nothing when the flag was already so
+TEST_F(FlagComponentTests, TheClientIsToldOfChanges) {
+	flags->SetFlag(70, true);
+	flags->SetFlag(70, true);
+	flags->SetFlag(70, false);
+	flags->SetFlag(70, false);
+	flags->SetFlag(SESSION_FLAG, true);
+	const auto sent = Sent();
+	ASSERT_EQ(sent.size(), 3u);
+	EXPECT_EQ(sent[0].target, PLAYER);
+	EXPECT_EQ(sent[0].iFlagID, 70u);
+	EXPECT_TRUE(sent[0].bFlag);
+	EXPECT_EQ(sent[1].iFlagID, 70u);
+	EXPECT_FALSE(sent[1].bFlag);
+	EXPECT_EQ(sent[2].iFlagID, SESSION_FLAG);
+	EXPECT_TRUE(sent[2].bFlag);
+}
+
+TEST_F(FlagComponentTests, RetroactiveFactionFlag) {
+	flags->SetRetroactiveFlags();
+	EXPECT_FALSE(flags->GetFlag(ePlayerFlag::JOINED_A_FACTION));
+	flags->SetFlag(ePlayerFlag::PARADOX_FACTION, true);
+	flags->SetRetroactiveFlags();
+	EXPECT_TRUE(flags->GetFlag(ePlayerFlag::JOINED_A_FACTION));
+}
+
+// The Avant Gardens finish line is built for a player who finished mission 319
+TEST_F(FlagComponentTests, FinishLineFlagOnLoad) {
+	flags->OnPlayerLoaded(); // no missions
+	EXPECT_FALSE(flags->GetFlag(ePlayerFlag::AG_FINISH_LINE_BUILT));
+
+	auto* const missions = player->AddComponent<MissionComponent>(-1);
+	flags->OnPlayerLoaded(); // 319 not done
+	EXPECT_FALSE(flags->GetFlag(ePlayerFlag::AG_FINISH_LINE_BUILT));
+
+	tinyxml2::XMLDocument doc;
+	ASSERT_EQ(doc.Parse(R"(<obj v="1"><mis><done><m id="319" state="8" cct="1" cts="1"/></done><cur/></mis></obj>)"), tinyxml2::XML_SUCCESS);
+	missions->LoadFromSaveData(doc);
+	ASSERT_GE(missions->GetMissionState(319), eMissionState::READY_TO_COMPLETE);
+	flags->OnPlayerLoaded();
+	EXPECT_TRUE(flags->GetFlag(ePlayerFlag::AG_FINISH_LINE_BUILT));
+}
+
+// At the character list the session flags of the last session are taken out of the save; the rest stays as it was
+TEST_F(FlagComponentTests, ClearSessionFlags) {
+	tinyxml2::XMLDocument doc;
+	ASSERT_EQ(doc.Parse(R"(<obj v="1"><flag><s si="1"/><f id="0" v="5"/><s si="2"/><f id="x" v="y"/></flag></obj>)"), tinyxml2::XML_SUCCESS);
+	EXPECT_TRUE(FlagComponent::ClearSessionFlags(doc, "name", 1));
+	EXPECT_EQ(Print(doc), R"(<obj v="1"><flag><f id="0" v="5"/><f id="x" v="y"/></flag></obj>)");
+	EXPECT_FALSE(FlagComponent::ClearSessionFlags(doc, "name", 1));
+
+	tinyxml2::XMLDocument noFlags;
+	ASSERT_EQ(noFlags.Parse(R"(<obj v="1"/>)"), tinyxml2::XML_SUCCESS);
+	EXPECT_FALSE(FlagComponent::ClearSessionFlags(noFlags, "name", 1));
+}
