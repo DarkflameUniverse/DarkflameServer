@@ -432,7 +432,7 @@ bool PropertyManagementComponent::MsgDoneArrangingWithItem(GameMessages::NetGame
 	// still has to be taken out of arranging
 	auto* const player = event.sender;
 	if (!player) return false;
-	GameMessages::ArrangingDone(*m_Parent, *player, event.msg, IsArranging(*player) && CanBuild(*player));
+	if (auto* const editor = player->GetComponent<PropertyEditorComponent>()) editor->ArrangingDone(*m_Parent, event.msg, IsArranging(*player) && CanBuild(*player));
 	if (event.msg.newSourceType == 0) EndArranging(*player);
 	return true;
 }

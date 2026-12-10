@@ -90,11 +90,6 @@ namespace GameMessages {
 		int32_t oldItemType{};
 	};
 
-	// The player is done arranging at buildArea (a plaque or a build border): the items they built with (TEMP_MODELS)
-	// go back to their models, and, when they are still arranging (`arranging`) and picked something new, the client is
-	// told to start arranging with it.
-	void ArrangingDone(Entity& buildArea, Entity& player, const DoneArrangingWithItem& msg, bool arranging);
-
 	// Server -> client. No payload. Sent to one client only.
 	struct ModularBuildEnd : public NetGameMsg {
 		ModularBuildEnd() : NetGameMsg(MessageType::Game::MODULAR_BUILD_END) {}
