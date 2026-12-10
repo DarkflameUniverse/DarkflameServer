@@ -118,6 +118,10 @@ A web dashboard for running and moderating a server, started and supervised by m
   object's script (OnBuildModeEnter / OnBuildModeLeave); it answers going in and out of build mode and arranging
   again, and the inventory component moves the temp models back to the models. Hardcore mode's settings belong to
   the destroyable component. Both are pinned by tests and behave as before (build mode is not saved).
+  Teams: each player's teams component holds their copy of the team, as the client's, set from the chat server's
+  team updates; the world keeps no team table. Team loot's round robin turn is the team's (live: it carries over
+  between kills, whoever's kill it is), and loot is shared by the members in the world within the team radius of the
+  player (the zone's team radius, 250 by default), as the client's loot members.
 * **Replica updates as live wrote them (2026-12-09):** the blocks live wrote differently now match it: an enemy's
   combat AI with its 0 health, a player's forced movement with the current activity, no combat AI in a tamed pet's
   construction, the driver's ping and wheel lock in vehicle frames, a sound trigger's mixer result, and the shooting
