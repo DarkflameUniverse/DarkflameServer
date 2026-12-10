@@ -74,7 +74,9 @@ void ShootingGalleryComponent::Serialize(RakNet::BitStream& outBitStream, bool i
 		outBitStream.Write<float_t>(m_DynamicParams.facing.GetY());
 		outBitStream.Write<float_t>(m_DynamicParams.facing.GetZ());
 
-		outBitStream.Write<LWOOBJID>(m_CurrentPlayerID);
+		// Live wrote a placeholder, not the player, as the cannon's user while one was in it (461 of 497 live updates;
+		// the real player 35 times, with no rule found) and 0 without one
+		outBitStream.Write<LWOOBJID>(m_CurrentPlayerID != LWOOBJID_EMPTY ? SERIALIZED_USER_IN_USE : LWOOBJID_EMPTY);
 		outBitStream.Write<float_t>(m_DynamicParams.cannonTimeout);
 		outBitStream.Write<float_t>(m_DynamicParams.cannonFOV);
 		if (!isInitialUpdate) {
