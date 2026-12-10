@@ -182,46 +182,6 @@ namespace GameMessages {
 		return true;
 	}
 
-	void ArrangingDone(Entity& buildArea, Entity& player, const DoneArrangingWithItem& msg, const bool arranging) {
-		InventoryComponent* inv = static_cast<InventoryComponent*>(player.GetComponent(eReplicaComponentType::INVENTORY));
-		if (!inv) return;
-
-		// Picking something new to build or arrange (a brick for a new model, a placed model to take apart) starts
-		// arranging again; the build area is the subject, as for StartBuildingWithItem. Only a player that is arranging
-		// here starts again. Leaving (newSourceType 0) gets no answer, as on live.
-		if (arranging && PropertyManagementComponent::Instance() != nullptr && msg.newSourceType != 0) {
-			StartArrangingWithItem answer;
-			answer.target = player.GetObjectID();
-			answer.firstTime = false;
-			answer.buildAreaID = buildArea.GetObjectID();
-			answer.buildStartPos = player.GetPosition();
-			answer.sourceBag = msg.newSourceBag;
-			answer.sourceID = msg.newSourceID;
-			answer.sourceLot = msg.newSourceLot;
-			answer.sourceType = msg.newSourceType;
-			answer.targetID = msg.newTargetID;
-			answer.targetLot = msg.newTargetLot;
-			answer.targetPos = msg.newTargetPosition;
-			answer.targetType = msg.newTargetType;
-			answer.SendToClient(player.GetSystemAddress());
-		}
-
-		LOG("Done Arranging");
-
-		// What the player has been building with goes back to their models: their own items, nothing is made
-		auto* inventory = inv->GetInventory(TEMP_MODELS);
-
-		std::vector<Item*> items;
-
-		for (const auto& pair : inventory->GetItems()) {
-			items.push_back(pair.second);
-		}
-
-		for (auto* item : items) {
-			inv->MoveItemToInventory(item, eInventoryType::MODELS, item->GetCount(), false, false);
-		}
-	}
-
 	void ModularBuildFinish::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write<uint8_t>(modules.size());
 		for (const auto module : modules) bitStream.Write(module);

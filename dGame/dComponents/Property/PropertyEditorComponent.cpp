@@ -6,6 +6,7 @@
 #include "Logger.h"
 #include "PropertyManagementComponent.h"
 #include "PropertyMessages.h"
+#include "InventoryComponent.h"
 #include "BuildingMessages.h"
 #include "dZoneManager.h"
 
@@ -30,6 +31,35 @@ void PropertyEditorComponent::SetBuildMode(const bool buildMode) {
 bool PropertyEditorComponent::InBuildMode(const Entity* const player) {
 	const auto* const editor = player ? player->GetComponent<PropertyEditorComponent>() : nullptr;
 	return editor && editor->IsBuilding();
+}
+
+void PropertyEditorComponent::ArrangingDone(Entity& buildArea, const GameMessages::DoneArrangingWithItem& msg, const bool arranging) {
+	auto* const inv = m_Parent->GetComponent<InventoryComponent>();
+	if (!inv) return;
+
+	// Picking something new to build or arrange (a brick for a new model, a placed model to take apart) starts
+	// arranging again; the build area is the subject, as for StartBuildingWithItem. Only a player that is arranging
+	// here starts again. Leaving (newSourceType 0) gets no answer, as on live.
+	if (arranging && PropertyManagementComponent::Instance() != nullptr && msg.newSourceType != 0) {
+		GameMessages::StartArrangingWithItem answer;
+		answer.target = m_Parent->GetObjectID();
+		answer.firstTime = false;
+		answer.buildAreaID = buildArea.GetObjectID();
+		answer.buildStartPos = m_Parent->GetPosition();
+		answer.sourceBag = msg.newSourceBag;
+		answer.sourceID = msg.newSourceID;
+		answer.sourceLot = msg.newSourceLot;
+		answer.sourceType = msg.newSourceType;
+		answer.targetID = msg.newTargetID;
+		answer.targetLot = msg.newTargetLot;
+		answer.targetPos = msg.newTargetPosition;
+		answer.targetType = msg.newTargetType;
+		answer.SendToClient(m_Parent->GetSystemAddress());
+	}
+
+	LOG("Done Arranging");
+
+	inv->MoveTempModelsToModels();
 }
 
 bool PropertyEditorComponent::MsgBuildModeSet(GameMessages::NetGameMsgEvent<GameMessages::BuildModeSet>& event) {

@@ -13,6 +13,7 @@ namespace GameMessages {
 	struct DeleteModelFromClient;
 	struct UpdatePropertyOrModelForFilterCheck;
 	struct BuildModeSet;
+	struct DoneArrangingWithItem;
 }
 
 class PropertyManagementComponent;
@@ -35,6 +36,11 @@ public:
 	bool IsBuilding() const { return m_BuildMode; }
 	void SetBuildMode(bool buildMode);
 	static bool InBuildMode(const Entity* player);
+
+	// The player is done arranging at buildArea (a plaque or a build border): the items they built with (TEMP_MODELS) go
+	// back to their models, and, when they are still arranging (`arranging`) and picked something new, the client is told
+	// to start arranging with it. Leaving (newSourceType 0) gets no answer, as on live.
+	void ArrangingDone(Entity& buildArea, const GameMessages::DoneArrangingWithItem& msg, bool arranging);
 
 	// The client's editor went in or out of build mode itself; it names its own player
 	bool MsgBuildModeSet(GameMessages::NetGameMsgEvent<GameMessages::BuildModeSet>& event);

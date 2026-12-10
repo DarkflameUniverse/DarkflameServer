@@ -1,4 +1,5 @@
 #include "BuildBorderComponent.h"
+#include "PropertyEditorComponent.h"
 #include "ObjectMessages.h"
 
 #include "EntityManager.h"
@@ -97,7 +98,7 @@ bool BuildBorderComponent::MsgDoneArrangingWithItem(GameMessages::NetGameMsgEven
 	// The player that sent it, for their own items
 	auto* const player = event.sender;
 	if (!player) return false;
-	GameMessages::ArrangingDone(*m_Parent, *player, event.msg, HasUser(*player));
+	if (auto* const editor = player->GetComponent<PropertyEditorComponent>()) editor->ArrangingDone(*m_Parent, event.msg, HasUser(*player));
 	if (event.msg.newSourceType == 0) RemoveUser(*player);
 	return true;
 }

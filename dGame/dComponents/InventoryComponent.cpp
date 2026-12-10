@@ -494,6 +494,20 @@ bool InventoryComponent::RemoveItem(const LOT lot, const uint32_t count, eInvent
 	}
 }
 
+void InventoryComponent::MoveTempModelsToModels() {
+	auto* const inventory = GetInventory(TEMP_MODELS);
+
+	std::vector<Item*> items;
+
+	for (const auto& pair : inventory->GetItems()) {
+		items.push_back(pair.second);
+	}
+
+	for (auto* item : items) {
+		MoveItemToInventory(item, eInventoryType::MODELS, item->GetCount(), false, false);
+	}
+}
+
 void InventoryComponent::MoveItemToInventory(Item* item, const eInventoryType inventory, const uint32_t count, const bool showFlyingLot, bool isModMoveAndEquip, const bool ignoreEquipped, const int32_t preferredSlot) {
 	if (item == nullptr) {
 		return;

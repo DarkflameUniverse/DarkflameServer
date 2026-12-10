@@ -238,6 +238,9 @@ public:
 	 * @param ignoreEquipped does not stack on equipped items
 	 * @param preferredSlot the preferred slot to store the item in
 	 */
+	// What the player built with (TEMP_MODELS) goes back to their models: their own items, nothing is made
+	void MoveTempModelsToModels();
+
 	void MoveItemToInventory(Item* item, eInventoryType inventory, uint32_t count, bool showFlyingLot = true, bool isModMoveAndEquip = false, bool ignoreEquipped = false, int32_t preferredSlot = -1);
 
 	/**
