@@ -16,9 +16,7 @@ namespace GameMessages {
 	struct GetObjectReportInfo;
 }
 
-namespace tinyxml2 {
-	class XMLDocument;
-}
+#include "tinyxml2.h"
 
 /**
  * The player's flags (58), as the client's flag component: only the player the client controls has one (the client
@@ -61,6 +59,7 @@ public:
 	const std::unordered_map<uint32_t, uint64_t>& GetFlagBuckets() const { return m_PlayerFlags; }
 	const std::set<uint32_t>& GetSessionFlags() const { return m_SessionFlags; }
 	size_t GetRawFlagEntryCount() const { return m_RawFlagEntries.size(); }
+	const tinyxml2::XMLDocument& GetKeptFlagEntries() const { return m_KeptEntries; }
 
 private:
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
@@ -73,6 +72,9 @@ private:
 
 	// Flag entries whose id or value was not a number, kept as read (id, v) and written back unchanged
 	std::vector<std::pair<std::string, std::string>> m_RawFlagEntries;
+
+	// Entries that are neither (no id and v, no numeric si), kept whole as read and written back after the rest
+	tinyxml2::XMLDocument m_KeptEntries;
 };
 
 #endif // FLAGCOMPONENT_H

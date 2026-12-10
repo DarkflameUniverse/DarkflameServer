@@ -41,9 +41,13 @@ void FlagComponent::LoadFromSaveData(const tinyxml2::XMLDocument& doc) {
 				if (m_RawFlagEntries.empty()) LOG("Player %llu has a flag entry that is not a number (id '%s' v '%s'), keeping it as is", m_Parent->GetObjectID(), id, value);
 				m_RawFlagEntries.emplace_back(id, value);
 			}
-		} else if (si) {
-			const auto sessionFlag = GeneralUtils::TryParse<uint32_t>(si);
-			if (sessionFlag) m_SessionFlags.insert(sessionFlag.value());
+		} else if (const auto sessionFlag = si ? GeneralUtils::TryParse<uint32_t>(si) : std::nullopt) {
+			m_SessionFlags.insert(sessionFlag.value());
+		} else {
+			// Neither a flag bucket nor a session flag (the client reads only those two): kept whole as read and
+			// written back unchanged
+			if (!m_KeptEntries.FirstChild()) LOG("Player %llu has a flag entry that is neither a flag bucket nor a session flag, keeping it as is", m_Parent->GetObjectID());
+			m_KeptEntries.InsertEndChild(entry->DeepClone(&m_KeptEntries));
 		}
 	}
 }
@@ -75,6 +79,10 @@ void FlagComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
 		auto* const f = flags->InsertNewChildElement("f");
 		f->SetAttribute("id", rawId.c_str());
 		f->SetAttribute("v", rawValue.c_str());
+	}
+
+	for (const auto* kept = m_KeptEntries.FirstChildElement(); kept; kept = kept->NextSiblingElement()) {
+		flags->InsertEndChild(kept->DeepClone(&doc));
 	}
 }
 

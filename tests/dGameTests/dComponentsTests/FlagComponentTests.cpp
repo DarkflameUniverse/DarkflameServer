@@ -145,6 +145,29 @@ TEST_F(FlagComponentTests, NonNumericEntriesSurviveASave) {
 	EXPECT_EQ(Print(again), xml);
 }
 
+// A <flag> child that is neither a bucket (id and v) nor a session flag (a numeric si) is kept whole as read and
+// written back after the rest; the client reads only <f> and <s>, so it changes nothing there
+TEST_F(FlagComponentTests, OtherEntriesAreKept) {
+	tinyxml2::XMLDocument doc;
+	Load(doc, R"(<obj v="1"><flag><f id="0" v="5"/><f/><x a="1"><y/></x><s si="7"/><f id="4"/><s si="abc"/><s/></flag></obj>)");
+	EXPECT_TRUE(flags->GetFlag(0));
+	EXPECT_EQ(flags->GetSessionFlags().size(), 1u);
+	EXPECT_EQ(flags->GetRawFlagEntryCount(), 0u);
+	flags->WriteSaveData(doc);
+	const auto xml = Print(doc);
+	EXPECT_EQ(xml, R"(<obj v="1"><flag><f id="0" v="5"/><s si="7"/><f/><x a="1"><y/></x><f id="4"/><s si="abc"/><s/></flag></obj>)");
+
+	// Reloading what was written keeps them again and a second save is the same
+	Entity reloaded(PLAYER + 1, info);
+	auto* const reloadedFlags = reloaded.AddComponent<FlagComponent>(-1);
+	tinyxml2::XMLDocument again;
+	ASSERT_EQ(again.Parse(xml.c_str()), tinyxml2::XML_SUCCESS);
+	reloadedFlags->LoadFromSaveData(again);
+	EXPECT_TRUE(reloadedFlags->GetFlag(0));
+	reloadedFlags->WriteSaveData(again);
+	EXPECT_EQ(Print(again), xml);
+}
+
 TEST_F(FlagComponentTests, SetAndClear) {
 	flags->SetFlag(70, true);
 	flags->SetFlag(71, true);
