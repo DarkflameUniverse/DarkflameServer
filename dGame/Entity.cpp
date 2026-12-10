@@ -208,20 +208,54 @@ Entity::Entity(const LWOOBJID& objectID, const EntityInfo& info, User* parentUse
 }
 
 Entity::~Entity() {
-	if (IsPlayer()) {
-		LOG("Deleted player");
+	if (IsPlayer()) LOG("Deleted player");
 
+	Preshutdown();
+
+	if (m_Character) {
+		m_Character->SaveXMLToDatabase();
+		m_Character->SetEntity(nullptr);
+	}
+
+	CancelAllTimers();
+	CancelCallbackTimers();
+
+	// The client's Shutdown, for every component in the order they were made, before any is deleted
+	for (auto* const component : m_ComponentOrder) component->Shutdown();
+
+	for (auto& component : m_Components | std::views::values) {
+		if (component) {
+			delete component;
+			component = nullptr;
+		}
+	}
+
+	for (auto* const child : m_ChildEntities) {
+		if (child) child->RemoveParent();
+	}
+
+	if (m_ParentEntity) {
+		GameMessages::ChildRemoved removedMsg{};
+		removedMsg.childID = m_ObjectID;
+		removedMsg.target = m_ParentEntity->GetObjectID();
+		removedMsg.Send();
+		m_ParentEntity->RemoveChild(this);
+	}
+}
+
+void Entity::Preshutdown() {
+	if (m_IsPreshutdown) return;
+	m_IsPreshutdown = true;
+
+	if (IsPlayer()) {
 		// Their build session at a build border ends with them (a disconnect or a zone change destroys the player)
 		BuildBorderComponent::OnPlayerRemoved(*this);
 
 		// Their trade ends with them, and their trade partner is told
 		TradeComponent::OnPlayerRemoved(*this);
 
-		// Make sure the player exists first.  Remove afterwards to prevent the OnPlayerExist functions from not being able to find the player.
-		if (!PlayerManager::RemovePlayer(this)) {
-			LOG("Unable to find player to remove from manager.");
-			return;
-		}
+		// No longer listed as in the world: what hears them leave does not count them
+		if (!PlayerManager::RemovePlayer(this)) LOG("Unable to find player to remove from manager.");
 
 		// Ends their building on the property; the owner leaving can stop their best friends building
 		if (auto* property = PropertyManagementComponent::Instance()) property->OnPlayerRemoved(*this);
@@ -246,36 +280,7 @@ Entity::~Entity() {
 		if (auto* const teams = GetComponent<TeamsComponent>()) teams->LeaveLocalTeam(false);
 	}
 
-	if (m_Character) {
-		m_Character->SaveXMLToDatabase();
-		m_Character->SetEntity(nullptr);
-	}
-
-	CancelAllTimers();
-	CancelCallbackTimers();
-
-	// The client's Preshutdown, then Shutdown, for every component before any is deleted
-	for (auto* const component : m_Components | std::views::values) if (component) component->Preshutdown();
-	for (auto* const component : m_Components | std::views::values) if (component) component->Shutdown();
-
-	for (auto& component : m_Components | std::views::values) {
-		if (component) {
-			delete component;
-			component = nullptr;
-		}
-	}
-
-	for (auto* const child : m_ChildEntities) {
-		if (child) child->RemoveParent();
-	}
-
-	if (m_ParentEntity) {
-		GameMessages::ChildRemoved removedMsg{};
-		removedMsg.childID = m_ObjectID;
-		removedMsg.target = m_ParentEntity->GetObjectID();
-		removedMsg.Send();
-		m_ParentEntity->RemoveChild(this);
-	}
+	for (auto* const component : m_ComponentOrder) component->Preshutdown();
 }
 
 namespace {
