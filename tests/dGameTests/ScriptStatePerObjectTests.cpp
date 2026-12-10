@@ -23,6 +23,8 @@
 #include "02_server/Map/NS/NsLegoClubDoor.h"
 #include "02_server/Map/NS/NsLupTeleport.h"
 #include "02_server/Map/NT/NtAssemblyTubeServer.h"
+#include "02_server/Map/NT/NtBeamImaginationCollectors.h"
+#include "02_server/Map/NT/NtImagBeamBuffer.h"
 #include "02_server/Map/NT/NtParadoxTeleServer.h"
 #include "ai/AG/AgJetEffectServer.h"
 #include "ai/AG/AgShipPlayerShockServer.h"
@@ -122,6 +124,14 @@ protected:
 		update.other = &other;
 		update.name = name;
 		update.status = "ENTER";
+		object.HandleMsg(update);
+	}
+
+	void Leave(Entity& object, Entity& other, const std::string& name) {
+		GameMessages::ProximityUpdate update;
+		update.other = &other;
+		update.name = name;
+		update.status = "LEAVE";
 		object.HandleMsg(update);
 	}
 
@@ -252,6 +262,43 @@ TEST_F(ScriptStatePerObjectTests, ParadoxTeleTeleportsAPlayerOnceAtATime) {
 	auto& otherTube = MakeObject(&script);
 	ExpectTubeTeleportsOncePerPlayer(script, tube, otherTube, *player, *otherPlayer, Server(),
 		[this](Entity& object, Entity& user) { Enter(object, user, "teleport"); }, 2.0f);
+}
+
+// L_NT_IMAG_BEAM_BUFFER: each beam buffs the players in its own radius
+TEST_F(ScriptStatePerObjectTests, ImagBeamBufferPlayersArePerBeam) {
+	NtImagBeamBuffer script;
+	auto& first = MakeObject(&script);
+	auto& second = MakeObject(&script);
+	Enter(first, *player, "ImagZone");
+	Enter(first, *player, "ImagZone");
+	Enter(second, *otherPlayer, "ImagZone");
+	EXPECT_EQ(first.GetVar<std::vector<LWOOBJID>>(u"playersInZone"), std::vector<LWOOBJID>{ PLAYER });
+	EXPECT_EQ(second.GetVar<std::vector<LWOOBJID>>(u"playersInZone"), std::vector<LWOOBJID>{ OTHER_PLAYER });
+	// Leaving one beam (or a radius of another name) leaves the other as it was
+	Leave(second, *player, "ImagZone");
+	Leave(first, *player, "other");
+	EXPECT_EQ(first.GetVar<std::vector<LWOOBJID>>(u"playersInZone"), std::vector<LWOOBJID>{ PLAYER });
+	Leave(first, *player, "ImagZone");
+	EXPECT_EQ(first.GetVar<std::vector<LWOOBJID>>(u"playersInZone"), std::vector<LWOOBJID>{});
+	EXPECT_EQ(second.GetVar<std::vector<LWOOBJID>>(u"playersInZone"), std::vector<LWOOBJID>{ OTHER_PLAYER });
+}
+
+// L_NT_BEAM_IMAGINATION_COLLECTORS: each collector waits 5 to 15 s between beams, never twice the same wait in a row
+TEST_F(ScriptStatePerObjectTests, BeamCollectorsKeepTheirOwnLastWait) {
+	NtBeamImaginationCollectors script;
+	auto& first = MakeObject(&script);
+	auto& second = MakeObject(&script);
+	script.OnStartup(&first);
+	script.OnStartup(&second);
+	const auto secondWait = second.GetVar<int32_t>(u"lastRandom");
+	for (int i = 0; i < 20; i++) {
+		const auto last = first.GetVar<int32_t>(u"lastRandom");
+		EXPECT_GE(last, 5);
+		EXPECT_LE(last, 15);
+		Timer(first, "PlayFX");
+		EXPECT_NE(first.GetVar<int32_t>(u"lastRandom"), last);
+	}
+	EXPECT_EQ(second.GetVar<int32_t>(u"lastRandom"), secondWait);
 }
 
 // L_AG_SHIP_PLAYER_SHOCK_SERVER: a console that is sparking ignores uses until its sparks stop; another console does not
