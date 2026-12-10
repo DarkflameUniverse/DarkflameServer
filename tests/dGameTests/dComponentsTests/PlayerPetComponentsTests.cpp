@@ -78,7 +78,6 @@ protected:
 	void TearDown() override {
 		for (const auto id : { TAMER, OTHER, PET }) Game::entityManager->_removeEntity(id);
 		PetComponent::currentActivities.clear();
-		PetComponent::activePets.clear();
 		pet.reset();
 		tamer.reset();
 		other.reset();
@@ -99,7 +98,7 @@ protected:
 
 	void SetOut(const LWOOBJID owner) {
 		petComponent->m_Owner = owner;
-		PetComponent::activePets.insert_or_assign(owner, PET);
+		Game::entityManager->GetEntity(owner)->GetComponent<PetControlComponent>()->SetActivePet(PET);
 	}
 
 	void ClearTaming() {
@@ -111,7 +110,9 @@ protected:
 
 	float Timer() const { return petComponent->m_Timer; }
 	bool IsTamedBy(const LWOOBJID who) const { return petComponent->m_Tamer == who; }
-	bool IsOut(const LWOOBJID owner) const { return PetComponent::activePets.contains(owner); }
+	bool IsOut(const LWOOBJID owner) const {
+		return Game::entityManager->GetEntity(owner)->GetComponent<PetControlComponent>()->GetActivePet() == petComponent;
+	}
 
 	// Delivers a message to `target` as a client sending it as `sender` (nullptr: an address with no player)
 	template<typename Msg>
@@ -247,4 +248,52 @@ TEST_F(PlayerPetReceivedTests, OnlyTheOwnerCommandsThePet) {
 	// the server's own command is not a client's: no sender needed
 	sent = Capture([&] { EXPECT_TRUE(DeliverInternal(emote, *pet)); });
 	EXPECT_EQ(SentGameMessages<GameMessages::EmotePlayed>(sent).size(), 1u);
+}
+
+// The pet that is out is kept by its owner's pet control, and only theirs
+TEST_F(PlayerPetReceivedTests, TheActivePetIsTheOwnersOnly) {
+	auto* const ownerControl = tamer->GetComponent<PetControlComponent>();
+	auto* const otherControl = other->GetComponent<PetControlComponent>();
+	EXPECT_EQ(ownerControl->GetActivePet(), nullptr);
+
+	SetOut(TAMER);
+	EXPECT_EQ(ownerControl->GetActivePet(), petComponent);
+	EXPECT_EQ(PetComponent::GetActivePet(TAMER), petComponent);
+	EXPECT_EQ(otherControl->GetActivePet(), nullptr);
+	EXPECT_EQ(PetComponent::GetActivePet(OTHER), nullptr);
+
+	// despawned: no pet is out
+	petComponent->Deactivate();
+	EXPECT_EQ(ownerControl->GetActivePet(), nullptr);
+	EXPECT_EQ(otherControl->GetActivePet(), nullptr);
+}
+
+// Summoning another pet: the old pet going away later does not take the new one's place
+TEST_F(PlayerPetReceivedTests, AnOldPetGoingAwayKeepsTheNewOneOut) {
+	constexpr LWOOBJID SECOND = PET + 1;
+	info.lot = PET_LOT;
+	Entity second(SECOND, info);
+	auto* const secondPet = second.AddComponent<PetComponent>(1);
+	Game::entityManager->_addEntity(&second);
+
+	auto* const control = tamer->GetComponent<PetControlComponent>();
+	SetOut(TAMER);
+	control->SetActivePet(SECOND);
+	EXPECT_EQ(control->GetActivePet(), secondPet);
+	petComponent->Deactivate();
+	EXPECT_EQ(control->GetActivePet(), secondPet);
+
+	// the pet that is out is gone from the zone: none is out
+	Game::entityManager->_removeEntity(SECOND);
+	EXPECT_EQ(control->GetActivePet(), nullptr);
+}
+
+// The owner leaves the zone with their pet out: the pet's despawn finds no owner, and the other player is untouched
+TEST_F(PlayerPetReceivedTests, AnOwnerLeavingWithThePetOutLeavesNothingBehind) {
+	SetOut(TAMER);
+	Game::entityManager->_removeEntity(TAMER);
+	tamer.reset();
+	EXPECT_EQ(PetComponent::GetActivePet(TAMER), nullptr);
+	petComponent->Deactivate();
+	EXPECT_EQ(other->GetComponent<PetControlComponent>()->GetActivePet(), nullptr);
 }

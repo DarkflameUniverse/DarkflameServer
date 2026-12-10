@@ -49,7 +49,6 @@
 #include "PathfindingComponent.h"
 
 std::unordered_map<LWOOBJID, LWOOBJID> PetComponent::currentActivities{};
-std::unordered_map<LWOOBJID, LWOOBJID> PetComponent::activePets{};
 
 /**
  * Maps all the pet lots to a flag indicating that the player has caught it. All basic pets have been guessed by ObjID
@@ -1043,7 +1042,7 @@ void PetComponent::Activate(Item* item, bool registerPet, bool fromTaming) {
 	markActive.itemID = m_ItemId;
 	markActive.Send(GetOwner()->GetSystemAddress());
 
-	activePets[m_Owner] = m_Parent->GetObjectID();
+	if (petControl) petControl->SetActivePet(m_Parent->GetObjectID());
 
 	m_Timer = 3;
 
@@ -1132,7 +1131,9 @@ void PetComponent::Deactivate() {
 	GameMessages::PlayFXEffect(m_Parent->GetObjectID(), -1, u"despawn", "").Send(UNASSIGNED_SYSTEM_ADDRESS);
 	if (m_Status & PET_STATE_AT_ABILITY_OBJECT) SetPetOnSwitchEffect(Game::entityManager->GetEntity(m_AbilityObject), false);
 
-	activePets.erase(m_Owner);
+	if (auto* const owner = GetOwner()) {
+		if (auto* const petControl = owner->GetComponent<PetControlComponent>()) petControl->ClearActivePet(m_Parent->GetObjectID());
+	}
 
 	auto* const movementAI = m_Parent->GetComponent<MovementAIComponent>();
 	if (movementAI) movementAI->Stop();
@@ -1445,21 +1446,9 @@ PetComponent* PetComponent::GetTamingPet(LWOOBJID tamer) {
 }
 
 PetComponent* PetComponent::GetActivePet(LWOOBJID owner) {
-	const auto& pair = activePets.find(owner);
-
-	if (pair == activePets.end()) {
-		return nullptr;
-	}
-
-	auto* entity = Game::entityManager->GetEntity(pair->second);
-
-	if (entity == nullptr) {
-		activePets.erase(owner);
-
-		return nullptr;
-	}
-
-	return entity->GetComponent<PetComponent>();
+	auto* const player = Game::entityManager->GetEntity(owner);
+	const auto* const petControl = player ? player->GetComponent<PetControlComponent>() : nullptr;
+	return petControl ? petControl->GetActivePet() : nullptr;
 }
 
 Entity* PetComponent::GetParentEntity() const {
