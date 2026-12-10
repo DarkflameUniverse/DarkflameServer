@@ -80,6 +80,12 @@ public:
 	void SetRemoteInputInfo(const RemoteInputInfo&);
 
 	/**
+	 * The driver's client says where the vehicle is: its position, rotation, ground and rail flags, velocities and
+	 * the remote input, with the driver's ping
+	 */
+	void ProcessPositionUpdate(const PositionUpdate& update, float ping);
+
+	/**
 	 * The driver's ping (the lowest the connection has measured, as live wrote it: one value for most of a race)
 	 */
 	void SetRemoteInputPing(const float ping) { m_RemoteInputPing = ping; }

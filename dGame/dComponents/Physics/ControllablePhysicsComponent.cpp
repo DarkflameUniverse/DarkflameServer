@@ -110,6 +110,15 @@ void ControllablePhysicsComponent::Run(float deltaTime) {
 	if (auto* const ghostComponent = m_Parent->GetComponent<GhostComponent>()) ghostComponent->SetGhostReferencePoint(*world);
 }
 
+void ControllablePhysicsComponent::ProcessMountPositionUpdate(const PositionUpdate& update) {
+	SetPosition(update.position);
+	SetRotation(update.rotation);
+	SetIsOnGround(update.onGround);
+	SetIsOnRail(update.onRail);
+	SetVelocity(update.velocity);
+	SetAngularVelocity(update.angularVelocity);
+}
+
 void ControllablePhysicsComponent::SetLocalSpace(const bool hasLocalSpaceInfo, const LocalSpaceInfo& info) {
 	m_HasLocalSpaceInfo = hasLocalSpaceInfo;
 	m_LocalSpaceInfo = hasLocalSpaceInfo ? info : LocalSpaceInfo{};

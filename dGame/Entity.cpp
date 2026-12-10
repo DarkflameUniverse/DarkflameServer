@@ -1572,24 +1572,12 @@ void Entity::ProcessPositionUpdate(PositionUpdate& update) {
 
 			auto* havokVehiclePhysicsComponent = possassableEntity->GetComponent<HavokVehiclePhysicsComponent>();
 			if (havokVehiclePhysicsComponent) {
-				havokVehiclePhysicsComponent->SetPosition(update.position);
-				havokVehiclePhysicsComponent->SetRotation(update.rotation);
-				havokVehiclePhysicsComponent->SetIsOnGround(update.onGround);
-				havokVehiclePhysicsComponent->SetIsOnRail(update.onRail);
-				havokVehiclePhysicsComponent->SetVelocity(update.velocity);
-				havokVehiclePhysicsComponent->SetAngularVelocity(update.angularVelocity);
-				havokVehiclePhysicsComponent->SetRemoteInputInfo(update.remoteInputInfo);
-				havokVehiclePhysicsComponent->SetRemoteInputPing(static_cast<float>(Game::server->GetLatestPing(GetSystemAddress())));
+				havokVehiclePhysicsComponent->ProcessPositionUpdate(update, static_cast<float>(Game::server->GetLatestPing(GetSystemAddress())));
 			} else {
 				// Need to get the mount's controllable physics
 				auto* possessedControllablePhysicsComponent = possassableEntity->GetComponent<ControllablePhysicsComponent>();
 				if (!possessedControllablePhysicsComponent) return;
-				possessedControllablePhysicsComponent->SetPosition(update.position);
-				possessedControllablePhysicsComponent->SetRotation(update.rotation);
-				possessedControllablePhysicsComponent->SetIsOnGround(update.onGround);
-				possessedControllablePhysicsComponent->SetIsOnRail(update.onRail);
-				possessedControllablePhysicsComponent->SetVelocity(update.velocity);
-				possessedControllablePhysicsComponent->SetAngularVelocity(update.angularVelocity);
+				possessedControllablePhysicsComponent->ProcessMountPositionUpdate(update);
 			}
 			Game::entityManager->SerializeEntity(possassableEntity);
 		}
