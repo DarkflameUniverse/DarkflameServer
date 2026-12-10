@@ -4,17 +4,19 @@
 #include "EffectsMessages.h"
 
 void NtBeamImaginationCollectors::OnStartup(Entity* self) {
-	self->AddTimer("PlayFX", GetRandomNum());
+	self->AddTimer("PlayFX", GetRandomNum(self));
 }
 
-int32_t NtBeamImaginationCollectors::GetRandomNum() {
-	int32_t randNum = m_LastRandom;
+int32_t NtBeamImaginationCollectors::GetRandomNum(Entity* self) {
+	// (the last wait is the collector's own "lastRandom" self variable)
+	const auto lastRandom = self->GetVar<int32_t>(u"lastRandom");
+	int32_t randNum = lastRandom;
 
-	while (randNum == m_LastRandom) {
+	while (randNum == lastRandom) {
 		randNum = GeneralUtils::GenerateRandomNumber<int32_t>(m_RandMin, m_RandMax);
 	}
 
-	m_LastRandom = randNum;
+	self->SetVar<int32_t>(u"lastRandom", randNum);
 
 	return randNum;
 }
@@ -31,5 +33,5 @@ void NtBeamImaginationCollectors::OnTimerDone(Entity* self, GameMessages::TimerD
 
 	GameMessages::PlayFXEffect(self->GetObjectID(), -1, m_FxName, "Beam").Send(UNASSIGNED_SYSTEM_ADDRESS);
 
-	self->AddTimer("PlayFX", GetRandomNum());
+	self->AddTimer("PlayFX", GetRandomNum(self));
 }

@@ -21,19 +21,15 @@ void NtImagBeamBuffer::OnProximityUpdate(Entity* self, GameMessages::ProximityUp
 		return;
 	}
 
-	if (status == "ENTER") {
-		const auto& iter = std::find(m_EntitiesInProximity.begin(), m_EntitiesInProximity.end(), entering->GetObjectID());
-
-		if (iter == m_EntitiesInProximity.end()) {
-			m_EntitiesInProximity.push_back(entering->GetObjectID());
-		}
-	} else if (status == "LEAVE") {
-		const auto& iter = std::find(m_EntitiesInProximity.begin(), m_EntitiesInProximity.end(), entering->GetObjectID());
-
-		if (iter != m_EntitiesInProximity.end()) {
-			m_EntitiesInProximity.erase(iter);
-		}
+	// The players in this beam's radius (a self variable: each beam buffs its own players)
+	auto players = self->GetVar<std::vector<LWOOBJID>>(u"playersInZone");
+	const auto iter = std::find(players.begin(), players.end(), entering->GetObjectID());
+	if (status == "ENTER" && iter == players.end()) {
+		players.push_back(entering->GetObjectID());
+	} else if (status == "LEAVE" && iter != players.end()) {
+		players.erase(iter);
 	}
+	self->SetVar<std::vector<LWOOBJID>>(u"playersInZone", players);
 }
 
 void NtImagBeamBuffer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
@@ -48,7 +44,8 @@ void NtImagBeamBuffer::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
 		return;
 	}
 
-	for (const auto entityID : m_EntitiesInProximity) {
+	const auto players = self->GetVar<std::vector<LWOOBJID>>(u"playersInZone");
+	for (const auto entityID : players) {
 		auto* entity = Game::entityManager->GetEntity(entityID);
 
 		if (entity == nullptr) {
