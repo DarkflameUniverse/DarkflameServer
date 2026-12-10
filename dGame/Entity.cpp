@@ -241,6 +241,9 @@ Entity::~Entity() {
 				scriptEntity->HandleMsg(playerExit);
 			}
 		}
+
+		// Off the world's local team; the others are told
+		if (auto* const teams = GetComponent<TeamsComponent>()) teams->LeaveLocalTeam(false);
 	}
 
 	if (m_Character) {

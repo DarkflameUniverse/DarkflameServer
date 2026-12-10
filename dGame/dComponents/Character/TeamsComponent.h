@@ -33,6 +33,26 @@ public:
 	// The chat server deleted the team: everyone in the world leaves it and loses their copies of team buffs
 	static void OnTeamDeleted(LWOOBJID teamID);
 
+	// The team ID of a world's local team (the chat server's teams have IDs far above it)
+	static constexpr LWOOBJID LOCAL_TEAM_ID = 1;
+
+	// Whether the players in this world are on its local team: a world whose ZoneTable teamRadius is below 0 (the
+	// activity worlds: survival, the spider queen, the Battle of Nimbus Station, the dragon, Frakjaw), as live
+	static bool IsLocalTeamWorld();
+
+	/**
+	 * The player loaded into the world. In a local team world, as live: SetLocalTeam to them, then with others here
+	 * TeamCreateLocal (everyone, in the order they came, the player last) to them, and to a lone player already here;
+	 * a team already formed gets TeamAddPlayer (local, the activity's noTeamLootOnDeath, no zone) for them instead.
+	 */
+	void OnPlayerLoaded();
+
+	/**
+	 * The player leaves the world's local team (leaving the world): every member left is sent TeamRemovePlayer (local,
+	 * no leader) for them, and so are they when tellPlayer (they asked to go). Nothing for a player on no local team.
+	 */
+	void LeaveLocalTeam(bool tellPlayer);
+
 	// The team of an object, if it is a player on a team (nullptr otherwise)
 	static TeamsComponent* GetTeam(const Entity* player);
 	static TeamsComponent* GetTeam(LWOOBJID player);
@@ -98,6 +118,9 @@ private:
 	void SetTeam(LWOOBJID teamID, uint8_t lootOption, const std::vector<LWOOBJID>& members, uint32_t lootRound);
 
 	void LeaveTeam();
+
+	// This copy becomes the world's local team with these members (on a team once there are two)
+	void SetLocalTeam(const std::vector<LWOOBJID>& members, bool noLootOnDeath, uint32_t lootRound);
 
 	// The members' copies of this team in the world, this one too
 	std::vector<TeamsComponent*> CopiesInWorld() const;

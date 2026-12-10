@@ -638,6 +638,68 @@ TEST_F(ChatPacketsTests, TeamUpdateBytesCarryTheLeaderLocalFlagAndEachMembersZon
 	EXPECT_FALSE(oldRead.Deserialize(truncated));
 }
 
+// Local teams, as live sent them in the activity worlds
+
+TEST_F(ChatPacketsTests, SetLocalTeamMatchesLive) {
+	ClientPackets::SetLocalTeam msg;
+	msg.target = 1152921510436607007LL;
+	msg.bIsLocal = true;
+	const auto live = FromHex("53 05 00 0c 00 00 00 00 1f 14 7b 5b 01 00 00 10 64 06 80", 8 * 18 + 1);
+	EXPECT_PACKET_EQ(live, StructPacket(msg));
+	const auto copy = RoundTrip(msg);
+	EXPECT_TRUE(copy.bIsLocal);
+	ExpectTruncatedFails(msg);
+}
+
+TEST_F(ChatPacketsTests, TeamCreateLocalMatchesLive) {
+	// Three players, the receiver last: only the members and their free trial bits are on the wire
+	ClientPackets::TeamCreateLocal msg;
+	msg.target = 1152921506064087003LL;
+	msg.members = { { 1152921508054656994LL, false }, { 1152921509839302826LL, false }, { 1152921506064087003LL, false } };
+	const auto live = FromHex(
+		"53 05 00 0c 00 00 00 00 db b7 db 56 00 00 00 10 1c 06 03 00 00 00 e2 67 81 cd 00 00 00 10 55 78 70 1b 80 80 00 08"
+		" 36 ed f6 d5 80 00 00 04 00", 8 * 18 + 32 + 3 * 65);
+	EXPECT_PACKET_EQ(live, StructPacket(msg));
+
+	// One of two on a free trial
+	ClientPackets::TeamCreateLocal two;
+	two.target = 1152921510436607007LL;
+	two.members = { { 1152921510451876986LL, true }, { 1152921510436607007LL, false } };
+	EXPECT_PACKET_EQ(FromHex(
+		"53 05 00 0c 00 00 00 00 1f 14 7b 5b 01 00 00 10 1c 06 02 00 00 00 7a 14 64 5c 01 00 00 10 8f 8a 3d ad 80 80 00 08 00",
+		8 * 18 + 32 + 2 * 65), StructPacket(two));
+	const auto copy = RoundTrip(two);
+	EXPECT_EQ(copy.members, two.members);
+	ExpectTruncatedFails(two);
+}
+
+TEST_F(ChatPacketsTests, LocalTeamAddAndRemovePlayerMatchLive) {
+	// A player joining a formed local team in a world whose activity has noTeamLootOnDeath: no zone is written
+	ClientPackets::TeamAddPlayer add;
+	add.target = 1152921506064087003LL;
+	add.bLocal = true;
+	add.bNoLootOnDeath = true;
+	add.i64PlayerID = 1152921510453449939LL;
+	add.wsPlayerName = u"cookster";
+	EXPECT_PACKET_EQ(FromHex(
+		"53 05 00 0c 00 00 00 00 db b7 db 56 00 00 00 10 1a 06 7a 62 8f 8b 80 20 00 02 01 00 00 00 0c 60 0d e0 0d e0 0d 60"
+		" 0e 60 0e 80 0c a0 0e 40 00", 8 * 18 + 3 + 64 + 32 + 8 * 16 + 1), StructPacket(add));
+	const auto addCopy = RoundTrip(add);
+	EXPECT_EQ(addCopy.zoneID, LWOZONEID(0, 0, 0));
+	ExpectTruncatedFails(add);
+
+	// A local team member leaving: no leader
+	ClientPackets::TeamRemovePlayer remove;
+	remove.target = 1152921506064087003LL;
+	remove.bLocal = true;
+	remove.i64LeaderID = LWOOBJID_EMPTY;
+	remove.i64PlayerID = 1152921509839302826LL;
+	remove.wsPlayerName = u"Sanni";
+	EXPECT_PACKET_EQ(FromHex(
+		"53 05 00 0c 00 00 00 00 db b7 db 56 00 00 00 10 1b 06 10 00 00 00 00 00 00 00 0a af 0e 03 70 10 00 01 00 50 00 00"
+		" 05 30 06 10 06 e0 06 e0 06 90 00", 8 * 18 + 4 + 64 + 64 + 32 + 5 * 16), StructPacket(remove));
+}
+
 TEST_F(ChatPacketsTests, GMMuteMatchesLegacy) {
 	for (const auto id : g_Ids) {
 		for (const time_t expire : { static_cast<time_t>(0), static_cast<time_t>(1), static_cast<time_t>(1893456000), std::numeric_limits<time_t>::max() }) {

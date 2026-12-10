@@ -538,7 +538,9 @@ namespace ClientPackets {
 		bool bNoLootOnDeath{};
 		LWOOBJID i64PlayerID{};
 		std::u16string wsPlayerName; // u32 length
-		LWOZONEID zoneID{}; // always written (its default flag is always set); clone 0 when it's the receiver's clone
+		// Written only when it is not all 0 (a flag bit first), as live: the client then puts the player in its own zone.
+		// Clone 0 when it's the receiver's clone
+		LWOZONEID zoneID{ 0, 0, 0 };
 
 		TeamAddPlayer() : TeamGameMsg(MessageType::Game::TEAM_ADD_PLAYER) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
@@ -555,6 +557,25 @@ namespace ClientPackets {
 		std::u16string wsPlayerName; // u32 length
 
 		TeamRemovePlayer() : TeamGameMsg(MessageType::Game::TEAM_REMOVE_PLAYER) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+	};
+
+	// A local team (an activity's players in its world), as it forms around a player: only the members are written, each
+	// with whether they are on a free trial; the loot flag, leader index and noLootOnDeath stay the client's defaults
+	struct TeamCreateLocal : public TeamGameMsg {
+		std::vector<std::pair<LWOOBJID, bool>> members; // u32 count; each: player ID, free trial (one bit)
+
+		TeamCreateLocal() : TeamGameMsg(MessageType::Game::TEAM_CREATE_LOCAL) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+	};
+
+	// Puts the player on a local team (or off one); the client drops the team it had either way
+	struct SetLocalTeam : public TeamGameMsg {
+		bool bIsLocal{}; // one bit
+
+		SetLocalTeam() : TeamGameMsg(MessageType::Game::SET_LOCAL_TEAM) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};

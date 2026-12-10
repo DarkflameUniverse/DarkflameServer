@@ -1,6 +1,10 @@
 #include "TeamsComponent.h"
 
+#include "CDActivitiesTable.h"
+#include "CDClientManager.h"
 #include "CDZoneTableTable.h"
+#include "Character.h"
+#include "ClientPackets.h"
 #include "Entity.h"
 #include "EntityManager.h"
 #include "Game.h"
@@ -28,6 +32,27 @@ namespace {
 			removeTeamBuffs.target = member;
 			if (auto* const entity = Game::entityManager->GetEntity(member)) entity->HandleMsg(removeTeamBuffs);
 		}
+	}
+
+	// The activity of this world (its instanceMapID) has team members who are dead share no loot
+	bool NoTeamLootOnDeath() {
+		const auto mapID = Game::zoneManager->GetZoneID().GetMapID();
+		const auto activities = CDClientManager::GetTable<CDActivitiesTable>()->Query([mapID](const CDActivities& activity) {
+			return activity.instanceMapID == mapID;
+		});
+		return std::ranges::any_of(activities, [](const CDActivities& activity) { return activity.noTeamLootOnDeath; });
+	}
+
+	std::u16string NameOf(const Entity& player) {
+		const auto* const character = player.GetCharacter();
+		return character ? GeneralUtils::UTF8ToUTF16(character->GetName()) : u"";
+	}
+
+	void SendTo(const LWOOBJID player, ClientPackets::TeamGameMsg& msg) {
+		const auto* const entity = Game::entityManager->GetEntity(player);
+		if (!entity) return;
+		msg.target = player;
+		msg.Send(entity->GetSystemAddress());
 	}
 }
 
@@ -64,7 +89,8 @@ void TeamsComponent::OnTeamUpdate(const LWOOBJID teamID, const uint8_t lootOptio
 
 	for (const auto member : members) {
 		auto* const teams = GetTeamsComponentOf(member);
-		if (!teams) continue;
+		// A player on the world's local team has only that team here, as the client ignores the other while local
+		if (!teams || (teams->m_IsLocal && teams->m_TeamID != teamID)) continue;
 		teams->SetTeam(teamID, lootOption, members, lootRound);
 		teams->m_LeaderID = leaderID;
 		teams->m_IsLocal = local;
@@ -123,6 +149,7 @@ uint32_t TeamsComponent::GetSize(const bool onWorldOnly) const {
 
 std::vector<LWOOBJID> TeamsComponent::GetLootMembers(const bool noLootOnDeath) const {
 	std::vector<LWOOBJID> lootMembers;
+	const bool skipDead = noLootOnDeath || m_NoLootOnDeath;
 	const auto radius = GetTeamRadius(Game::zoneManager->GetZoneID().GetMapID());
 	const auto playerID = m_Parent->GetObjectID();
 	const auto position = m_Parent->GetPosition();
@@ -131,7 +158,7 @@ std::vector<LWOOBJID> TeamsComponent::GetLootMembers(const bool noLootOnDeath) c
 		// Not in this world (the player always is), or not loaded yet
 		if (!entity || (member != playerID && !IsOnWorldMember(member))) continue;
 		if (radius >= 0.0f && member != playerID && NiPoint3::DistanceSquared(position, entity->GetPosition()) > radius * radius) continue;
-		if (noLootOnDeath) {
+		if (skipDead) {
 			GameMessages::IsDead isDead;
 			if (isDead.Send(member) && isDead.bDead) continue;
 		}
@@ -179,4 +206,85 @@ std::vector<TeamsComponent*> TeamsComponent::CopiesInWorld() const {
 		if (teams && teams->m_TeamID == m_TeamID) copies.push_back(teams);
 	}
 	return copies;
+}
+
+bool TeamsComponent::IsLocalTeamWorld() {
+	const auto* const zone = CDZoneTableTable::Query(Game::zoneManager->GetZoneID().GetMapID());
+	return zone && zone->teamRadius < 0.0f;
+}
+
+void TeamsComponent::SetLocalTeam(const std::vector<LWOOBJID>& members, const bool noLootOnDeath, const uint32_t lootRound) {
+	SetTeam(members.size() >= 2 ? LOCAL_TEAM_ID : LWOOBJID_EMPTY, 0, members, lootRound);
+	m_LeaderID = LWOOBJID_EMPTY;
+	m_IsLocal = true;
+	m_NoLootOnDeath = noLootOnDeath;
+	m_MemberZones.assign(members.size(), Game::zoneManager->GetZoneID());
+}
+
+void TeamsComponent::OnPlayerLoaded() {
+	if (!IsLocalTeamWorld()) return;
+	const auto playerID = m_Parent->GetObjectID();
+	if (m_IsLocal && IsMember(playerID)) return;
+
+	// Whoever is on the local team already, in the order they came (every copy of it has the same list)
+	std::vector<LWOOBJID> previous;
+	uint32_t lootRound = 0;
+	for (auto* const entity : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::TEAMS)) {
+		const auto* const teams = entity->GetComponent<TeamsComponent>();
+		if (!teams || teams == this || !teams->m_IsLocal || teams->m_Members.size() <= previous.size()) continue;
+		previous = teams->m_Members;
+		lootRound = teams->m_LootRound;
+	}
+
+	ClientPackets::SetLocalTeam setLocal;
+	setLocal.bIsLocal = true;
+	SendTo(playerID, setLocal);
+
+	auto members = previous;
+	members.push_back(playerID);
+	const bool noLootOnDeath = NoTeamLootOnDeath();
+	for (const auto member : members) {
+		if (auto* const teams = GetTeamsComponentOf(member)) teams->SetLocalTeam(members, noLootOnDeath, lootRound);
+	}
+	if (members.size() < 2) return;
+
+	// DLU has no free trial players
+	ClientPackets::TeamCreateLocal create;
+	for (const auto member : members) create.members.emplace_back(member, false);
+	SendTo(playerID, create);
+	if (previous.size() == 1) {
+		SendTo(previous.front(), create);
+		return;
+	}
+
+	ClientPackets::TeamAddPlayer add;
+	add.bLocal = true;
+	add.bNoLootOnDeath = noLootOnDeath;
+	add.i64PlayerID = playerID;
+	add.wsPlayerName = NameOf(*m_Parent);
+	for (const auto member : previous) SendTo(member, add);
+}
+
+void TeamsComponent::LeaveLocalTeam(const bool tellPlayer) {
+	if (!m_IsLocal) return;
+	const auto playerID = m_Parent->GetObjectID();
+	auto remaining = m_Members;
+	std::erase(remaining, playerID);
+
+	// As a chat team's: the leaver, and everyone when fewer than two are left, loses their copies of team buffs
+	if (IsOnTeam()) RemoveTeamBuffs(m_Members, remaining.size() < 2 ? std::vector<LWOOBJID>{} : remaining);
+
+	ClientPackets::TeamRemovePlayer remove;
+	remove.bLocal = true;
+	remove.i64LeaderID = LWOOBJID_EMPTY;
+	remove.i64PlayerID = playerID;
+	remove.wsPlayerName = NameOf(*m_Parent);
+	for (const auto member : remaining) {
+		auto* const teams = GetTeamsComponentOf(member);
+		if (!teams || !teams->m_IsLocal) continue;
+		teams->SetLocalTeam(remaining, teams->m_NoLootOnDeath, teams->m_LootRound);
+		SendTo(member, remove);
+	}
+	if (tellPlayer) SendTo(playerID, remove);
+	LeaveTeam();
 }

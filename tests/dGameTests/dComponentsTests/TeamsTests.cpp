@@ -2,7 +2,10 @@
 // team's loot is shared (round robin, free for all, the members in range)
 #include "GameDependencies.h"
 
+#include "CDActivitiesTable.h"
 #include "CDClientDatabase.h"
+#include "CDClientManager.h"
+#include "ClientPackets.h"
 #include "CDZoneTableTable.h"
 #include "Character.h"
 #include "CharacterComponent.h"
@@ -377,4 +380,206 @@ TEST_F(TeamsTests, LeavingForgetsTheLeaderAndZones) {
 	EXPECT_EQ(left->GetLeaderID(), LWOOBJID_EMPTY);
 	EXPECT_FALSE(left->IsLocal());
 	EXPECT_EQ(left->GetSize(false), 0u);
+}
+
+// The local team of an activity's world (ZoneTable teamRadius below 0): made by the world as each player loads
+class LocalTeamsTests : public TeamsTests {
+protected:
+	void SetUp() override {
+		TeamsTests::SetUp();
+		SetZoneTeamRadius(-1.0f);
+	}
+
+	void TearDown() override {
+		CDClientManager::GetEntriesMutable<CDActivitiesTable>().clear();
+		TeamsTests::TearDown();
+	}
+
+	// The activity played in this world
+	void SetActivity(const bool noTeamLootOnDeath) {
+		CDActivities activity{};
+		activity.ActivityID = 61;
+		activity.instanceMapID = Game::zoneManager->GetZoneID().GetMapID();
+		activity.noTeamLootOnDeath = noTeamLootOnDeath;
+		CDClientManager::GetEntriesMutable<CDActivitiesTable>().push_back(activity);
+	}
+
+	std::vector<CapturedPacket> Load(const LWOOBJID player) {
+		return PacketTestUtils::Capture([&] { Get(player).GetComponent<TeamsComponent>()->OnPlayerLoaded(); });
+	}
+
+	// The team messages of type T sent, in order
+	template<typename T>
+	static std::vector<T> Sent(const std::vector<CapturedPacket>& packets) {
+		std::vector<T> found;
+		for (const auto& packet : packets) {
+			RakNet::BitStream bitStream(const_cast<unsigned char*>(packet.bytes.data()), packet.bytes.size(), false);
+			bitStream.IgnoreBytes(8);
+			T msg;
+			if (msg.Deserialize(bitStream)) found.push_back(msg);
+		}
+		return found;
+	}
+
+	const TeamsComponent& Copy(const LWOOBJID player) { return *Get(player).GetComponent<TeamsComponent>(); }
+
+	static std::vector<LWOOBJID> Ids(const ClientPackets::TeamCreateLocal& msg) {
+		std::vector<LWOOBJID> ids;
+		for (const auto& [id, freeTrial] : msg.members) ids.push_back(id);
+		return ids;
+	}
+};
+
+// A world with a team radius of 0 or more has no local team
+TEST_F(TeamsTests, OnlyAWorldWithANegativeTeamRadiusHasALocalTeam) {
+	EXPECT_FALSE(TeamsComponent::IsLocalTeamWorld());
+	const auto sent = PacketTestUtils::Capture([&] { Get(A).GetComponent<TeamsComponent>()->OnPlayerLoaded(); });
+	EXPECT_TRUE(sent.empty());
+	EXPECT_FALSE(Get(A).GetComponent<TeamsComponent>()->IsLocal());
+}
+
+// The first player in is told they are local, and has no team yet (as the client: no members)
+TEST_F(LocalTeamsTests, TheFirstPlayerIsSetLocalOnly) {
+	EXPECT_TRUE(TeamsComponent::IsLocalTeamWorld());
+	const auto sent = Load(A);
+	EXPECT_EQ(SentGameMessageIds(sent), (std::vector<MessageType::Game>{ MessageType::Game::SET_LOCAL_TEAM }));
+	const auto setLocal = Sent<ClientPackets::SetLocalTeam>(sent);
+	ASSERT_EQ(setLocal.size(), 1u);
+	EXPECT_EQ(setLocal[0].target, A);
+	EXPECT_TRUE(setLocal[0].bIsLocal);
+	EXPECT_TRUE(Copy(A).IsLocal());
+	EXPECT_FALSE(Copy(A).IsOnTeam());
+}
+
+// The second makes the team: both get TeamCreateLocal with the two, the first in first
+TEST_F(LocalTeamsTests, TheSecondPlayerMakesTheTeamForBoth) {
+	Load(A);
+	const auto sent = Load(B);
+	EXPECT_EQ(SentGameMessageIds(sent), (std::vector<MessageType::Game>{ MessageType::Game::SET_LOCAL_TEAM,
+		MessageType::Game::TEAM_CREATE_LOCAL, MessageType::Game::TEAM_CREATE_LOCAL }));
+	const auto created = Sent<ClientPackets::TeamCreateLocal>(sent);
+	ASSERT_EQ(created.size(), 2u);
+	EXPECT_EQ(created[0].target, B);
+	EXPECT_EQ(created[1].target, A);
+	for (const auto& msg : created) {
+		EXPECT_EQ(Ids(msg), (std::vector<LWOOBJID>{ A, B }));
+		for (const auto& member : msg.members) EXPECT_FALSE(member.second);
+	}
+	for (const auto id : { A, B }) {
+		const auto& copy = Copy(id);
+		EXPECT_TRUE(copy.IsOnTeam());
+		EXPECT_TRUE(copy.IsLocal());
+		EXPECT_EQ(copy.GetTeamID(), TeamsComponent::LOCAL_TEAM_ID);
+		EXPECT_EQ(copy.GetLeaderID(), LWOOBJID_EMPTY);
+		EXPECT_EQ(copy.GetMembers(), (std::vector<LWOOBJID>{ A, B }));
+		EXPECT_EQ(copy.GetOnWorldMembers(), (std::vector<LWOOBJID>{ A, B }));
+		EXPECT_EQ(copy.GetLootOption(), 0);
+	}
+}
+
+// A later player gets TeamCreateLocal with everyone; the team gets TeamAddPlayer for them, with the activity's
+// noTeamLootOnDeath, and no zone
+TEST_F(LocalTeamsTests, ALaterPlayerIsAddedToTheFormedTeam) {
+	SetActivity(true);
+	Load(A);
+	Load(B);
+	const auto sent = Load(C);
+	EXPECT_EQ(SentGameMessageIds(sent), (std::vector<MessageType::Game>{ MessageType::Game::SET_LOCAL_TEAM,
+		MessageType::Game::TEAM_CREATE_LOCAL, MessageType::Game::TEAM_ADD_PLAYER, MessageType::Game::TEAM_ADD_PLAYER }));
+	const auto created = Sent<ClientPackets::TeamCreateLocal>(sent);
+	ASSERT_EQ(created.size(), 1u);
+	EXPECT_EQ(created[0].target, C);
+	EXPECT_EQ(Ids(created[0]), (std::vector<LWOOBJID>{ A, B, C }));
+	const auto added = Sent<ClientPackets::TeamAddPlayer>(sent);
+	ASSERT_EQ(added.size(), 2u);
+	EXPECT_EQ(added[0].target, A);
+	EXPECT_EQ(added[1].target, B);
+	for (const auto& msg : added) {
+		EXPECT_EQ(msg.i64PlayerID, C);
+		EXPECT_TRUE(msg.bLocal);
+		EXPECT_TRUE(msg.bNoLootOnDeath);
+		EXPECT_FALSE(msg.bIsFreeTrial);
+		EXPECT_EQ(msg.zoneID, LWOZONEID(0, 0, 0));
+	}
+	for (const auto id : { A, B, C }) {
+		EXPECT_EQ(Copy(id).GetMembers(), (std::vector<LWOOBJID>{ A, B, C }));
+		EXPECT_TRUE(Copy(id).GetNoLootOnDeath());
+	}
+}
+
+// An activity without noTeamLootOnDeath: dead members still share
+TEST_F(LocalTeamsTests, TheActivityDecidesNoLootOnDeath) {
+	SetActivity(false);
+	Load(A);
+	Load(B);
+	const auto added = Sent<ClientPackets::TeamAddPlayer>(Load(C));
+	ASSERT_EQ(added.size(), 2u);
+	EXPECT_FALSE(added[0].bNoLootOnDeath);
+	EXPECT_FALSE(Copy(A).GetNoLootOnDeath());
+}
+
+// Loading again changes nothing
+TEST_F(LocalTeamsTests, APlayerAlreadyOnTheTeamIsNotAddedAgain) {
+	Load(A);
+	Load(B);
+	EXPECT_TRUE(Load(B).empty());
+	EXPECT_EQ(Copy(A).GetMembers(), (std::vector<LWOOBJID>{ A, B }));
+}
+
+// Leaving: every member left gets TeamRemovePlayer (local, no leader) for the leaver, who gets it too when they
+// asked to go; the rest keep the team in the same order
+TEST_F(LocalTeamsTests, ALeaverIsRemovedFromEveryCopy) {
+	Load(A);
+	Load(B);
+	Load(C);
+	const auto sent = PacketTestUtils::Capture([&] { Get(B).GetComponent<TeamsComponent>()->LeaveLocalTeam(true); });
+	const auto removed = Sent<ClientPackets::TeamRemovePlayer>(sent);
+	ASSERT_EQ(removed.size(), 3u);
+	EXPECT_EQ(removed[0].target, A);
+	EXPECT_EQ(removed[1].target, C);
+	EXPECT_EQ(removed[2].target, B);
+	for (const auto& msg : removed) {
+		EXPECT_EQ(msg.i64PlayerID, B);
+		EXPECT_TRUE(msg.bLocal);
+		EXPECT_EQ(msg.i64LeaderID, LWOOBJID_EMPTY);
+		EXPECT_FALSE(msg.bDisband);
+		EXPECT_FALSE(msg.bIsKicked);
+		EXPECT_FALSE(msg.bIsLeaving);
+	}
+	EXPECT_EQ(Copy(A).GetMembers(), (std::vector<LWOOBJID>{ A, C }));
+	EXPECT_EQ(Copy(C).GetMembers(), (std::vector<LWOOBJID>{ A, C }));
+	EXPECT_FALSE(Copy(B).IsLocal());
+	EXPECT_FALSE(Copy(B).IsOnTeam());
+
+	// Gone from the world without asking: only the others are told
+	const auto gone = Sent<ClientPackets::TeamRemovePlayer>(PacketTestUtils::Capture([&] { Get(C).GetComponent<TeamsComponent>()->LeaveLocalTeam(false); }));
+	ASSERT_EQ(gone.size(), 1u);
+	EXPECT_EQ(gone[0].target, A);
+	EXPECT_EQ(Copy(A).GetMembers(), (std::vector<LWOOBJID>{ A }));
+	EXPECT_TRUE(Copy(A).IsLocal());
+
+	// Someone coming after: the one left makes a new team with them
+	const auto again = Sent<ClientPackets::TeamCreateLocal>(Load(C));
+	ASSERT_EQ(again.size(), 2u);
+	EXPECT_EQ(Ids(again[0]), (std::vector<LWOOBJID>{ A, C }));
+}
+
+// While on the local team, a chat team's updates do not reach the player's copy (the client ignores them too)
+TEST_F(LocalTeamsTests, AChatTeamDoesNotReplaceTheLocalTeam) {
+	Load(A);
+	Load(B);
+	UpdateTeam(TEAM, 1, { A, C });
+	EXPECT_EQ(Copy(A).GetTeamID(), TeamsComponent::LOCAL_TEAM_ID);
+	EXPECT_EQ(Copy(A).GetMembers(), (std::vector<LWOOBJID>{ A, B }));
+	EXPECT_EQ(Copy(C).GetTeamID(), TEAM);
+}
+
+// The local team shares the loot of an activity's world: round robin over its members
+TEST_F(LocalTeamsTests, TheLocalTeamSharesLoot) {
+	Load(A);
+	Load(B);
+	Load(C);
+	std::vector<LWOOBJID> owners;
+	for (int i = 0; i < 3; i++) owners.push_back(OwnerOfOneDrop(A));
+	EXPECT_EQ(owners, (std::vector<LWOOBJID>{ B, C, A }));
 }

@@ -31,8 +31,8 @@ service's message list has `MATCH_REQUEST` (52), the world to chat message for t
    for an instance not started for a match). The activity zone scripts read it as the number of players to expect:
    Fire Temple's `initialPlayerCount` (large-team rules above 2), Frakjaw's `ProjectedPlayerLoad`, survival and
    waves' `NumberOfPlayers`, the racing imagination spawners.
-5. Chat makes the players a team when there are 2 to 3 of them (as the world did before: `CreateTeam` holds at most
-   3 members).
+5. Chat makes no team. In an activity world (ZoneTable `teamRadius` below 0) the world puts each player on its local
+   team as they load (`SetLocalTeam`, then `TeamCreateLocal` or `TeamAddPlayer`), as live did.
 
 A player leaves their lobby when their world reports them gone (`UNEXPECTED_DISCONNECT` from the world they are in)
 or when they load into a world (`LOGIN_SESSION_NOTIFY`).
