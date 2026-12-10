@@ -12,6 +12,7 @@
 class Item;
 
 namespace GameMessages {
+	struct PlayerExit;
 	struct DownloadPropertyData;
 	struct SetPropertyAccess;
 	struct UpdatePropertyOrModelForFilterCheck;
@@ -45,6 +46,7 @@ public:
 
 	// A player left this world: ends their building and updates who else can build
 	void OnPlayerRemoved(Entity& player);
+	bool MsgPlayerExit(GameMessages::PlayerExit& msg);
 
 	// Tells every player whose right to build changed (CanBuild) and ends building for those who lost it
 	void UpdateBuildRights();

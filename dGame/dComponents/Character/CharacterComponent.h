@@ -99,6 +99,12 @@ public:
 	~CharacterComponent() override;
 
 	void LoadFromSaveData(const tinyxml2::XMLDocument& doc) override;
+
+	/**
+	 * The player leaves the world (the client's character PreShutdown tells the zone control object, PlayerExit):
+	 * the property object, the zone control object and every scripted activity hear it, each once, in that order
+	 */
+	void Preshutdown() override;
 	void WriteSaveData(tinyxml2::XMLDocument& doc) override;
 
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;

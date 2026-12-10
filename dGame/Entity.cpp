@@ -256,31 +256,14 @@ void Entity::Preshutdown() {
 
 		// No longer listed as in the world: what hears them leave does not count them
 		if (!PlayerManager::RemovePlayer(this)) LOG("Unable to find player to remove from manager.");
-
-		// Ends their building on the property; the owner leaving can stop their best friends building
-		if (auto* property = PropertyManagementComponent::Instance()) property->OnPlayerRemoved(*this);
-
-		auto* zoneControl = Game::entityManager->GetZoneControlEntity();
-		GameMessages::PlayerExit playerExit;
-		playerExit.player = this;
-		if (zoneControl) {
-			zoneControl->HandleMsg(playerExit);
-			// Out of the minigame's team, after the zone script has seen it leave
-			if (auto* const minigame = zoneControl->GetComponent<MiniGameControlComponent>()) minigame->OnPlayerRemoved(m_ObjectID);
-		}
-
-		std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPTED_ACTIVITY);
-		for (Entity* scriptEntity : scriptedActs) {
-			if (zoneControl && scriptEntity->GetObjectID() != zoneControl->GetObjectID()) { // Don't want to trigger twice on instance worlds
-				scriptEntity->HandleMsg(playerExit);
-			}
-		}
-
-		// Off the world's local team; the others are told
-		if (auto* const teams = GetComponent<TeamsComponent>()) teams->LeaveLocalTeam(false);
 	}
 
 	for (auto* const component : m_ComponentOrder) component->Preshutdown();
+
+	// Off the world's local team, after the world heard them leave; the others are told
+	if (IsPlayer()) {
+		if (auto* const teams = GetComponent<TeamsComponent>()) teams->LeaveLocalTeam(false);
+	}
 }
 
 namespace {
