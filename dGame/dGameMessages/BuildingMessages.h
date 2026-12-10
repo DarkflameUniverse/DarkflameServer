@@ -136,10 +136,6 @@ namespace GameMessages {
 		NiPoint3 startPos{ NiPoint3Constant::ZERO }; // optional
 	};
 
-	// The player named in the message (the sender) goes into or out of build mode at buildArea, and is told so alone
-	// (SetBuildModeConfirmed). The caller has decided that they may.
-	void ConfirmBuildMode(Entity& buildArea, Entity& player, const SetBuildMode& msg);
-
 	// Server -> client. modeValue and startPos are optional in the client, but DLU always writes their flag set.
 	struct SetBuildModeConfirmed : public NetGameMsg {
 		SetBuildModeConfirmed() : NetGameMsg(MessageType::Game::SET_BUILD_MODE_CONFIRMED) {}

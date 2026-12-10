@@ -221,28 +221,6 @@ namespace GameMessages {
 		return ReadBuildModeFields(bitStream, start, distanceType, modePaused, modeValue, playerId, startPos);
 	}
 
-	void ConfirmBuildMode(Entity& buildArea, Entity& player, const SetBuildMode& msg) {
-		auto confirmedStartPos = msg.startPos;
-		if (confirmedStartPos == NiPoint3Constant::ZERO) {
-			confirmedStartPos = player.GetPosition();
-		}
-
-		if (auto* const editor = player.GetComponent<PropertyEditorComponent>()) editor->SetBuildMode(msg.start);
-
-		LOG("Sending build mode confirm (%i): (%d) (%i) (%d) (%i) (%llu)", buildArea.GetLOT(), msg.start, msg.distanceType, msg.modePaused, msg.modeValue, msg.playerId);
-
-		SetBuildModeConfirmed confirmed;
-		confirmed.target = buildArea.GetObjectID();
-		confirmed.start = msg.start;
-		confirmed.warnVisitors = !msg.start; // as a live server answered: false going in, true coming out
-		confirmed.modePaused = msg.modePaused;
-		confirmed.modeValue = msg.modeValue;
-		confirmed.playerId = msg.playerId;
-		confirmed.startPos = confirmedStartPos;
-		// Only the builder: another player building on the same property must not be put in (or out of) build mode
-		confirmed.Send(player.GetSystemAddress());
-	}
-
 	void SetBuildModeConfirmed::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(start);
 		bitStream.Write(warnVisitors);

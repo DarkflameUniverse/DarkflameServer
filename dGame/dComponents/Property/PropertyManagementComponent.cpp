@@ -440,14 +440,15 @@ bool PropertyManagementComponent::MsgDoneArrangingWithItem(GameMessages::NetGame
 bool PropertyManagementComponent::MsgSetBuildMode(GameMessages::NetGameMsgEvent<GameMessages::SetBuildMode>& event) {
 	// A player sets their own build mode
 	auto* const player = event.sender;
-	if (!player || player->GetObjectID() != event.msg.playerId || !player->GetCharacter()) {
+	auto* const editor = player ? player->GetComponent<PropertyEditorComponent>() : nullptr;
+	if (!editor || player->GetObjectID() != event.msg.playerId) {
 		LOG("Player %llu of a build mode change is not the player that sent it", event.msg.playerId);
 		return false;
 	}
 	// Going out is always possible (a player who lost the right to build still leaves)
 	if (event.msg.start && (!CanBuild(*player) || !IsArranging(*player))) return false;
 
-	GameMessages::ConfirmBuildMode(*m_Parent, *player, event.msg);
+	editor->ConfirmBuildMode(*m_Parent, event.msg);
 	return true;
 }
 
