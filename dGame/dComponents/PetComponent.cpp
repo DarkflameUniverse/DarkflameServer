@@ -90,11 +90,22 @@ void PetComponent::LoadConfigData() {
 
 void PetComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) {
 	const bool tamed = m_Owner != LWOOBJID_EMPTY;
+	const auto ability = tamed ? m_Ability : ePetAbilityType::Invalid;
 
-	outBitStream.Write1(); // Always serialize as dirty for now
+	// Live wrote the block only when its status, ability, interaction or owner changed (95,224 live updates had the
+	// flag 0, mostly while only the pet's physics moved)
+	const bool changed = m_Status != m_WrittenStatus || ability != m_WrittenAbility || m_Interaction != m_WrittenInteraction || m_Owner != m_WrittenOwner;
+	outBitStream.Write(bIsInitialUpdate || changed);
+	if (!bIsInitialUpdate && !changed) return;
+	if (!bIsInitialUpdate) {
+		m_WrittenStatus = m_Status;
+		m_WrittenAbility = ability;
+		m_WrittenInteraction = m_Interaction;
+		m_WrittenOwner = m_Owner;
+	}
 
 	outBitStream.Write<uint32_t>(m_Status);
-	outBitStream.Write(tamed ? m_Ability : ePetAbilityType::Invalid); // Something with the overhead icon?
+	outBitStream.Write(ability); // Something with the overhead icon?
 
 	const bool interacting = m_Interaction != LWOOBJID_EMPTY;
 

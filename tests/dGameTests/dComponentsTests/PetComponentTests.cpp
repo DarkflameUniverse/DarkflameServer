@@ -49,6 +49,7 @@ TEST_F(PetTest, PlacementNewAddComponentTest) {
 // The client reads the names bit on every update while the pet is dirty (as live wrote it); DLU wrote it only on
 // construction, so the client took the next component's first bit for it
 TEST_F(PetTest, UpdateWritesTheNamesBit) {
+	petComponent->SetStatus(2); // the block is written only when it changed
 	petComponent->Serialize(bitStream, false);
 	// dirty, status, ability, interaction, owner, names
 	EXPECT_EQ(bitStream.GetNumberOfBitsUsed(), 1u + 32 + 32 + 1 + 1 + 1);

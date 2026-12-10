@@ -79,6 +79,8 @@ TEST_F(ReplicaLiveObjectTest, WildPetStatusIsLive) {
 	auto* const component = pet.AddComponent<PetComponent>(-1);
 	component->SetStatus(2);
 	EXPECT_EQ(Serialized(*component), FromHex("81000000000000000", 68));
+	// Live, idx 10666: the same pet's next update, nothing of the pet block changed: its flag 0
+	EXPECT_EQ(Serialized(*component), "0");
 }
 
 // Live (GruntMonkey, Forbidden Valley hidden treasure, idx 4450; LOT 5641): a tamed pet's construction left the combat
