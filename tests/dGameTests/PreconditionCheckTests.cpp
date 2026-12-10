@@ -15,6 +15,9 @@
 #include "MiniGameControlComponent.h"
 #include "EntityManager.h"
 #include "Preconditions.h"
+#include "PetComponent.h"
+#include "PetControlComponent.h"
+#include "PlayerPetTamingComponent.h"
 #include "eReplicaComponentType.h"
 
 #include <gtest/gtest.h>
@@ -110,6 +113,41 @@ TEST_F(PreconditionCheckTests, ARowOutsideItsContextsPasses) {
 // Type 19 passes while the player interacts with nothing
 TEST_F(PreconditionCheckTests, NoInteractionPassesWhenNothingIsGoingOn) {
 	EXPECT_TRUE(Preconditions::Check(player.get(), Row(PreconditionType::NoInteraction, "1", 1, 253)));
+}
+
+// Types 18 and 19 and the pet deployed check read the player's own pet components: the pet that is out and the pet being
+// tamed
+TEST_F(PreconditionCheckTests, PetChecksReadThePlayersPetComponents) {
+	CDClientDatabase::ExecuteDML("CREATE TABLE Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	auto* const petControl = player->AddComponent<PetControlComponent>(-1);
+	auto* const petTaming = player->AddComponent<PlayerPetTamingComponent>(-1);
+	constexpr LWOOBJID PET = 0x0000400000000100LL;
+	info.lot = 3261;
+	Entity pet(PET, info);
+	pet.AddComponent<PetComponent>(1);
+	Game::entityManager->_addEntity(&pet);
+
+	const auto deployed = Row(PreconditionType::PetDeployed, "1", 1, 253);
+	const auto taming = Row(PreconditionType::IsPetTaming, "1", 1, 253);
+	const auto noInteraction = Row(PreconditionType::NoInteraction, "1", 1, 253);
+	EXPECT_FALSE(Preconditions::Check(player.get(), deployed));
+	EXPECT_FALSE(Preconditions::Check(player.get(), taming));
+	EXPECT_TRUE(Preconditions::Check(player.get(), noInteraction));
+
+	petControl->SetActivePet(PET);
+	EXPECT_TRUE(Preconditions::Check(player.get(), deployed));
+	petControl->ClearActivePet(PET);
+	EXPECT_FALSE(Preconditions::Check(player.get(), deployed));
+
+	petTaming->SetTamingPet(PET);
+	EXPECT_TRUE(Preconditions::Check(player.get(), taming));
+	EXPECT_FALSE(Preconditions::Check(player.get(), noInteraction));
+	petTaming->ClearTamingPet(PET);
+	EXPECT_FALSE(Preconditions::Check(player.get(), taming));
+	EXPECT_TRUE(Preconditions::Check(player.get(), noInteraction));
+
+	Game::entityManager->_removeEntity(PET);
 }
 
 // Types 16 and 17: a player who has not done the licence mission has licence level 0

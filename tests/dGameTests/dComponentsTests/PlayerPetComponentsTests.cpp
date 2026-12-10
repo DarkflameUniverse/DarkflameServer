@@ -263,9 +263,7 @@ TEST_F(PlayerPetReceivedTests, TheActivePetIsTheOwnersOnly) {
 
 	SetOut(TAMER);
 	EXPECT_EQ(ownerControl->GetActivePet(), petComponent);
-	EXPECT_EQ(PetComponent::GetActivePet(TAMER), petComponent);
 	EXPECT_EQ(otherControl->GetActivePet(), nullptr);
-	EXPECT_EQ(PetComponent::GetActivePet(OTHER), nullptr);
 
 	// despawned: no pet is out
 	petComponent->Deactivate();
@@ -298,7 +296,7 @@ TEST_F(PlayerPetReceivedTests, AnOwnerLeavingWithThePetOutLeavesNothingBehind) {
 	SetOut(TAMER);
 	Game::entityManager->_removeEntity(TAMER);
 	tamer.reset();
-	EXPECT_EQ(PetComponent::GetActivePet(TAMER), nullptr);
+	EXPECT_EQ(Game::entityManager->GetEntity(TAMER), nullptr); // the pet that was out was kept on the player
 	petComponent->Deactivate();
 	EXPECT_EQ(other->GetComponent<PetControlComponent>()->GetActivePet(), nullptr);
 }
@@ -346,8 +344,6 @@ TEST_F(PlayerPetReceivedTests, TwoPlayersTameDifferentPets) {
 	otherTaming->SetTamingPet(SECOND);
 	EXPECT_EQ(tamerTaming->GetTamingPet(), petComponent);
 	EXPECT_EQ(otherTaming->GetTamingPet(), secondPet);
-	EXPECT_EQ(PetComponent::GetTamingPet(TAMER), petComponent);
-	EXPECT_EQ(PetComponent::GetTamingPet(OTHER), secondPet);
 
 	// the tamer leaves the minigame: the other player is still taming theirs
 	GameMessages::ClientExitTamingMinigame exit;
@@ -368,7 +364,7 @@ TEST_F(PlayerPetReceivedTests, ATamerLeavingMidTamingLeavesNothingBehind) {
 	SetTaming(TAMER);
 	Game::entityManager->_removeEntity(TAMER);
 	tamer.reset();
-	EXPECT_EQ(PetComponent::GetTamingPet(TAMER), nullptr);
+	EXPECT_EQ(Game::entityManager->GetEntity(TAMER), nullptr); // the taming was kept on the player
 	EXPECT_EQ(other->GetComponent<PlayerPetTamingComponent>()->GetTamingPet(), nullptr);
 	GameMessages::ClientExitTamingMinigame exit;
 	EXPECT_FALSE(Deliver(exit, *other, other.get()));

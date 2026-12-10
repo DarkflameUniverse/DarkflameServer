@@ -158,7 +158,8 @@ namespace {
 		carried.targetInstance = order.targetInstance;
 		carried.characterId = playerId;
 		carried.seamless = order.seamless;
-		if (auto* pet = PetComponent::GetActivePet(playerId)) carried.petItemId = pet->GetItemId();
+		const auto* const petControl = player->GetComponent<PetControlComponent>();
+		if (auto* pet = petControl ? petControl->GetActivePet() : nullptr) carried.petItemId = pet->GetItemId();
 		// Where they stand: the saved character doesn't keep it on properties (or Moon Base)
 		if (auto* physics = player->GetComponent<ControllablePhysicsComponent>()) {
 			const auto& position = physics->GetPosition();

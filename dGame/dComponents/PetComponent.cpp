@@ -1427,18 +1427,6 @@ void PetComponent::SetAbility(ePetAbilityType value) {
 	m_Ability = value;
 }
 
-PetComponent* PetComponent::GetTamingPet(LWOOBJID tamer) {
-	auto* const player = Game::entityManager->GetEntity(tamer);
-	const auto* const taming = player ? player->GetComponent<PlayerPetTamingComponent>() : nullptr;
-	return taming ? taming->GetTamingPet() : nullptr;
-}
-
-PetComponent* PetComponent::GetActivePet(LWOOBJID owner) {
-	auto* const player = Game::entityManager->GetEntity(owner);
-	const auto* const petControl = player ? player->GetComponent<PetControlComponent>() : nullptr;
-	return petControl ? petControl->GetActivePet() : nullptr;
-}
-
 Entity* PetComponent::GetParentEntity() const {
 	return m_Parent;
 }
