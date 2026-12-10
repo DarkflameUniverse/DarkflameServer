@@ -46,6 +46,7 @@
 #include "MessageType/Game.h"
 #include "PlayerMessages.h"
 #include <ctime>
+#include <algorithm>
 #include <cmath>
 #include <ranges>
 #include "Entity.h"
@@ -369,6 +370,10 @@ void CharacterComponent::LoadFromSaveData(const tinyxml2::XMLDocument& doc) {
 	// cc: the coins (none when it is missing or not a number, as the client reads it)
 	m_Coins = 0;
 	character->QueryAttribute("cc", &m_Coins);
+	// cm: the most coins the player can hold, the largest int64 without it (the client reads it only when it is
+	// there). Coins already above it stay until they change.
+	m_MaxCoins = std::numeric_limits<int64_t>::max();
+	character->QueryAttribute("cm", &m_MaxCoins);
 
 	// <ue>: the unlocked emotes
 	m_UnlockedEmotes.clear();
@@ -573,9 +578,9 @@ void CharacterComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
 	character->SetAttribute("ttip", m_TooltipFlags);
 	// Live wrote these on every character (450 of 450 saves that had been saved once); the client reads them in
 	// LWOCharacterComponent::LoadFromSaveData.
-	// cm, the most coins the character can hold: always 9223372036854775807 on live, the client's own value without
-	// it. Nothing here caps coins by it, and one that is already in the save is left as it is.
-	if (!character->FindAttribute("cm")) character->SetAttribute("cm", std::numeric_limits<int64_t>::max());
+	// cm, the most coins the character can hold (GetMaxCoins): always 9223372036854775807 on live, the client's own
+	// value without it. One that is already in the save is left as it is.
+	if (!character->FindAttribute("cm")) character->SetAttribute("cm", m_MaxCoins);
 	// edit, the editor level: the client takes anything but 0 as the editor being on. The account's GM level for an
 	// account at editor_gm_level (9 unless set) or above, 0 for everyone else
 	RefreshEditorLevel();
@@ -1769,12 +1774,15 @@ GameMessages::SetCurrency CharacterComponent::MakeSetCurrency(const LWOOBJID pla
 
 void CharacterComponent::SetCoins(int64_t coins, const eLootSourceType coinSource, const CoinSource& source) {
 	if (coins < 0) coins = 0;
+	// What does not fit is lost; live still told the client the coins asked for (a wallet at its most that picked
+	// up 1 coin was sent its most plus 1), and the client stops them at the most too
+	const auto kept = std::max<int64_t>(0, std::min(coins, m_MaxCoins));
 
-	EconomyLedger::RecordCoins(m_Character ? m_Character->GetID() : LWOOBJID_EMPTY, coins - m_Coins, coinSource);
-	const auto gained = coins > m_Coins ? static_cast<uint64_t>(coins - m_Coins) : 0;
-	m_Coins = coins;
+	EconomyLedger::RecordCoins(m_Character ? m_Character->GetID() : LWOOBJID_EMPTY, kept - m_Coins, coinSource);
+	const auto gained = kept > m_Coins ? static_cast<uint64_t>(kept - m_Coins) : 0;
+	m_Coins = kept;
 
-	MakeSetCurrency(m_Parent->GetObjectID(), m_Coins, coinSource, source).SendToClient(m_Parent->GetSystemAddress());
+	MakeSetCurrency(m_Parent->GetObjectID(), coins, coinSource, source).SendToClient(m_Parent->GetSystemAddress());
 
 	// Live followed every coin gain with CurrencyCollected (the amount gained); losses had none
 	if (gained > 0) UpdatePlayerStatistic(CurrencyCollected, gained);
