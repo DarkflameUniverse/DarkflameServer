@@ -10,7 +10,6 @@
 #include "EntityManager.h"
 #include "InventoryMessages.h"
 #include "Loot.h"
-#include "TeamManager.h"
 #include "TeamsComponent.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "PacketTestUtils.h"
@@ -79,15 +78,15 @@ protected:
 
 	// The world's handling of the chat server's update and delete
 	void UpdateTeam(const LWOOBJID teamID, const char lootOption, const std::vector<LWOOBJID>& members) {
-		TeamManager::Instance()->UpdateTeam(teamID, lootOption, members);
+		TeamsComponent::OnTeamUpdate(teamID, static_cast<uint8_t>(lootOption), members);
 	}
 
-	void DeleteTeam(const LWOOBJID teamID) { TeamManager::Instance()->DeleteTeam(teamID); }
+	void DeleteTeam(const LWOOBJID teamID) { TeamsComponent::OnTeamDeleted(teamID); }
 
 	// The team members as the world knows them for a player (empty: not on a team)
 	std::vector<LWOOBJID> MembersOf(const LWOOBJID player) {
-		const auto* const team = TeamManager::Instance()->GetTeam(player);
-		return team ? team->members : std::vector<LWOOBJID>{};
+		const auto* const team = TeamsComponent::GetTeam(player);
+		return team ? team->GetMembers() : std::vector<LWOOBJID>{};
 	}
 
 	// One item dropped for `player` with their team: who it was for, and the DropClientLoot sent

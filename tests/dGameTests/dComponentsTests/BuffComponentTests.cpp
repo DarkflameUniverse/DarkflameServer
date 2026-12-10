@@ -11,7 +11,6 @@
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "PacketTestUtils.h"
 #include "EntityManager.h"
-#include "TeamManager.h"
 #include "TeamsComponent.h"
 #include "tinyxml2.h"
 
@@ -125,13 +124,13 @@ TEST_F(BuffComponentTest, TeamBuffGoesToTeammates) {
 	auto* const casterBuffs = caster->AddComponent<BuffComponent>(-1);
 	auto* const teammateBuffs = teammate->AddComponent<BuffComponent>(-1);
 	constexpr LWOOBJID teamID = 78;
-	TeamManager::Instance()->UpdateTeam(teamID, 0, { caster->GetObjectID(), teammate->GetObjectID(), 288300744895900399 });
+	TeamsComponent::OnTeamUpdate(teamID, 0, { caster->GetObjectID(), teammate->GetObjectID(), 288300744895900399 });
 
 	const auto sent = AddBuffs([&] {
 		casterBuffs->ApplyBuff(10, 60.0f, caster->GetObjectID(), false, false, true, false, true, false, false, false, true);
 	});
 	EXPECT_TRUE(teammateBuffs->HasBuff(10));
-	TeamManager::Instance()->DeleteTeam(teamID);
+	TeamsComponent::OnTeamDeleted(teamID);
 
 	ASSERT_EQ(sent.size(), 2u);
 	EXPECT_EQ(sent[0].target, caster->GetObjectID());
@@ -151,10 +150,10 @@ TEST_F(BuffComponentTest, OwnBuffStaysOnItsTarget) {
 	auto* const casterBuffs = caster->AddComponent<BuffComponent>(-1);
 	auto* const teammateBuffs = teammate->AddComponent<BuffComponent>(-1);
 	constexpr LWOOBJID teamID = 79;
-	TeamManager::Instance()->UpdateTeam(teamID, 0, { caster->GetObjectID(), teammate->GetObjectID() });
+	TeamsComponent::OnTeamUpdate(teamID, 0, { caster->GetObjectID(), teammate->GetObjectID() });
 
 	const auto sent = AddBuffs([&] { casterBuffs->ApplyBuff(8, 60.0f, caster->GetObjectID()); });
-	TeamManager::Instance()->DeleteTeam(teamID);
+	TeamsComponent::OnTeamDeleted(teamID);
 
 	EXPECT_EQ(sent.size(), 1u);
 	EXPECT_FALSE(teammateBuffs->HasBuff(8));
@@ -383,12 +382,12 @@ TEST_F(BuffComponentTest, LeavingATeamTakesTheTeamBuffCopies) {
 	auto* const leaverBuffs = leaver->AddComponent<BuffComponent>(-1);
 	auto* const stayerBuffs = stayer->AddComponent<BuffComponent>(-1);
 	constexpr LWOOBJID teamID = 80;
-	TeamManager::Instance()->UpdateTeam(teamID, 0, { caster->GetObjectID(), leaver->GetObjectID(), stayer->GetObjectID() });
+	TeamsComponent::OnTeamUpdate(teamID, 0, { caster->GetObjectID(), leaver->GetObjectID(), stayer->GetObjectID() });
 	casterBuffs->ApplyBuff(10, 60.0f, caster->GetObjectID(), false, false, true, false, true, false, false, false, true);
 	ASSERT_TRUE(leaverBuffs->HasBuff(10));
 
 	const auto removed = RemoveBuffs([&] {
-		TeamManager::Instance()->UpdateTeam(teamID, 0, { caster->GetObjectID(), stayer->GetObjectID() });
+		TeamsComponent::OnTeamUpdate(teamID, 0, { caster->GetObjectID(), stayer->GetObjectID() });
 	});
 	EXPECT_TRUE(removed.empty());
 	EXPECT_FALSE(leaverBuffs->HasBuff(10));
@@ -396,10 +395,10 @@ TEST_F(BuffComponentTest, LeavingATeamTakesTheTeamBuffCopies) {
 	EXPECT_TRUE(casterBuffs->HasBuff(10));
 
 	// Down to one: the team is gone for everyone
-	TeamManager::Instance()->UpdateTeam(teamID, 0, { caster->GetObjectID() });
+	TeamsComponent::OnTeamUpdate(teamID, 0, { caster->GetObjectID() });
 	EXPECT_FALSE(stayerBuffs->HasBuff(10));
 	EXPECT_TRUE(casterBuffs->HasBuff(10));
-	TeamManager::Instance()->DeleteTeam(teamID);
+	TeamsComponent::OnTeamDeleted(teamID);
 }
 
 // A character saved with 0 health and 0 armor is not in the death state while it loads: its items' buffs go on

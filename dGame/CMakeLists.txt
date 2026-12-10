@@ -3,7 +3,6 @@ set(DGAME_SOURCES "Character.cpp"
 		"EntityManager.cpp"
 		"LeaderboardManager.cpp"
 		"PlayerManager.cpp"
-		"TeamManager.cpp"
 		"User.cpp"
 		"UserManager.cpp")
 

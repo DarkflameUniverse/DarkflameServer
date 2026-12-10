@@ -18,7 +18,6 @@
 #include "Database.h"
 #include "GameDatabase/TestSQL/TestSQLDatabase.h"
 #include "BuildingMessages.h"
-#include "TeamManager.h"
 #include "TeamsComponent.h"
 #include "CDObjectsTable.h"
 #include "ReceivedMsg.h"
@@ -473,7 +472,7 @@ TEST_F(InventoryReceivedTests, TeamPickupGivesTheOwnerTheItemAndTheOthersForgetI
 	mate.AddComponent<CharacterComponent>(-1, &mateCharacter, ClientAddress())->InitializeStatisticsFromString("");
 	Game::entityManager->_addEntity(&mate);
 	constexpr LWOOBJID TEAM = 0x1000000000000fffLL;
-	TeamManager::Instance()->UpdateTeam(TEAM, 0, { PLAYER, mate.GetObjectID() });
+	TeamsComponent::OnTeamUpdate(TEAM, 0, { PLAYER, mate.GetObjectID() });
 
 	// The same drop, announced to both; it is the first player's loot
 	inventory->AddDroppedLoot({ 0x540, HAT, 1, 0 });
@@ -488,7 +487,7 @@ TEST_F(InventoryReceivedTests, TeamPickupGivesTheOwnerTheItemAndTheOthersForgetI
 	EXPECT_TRUE(inventory->GetDroppedLoot().empty());
 	EXPECT_TRUE(mateInventory->GetDroppedLoot().empty());
 
-	TeamManager::Instance()->DeleteTeam(TEAM);
+	TeamsComponent::OnTeamDeleted(TEAM);
 	Game::entityManager->_removeEntity(mate.GetObjectID());
 	mate.SetCharacter(nullptr);
 }

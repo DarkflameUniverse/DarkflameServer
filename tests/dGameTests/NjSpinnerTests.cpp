@@ -6,7 +6,6 @@
 #include "Entity.h"
 #include "EntityManager.h"
 #include "Spawner.h"
-#include "TeamManager.h"
 #include "TeamsComponent.h"
 #include "dZoneManager.h"
 #include "dpEntity.h"
@@ -118,9 +117,9 @@ TEST_F(NjSpinnerTests, TheChestRewardsTheWholeTeam) {
 	EXPECT_EQ(MinigameTreasureChestServer::Rewarded(user), std::vector<Entity*>{ user });
 
 	constexpr LWOOBJID teamID = 77;
-	TeamManager::Instance()->UpdateTeam(teamID, 0, { user->GetObjectID(), teammate->GetObjectID(), 288300744895900399 });
+	TeamsComponent::OnTeamUpdate(teamID, 0, { user->GetObjectID(), teammate->GetObjectID(), 288300744895900399 });
 	EXPECT_EQ(chest.CalculateActivityRating(user, user->GetObjectID()), 3u);
 	const auto rewarded = MinigameTreasureChestServer::Rewarded(user);
 	EXPECT_EQ(rewarded, (std::vector<Entity*>{ user, teammate }));
-	TeamManager::Instance()->DeleteTeam(teamID);
+	TeamsComponent::OnTeamDeleted(teamID);
 }
