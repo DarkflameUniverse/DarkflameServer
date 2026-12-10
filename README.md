@@ -95,6 +95,9 @@ A web dashboard for running and moderating a server, started and supervised by m
   the modular build move and take-apart live in the inventory component, and the news screen's top properties are sent by
   the character component from a property utility, each with tests; a modular build always records its creator, and
   SelectSkill and ConfirmDonationOnPlayer refuse a truncated payload like every other message.
+  Pets: the player's pet list and its `<pet>` save, the pet that is out, summoning and sending it back belong to the
+  player's pet control component, and the pet being tamed to the player's pet taming component (no more static pet
+  maps); the saved `<pet>` section is unchanged, with round trip tests.
 * **Replica updates as live wrote them (2026-12-09):** the blocks live wrote differently now match it: an enemy's
   combat AI with its 0 health, a player's forced movement with the current activity, no combat AI in a tamed pet's
   construction, the driver's ping and wheel lock in vehicle frames, a sound trigger's mixer result, and the shooting
