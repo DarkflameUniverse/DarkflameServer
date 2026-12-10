@@ -22,6 +22,7 @@
 #include "MissionComponent.h"
 #include "Mission.h"
 #include "ObjectMessages.h"
+#include "02_server/Map/General/PoiMission.h"
 #include "ProximityMonitorComponent.h"
 #include "ScriptComponent.h"
 #include "ScriptMessages.h"
@@ -323,10 +324,12 @@ TEST_F(ComponentDispatchTests, AnObjectWithoutCombatAIHasNoTargets) {
 	EXPECT_EQ(object->GetComponent<BaseCombatAIComponent>(), nullptr);
 }
 
-// The points of interest: an object with a POI (its level config) counts as explored for whoever enters it
+// The points of interest: an object with a POI (its level config) and the point of interest script counts as explored
+// for whoever enters it
 class PoiTests : public ComponentDispatchTests {
 protected:
 	MissionComponent* missions{};
+	PoiMission poiScript;
 
 	void SetUp() override {
 		ComponentDispatchTests::SetUp();
@@ -353,14 +356,23 @@ protected:
 
 TEST_F(PoiTests, EnteringAPointOfInterestExploresIt) {
 	Make();
+	object->AddComponent<ScriptComponent>(-1)->SetScript(&poiScript);
 	object->SetVar<std::u16string>(u"POI", u"poiOne");
 	EXPECT_EQ(Progress(), 0u);
 	object->OnCollisionPhantom(PLAYER);
 	EXPECT_EQ(Progress(), 1u);
 }
 
+// The level's point of interest script is this one
+TEST_F(PoiTests, TheLevelsPointOfInterestScriptIsFound) {
+	Make();
+	auto* const found = CppScripts::GetScript(object.get(), "scripts\\02_server\\Map\\General\\L_POI_MISSION.lua");
+	EXPECT_NE(dynamic_cast<PoiMission*>(found), nullptr);
+}
+
 TEST_F(PoiTests, AnotherPointOfInterestDoesNotCount) {
 	Make();
+	object->AddComponent<ScriptComponent>(-1)->SetScript(&poiScript);
 	object->SetVar<std::u16string>(u"POI", u"poiTwo");
 	object->OnCollisionPhantom(PLAYER);
 	EXPECT_EQ(Progress(), 0u);
@@ -368,6 +380,7 @@ TEST_F(PoiTests, AnotherPointOfInterestDoesNotCount) {
 
 TEST_F(PoiTests, AnObjectWithoutOneExploresNothing) {
 	Make();
+	object->AddComponent<ScriptComponent>(-1)->SetScript(&poiScript);
 	object->OnCollisionPhantom(PLAYER);
 	EXPECT_EQ(Progress(), 0u);
 }

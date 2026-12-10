@@ -73,6 +73,7 @@
 #include "02_server/Map/General/SpinnersVol.h"
 #include "02_server/Map/General/StoryBoxInteractServer.h"
 #include "02_server/Map/General/TokenConsoleServer.h"
+#include "02_server/Map/General/PoiMission.h"
 #include "02_server/Map/General/TouchMissionUpdateServer.h"
 #include "02_server/Map/General/VisToggleNotifierServer.h"
 #include "02_server/Map/General/WavesManagerServer.h"
@@ -161,6 +162,7 @@ TEST_F(ScriptConversion12cTests, EveryConvertedScriptRegistersItsMessages) {
 	ExpectRegistered<NjhubLavaPlayerDeathTrigger>({ COLLISION_PHANTOM });
 	ExpectRegistered<NjRailSwitch>({ REQUEST_USE });
 	ExpectRegistered<PetDigServer>({ DIE });
+	ExpectRegistered<PoiMission>({ COLLISION_PHANTOM });
 	ExpectRegistered<PropertyPlatform>({ REQUEST_USE });
 	ExpectRegistered<QbEnemyStunner>({ TIMER_DONE });
 	ExpectRegistered<QbSpawner>({ FIRE_EVENT_SERVER_SIDE, TIMER_DONE, CHILD_LOADED });

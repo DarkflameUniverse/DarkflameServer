@@ -24,6 +24,7 @@ set(DSCRIPTS_SOURCES_02_SERVER_MAP_GENERAL
 	"QbSpawner.cpp"
 	"SimpleMoverSwitch.cpp"
 	"SimpleOnceOnlyMoverSpinnerEvent.cpp"
+	"PoiMission.cpp"
 	"SpinnersVol.cpp"
 	"StoryBoxInteractServer.cpp"
 	"TokenConsoleServer.cpp"
