@@ -155,6 +155,12 @@ A web dashboard for running and moderating a server, started and supervised by m
   is no longer passed to every shooting gallery in the zone: live (Cannon Cove) the client answers the retry and exit
   boxes to the zone control, whose script already tells the cannon, and its own stop box to the cannon, whose
   component takes it. Pinned by tests before the move.
+  Position updates (2026-12-10): the client's position update is handled by the physics components, as in the client:
+  the controllable physics of the player takes it (the possessed object first, then the distance statistics, the
+  player's own physics, the ghost reference point, the serialization and the script notification, in that order), the
+  vehicle physics takes a driver's update for the car, and a mount's controllable physics takes a rider's. WorldServer
+  only hands the packet to the player's physics. Pinned by tests (player, car, mount, platform, rail, a car not yet
+  possessed) before the move; nothing about racing changed.
 * **Replica updates as live wrote them (2026-12-09):** the blocks live wrote differently now match it: an enemy's
   combat AI with its 0 health, a player's forced movement with the current activity, no combat AI in a tamed pet's
   construction, the driver's ping and wheel lock in vehicle frames, a sound trigger's mixer result, and the shooting
