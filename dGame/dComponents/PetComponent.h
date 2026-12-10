@@ -409,6 +409,14 @@ private:
 	ePetAbilityType m_Ability;
 
 	/**
+	 * The status, ability, interaction and owner the last update wrote (the block is left out while they are the same)
+	 */
+	uint32_t m_WrittenStatus = 67108866;
+	ePetAbilityType m_WrittenAbility = ePetAbilityType::Invalid;
+	LWOOBJID m_WrittenInteraction = LWOOBJID_EMPTY;
+	LWOOBJID m_WrittenOwner = LWOOBJID_EMPTY;
+
+	/**
 	 * The time an entity has left to complete the minigame
 	 */
 	float m_Timer;
