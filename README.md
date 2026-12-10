@@ -129,6 +129,16 @@ A web dashboard for running and moderating a server, started and supervised by m
   TeamAddPlayer; TeamRemovePlayer as they leave), with the activity's no loot on death, and the player's invite team
   disbands (TeamRemovePlayer with disband to its members, as the live capture); the chat server no longer makes a
   team as a match starts.
+  Death and leaving the world (2026-12-10): an object's death after a smash or a kill is its destroyable
+  component's, as the client's (the die callbacks, Die to the object, its spawner told, the object destroyed now or
+  after the 12 second death animation, the QB show-bricks spawners); the character component counts TimesSmashed on
+  Die and the possessor component gets off its mount on Die (every death, not only a smash); Resurrect is the
+  destroyable component's. A player leaving (a disconnect or a zone change) runs each component's Preshutdown before
+  the save: the character component tells the property, the zone control object, every scripted activity, build
+  border and quickbuild (PlayerExit, each once), so the property ends their building, the minigame takes them off its
+  team, a border ends their build session and a quickbuild they were building gives its items back; their trade ends
+  (nothing can change hands after the save), they leave the local team and their skills in flight end. Pinned by
+  tests before the move.
 * **Replica updates as live wrote them (2026-12-09):** the blocks live wrote differently now match it: an enemy's
   combat AI with its 0 health, a player's forced movement with the current activity, no combat AI in a tamed pet's
   construction, the driver's ping and wheel lock in vehicle frames, a sound trigger's mixer result, and the shooting
