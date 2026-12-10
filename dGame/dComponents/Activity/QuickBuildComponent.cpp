@@ -1,4 +1,5 @@
 #include "QuickBuildComponent.h"
+#include "FlagComponent.h"
 #include "ScriptMessages.h"
 #include "CDClientManager.h"
 #include "CDRebuildComponentTable.h"
@@ -602,13 +603,13 @@ void QuickBuildComponent::CompleteQuickBuild(Entity* const user) {
 	m_Parent->TriggerEvent(eTriggerEventType::REBUILD_COMPLETE, user);
 
 	// Set flag
-	auto* character = user->GetCharacter();
+	auto* const flagComponent = user->GetComponent<FlagComponent>();
 
-	if (character != nullptr) {
+	if (flagComponent != nullptr) {
 		const auto flagNumber = m_Parent->GetVar<int32_t>(u"quickbuild_single_build_player_flag");
 
 		if (flagNumber != 0) {
-			character->SetPlayerFlag(flagNumber, true);
+			flagComponent->SetFlag(flagNumber, true);
 		}
 	}
 	RenderComponent::PlayAnimation(user, u"rebuild-celebrate", 1.09f);

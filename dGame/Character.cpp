@@ -349,16 +349,6 @@ void Character::OnStaleSave() {
 	}
 }
 
-void Character::SetPlayerFlag(const uint32_t flagId, const bool value) {
-	auto* const flags = m_OurEntity ? m_OurEntity->GetComponent<FlagComponent>() : nullptr;
-	if (flags) flags->SetFlag(flagId, value);
-}
-
-bool Character::GetPlayerFlag(const uint32_t flagId) const {
-	const auto* const flags = m_OurEntity ? m_OurEntity->GetComponent<FlagComponent>() : nullptr;
-	return flags && flags->GetFlag(flagId);
-}
-
 void Character::SaveXmlRespawnCheckpoints() {
 	//Export our respawn points:
 	auto* const obj = m_Doc.FirstChildElement("obj");

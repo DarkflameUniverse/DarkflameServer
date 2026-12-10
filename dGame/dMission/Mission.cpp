@@ -1,4 +1,5 @@
 #include "Mission.h"
+#include "FlagComponent.h"
 #include "ChatServerLink.h"
 
 #include <algorithm>
@@ -122,7 +123,7 @@ void Mission::LoadFromXmlDone(const tinyxml2::XMLElement& element) {
 void Mission::LoadFromXmlCur(const tinyxml2::XMLElement& element) {
 	if (m_Unknown) m_SavedCur = CopyElement(element);
 
-	const auto* const character = GetCharacter();
+	const auto* const flagComponent = GetAssociate()->GetComponent<FlagComponent>();
 	// Start custom XML
 	if (element.Attribute("state") != nullptr) {
 		m_State = static_cast<eMissionState>(element.IntAttribute("state", -1));
@@ -165,10 +166,10 @@ void Mission::LoadFromXmlCur(const tinyxml2::XMLElement& element) {
 			}
 
 			curTask->SetUnique(uniques);
-		} else if (type == eMissionTaskType::PLAYER_FLAG) {
+		} else if (type == eMissionTaskType::PLAYER_FLAG && flagComponent) {
 			int32_t progress = 0; // Update the progress to not include session flags which are unset between logins
 			for (const auto flag : curTask->GetAllTargets()) {
-				if (character->GetPlayerFlag(flag)) progress++;
+				if (flagComponent->GetFlag(flag)) progress++;
 			}
 			curTask->SetProgress(progress, false);
 		}
@@ -450,8 +451,9 @@ void Mission::Catchup() {
 				}
 			}
 		} else if (type == eMissionTaskType::PLAYER_FLAG) {
+			const auto* const flagComponent = GetAssociate()->GetComponent<FlagComponent>();
 			for (int32_t target : task->GetAllTargets()) {
-				const auto flag = GetCharacter()->GetPlayerFlag(target);
+				const auto flag = flagComponent && flagComponent->GetFlag(target);
 
 				if (!flag) {
 					continue;

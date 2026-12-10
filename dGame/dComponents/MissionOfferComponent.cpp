@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include "ScriptComponent.h"
+#include "FlagComponent.h"
 #include <cctype>
 #include <map>
 #include <sstream>
@@ -341,8 +342,8 @@ bool MissionOfferComponent::MsgMissionDialogueOK(GameMessages::NetGameMsgEvent<G
 	}
 
 	if (Game::config->GetValue("allow_players_to_skip_cinematics") != "1"
-		|| !player->GetCharacter()
-		|| !player->GetCharacter()->GetPlayerFlag(ePlayerFlag::DLU_SKIP_CINEMATICS)) return true;
+		|| !player->GetComponent<FlagComponent>()
+		|| !player->GetComponent<FlagComponent>()->GetFlag(ePlayerFlag::DLU_SKIP_CINEMATICS)) return true;
 	player->AddCallbackTimer(0.5f, [player]() {
 		if (!player) return;
 		GameMessages::EndCinematic endCinematic;

@@ -61,22 +61,22 @@ protected:
 
 TEST_F(SetFlagServerOnlyTests, ClientCannotSetAServerOnlyFlag) {
 	ClientSetsFlag(SERVER_ONLY_FLAG, true);
-	EXPECT_FALSE(character->GetPlayerFlag(SERVER_ONLY_FLAG));
+	EXPECT_FALSE(entity->GetComponent<FlagComponent>()->GetFlag(SERVER_ONLY_FLAG));
 }
 
 // A flag the server set stays set: the client cannot clear it either, and nothing saved is dropped
 TEST_F(SetFlagServerOnlyTests, ClientCannotClearAServerOnlyFlag) {
-	character->SetPlayerFlag(SERVER_ONLY_FLAG, true);
+	entity->GetComponent<FlagComponent>()->SetFlag(SERVER_ONLY_FLAG, true);
 	ClientSetsFlag(SERVER_ONLY_FLAG, false);
-	EXPECT_TRUE(character->GetPlayerFlag(SERVER_ONLY_FLAG));
+	EXPECT_TRUE(entity->GetComponent<FlagComponent>()->GetFlag(SERVER_ONLY_FLAG));
 }
 
 // Every other flag is set and cleared as before, with or without a PlayerFlags row
 TEST_F(SetFlagServerOnlyTests, OtherFlagsAreStillSetByTheClient) {
 	for (const auto flag : { CLIENT_FLAG, UNLISTED_FLAG }) {
 		ClientSetsFlag(flag, true);
-		EXPECT_TRUE(character->GetPlayerFlag(flag));
+		EXPECT_TRUE(entity->GetComponent<FlagComponent>()->GetFlag(flag));
 		ClientSetsFlag(flag, false);
-		EXPECT_FALSE(character->GetPlayerFlag(flag));
+		EXPECT_FALSE(entity->GetComponent<FlagComponent>()->GetFlag(flag));
 	}
 }

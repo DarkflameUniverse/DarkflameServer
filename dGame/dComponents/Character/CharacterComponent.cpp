@@ -1,5 +1,6 @@
 #include <limits>
 #include "ScriptComponent.h"
+#include "FlagComponent.h"
 #include "CharacterComponent.h"
 #include "WorldPackets.h"
 #include "BitStream.h"
@@ -1467,8 +1468,8 @@ bool CharacterComponent::MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessa
 	zoneReady.SendToClient(sysAddr);
 
 	if (Game::config->GetValue("allow_players_to_skip_cinematics") != "1"
-		|| !entity->GetCharacter()
-		|| !entity->GetCharacter()->GetPlayerFlag(ePlayerFlag::DLU_SKIP_CINEMATICS)) return true;
+		|| !entity->GetComponent<FlagComponent>()
+		|| !entity->GetComponent<FlagComponent>()->GetFlag(ePlayerFlag::DLU_SKIP_CINEMATICS)) return true;
 	entity->AddCallbackTimer(0.5f, [entity, sysAddr]() {
 		if (!entity) return;
 		GameMessages::EndCinematic endCinematic;

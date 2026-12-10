@@ -63,7 +63,7 @@ protected:
 		task.id = FLAG_MISSION;
 		task.taskType = static_cast<uint32_t>(eMissionTaskType::PLAYER_FLAG);
 		task.target = FLAG_TARGET;
-		task.targetGroup = std::to_string(FLAG_TARGET) + "," + std::to_string(OTHER_FLAG_TARGET);
+		task.targetGroup = std::to_string(OTHER_FLAG_TARGET); // the task's flags are its target and its target group
 		task.targetValue = 2;
 		CDClientManager::GetEntriesMutable<CDMissionTasksTable>().push_back(task);
 
@@ -207,6 +207,34 @@ TEST_F(FlagComponentTests, TheClientIsToldOfChanges) {
 	EXPECT_FALSE(sent[1].bFlag);
 	EXPECT_EQ(sent[2].iFlagID, SESSION_FLAG);
 	EXPECT_TRUE(sent[2].bFlag);
+}
+
+// Setting a flag progresses the player's PLAYER_FLAG tasks that name it; clearing one does not
+TEST_F(FlagComponentTests, SettingAFlagProgressesTheFlagMissions) {
+	auto* const missions = player->AddComponent<MissionComponent>(-1);
+	tinyxml2::XMLDocument doc;
+	ASSERT_EQ(doc.Parse(R"(<obj v="1"><mis><done/><cur><m id="993001"><sv v="0"/></m></cur></mis></obj>)"), tinyxml2::XML_SUCCESS);
+	missions->LoadFromSaveData(doc);
+	auto* const mission = missions->GetMission(FLAG_MISSION);
+	ASSERT_NE(mission, nullptr);
+	ASSERT_EQ(mission->GetTasks().size(), 1u);
+
+	flags->SetFlag(FLAG_TARGET, true);
+	EXPECT_EQ(mission->GetTasks()[0]->GetProgress(), 1u);
+	flags->SetFlag(FLAG_TARGET, false);
+	EXPECT_EQ(mission->GetTasks()[0]->GetProgress(), 1u);
+}
+
+// A mission's flag task counts the flags that are set when the missions load: the flags load first
+TEST_F(FlagComponentTests, MissionsLoadedAfterTheFlagsCountThem) {
+	tinyxml2::XMLDocument doc;
+	const auto bucket = std::to_string((1ULL << (FLAG_TARGET % 64)) | (1ULL << (OTHER_FLAG_TARGET % 64)));
+	Load(doc, R"(<obj v="1"><flag><f id=")" + std::to_string(FLAG_TARGET / 64) + R"(" v=")" + bucket + R"("/></flag><mis><done/><cur><m id="993001"><sv v="0"/></m></cur></mis></obj>)");
+	auto* const missions = player->AddComponent<MissionComponent>(-1);
+	missions->LoadFromSaveData(doc);
+	auto* const mission = missions->GetMission(FLAG_MISSION);
+	ASSERT_NE(mission, nullptr);
+	EXPECT_EQ(mission->GetTasks()[0]->GetProgress(), 2u);
 }
 
 TEST_F(FlagComponentTests, RetroactiveFactionFlag) {

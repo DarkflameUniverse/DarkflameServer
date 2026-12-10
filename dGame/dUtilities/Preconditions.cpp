@@ -1,4 +1,5 @@
 #include "Preconditions.h"
+#include "FlagComponent.h"
 
 #include "Game.h"
 #include "Logger.h"
@@ -136,6 +137,7 @@ bool Precondition::ItemCountPasses(const PreconditionType type, const uint32_t h
 
 bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 	auto* character = player->GetCharacter();
+	auto* const flagComponent = player->GetComponent<FlagComponent>();
 	auto [missionComponent, inventoryComponent, destroyableComponent, levelComponent] =
 		player->GetComponentsMut<const MissionComponent, /* not const */ InventoryComponent, const DestroyableComponent, const LevelProgressionComponent>();
 	
@@ -176,7 +178,7 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 	case PreconditionType::PetDeployed:
 		return petControl && petControl->GetActivePet() != nullptr;
 	case PreconditionType::HasFlag:
-		return character->GetPlayerFlag(value);
+		return flagComponent && flagComponent->GetFlag(value);
 	case PreconditionType::WithinShape:
 		return true; // Client checks this one
 	case PreconditionType::InBuild:
@@ -223,7 +225,7 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 		return state == eMissionState::ACTIVE || state == eMissionState::COMPLETE_ACTIVE;
 	}
 	case PreconditionType::DoesNotHaveFlag:
-		return !character->GetPlayerFlag(value);
+		return !flagComponent || !flagComponent->GetFlag(value);
 	default:
 		// LWOPreconditionComponent::CheckPrecondition fails a type it does not know, and logs it. No row of
 		// the table has one.
