@@ -13,12 +13,6 @@
 #include <string_view>
 #include <vector>
 
-class Entity;
-
-namespace GameMessages {
-	struct MoveInventoryBatch;
-}
-
 // The rules and constants of brick by brick building and the model items it works on, as the 1.10.64 client expects
 // them (docs/BuildWorkflow.md). They hold no game state; the player's building session is its BBBComponent, and the
 // property and trading use the same rules.
@@ -71,9 +65,6 @@ namespace BrickByBrick {
 
 	// BlueprintMetadata's brick list: every brick's LOT followed by ':' ("66:" for one 1x4 plate), as live sent it
 	std::u16string BrickList(const std::vector<LOT>& brickLots);
-
-	// MoveInventoryBatch between BRICKS and BRICKS_IN_BBB
-	void MoveBricks(Entity& player, const GameMessages::MoveInventoryBatch& move);
 
 	// Whether an inventory bag saved as a BBB bag loads into the normal one (MODELS_IN_BBB -> MODELS,
 	// BRICKS_IN_BBB -> BRICKS): a build never survives a reload, its items do.
