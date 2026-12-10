@@ -339,6 +339,18 @@ void CharacterComponent::LoadFromSaveData(const tinyxml2::XMLDocument& doc) {
 		LOG("Failed to find char tag while loading XML!");
 		return;
 	}
+
+	// <ue>: the unlocked emotes
+	m_UnlockedEmotes.clear();
+	m_RawEmoteEntries.clear();
+	if (const auto* const emotes = character->FirstChildElement("ue")) {
+		for (const auto* emote = emotes->FirstChildElement(); emote; emote = emote->NextSiblingElement()) {
+			const auto* const id = emote->Attribute("id");
+			const auto emoteID = id ? GeneralUtils::TryParse<int32_t>(id) : std::nullopt;
+			if (emoteID) m_UnlockedEmotes.push_back(emoteID.value());
+			else m_RawEmoteEntries.emplace_back(id ? std::optional<std::string>(id) : std::nullopt);
+		}
+	}
 	if (character->QueryAttribute("rpt", &m_Reputation) == tinyxml2::XML_NO_ATTRIBUTE) {
 		SetReputation(0);
 	}
@@ -453,6 +465,20 @@ void CharacterComponent::LoadFromSaveData(const tinyxml2::XMLDocument& doc) {
 }
 
 void CharacterComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
+	// <char><ue>, written first and moved to the end of <char> (the <vl> and <zs> below follow it), with or without <mf>
+	auto* const obj = doc.FirstChildElement("obj");
+	if (auto* const characterElement = obj ? obj->FirstChildElement("char") : nullptr) {
+		auto* emotes = characterElement->FirstChildElement("ue");
+		if (!emotes) emotes = doc.NewElement("ue");
+		emotes->DeleteChildren();
+		for (const auto emoteID : m_UnlockedEmotes) emotes->InsertNewChildElement("e")->SetAttribute("id", emoteID);
+		for (const auto& raw : m_RawEmoteEntries) {
+			auto* const emote = emotes->InsertNewChildElement("e");
+			if (raw) emote->SetAttribute("id", raw->c_str());
+		}
+		characterElement->LinkEndChild(emotes);
+	}
+
 	tinyxml2::XMLElement* minifig = doc.FirstChildElement("obj")->FirstChildElement("mf");
 	if (!minifig) {
 		LOG("Failed to find mf tag while updating XML!");
@@ -581,6 +607,15 @@ void CharacterComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
 	if (m_Character && m_Character->GetSessionLogin() != 0) character->SetAttribute("llog", m_Character->GetSessionLogin());
 
 	m_LastUpdateTimestamp = newUpdateTimestamp;
+}
+
+void CharacterComponent::UnlockEmote(const int32_t emoteID) {
+	m_UnlockedEmotes.push_back(emoteID);
+	GameMessages::SetEmoteLockState lockState;
+	lockState.target = m_Parent->GetObjectID();
+	lockState.bLock = false;
+	lockState.emoteID = emoteID;
+	lockState.SendToClient(m_Parent->GetSystemAddress());
 }
 
 void CharacterComponent::SetTooltipFlag(const int32_t tooltip, const bool flag) {

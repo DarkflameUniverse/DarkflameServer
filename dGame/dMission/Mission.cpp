@@ -686,19 +686,19 @@ void Mission::YieldRewards() {
 	Game::entityManager->SerializeEntity(entity);
 
 	if (info.reward_emote > 0) {
-		character->UnlockEmote(info.reward_emote);
+		if (characterComponent) characterComponent->UnlockEmote(info.reward_emote);
 	}
 
 	if (info.reward_emote2 > 0) {
-		character->UnlockEmote(info.reward_emote2);
+		if (characterComponent) characterComponent->UnlockEmote(info.reward_emote2);
 	}
 
 	if (info.reward_emote3 > 0) {
-		character->UnlockEmote(info.reward_emote3);
+		if (characterComponent) characterComponent->UnlockEmote(info.reward_emote3);
 	}
 
 	if (info.reward_emote4 > 0) {
-		character->UnlockEmote(info.reward_emote4);
+		if (characterComponent) characterComponent->UnlockEmote(info.reward_emote4);
 	}
 }
 

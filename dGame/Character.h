@@ -459,18 +459,6 @@ public:
 	bool HasPermission(ePermissionMap permission) const;
 
 	/**
-	 * Gets all the emotes this character has unlocked so far
-	 * @return the emotes this character has unlocked
-	 */
-	const std::vector<int>& GetUnlockedEmotes() const { return m_UnlockedEmotes; }
-
-	/**
-	 * Unlocks an emote, adding it to the unlocked list, also updates the state for the client
-	 * @param emoteID the ID of the emote to unlock
-	 */
-	void UnlockEmote(int emoteID);
-
-	/**
 	 * Notifies the character that they're now muted
 	 */
 	void SendMuteNotice() const;
@@ -630,7 +618,6 @@ private:
 	/**
 	 * The emotes unlocked by this character
 	 */
-	std::vector<int> m_UnlockedEmotes;
 
 	/**
 	 * The ID of the properties of this character

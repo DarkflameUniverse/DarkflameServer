@@ -252,7 +252,7 @@ namespace DEVGMCommands {
 			return;
 		}
 
-		entity->GetCharacter()->UnlockEmote(emoteID.value());
+		if (auto* const characterComponent = entity->GetComponent<CharacterComponent>()) characterComponent->UnlockEmote(emoteID.value());
 	}
 
 	void ForceSave(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
