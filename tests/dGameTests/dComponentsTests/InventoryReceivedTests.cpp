@@ -395,7 +395,7 @@ TEST_F(InventoryReceivedTests, PickupCurrencyIsHandledByTheSendersCharacterOnly)
 
 	EXPECT_FALSE(Deliver(msg, other.get()));
 	EXPECT_FALSE(Deliver(msg, nullptr));
-	EXPECT_EQ(character->GetCoins(), 0);
+	EXPECT_EQ(characterComponent->GetCoins(), 0);
 	EXPECT_EQ(characterComponent->GetDroppedCoins(), 100u);
 
 	// The sender's own message reaches the component (nothing to add for no coins)

@@ -1736,6 +1736,25 @@ bool CharacterComponent::MsgGetFactionTokenType(GameMessages::GetFactionTokenTyp
 	return tokenMsg.tokenType != LOT_NULL;
 }
 
+CoinSource CoinSource::Object(const Entity& source) {
+	CoinSource coinSource;
+	coinSource.object = source.GetObjectID();
+	coinSource.lot = source.GetLOT();
+	return coinSource;
+}
+
+CoinSource CoinSource::Position(const NiPoint3& position) {
+	CoinSource coinSource;
+	coinSource.position = position;
+	return coinSource;
+}
+
+CoinSource CoinSource::Trade(const LWOOBJID tradeID) {
+	CoinSource coinSource;
+	coinSource.tradeID = tradeID;
+	return coinSource;
+}
+
 GameMessages::SetCurrency CharacterComponent::MakeSetCurrency(const LWOOBJID player, const int64_t coins, const eLootSourceType coinSource, const CoinSource& source) {
 	GameMessages::SetCurrency setCurrency;
 	setCurrency.target = player;

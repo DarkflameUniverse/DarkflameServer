@@ -204,7 +204,7 @@ protected:
 		bool operator==(const Totals&) const = default;
 	};
 	Totals Together() {
-		return { a.character->GetCoins() + b.character->GetCoins(),
+		return { a.entity->GetComponent<CharacterComponent>()->GetCoins() + b.entity->GetComponent<CharacterComponent>()->GetCoins(),
 			a.inventory->GetLotCount(SWORD) + b.inventory->GetLotCount(SWORD),
 			a.inventory->GetLotCount(BRICK) + b.inventory->GetLotCount(BRICK) };
 	}
@@ -265,8 +265,8 @@ TEST_F(TradeReceivedTests, AnOfferOfItemsThePlayerDoesNotHoldIsNotKept) {
 // A trade that both accept moves the offered coins and items, and the items get new ids
 TEST_F(TradeReceivedTests, AnAcceptedTradeMovesWhatWasOffered) {
 	Begin(A, B);
-	a.character->SetCoins(500, eLootSourceType::NONE);
-	b.character->SetCoins(50, eLootSourceType::NONE);
+	a.entity->GetComponent<CharacterComponent>()->SetCoins(500, eLootSourceType::NONE);
+	b.entity->GetComponent<CharacterComponent>()->SetCoins(50, eLootSourceType::NONE);
 	auto* const sword = Give(a, SWORD);
 	const auto swordId = sword->GetId();
 	auto* const bricks = Give(b, BRICK, 10);
@@ -276,8 +276,8 @@ TEST_F(TradeReceivedTests, AnAcceptedTradeMovesWhatWasOffered) {
 	BothAccept();
 
 	EXPECT_EQ(Together(), before);
-	EXPECT_EQ(a.character->GetCoins(), 300);
-	EXPECT_EQ(b.character->GetCoins(), 250);
+	EXPECT_EQ(a.entity->GetComponent<CharacterComponent>()->GetCoins(), 300);
+	EXPECT_EQ(b.entity->GetComponent<CharacterComponent>()->GetCoins(), 250);
 	EXPECT_TRUE(Holds(a, SWORD, 0));
 	EXPECT_TRUE(Holds(b, SWORD, 1));
 	EXPECT_EQ(b.inventory->FindItemById(swordId), nullptr); // a new object id, as live
@@ -292,18 +292,18 @@ TEST_F(TradeReceivedTests, TheOffersAreCheckedAgainWhenBothAccept) {
 	// coins spent after the offer
 	{
 		Begin(A, B);
-		a.character->SetCoins(500, eLootSourceType::NONE);
+		a.entity->GetComponent<CharacterComponent>()->SetCoins(500, eLootSourceType::NONE);
 		auto* const sword = Give(a, SWORD);
 		EXPECT_TRUE(Deliver(Offer(400, { { sword, 1 } }), a, a.entity.get()));
 		EXPECT_TRUE(Deliver(Offer(0, {}), b, b.entity.get()));
 		Accept(a, true);
 		Accept(b, true);
-		a.character->SetCoins(100, eLootSourceType::NONE);
+		a.entity->GetComponent<CharacterComponent>()->SetCoins(100, eLootSourceType::NONE);
 		auto sent = Capture([&] { Accept(a, false); Accept(b, false); });
 		EXPECT_EQ(SentGameMessages<GameMessages::ServerTradeCancel>(sent).size(), 2u);
 		EXPECT_TRUE(SentGameMessages<GameMessages::ServerTradeUpdate>(sent).empty()); // never told it was being performed
-		EXPECT_EQ(a.character->GetCoins(), 100);
-		EXPECT_EQ(b.character->GetCoins(), 0);
+		EXPECT_EQ(a.entity->GetComponent<CharacterComponent>()->GetCoins(), 100);
+		EXPECT_EQ(b.entity->GetComponent<CharacterComponent>()->GetCoins(), 0);
 		EXPECT_TRUE(Holds(a, SWORD, 1));
 		EXPECT_FALSE(InTrade(A));
 		sword->RemoveFromInventory();
@@ -345,8 +345,8 @@ TEST_F(TradeReceivedTests, ATradeToAPlayerWithNoRoomMovesNothing) {
 // A player who leaves ends their trade; their partner is told and nothing changes hands
 TEST_F(TradeReceivedTests, APlayerLeavingMidTradeEndsItWithNothingMoved) {
 	Begin(A, B);
-	a.character->SetCoins(500, eLootSourceType::NONE);
-	b.character->SetCoins(50, eLootSourceType::NONE);
+	a.entity->GetComponent<CharacterComponent>()->SetCoins(500, eLootSourceType::NONE);
+	b.entity->GetComponent<CharacterComponent>()->SetCoins(50, eLootSourceType::NONE);
 	auto* const sword = Give(a, SWORD);
 	auto* const bricks = Give(b, BRICK, 10);
 	EXPECT_TRUE(Deliver(Offer(200, { { sword, 1 } }), a, a.entity.get()));
@@ -363,8 +363,8 @@ TEST_F(TradeReceivedTests, APlayerLeavingMidTradeEndsItWithNothingMoved) {
 	EXPECT_EQ(cancelled[0].target, A); // only A is left to be told
 	EXPECT_FALSE(InTrade(A));
 	EXPECT_FALSE(InTrade(B));
-	EXPECT_EQ(a.character->GetCoins(), 500);
-	EXPECT_EQ(b.character->GetCoins(), 50);
+	EXPECT_EQ(a.entity->GetComponent<CharacterComponent>()->GetCoins(), 500);
+	EXPECT_EQ(b.entity->GetComponent<CharacterComponent>()->GetCoins(), 50);
 	EXPECT_TRUE(Holds(a, SWORD, 1));
 	EXPECT_TRUE(Holds(b, BRICK, 10));
 	EXPECT_TRUE(Holds(b, SWORD, 0));
@@ -415,8 +415,8 @@ TEST_F(TradeReceivedTests, ATradeRequestIsForAnotherPlayerFromThePlayerThemselve
 // Coins and items both ways, every item a new object: what one gives, the other gets
 TEST_F(TradeReceivedTests, ATradeBothWaysMovesCoinsAndItemsWithNewIds) {
 	Begin(A, B);
-	a.character->SetCoins(1000, eLootSourceType::NONE);
-	b.character->SetCoins(700, eLootSourceType::NONE);
+	a.entity->GetComponent<CharacterComponent>()->SetCoins(1000, eLootSourceType::NONE);
+	b.entity->GetComponent<CharacterComponent>()->SetCoins(700, eLootSourceType::NONE);
 	auto* const sword = Give(a, SWORD);
 	auto* const aBricks = Give(a, BRICK, 3, Inventory::FindInventoryTypeForLot(BRICK));
 	auto* const bSword = Give(b, SWORD);
@@ -429,8 +429,8 @@ TEST_F(TradeReceivedTests, ATradeBothWaysMovesCoinsAndItemsWithNewIds) {
 	auto sent = Capture([&] { BothAccept(); });
 
 	EXPECT_EQ(Together(), before);
-	EXPECT_EQ(a.character->GetCoins(), 850);
-	EXPECT_EQ(b.character->GetCoins(), 850);
+	EXPECT_EQ(a.entity->GetComponent<CharacterComponent>()->GetCoins(), 850);
+	EXPECT_EQ(b.entity->GetComponent<CharacterComponent>()->GetCoins(), 850);
 	EXPECT_TRUE(Holds(a, SWORD, 1));
 	EXPECT_TRUE(Holds(b, SWORD, 1));
 	EXPECT_TRUE(Holds(a, BRICK, 6));
@@ -483,8 +483,8 @@ TEST_F(TradeReceivedTests, AFullInventoryTradesAnItemForAnItem) {
 // An offered item used up (gone from the inventory) before the final accepts: nothing changes hands
 TEST_F(TradeReceivedTests, AnOfferedItemGoneBeforeTheAcceptsMovesNothing) {
 	Begin(A, B);
-	a.character->SetCoins(300, eLootSourceType::NONE);
-	b.character->SetCoins(300, eLootSourceType::NONE);
+	a.entity->GetComponent<CharacterComponent>()->SetCoins(300, eLootSourceType::NONE);
+	b.entity->GetComponent<CharacterComponent>()->SetCoins(300, eLootSourceType::NONE);
 	auto* const bricks = Give(a, BRICK, 5);
 	auto* const bSword = Give(b, SWORD);
 	EXPECT_TRUE(Deliver(Offer(100, { { bricks, 5 } }), a, a.entity.get()));
@@ -496,8 +496,8 @@ TEST_F(TradeReceivedTests, AnOfferedItemGoneBeforeTheAcceptsMovesNothing) {
 	auto sent = Capture([&] { Accept(a, false); Accept(b, false); });
 	EXPECT_EQ(SentGameMessages<GameMessages::ServerTradeCancel>(sent).size(), 2u);
 	EXPECT_EQ(Together(), before);
-	EXPECT_EQ(a.character->GetCoins(), 300);
-	EXPECT_EQ(b.character->GetCoins(), 300);
+	EXPECT_EQ(a.entity->GetComponent<CharacterComponent>()->GetCoins(), 300);
+	EXPECT_EQ(b.entity->GetComponent<CharacterComponent>()->GetCoins(), 300);
 	EXPECT_TRUE(Holds(b, SWORD, 1));
 	EXPECT_TRUE(Holds(a, SWORD, 0));
 	EXPECT_FALSE(InTrade(A));
@@ -507,14 +507,14 @@ TEST_F(TradeReceivedTests, AnOfferedItemGoneBeforeTheAcceptsMovesNothing) {
 // Both sides no longer hold their offers: both are told, nothing changes hands
 TEST_F(TradeReceivedTests, BothSidesFailingMovesNothing) {
 	Begin(A, B);
-	a.character->SetCoins(500, eLootSourceType::NONE);
+	a.entity->GetComponent<CharacterComponent>()->SetCoins(500, eLootSourceType::NONE);
 	auto* const aSword = Give(a, SWORD);
 	auto* const bBricks = Give(b, BRICK, 10);
 	EXPECT_TRUE(Deliver(Offer(400, { { aSword, 1 } }), a, a.entity.get()));
 	EXPECT_TRUE(Deliver(Offer(0, { { bBricks, 10 } }), b, b.entity.get()));
 	Accept(a, true);
 	Accept(b, true);
-	a.character->SetCoins(10, eLootSourceType::NONE); // A spent the coins
+	a.entity->GetComponent<CharacterComponent>()->SetCoins(10, eLootSourceType::NONE); // A spent the coins
 	bBricks->SetCount(4); // B used some bricks
 	const auto before = Together();
 	auto sent = Capture([&] { Accept(a, false); Accept(b, false); });
@@ -532,7 +532,7 @@ TEST_F(TradeReceivedTests, BothSidesFailingMovesNothing) {
 // A final accept sent twice does not perform the trade alone, and a trade is performed once
 TEST_F(TradeReceivedTests, ADoubleAcceptPerformsTheTradeOnce) {
 	Begin(A, B);
-	a.character->SetCoins(500, eLootSourceType::NONE);
+	a.entity->GetComponent<CharacterComponent>()->SetCoins(500, eLootSourceType::NONE);
 	auto* const sword = Give(a, SWORD);
 	EXPECT_TRUE(Deliver(Offer(200, { { sword, 1 } }), a, a.entity.get()));
 	const auto before = Together();
@@ -541,7 +541,7 @@ TEST_F(TradeReceivedTests, ADoubleAcceptPerformsTheTradeOnce) {
 	Accept(a, false);
 	EXPECT_TRUE(InTrade(A));
 	EXPECT_TRUE(Holds(a, SWORD, 1));
-	EXPECT_EQ(a.character->GetCoins(), 500);
+	EXPECT_EQ(a.entity->GetComponent<CharacterComponent>()->GetCoins(), 500);
 
 	Accept(b, false);
 	Accept(b, false); // the trade is over: no trade to accept
@@ -549,8 +549,8 @@ TEST_F(TradeReceivedTests, ADoubleAcceptPerformsTheTradeOnce) {
 	accept.bFirst = false;
 	EXPECT_FALSE(Deliver(accept, a, a.entity.get()));
 	EXPECT_EQ(Together(), before);
-	EXPECT_EQ(a.character->GetCoins(), 300);
-	EXPECT_EQ(b.character->GetCoins(), 200);
+	EXPECT_EQ(a.entity->GetComponent<CharacterComponent>()->GetCoins(), 300);
+	EXPECT_EQ(b.entity->GetComponent<CharacterComponent>()->GetCoins(), 200);
 	EXPECT_TRUE(Holds(b, SWORD, 1));
 	EXPECT_TRUE(Holds(a, SWORD, 0));
 }
@@ -558,7 +558,7 @@ TEST_F(TradeReceivedTests, ADoubleAcceptPerformsTheTradeOnce) {
 // A third player's trade messages change nothing in a trade they are not in
 TEST_F(TradeReceivedTests, AThirdPlayerChangesNothingInATradeTheyAreNotIn) {
 	Begin(A, B);
-	a.character->SetCoins(500, eLootSourceType::NONE);
+	a.entity->GetComponent<CharacterComponent>()->SetCoins(500, eLootSourceType::NONE);
 	auto* const sword = Give(a, SWORD);
 	EXPECT_TRUE(Deliver(Offer(100, { { sword, 1 } }), a, a.entity.get()));
 	Accept(a, true);
@@ -595,7 +595,7 @@ TEST_F(TradeReceivedTests, AThirdPlayerChangesNothingInATradeTheyAreNotIn) {
 	// the trade goes on between A and B
 	Accept(b, false);
 	EXPECT_TRUE(Holds(b, SWORD, 1));
-	EXPECT_EQ(b.character->GetCoins(), 100);
+	EXPECT_EQ(b.entity->GetComponent<CharacterComponent>()->GetCoins(), 100);
 }
 
 // A request to another player ends the trade the requester was in; that partner is told
@@ -623,7 +623,7 @@ TEST_F(TradeReceivedTests, ARequestToSomeoneElseEndsTheOldTrade) {
 // A player who disconnects before anyone accepted: the partner is told, nothing changes hands
 TEST_F(TradeReceivedTests, APlayerLeavingBeforeAnyAcceptEndsTheTrade) {
 	Begin(A, B);
-	a.character->SetCoins(500, eLootSourceType::NONE);
+	a.entity->GetComponent<CharacterComponent>()->SetCoins(500, eLootSourceType::NONE);
 	auto* const sword = Give(a, SWORD);
 	auto* const bricks = Give(b, BRICK, 10);
 	EXPECT_TRUE(Deliver(Offer(200, { { sword, 1 } }), a, a.entity.get()));
@@ -649,7 +649,7 @@ TEST_F(TradeReceivedTests, APlayerLeavingBeforeAnyAcceptEndsTheTrade) {
 // The player's object going away (a disconnect or a zone change deletes it) ends the trade, with the partner told
 TEST_F(TradeReceivedTests, APlayersObjectGoingAwayEndsTheTrade) {
 	Begin(A, B);
-	b.character->SetCoins(300, eLootSourceType::NONE);
+	b.entity->GetComponent<CharacterComponent>()->SetCoins(300, eLootSourceType::NONE);
 	auto* const bricks = Give(b, BRICK, 10);
 	auto* const sword = Give(a, SWORD);
 	EXPECT_TRUE(Deliver(Offer(100, { { bricks, 4 } }), b, b.entity.get()));
@@ -657,7 +657,7 @@ TEST_F(TradeReceivedTests, APlayersObjectGoingAwayEndsTheTrade) {
 	Accept(b, true);
 	Accept(a, true);
 	Accept(b, false);
-	const auto aCoins = a.character->GetCoins();
+	const auto aCoins = a.entity->GetComponent<CharacterComponent>()->GetCoins();
 
 	auto sent = Capture([&] {
 		Game::entityManager->_removeEntity(B);
@@ -668,7 +668,7 @@ TEST_F(TradeReceivedTests, APlayersObjectGoingAwayEndsTheTrade) {
 	ASSERT_EQ(cancelled.size(), 1u);
 	EXPECT_EQ(cancelled[0].target, A);
 	EXPECT_FALSE(InTrade(A));
-	EXPECT_EQ(a.character->GetCoins(), aCoins);
+	EXPECT_EQ(a.entity->GetComponent<CharacterComponent>()->GetCoins(), aCoins);
 	EXPECT_TRUE(Holds(a, SWORD, 1));
 	EXPECT_TRUE(Holds(a, BRICK, 0));
 
@@ -682,7 +682,7 @@ TEST_F(TradeReceivedTests, APlayersObjectGoingAwayEndsTheTrade) {
 // A zone change ends the trade as the world sends the player on (the partner is told) before the player is saved
 TEST_F(TradeReceivedTests, AZoneChangeMidTradeEndsItWithNothingMoved) {
 	Begin(A, B);
-	a.character->SetCoins(500, eLootSourceType::NONE);
+	a.entity->GetComponent<CharacterComponent>()->SetCoins(500, eLootSourceType::NONE);
 	auto* const sword = Give(a, SWORD);
 	auto* const bricks = Give(b, BRICK, 10);
 	EXPECT_TRUE(Deliver(Offer(200, { { sword, 1 } }), a, a.entity.get()));
@@ -701,7 +701,7 @@ TEST_F(TradeReceivedTests, AZoneChangeMidTradeEndsItWithNothingMoved) {
 	EXPECT_EQ(Together(), before);
 	EXPECT_TRUE(Holds(a, SWORD, 1));
 	EXPECT_TRUE(Holds(b, BRICK, 10));
-	EXPECT_EQ(a.character->GetCoins(), 500);
+	EXPECT_EQ(a.entity->GetComponent<CharacterComponent>()->GetCoins(), 500);
 }
 
 // The invited player leaving before they answer frees the one who asked

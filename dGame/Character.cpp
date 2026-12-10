@@ -316,39 +316,6 @@ bool Character::HasPermission(ePermissionMap permission) const {
 	return (static_cast<uint64_t>(m_PermissionMap) & static_cast<uint64_t>(permission)) != 0;
 }
 
-CoinSource CoinSource::Object(const Entity& source) {
-	CoinSource coinSource;
-	coinSource.object = source.GetObjectID();
-	coinSource.lot = source.GetLOT();
-	return coinSource;
-}
-
-CoinSource CoinSource::Position(const NiPoint3& position) {
-	CoinSource coinSource;
-	coinSource.position = position;
-	return coinSource;
-}
-
-CoinSource CoinSource::Trade(const LWOOBJID tradeID) {
-	CoinSource coinSource;
-	coinSource.tradeID = tradeID;
-	return coinSource;
-}
-
-int64_t Character::GetCoins() const {
-	const auto* const characterComponent = m_OurEntity ? m_OurEntity->GetComponent<CharacterComponent>() : nullptr;
-	return characterComponent ? characterComponent->GetCoins() : 0;
-}
-
-void Character::SetCoins(const int64_t newCoins, const eLootSourceType coinSource, const CoinSource& source) {
-	auto* const characterComponent = m_OurEntity ? m_OurEntity->GetComponent<CharacterComponent>() : nullptr;
-	if (characterComponent) characterComponent->SetCoins(newCoins, coinSource, source);
-}
-
-GameMessages::SetCurrency Character::MakeSetCurrency(const LWOOBJID player, const int64_t coins, const eLootSourceType coinSource, const CoinSource& source) {
-	return CharacterComponent::MakeSetCurrency(player, coins, coinSource, source);
-}
-
 void Character::SendMuteNotice() const {
 	if (!m_ParentUser->GetIsMuted()) return;
 
