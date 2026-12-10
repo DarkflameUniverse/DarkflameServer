@@ -133,25 +133,27 @@ void QuickBuildComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsIni
 		outBitStream.Write(false);
 	}
 
-	// BEGIN Scripted Activity
-	outBitStream.Write1();
+	// Live wrote the activity's players (the builder) only together with the state block: both (1,620 live updates)
+	// or neither (5,654)
+	const bool writeState = m_StateDirty || bIsInitialUpdate;
+	outBitStream.Write(writeState);
+	if (writeState) {
+		Entity* builder = GetBuilder();
 
-	Entity* builder = GetBuilder();
+		if (builder) {
+			outBitStream.Write<uint32_t>(1);
+			outBitStream.Write(builder->GetObjectID());
 
-	if (builder) {
-		outBitStream.Write<uint32_t>(1);
-		outBitStream.Write(builder->GetObjectID());
-
-		for (int i = 0; i < 10; i++) {
-			outBitStream.Write(0.0f);
+			for (int i = 0; i < 10; i++) {
+				outBitStream.Write(0.0f);
+			}
+		} else {
+			outBitStream.Write<uint32_t>(0);
 		}
-	} else {
-		outBitStream.Write<uint32_t>(0);
 	}
-	// END Scripted Activity
 
-	outBitStream.Write(m_StateDirty || bIsInitialUpdate);
-	if (m_StateDirty || bIsInitialUpdate) {
+	outBitStream.Write(writeState);
+	if (writeState) {
 		outBitStream.Write(m_State);
 
 		outBitStream.Write(m_ShowResetEffect);
