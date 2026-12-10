@@ -21,5 +21,4 @@ private:
 	std::string m_SpawnPoint = "NS_LW";
 	std::u16string m_TeleportAnim = u"lup-teleport";
 	std::u16string m_TeleportString = u"UI_TRAVEL_TO_LUP_STATION";
-	AMFArrayValue args = {};
 };

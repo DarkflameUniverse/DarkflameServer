@@ -11,32 +11,6 @@ void NsLegoClubDoor::OnStartup(Entity* self) {
 	self->SetVar(u"teleportAnim", m_TeleportAnim);
 	self->SetVar(u"teleportString", m_TeleportString);
 	self->SetVar(u"spawnPoint", m_SpawnPoint);
-
-	teleportArgs.Reset();
-
-	teleportArgs.Insert("callbackClient", std::to_string(self->GetObjectID()));
-	teleportArgs.Insert("strIdentifier", "choiceDoor");
-	teleportArgs.Insert("title", "%[UI_CHOICE_DESTINATION]");
-
-	auto& choiceOptions = *teleportArgs.InsertArray("options");
-
-	{
-		auto& nsArgs = *choiceOptions.PushArray();
-
-		nsArgs.Insert("image", "textures/ui/zone_thumnails/Nimbus_Station.dds");
-		nsArgs.Insert("caption", "%[UI_CHOICE_NS]");
-		nsArgs.Insert("identifier", "zoneID_1200");
-		nsArgs.Insert("tooltipText", "%[UI_CHOICE_NS_HOVER]");
-	}
-
-	{
-		auto& ntArgs = *choiceOptions.PushArray();
-
-		ntArgs.Insert("image", "textures/ui/zone_thumnails/Nexus_Tower.dds");
-		ntArgs.Insert("caption", "%[UI_CHOICE_NT]");
-		ntArgs.Insert("identifier", "zoneID_1900");
-		ntArgs.Insert("tooltipText", "%[UI_CHOICE_NT_HOVER]");
-	}
 }
 
 void NsLegoClubDoor::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
@@ -55,7 +29,7 @@ void NsLegoClubDoor::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
 		GameMessages::UIMessageServerToSingleClient uiMessage;
 		uiMessage.target = player->GetObjectID();
 		uiMessage.strMessageName = "QueueChoiceBox";
-		uiMessage.args = std::move(teleportArgs);
+		FillChoiceBoxArgs(*self, uiMessage.args);
 		uiMessage.SendToClient(player->GetSystemAddress());
 	} else if (self->GetVar<int32_t>(u"currentZone") != m_ChoiceZoneID) {
 		AMFArrayValue multiArgs;

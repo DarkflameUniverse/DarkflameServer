@@ -134,14 +134,22 @@ protected:
 
 // L_BASE_CONSOLE_TELEPORT_SERVER: a player who accepted one console's box is in that console's list of transferring
 // players only
-TEST_F(ScriptStatePerObjectTests, ConsoleTeleportPlayersAreSharedBetweenConsoles) {
+TEST_F(ScriptStatePerObjectTests, ConsoleTeleportPlayersArePerConsole) {
 	BaseConsoleTeleportServer script;
 	auto& first = MakeObject(nullptr);
 	auto& second = MakeObject(nullptr);
 	script.UpdatePlayerTable(&first, player.get(), true);
 	EXPECT_TRUE(script.CheckPlayerTable(&first, player.get()));
-	// (shared) the other console has them too
-	EXPECT_TRUE(script.CheckPlayerTable(&second, player.get()));
+	EXPECT_FALSE(script.CheckPlayerTable(&second, player.get()));
+	EXPECT_EQ(first.GetVar<std::vector<LWOOBJID>>(u"transferingPlayers"), std::vector<LWOOBJID>{ PLAYER });
+	// Adding twice keeps one entry; the other console's list is its own
+	script.UpdatePlayerTable(&first, player.get(), true);
+	script.UpdatePlayerTable(&second, otherPlayer.get(), true);
+	EXPECT_EQ(first.GetVar<std::vector<LWOOBJID>>(u"transferingPlayers"), std::vector<LWOOBJID>{ PLAYER });
+	EXPECT_EQ(second.GetVar<std::vector<LWOOBJID>>(u"transferingPlayers"), std::vector<LWOOBJID>{ OTHER_PLAYER });
+	script.UpdatePlayerTable(&first, player.get(), false);
+	EXPECT_FALSE(script.CheckPlayerTable(&first, player.get()));
+	EXPECT_TRUE(script.CheckPlayerTable(&second, otherPlayer.get()));
 }
 
 // L_NS_LEGO_CLUB_DOOR / L_NS_LUP_TELEPORT: the choice box a door shows names that door as the box's callback and
@@ -158,26 +166,36 @@ void ExpectDoorChoiceBoxes(Door& script, Entity& first, Entity& second, Entity& 
 	server.ClearSentPackets();
 	use(first, player);
 	use(first, player);
+	use(second, player);
 	const auto boxes = SentUIMessages(server.GetSentPackets());
-	ASSERT_EQ(boxes.size(), 2u);
-	EXPECT_EQ(boxes[0].strMessageName, "QueueChoiceBox");
-	const auto* const callback = boxes[0].args.Get<std::string>("callbackClient");
-	ASSERT_NE(callback, nullptr);
-	// (shared) the box names the door started last
-	EXPECT_EQ(callback->GetValue(), std::to_string(second.GetObjectID()));
-	EXPECT_NE(boxes[0].args.GetArray("options"), nullptr);
-	// (shared) the first box used the choices up: the second has none
-	EXPECT_EQ(boxes[1].args.GetArray("options"), nullptr);
+	ASSERT_EQ(boxes.size(), 3u);
+	for (size_t i = 0; i < boxes.size(); i++) {
+		const auto& door = i < 2 ? first : second;
+		EXPECT_EQ(boxes[i].strMessageName, "QueueChoiceBox");
+		EXPECT_EQ(boxes[i].target, player.GetObjectID());
+		const auto* const callback = boxes[i].args.Get<std::string>("callbackClient");
+		ASSERT_NE(callback, nullptr);
+		EXPECT_EQ(callback->GetValue(), std::to_string(door.GetObjectID()));
+		const auto* const identifier = boxes[i].args.Get<std::string>("strIdentifier");
+		ASSERT_NE(identifier, nullptr);
+		EXPECT_EQ(identifier->GetValue(), "choiceDoor");
+		const auto* const options = boxes[i].args.GetArray("options");
+		ASSERT_NE(options, nullptr);
+		ASSERT_NE(options->GetArray(0), nullptr);
+		ASSERT_NE(options->GetArray(1), nullptr);
+		EXPECT_EQ(options->GetArray(0)->Get<std::string>("identifier")->GetValue(), "zoneID_1200");
+		EXPECT_EQ(options->GetArray(1)->Get<std::string>("identifier")->GetValue(), "zoneID_1900");
+	}
 }
 
-TEST_F(ScriptStatePerObjectTests, ClubDoorChoiceBoxIsTheLastStartedDoorsAndUsedOnce) {
+TEST_F(ScriptStatePerObjectTests, ClubDoorChoiceBoxIsEachDoorsEveryTime) {
 	NsLegoClubDoor script;
 	auto& first = MakeObject(&script);
 	auto& second = MakeObject(&script);
 	ExpectDoorChoiceBoxes(script, first, second, *player, Server(), 1700, [this](Entity& door, Entity& user) { Use(door, user); });
 }
 
-TEST_F(ScriptStatePerObjectTests, LupTeleportChoiceBoxIsTheLastStartedDoorsAndUsedOnce) {
+TEST_F(ScriptStatePerObjectTests, LupTeleportChoiceBoxIsEachDoorsEveryTime) {
 	NsLupTeleport script;
 	auto& first = MakeObject(&script);
 	auto& second = MakeObject(&script);

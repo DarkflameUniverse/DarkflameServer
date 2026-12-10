@@ -83,20 +83,22 @@ void BaseConsoleTeleportServer::BaseOnMessageBoxResponse(Entity* self, Entity* s
 	}
 }
 
+// The console's own list of players transferring through it (a self variable, as the original script)
 void BaseConsoleTeleportServer::UpdatePlayerTable(Entity* self, Entity* player, bool bAdd) {
-	const auto iter = std::find(m_Players.begin(), m_Players.end(), player->GetObjectID());
+	auto players = self->GetVar<std::vector<LWOOBJID>>(u"transferingPlayers");
+	const auto iter = std::find(players.begin(), players.end(), player->GetObjectID());
 
-	if (iter == m_Players.end() && bAdd) {
-		m_Players.push_back(player->GetObjectID());
-	} else if (iter != m_Players.end() && !bAdd) {
-		m_Players.erase(iter);
+	if (iter == players.end() && bAdd) {
+		players.push_back(player->GetObjectID());
+	} else if (iter != players.end() && !bAdd) {
+		players.erase(iter);
 	}
+	self->SetVar<std::vector<LWOOBJID>>(u"transferingPlayers", players);
 }
 
 bool BaseConsoleTeleportServer::CheckPlayerTable(Entity* self, Entity* player) {
-	const auto iter = std::find(m_Players.begin(), m_Players.end(), player->GetObjectID());
-
-	return iter != m_Players.end();
+	const auto& players = self->GetVar<std::vector<LWOOBJID>>(u"transferingPlayers");
+	return std::find(players.begin(), players.end(), player->GetObjectID()) != players.end();
 }
 
 void BaseConsoleTeleportServer::BaseOnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
