@@ -9,6 +9,7 @@
 #include <sstream>
 
 #include "AssetManager.h"
+#include "BlockDefinitions.h"
 #include "Amf3.h"
 #include "BitStream.h"
 #include "CDClientDatabase.h"
@@ -120,6 +121,7 @@ protected:
 		std::ofstream(client->Path() / "res" / "CDServer.sqlite").close();
 		std::ofstream(client->Path() / "res" / "ui" / "ingame" / "blocksdef.xml", std::ios::binary) << BLOCKS_DEF;
 		Game::assetManager = new AssetManager(client->Path());
+		BlockDefinitions::Clear();
 
 		CDClientDatabase::Connect(":memory:");
 		CDClientDatabase::ExecuteDML("CREATE TABLE PropertyTemplate (id INTEGER, mapID INTEGER, path TEXT);");
@@ -167,6 +169,7 @@ protected:
 		user.reset();
 		delete Game::assetManager;
 		Game::assetManager = nullptr;
+		BlockDefinitions::Clear();
 		TearDownDependencies();
 	}
 
@@ -608,4 +611,89 @@ TEST_F(ControlBehaviorTests, SavedBehaviorsLoadBackTheSame) {
 TEST_F(ControlBehaviorTests, AtMostFiveBehaviors) {
 	for (int i = 0; i < 6; i++) AddStrip(static_cast<double>(i + 1));
 	EXPECT_EQ(modelComponent->GetBehaviors().size(), 5u);
+}
+
+// The definitions are read from the client's file the first time an editor command needs them
+TEST_F(ControlBehaviorTests, TheBlockDefinitionsAreReadOnTheFirstCommand) {
+	EXPECT_FALSE(BlockDefinitions::Loaded());
+	EXPECT_TRUE(Command("sendBehaviorListToClient", Args()));
+	EXPECT_TRUE(BlockDefinitions::Loaded());
+	EXPECT_EQ(Told().size(), 1u);
+	const auto move = BlockDefinitions::Get("Move");
+	ASSERT_TRUE(move.has_value());
+	EXPECT_EQ(move->GetDefaultValue(), "5");
+	EXPECT_EQ(move->GetMinimumValue(), 1.0f);
+	EXPECT_EQ(move->GetMaximumValue(), 40.0f);
+}
+
+// Without the client's block definitions no command does anything (the values cannot be checked)
+TEST_F(ControlBehaviorTests, NothingIsDoneWithoutTheBlockDefinitions) {
+	std::filesystem::remove(client->Path() / "res" / "ui" / "ingame" / "blocksdef.xml");
+	BlockDefinitions::Clear();
+	EXPECT_TRUE(Command("sendBehaviorListToClient", Args()));
+	auto args = Args();
+	Context(*args, 0, 1);
+	Ui(*args, 10, 20);
+	args->InsertArray("strip")->InsertArray("actions")->PushArray()->Insert("Type", std::string("OnInteract"));
+	EXPECT_TRUE(Command("addStrip", std::move(args)));
+	EXPECT_TRUE(SentPackets().empty());
+	EXPECT_TRUE(modelComponent->GetBehaviors().empty());
+	EXPECT_FALSE(BlockDefinitions::Loaded());
+}
+
+// With no client files at all the model takes no commands either (and nothing crashes)
+TEST_F(ControlBehaviorTests, NothingIsDoneWithoutAClient) {
+	delete Game::assetManager;
+	Game::assetManager = nullptr;
+	BlockDefinitions::Clear();
+	EXPECT_TRUE(Command("sendBehaviorListToClient", Args()));
+	EXPECT_TRUE(SentPackets().empty());
+}
+
+TEST_F(ControlBehaviorTests, BlockDefinitionsFromAFile) {
+	std::istringstream file(BLOCKS_DEF);
+	ASSERT_TRUE(BlockDefinitions::Parse(file));
+	EXPECT_TRUE(BlockDefinitions::Loaded());
+	// a string is at most 50 characters
+	const auto say = BlockDefinitions::Get("Say");
+	ASSERT_TRUE(say.has_value());
+	EXPECT_EQ(say->GetDefaultValue(), "hi");
+	EXPECT_EQ(say->GetMaximumValue(), 50.0f);
+	// an enumeration is its values' indexes: the default Right is 1
+	const auto turn = BlockDefinitions::Get("Turn");
+	ASSERT_TRUE(turn.has_value());
+	EXPECT_EQ(turn->GetDefaultValue(), "1.000000");
+	EXPECT_EQ(turn->GetMinimumValue(), 0.0f);
+	EXPECT_EQ(turn->GetMaximumValue(), 2.0f);
+	// a block without a value is defined with nothing in it
+	const auto interact = BlockDefinitions::Get("OnInteract");
+	ASSERT_TRUE(interact.has_value());
+	EXPECT_EQ(interact->GetMaximumValue(), 0.0f);
+	EXPECT_FALSE(BlockDefinitions::Get("NoSuchBlock").has_value());
+	EXPECT_FALSE(BlockDefinitions::Get("").has_value());
+}
+
+TEST_F(ControlBehaviorTests, UnreadableBlockDefinitionsLoadNothing) {
+	std::istringstream broken("<BlockLibrary><Action><Move>");
+	EXPECT_FALSE(BlockDefinitions::Parse(broken));
+	EXPECT_FALSE(BlockDefinitions::Loaded());
+	std::istringstream empty("");
+	EXPECT_FALSE(BlockDefinitions::Parse(empty));
+	EXPECT_FALSE(BlockDefinitions::Loaded());
+}
+
+// A block with a value type the server does not know is skipped, and so is the rest of its definition; the blocks
+// after it are still read (comments are left out first)
+TEST_F(ControlBehaviorTests, UnsupportedBlocksAreSkipped) {
+	std::istringstream file(
+		"<BlockLibrary>\n<!-- a comment\n spanning lines -->\n<Action>\n"
+		"<Odd><Argument><Name>X</Name><Type>Colour</Type></Argument></Odd>\n"
+		"<Pick><Argument><Name>X</Name><Type>Enumeration</Type></Argument></Pick>\n"
+		"<Ok><Argument><Name>X</Name><Type>Integer</Type><Maximum>9</Maximum></Argument></Ok>\n"
+		"</Action></BlockLibrary>\n");
+	ASSERT_TRUE(BlockDefinitions::Parse(file));
+	ASSERT_TRUE(BlockDefinitions::Get("Ok").has_value());
+	EXPECT_EQ(BlockDefinitions::Get("Ok")->GetMaximumValue(), 9.0f);
+	EXPECT_TRUE(BlockDefinitions::Get("Odd").has_value());
+	EXPECT_TRUE(BlockDefinitions::Get("Pick").has_value());
 }

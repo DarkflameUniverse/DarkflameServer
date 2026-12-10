@@ -6,7 +6,6 @@
 #include "BitStreamUtils.h"
 #include "CDClientManager.h"
 #include "Character.h"
-#include "ControlBehaviors.h"
 #include "Database.h"
 #include "dZoneManager.h"
 #include "eReplicaComponentType.h"

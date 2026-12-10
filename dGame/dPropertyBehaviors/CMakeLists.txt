@@ -3,7 +3,7 @@ set(DGAME_DPROPERTYBEHAVIORS_SOURCES
 	"State.cpp"
 	"Strip.cpp"
 	"BlockDefinition.cpp"
-	"ControlBehaviors.cpp"
+	"BlockDefinitions.cpp"
 )
 
 add_subdirectory(ControlBehaviorMessages)
@@ -16,7 +16,7 @@ add_library(dPropertyBehaviors OBJECT ${DGAME_DPROPERTYBEHAVIORS_SOURCES})
 target_link_libraries(dPropertyBehaviors PRIVATE dDatabaseCDClient)
 target_include_directories(dPropertyBehaviors PUBLIC "." "ControlBehaviorMessages"
 	PRIVATE
-	"${PROJECT_SOURCE_DIR}/dCommon/dClient" # ControlBehaviors.cpp uses AssetManager
+	"${PROJECT_SOURCE_DIR}/dCommon/dClient" # BlockDefinitions.cpp uses AssetManager
 	"${PROJECT_SOURCE_DIR}/dGame/dUtilities" # ObjectIdManager.h
 	"${PROJECT_SOURCE_DIR}/dGame/dGameMessages" # GameMessages.h
 	${DLU_COMPONENT_INCLUDE_DIRS} # ModelComponent.h
