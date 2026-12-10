@@ -14,6 +14,7 @@
 #include "dServer.h"
 #include "Entity.h"
 #include "Character.h"
+#include "CharacterComponent.h"
 #include "BitStreamUtils.h"
 #include "Logger.h"
 #include "EntityManager.h"
@@ -112,12 +113,13 @@ namespace Mail {
 
 					if (hasAttachment && (!item || static_cast<uint32_t>(mailInfo.itemCount) > item->GetCount())) {
 						response.status = eSendResponse::AttachmentNotFound;
-					} else if (player->GetCharacter()->GetCoins() - mailCost < 0) {
+					} else if (!player->GetComponent<CharacterComponent>() || player->GetComponent<CharacterComponent>()->GetCoins() - mailCost < 0) {
 						response.status = eSendResponse::NotEnoughCoins;
 					} else {
 						bool removeSuccess = true;
 						// Remove coins and items from the sender
-						player->GetCharacter()->SetCoins(player->GetCharacter()->GetCoins() - mailCost, eLootSourceType::MAIL);
+						auto* const characterComponent = player->GetComponent<CharacterComponent>();
+						characterComponent->SetCoins(characterComponent->GetCoins() - mailCost, eLootSourceType::MAIL);
 						const auto sentItemId = mailInfo.itemID;
 						mailInfo.itemSubkey = LWOOBJID_EMPTY;
 						mailInfo.itemConfig.clear();

@@ -1082,8 +1082,8 @@ namespace DEVGMCommands {
 			return;
 		}
 
-		auto* ch = entity->GetCharacter();
-		ch->SetCoins(ch->GetCoins() + money.value(), eLootSourceType::MODERATION);
+		auto* const characterComponent = entity->GetComponent<CharacterComponent>();
+		if (characterComponent) characterComponent->SetCoins(characterComponent->GetCoins() + money.value(), eLootSourceType::MODERATION);
 	}
 
 	void SetCurrency(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -1097,8 +1097,8 @@ namespace DEVGMCommands {
 			return;
 		}
 
-		auto* ch = entity->GetCharacter();
-		ch->SetCoins(money.value(), eLootSourceType::MODERATION);
+		auto* const characterComponent = entity->GetComponent<CharacterComponent>();
+		if (characterComponent) characterComponent->SetCoins(money.value(), eLootSourceType::MODERATION);
 	}
 
 	void Buff(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
