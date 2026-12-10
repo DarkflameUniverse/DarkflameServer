@@ -1,5 +1,4 @@
-// What Character reads out of the charxml when it is loaded (DoQuickXMLDataParse), the player flag buckets and the
-// respawn checkpoints: read from saves in the live layout and from older ones, and the checkpoints written back.
+// What Character reads out of the charxml when it is loaded (DoQuickXMLDataParse) and the respawn checkpoints: read from saves in the live layout and from older ones, and the checkpoints written back.
 #include "GameDependencies.h"
 
 #include "CDClientDatabase.h"
@@ -69,24 +68,6 @@ TEST_F(CharacterXmlParseTests, EquippedItemsAreTheEquippedFlagged) {
 	EXPECT_EQ(character->GetEquippedItems(), (std::vector<LOT>{ 1, 3 }));
 }
 
-// <flag><f id v/>: bit n of bucket id is flag id * 64 + n
-TEST_F(CharacterXmlParseTests, FlagBucketsAreRead) {
-	const auto character = Load(R"(<char cc="1"/><flag><f id="0" v="5"/><f id="1" v="1"/></flag>)");
-	EXPECT_TRUE(character->GetPlayerFlag(0));
-	EXPECT_FALSE(character->GetPlayerFlag(1));
-	EXPECT_TRUE(character->GetPlayerFlag(2));
-	EXPECT_TRUE(character->GetPlayerFlag(64));
-	EXPECT_FALSE(character->GetPlayerFlag(65));
-	EXPECT_FALSE(character->GetPlayerFlag(130));
-}
-
-// A save with no <flag> has none set
-TEST_F(CharacterXmlParseTests, SaveWithoutFlags) {
-	const auto character = Load(R"(<char cc="1"/>)");
-	EXPECT_FALSE(character->GetPlayerFlag(0));
-	EXPECT_FALSE(character->GetPlayerFlag(64));
-}
-
 TEST_F(CharacterXmlParseTests, RespawnCheckpointsRoundTrip) {
 	auto character = Load(R"(<char cc="1"/><res><r w="1100" x="1.5" y="2.5" z="-3.5"/><r w="1200" x="4" y="5" z="6"/></res>)");
 	character->LoadXmlRespawnCheckpoints();
@@ -122,37 +103,6 @@ TEST_F(CharacterXmlParseTests, UnlockedEmotesAreRead) {
 	EXPECT_EQ(character->GetUnlockedEmotes(), (std::vector<int>{ 115, 383 }));
 }
 
-// A flag whose id or value is not a number must not stop the load (it used to throw and take the world down):
-// the numeric flags around it still load and the entry is written back as it was read
-TEST_F(CharacterXmlParseTests, NonNumericFlagEntryDoesNotThrow) {
-	std::unique_ptr<Character> character;
-	EXPECT_NO_THROW(character = Load(R"(<char cc="1"/><flag><f id="0" v="5"/><f id="1" v="abc"/><f id="x" v="3"/><f id="2" v="99999999999999999999999"/><f id="3" v="1"/></flag>)"));
-	ASSERT_NE(character, nullptr);
-	EXPECT_TRUE(character->GetPlayerFlag(0));
-	EXPECT_TRUE(character->GetPlayerFlag(2));
-	EXPECT_TRUE(character->GetPlayerFlag(192));
-	EXPECT_EQ(character->_getRawFlagEntryCount(), 3u);
-}
-
-TEST_F(CharacterXmlParseTests, NonNumericFlagEntriesSurviveASave) {
-	auto character = Load(R"(<char cc="1"/><flag><f id="0" v="5"/><f id="1" v="abc"/><f id="x" v="3"/><s si="7"/></flag>)");
-	character->_saveXmlFlags();
-	const auto xml = Print(character->GetXMLDoc());
-	EXPECT_NE(xml.find(R"(<f id="0" v="5"/>)"), std::string::npos) << xml;
-	EXPECT_NE(xml.find(R"(<f id="1" v="abc"/>)"), std::string::npos) << xml;
-	EXPECT_NE(xml.find(R"(<f id="x" v="3"/>)"), std::string::npos) << xml;
-	EXPECT_NE(xml.find(R"(<s si="7"/>)"), std::string::npos) << xml;
-
-	// Loading what was written gives the same flags and still keeps the two raw entries; a second save changes nothing
-	auto reloaded = std::make_unique<Character>(1, nullptr);
-	reloaded->_setXmlData(xml);
-	reloaded->_doQuickXMLDataParse();
-	EXPECT_TRUE(reloaded->GetPlayerFlag(0));
-	EXPECT_EQ(reloaded->_getRawFlagEntryCount(), 2u);
-	reloaded->_saveXmlFlags();
-	EXPECT_EQ(Print(reloaded->GetXMLDoc()), xml);
-}
-
 namespace {
 	std::unique_ptr<Character> LoadWhole(const std::string& xml) {
 		auto character = std::make_unique<Character>(1, nullptr);
@@ -165,14 +115,13 @@ namespace {
 }
 
 // Each section is read on its own: a save without <mf>, <inv> or the first bag still gives the <char> attributes,
-// the emotes and the flags (the load used to stop at the first missing element)
+// and the emotes (the flags are the flag component's; the load used to stop at the first missing element)
 TEST_F(CharacterXmlParseTests, SaveWithoutMinifigKeepsTheRest) {
 	const auto character = LoadWhole(std::string(R"(<obj v="1"><inv><items><in t="0"><i l="1" id="1" eq="1"/></in></items></inv>)") + CharAndFlags + "</obj>");
 	EXPECT_EQ(character->GetCoins(), 77);
 	EXPECT_EQ(character->GetGMLevel(), static_cast<eGameMasterLevel>(2));
 	EXPECT_EQ(character->GetZoneID(), 1200u);
 	EXPECT_EQ(character->GetUnlockedEmotes(), (std::vector<int>{ 115 }));
-	EXPECT_TRUE(character->GetPlayerFlag(0));
 	EXPECT_EQ(character->GetEquippedItems(), (std::vector<LOT>{ 1 }));
 }
 
@@ -183,7 +132,6 @@ TEST_F(CharacterXmlParseTests, SaveWithoutInventoryKeepsTheRest) {
 	EXPECT_EQ(character->GetCoins(), 77);
 	EXPECT_EQ(character->GetZoneID(), 1200u);
 	EXPECT_EQ(character->GetUnlockedEmotes(), (std::vector<int>{ 115 }));
-	EXPECT_TRUE(character->GetPlayerFlag(0));
 	EXPECT_TRUE(character->GetEquippedItems().empty());
 }
 
@@ -191,17 +139,8 @@ TEST_F(CharacterXmlParseTests, SaveWithoutBagKeepsTheRest) {
 	const auto character = LoadWhole(std::string(R"(<obj v="1"><mf hs="9"/><inv><items/></inv>)") + CharAndFlags + "</obj>");
 	EXPECT_EQ(character->GetHairStyle(), 9u);
 	EXPECT_EQ(character->GetCoins(), 77);
-	EXPECT_TRUE(character->GetPlayerFlag(0));
 
 	const auto noItems = LoadWhole(std::string(R"(<obj v="1"><mf hs="9"/><inv/>)") + CharAndFlags + "</obj>");
 	EXPECT_EQ(noItems->GetHairStyle(), 9u);
 	EXPECT_EQ(noItems->GetCoins(), 77);
-}
-
-// What was read from a save with a missing section is written back unchanged
-TEST_F(CharacterXmlParseTests, FlagsOfASaveWithMissingSectionsRoundTrip) {
-	auto character = LoadWhole(std::string(R"(<obj v="1">)") + CharAndFlags + "</obj>");
-	character->_saveXmlFlags();
-	const auto xml = Print(character->GetXMLDoc());
-	EXPECT_NE(xml.find(R"(<f id="0" v="5"/>)"), std::string::npos) << xml;
 }

@@ -20,6 +20,7 @@ set(DCOMPONENTS_TESTS
 	"EquipMessagesTests.cpp"
 	"FlagReceivedTests.cpp"
 	"PlayerStateSaveTests.cpp"
+	"FlagComponentTests.cpp"
 	"FactionTriggerReceivedTests.cpp"
 	"PlayerPetComponentsTests.cpp"
 	"TradeComponentTests.cpp"

@@ -162,30 +162,6 @@ bool CharacterComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo
 	cmptType.PushDebug<AMFIntValue>("Current Activity Type") = GeneralUtils::ToUnderlying(m_CurrentActivity);
 	cmptType.PushDebug<AMFDoubleValue>("Property Clone ID") = m_Character->GetPropertyCloneID();
 
-	auto& flagCmptType = reportInfo.info->PushDebug("Player Flag");
-	auto& allFlags = flagCmptType.PushDebug("All flags");
-
-	for (const auto& [id, flagChunk] : m_Character->GetPlayerFlags()) {
-		const auto base = id * 64;
-		auto flagChunkCopy = flagChunk;
-		for (int i = 0; i < 64; i++) {
-			if (static_cast<bool>(flagChunkCopy & 1)) {
-				const int32_t flagId = base + i;
-				std::stringstream stream;
-				stream << "Flag: " << flagId;
-				allFlags.PushDebug(stream.str());
-			}
-			flagChunkCopy >>= 1;
-		}
-	}
-
-	auto& sessionFlags = flagCmptType.PushDebug("Session Only Flags");
-	for (const auto flagId : m_Character->GetSessionFlags()) {
-		std::stringstream stream;
-		stream << "Flag: " << flagId;
-		sessionFlags.PushDebug(stream.str());
-	}
-
 	return true;
 }
 

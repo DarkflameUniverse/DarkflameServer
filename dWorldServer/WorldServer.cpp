@@ -70,6 +70,7 @@
 #include "Loot.h"
 #include "Entity.h"
 #include "Character.h"
+#include "FlagComponent.h"
 #include "ChatPackets.h"
 #include "ChatRouting.h"
 #include "ScriptedActivityComponent.h"
@@ -1116,7 +1117,7 @@ void LoadPlayer(const SystemAddress& sysAddr) {
 					[[fallthrough]];
 				case eCharacterVersion::LIVE:
 					LOG("Updating Character Flags");
-					c->SetRetroactiveFlags();
+					if (auto* const flags = player->GetComponent<FlagComponent>()) flags->SetRetroactiveFlags();
 					levelComponent->SetCharacterVersion(eCharacterVersion::PLAYER_FACTION_FLAGS);
 					[[fallthrough]];
 				case eCharacterVersion::PLAYER_FACTION_FLAGS:
