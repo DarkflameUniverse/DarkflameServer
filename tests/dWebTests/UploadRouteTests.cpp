@@ -53,6 +53,7 @@ namespace {
 		long status{};
 		std::string body;
 		CURLcode code{};
+		std::string error; // libcurl's own words for a transfer that failed, so a failure says why
 	};
 
 	size_t Collect(char* data, size_t size, size_t count, void* out) {
@@ -81,6 +82,7 @@ namespace {
 			curl_easy_setopt(curl, CURLOPT_NOPROXY, "*");
 			response.code = curl_easy_perform(curl);
 			curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response.status);
+			if (response.code != CURLE_OK) response.error = std::string(curl_easy_strerror(response.code)) + " (" + std::to_string(static_cast<int>(response.code)) + ")";
 			curl_slist_free_all(list);
 			curl_easy_cleanup(curl);
 			done = true;
@@ -164,7 +166,7 @@ TEST_F(UploadRouteTests, RefusedBeforeTheBodyIsTaken) {
 TEST_F(UploadRouteTests, TooLargeIsRefusedByItsLength) {
 	std::filesystem::remove(g_Dir / "body");
 	const auto response = Post(std::string(MAX_BYTES + 1, 'x'), {});
-	EXPECT_EQ(response.status, 413);
+	EXPECT_EQ(response.status, 413) << "transfer: " << (response.error.empty() ? "completed" : response.error);
 	EXPECT_EQ(g_Seen.handlerCalls, 0);
 	EXPECT_FALSE(std::filesystem::exists(g_Dir / "body"));
 }
