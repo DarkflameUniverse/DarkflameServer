@@ -371,6 +371,8 @@
 #include "AgSpiderBossMessage.h"
 #include "GfRaceInstancer.h"
 #include "NsRaceServer.h"
+#include "GateRushServer.h"
+#include "GateRushGateServer.h"
 #include "TrialFactionArmorServer.h"
 #include "ImaginationBackPack.h"
 #include "NsWinterRaceServer.h"
@@ -628,6 +630,13 @@ namespace {
 		{"scripts\\ai\\RACING\\OBJECTS\\FV_RACE_SMASH_EGG_IMAGINE_SERVER.lua", []() {return new FvRaceSmashEggImagineServer();}},
 		{"scripts\\02_server\\Map\\FV\\Racing\\FV_RACING_COLUMNS.lua", []() {return new FvRacingColumns();}},
 		{"scripts\\ai\\RACING\\OBJECTS\\RACE_SMASH_SERVER.lua", []() {return new RaceSmashServer();}},
+
+		// Gate rush (the test zones 312 and 314)
+		{"scripts\\TestAndExample\\test_shane\\GATERUSH_Control_Server.lua", []() {return new GateRushServer(56);}},
+		{"scripts\\TestAndExample\\test_shane\\GATERUSH_FANCY_Control_Server.lua", []() {return new GateRushServer(57);}},
+		{"scripts\\TestAndExample\\test_shane\\GATERUSH_Gate_Volume_Server.lua", []() {return new GateRushGateServer();}},
+		{"scripts\\TestAndExample\\test_shane\\GATERUSH_Activator_Server.lua", []() {return new GfRaceInstancer();}},
+		{"scripts\\TestAndExample\\test_shane\\GATERUSH_FANCY_Activator_Server.lua", []() {return new GfRaceInstancer();}},
 
 		//NT
 		{"scripts\\02_server\\Map\\NT\\L_NT_SENTINELWALKWAY_SERVER.lua", []() {return new NtSentinelWalkwayServer();}},

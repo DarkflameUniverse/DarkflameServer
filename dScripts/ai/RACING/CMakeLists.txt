@@ -31,6 +31,12 @@ foreach(file ${DSCRIPTS_SOURCES_AI_RACING_TRACK_FV})
 	set(DSCRIPTS_SOURCES_AI_RACING ${DSCRIPTS_SOURCES_AI_RACING} "TRACK_FV/${file}")
 endforeach()
 
+add_subdirectory(GATE_RUSH)
+
+foreach(file ${DSCRIPTS_SOURCES_AI_RACING_GATE_RUSH})
+	set(DSCRIPTS_SOURCES_AI_RACING ${DSCRIPTS_SOURCES_AI_RACING} "GATE_RUSH/${file}")
+endforeach()
+
 add_library(dScriptsAiRacing OBJECT ${DSCRIPTS_SOURCES_AI_RACING})
-target_include_directories(dScriptsAiRacing PUBLIC "." "OBJECTS" "TRACK_NS" "TRACK_NS_WINTER" "TRACK_GF" "TRACK_FV")
+target_include_directories(dScriptsAiRacing PUBLIC "." "OBJECTS" "TRACK_NS" "TRACK_NS_WINTER" "TRACK_GF" "TRACK_FV" "GATE_RUSH")
 target_precompile_headers(dScriptsAiRacing REUSE_FROM dScriptsBase)
