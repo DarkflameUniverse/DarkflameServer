@@ -31,6 +31,10 @@ namespace TeamContainer {
 	void HandleTeamLootOption(const ChatPackets::TeamSetLoot& request, const SystemAddress& sysAddr);
 	void HandleTeamStatusRequest(const ChatPackets::TeamGetStatus& request, const SystemAddress& sysAddr);
 
+	// A player loaded into an activity world (sent by that world): their invite team disbands, as live: each member is
+	// sent TeamRemovePlayer (disband only, no leader, the player as the cause), no TeamSetLeader. A local team stays.
+	void HandleActivityWorldEntered(const ChatPackets::ActivityWorldEntered& entered, const SystemAddress& sysAddr);
+
 	void SendTeamInvite(const PlayerData& receiver, const PlayerData& sender);
 	void SendTeamInviteConfirm(const PlayerData& receiver, bool bLeaderIsFreeTrial, LWOOBJID i64LeaderID, LWOZONEID i64LeaderZoneID, uint8_t ucLootFlag, uint8_t ucNumOfOtherPlayers, uint8_t ucResponseCode, std::u16string wsLeaderName);
 	void SendTeamStatus(const PlayerData& receiver, LWOOBJID i64LeaderID, LWOZONEID i64LeaderZoneID, uint8_t ucLootFlag, uint8_t ucNumOfOtherPlayers, std::u16string wsLeaderName);
@@ -49,7 +53,9 @@ namespace TeamContainer {
 	void AddMember(TeamData* team, LWOOBJID playerID);
 	void RemoveMember(TeamData* team, LWOOBJID playerID, bool disband, bool kicked, bool leaving, bool silent = false);
 	void PromoteMember(TeamData* team, LWOOBJID newLeader);
-	void DisbandTeam(TeamData* team, const LWOOBJID causingPlayerID, const std::u16string& causingPlayerName);
+	// withLeader: the members are first sent TeamSetLeader (nobody) and the disband names the team's leader; without it
+	// they are sent only the disband, naming no leader (a player went into an activity world)
+	void DisbandTeam(TeamData* team, const LWOOBJID causingPlayerID, const std::u16string& causingPlayerName, bool withLeader = true);
 	void TeamStatusUpdate(TeamData* team);
 	void UpdateTeamsOnWorld(TeamData* team, bool deleteTeam);
 

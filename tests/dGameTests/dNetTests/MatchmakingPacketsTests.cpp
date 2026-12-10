@@ -92,6 +92,19 @@ TEST(MatchmakingPacketsTests, MatchTransferRoundTrip) {
 	ExpectTruncatedFails(transfer);
 }
 
+// The player's world tells chat they loaded into an activity world (appended after MATCH_TRANSFER)
+TEST(MatchmakingPacketsTests, ActivityWorldEnteredRoundTrip) {
+	EXPECT_EQ(static_cast<uint32_t>(MessageType::Chat::ACTIVITY_WORLD_ENTERED), static_cast<uint32_t>(MessageType::Chat::MATCH_TRANSFER) + 1);
+	EXPECT_EQ(ChatPackets::ActivityWorldEntered().internalPacketID, static_cast<uint32_t>(MessageType::Chat::ACTIVITY_WORLD_ENTERED));
+	ChatPackets::ActivityWorldEntered entered;
+	entered.playerID = 0x1000000000000042LL;
+	EXPECT_EQ(RoundTrip(entered).playerID, entered.playerID);
+	RakNet::BitStream stream;
+	entered.WritePacket(stream);
+	EXPECT_EQ(stream.GetNumberOfBytesUsed(), 8u + 8u);
+	ExpectTruncatedFails(entered);
+}
+
 TEST(MatchmakingPacketsTests, MatchTransferRejectsTooManyPlayers) {
 	ChatPackets::MatchTransfer transfer;
 	transfer.players.assign(ChatPackets::MatchTransfer::MAX_PLAYERS + 1, 1);

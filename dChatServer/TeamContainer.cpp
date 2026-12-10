@@ -504,7 +504,15 @@ void TeamContainer::PromoteMember(TeamData* team, LWOOBJID newLeader) {
 	UpdateTeamsOnWorld(team, false);
 }
 
-void TeamContainer::DisbandTeam(TeamData* team, const LWOOBJID causingPlayerID, const std::u16string& causingPlayerName) {
+void TeamContainer::HandleActivityWorldEntered(const ChatPackets::ActivityWorldEntered& entered, const SystemAddress& sysAddr) {
+	auto* team = GetTeam(entered.playerID);
+	if (!team || team->local) return;
+
+	LOG("(%llu) went into an activity world, disbanding their team", entered.playerID);
+	DisbandTeam(team, entered.playerID, Game::playerContainer.GetName(entered.playerID), false);
+}
+
+void TeamContainer::DisbandTeam(TeamData* team, const LWOOBJID causingPlayerID, const std::u16string& causingPlayerName, const bool withLeader) {
 	const auto index = std::ranges::find(GetTeams(), team);
 
 	if (index == GetTeams().end()) return;
@@ -515,8 +523,8 @@ void TeamContainer::DisbandTeam(TeamData* team, const LWOOBJID causingPlayerID, 
 
 		if (!otherMember) continue;
 
-		SendTeamSetLeader(otherMember, LWOOBJID_EMPTY);
-		SendTeamRemovePlayer(otherMember, true, false, false, team->local, team->leaderID, causingPlayerID, causingPlayerName);
+		if (withLeader) SendTeamSetLeader(otherMember, LWOOBJID_EMPTY);
+		SendTeamRemovePlayer(otherMember, true, false, false, team->local, withLeader ? team->leaderID : LWOOBJID_EMPTY, causingPlayerID, causingPlayerName);
 	}
 
 	UpdateTeamsOnWorld(team, true);

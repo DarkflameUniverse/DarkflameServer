@@ -42,6 +42,7 @@ json ToJson(const ChatPackets::GuildDisband& m);
 json ToJson(const ChatPackets::GuildStatus& m);
 json ToJson(const ChatPackets::MatchRequest& m);
 json ToJson(const ChatPackets::MatchTransfer& m);
+json ToJson(const ChatPackets::ActivityWorldEntered& m);
 json ToJson(const ChatPackets::Client::GeneralChatMessage& m);
 json ToJson(const ChatPackets::Client::PrivateChatMessage& m);
 json ToJson(const ClientPackets::LoginResponse& m);
@@ -523,6 +524,11 @@ json ToJson(const ChatPackets::MatchTransfer& m) {
 	j["serverPort"] = ToJson(m.serverPort);
 	j["mythranShift"] = ToJson(m.mythranShift);
 	j["players"] = ToJson(m.players);
+	return j;
+}
+json ToJson(const ChatPackets::ActivityWorldEntered& m) {
+	json j = json::object();
+	j["playerID"] = ToJson(m.playerID);
 	return j;
 }
 json ToJson(const ChatPackets::Client::GeneralChatMessage& m) {
@@ -1905,6 +1911,7 @@ const std::vector<Entry>& Entries() {
 		{ ServiceType::CHAT, static_cast<uint32_t>(MessageType::Chat::GUILD_GET_STATUS), "GuildStatus", false, &ReadWith<ChatPackets::GuildStatus> },
 		{ ServiceType::CHAT, static_cast<uint32_t>(MessageType::Chat::MATCH_REQUEST), "MatchRequest", false, &ReadWith<ChatPackets::MatchRequest> },
 		{ ServiceType::CHAT, static_cast<uint32_t>(MessageType::Chat::MATCH_TRANSFER), "MatchTransfer", false, &ReadWith<ChatPackets::MatchTransfer> },
+		{ ServiceType::CHAT, static_cast<uint32_t>(MessageType::Chat::ACTIVITY_WORLD_ENTERED), "ActivityWorldEntered", false, &ReadWith<ChatPackets::ActivityWorldEntered> },
 		{ ServiceType::CHAT, static_cast<uint32_t>(MessageType::Chat::GENERAL_CHAT_MESSAGE), "GeneralChatMessage", false, &ReadWith<ChatPackets::Client::GeneralChatMessage> },
 		{ ServiceType::CHAT, static_cast<uint32_t>(MessageType::Chat::PRIVATE_CHAT_MESSAGE), "PrivateChatMessage", false, &ReadWith<ChatPackets::Client::PrivateChatMessage> },
 		{ ServiceType::CLIENT, static_cast<uint32_t>(MessageType::Client::LOGIN_RESPONSE), "LoginResponse", false, &ReadWith<ClientPackets::LoginResponse> },
