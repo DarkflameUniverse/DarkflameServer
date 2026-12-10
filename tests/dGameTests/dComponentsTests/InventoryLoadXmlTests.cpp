@@ -150,7 +150,8 @@ TEST_F(InventoryLoadXmlTests, SaveWithoutTheElementLoadsNothing) {
 	inventory->WriteSaveData(doc);
 	tinyxml2::XMLPrinter printer(nullptr, true);
 	doc.Print(&printer);
-	EXPECT_STREQ(printer.CStr(), R"(<obj v="1"><pet a="0"/></obj>)");
+	// (<pet> is the pet control's, not the inventory's)
+	EXPECT_STREQ(printer.CStr(), R"(<obj v="1"/>)");
 }
 
 // A save with no csl (before the selected consumable was saved) selects nothing

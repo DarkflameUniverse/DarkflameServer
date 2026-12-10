@@ -13,6 +13,7 @@
 #include "MissionComponent.h"
 #include "SkillComponent.h"
 #include "InventoryComponent.h"
+#include "PetControlComponent.h"
 #include "DatabasePet.h"
 #include "CDSkillBehaviorTable.h"
 #include "CDClientManager.h"
@@ -21,6 +22,7 @@
 #include "tinyxml2.h"
 
 #include <ctime>
+#include <map>
 #include <string>
 
 #include <gtest/gtest.h>
@@ -397,19 +399,147 @@ TEST_F(CharacterSaveFieldsTests, SkillCooldownsMissingInOldSave) {
 	EXPECT_EQ(Print(doc), R"(<obj v="1"><skil/></obj>)");
 }
 
+// The player's pet control loads and writes the character's <pet>
+namespace {
+	PetControlComponent* AddPets(Entity& player) { return player.AddComponent<PetControlComponent>(-1); }
+	void LoadPets(PetControlComponent& pets, const tinyxml2::XMLDocument& doc) { pets.LoadFromSaveData(doc); }
+
+	// Each written <p>, by its id, as printed
+	std::map<std::string, std::string> WrittenPets(const tinyxml2::XMLDocument& doc) {
+		std::map<std::string, std::string> pets;
+		const auto* const pet = doc.FirstChildElement("obj")->FirstChildElement("pet");
+		for (const auto* p = pet ? pet->FirstChildElement() : nullptr; p; p = p->NextSiblingElement()) {
+			tinyxml2::XMLPrinter printer(nullptr, true);
+			p->Accept(&printer);
+			pets[p->Attribute("id")] = printer.CStr();
+		}
+		return pets;
+	}
+
+	constexpr LWOOBJID PET_A = 1152921510000000001LL;
+	constexpr LWOOBJID PET_B = 1152921510000000002LL;
+	constexpr LWOOBJID PET_C = 1152921510000000003LL;
+}
+
 // <pet a="0">: live wrote the active pet as 0 on every character (the charxml is read at load, before any pet is out),
 // and each pet's taming type t as 0. Old saves without a load as before.
 TEST_F(CharacterSaveFieldsTests, PetsAsLiveWroteThem) {
-	CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
 	tinyxml2::XMLDocument doc;
 	Parse(doc, R"(<obj v="1"><pet><p id="1152921510000000001" l="3254" t="0" n="Fluffy" m="2"/></pet></obj>)");
 
 	Entity player(29, info);
-	auto* const inventory = player.AddComponent<InventoryComponent>(-1);
-	inventory->LoadXml(doc); // the pets load first; there is no <inv> here
-	EXPECT_EQ(inventory->GetDatabasePet(1152921510000000001LL).lot, 3254);
-	inventory->WriteSaveData(doc);
+	auto* const pets = AddPets(player);
+	LoadPets(*pets, doc);
+	EXPECT_EQ(pets->GetDatabasePet(PET_A).lot, 3254);
+	pets->WriteSaveData(doc);
 	EXPECT_EQ(Print(doc), R"(<obj v="1"><pet a="0"><p id="1152921510000000001" l="3254" m="2" n="Fluffy" t="0"/></pet></obj>)");
+}
+
+// Several pets with their names and moderation states load, and save and load again unchanged
+TEST_F(CharacterSaveFieldsTests, SeveralPetsRoundTrip) {
+	tinyxml2::XMLDocument doc;
+	Parse(doc, R"(<obj v="1"><pet a="0"><p id="1152921510000000001" l="3254" m="2" n="Fluffy" t="0"/><p id="1152921510000000002" l="3261" m="0" n="" t="0"/><p id="1152921510000000003" l="13067" m="1" n="Rex" t="0"/></pet></obj>)");
+
+	Entity player(45, info);
+	auto* const pets = AddPets(player);
+	LoadPets(*pets, doc);
+	EXPECT_TRUE(pets->IsPet(PET_A));
+	EXPECT_TRUE(pets->IsPet(PET_B));
+	EXPECT_TRUE(pets->IsPet(PET_C));
+	EXPECT_FALSE(pets->IsPet(1152921510000000004LL));
+	EXPECT_EQ(pets->GetDatabasePet(PET_A).name, "Fluffy");
+	EXPECT_EQ(pets->GetDatabasePet(PET_A).moderationState, 2);
+	EXPECT_EQ(pets->GetDatabasePet(PET_B).lot, 3261);
+	EXPECT_EQ(pets->GetDatabasePet(PET_B).name, "");
+	EXPECT_EQ(pets->GetDatabasePet(PET_B).moderationState, 0);
+	EXPECT_EQ(pets->GetDatabasePet(PET_C).name, "Rex");
+	EXPECT_EQ(pets->GetDatabasePet(PET_C).moderationState, 1);
+	EXPECT_EQ(pets->GetDatabasePet(1152921510000000004LL).lot, LOT_NULL);
+
+	pets->WriteSaveData(doc);
+	const std::map<std::string, std::string> expected{
+		{ "1152921510000000001", R"(<p id="1152921510000000001" l="3254" m="2" n="Fluffy" t="0"/>)" },
+		{ "1152921510000000002", R"(<p id="1152921510000000002" l="3261" m="0" n="" t="0"/>)" },
+		{ "1152921510000000003", R"(<p id="1152921510000000003" l="13067" m="1" n="Rex" t="0"/>)" },
+	};
+	EXPECT_EQ(WrittenPets(doc), expected);
+	EXPECT_STREQ(doc.FirstChildElement("obj")->FirstChildElement("pet")->Attribute("a"), "0");
+
+	Entity reloaded(46, info);
+	auto* const reloadedPets = AddPets(reloaded);
+	LoadPets(*reloadedPets, doc);
+	reloadedPets->WriteSaveData(doc);
+	// (the pets are kept by id, unordered, so their order in <pet> may change from save to save, as it always has)
+	EXPECT_EQ(WrittenPets(doc), expected);
+}
+
+// Older and odd forms load: a missing name, moderation state or taming type, a saved active pet, an attribute DLU does
+// not know. They are written back as today: a="0", every pet with l, m, n and t="0".
+TEST_F(CharacterSaveFieldsTests, OddPetFormsLoadAndSaveAsBefore) {
+	tinyxml2::XMLDocument doc;
+	Parse(doc, R"(<obj v="1"><pet a="1152921510000000002"><p id="1152921510000000001" l="3254"/><p id="1152921510000000002" l="3261" n="Bo" m="2" t="3" x="9"/></pet></obj>)");
+
+	Entity player(47, info);
+	auto* const pets = AddPets(player);
+	LoadPets(*pets, doc);
+	EXPECT_EQ(pets->GetDatabasePet(PET_A).lot, 3254);
+	EXPECT_EQ(pets->GetDatabasePet(PET_A).name, "");
+	EXPECT_EQ(pets->GetDatabasePet(PET_A).moderationState, 0);
+	EXPECT_EQ(pets->GetDatabasePet(PET_B).name, "Bo");
+	EXPECT_EQ(pets->GetDatabasePet(PET_B).moderationState, 2);
+
+	pets->WriteSaveData(doc);
+	const std::map<std::string, std::string> expected{
+		{ "1152921510000000001", R"(<p id="1152921510000000001" l="3254" m="0" n="" t="0"/>)" },
+		{ "1152921510000000002", R"(<p id="1152921510000000002" l="3261" m="2" n="Bo" t="0"/>)" },
+	};
+	EXPECT_EQ(WrittenPets(doc), expected);
+	EXPECT_STREQ(doc.FirstChildElement("obj")->FirstChildElement("pet")->Attribute("a"), "0");
+}
+
+// A save without <pet> loads with no pets and gains an empty <pet a="0"/> at the end of <obj>
+TEST_F(CharacterSaveFieldsTests, PetsMissingInOldSave) {
+	tinyxml2::XMLDocument doc;
+	Parse(doc, R"(<obj v="1"><mf/></obj>)");
+
+	Entity player(48, info);
+	auto* const pets = AddPets(player);
+	LoadPets(*pets, doc);
+	EXPECT_FALSE(pets->IsPet(PET_A));
+	pets->WriteSaveData(doc);
+	EXPECT_EQ(Print(doc), R"(<obj v="1"><mf/><pet a="0"/></obj>)");
+}
+
+// A rename or a moderation answer is saved; a released pet is not
+TEST_F(CharacterSaveFieldsTests, PetRenameAndReleaseAreSaved) {
+	tinyxml2::XMLDocument doc;
+	Parse(doc, R"(<obj v="1"><pet a="0"><p id="1152921510000000001" l="3254" m="2" n="Fluffy" t="0"/><p id="1152921510000000002" l="3261" m="2" n="Bo" t="0"/></pet></obj>)");
+
+	Entity player(49, info);
+	auto* const pets = AddPets(player);
+	LoadPets(*pets, doc);
+	auto renamed = pets->GetDatabasePet(PET_A);
+	renamed.name = "Biscuit";
+	renamed.moderationState = 1;
+	pets->SetDatabasePet(PET_A, renamed);
+	pets->RemoveDatabasePet(PET_B);
+	EXPECT_FALSE(pets->IsPet(PET_B));
+
+	pets->WriteSaveData(doc);
+	EXPECT_EQ(Print(doc), R"(<obj v="1"><pet a="0"><p id="1152921510000000001" l="3254" m="1" n="Biscuit" t="0"/></pet></obj>)");
+}
+
+// The inventory leaves <pet> to the pet control: it neither reads nor writes it
+TEST_F(CharacterSaveFieldsTests, InventoryLeavesThePetsAlone) {
+	CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	tinyxml2::XMLDocument doc;
+	Parse(doc, R"(<obj v="1"><pet a="7"><p id="1152921510000000001" l="3254" x="1"/></pet></obj>)");
+
+	Entity player(50, info);
+	auto* const inventory = player.AddComponent<InventoryComponent>(-1);
+	inventory->LoadXml(doc);
+	inventory->WriteSaveData(doc);
+	EXPECT_EQ(Print(doc), R"(<obj v="1"><pet a="7"><p id="1152921510000000001" l="3254" x="1"/></pet></obj>)");
 }
 
 // The editor level is told to the client with the character: after the GM level, whether the editor is on and at

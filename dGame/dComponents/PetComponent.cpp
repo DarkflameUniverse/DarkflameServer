@@ -14,6 +14,7 @@
 #include "Character.h"
 #include "CharacterComponent.h"
 #include "InventoryComponent.h"
+#include "PetControlComponent.h"
 #include "Item.h"
 #include "MissionComponent.h"
 #include "User.h"
@@ -625,7 +626,7 @@ void PetComponent::NotifyTamingBuildSuccess(NiPoint3 position) {
 	databasePet.moderationState = 1;
 	databasePet.name = petName;
 
-	inventoryComponent->SetDatabasePet(petSubKey, databasePet);
+	if (auto* const petControl = tamer->GetComponent<PetControlComponent>()) petControl->SetDatabasePet(petSubKey, databasePet);
 
 	Activate(item, false, true);
 
@@ -995,7 +996,8 @@ void PetComponent::Activate(Item* item, bool registerPet, bool fromTaming) {
 		SetStatus(1);
 	}
 
-	auto databaseData = inventoryComponent->GetDatabasePet(m_DatabaseId);
+	auto* const petControl = owner->GetComponent<PetControlComponent>();
+	auto databaseData = petControl ? petControl->GetDatabasePet(m_DatabaseId) : DATABASE_PET_INVALID;
 
 	m_ModerationStatus = databaseData.moderationState;
 
@@ -1008,7 +1010,7 @@ void PetComponent::Activate(Item* item, bool registerPet, bool fromTaming) {
 		databaseData.name = m_Name;
 		databaseData.moderationState = m_ModerationStatus;
 
-		inventoryComponent->SetDatabasePet(m_DatabaseId, databaseData);
+		if (petControl) petControl->SetDatabasePet(m_DatabaseId, databaseData);
 
 		updatedModerationStatus = true;
 	} else {
@@ -1190,7 +1192,7 @@ void PetComponent::Release() {
 
 	Deactivate();
 
-	inventoryComponent->RemoveDatabasePet(m_DatabaseId);
+	if (auto* const petControl = owner->GetComponent<PetControlComponent>()) petControl->RemoveDatabasePet(m_DatabaseId);
 
 	auto* const item = inventoryComponent->FindItemBySubKey(m_DatabaseId);
 
@@ -1505,11 +1507,11 @@ void PetComponent::ApplyNameModeration(const bool approved) {
 		m_Name = "";
 	}
 	if (owner) {
-		if (auto* inventoryComponent = owner->GetComponent<InventoryComponent>()) {
-			auto data = inventoryComponent->GetDatabasePet(m_DatabaseId);
+		if (auto* const petControl = owner->GetComponent<PetControlComponent>()) {
+			auto data = petControl->GetDatabasePet(m_DatabaseId);
 			data.name = m_Name;
 			data.moderationState = m_ModerationStatus;
-			inventoryComponent->SetDatabasePet(m_DatabaseId, data);
+			petControl->SetDatabasePet(m_DatabaseId, data);
 		}
 		{
 			GameMessages::SetPetName msg;

@@ -1,4 +1,5 @@
 #include "TradeComponent.h"
+#include "PetControlComponent.h"
 
 #include "BrickByBrick.h"
 #include "Character.h"
@@ -55,7 +56,8 @@ std::optional<std::vector<TradeItem>> TradeComponent::ResolveOffer(
 }
 
 std::function<std::optional<HeldTradeItem>(LWOOBJID)> TradeComponent::HeldIn(const InventoryComponent& inventory) {
-	return [&inventory](const LWOOBJID itemId) -> std::optional<HeldTradeItem> {
+	const auto* const petControl = inventory.GetParent()->GetComponent<PetControlComponent>();
+	return [&inventory, petControl](const LWOOBJID itemId) -> std::optional<HeldTradeItem> {
 		const auto* const item = inventory.FindItemById(itemId);
 		if (!item) return std::nullopt;
 		// The blueprint data sent for a stored model says it is approved (BlueprintMetadata), and the client goes
@@ -65,8 +67,8 @@ std::function<std::optional<HeldTradeItem>(LWOOBJID)> TradeComponent::HeldIn(con
 		bool approved = hasBlueprint || IsApproved(item->GetLot(), item->GetConfig());
 		// A pet item's sub key is its pet. The name's status is in the character's pets; one moderated since they
 		// were loaded is only in pet_names yet.
-		if (approved && item->GetSubKey() != LWOOBJID_EMPTY && inventory.IsPet(item->GetSubKey())) {
-			approved = IsPetNameTradable(inventory.GetDatabasePet(item->GetSubKey()).moderationState);
+		if (approved && item->GetSubKey() != LWOOBJID_EMPTY && petControl && petControl->IsPet(item->GetSubKey())) {
+			approved = IsPetNameTradable(petControl->GetDatabasePet(item->GetSubKey()).moderationState);
 			if (!approved) {
 				const auto moderated = Database::Get()->GetPetNameInfo(item->GetSubKey());
 				approved = moderated && IsPetNameTradable(moderated->approvalStatus);

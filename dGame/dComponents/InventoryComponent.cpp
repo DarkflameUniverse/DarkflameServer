@@ -1,4 +1,5 @@
 #include "InventoryComponent.h"
+#include "PetControlComponent.h"
 #include "Profiler.h"
 #include "BrickByBrick.h"
 #include "Contraband.h"
@@ -123,7 +124,6 @@ InventoryComponent::InventoryComponent(Entity* parent, const int32_t componentID
 	this->m_Equipped = {};
 	this->m_Pushed = {};
 	this->m_Consumable = LOT_NULL;
-	this->m_Pets = {};
 
 	const auto lot = parent->GetLOT();
 
@@ -795,7 +795,6 @@ namespace {
 
 void InventoryComponent::LoadXml(const tinyxml2::XMLDocument& document) {
 	Profiler::Scope profile("InventoryComponent::LoadXml");
-	LoadPetXml(document);
 
 	auto* inventoryElement = document.FirstChildElement("obj")->FirstChildElement("inv");
 
@@ -924,8 +923,6 @@ void InventoryComponent::LoadXml(const tinyxml2::XMLDocument& document) {
 }
 
 void InventoryComponent::WriteSaveData(tinyxml2::XMLDocument& document) {
-	UpdatePetXml(document);
-
 	auto* inventoryElement = document.FirstChildElement("obj")->FirstChildElement("inv");
 
 	if (inventoryElement == nullptr) {
@@ -1141,10 +1138,12 @@ void InventoryComponent::RemoveSlot(const std::string& location) {
 void InventoryComponent::EquipItem(Item* item, const bool skipChecks) {
 	if (!Inventory::IsValidItem(item->GetLot())) return;
 
+	// A pet's item is summoned, not equipped
+	const auto* const petControl = m_Parent->GetComponent<PetControlComponent>();
 	// Temp items should be equippable but other transfer items shouldn't be (for example the instruments in RB)
 	if (item->IsEquipped()
 		|| (item->GetInventory()->GetType() != TEMP_ITEMS && IsTransferInventory(item->GetInventory()->GetType()))
-		|| IsPet(item->GetSubKey())) {
+		|| (petControl && petControl->IsPet(item->GetSubKey()))) {
 		return;
 	}
 
@@ -1650,28 +1649,6 @@ void InventoryComponent::SpawnPet(Item* item) {
 	Game::entityManager->ConstructEntity(pet);
 }
 
-void InventoryComponent::SetDatabasePet(LWOOBJID id, const DatabasePet& data) {
-	m_Pets.insert_or_assign(id, data);
-}
-
-const DatabasePet& InventoryComponent::GetDatabasePet(LWOOBJID id) const {
-	const auto& pair = m_Pets.find(id);
-
-	if (pair == m_Pets.end()) return DATABASE_PET_INVALID;
-
-	return pair->second;
-}
-
-bool InventoryComponent::IsPet(LWOOBJID id) const {
-	const auto& pair = m_Pets.find(id);
-
-	return pair != m_Pets.end();
-}
-
-void InventoryComponent::RemoveDatabasePet(LWOOBJID id) {
-	m_Pets.erase(id);
-}
-
 BehaviorSlot InventoryComponent::FindBehaviorSlot(const std::string& equipLocation) {
 	// Skill slot is determined by equipLocation, not itemType.
 	// Mapping confirmed against live captures and client data (issue #1339).
@@ -1777,7 +1754,6 @@ InventoryComponent::~InventoryComponent() {
 	}
 
 	m_Itemsets.clear();
-	m_Pets.clear();
 }
 
 std::vector<Item*> InventoryComponent::GenerateProxies(Item* parent) {
@@ -2024,73 +2000,6 @@ void InventoryComponent::SendUncastEquipSkills(const Item& item) const {
 		uncast.SendToClient(m_Parent->GetSystemAddress());
 	}
 }
-
-void InventoryComponent::LoadPetXml(const tinyxml2::XMLDocument& document) {
-	auto* petInventoryElement = document.FirstChildElement("obj")->FirstChildElement("pet");
-
-	if (petInventoryElement == nullptr) {
-		m_Pets.clear();
-
-		return;
-	}
-
-	auto* petElement = petInventoryElement->FirstChildElement();
-
-	while (petElement != nullptr) {
-		LWOOBJID id{};
-		LOT lot{};
-		int32_t moderationStatus{};
-
-		petElement->QueryAttribute("id", &id);
-		petElement->QueryAttribute("l", &lot);
-		petElement->QueryAttribute("m", &moderationStatus);
-		const char* name = petElement->Attribute("n");
-
-		DatabasePet databasePet;
-		databasePet.lot = lot;
-		databasePet.moderationState = moderationStatus;
-		databasePet.name = name ? name : "";
-
-		SetDatabasePet(id, databasePet);
-
-		// Pets named before pet_names recorded their LOT get it now that their owner is loaded
-		if (id != LWOOBJID_EMPTY && lot > 0) Database::Get()->SetPetLotIfMissing(id, lot);
-
-		petElement = petElement->NextSiblingElement();
-	}
-}
-
-void InventoryComponent::UpdatePetXml(tinyxml2::XMLDocument& document) {
-	auto* petInventoryElement = document.FirstChildElement("obj")->FirstChildElement("pet");
-
-	if (petInventoryElement == nullptr) {
-		petInventoryElement = document.NewElement("pet");
-
-		document.FirstChildElement("obj")->LinkEndChild(petInventoryElement);
-	}
-
-	petInventoryElement->DeleteChildren();
-
-	// The client reads a as its active pet's database ID (LWOPetControlComponent::LoadFromSaveData). The
-	// charxml is only read when the player loads, when no pet is out yet (a pet is summoned again after the load and
-	// registers itself), so live wrote a="0" on every character (226 live charxmls)
-	petInventoryElement->SetAttribute("a", 0);
-
-	for (const auto& pet : m_Pets) {
-		auto* petElement = document.NewElement("p");
-
-		petElement->SetAttribute("id", pet.first);
-		petElement->SetAttribute("l", pet.second.lot);
-		petElement->SetAttribute("m", pet.second.moderationState);
-		petElement->SetAttribute("n", pet.second.name.c_str());
-		// The taming type: the client sets it to 0 for every pet added (AddPetToPlayer in
-		// LWOPetControlComponent::HandleMessage) and live saved 0 for every pet
-		petElement->SetAttribute("t", 0);
-
-		petInventoryElement->LinkEndChild(petElement);
-	}
-}
-
 
 bool InventoryComponent::SetSkill(int32_t slot, uint32_t skillId) {
 	BehaviorSlot behaviorSlot = BehaviorSlot::Invalid;

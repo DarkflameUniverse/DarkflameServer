@@ -16,7 +16,6 @@
 #include "EquippedItem.h"
 #include "Inventory.h"
 #include "LDFFormat.h"
-#include "DatabasePet.h"
 #include "Component.h"
 #include "ItemSetPassiveAbility.h"
 #include "PossessorComponent.h"
@@ -438,33 +437,6 @@ public:
 	void SpawnPet(Item* item);
 
 	/**
-	 * Updates the database pet data for an item (e.g. moderation status)
-	 * @param id the id of the pet to find
-	 * @param data the data to store on the pet
-	 */
-	void SetDatabasePet(LWOOBJID id, const DatabasePet& data);
-
-	/**
-	 * Returns the database pet information for an object
-	 * @param id the object ID to search for
-	 * @return the database pet information for the object that belongs to the passed id
-	 */
-	const DatabasePet& GetDatabasePet(LWOOBJID id) const;
-
-	/**
-	 * Checks if the provided object ID is in this inventory and is a pet
-	 * @param id the id of the object to check for
-	 * @return if the provided object ID is in this inventory and is a pet
-	 */
-	bool IsPet(LWOOBJID id) const;
-
-	/**
-	 * Removes pet database information from the item with the specified object id
-	 * @param id the object id to remove pet info for
-	 */
-	void RemoveDatabasePet(LWOOBJID id);
-
-	/**
 	 * Returns the behavior slot for the given equipLocation string.
 	 * This is the authoritative mapping used for skill slot assignment.
 	 */
@@ -508,8 +480,6 @@ public:
 	void UpdateGroup(const GroupUpdate& groupUpdate);
 	const std::map<eInventoryType, std::vector<Group>>& GetGroups() const { return m_Groups; }
 
-
-	std::unordered_map<LWOOBJID, DatabasePet>& GetPetsMut() { return m_Pets; };
 
 	void FixInvisibleItems();
 
@@ -628,11 +598,6 @@ private:
 	static constexpr size_t RECENTLY_CONSUMED_KEPT = 8;
 
 	/**
-	 * The pets this entity has, mapped by object ID and pet info
-	 */
-	std::unordered_map<LWOOBJID, DatabasePet> m_Pets;
-
-	/**
 	 * Cache of item sets this entity has encountered
 	 */
 	std::vector<ItemSet*> m_Itemsets;
@@ -729,18 +694,6 @@ private:
 	 * Tells the player the item's equip skills (castOnType 1) ended: UncastSkill for each, as live did on unequip
 	 */
 	void SendUncastEquipSkills(const Item& item) const;
-
-	/**
-	 * Saves all the pet information stored in inventory items to the database
-	 * @param document the xml doc to save to
-	 */
-	void LoadPetXml(const tinyxml2::XMLDocument& document);
-
-	/**
-	 * Loads all the pet information from an xml doc into items
-	 * @param document the xml doc to load from
-	 */
-	void UpdatePetXml(tinyxml2::XMLDocument& document);
 
 	void LoadGroupXml(const tinyxml2::XMLElement& groups);
 	void UpdateGroupXml(tinyxml2::XMLElement& groups) const;

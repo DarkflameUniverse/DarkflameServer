@@ -2,17 +2,25 @@
 #define PETCONTROLCOMPONENT_H
 
 #include "Component.h"
+#include "DatabasePet.h"
 #include "eReplicaComponentType.h"
+
+#include <unordered_map>
 
 namespace GameMessages {
 	struct DespawnPet;
+}
+
+namespace tinyxml2 {
+	class XMLDocument;
 }
 
 /**
  * The player's pet control (34), as the client's: only the player the client controls has one (the client adds it with
  * the player's other own components, not from the registry). It is where the client's pet buttons and the pet's
  * despawn are addressed. The pet itself is the PetComponent of the pet that is out for the player. Nothing of it is sent
- * in a construction.
+ * in a construction. It holds the player's pets (each tamed pet by its pet ID, the sub key of its item) and saves them in
+ * the <pet> section of the character, as the client's LoadFromSaveData reads it.
  */
 class PetControlComponent final : public Component {
 public:
@@ -23,6 +31,31 @@ public:
 	// The player sends their pet away (bDeletePet: for good, else back to the inventory). Only a client's own player's
 	// pet that is out is affected.
 	bool MsgDespawnPet(GameMessages::NetGameMsgEvent<GameMessages::DespawnPet>& event);
+
+	// <pet a> and each pet's <p id l t n m>. A save without <pet> has no pets.
+	void LoadFromSaveData(const tinyxml2::XMLDocument& doc) override;
+
+	// <pet a="0"> with every pet's <p id l m n t="0">, as live wrote it
+	void WriteSaveData(tinyxml2::XMLDocument& doc) override;
+
+	// Stores (or replaces) a pet's name, moderation state and LOT
+	void SetDatabasePet(LWOOBJID id, const DatabasePet& data);
+
+	// The pet's saved data; DATABASE_PET_INVALID (LOT_NULL) when the player has no such pet
+	const DatabasePet& GetDatabasePet(LWOOBJID id) const;
+
+	// Whether the player has this pet
+	bool IsPet(LWOOBJID id) const;
+
+	// The pet is gone for good (released)
+	void RemoveDatabasePet(LWOOBJID id);
+
+	std::unordered_map<LWOOBJID, DatabasePet>& GetPetsMut() { return m_Pets; }
+	const std::unordered_map<LWOOBJID, DatabasePet>& GetPets() const { return m_Pets; }
+
+private:
+	// The player's pets by pet ID
+	std::unordered_map<LWOOBJID, DatabasePet> m_Pets;
 };
 
 #endif // PETCONTROLCOMPONENT_H
