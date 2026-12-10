@@ -22,6 +22,7 @@
 #include "AllCrateChicken.h"
 #include "SsModularBuildServer.h"
 #include "ZoneAgProperty.h"
+#include "PoiMission.h"
 #include "TouchMissionUpdateServer.h"
 #include "ActSharkPlayerDeathTrigger.h"
 #include "BaseEnemyMech.h"
@@ -403,8 +404,7 @@ namespace {
 		{"scripts\\ai\\NS\\WH\\L_ROCKHYDRANT_SMASHABLE.lua", []() { return new RockHydrantSmashable();} },
 		{"scripts\\02_server\\Map\\SS\\L_SS_MODULAR_BUILD_SERVER.lua", []() { return new SsModularBuildServer();} },
 		{"scripts\\02_server\\Map\\Property\\AG_Small\\L_ZONE_AG_PROPERTY.lua", []() { return new ZoneAgProperty();} },
-		// this is done in Entity.cpp, not needed for our implementation (below)
-		{"scripts\\02_server\\Map\\General\\L_POI_MISSION.lua", []() { return new InvalidScript();} },
+		{"scripts\\02_server\\Map\\General\\L_POI_MISSION.lua", []() { return new PoiMission();} },
 		{"scripts\\02_server\\Map\\General\\L_TOUCH_MISSION_UPDATE_SERVER.lua", []() { return new TouchMissionUpdateServer();} },
 		{"scripts\\ai\\AG\\L_ACT_SHARK_PLAYER_DEATH_TRIGGER.lua", []() { return new ActSharkPlayerDeathTrigger();} },
 		{"scripts\\02_server\\Enemy\\General\\L_BASE_ENEMY_MECH.lua", []() { return new BaseEnemyMech();} },
