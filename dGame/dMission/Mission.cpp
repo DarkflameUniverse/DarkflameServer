@@ -7,6 +7,7 @@
 #include <map>
 #include <vector>
 #include <cctype>
+#include <limits>
 #include <cstdlib>
 #include <ctime>
 
@@ -534,8 +535,20 @@ bool Mission::CanReceiveAllRewards(const LOT chosenReward) const {
 		}
 	}
 
-	// The client also refuses when the coin reward would pass its max currency (the save's cm, no limit without it);
-	// the server writes no cm, so there is no limit to check
+	// The client also refuses when the coin reward (the repeat one once ever completed) would take the character's coins
+	// past its most (the save's cm), raised by the max wallet reward that comes with the first completion only
+	if (const auto* const character = entity->GetComponent<CharacterComponent>()) {
+		const int64_t currency = repeat ? info.reward_currency_repeatable : info.reward_currency;
+		if (currency > 0) {
+			constexpr auto largest = std::numeric_limits<int64_t>::max();
+			const int64_t wallet = repeat ? 0 : std::max(info.reward_maxwallet, 0);
+			const int64_t most = character->GetMaxCoins();
+			const int64_t limit = wallet <= largest - most ? most + wallet : largest;
+			const int64_t coins = character->GetCoins();
+			if (coins > largest - currency || coins + currency > limit) return false;
+		}
+	}
+
 	return inventoryComponent->CanAddItems(items, itemsToTurnIn, sizeIncrease);
 }
 

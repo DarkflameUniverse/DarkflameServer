@@ -255,7 +255,8 @@ public:
 	/**
 	 * Whether the player can take every reward of this mission in progress, as the client checks before turning it in
 	 * (LWOMissionComponent::msgCanReceiveAllRewards, an unnamed client function): the reward items (all, or only the
-	 * chosen one) must fit in the inventory after the items the tasks take, with the bag rewards added.
+	 * chosen one) must fit in the inventory after the items the tasks take, with the bag rewards added, and the coin
+	 * reward (the repeat one after a first completion) must not take the character's coins past its most.
 	 * @param chosenReward the reward the player picked, -1 for all
 	 */
 	bool CanReceiveAllRewards(LOT chosenReward = -1) const;
