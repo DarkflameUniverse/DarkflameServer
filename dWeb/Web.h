@@ -97,6 +97,9 @@ public:
 	// Start the web server
 	// Returns true if the server started successfully
 	bool Startup(const std::string& listen_ip, const uint32_t listen_port);
+	// The port the web server is listening on (the one it was asked for, or the one the system picked when it was
+	// started on port 0); 0 when it is not listening
+	uint16_t GetListenPort() const { return listenPort; }
 	// Register HTTP route to be handled by the server
 	void RegisterHTTPRoute(HTTPRoute route);
 	// Register a route whose body is written to a file as it arrives (see HTTPUploadRoute)
@@ -157,6 +160,8 @@ private:
 	mg_mgr mgr;
 	// If the web server is enabled
 	bool enabled = false;
+	// The port the listener is bound to
+	uint16_t listenPort = 0;
 	// mg_mgr_free has run (Shutdown)
 	bool managerFreed = false;
 	// WebSocket authentication callback
