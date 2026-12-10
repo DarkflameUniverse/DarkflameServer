@@ -1,4 +1,5 @@
 #include "DEVGMCommands.h"
+#include "FlagComponent.h"
 #include "WorldPackets.h"
 
 #include "UgcKeys.h"
@@ -144,10 +145,10 @@ namespace DEVGMCommands {
 
 	void ToggleSkipCinematics(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 		if (Game::config->GetValue("allow_players_to_skip_cinematics") != "1" && entity->GetGMLevel() < eGameMasterLevel::DEVELOPER) return;
-		auto* character = entity->GetCharacter();
-		if (!character) return;
-		bool current = character->GetPlayerFlag(ePlayerFlag::DLU_SKIP_CINEMATICS);
-		character->SetPlayerFlag(ePlayerFlag::DLU_SKIP_CINEMATICS, !current);
+		auto* const flagComponent = entity->GetComponent<FlagComponent>();
+		if (!flagComponent) return;
+		bool current = flagComponent->GetFlag(ePlayerFlag::DLU_SKIP_CINEMATICS);
+		flagComponent->SetFlag(ePlayerFlag::DLU_SKIP_CINEMATICS, !current);
 		if (!current) {
 			GameMessages::SlashCommandTextFeedback(entity->GetObjectID(), u"You have elected to skip cinematics. Note that not all cinematics can be skipped, but most will be skipped now.").SendToClient(entity->GetSystemAddress());
 		} else {
@@ -489,7 +490,7 @@ namespace DEVGMCommands {
 				return;
 			}
 
-			entity->GetCharacter()->SetPlayerFlag(flagId.value(), true);
+			if (auto* const flagComponent = entity->GetComponent<FlagComponent>()) flagComponent->SetFlag(flagId.value(), true);
 		} else if (splitArgs.size() >= 2) {
 			const auto flagId = GeneralUtils::TryParse<int32_t>(splitArgs.at(1));
 			std::string onOffFlag = splitArgs.at(0);
@@ -503,7 +504,7 @@ namespace DEVGMCommands {
 				return;
 			}
 
-			entity->GetCharacter()->SetPlayerFlag(flagId.value(), onOffFlag == "on");
+			if (auto* const flagComponent = entity->GetComponent<FlagComponent>()) flagComponent->SetFlag(flagId.value(), onOffFlag == "on");
 		}
 	}
 
@@ -518,7 +519,7 @@ namespace DEVGMCommands {
 			return;
 		}
 
-		entity->GetCharacter()->SetPlayerFlag(flagId.value(), false);
+		if (auto* const flagComponent = entity->GetComponent<FlagComponent>()) flagComponent->SetFlag(flagId.value(), false);
 	}
 
 	void PlayEffect(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
