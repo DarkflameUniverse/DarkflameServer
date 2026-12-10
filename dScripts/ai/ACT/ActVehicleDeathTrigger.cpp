@@ -55,7 +55,7 @@ void ActVehicleDeathTrigger::OnCollisionPhantom(Entity* self, GameMessages::Coll
 
 	auto* zoneController = Game::zoneManager->GetZoneControlObject();
 
-	auto* racingControlComponent = zoneController->GetComponent<RacingControlComponent>();
+	auto* racingControlComponent = RacingControlComponent::Of(zoneController);
 
 	if (racingControlComponent != nullptr) {
 		racingControlComponent->OnRequestDie(player);

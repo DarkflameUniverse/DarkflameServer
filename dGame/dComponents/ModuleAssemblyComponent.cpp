@@ -78,7 +78,7 @@ void ModuleAssemblyComponent::Run(float deltaTime) {
 bool ModuleAssemblyComponent::MsgModuleAssemblyQueryData(GameMessages::NetGameMsgEvent<GameMessages::ModuleAssemblyQueryData>& event) {
 	if (event.IsFromClient() && !event.SenderControlsTarget(m_Parent)) {
 		const auto* const zoneControl = Game::entityManager->GetZoneControlEntity();
-		const auto* const race = zoneControl ? zoneControl->GetComponent<RacingControlComponent>() : nullptr;
+		const auto* const race = RacingControlComponent::Of(zoneControl);
 		if (!race || !race->IsRacingVehicle(m_Parent->GetObjectID())) {
 			LOG("Object %llu (LOT %i) is neither driven by the player that asked for its assembly nor a car of the race", m_Parent->GetObjectID(), m_Parent->GetLOT());
 			return false;

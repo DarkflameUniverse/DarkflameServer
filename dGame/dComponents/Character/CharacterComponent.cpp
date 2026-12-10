@@ -1508,13 +1508,7 @@ bool CharacterComponent::MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessa
 	if (destroyable) destroyable->SetImagination(destroyable->GetImagination());
 	Game::entityManager->SerializeEntity(entity);
 
-	std::vector<Entity*> racingControllers = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RACING_CONTROL);
-	for (Entity* racingController : racingControllers) {
-		auto* racingComponent = racingController->GetComponent<RacingControlComponent>();
-		if (racingComponent != nullptr) {
-			racingComponent->OnPlayerLoaded(entity);
-		}
-	}
+	for (auto* const race : RacingControlComponent::All()) race->OnPlayerLoaded(entity);
 
 	Entity* zoneControl = Game::entityManager->GetZoneControlEntity();
 	// The scripts hear of it as a server send naming the player that loaded (never re-handled by a component)

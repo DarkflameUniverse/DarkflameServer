@@ -172,7 +172,7 @@ bool HavokVehiclePhysicsComponent::MsgVehicleNotifyHitImaginationServer(GameMess
 
 	// Pickups are objects of a race track, and never a player, a vehicle or the zone's own object
 	const auto* const zoneControl = Game::entityManager->GetZoneControlEntity();
-	if (!zoneControl || !zoneControl->GetComponent<RacingControlComponent>()
+	if (!zoneControl || !RacingControlComponent::Of(zoneControl)
 		|| pickup == zoneControl || pickup->IsPlayer()
 		|| pickup->GetComponent<PossessableComponent>() || pickup->GetComponent<PossessorComponent>()) {
 		LOG("Object %llu (LOT %i) is not a pickup of a race track", event.msg.pickupObjID, pickup->GetLOT());

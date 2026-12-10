@@ -1567,7 +1567,7 @@ bool DestroyableComponent::MsgRequestDie(GameMessages::NetGameMsgEvent<GameMessa
 	const auto& request = event.msg;
 	Entity* entity = m_Parent;
 	auto* const zoneController = Game::zoneManager->GetZoneControlObject();
-	auto* const racingControlComponent = zoneController ? zoneController->GetComponent<RacingControlComponent>() : nullptr;
+	auto* const racingControlComponent = RacingControlComponent::Of(zoneController);
 
 	LOG("Got die request: %i", entity->GetLOT());
 
