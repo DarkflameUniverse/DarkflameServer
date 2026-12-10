@@ -69,11 +69,8 @@ public:
 	void _setXmlDoc(tinyxml2::XMLDocument& doc) { doc.DeepCopy(&m_Doc); }
 
 	/**
-	 * Out of abundance of safety and clarity of what this saves, this is its own function.
-	 *
-	 * Clears the s element from the flag element and saves the xml to the database.  Used to prevent the news
-	 * feed from showing up on world transfers.
-	 *
+	 * At the character list: the session flags of the last session are taken out of the save (FlagComponent), and
+	 * the save is written if any was. Used to prevent the news feed from showing up on world transfers.
 	 */
 	void SetIsNewLogin();
 
@@ -569,10 +566,6 @@ private:
 	 * NOTE: This might just be client stack garbage.
 	 */
 	uint32_t m_RightHand = 23124164;
-
-	/**
-	 * The emotes unlocked by this character
-	 */
 
 	/**
 	 * The ID of the properties of this character
