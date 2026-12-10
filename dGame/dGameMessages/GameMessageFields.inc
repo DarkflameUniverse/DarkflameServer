@@ -268,6 +268,10 @@ json ToJson(const GameMessages::VehicleNotifyServerRemovePassiveBoostAction& m);
 json ToJson(const GameMessages::RacingClientReady& m);
 json ToJson(const GameMessages::RacingPlayerInfoResetFinished& m);
 json ToJson(const GameMessages::VehicleNotifyHitImaginationServer& m);
+json ToJson(const GameMessages::GateRushVehicleHitGate& m);
+json ToJson(const GameMessages::GateRushPlayerCollectedGate& m);
+json ToJson(const GameMessages::GateRushAddGate& m);
+json ToJson(const GameMessages::GateRushRemoveGate& m);
 json ToJson(const GameMessages::AddSkill& m);
 json ToJson(const GameMessages::RemoveSkill& m);
 json ToJson(const GameMessages::UncastSkill& m);
@@ -2252,6 +2256,28 @@ json ToJson(const GameMessages::VehicleNotifyHitImaginationServer& m) {
 	j["vehiclePosition"] = ToJson(m.vehiclePosition);
 	return j;
 }
+json ToJson(const GameMessages::GateRushVehicleHitGate& m) {
+	json j = json::object();
+	j["vehicleID"] = ToJson(m.vehicleID);
+	j["objHit"] = ToJson(m.objHit);
+	return j;
+}
+json ToJson(const GameMessages::GateRushPlayerCollectedGate& m) {
+	json j = json::object();
+	j["playerID"] = ToJson(m.playerID);
+	return j;
+}
+json ToJson(const GameMessages::GateRushAddGate& m) {
+	json j = json::object();
+	j["objectID"] = ToJson(m.objectID);
+	j["pos"] = ToJson(m.pos);
+	return j;
+}
+json ToJson(const GameMessages::GateRushRemoveGate& m) {
+	json j = json::object();
+	j["objectID"] = ToJson(m.objectID);
+	return j;
+}
 json ToJson(const GameMessages::AddSkill& m) {
 	json j = json::object();
 	j["AICombatWeight"] = ToJson(m.AICombatWeight);
@@ -2855,6 +2881,10 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::RACING_CLIENT_READY, eDirection::TO_SERVER, "RacingClientReady", &ReadWith<GameMessages::RacingClientReady> },
 		{ MessageType::Game::RACING_PLAYER_INFO_RESET_FINISHED, eDirection::TO_SERVER, "RacingPlayerInfoResetFinished", &ReadWith<GameMessages::RacingPlayerInfoResetFinished> },
 		{ MessageType::Game::VEHICLE_NOTIFY_HIT_IMAGINATION_SERVER, eDirection::TO_SERVER, "VehicleNotifyHitImaginationServer", &ReadWith<GameMessages::VehicleNotifyHitImaginationServer> },
+		{ MessageType::Game::GATE_RUSH_VEHICLE_HIT_GATE, eDirection::TO_CLIENT, "GateRushVehicleHitGate", &ReadWith<GameMessages::GateRushVehicleHitGate> },
+		{ MessageType::Game::GATE_RUSH_PLAYER_COLLECTED_GATE, eDirection::TO_CLIENT, "GateRushPlayerCollectedGate", &ReadWith<GameMessages::GateRushPlayerCollectedGate> },
+		{ MessageType::Game::GATE_RUSH_ADD_GATE, eDirection::TO_CLIENT, "GateRushAddGate", &ReadWith<GameMessages::GateRushAddGate> },
+		{ MessageType::Game::GATE_RUSH_REMOVE_GATE, eDirection::TO_CLIENT, "GateRushRemoveGate", &ReadWith<GameMessages::GateRushRemoveGate> },
 		{ MessageType::Game::ADD_SKILL, eDirection::TO_CLIENT, "AddSkill", &ReadWith<GameMessages::AddSkill> },
 		{ MessageType::Game::REMOVE_SKILL, eDirection::TO_CLIENT, "RemoveSkill", &ReadWith<GameMessages::RemoveSkill> },
 		{ MessageType::Game::UNCAST_SKILL, eDirection::TO_CLIENT, "UncastSkill", &ReadWith<GameMessages::UncastSkill> },

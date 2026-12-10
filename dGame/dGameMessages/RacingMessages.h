@@ -191,6 +191,47 @@ namespace GameMessages {
 		NiPoint3 vehiclePosition{ NiPoint3Constant::ZERO }; // optional
 	};
 	using VehicleNotifyHitImaginationServerEvent = NetGameMsgEvent<VehicleNotifyHitImaginationServer>;
+
+	// Client -> server (the zone's gate rush): the racer's vehicle drove into a gate. The client reads objHit before
+	// vehicleID.
+	struct GateRushVehicleHitGate : public NetGameMsg {
+		GateRushVehicleHitGate() : NetGameMsg(MessageType::Game::GATE_RUSH_VEHICLE_HIT_GATE) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		LWOOBJID vehicleID{ LWOOBJID_EMPTY }; // optional
+		LWOOBJID objHit{ LWOOBJID_EMPTY }; // optional
+	};
+	using GateRushVehicleHitGateEvent = NetGameMsgEvent<GateRushVehicleHitGate>;
+
+	// Server -> client: the racer collected a gate (every client counts it; the first racer to the race's count ends
+	// the race).
+	struct GateRushPlayerCollectedGate : public NetGameMsg {
+		GateRushPlayerCollectedGate() : NetGameMsg(MessageType::Game::GATE_RUSH_PLAYER_COLLECTED_GATE) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		LWOOBJID playerID{};
+	};
+
+	// Server -> client: a gate of the race, where it is (the direction arrow points at the nearest one).
+	struct GateRushAddGate : public NetGameMsg {
+		GateRushAddGate() : NetGameMsg(MessageType::Game::GATE_RUSH_ADD_GATE) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		LWOOBJID objectID{ LWOOBJID_EMPTY }; // optional
+		NiPoint3 pos{ NiPoint3Constant::ZERO }; // optional
+	};
+
+	// Server -> client: a gate of the race is gone.
+	struct GateRushRemoveGate : public NetGameMsg {
+		GateRushRemoveGate() : NetGameMsg(MessageType::Game::GATE_RUSH_REMOVE_GATE) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		LWOOBJID objectID{ LWOOBJID_EMPTY }; // optional
+	};
 };
 
 #endif // RACINGMESSAGES_H
