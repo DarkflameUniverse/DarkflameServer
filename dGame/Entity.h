@@ -392,7 +392,6 @@ public:
 
 	Entity* GetScheduledKiller() { return m_ScheduleKiller; }
 
-	void ProcessPositionUpdate(PositionUpdate& update);
 
 	// Scale will only be communicated to the client when the construction packet is sent
 	void SetScale(const float scale) { m_Scale = scale; };

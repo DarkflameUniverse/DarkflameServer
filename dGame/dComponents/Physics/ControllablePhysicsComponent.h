@@ -331,6 +331,15 @@ public:
 	const LocalSpaceInfo& GetLocalSpaceInfo() const noexcept { return m_LocalSpaceInfo; }
 
 	/**
+	 * The player's client says where the player is. The possessed vehicle or mount takes the position first (a mount
+	 * the server cannot move drops the update), then the player: the position in the object it stands on (local
+	 * space) as the world position, the distance statistics, this physics, the ghost reference point and the
+	 * serialization; the scripts hear of it last. While possessing something the player is not attached to, the
+	 * player keeps still and is not serialized.
+	 */
+	void ProcessPositionUpdate(PositionUpdate& update);
+
+	/**
 	 * A mount's position, from the update its rider's client sent: position, rotation, ground and rail flags and
 	 * the velocities (no local space)
 	 */

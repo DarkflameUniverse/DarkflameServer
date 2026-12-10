@@ -69,6 +69,7 @@
 #include "User.h"
 #include "Loot.h"
 #include "Entity.h"
+#include "ControllablePhysicsComponent.h"
 #include "Character.h"
 #include "FlagComponent.h"
 #include "ChatPackets.h"
@@ -1559,7 +1560,7 @@ namespace {
 
 			if (const auto* const lastChar = user->GetLastUsedChar()) {
 				if (auto* const entity = Game::entityManager->GetEntity(lastChar->GetObjectID())) {
-					entity->ProcessPositionUpdate(positionUpdate);
+					if (auto* const physics = entity->GetComponent<ControllablePhysicsComponent>()) physics->ProcessPositionUpdate(positionUpdate);
 				}
 			}
 		}
