@@ -411,11 +411,6 @@ public:
 	void SetAnnouncementMessage(const std::string& value) { m_AnnouncementMessage = value; }
 
 	/**
-	 * Called when the character has loaded into a zone
-	 */
-	void OnZoneLoad();
-
-	/**
 	 * Gets the permissions of the character, determining what actions a character may do
 	 * @return the permissions for this character
 	 */

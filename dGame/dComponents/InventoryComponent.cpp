@@ -1,4 +1,5 @@
 #include "InventoryComponent.h"
+#include "User.h"
 #include "PetControlComponent.h"
 #include "Profiler.h"
 #include "BrickByBrick.h"
@@ -1675,6 +1676,16 @@ std::vector<uint32_t> InventoryComponent::FindEquippedJetPacks() const {
 		}
 	}
 	return jetPacks;
+}
+
+void InventoryComponent::RemoveGMItemsUnlessGM() {
+	const auto* const character = m_Parent->GetCharacter();
+	const auto* const user = character ? character->GetParentUser() : nullptr;
+	if (!user || user->GetMaxGMLevel() > eGameMasterLevel::CIVILIAN) return;
+
+	for (const auto lot : Inventory::GetAllGMItems()) {
+		RemoveItem(lot, GetLotCount(lot), eInventoryType::ALL);
+	}
 }
 
 void InventoryComponent::RecastEquippedJetPacks() const {
