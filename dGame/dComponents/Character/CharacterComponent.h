@@ -30,7 +30,6 @@ class Item;
 namespace GameMessages {
 	struct GetObjectReportInfo;
 	struct SetCurrency;
-	struct BuildModeSet;
 	struct ConfirmDonationOnPlayer;
 	struct CancelDonationOnPlayer;
 	struct BuildExitConfirmation;
@@ -560,7 +559,6 @@ private:
 
 	// The client's player went into or out of a build mode (a modular build or the property editor), or confirmed it left
 	// one. Only the player that sent them, naming themselves, is heard.
-	bool MsgBuildModeSet(GameMessages::NetGameMsgEvent<GameMessages::BuildModeSet>& event);
 	bool MsgBuildExitConfirmation(GameMessages::NetGameMsgEvent<GameMessages::BuildExitConfirmation>& event);
 
 	// The player gives what is in their donation inventory to the donation vendor they are using, or takes it back

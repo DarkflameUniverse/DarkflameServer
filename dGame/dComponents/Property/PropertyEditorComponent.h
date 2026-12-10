@@ -12,6 +12,7 @@ namespace GameMessages {
 	struct UpdateModelFromClient;
 	struct DeleteModelFromClient;
 	struct UpdatePropertyOrModelForFilterCheck;
+	struct BuildModeSet;
 }
 
 class PropertyManagementComponent;
@@ -28,6 +29,15 @@ public:
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::PROPERTY_EDITOR;
 
 	PropertyEditorComponent(Entity* parent, const int32_t componentID);
+
+	// Build mode, the player's own (the client's editor keeps it): going in or out tells the zone control object's script
+	// (OnBuildModeEnter / OnBuildModeLeave, naming the player). A player without an editor is never in it.
+	bool IsBuilding() const { return m_BuildMode; }
+	void SetBuildMode(bool buildMode);
+	static bool InBuildMode(const Entity* player);
+
+	// The client's editor went in or out of build mode itself; it names its own player
+	bool MsgBuildModeSet(GameMessages::NetGameMsgEvent<GameMessages::BuildModeSet>& event);
 
 	// The player starts or stops editing the property
 	bool MsgPropertyEditorBegin(GameMessages::NetGameMsgEvent<GameMessages::PropertyEditorBegin>& event);
@@ -56,6 +66,8 @@ public:
 
 private:
 	PropertyManagementComponent* PropertyToEdit() const;
+
+	bool m_BuildMode{};
 };
 
 #endif // PROPERTYEDITORCOMPONENT_H

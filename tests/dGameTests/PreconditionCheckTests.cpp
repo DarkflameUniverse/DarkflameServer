@@ -18,6 +18,8 @@
 #include "PetComponent.h"
 #include "PetControlComponent.h"
 #include "PlayerPetTamingComponent.h"
+#include "PropertyEditorComponent.h"
+#include "BuildModeTestUtils.h"
 #include "eReplicaComponentType.h"
 
 #include <gtest/gtest.h>
@@ -59,6 +61,7 @@ protected:
 		player->AddComponent<MissionComponent>(-1);
 		player->AddComponent<DestroyableComponent>(-1);
 		player->AddComponent<LevelProgressionComponent>(-1);
+		player->AddComponent<PropertyEditorComponent>(-1);
 		character = std::make_unique<Character>(1, nullptr);
 		player->SetCharacter(character.get());
 	}
@@ -108,6 +111,16 @@ TEST_F(PreconditionCheckTests, ARowOutsideItsContextsPasses) {
 	const auto list = std::to_string(notWhenBound) + ";" + std::to_string(vendorsOnly);
 	EXPECT_FALSE(PreconditionExpression(list).Check(player.get()));
 	EXPECT_TRUE(PreconditionExpression(list).Check(player.get(), PreconditionContext::BoundItem));
+}
+
+// The in build check reads the player's build mode
+TEST_F(PreconditionCheckTests, InBuildReadsTheBuildMode) {
+	const auto inBuild = Row(PreconditionType::InBuild, "1", 1, 255);
+	EXPECT_FALSE(Preconditions::Check(player.get(), inBuild));
+	BuildModeTestUtils::SetBuildMode(*player, true);
+	EXPECT_TRUE(Preconditions::Check(player.get(), inBuild));
+	BuildModeTestUtils::SetBuildMode(*player, false);
+	EXPECT_FALSE(Preconditions::Check(player.get(), inBuild));
 }
 
 // Type 19 passes while the player interacts with nothing

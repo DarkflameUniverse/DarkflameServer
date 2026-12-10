@@ -1,5 +1,6 @@
 #include <limits>
 #include "ScriptComponent.h"
+#include "PropertyEditorComponent.h"
 #include "FlagComponent.h"
 #include "CharacterComponent.h"
 #include "WorldPackets.h"
@@ -120,7 +121,6 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&CharacterComponent::MsgGetHotPropertyData);
 	RegisterMsg(&CharacterComponent::MsgVerifyAck);
 	RegisterMsg(&CharacterComponent::MsgModularAssemblyNIFCompleted);
-	RegisterMsg(&CharacterComponent::MsgBuildModeSet);
 	RegisterMsg(&CharacterComponent::MsgBuildExitConfirmation);
 	RegisterMsg(&CharacterComponent::MsgConfirmDonationOnPlayer);
 	RegisterMsg(&CharacterComponent::MsgCancelDonationOnPlayer);
@@ -1440,20 +1440,6 @@ bool CharacterComponent::MsgModularAssemblyNIFCompleted(GameMessages::NetGameMsg
 	return event.SenderIsTarget(m_Parent);
 }
 
-bool CharacterComponent::MsgBuildModeSet(GameMessages::NetGameMsgEvent<GameMessages::BuildModeSet>& event) {
-	// The client sends it for its own character
-	if (!event.sender || event.sender != m_Parent) {
-		LOG("Object %llu of a build mode change is not the player that sent it", m_Parent->GetObjectID());
-		return false;
-	}
-	LOG("Set build mode to (%d) for (%llu)", event.msg.start, m_Parent->GetObjectID());
-
-	if (m_Parent->GetCharacter()) {
-		m_Parent->GetCharacter()->SetBuildMode(event.msg.start);
-	}
-	return true;
-}
-
 bool CharacterComponent::MsgBuildExitConfirmation(GameMessages::NetGameMsgEvent<GameMessages::BuildExitConfirmation>& event) {
 	// Addressed to the thinking hat the player wears (the dispatcher hands it to the player), and naming the player
 	if (!event.sender || event.sender != m_Parent) return false;
@@ -1608,8 +1594,8 @@ bool CharacterComponent::MsgRequestUse(GameMessages::NetGameMsgEvent<GameMessage
 		return true;
 	}
 
-	if (interactedObject->GetLOT() == 9524 && m_Parent->GetCharacter()) {
-		m_Parent->GetCharacter()->SetBuildMode(true);
+	if (interactedObject->GetLOT() == 9524) {
+		if (auto* const editor = m_Parent->GetComponent<PropertyEditorComponent>()) editor->SetBuildMode(true);
 	}
 
 	interactedObject->RequestUse(event.msg, *m_Parent);

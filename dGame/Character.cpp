@@ -73,7 +73,6 @@ void Character::UpdateInfoFromDatabase() {
 	GeneralUtils::SetBit(m_ObjectID, eObjectBits::CHARACTER);
 
 	m_OurEntity = nullptr;
-	m_BuildMode = false;
 }
 
 void Character::UpdateFromDatabase() {
@@ -196,14 +195,6 @@ void Character::DoQuickXMLDataParse() {
 		character->QueryAttribute("lzrz", &m_OriginalRotation.z);
 		character->QueryAttribute("lzrw", &m_OriginalRotation.w);
 	}
-}
-
-void Character::SetBuildMode(bool buildMode) {
-	m_BuildMode = buildMode;
-
-	auto* controller = Game::zoneManager->GetZoneControlObject();
-
-	if (controller) controller->OnFireEventServerSide(m_OurEntity, buildMode ? "OnBuildModeEnter" : "OnBuildModeLeave");
 }
 
 void Character::SaveXMLToDatabase() {
