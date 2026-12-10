@@ -82,7 +82,7 @@
 #include "GameMessageHandler.h"
 #include "GameMessages.h"
 #include "Mail.h"
-#include "TeamManager.h"
+#include "TeamsComponent.h"
 #include "SkillComponent.h"
 #include "QuickBuildComponent.h"
 #include "BuffComponent.h"
@@ -837,7 +837,7 @@ namespace {
 				const LWOOBJID teamID = update.teamID;
 
 				if (update.deleteTeam) {
-					TeamManager::Instance()->DeleteTeam(teamID);
+					TeamsComponent::OnTeamDeleted(teamID);
 
 					LOG("Deleting team (%llu)", teamID);
 
@@ -849,7 +849,7 @@ namespace {
 					LOG("Added member (%llu) to the team", member);
 				}
 
-				TeamManager::Instance()->UpdateTeam(teamID, update.lootFlag, update.members);
+				TeamsComponent::OnTeamUpdate(teamID, update.lootFlag, update.members);
 			});
 			return handlers;
 		}();
