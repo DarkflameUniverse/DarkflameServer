@@ -1,4 +1,5 @@
 #include "BaseCombatAIComponent.h"
+#include "ScriptMessages.h"
 #include "PetComponent.h"
 #include "BitStream.h"
 
@@ -541,10 +542,40 @@ LWOOBJID BaseCombatAIComponent::FindTarget() {
 	}
 }
 
-std::vector<LWOOBJID> BaseCombatAIComponent::GetTargetWithinAggroRange() const {
+void BaseCombatAIComponent::Startup() {
+	RegisterMsg(&BaseCombatAIComponent::MsgCollisionPhantom);
+	RegisterMsg(&BaseCombatAIComponent::MsgOffCollisionPhantom);
+}
+
+bool BaseCombatAIComponent::MsgCollisionPhantom(GameMessages::CollisionPhantom& msg) {
+	if (!msg.other || msg.other->GetIsDead()) return false;
+	const auto id = msg.other->GetObjectID();
+	if (std::ranges::find(m_TargetsInPhantom, id) == m_TargetsInPhantom.end()) m_TargetsInPhantom.push_back(id);
+	return true;
+}
+
+bool BaseCombatAIComponent::MsgOffCollisionPhantom(GameMessages::OffCollisionPhantom& msg) {
+	if (!msg.other) return false;
+	std::erase(m_TargetsInPhantom, msg.other->GetObjectID());
+	return true;
+}
+
+std::vector<LWOOBJID> BaseCombatAIComponent::GetTargetsInPhantom() {
+	// Clean up invalid targets, like disconnected players
+	std::erase_if(m_TargetsInPhantom, [](const LWOOBJID id) { return !Game::entityManager->GetEntity(id); });
+
+	std::vector<LWOOBJID> enemies;
+	for (const auto id : m_TargetsInPhantom) {
+		if (IsEnemy(id)) enemies.push_back(id);
+	}
+
+	return enemies;
+}
+
+std::vector<LWOOBJID> BaseCombatAIComponent::GetTargetWithinAggroRange() {
 	std::vector<LWOOBJID> targets;
 
-	for (auto id : m_Parent->GetTargetsInPhantom()) {
+	for (auto id : GetTargetsInPhantom()) {
 		auto* other = Game::entityManager->GetEntity(id);
 		if (!other) continue;
 

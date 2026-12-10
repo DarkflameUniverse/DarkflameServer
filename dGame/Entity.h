@@ -392,11 +392,6 @@ public:
 	// spawned the object, which the client copies into the object's (ObjectLoader2::DoObjectPreLoad)
 	bool IsVarKnownToClient(const std::u16string& name) const;
 
-	/*
-	 * Collision
-	 */
-	std::vector<LWOOBJID> GetTargetsInPhantom();
-
 	Entity* GetScheduledKiller() { return m_ScheduleKiller; }
 
 	void ProcessPositionUpdate(PositionUpdate& update);
@@ -542,11 +537,6 @@ private:
 	std::chrono::steady_clock::time_point m_CreationTime = std::chrono::steady_clock::now();
 
 	bool m_IsSleeping = false;
-
-	/*
-	 * Collision
-	 */
-	std::vector<LWOOBJID> m_TargetsInPhantom;
 
 	// objectID of receiver and map of notification name to script
 	std::map<LWOOBJID, std::map<std::string, CppScripts::Script*>> m_Subscriptions;

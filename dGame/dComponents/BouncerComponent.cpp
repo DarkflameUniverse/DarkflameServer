@@ -1,4 +1,5 @@
 #include "BouncerComponent.h"
+#include "ScriptMessages.h"
 #include "PetMessages.h"
 
 #include "EntityManager.h"
@@ -91,6 +92,24 @@ void BouncerComponent::PetBounce() {
 	GameMessages::PlayFXEffect(m_Parent->GetObjectID(), -1, u"onbounce", "BounceEffect").Send(UNASSIGNED_SYSTEM_ADDRESS);
 
 	SetPetBouncerEnabled(false);
+}
+
+void BouncerComponent::Startup() {
+	RegisterMsg(&BouncerComponent::MsgCollisionPhantom);
+	RegisterMsg(&BouncerComponent::MsgOffCollisionPhantom);
+}
+
+bool BouncerComponent::MsgCollisionPhantom(GameMessages::CollisionPhantom& msg) {
+	// The players a pet bouncer bounces
+	if (!msg.other || !msg.other->IsPlayer()) return false;
+	PlayerEnter(msg.other);
+	return true;
+}
+
+bool BouncerComponent::MsgOffCollisionPhantom(GameMessages::OffCollisionPhantom& msg) {
+	if (!msg.other) return false;
+	PlayerLeave(msg.other);
+	return true;
 }
 
 void BouncerComponent::PlayerEnter(const Entity* player) {

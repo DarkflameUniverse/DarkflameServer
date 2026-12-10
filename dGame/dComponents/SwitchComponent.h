@@ -13,6 +13,11 @@
 #include "Component.h"
 #include "eReplicaComponentType.h"
 
+namespace GameMessages {
+	struct CollisionPhantom;
+	struct OffCollisionPhantom;
+}
+
 /**
  * A component for switches in game, including pet triggered switches.
  */
@@ -25,8 +30,14 @@ public:
 	void LoadConfigData() override;
 	~SwitchComponent() override;
 
+	// The client's Startup: the switch hears of the volume it is pressed in
+	void Startup() override;
+
 	void Run(float deltaTime) override;
 	bool OnRequestUse(GameMessages::RequestUseEvent& event);
+	// A user stepped into or out of the switch's volume
+	bool MsgCollisionPhantom(GameMessages::CollisionPhantom& msg);
+	bool MsgOffCollisionPhantom(GameMessages::OffCollisionPhantom& msg);
 
 	// Enters the switch if entity has one of the factions it responds to (a use or a touch); a pet bouncer's switch is
 	// only pressed by a pet jumping on it (PetJumped)

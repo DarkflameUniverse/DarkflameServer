@@ -455,7 +455,8 @@ void SkillComponent::CalculateUpdate(const float deltaTime) {
 			continue;
 		}
 
-		const auto targets = origin->GetTargetsInPhantom();
+		auto* const originCombat = origin->GetComponent<BaseCombatAIComponent>();
+		const auto targets = originCombat ? originCombat->GetTargetsInPhantom() : std::vector<LWOOBJID>{};
 
 		const auto position = entry.startPosition + (entry.velocity * entry.time);
 

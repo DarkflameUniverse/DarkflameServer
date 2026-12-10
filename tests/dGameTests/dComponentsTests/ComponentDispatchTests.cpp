@@ -267,12 +267,15 @@ TEST_F(ComponentDispatchTests, TheBouncerKeepsThePlayersInItsVolume) {
 class PhantomTargetsTests : public ComponentDispatchTests {
 protected:
 	DestroyableComponent* enemyDestroyable{};
+	BaseCombatAIComponent* combat{};
+
+	std::vector<LWOOBJID> Targets() { return combat->GetTargetsInPhantom(); }
 
 	void SetUp() override {
 		ComponentDispatchTests::SetUp();
 		Make();
 		object->AddComponent<DestroyableComponent>(-1)->AddEnemyFaction(1);
-		object->AddComponent<BaseCombatAIComponent>(-1);
+		combat = object->AddComponent<BaseCombatAIComponent>(-1);
 		enemyDestroyable = other->GetComponent<DestroyableComponent>();
 	}
 };
@@ -280,44 +283,44 @@ protected:
 TEST_F(PhantomTargetsTests, OnlyEnemiesAreTargets) {
 	object->OnCollisionPhantom(OTHER);
 	object->OnCollisionPhantom(OTHER);
-	EXPECT_EQ(object->GetTargetsInPhantom(), std::vector<LWOOBJID>{ OTHER });
+	EXPECT_EQ(Targets(), std::vector<LWOOBJID>{ OTHER });
 	// A thing of a faction that is nobody's enemy is in the volume but is no target
 	Entity neutral(OTHER + 1, info);
 	AddAlive(neutral, 5);
 	Game::entityManager->_addEntity(&neutral);
 	object->OnCollisionPhantom(OTHER + 1);
-	EXPECT_EQ(object->GetTargetsInPhantom(), std::vector<LWOOBJID>{ OTHER });
+	EXPECT_EQ(Targets(), std::vector<LWOOBJID>{ OTHER });
 	Game::entityManager->_removeEntity(OTHER + 1);
 }
 
 TEST_F(PhantomTargetsTests, LeavingEndsTheTarget) {
 	object->OnCollisionPhantom(OTHER);
 	object->OnCollisionLeavePhantom(OTHER);
-	EXPECT_TRUE(object->GetTargetsInPhantom().empty());
+	EXPECT_TRUE(Targets().empty());
 }
 
 TEST_F(PhantomTargetsTests, ADeadOneIsNeverAdded) {
 	enemyDestroyable->SetHealth(0);
 	object->OnCollisionPhantom(OTHER);
 	enemyDestroyable->SetHealth(5);
-	EXPECT_TRUE(object->GetTargetsInPhantom().empty());
+	EXPECT_TRUE(Targets().empty());
 }
 
 TEST_F(PhantomTargetsTests, ThoseThatLeftTheWorldAreForgotten) {
 	object->OnCollisionPhantom(OTHER);
-	ASSERT_EQ(object->GetTargetsInPhantom().size(), 1u);
+	ASSERT_EQ(Targets().size(), 1u);
 	Game::entityManager->_removeEntity(OTHER);
-	EXPECT_TRUE(object->GetTargetsInPhantom().empty());
+	EXPECT_TRUE(Targets().empty());
 	Game::entityManager->_addEntity(other.get());
 	// The list was cleaned: it does not come back with the object
-	EXPECT_TRUE(object->GetTargetsInPhantom().empty());
+	EXPECT_TRUE(Targets().empty());
 }
 
-// An object without combat AI keeps no targets
+// An object without combat AI keeps no targets (nothing to keep them)
 TEST_F(ComponentDispatchTests, AnObjectWithoutCombatAIHasNoTargets) {
 	Make();
 	object->OnCollisionPhantom(OTHER);
-	EXPECT_TRUE(object->GetTargetsInPhantom().empty());
+	EXPECT_EQ(object->GetComponent<BaseCombatAIComponent>(), nullptr);
 }
 
 // The points of interest: an object with a POI (its level config) counts as explored for whoever enters it
