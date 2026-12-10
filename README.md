@@ -123,10 +123,12 @@ A web dashboard for running and moderating a server, started and supervised by m
   between kills, whoever's kill it is), and loot is shared by the members in the world within the team radius of the
   player (the zone's team radius, 250 by default), as the client's loot members. The copy also holds the leader,
   the local flag and where each member is (the chat server's team update carries them), so members in another world
-  or offline are off-world as on the client. In the activity worlds (survival, the spider queen, the Battle of
-  Nimbus Station, the dragon, Frakjaw) the world puts each player on its local team as they load, as live
-  (SetLocalTeam, then TeamCreateLocal or TeamAddPlayer; TeamRemovePlayer as they leave), with the activity's no loot
-  on death; the chat server no longer makes a team as a match starts.
+  or offline are off-world as on the client. In the worlds whose activity is one team of two or more players
+  (survival, the spider queen, the Battle of Nimbus Station, the dragon, Frakjaw; not races or the shooting gallery)
+  the world puts each player on its local team as they load, as live (SetLocalTeam, then TeamCreateLocal or
+  TeamAddPlayer; TeamRemovePlayer as they leave), with the activity's no loot on death, and the player's invite team
+  disbands (TeamRemovePlayer with disband to its members, as the live capture); the chat server no longer makes a
+  team as a match starts.
 * **Replica updates as live wrote them (2026-12-09):** the blocks live wrote differently now match it: an enemy's
   combat AI with its 0 health, a player's forced movement with the current activity, no combat AI in a tamed pet's
   construction, the driver's ping and wheel lock in vehicle frames, a sound trigger's mixer result, and the shooting
