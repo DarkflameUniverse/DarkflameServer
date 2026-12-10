@@ -104,6 +104,11 @@ A web dashboard for running and moderating a server, started and supervised by m
   belong to the flag component, which loads and saves `<flag>`; the unlocked emotes, world respawn checkpoints and the
   nameplate belong to the character component, flying is the physics' jetpack mode, and the zone-load fixes run from
   the flag and inventory components. The whole saved character xml is pinned by tests and unchanged.
+  Coins: the coins, their `cc` save, SetCoins (the economy ledger, the SetCurrency notice with its source,
+  CurrencyCollected) belong to the character component, as on the client; every coin path (trades, vendors, pickups,
+  missions, death, mail, GM commands, rent) uses it, with the saved xml and SetCurrency bytes pinned and unchanged.
+  Odd `<flag>` children and duplicate `<res>` checkpoints are now kept as read, and a flag task counts a target that
+  is also in its target group once.
 * **Replica updates as live wrote them (2026-12-09):** the blocks live wrote differently now match it: an enemy's
   combat AI with its 0 health, a player's forced movement with the current activity, no combat AI in a tamed pet's
   construction, the driver's ping and wheel lock in vehicle frames, a sound trigger's mixer result, and the shooting
