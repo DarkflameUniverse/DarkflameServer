@@ -22,7 +22,7 @@
 #include "MissionComponent.h"
 #include "eMissionState.h"
 #include "eReplicaComponentType.h"
-#include "TeamManager.h"
+#include "TeamsComponent.h"
 #include "CDObjectsTable.h"
 #include "ObjectIDManager.h"
 #include "CDActivitiesTable.h"
@@ -120,8 +120,8 @@ void CalcFinalDropPos(GameMessages::DropClientLoot& lootMsg) {
 }
 
 // Visually drop the loot to all team members, though only the lootMsg.ownerID can pick it up
-void DistrbuteMsgToTeam(const GameMessages::DropClientLoot& lootMsg, const Team& team) {
-	for (const auto memberClient : team.members) {
+void DistrbuteMsgToTeam(const GameMessages::DropClientLoot& lootMsg, const TeamsComponent& team) {
+	for (const auto memberClient : team.GetMembers()) {
 		const auto* const memberEntity = Game::entityManager->GetEntity(memberClient);
 		if (memberEntity) lootMsg.Send(memberEntity->GetSystemAddress());
 	}
@@ -153,8 +153,8 @@ void DropFactionLoot(Entity& player, GameMessages::DropClientLoot& lootMsg) {
 
 // Drops 1 token for each player on a team
 // token drops are always given to every player on the team.
-void DropFactionLoot(const Team& team, GameMessages::DropClientLoot& lootMsg, const bool noTeamLootOnDeath = false) {
-	for (const auto member : team.members) {
+void DropFactionLoot(const TeamsComponent& team, GameMessages::DropClientLoot& lootMsg, const bool noTeamLootOnDeath = false) {
+	for (const auto member : team.GetMembers()) {
 		GameMessages::GetPosition memberPosMsg{};
 		memberPosMsg.target = member;
 		memberPosMsg.Send();
@@ -202,7 +202,7 @@ void DropPowerupLoot(Entity& player, GameMessages::DropClientLoot& lootMsg) {
 // Drop the power up with no owner
 // Power ups can be picked up by anyone on a team, however unlike actual loot items,
 // if multiple clients say they picked one up, we let them pick it up.
-void DropPowerupLoot(const Team& team, GameMessages::DropClientLoot& lootMsg, const bool noTeamLootOnDeath = false) {
+void DropPowerupLoot(const TeamsComponent& team, GameMessages::DropClientLoot& lootMsg, const bool noTeamLootOnDeath = false) {
 	lootMsg.lootID = ObjectIDManager::GenerateObjectID();
 	lootMsg.ownerID = LWOOBJID_EMPTY; // By setting ownerID to empty, any client that gets this DropClientLoot message can pick up the item.
 	CalcFinalDropPos(lootMsg);
@@ -211,7 +211,7 @@ void DropPowerupLoot(const Team& team, GameMessages::DropClientLoot& lootMsg, co
 	EconomyLedger::RecordMapEvent(IEconomyLedger::eMapEvent::POWERUP_DROPS, lootMsg.item, lootMsg.spawnPos, 1);
 
 	// We want to drop the powerups as the same ID and the same position to all members of the team
-	for (const auto member : team.members) {
+	for (const auto member : team.GetMembers()) {
 		GameMessages::GetPosition memberPosMsg{};
 		memberPosMsg.target = member;
 		memberPosMsg.Send();
@@ -253,10 +253,10 @@ void DropMissionLoot(Entity& player, GameMessages::DropClientLoot& lootMsg) {
 
 // Check if the item needs to be dropped for anyone on the team
 // Only players who need the item will have it dropped
-void DropMissionLoot(const Team& team, GameMessages::DropClientLoot& lootMsg, const bool noTeamLootOnDeath = false) {
+void DropMissionLoot(const TeamsComponent& team, GameMessages::DropClientLoot& lootMsg, const bool noTeamLootOnDeath = false) {
 	GameMessages::MissionNeedsLot needMsg{};
 	needMsg.item = lootMsg.item;
-	for (const auto member : team.members) {
+	for (const auto member : team.GetMembers()) {
 		GameMessages::GetPosition memberPosMsg{};
 		memberPosMsg.target = member;
 		memberPosMsg.Send();
@@ -301,7 +301,8 @@ void DropRegularLoot(Entity& player, GameMessages::DropClientLoot& lootMsg) {
 // Drop a regular piece of loot.
 // Most items will go through this.
 // Finds the next loot owner on the team the is in range of the kill and gives them this reward.
-void DropRegularLoot(Team& team, GameMessages::DropClientLoot& lootMsg, const bool noTeamLootOnDeath = false) {
+// freeForAll: the team's loot option is free for all, or the drop is forced to be
+void DropRegularLoot(TeamsComponent& team, GameMessages::DropClientLoot& lootMsg, const bool freeForAll, const bool noTeamLootOnDeath = false) {
 	auto earningPlayer = LWOOBJID_EMPTY;
 	lootMsg.lootID = ObjectIDManager::GenerateObjectID();
 	CalcFinalDropPos(lootMsg);
@@ -319,7 +320,7 @@ void DropRegularLoot(Team& team, GameMessages::DropClientLoot& lootMsg, const bo
 			isDeadMsg.Send();
 		}
 	} while (isDeadMsg.bDead || (NiPoint3::Distance(memberPosMsg.pos, lootMsg.spawnPos) > g_MAX_DROP_RADIUS));
-	if (team.lootOption == 0 /* Shared loot */) {
+	if (!freeForAll /* Shared loot */) {
 		lootMsg.target = earningPlayer;
 		lootMsg.ownerID = earningPlayer;
 		GameMessages::DeliverLocally(lootMsg);
@@ -327,7 +328,7 @@ void DropRegularLoot(Team& team, GameMessages::DropClientLoot& lootMsg, const bo
 		lootMsg.ownerID = LWOOBJID_EMPTY;
 		// By sending the loot with NO owner and to ALL members of the team,
 		// its a first come, first serve with who picks the item up.
-		for (const auto ffaMember : team.members) {
+		for (const auto ffaMember : team.GetMembers()) {
 			lootMsg.target = ffaMember;
 			GameMessages::DeliverLocally(lootMsg);
 		}
@@ -352,7 +353,7 @@ void DropLoot(Entity* player, const LWOOBJID source, const NiPoint3& spawnPositi
 	// if shared loot, drop everything but tokens to the next team member that gets loot,
 	// then tokens to everyone (1 token drop in a 3 person team means everyone gets a token)
 	// if Free for all, drop everything with NO owner, except tokens which follow the same logic as above
-	auto* team = TeamManager::Instance()->GetTeam(playerID);
+	auto* const team = TeamsComponent::GetTeam(player);
 
 	auto* const objectsTable = CDClientManager::GetTable<CDObjectsTable>();
 
@@ -365,7 +366,7 @@ void DropLoot(Entity* player, const LWOOBJID source, const NiPoint3& spawnPositi
 	std::vector<LWOOBJID> lootEarners;
 	if (team) {
 		if (noTeamLootOnDeath) {
-			for (const auto member : team->members) {
+			for (const auto member : team->GetMembers()) {
 				GameMessages::IsDead isDeadMsg{};
 				isDeadMsg.target = member;
 				if (isDeadMsg.Send() && !isDeadMsg.bDead) {
@@ -373,7 +374,7 @@ void DropLoot(Entity* player, const LWOOBJID source, const NiPoint3& spawnPositi
 				}
 			}
 		} else {
-			lootEarners = team->members;
+			lootEarners = team->GetMembers();
 		}
 	} else {
 		lootEarners.push_back(playerID);
@@ -425,7 +426,7 @@ void DropLoot(Entity* player, const LWOOBJID source, const NiPoint3& spawnPositi
 			} else if (object.type == "Powerup") {
 				team ? DropPowerupLoot(*team, lootMsg, noTeamLootOnDeath) : DropPowerupLoot(*player, lootMsg);
 			} else {
-				team ? DropRegularLoot(*team, lootMsg, noTeamLootOnDeath) : DropRegularLoot(*player, lootMsg);
+				team ? DropRegularLoot(*team, lootMsg, team->GetLootOption() != 0, noTeamLootOnDeath) : DropRegularLoot(*player, lootMsg);
 			}
 		}
 	}
@@ -433,12 +434,7 @@ void DropLoot(Entity* player, const LWOOBJID source, const NiPoint3& spawnPositi
 }
 
 void Loot::DropItem(Entity& player, GameMessages::DropClientLoot& lootMsg, bool useTeam, bool forceFfa) {
-	auto* const team = useTeam ? TeamManager::Instance()->GetTeam(player.GetObjectID()) : nullptr;
-	char oldTeamLoot{};
-	if (team && forceFfa) {
-		oldTeamLoot = team->lootOption;
-		team->lootOption = 1;
-	}
+	auto* const team = useTeam ? TeamsComponent::GetTeam(&player) : nullptr;
 
 	auto* const objectsTable = CDClientManager::GetTable<CDObjectsTable>();
 	const CDObjects& object = objectsTable->GetByID(lootMsg.item);
@@ -449,10 +445,8 @@ void Loot::DropItem(Entity& player, GameMessages::DropClientLoot& lootMsg, bool 
 	} else if (object.type == "Powerup") {
 		team ? DropPowerupLoot(*team, lootMsg) : DropPowerupLoot(player, lootMsg);
 	} else {
-		team ? DropRegularLoot(*team, lootMsg) : DropRegularLoot(player, lootMsg);
+		team ? DropRegularLoot(*team, lootMsg, forceFfa || team->GetLootOption() != 0) : DropRegularLoot(player, lootMsg);
 	}
-
-	if (team) team->lootOption = oldTeamLoot;
 }
 
 void Loot::CacheMatrix(uint32_t matrixIndex) {
