@@ -22,6 +22,10 @@
 #include "Amf3.h"
 #include "ObjectLoadState.h"
 #include "GhostComponent.h"
+#include "CharacterComponent.h"
+#include "HavokVehiclePhysicsComponent.h"
+#include "PossessableComponent.h"
+#include "PossessorComponent.h"
 
 #include <limits>
 
@@ -108,6 +112,68 @@ void ControllablePhysicsComponent::Run(float deltaTime) {
 	m_DirtyPosition = dirty;
 	m_LocalSpaceWorldPosition = m_Position;
 	if (auto* const ghostComponent = m_Parent->GetComponent<GhostComponent>()) ghostComponent->SetGhostReferencePoint(*world);
+}
+
+void ControllablePhysicsComponent::ProcessPositionUpdate(PositionUpdate& update) {
+	if (!m_Parent->IsPlayer()) return;
+
+	auto* possessorComponent = m_Parent->GetComponent<PossessorComponent>();
+	bool updateChar = true;
+
+	if (possessorComponent) {
+		auto* possassableEntity = Game::entityManager->GetEntity(possessorComponent->GetPossessable());
+
+		if (possassableEntity) {
+			auto* possessableComponent = possassableEntity->GetComponent<PossessableComponent>();
+
+			// While possessing something, only update char if we are attached to the thing we are possessing
+			updateChar = possessableComponent && possessableComponent->GetPossessionType() == ePossessionType::ATTACHED_VISIBLE;
+
+			auto* havokVehiclePhysicsComponent = possassableEntity->GetComponent<HavokVehiclePhysicsComponent>();
+			if (havokVehiclePhysicsComponent) {
+				havokVehiclePhysicsComponent->ProcessPositionUpdate(update, static_cast<float>(Game::server->GetLatestPing(m_Parent->GetSystemAddress())));
+			} else {
+				// Need to get the mount's controllable physics
+				auto* possessedControllablePhysicsComponent = possassableEntity->GetComponent<ControllablePhysicsComponent>();
+				if (!possessedControllablePhysicsComponent) return;
+				possessedControllablePhysicsComponent->ProcessMountPositionUpdate(update);
+			}
+			Game::entityManager->SerializeEntity(possassableEntity);
+		}
+	}
+
+	if (!updateChar) {
+		update.velocity = NiPoint3Constant::ZERO;
+		update.angularVelocity = NiPoint3Constant::ZERO;
+	}
+
+	// Standing on something (the client's local space): the server's position is that object's position here plus
+	// the offset, the way the other clients place the rider; the block is kept and written back
+	if (update.hasLocalSpaceInfo) {
+		if (const auto world = ControllablePhysicsComponent::LocalSpaceToWorld(update.localSpaceInfo)) update.position = *world;
+	}
+
+	// Handle statistics
+	auto* characterComponent = m_Parent->GetComponent<CharacterComponent>();
+	if (characterComponent) {
+		characterComponent->TrackPositionUpdate(update.position);
+	}
+
+	SetPosition(update.position);
+	SetRotation(update.rotation);
+	SetIsOnGround(update.onGround);
+	SetIsOnRail(update.onRail);
+	SetVelocity(update.velocity);
+	SetAngularVelocity(update.angularVelocity);
+	SetLocalSpace(update.hasLocalSpaceInfo, update.localSpaceInfo);
+
+	auto* ghostComponent = m_Parent->GetComponent<GhostComponent>();
+	if (ghostComponent) ghostComponent->SetGhostReferencePoint(update.position);
+	Game::entityManager->QueueGhostUpdate(m_Parent->GetObjectID());
+
+	if (updateChar) Game::entityManager->SerializeEntity(m_Parent);
+
+	Entity::OnPlayerPositionUpdate.Notify(m_Parent, update);
 }
 
 void ControllablePhysicsComponent::ProcessMountPositionUpdate(const PositionUpdate& update) {

@@ -84,7 +84,7 @@ TEST_F(PlatformRiderTest, RiderGoesWithThePlatform) {
 
 	// The client's world position is a little behind its own view of the platform; the server places it on its own
 	auto update = Update(NiPoint3(99.0f, 2.0f, 1.0f), platform->GetObjectID(), NiPoint3(-1.0f, 2.0f, 1.0f));
-	player.ProcessPositionUpdate(update);
+	physics->ProcessPositionUpdate(update);
 	EXPECT_EQ(physics->GetPosition(), NiPoint3(99.0f, 2.0f, 1.0f));
 	EXPECT_TRUE(physics->GetHasLocalSpaceInfo());
 
@@ -98,7 +98,7 @@ TEST_F(PlatformRiderTest, RiderGoesWithThePlatform) {
 
 	// Off the platform: the update's own world position
 	auto off = Update(NiPoint3(10.0f, 0.0f, 10.0f), LWOOBJID_EMPTY, NiPoint3Constant::ZERO);
-	player.ProcessPositionUpdate(off);
+	physics->ProcessPositionUpdate(off);
 	EXPECT_FALSE(physics->GetHasLocalSpaceInfo());
 	mover->Run(1.0f);
 	physics->Run(0.0f);
@@ -115,7 +115,7 @@ TEST_F(PlatformRiderTest, UnknownPlatformKeepsTheClientsPosition) {
 	auto* const physics = player.AddComponent<ControllablePhysicsComponent>(-1);
 	ASSERT_TRUE(player.IsPlayer());
 	auto update = Update(NiPoint3(5.0f, 6.0f, 7.0f), 0x40040000000aa99LL, NiPoint3(1.0f, 1.0f, 1.0f));
-	player.ProcessPositionUpdate(update);
+	physics->ProcessPositionUpdate(update);
 	EXPECT_EQ(physics->GetPosition(), NiPoint3(5.0f, 6.0f, 7.0f));
 	physics->Run(0.0f);
 	EXPECT_EQ(physics->GetPosition(), NiPoint3(5.0f, 6.0f, 7.0f));

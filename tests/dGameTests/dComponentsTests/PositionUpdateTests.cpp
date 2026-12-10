@@ -142,7 +142,7 @@ protected:
 		return update;
 	}
 
-	void Process(PositionUpdate& update) { player->ProcessPositionUpdate(update); }
+	void Process(PositionUpdate& update) { physics->ProcessPositionUpdate(update); }
 
 	// The network ids of the serialization packets the next frame sends, in order
 	std::vector<uint16_t> SerializedNext() {
@@ -281,7 +281,7 @@ TEST_F(PositionUpdateTests, ANonPlayerIsNotMoved) {
 	Entity npc(PLAYER + 5, info);
 	auto* const npcPhysics = npc.AddComponent<ControllablePhysicsComponent>(-1);
 	auto update = Update();
-	npc.ProcessPositionUpdate(update);
+	npcPhysics->ProcessPositionUpdate(update);
 	EXPECT_EQ(npcPhysics->GetPosition(), NiPoint3Constant::ZERO);
 }
 
