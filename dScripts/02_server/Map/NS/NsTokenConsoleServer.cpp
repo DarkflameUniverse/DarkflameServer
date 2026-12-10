@@ -1,4 +1,5 @@
 #include "NsTokenConsoleServer.h"
+#include "FlagComponent.h"
 #include "InventoryComponent.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -31,9 +32,9 @@ void NsTokenConsoleServer::OnUse(Entity* self, GameMessages::RequestUseEvent& ev
 
 	auto* inventoryComponent = user->GetComponent<InventoryComponent>();
 	auto* missionComponent = user->GetComponent<MissionComponent>();
-	auto* character = user->GetCharacter();
+	auto* const flagComponent = user->GetComponent<FlagComponent>();
 
-	if (inventoryComponent == nullptr || missionComponent == nullptr || character == nullptr) {
+	if (inventoryComponent == nullptr || missionComponent == nullptr || flagComponent == nullptr) {
 		return;
 	}
 
@@ -51,13 +52,13 @@ void NsTokenConsoleServer::OnUse(Entity* self, GameMessages::RequestUseEvent& ev
 
 	// Player must be in faction to interact with this entity.
 	LOT tokenLOT = 0;
-	if (character->GetPlayerFlag(ePlayerFlag::VENTURE_FACTION)) //venture
+	if (flagComponent->GetFlag(ePlayerFlag::VENTURE_FACTION)) //venture
 		tokenLOT = 8321;
-	else if (character->GetPlayerFlag(ePlayerFlag::ASSEMBLY_FACTION)) //assembly
+	else if (flagComponent->GetFlag(ePlayerFlag::ASSEMBLY_FACTION)) //assembly
 		tokenLOT = 8318;
-	else if (character->GetPlayerFlag(ePlayerFlag::PARADOX_FACTION)) //paradox
+	else if (flagComponent->GetFlag(ePlayerFlag::PARADOX_FACTION)) //paradox
 		tokenLOT = 8320;
-	else if (character->GetPlayerFlag(ePlayerFlag::SENTINEL_FACTION)) //sentinel
+	else if (flagComponent->GetFlag(ePlayerFlag::SENTINEL_FACTION)) //sentinel
 		tokenLOT = 8319;
 
 	inventoryComponent->AddItem(tokenLOT, 5, eLootSourceType::NONE);

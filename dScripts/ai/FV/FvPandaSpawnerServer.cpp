@@ -1,4 +1,5 @@
 #include "FvPandaSpawnerServer.h"
+#include "FlagComponent.h"
 #include "GeneralUtils.h"
 #include "Character.h"
 #include "EntityManager.h"
@@ -13,8 +14,8 @@ void FvPandaSpawnerServer::RegisterMessages(CppScripts::ScriptRegistrar& registr
 
 void FvPandaSpawnerServer::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
 	[[maybe_unused]] Entity* target = msg.other;
-	auto* character = target->GetCharacter();
-	if (character != nullptr && character->GetPlayerFlag(81)) {
+	auto* const flagComponent = target->GetComponent<FlagComponent>();
+	if (flagComponent != nullptr && flagComponent->GetFlag(81)) {
 
 		auto raceObjects = Game::entityManager->GetEntitiesInGroup("PandaRaceObject");
 		if (raceObjects.empty())

@@ -1,4 +1,5 @@
 #include "Binoculars.h"
+#include "FlagComponent.h"
 #include "GeneralUtils.h"
 #include "Character.h"
 #include "GameMessages.h"
@@ -20,8 +21,8 @@ void Binoculars::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
 	flagMsg.flagID = flag;
 	flagMsg.Send();
 	if (!flagMsg.flag) {
-		auto* const character = user->GetCharacter();
-		if (character) character->SetPlayerFlag(flag, true);
+		auto* const flagComponent = user->GetComponent<FlagComponent>();
+		if (flagComponent) flagComponent->SetFlag(flag, true);
 		GameMessages::FireEventClientSide(self->GetObjectID(), u"achieve", LWOOBJID_EMPTY, LWOOBJID_EMPTY).SendToClient(user->GetSystemAddress());
 	}
 }

@@ -1,4 +1,5 @@
 #include "BasePropertyServer.h"
+#include "FlagComponent.h"
 #include "GeneralUtils.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -213,13 +214,13 @@ void BasePropertyServer::BaseZonePropertyRented(Entity* self, Entity* player) co
 }
 
 void BasePropertyServer::BaseZonePropertyModelPlaced(Entity* self, Entity* player) const {
-	auto* character = player->GetCharacter();
-	if (character == nullptr)
+	auto* const flagComponent = player->GetComponent<FlagComponent>();
+	if (flagComponent == nullptr)
 		return;
 
 	auto flag = self->GetVar<int32_t>(placedModelFlag);
 	if (flag)
-		character->SetPlayerFlag(flag, true);
+		flagComponent->SetFlag(flag, true);
 }
 
 void BasePropertyServer::KillClouds(Entity* self) {
@@ -494,9 +495,9 @@ void BasePropertyServer::HandleOrbsTimer(Entity* self) {
 				// Notifies the client that the property has been claimed with a flag, completes missions too
 				auto* player = Game::entityManager->GetEntity(self->GetVar<LWOOBJID>(PlayerIDVariable));
 				if (player != nullptr) {
-					auto* character = player->GetCharacter();
-					if (character != nullptr) {
-						character->SetPlayerFlag(self->GetVar<int32_t>(defeatedProperyFlag), true);
+					auto* const flagComponent = player->GetComponent<FlagComponent>();
+					if (flagComponent != nullptr) {
+						flagComponent->SetFlag(self->GetVar<int32_t>(defeatedProperyFlag), true);
 					}
 				}
 

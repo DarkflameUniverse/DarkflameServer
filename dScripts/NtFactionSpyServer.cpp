@@ -1,4 +1,5 @@
 #include "NtFactionSpyServer.h"
+#include "FlagComponent.h"
 #include "GeneralUtils.h"
 #include "Character.h"
 #include "ProximityMonitorComponent.h"
@@ -70,12 +71,12 @@ bool NtFactionSpyServer::IsSpy(Entity* self, Entity* possibleSpy) {
 
 	auto* missionComponent = possibleSpy->GetComponent<MissionComponent>();
 	auto* inventoryComponent = possibleSpy->GetComponent<InventoryComponent>();
-	auto* character = possibleSpy->GetCharacter();
+	auto* const flagComponent = possibleSpy->GetComponent<FlagComponent>();
 
 	// A player is a spy if they have the spy mission, have the spy equipment equipped and don't have the spy flag set yet
 	return missionComponent != nullptr && missionComponent->GetMissionState(spyData.missionID) == eMissionState::ACTIVE
 		&& inventoryComponent != nullptr && inventoryComponent->IsEquipped(spyData.itemID)
-		&& character != nullptr && !character->GetPlayerFlag(spyData.flagID);
+		&& flagComponent != nullptr && !flagComponent->GetFlag(spyData.flagID);
 }
 
 void NtFactionSpyServer::OnCinematicUpdate(Entity* self, GameMessages::CinematicUpdateEvent& gameMsg) {
@@ -105,9 +106,9 @@ void NtFactionSpyServer::OnCinematicUpdate(Entity* self, GameMessages::Cinematic
 
 			} else if (event == eCinematicEvent::ENDED && pathIndex >= dialogueTable.size() - 1) {
 				auto spyData = self->GetVar<SpyData>(m_SpyDataVariable);
-				auto* character = sender->GetCharacter();
-				if (character != nullptr) {
-					character->SetPlayerFlag(spyData.flagID, true);
+				auto* const flagComponent = sender->GetComponent<FlagComponent>();
+				if (flagComponent != nullptr) {
+					flagComponent->SetFlag(spyData.flagID, true);
 				}
 			}
 		}

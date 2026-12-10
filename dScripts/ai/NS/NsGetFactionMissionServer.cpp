@@ -1,4 +1,5 @@
 #include "NsGetFactionMissionServer.h"
+#include "FlagComponent.h"
 #include "EntityManager.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -54,10 +55,10 @@ void NsGetFactionMissionServer::OnRespondToMission(Entity* self, GameMessages::R
 		}
 
 		if (flagID != -1) {
-			auto* const character = player->GetCharacter();
-			if (character) {
-				character->SetPlayerFlag(ePlayerFlag::JOINED_A_FACTION, true);
-				character->SetPlayerFlag(flagID, true);
+			auto* const flagComponent = player->GetComponent<FlagComponent>();
+			if (flagComponent) {
+				flagComponent->SetFlag(ePlayerFlag::JOINED_A_FACTION, true);
+				flagComponent->SetFlag(flagID, true);
 			}
 		}
 

@@ -1,4 +1,5 @@
 #include "FvFreeGfNinjas.h"
+#include "FlagComponent.h"
 #include "Character.h"
 #include "MissionComponent.h"
 #include "eMissionState.h"
@@ -22,13 +23,13 @@ void FvFreeGfNinjas::OnMissionDialogueOK(Entity* self, GameMessages::MissionDial
 		missionComponent->AcceptMission(703);
 		missionComponent->AcceptMission(704);
 
-		auto* character = target->GetCharacter();
-		if (character != nullptr)
-			character->SetPlayerFlag(68, true);
+		auto* const flagComponent = target->GetComponent<FlagComponent>();
+		if (flagComponent != nullptr)
+			flagComponent->SetFlag(68, true);
 	} else if (missionID == 786) {
-		auto* character = target->GetCharacter();
-		if (character != nullptr)
-			character->SetPlayerFlag(81, true);
+		auto* const flagComponent = target->GetComponent<FlagComponent>();
+		if (flagComponent != nullptr)
+			flagComponent->SetFlag(81, true);
 	}
 }
 
@@ -40,9 +41,9 @@ void FvFreeGfNinjas::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
 		return;
 
 	if (missionComponent->GetMissionState(705) == eMissionState::ACTIVE) {
-		auto* character = user->GetCharacter();
-		if (character != nullptr)
-			character->SetPlayerFlag(68, true);
+		auto* const flagComponent = user->GetComponent<FlagComponent>();
+		if (flagComponent != nullptr)
+			flagComponent->SetFlag(68, true);
 
 		missionComponent->AcceptMission(701, true);
 		missionComponent->AcceptMission(702, true);

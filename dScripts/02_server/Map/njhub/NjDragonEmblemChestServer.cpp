@@ -1,4 +1,5 @@
 #include "NjDragonEmblemChestServer.h"
+#include "FlagComponent.h"
 #include "Character.h"
 #include "EntityInfo.h"
 #include "Loot.h"
@@ -12,9 +13,9 @@ void NjDragonEmblemChestServer::RegisterMessages(CppScripts::ScriptRegistrar& re
 
 void NjDragonEmblemChestServer::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
 	[[maybe_unused]] Entity* user = event.user;
-	auto* character = user->GetCharacter();
-	if (character != nullptr) {
-		character->SetPlayerFlag(ePlayerFlag::NJ_WU_SHOW_DAILY_CHEST, false);
+	auto* const flagComponent = user->GetComponent<FlagComponent>();
+	if (flagComponent != nullptr) {
+		flagComponent->SetFlag(ePlayerFlag::NJ_WU_SHOW_DAILY_CHEST, false);
 	}
 
 	auto* destroyable = self->GetComponent<DestroyableComponent>();

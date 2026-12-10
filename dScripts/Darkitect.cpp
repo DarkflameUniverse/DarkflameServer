@@ -1,4 +1,5 @@
 #include "Darkitect.h"
+#include "FlagComponent.h"
 #include "MissionComponent.h"
 #include "DestroyableComponent.h"
 #include "EntityManager.h"
@@ -19,15 +20,15 @@ void Darkitect::Reveal(Entity* self, Entity* player) {
 
 		auto* destroyableComponent = player->GetComponent<DestroyableComponent>();
 		auto* missionComponent = player->GetComponent<MissionComponent>();
-		auto* character = player->GetCharacter();
+		auto* const flagComponent = player->GetComponent<FlagComponent>();
 
-		if (destroyableComponent != nullptr && missionComponent != nullptr && character != nullptr) {
+		if (destroyableComponent != nullptr && missionComponent != nullptr && flagComponent != nullptr) {
 			destroyableComponent->SetArmor(0);
 			destroyableComponent->SetHealth(1);
 			destroyableComponent->SetImagination(0);
 
 			if (missionComponent->GetMissionState(1295) == eMissionState::ACTIVE) {
-				character->SetPlayerFlag(1911, true);
+				flagComponent->SetFlag(1911, true);
 			}
 
 			Game::entityManager->SerializeEntity(player);

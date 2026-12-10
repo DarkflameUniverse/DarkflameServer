@@ -1,4 +1,5 @@
 #include "GfJailkeepMission.h"
+#include "FlagComponent.h"
 #include "MissionComponent.h"
 #include "Character.h"
 #include "eMissionState.h"
@@ -22,8 +23,8 @@ void GfJailkeepMission::OnMissionDialogueOK(Entity* self, GameMessages::MissionD
 		missionComponent->AcceptMission(388, true);
 		missionComponent->AcceptMission(390, true);
 	} else if (missionID == 385 && missionState == eMissionState::COMPLETE_READY_TO_COMPLETE) {
-		auto* character = target->GetCharacter();
-		if (character != nullptr && character->GetPlayerFlag(68)) {
+		auto* const flagComponent = target->GetComponent<FlagComponent>();
+		if (flagComponent != nullptr && flagComponent->GetFlag(68)) {
 			missionComponent->AcceptMission(701);
 			missionComponent->AcceptMission(702);
 			missionComponent->AcceptMission(703);

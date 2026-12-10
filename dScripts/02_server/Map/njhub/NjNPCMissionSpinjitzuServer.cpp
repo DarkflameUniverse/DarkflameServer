@@ -1,4 +1,5 @@
 #include "NjNPCMissionSpinjitzuServer.h"
+#include "FlagComponent.h"
 #include "Character.h"
 #include "EntityManager.h"
 #include "eMissionState.h"
@@ -21,9 +22,9 @@ void NjNPCMissionSpinjitzuServer::OnMissionDialogueOK(Entity* self, GameMessages
 		self->AddCallbackTimer(5.0f, [targetID, element]() {
 			auto* target = Game::entityManager->GetEntity(targetID);
 			if (target != nullptr) {
-				auto* character = target->GetCharacter();
-				if (character != nullptr) {
-					character->SetPlayerFlag(ElementFlags.at(element), true);
+				auto* const flagComponent = target->GetComponent<FlagComponent>();
+				if (flagComponent != nullptr) {
+					flagComponent->SetFlag(ElementFlags.at(element), true);
 				}
 			}
 			});

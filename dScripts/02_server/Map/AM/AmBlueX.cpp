@@ -1,4 +1,5 @@
 #include "AmBlueX.h"
+#include "FlagComponent.h"
 #include "SkillComponent.h"
 #include "EntityManager.h"
 #include "EntityInfo.h"
@@ -24,9 +25,9 @@ void AmBlueX::OnSkillEventFired(Entity* self, GameMessages::SkillEventFired& msg
 		self->SetNetworkVar<bool>(m_XUsedVariable, true);
 		self->SetNetworkVar<bool>(m_StartEffectVariable, true);
 
-		auto* character = caster->GetCharacter();
-		if (character != nullptr) {
-			character->SetPlayerFlag(self->GetVar<int32_t>(m_FlagVariable), true);
+		auto* const flagComponent = caster->GetComponent<FlagComponent>();
+		if (flagComponent != nullptr) {
+			flagComponent->SetFlag(self->GetVar<int32_t>(m_FlagVariable), true);
 		}
 
 		EntityInfo info{};

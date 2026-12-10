@@ -1,4 +1,5 @@
 #include "ElementalChestsServer.h"
+#include "FlagComponent.h"
 #include "Entity.h"
 #include "Character.h"
 #include "CDClientDatabase.h"
@@ -31,8 +32,8 @@ void ElementalChestsServer::OnUse(Entity* self, GameMessages::RequestUseEvent& e
 
 	if (!self->HasVar(u"CheckPrecondition")) return;
 	const auto flag = PreconditionFlag(self->GetVarAsString(u"CheckPrecondition"));
-	auto* const character = user->GetCharacter();
-	if (flag && character) character->SetPlayerFlag(*flag, true);
+	auto* const flagComponent = user->GetComponent<FlagComponent>();
+	if (flag && flagComponent) flagComponent->SetFlag(*flag, true);
 }
 
 std::optional<uint32_t> ElementalChestsServer::PreconditionFlag(const std::string& checkPrecondition) {

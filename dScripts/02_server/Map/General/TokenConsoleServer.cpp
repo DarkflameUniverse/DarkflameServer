@@ -1,4 +1,5 @@
 #include "TokenConsoleServer.h"
+#include "FlagComponent.h"
 #include "InventoryComponent.h"
 #include "GameMessages.h"
 #include "EffectsMessages.h"
@@ -29,17 +30,17 @@ void TokenConsoleServer::OnUse(Entity* self, GameMessages::RequestUseEvent& even
 		}
 
 		//figure out which faction the player belongs to:
-		auto character = user->GetCharacter();
-		if (!character) return;
+		auto* const flagComponent = user->GetComponent<FlagComponent>();
+		if (!flagComponent) return;
 		// At this point the player has to be in a faction.
 		LOT tokenLOT = 0;
-		if (character->GetPlayerFlag(ePlayerFlag::VENTURE_FACTION)) //venture
+		if (flagComponent->GetFlag(ePlayerFlag::VENTURE_FACTION)) //venture
 			tokenLOT = 8321;
-		else if (character->GetPlayerFlag(ePlayerFlag::ASSEMBLY_FACTION)) //assembly
+		else if (flagComponent->GetFlag(ePlayerFlag::ASSEMBLY_FACTION)) //assembly
 			tokenLOT = 8318;
-		else if (character->GetPlayerFlag(ePlayerFlag::PARADOX_FACTION)) //paradox
+		else if (flagComponent->GetFlag(ePlayerFlag::PARADOX_FACTION)) //paradox
 			tokenLOT = 8320;
-		else if (character->GetPlayerFlag(ePlayerFlag::SENTINEL_FACTION)) //sentinel
+		else if (flagComponent->GetFlag(ePlayerFlag::SENTINEL_FACTION)) //sentinel
 			tokenLOT = 8319;
 		inv->AddItem(tokenLOT, tokensToGive, eLootSourceType::NONE);
 	}

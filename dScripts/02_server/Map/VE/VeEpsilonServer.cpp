@@ -1,4 +1,5 @@
 #include "VeEpsilonServer.h"
+#include "FlagComponent.h"
 #include "Character.h"
 #include "EntityManager.h"
 #include "GameMessages.h"
@@ -14,8 +15,8 @@ void VeEpsilonServer::OnMissionDialogueOK(Entity* self, GameMessages::MissionDia
 	[[maybe_unused]] Entity* target = event.sender;
 	[[maybe_unused]] int missionID = event.msg.missionID;
 	[[maybe_unused]] eMissionState missionState = event.msg.iMissionState;
-	auto* character = target->GetCharacter();
-	if (character == nullptr)
+	auto* const flagComponent = target->GetComponent<FlagComponent>();
+	if (flagComponent == nullptr)
 		return;
 
 	// Resets the player flags that track which consoles they've used
@@ -23,7 +24,7 @@ void VeEpsilonServer::OnMissionDialogueOK(Entity* self, GameMessages::MissionDia
 		&& (missionState == eMissionState::AVAILABLE || missionState == eMissionState::COMPLETE_AVAILABLE)) {
 
 		for (auto i = 0; i < 10; i++) {
-			character->SetPlayerFlag(m_ConsoleBaseFlag + i, false);
+			flagComponent->SetFlag(m_ConsoleBaseFlag + i, false);
 		}
 	}
 
