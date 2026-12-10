@@ -426,17 +426,6 @@ public:
 	void TriggerPassiveAbility(PassiveAbilityTrigger trigger, Entity* target = nullptr);
 
 	/**
-	 * Despawns the currently active pet, if any
-	 */
-	void DespawnPet();
-
-	/**
-	 * Spawns the item as a pet (if it is one)
-	 * @param item the pet to spawn
-	 */
-	void SpawnPet(Item* item);
-
-	/**
 	 * Returns the behavior slot for the given equipLocation string.
 	 * This is the authoritative mapping used for skill slot assignment.
 	 */

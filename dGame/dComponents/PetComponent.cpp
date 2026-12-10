@@ -181,7 +181,7 @@ bool PetComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
 		movementAIComponent->Stop();
 	}
 
-	inventoryComponent->DespawnPet();
+	if (auto* const tamerPetControl = originator->GetComponent<PetControlComponent>()) tamerPetControl->DespawnPet();
 
 	const auto* const entry = CDClientManager::GetTable<CDTamingBuildPuzzleTable>()->GetByLOT(m_Parent->GetLOT());
 	if (!entry) {
@@ -973,7 +973,7 @@ void PetComponent::Activate(Item* item, bool registerPet, bool fromTaming) {
 
 	if (inventoryComponent == nullptr) return;
 
-	inventoryComponent->DespawnPet();
+	if (auto* const ownerPetControl = inventoryComponent->GetParent()->GetComponent<PetControlComponent>()) ownerPetControl->DespawnPet();
 
 	m_Owner = inventoryComponent->GetParent()->GetObjectID();
 	AddDrainImaginationTimer(fromTaming);

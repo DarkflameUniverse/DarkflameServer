@@ -365,9 +365,9 @@ void Item::UseNonEquip(Item* item) {
 		}
 	} else if (type == eItemType::PET_INVENTORY_ITEM && subKey != LWOOBJID_EMPTY) {
 		if (Game::zoneManager->GetPetsAllowed()) {
-			const auto* const petControl = playerEntity->GetComponent<PetControlComponent>();
+			auto* const petControl = playerEntity->GetComponent<PetControlComponent>();
 			if (petControl && petControl->GetDatabasePet(subKey).lot != LOT_NULL) {
-				playerInventoryComponent->SpawnPet(this);
+				petControl->SpawnPet(this);
 			}
 		} else {
 			ChatPackets::SendSystemMessage(playerEntity->GetSystemAddress(), u"Pets are not allowed in this zone");

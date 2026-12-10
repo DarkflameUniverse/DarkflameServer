@@ -6,6 +6,11 @@
 #include "PetMessages.h"
 #include "Database.h"
 #include "EntityManager.h"
+#include "EntityInfo.h"
+#include "DestroyableComponent.h"
+#include "InventoryMessages.h"
+#include "Item.h"
+#include "dConfig.h"
 
 #include "tinyxml2.h"
 
@@ -118,4 +123,41 @@ PetComponent* PetControlComponent::GetActivePet() const {
 
 void PetControlComponent::ClearActivePet(const LWOOBJID petObjectId) {
 	if (m_ActivePet == petObjectId) m_ActivePet = LWOOBJID_EMPTY;
+}
+
+void PetControlComponent::DespawnPet() {
+	auto* const current = GetActivePet();
+	if (current) current->Deactivate();
+}
+
+void PetControlComponent::SpawnPet(Item* item) {
+	auto* const current = GetActivePet();
+	if (current) {
+		current->Deactivate();
+		if (current->GetDatabaseId() == item->GetSubKey()) return;
+	}
+
+	// First check if we can summon the pet.  You need 1 imagination to do so.
+	auto* const destroyableComponent = m_Parent->GetComponent<DestroyableComponent>();
+
+	if (Game::config->GetValue("pets_take_imagination") == "1" && destroyableComponent && destroyableComponent->GetImagination() <= 0) {
+		GameMessages::UseItemRequirementsResponse requirementsResponse;
+		requirementsResponse.target = m_Parent->GetObjectID();
+		requirementsResponse.eUseResponse = eUseItemResponse::NoImaginationForPet;
+		requirementsResponse.SendToClient(m_Parent->GetSystemAddress());
+		return;
+	}
+
+	EntityInfo info{};
+	info.lot = item->GetLot();
+	info.pos = m_Parent->GetPosition();
+	info.rot = QuatUtils::IDENTITY;
+	info.spawnerID = m_Parent->GetObjectID();
+
+	auto* const pet = Game::entityManager->CreateEntity(info);
+
+	auto* const petComponent = pet->GetComponent<PetComponent>();
+	if (petComponent) petComponent->Activate(item);
+
+	Game::entityManager->ConstructEntity(pet);
 }
