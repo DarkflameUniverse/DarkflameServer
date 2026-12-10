@@ -108,6 +108,12 @@ struct RacingPlayerInfo {
 	 * Seconds left until a player going the wrong way is put back on the track, negative when not counting down
 	 */
 	float wrongWayTime = -1.0f;
+
+	/**
+	 * Whether the player left the race (exited or left the world): out of the activity's players, still in the post-race
+	 * ranks and the results
+	 */
+	bool left = false;
 };
 
 /**
@@ -118,6 +124,7 @@ struct PathWaypoint;
 
 namespace GameMessages {
 	struct RacingClientReady;
+	struct PlayerExit;
 	struct RacingPlayerInfoResetFinished;
 }
 
@@ -234,6 +241,12 @@ public:
 	bool IsRacingVehicle(LWOOBJID vehicleID) const;
 
 	bool MsgConfigureRacingControl(const GameMessages::ConfigureRacingControl& msg);
+
+	// A player left the world: a racer among them has left the race
+	bool MsgPlayerExit(GameMessages::PlayerExit& msg);
+
+	// The racer left the race: the next update's players block is without them, as live
+	void OnRacerLeft(LWOOBJID playerID);
 
 private:
 	friend class RacingReceivedTests; // the tests set racers up directly

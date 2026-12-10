@@ -15,6 +15,7 @@
 #include "CombatMessages.h"
 #include "ActivityMessages.h"
 #include "RacingMessages.h"
+#include "ScriptMessages.h"
 #include "MovementMessages.h"
 #include "InventoryComponent.h"
 #include "Item.h"
@@ -67,6 +68,7 @@ RacingControlComponent::RacingControlComponent(Entity* parent, const int32_t com
 	if (Game::zoneManager->CheckIfAccessibleZone((worldID / 10) * 10)) m_MainWorld = (worldID / 10) * 10;
 
 	RegisterMsg(&RacingControlComponent::MsgConfigureRacingControl);
+	RegisterMsg(&RacingControlComponent::MsgPlayerExit);
 }
 
 // After the activity's own loading: the race's activity is the one of this world (42 when none)
@@ -414,6 +416,7 @@ void RacingControlComponent::HandleMessageBoxResponse(Entity* player, int32_t bu
 
 		// Exiting race
 		SendPlayerExit(m_Parent->GetObjectID(), *data);
+		OnRacerLeft(player->GetObjectID());
 
 		auto* characterComponent = player->GetComponent<CharacterComponent>();
 
@@ -499,8 +502,10 @@ void RacingControlComponent::Serialize(RakNet::BitStream& outBitStream, bool bIs
 }
 
 void RacingControlComponent::WriteRacingPlayers(RakNet::BitStream& outBitStream) const {
-	outBitStream.Write<uint32_t>(m_RacingPlayers.size());
+	// Racers who left are not among the players (live); they stay in the ranks and the results
+	outBitStream.Write<uint32_t>(static_cast<uint32_t>(std::ranges::count_if(m_RacingPlayers, [](const RacingPlayerInfo& player) { return !player.left; })));
 	for (const auto& player : m_RacingPlayers) {
+		if (player.left) continue;
 		outBitStream.Write(player.playerID);
 
 		outBitStream.Write(player.data[0]);
@@ -931,6 +936,21 @@ void RacingControlComponent::SendRaceStart(const LWOOBJID raceID, const std::vec
 		unlockInput.bLockWheels = true;
 		unlockInput.Send(driver);
 	}
+}
+
+bool RacingControlComponent::MsgPlayerExit(GameMessages::PlayerExit& msg) {
+	if (msg.player) OnRacerLeft(msg.player->GetObjectID());
+	return false;
+}
+
+// Live removed a racer who left from the players block in the update right after telling the clients
+// (NotifyRacingClient REMOVE_PLAYER), with the ranks and the results as they were
+void RacingControlComponent::OnRacerLeft(const LWOOBJID playerID) {
+	auto* const racer = GetPlayerData(playerID);
+	if (!racer || racer->left) return;
+	racer->left = true;
+	m_DirtyRacingPlayers = true;
+	Game::entityManager->SerializeEntity(m_Parent);
 }
 
 bool RacingControlComponent::MsgConfigureRacingControl(const GameMessages::ConfigureRacingControl& msg) {
