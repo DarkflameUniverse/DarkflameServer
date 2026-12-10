@@ -360,8 +360,8 @@ void RacingControlComponent::OnRequestDie(Entity* player, const std::u16string& 
 				current.wrongWayTime = -1.0f;
 			}
 
-			DestroyableComponent::Resurrect(*vehicle);
 			auto* destroyableComponent = vehicle->GetComponent<DestroyableComponent>();
+			if (destroyableComponent) destroyableComponent->Resurrect();
 			// Reset imagination to half its current value, rounded up to the nearest value divisible by 10, as it was done in live.
 			if (destroyableComponent) destroyableComponent->SetImagination(respawnImagination);
 			Game::entityManager->SerializeEntity(vehicle);

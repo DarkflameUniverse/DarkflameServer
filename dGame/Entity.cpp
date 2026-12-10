@@ -1632,12 +1632,6 @@ std::string Entity::GetVarAsString(const std::u16string& name) const {
 	return data ? data->GetValueAsString() : "";
 }
 
-void Entity::Resurrect() {
-	if (IsPlayer()) {
-		DestroyableComponent::Resurrect(*this);
-	}
-}
-
 void Entity::AddToGroup(const std::string& group) {
 	if (std::ranges::find(m_Groups, group) == m_Groups.end()) {
 		m_Groups.push_back(group);

@@ -161,7 +161,7 @@ void BaseSurvivalServer::BasePlayerDied(Entity* self, Entity* player) {
 		GameMessages::NotifyClientZoneObject(self->GetObjectID(), u"Player_Died", finalTime, 0, player->GetObjectID(), paramString).Send(player->GetSystemAddress());
 		GameOver(self);
 	} else {
-		player->Resurrect();
+		if (auto* const destroyable = player->GetComponent<DestroyableComponent>()) destroyable->Resurrect();
 		SetPlayerSpawnPoints();
 	}
 }
@@ -384,7 +384,7 @@ void BaseSurvivalServer::GameOver(Entity* self) {
 		SaveScore(self, playerID, score, time);
 
 		GameMessages::NotifyClientZoneObject(self->GetObjectID(), u"Update_ScoreBoard", time, 0, playerID, std::to_string(score)).Send(UNASSIGNED_SYSTEM_ADDRESS);
-		player->Resurrect();
+		if (auto* const destroyable = player->GetComponent<DestroyableComponent>()) destroyable->Resurrect();
 
 		// Update all mission progression
 		auto* missionComponent = player->GetComponent<MissionComponent>();

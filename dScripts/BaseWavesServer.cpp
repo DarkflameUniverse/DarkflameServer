@@ -155,7 +155,7 @@ void BaseWavesServer::BasePlayerDied(Entity* self, Entity* player) {
 	GameMessages::NotifyClientZoneObject(self->GetObjectID(), u"Player_Died", finalTime, finalWave, player->GetObjectID(), paramString).Send(player->GetSystemAddress());
 
 	if (!self->GetNetworkVar<bool>(WavesStartedVariable)) {
-		player->Resurrect();
+		if (auto* const destroyable = player->GetComponent<DestroyableComponent>()) destroyable->Resurrect();
 		return;
 	}
 
@@ -393,7 +393,7 @@ void BaseWavesServer::GameOver(Entity* self, bool won) {
 			SetPlayerSpawnPoints();
 			self->SetNetworkVar<bool>(ShowScoreboardVariable, true);
 		} else {
-			player->Resurrect();
+			if (auto* const destroyable = player->GetComponent<DestroyableComponent>()) destroyable->Resurrect();
 		}
 
 		// Update all mission progression
@@ -457,7 +457,7 @@ void BaseWavesServer::SpawnWave(Entity* self) {
 		for (const auto& playerID : state.players) {
 			auto* player = Game::entityManager->GetEntity(playerID);
 			if (player && player->GetIsDead()) {
-				player->Resurrect();
+				if (auto* const destroyable = player->GetComponent<DestroyableComponent>()) destroyable->Resurrect();
 			}
 		}
 	} else {
