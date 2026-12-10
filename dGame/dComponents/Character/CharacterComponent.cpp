@@ -1797,7 +1797,9 @@ void CharacterComponent::Preshutdown() {
 	};
 	if (auto* const property = PropertyManagementComponent::Instance()) add(property->GetParent());
 	add(Game::entityManager->GetZoneControlEntity());
-	for (auto* const activity : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPTED_ACTIVITY)) add(activity);
+	for (const auto type : { eReplicaComponentType::SCRIPTED_ACTIVITY, eReplicaComponentType::BUILD_BORDER, eReplicaComponentType::QUICK_BUILD }) {
+		for (auto* const listener : Game::entityManager->GetEntitiesByComponent(type)) add(listener);
+	}
 
 	GameMessages::PlayerExit playerExit;
 	playerExit.player = m_Parent;

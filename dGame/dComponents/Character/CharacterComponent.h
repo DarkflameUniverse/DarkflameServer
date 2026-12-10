@@ -102,7 +102,8 @@ public:
 
 	/**
 	 * The player leaves the world (the client's character PreShutdown tells the zone control object, PlayerExit):
-	 * the property object, the zone control object and every scripted activity hear it, each once, in that order
+	 * the property object, the zone control object, every scripted activity, build border and quickbuild hear it,
+	 * each once, in that order
 	 */
 	void Preshutdown() override;
 	void WriteSaveData(tinyxml2::XMLDocument& doc) override;

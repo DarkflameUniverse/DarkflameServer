@@ -248,9 +248,6 @@ void Entity::Preshutdown() {
 	m_IsPreshutdown = true;
 
 	if (IsPlayer()) {
-		// Their build session at a build border ends with them (a disconnect or a zone change destroys the player)
-		BuildBorderComponent::OnPlayerRemoved(*this);
-
 		// Their trade ends with them, and their trade partner is told
 		TradeComponent::OnPlayerRemoved(*this);
 

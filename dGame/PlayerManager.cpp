@@ -76,10 +76,7 @@ void PlayerManager::LeaveWorld(Entity& player, const bool save) {
 	auto* const skillComponent = player.GetComponent<SkillComponent>();
 	if (skillComponent != nullptr) skillComponent->Reset();
 
-	// Give back the items a quickbuild took when the build started, before they are saved without them
-	QuickBuildComponent::CancelBuildsBy(player);
-
-	// What they were doing in this world ends before the save
+	// What they were doing in this world ends before the save (a quickbuild they build gives back the items it took)
 	player.Preshutdown();
 
 	if (save) player.GetCharacter()->SaveXMLToDatabase();
