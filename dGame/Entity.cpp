@@ -1233,15 +1233,14 @@ void Entity::Smash(const LWOOBJID source, const eKillType killType, const std::u
 void Entity::Kill(Entity* murderer, const eKillType killType) {
 	if (!m_PlayerIsReadyForUpdates) return;
 
-	for (const auto& cb : m_DieCallbacks) {
-		cb();
+	if (auto* const destroyable = GetComponent<DestroyableComponent>()) {
+		destroyable->Die(murderer, killType);
+		return;
 	}
 
-	m_DieCallbacks.clear();
-
-	//お前はもう死んでいる
-
-	// Die as a server send naming the killer
+	// No destroyable component: the object hears its death (die callbacks, then Die naming the killer), its spawner is
+	// told, and it goes at once
+	RunDieCallbacks();
 	GameMessages::NetGameMsgEvent<GameMessages::Die> die;
 	die.msg.target = m_ObjectID;
 	die.msg.killerID = murderer ? murderer->GetObjectID() : LWOOBJID_EMPTY;
@@ -1249,41 +1248,23 @@ void Entity::Kill(Entity* murderer, const eKillType killType) {
 	die.target = m_ObjectID;
 	die.sender = murderer;
 	HandleMsg(die);
-
-	if (m_Spawner != nullptr) {
-		m_Spawner->NotifyOfEntityDeath(m_ObjectID);
-	}
-
-	if (!IsPlayer()) {
-		auto* destroyableComponent = GetComponent<DestroyableComponent>();
-		bool waitForDeathAnimation = false;
-
-		if (destroyableComponent) {
-			waitForDeathAnimation = !destroyableComponent->GetIsSmashable() && destroyableComponent->GetDeathBehavior() == 0 && killType != eKillType::SILENT;
-		}
-
-		// Live waited a hard coded 12 seconds for death animations of type 0 before networking destruction!
-		constexpr float DelayDeathTime = 12.0f;
-		if (waitForDeathAnimation) AddCallbackTimer(DelayDeathTime, [this]() { Game::entityManager->DestroyEntity(this); });
-		else Game::entityManager->DestroyEntity(this);
-	}
-
-	const auto& grpNameQBShowBricks = GetVarAsString(u"grpNameQBShowBricks");
-	if (!grpNameQBShowBricks.empty()) {
-		for (auto* const spawner : Game::zoneManager->GetSpawnersByName(grpNameQBShowBricks)) if (spawner) spawner->Spawn();
-		for (auto* const spawner : Game::zoneManager->GetSpawnersInGroup(grpNameQBShowBricks)) if (spawner) spawner->Spawn();
-	}
-
-	// Track a player being smashed
-	auto* characterComponent = GetComponent<CharacterComponent>();
-	if (characterComponent != nullptr) {
-		characterComponent->UpdatePlayerStatistic(TimesSmashed);
-	}
-
+	if (m_Spawner != nullptr) m_Spawner->NotifyOfEntityDeath(m_ObjectID);
+	if (!IsPlayer()) Game::entityManager->DestroyEntity(this);
 }
 
 void Entity::AddDieCallback(const std::function<void()>& callback) {
 	m_DieCallbacks.push_back(callback);
+}
+
+void Entity::RunDieCallbacks() {
+	const auto callbacks = std::move(m_DieCallbacks);
+	m_DieCallbacks.clear();
+	for (const auto& callback : callbacks) callback();
+}
+
+void Entity::ScheduleDestroy(const float delay) {
+	if (delay > 0.0f) AddCallbackTimer(delay, [this]() { Game::entityManager->DestroyEntity(this); });
+	else Game::entityManager->DestroyEntity(this);
 }
 
 void Entity::AddCollisionPhantomCallback(const std::function<void(Entity* target)>& callback) {

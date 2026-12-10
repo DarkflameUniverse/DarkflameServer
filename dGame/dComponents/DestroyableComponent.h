@@ -474,6 +474,13 @@ public:
 	void Smash(LWOOBJID source, eKillType killType = eKillType::VIOLENT, const std::u16string& deathType = u"", uint32_t skillID = 0, const DeathDirection& deathDirection = {});
 
 	/**
+	 * The object's death after a smash or a kill (the client's msgDie and Run): the die callbacks, Die to the object
+	 * naming the killer, its spawner told, the object destroyed (a player stays; death behaviour 0 waits for the death
+	 * animation), then the spawners its grpNameQBShowBricks names spawn
+	 */
+	void Die(Entity* murderer, eKillType killType);
+
+	/**
 	 * Brings entity back to life: tells every client (Resurrect), then, once the respawn animation is done,
 	 * finishes the resurrection and restores a player's health and imagination.
 	 */

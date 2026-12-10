@@ -1039,6 +1039,40 @@ void DestroyableComponent::Smash(const LWOOBJID source, const eKillType killType
 	m_Parent->Kill(owner, killType);
 }
 
+void DestroyableComponent::Die(Entity* const murderer, const eKillType killType) {
+	m_Parent->RunDieCallbacks();
+
+	//お前はもう死んでいる
+
+	// Die as a server send naming the killer
+	GameMessages::NetGameMsgEvent<GameMessages::Die> die;
+	die.msg.target = m_Parent->GetObjectID();
+	die.msg.killerID = murderer ? murderer->GetObjectID() : LWOOBJID_EMPTY;
+	die.msg.killType = killType;
+	die.target = m_Parent->GetObjectID();
+	die.sender = murderer;
+	m_Parent->HandleMsg(die);
+
+	if (auto* const spawner = m_Parent->GetSpawner()) spawner->NotifyOfEntityDeath(m_Parent->GetObjectID());
+
+	if (!m_Parent->IsPlayer()) {
+		// Live waited a hard coded 12 seconds for death animations of type 0 before networking destruction!
+		constexpr float DelayDeathTime = 12.0f;
+		const bool waitForDeathAnimation = !GetIsSmashable() && GetDeathBehavior() == 0 && killType != eKillType::SILENT;
+		m_Parent->ScheduleDestroy(waitForDeathAnimation ? DelayDeathTime : 0.0f);
+	}
+
+	// The level config's grpNameQBShowBricks (read by the client's destroyable): those spawners show the bricks
+	const auto& grpNameQBShowBricks = m_Parent->GetVarAsString(u"grpNameQBShowBricks");
+	if (!grpNameQBShowBricks.empty()) {
+		for (auto* const spawner : Game::zoneManager->GetSpawnersByName(grpNameQBShowBricks)) if (spawner) spawner->Spawn();
+		for (auto* const spawner : Game::zoneManager->GetSpawnersInGroup(grpNameQBShowBricks)) if (spawner) spawner->Spawn();
+	}
+
+	// Track a player being smashed
+	if (auto* const characterComponent = m_Parent->GetComponent<CharacterComponent>()) characterComponent->UpdatePlayerStatistic(TimesSmashed);
+}
+
 std::optional<std::vector<int32_t>> DestroyableComponent::GetLevelFactions(const Entity& entity) {
 	if (!entity.HasVar(u"set_faction")) return std::nullopt;
 	// override_faction defaults to true when set_faction is there; false keeps the template's factions

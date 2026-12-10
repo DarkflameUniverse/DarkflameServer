@@ -296,10 +296,16 @@ public:
 	void RequestActivityExit(LWOOBJID player, bool canceled);
 
 	void Smash(const LWOOBJID source = LWOOBJID_EMPTY, const eKillType killType = eKillType::VIOLENT, const std::u16string& deathType = u"");
+	// The object's death: its destroyable component's (DestroyableComponent::Die); an object without one hears it and
+	// goes at once
 	void Kill(Entity* murderer = nullptr, const eKillType killType = eKillType::SILENT);
 	void AddQuickBuildCompleteCallback(const std::function<void(Entity* user)>& callback) const;
 	void AddCollisionPhantomCallback(const std::function<void(Entity* target)>& callback);
 	void AddDieCallback(const std::function<void()>& callback);
+	// Runs the die callbacks once (they are cleared)
+	void RunDieCallbacks();
+	// Destroys the object now, or after `delay` seconds
+	void ScheduleDestroy(float delay);
 	void Resurrect();
 
 	void ScheduleKillAfterUpdate(Entity* murderer = nullptr);
