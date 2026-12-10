@@ -1,0 +1,275 @@
+// A script file is loaded once and shared by every object that runs it, as in the client each object runs its own
+// copy of its script, so what one object's script remembers must not reach another object with the same script.
+// Each test runs two objects on one script object and checks what one of them keeps from the other.
+#include "GameDependencies.h"
+
+#include "Amf3.h"
+#include "CDClientDatabase.h"
+#include "Character.h"
+#include "CharacterComponent.h"
+#include "CombatMessages.h"
+#include "EffectsMessages.h"
+#include "Entity.h"
+#include "EntityManager.h"
+#include "GameMessages.h"
+#include "ObjectMessages.h"
+#include "RenderComponent.h"
+#include "ScriptComponent.h"
+#include "ScriptMessages.h"
+#include "ZoneMessages.h"
+#include "dGameMessagesTests/GameMessageTestUtils.h"
+
+#include "BaseConsoleTeleportServer.h"
+#include "02_server/Map/NS/NsLegoClubDoor.h"
+#include "02_server/Map/NS/NsLupTeleport.h"
+#include "02_server/Map/NT/NtAssemblyTubeServer.h"
+#include "02_server/Map/NT/NtParadoxTeleServer.h"
+#include "ai/AG/AgJetEffectServer.h"
+#include "ai/AG/AgShipPlayerShockServer.h"
+#include "ai/FV/FvNinjaGuard.h"
+#include "ai/GF/GfOrgan.h"
+
+#include <gtest/gtest.h>
+
+namespace {
+	constexpr LWOOBJID PLAYER = 0x1000000000000001LL;
+	constexpr LWOOBJID OTHER_PLAYER = 0x1000000000000002LL;
+
+	std::vector<GameMessages::UIMessageServerToSingleClient> SentUIMessages(const std::vector<CapturedPacket>& packets) {
+		std::vector<GameMessages::UIMessageServerToSingleClient> found;
+		for (const auto& packet : packets) {
+			RakNet::BitStream bitStream(const_cast<unsigned char*>(packet.bytes.data()), packet.bytes.size(), false);
+			LWOOBJID target{};
+			MessageType::Game msgId{};
+			if (!GameMessages::NetGameMsg::ReadPacketHeader(bitStream, target, msgId) || msgId != MessageType::Game::UI_MESSAGE_SERVER_TO_SINGLE_CLIENT) continue;
+			auto& msg = found.emplace_back();
+			EXPECT_TRUE(msg.Deserialize(bitStream));
+			msg.target = target;
+		}
+		return found;
+	}
+
+	size_t CountSent(const std::vector<CapturedPacket>& packets, const MessageType::Game id) {
+		const auto ids = GameMessageTestUtils::SentGameMessageIds(packets);
+		return std::ranges::count(ids, id);
+	}
+}
+
+class ScriptStatePerObjectTests : public GameDependenciesTest {
+protected:
+	std::unique_ptr<Entity> player;
+	std::unique_ptr<Entity> otherPlayer;
+	std::unique_ptr<Character> character;
+	std::unique_ptr<Character> otherCharacter;
+	std::vector<std::unique_ptr<Entity>> objects;
+	LWOOBJID nextId = 0x0000400000000100LL;
+
+	void SetUp() override {
+		SetUpDependencies();
+		CDClientDatabase::Connect(":memory:");
+		CDClientDatabase::ExecuteDML("CREATE TABLE Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+		info.lot = 1;
+		player = std::make_unique<Entity>(PLAYER, info);
+		character = std::make_unique<Character>(1, nullptr);
+		player->SetCharacter(character.get());
+		player->AddComponent<CharacterComponent>(-1, character.get(), GameMessageTestUtils::ClientAddress());
+		otherPlayer = std::make_unique<Entity>(OTHER_PLAYER, info);
+		otherCharacter = std::make_unique<Character>(2, nullptr);
+		otherPlayer->SetCharacter(otherCharacter.get());
+		otherPlayer->AddComponent<CharacterComponent>(-1, otherCharacter.get(), GameMessageTestUtils::ClientAddress());
+		Game::entityManager->_addEntity(player.get());
+		Game::entityManager->_addEntity(otherPlayer.get());
+		info.lot = 999;
+	}
+
+	void TearDown() override {
+		for (const auto& object : objects) Game::entityManager->_removeEntity(object->GetObjectID());
+		Game::entityManager->_removeEntity(PLAYER);
+		Game::entityManager->_removeEntity(OTHER_PLAYER);
+		objects.clear();
+		player->SetCharacter(nullptr);
+		otherPlayer->SetCharacter(nullptr);
+		player.reset();
+		otherPlayer.reset();
+		character.reset();
+		otherCharacter.reset();
+		TearDownDependencies();
+	}
+
+	// An object in the world running script (the script's messages registered at its script component)
+	Entity& MakeObject(CppScripts::Script* script, const LOT lot = 999) {
+		info.lot = lot;
+		auto& object = *objects.emplace_back(std::make_unique<Entity>(nextId++, info));
+		info.lot = 999;
+		object.Initialize();
+		Game::entityManager->_addEntity(&object);
+		if (script) object.AddComponent<ScriptComponent>(-1, "", false)->SetScript(script);
+		return object;
+	}
+
+	dServerMock& Server() { return *static_cast<dServerMock*>(Game::server); }
+
+	void Use(Entity& object, Entity& user) {
+		GameMessages::RequestUse use;
+		use.object = object.GetObjectID();
+		GameMessages::RequestUseEvent event(use, user);
+		ScriptComponent::Forward(object, event);
+	}
+
+	void Enter(Entity& object, Entity& other, const std::string& name) {
+		GameMessages::ProximityUpdate update;
+		update.other = &other;
+		update.name = name;
+		update.status = "ENTER";
+		object.HandleMsg(update);
+	}
+
+	void Timer(Entity& object, const std::string& name) {
+		GameMessages::TimerDone timer;
+		timer.name = name;
+		object.HandleMsg(timer);
+	}
+};
+
+// L_BASE_CONSOLE_TELEPORT_SERVER: a player who accepted one console's box is in that console's list of transferring
+// players only
+TEST_F(ScriptStatePerObjectTests, ConsoleTeleportPlayersAreSharedBetweenConsoles) {
+	BaseConsoleTeleportServer script;
+	auto& first = MakeObject(nullptr);
+	auto& second = MakeObject(nullptr);
+	script.UpdatePlayerTable(&first, player.get(), true);
+	EXPECT_TRUE(script.CheckPlayerTable(&first, player.get()));
+	// (shared) the other console has them too
+	EXPECT_TRUE(script.CheckPlayerTable(&second, player.get()));
+}
+
+// L_NS_LEGO_CLUB_DOOR / L_NS_LUP_TELEPORT: the choice box a door shows names that door as the box's callback and
+// lists both destinations, every time
+template<typename Door>
+void ExpectDoorChoiceBoxes(Door& script, Entity& first, Entity& second, Entity& player, dServerMock& server, const int32_t choiceZone,
+	const std::function<void(Entity&, Entity&)>& use) {
+	script.OnStartup(&first);
+	script.OnStartup(&second);
+	// Both doors in the zone the choice is offered in; the player has been to Nexus Tower
+	first.SetVar<int32_t>(u"currentZone", choiceZone);
+	second.SetVar<int32_t>(u"currentZone", choiceZone);
+	player.GetComponent<CharacterComponent>()->SetRespawnPoint(1900, NiPoint3Constant::ZERO);
+	server.ClearSentPackets();
+	use(first, player);
+	use(first, player);
+	const auto boxes = SentUIMessages(server.GetSentPackets());
+	ASSERT_EQ(boxes.size(), 2u);
+	EXPECT_EQ(boxes[0].strMessageName, "QueueChoiceBox");
+	const auto* const callback = boxes[0].args.Get<std::string>("callbackClient");
+	ASSERT_NE(callback, nullptr);
+	// (shared) the box names the door started last
+	EXPECT_EQ(callback->GetValue(), std::to_string(second.GetObjectID()));
+	EXPECT_NE(boxes[0].args.GetArray("options"), nullptr);
+	// (shared) the first box used the choices up: the second has none
+	EXPECT_EQ(boxes[1].args.GetArray("options"), nullptr);
+}
+
+TEST_F(ScriptStatePerObjectTests, ClubDoorChoiceBoxIsTheLastStartedDoorsAndUsedOnce) {
+	NsLegoClubDoor script;
+	auto& first = MakeObject(&script);
+	auto& second = MakeObject(&script);
+	ExpectDoorChoiceBoxes(script, first, second, *player, Server(), 1700, [this](Entity& door, Entity& user) { Use(door, user); });
+}
+
+TEST_F(ScriptStatePerObjectTests, LupTeleportChoiceBoxIsTheLastStartedDoorsAndUsedOnce) {
+	NsLupTeleport script;
+	auto& first = MakeObject(&script);
+	auto& second = MakeObject(&script);
+	ExpectDoorChoiceBoxes(script, first, second, *player, Server(), 1600, [this](Entity& door, Entity& user) { Use(door, user); });
+}
+
+// L_NT_ASSEMBLYTUBE_SERVER / L_NT_PARADOXTELE_SERVER: a player being teleported by a tube is not started again by
+// that tube until the teleport ends
+TEST_F(ScriptStatePerObjectTests, AssemblyTubeNeverMarksAPlayerTeleporting) {
+	NtAssemblyTubeServer script;
+	auto& tube = MakeObject(&script);
+	Server().ClearSentPackets();
+	Enter(tube, *player, "teleport");
+	Enter(tube, *player, "teleport");
+	// (never marked) the second entry starts a second teleport
+	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::SET_STUNNED), 2u);
+}
+
+TEST_F(ScriptStatePerObjectTests, ParadoxTeleNeverMarksAPlayerTeleporting) {
+	NtParadoxTeleServer script;
+	auto& tube = MakeObject(&script);
+	Server().ClearSentPackets();
+	Enter(tube, *player, "teleport");
+	Enter(tube, *player, "teleport");
+	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::SET_STUNNED), 2u);
+}
+
+// L_AG_SHIP_PLAYER_SHOCK_SERVER: a console that is sparking ignores uses until its sparks stop; another console does not
+TEST_F(ScriptStatePerObjectTests, ShipShockConsolesShareTheirSparking) {
+	AgShipPlayerShockServer script;
+	auto& first = MakeObject(&script);
+	auto& second = MakeObject(&script);
+	Server().ClearSentPackets();
+	Use(first, *player);
+	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::KNOCKBACK), 1u);
+	Use(second, *otherPlayer);
+	// (shared) the second console is sparking too
+	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::KNOCKBACK), 1u);
+	Timer(first, "FXTime");
+	Use(second, *otherPlayer);
+	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::KNOCKBACK), 2u);
+}
+
+// L_AG_JET_EFFECT_SERVER: the mortar a radar fires credits that radar's builder
+TEST_F(ScriptStatePerObjectTests, JetEffectBuilderIsSharedWithTheConsole) {
+	AgJetEffectServer script;
+	auto& jetFx = MakeObject(nullptr);
+	jetFx.AddToGroup("Jet_FX");
+	auto& mortar = MakeObject(nullptr);
+	mortar.AddToGroup("mortarMain");
+	auto& radar = MakeObject(&script, 6209);
+	auto& console = MakeObject(&script, 6859);
+	script.OnQuickBuildComplete(&radar, player.get());
+	Use(console, *otherPlayer);
+	Timer(console, "PlayEffect");
+	// (shared) the console's mortar credits the radar's builder
+	EXPECT_EQ(mortar.GetOwner(), player.get());
+}
+
+// L_FV_NINJA_GUARDS: a roar at one guard makes the guards of the other kind laugh
+TEST_F(ScriptStatePerObjectTests, NinjaGuardLaughsWithTheLastStartedGuard) {
+	FvNinjaGuard script;
+	auto& left = MakeObject(&script, 7412);
+	auto& right = MakeObject(&script, 11128);
+	auto& otherRight = MakeObject(&script, 11128);
+	for (auto* const guard : { &left, &right, &otherRight }) {
+		guard->AddComponent<RenderComponent>(-1);
+		script.OnStartup(guard);
+	}
+	Server().ClearSentPackets();
+	GameMessages::EmoteReceived emote;
+	emote.senderID = PLAYER;
+	emote.emoteID = 392;
+	left.HandleMsg(emote);
+	std::vector<LWOOBJID> laughing;
+	for (const auto& played : GameMessageTestUtils::SentGameMessages<GameMessages::PlayAnimation>(Server().GetSentPackets())) {
+		if (played.animationID == u"laugh_rt") laughing.push_back(played.target);
+	}
+	// (shared) only the right guard started last laughs
+	EXPECT_EQ(laughing, std::vector<LWOOBJID>{ otherRight.GetObjectID() });
+}
+
+// L_GF_ORGAN: the organ is in use for 5 s after a tune
+TEST_F(ScriptStatePerObjectTests, OrganInUseIsAServerVariable) {
+	GfOrgan script;
+	auto& organ = MakeObject(&script);
+	Server().ClearSentPackets();
+	Use(organ, *player);
+	EXPECT_TRUE(organ.GetBoolean(u"bIsInUse"));
+	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::SCRIPT_NETWORK_VAR_UPDATE), 0u);
+	Use(organ, *otherPlayer);
+	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::PLAY_ND_AUDIO_EMITTER), 1u);
+	Timer(organ, "reset");
+	EXPECT_FALSE(organ.GetBoolean(u"bIsInUse"));
+}
