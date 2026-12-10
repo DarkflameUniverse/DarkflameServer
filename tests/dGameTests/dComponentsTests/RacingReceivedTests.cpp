@@ -10,6 +10,7 @@
 #include "RacingMessages.h"
 #include "ScriptMessages.h"
 #include "ReceivedMsg.h"
+#include "ScriptComponent.h"
 #include "ReplicaLiveBits.h"
 
 #include "dGameMessagesTests/GameMessageTestUtils.h"
@@ -242,4 +243,39 @@ TEST_F(RacingReceivedTests, ARacerWhoLeftIsRemovedFromThePlayers) {
 	// Leaving again (their character going after the exit button) changes nothing
 	other.HandleMsg(exit);
 	EXPECT_EQ(ReplicaLiveBits::Serialized(*fresh).substr(0, 1), "0");
+}
+
+// Live (GruntMonkey, Velocity Lane orbs, idx 20588, the whole update; network ID 51634): the second racer of six
+// finished. One update had the players block (their race time, best lap and not the winner, next to the winner's), the
+// ranks and the results, as in 6 of the 7 live finishes (the other wrote the ranks and results 17 ms before the
+// players).
+TEST_F(RacingReceivedTests, AFinishIsOneUpdateAsLive) {
+	constexpr LWOOBJID RACERS[] = { 1152921507439867292, 1152921508468326976, 1152921510069476995, 1152921510183472436,
+		1152921510423021536, 1152921510436607007 };
+	info.lot = 9306;
+	Entity other(RACE + 1, info);
+	other.AddComponent<ScriptComponent>(-1, "", false);
+	auto* const fresh = other.AddComponent<RacingControlComponent>(-1);
+	for (uint32_t i = 0; i < 6; i++) AddRacer(*fresh, RACERS[i], CAR + i);
+	AllReady(*fresh);
+	Start(*fresh);
+	Finish(*fresh, RACERS[5], 1, 195719, 63961);
+	ReplicaLiveBits::SerializationHex(other, 51634);
+
+	Finish(*fresh, RACERS[2], 2, 198947, 63117);
+	const std::string hex =
+		"27b2c941800000271d772a000000040000000000000000000000000000000000000000000000000000000000000000000000000000000010"
+		"208a79800000040000000000000000000000000000000000000000000000000000000000000000000000000000000020c7a6514040000400"
+		"000000203c9190c01e1f10800000000000000000000000000000000000000000000000000000000d23591300400004000000000000000000"
+		"000000000000000000000000000000000000000000000000000000000000003831ead6804000040000000000000000000000000000000000"
+		"000000000000000000000000000000000000000000000007c51ed6c040000400000000002e10d0c0361fd08000200fc00000000000000000"
+		"0000000000000000000000000000000e0c7a651404000040080000023e28f6b602000020020000007063d328a0200002000f0f88501e48c8"
+		"71f147b5b0100001000d87f4200b843430";
+	auto live = ReplicaLiveBits::FromHex(hex, static_cast<uint32_t>(hex.size() * 4));
+	ReplaceTime(live, 195.71875f, 195719);
+	ReplaceTime(live, 63.9609375f, 63961);
+	ReplaceTime(live, 198.947265625f, 198947);
+	ReplaceTime(live, 63.1171875f, 63117);
+	const auto written = ReplicaLiveBits::SerializationHex(other, 51634);
+	EXPECT_EQ(ReplicaLiveBits::FromHex(written, static_cast<uint32_t>(written.size() * 4)), live);
 }
