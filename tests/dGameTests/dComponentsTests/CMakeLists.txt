@@ -30,6 +30,7 @@ set(DCOMPONENTS_TESTS
 	"FactionTriggerReceivedTests.cpp"
 	"PlayerPetComponentsTests.cpp"
 	"TradeComponentTests.cpp"
+	"TeamsTests.cpp"
 	"DonationReceivedTests.cpp"
 	"VendorReceivedTests.cpp"
 	"MissionReceivedTests.cpp"
