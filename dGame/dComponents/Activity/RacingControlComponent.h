@@ -129,7 +129,7 @@ namespace GameMessages {
 	struct RacingPlayerInfoResetFinished;
 }
 
-class RacingControlComponent final : public BaseRacingControlComponent {
+class RacingControlComponent : public BaseRacingControlComponent {
 public:
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::RACING_CONTROL;
 
@@ -144,7 +144,23 @@ public:
 	 * Writes the activity's players and their values (the block after its flag)
 	 */
 	void WriteRacingPlayers(RakNet::BitStream& outBitStream) const;
+
+	/**
+	 * Writes what every race writes (the client's racing base): the activity's players, the players loading count,
+	 * the loading players and the post-race ranks
+	 */
+	void WriteRaceBase(RakNet::BitStream& outBitStream, bool bIsInitialUpdate);
 	void Run(float deltaTime) override;
+
+	/**
+	 * The race's own part of a running race (Run's, once it has started): the racers' laps along the race's path
+	 */
+	virtual void RunRace(float deltaTime);
+
+	/**
+	 * Smashes the racer's car when it is far below the map (a death plane); true when it did
+	 */
+	bool SmashIfBelowMap(Entity& playerEntity, Entity& vehicle);
 
 	/**
 	 * Invoked when a player loads into the zone.
@@ -252,7 +268,7 @@ public:
 	// The racer left the race: the next update's players block is without them, as live
 	void OnRacerLeft(LWOOBJID playerID);
 
-private:
+protected:
 	friend class RacingReceivedTests; // the tests set racers up directly
 
 	/**
