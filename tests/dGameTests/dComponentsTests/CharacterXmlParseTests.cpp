@@ -41,7 +41,6 @@ TEST_F(CharacterXmlParseTests, CharAttributesAreRead) {
 	// lzid is clone (30 bits) | instance (16) | map (16); lwid overrides the map the way the backup always did
 	const uint64_t lzid = (uint64_t{ 77 } << 32) | (uint64_t{ 5 } << 16) | 1200;
 	const auto character = Load("<char cc=\"4242\" gm=\"3\" lzid=\"" + std::to_string(lzid) + "\" lnzid=\"1100\" tscene=\"Spawn\"/>");
-	EXPECT_EQ(character->GetCoins(), 4242);
 	EXPECT_EQ(character->GetGMLevel(), static_cast<eGameMasterLevel>(3));
 	EXPECT_EQ(character->GetZoneID(), 1200u);
 	EXPECT_EQ(character->GetZoneInstance(), 5u);
@@ -58,7 +57,6 @@ TEST_F(CharacterXmlParseTests, WorldIdBackupOverridesTheMap) {
 // A save without any zone information leaves the zone at its start values
 TEST_F(CharacterXmlParseTests, SaveWithoutZoneAttributes) {
 	const auto character = Load(R"(<char cc="9"/>)");
-	EXPECT_EQ(character->GetCoins(), 9);
 	EXPECT_EQ(character->GetZoneID(), 0u);
 	EXPECT_EQ(character->GetLastNonInstanceZoneID(), 0u);
 	EXPECT_TRUE(character->GetTargetScene().empty());
@@ -84,7 +82,6 @@ namespace {
 // (the emotes and flags are their components'; the load used to stop at the first missing element)
 TEST_F(CharacterXmlParseTests, SaveWithoutMinifigKeepsTheRest) {
 	const auto character = LoadWhole(std::string(R"(<obj v="1"><inv><items><in t="0"><i l="1" id="1" eq="1"/></in></items></inv>)") + CharAndFlags + "</obj>");
-	EXPECT_EQ(character->GetCoins(), 77);
 	EXPECT_EQ(character->GetGMLevel(), static_cast<eGameMasterLevel>(2));
 	EXPECT_EQ(character->GetZoneID(), 1200u);
 	EXPECT_EQ(character->GetEquippedItems(), (std::vector<LOT>{ 1 }));
@@ -94,7 +91,6 @@ TEST_F(CharacterXmlParseTests, SaveWithoutInventoryKeepsTheRest) {
 	const auto character = LoadWhole(std::string(R"(<obj v="1"><mf hs="9" hc="4"/>)") + CharAndFlags + "</obj>");
 	EXPECT_EQ(character->GetHairStyle(), 9u);
 	EXPECT_EQ(character->GetHairColor(), 4u);
-	EXPECT_EQ(character->GetCoins(), 77);
 	EXPECT_EQ(character->GetZoneID(), 1200u);
 	EXPECT_TRUE(character->GetEquippedItems().empty());
 }
@@ -102,9 +98,7 @@ TEST_F(CharacterXmlParseTests, SaveWithoutInventoryKeepsTheRest) {
 TEST_F(CharacterXmlParseTests, SaveWithoutBagKeepsTheRest) {
 	const auto character = LoadWhole(std::string(R"(<obj v="1"><mf hs="9"/><inv><items/></inv>)") + CharAndFlags + "</obj>");
 	EXPECT_EQ(character->GetHairStyle(), 9u);
-	EXPECT_EQ(character->GetCoins(), 77);
 
 	const auto noItems = LoadWhole(std::string(R"(<obj v="1"><mf hs="9"/><inv/>)") + CharAndFlags + "</obj>");
 	EXPECT_EQ(noItems->GetHairStyle(), 9u);
-	EXPECT_EQ(noItems->GetCoins(), 77);
 }

@@ -142,7 +142,7 @@ bool CharacterComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo
 	cmptType.PushDebug<AMFDoubleValue>("Seconds played this session") = m_SessionTimePlayed;
 	cmptType.PushDebug<AMFBoolValue>("Editor enabled") = false;
 	cmptType.PushDebug<AMFDoubleValue>("Total number of seconds played") = m_TotalTimePlayed;
-	cmptType.PushDebug<AMFStringValue>("Total currency") = std::to_string(m_Character->GetCoins());
+	cmptType.PushDebug<AMFStringValue>("Total currency") = std::to_string(m_Coins);
 	cmptType.PushDebug<AMFStringValue>("Currency able to be picked up") = std::to_string(m_DroppedCoins);
 	cmptType.PushDebug<AMFStringValue>("Tooltip flags value") = "0";
 	auto& vl = cmptType.PushDebug("Visited Levels");
@@ -366,6 +366,10 @@ void CharacterComponent::LoadFromSaveData(const tinyxml2::XMLDocument& doc) {
 		return;
 	}
 
+	// cc: the coins (none when it is missing or not a number, as the client reads it)
+	m_Coins = 0;
+	character->QueryAttribute("cc", &m_Coins);
+
 	// <ue>: the unlocked emotes
 	m_UnlockedEmotes.clear();
 	m_RawEmoteEntries.clear();
@@ -494,6 +498,9 @@ void CharacterComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
 	// <char><ue>, written first and moved to the end of <char> (the <vl> and <zs> below follow it), with or without <mf>
 	auto* const obj = doc.FirstChildElement("obj");
 	if (auto* const characterElement = obj ? obj->FirstChildElement("char") : nullptr) {
+		// cc: the coins, with or without <mf> (the save keeps it after gm, made there when missing)
+		characterElement->SetAttribute("cc", m_Coins);
+
 		auto* emotes = characterElement->FirstChildElement("ue");
 		if (!emotes) emotes = doc.NewElement("ue");
 		emotes->DeleteChildren();
@@ -1323,7 +1330,7 @@ bool CharacterComponent::MsgPickupCurrency(GameMessages::PickupCurrencyEvent& ev
 
 	auto* const character = m_Parent->GetCharacter();
 	if (character && PickupCoins(pickup.currency)) {
-		character->SetCoins(character->GetCoins() + pickup.currency, eLootSourceType::PICKUP, CoinSource::Position(pickup.position));
+		SetCoins(m_Coins + pickup.currency, eLootSourceType::PICKUP, CoinSource::Position(pickup.position));
 	}
 	return true;
 }
@@ -1727,4 +1734,29 @@ bool CharacterComponent::MsgGetFactionTokenType(GameMessages::GetFactionTokenTyp
 
 	LOG("Returning token type %i", tokenMsg.tokenType);
 	return tokenMsg.tokenType != LOT_NULL;
+}
+
+GameMessages::SetCurrency CharacterComponent::MakeSetCurrency(const LWOOBJID player, const int64_t coins, const eLootSourceType coinSource, const CoinSource& source) {
+	GameMessages::SetCurrency setCurrency;
+	setCurrency.target = player;
+	setCurrency.currency = coins;
+	setCurrency.position = source.position;
+	setCurrency.sourceLOT = source.lot;
+	setCurrency.sourceID = source.object;
+	setCurrency.sourceTradeID = source.tradeID;
+	setCurrency.sourceType = coinSource;
+	return setCurrency;
+}
+
+void CharacterComponent::SetCoins(int64_t coins, const eLootSourceType coinSource, const CoinSource& source) {
+	if (coins < 0) coins = 0;
+
+	EconomyLedger::RecordCoins(m_Character ? m_Character->GetID() : LWOOBJID_EMPTY, coins - m_Coins, coinSource);
+	const auto gained = coins > m_Coins ? static_cast<uint64_t>(coins - m_Coins) : 0;
+	m_Coins = coins;
+
+	MakeSetCurrency(m_Parent->GetObjectID(), m_Coins, coinSource, source).SendToClient(m_Parent->GetSystemAddress());
+
+	// Live followed every coin gain with CurrencyCollected (the amount gained); losses had none
+	if (gained > 0) UpdatePlayerStatistic(CurrencyCollected, gained);
 }

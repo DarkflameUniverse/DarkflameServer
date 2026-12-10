@@ -148,7 +148,6 @@ void Character::DoQuickXMLDataParse() {
 
 	tinyxml2::XMLElement* character = GetXmlObjChild("char");
 	if (character) {
-		character->QueryAttribute("cc", &m_Coins);
 		int32_t gm_level = 0;
 		character->QueryAttribute("gm", &gm_level);
 		m_GMLevel = static_cast<eGameMasterLevel>(gm_level);
@@ -227,7 +226,9 @@ void Character::SaveXMLToDatabase() {
 	tinyxml2::XMLElement* character = GetXmlObjChild("char");
 	if (character) {
 		character->SetAttribute("gm", static_cast<uint32_t>(m_GMLevel));
-		character->SetAttribute("cc", m_Coins);
+		// cc stays right after gm where saves have always had it: made here when missing, written by the character
+		// component
+		if (!character->FindAttribute("cc")) character->SetAttribute("cc", 0);
 
 		auto zoneInfo = Game::zoneManager->GetZone()->GetZoneID();
 		// lzid garbage, binary concat of zoneID, zoneInstance and zoneClone
@@ -334,33 +335,18 @@ CoinSource CoinSource::Trade(const LWOOBJID tradeID) {
 	return coinSource;
 }
 
-GameMessages::SetCurrency Character::MakeSetCurrency(const LWOOBJID player, const int64_t coins, const eLootSourceType coinSource, const CoinSource& source) {
-	GameMessages::SetCurrency setCurrency;
-	setCurrency.target = player;
-	setCurrency.currency = coins;
-	setCurrency.position = source.position;
-	setCurrency.sourceLOT = source.lot;
-	setCurrency.sourceID = source.object;
-	setCurrency.sourceTradeID = source.tradeID;
-	setCurrency.sourceType = coinSource;
-	return setCurrency;
+int64_t Character::GetCoins() const {
+	const auto* const characterComponent = m_OurEntity ? m_OurEntity->GetComponent<CharacterComponent>() : nullptr;
+	return characterComponent ? characterComponent->GetCoins() : 0;
 }
 
-void Character::SetCoins(int64_t newCoins, eLootSourceType lootSource, const CoinSource& source) {
-	if (newCoins < 0) {
-		newCoins = 0;
-	}
+void Character::SetCoins(const int64_t newCoins, const eLootSourceType coinSource, const CoinSource& source) {
+	auto* const characterComponent = m_OurEntity ? m_OurEntity->GetComponent<CharacterComponent>() : nullptr;
+	if (characterComponent) characterComponent->SetCoins(newCoins, coinSource, source);
+}
 
-	EconomyLedger::RecordCoins(m_ID, newCoins - m_Coins, lootSource);
-	const auto gained = newCoins > m_Coins ? static_cast<uint64_t>(newCoins - m_Coins) : 0;
-	m_Coins = newCoins;
-
-	auto* entity = Game::entityManager->GetEntity(m_ObjectID);
-	MakeSetCurrency(entity->GetObjectID(), m_Coins, lootSource, source).SendToClient(entity->GetSystemAddress());
-
-	// Live followed every coin gain with CurrencyCollected (the amount gained); losses had none
-	auto* characterComponent = entity->GetComponent<CharacterComponent>();
-	if (gained > 0 && characterComponent) characterComponent->UpdatePlayerStatistic(CurrencyCollected, gained);
+GameMessages::SetCurrency Character::MakeSetCurrency(const LWOOBJID player, const int64_t coins, const eLootSourceType coinSource, const CoinSource& source) {
+	return CharacterComponent::MakeSetCurrency(player, coins, coinSource, source);
 }
 
 void Character::SendMuteNotice() const {
