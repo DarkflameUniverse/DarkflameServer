@@ -27,6 +27,7 @@ class Item;
 
 namespace GameMessages {
 	struct GetObjectReportInfo;
+	struct SetCurrency;
 	struct BuildModeSet;
 	struct ConfirmDonationOnPlayer;
 	struct CancelDonationOnPlayer;
@@ -413,6 +414,16 @@ public:
 	 * Coins dropped for this player that they may still pick up.
 	 */
 	uint64_t GetDroppedCoins() const { return m_DroppedCoins; };
+
+	// The player's coins (<char cc>), which the client's character component keeps too (GetCurrency / SetCurrency)
+	int64_t GetCoins() const { return m_Coins; }
+
+	// Sets the coins (never fewer than 0): the economy ledger records the change, the client is told (SetCurrency,
+	// with where the coins came from) and a gain counts towards CurrencyCollected
+	void SetCoins(int64_t coins, eLootSourceType coinSource, const CoinSource& source = {});
+
+	// The SetCurrency live sent for a coin change
+	static GameMessages::SetCurrency MakeSetCurrency(LWOOBJID player, int64_t coins, eLootSourceType coinSource, const CoinSource& source);
 
 	/**
 	 * The player may pick this many more coins up (the server sent the client the coins' drop). Players only.
@@ -889,6 +900,9 @@ private:
 	NiQuaternion m_respawnRot = QuatUtils::IDENTITY;
 
 	uint64_t m_DroppedCoins = 0;
+
+	// The player's coins
+	int64_t m_Coins{};
 
 	std::set<LWOZONEID> m_VisitedLevels;
 };

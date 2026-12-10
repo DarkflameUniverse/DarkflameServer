@@ -345,7 +345,7 @@ public:
 	 * Gets the current amount of coins of the character
 	 * @return the current amount of coins
 	 */
-	const int64_t GetCoins() const { return m_Coins; }
+	int64_t GetCoins() const;
 
 	/**
 	 * Updates the current amount of coins of the character by a specified amount
@@ -503,7 +503,6 @@ private:
 	/**
 	 * The current amount of coins of this character
 	 */
-	int64_t m_Coins{};
 
 	/**
 	 * Whether the character is building
