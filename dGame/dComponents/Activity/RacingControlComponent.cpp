@@ -258,6 +258,17 @@ void RacingControlComponent::LoadPlayerVehicle(Entity* player,
 	Game::entityManager->SerializeEntity(player);
 	Game::entityManager->SerializeEntity(m_Parent);
 
+	// The racer's reset info at their start, and a reset to it a second later (as the server sent when racing worked:
+	// the client's racing control resets the car to the info)
+	if (initialLoad) {
+		SendResetInfo(m_Parent->GetObjectID(), m_RacingPlayers.back());
+		const auto raceID = m_Parent->GetObjectID();
+		const auto playerID = player->GetObjectID();
+		m_Parent->AddCallbackTimer(1.0f, [raceID, playerID]() {
+			if (Game::entityManager->GetEntity(playerID)) SendResetToLastReset(raceID, playerID);
+		});
+	}
+
 	GameMessages::SetJetPackMode jetPackMode;
 	jetPackMode.target = player->GetObjectID();
 	jetPackMode.bUse = false;
@@ -265,6 +276,12 @@ void RacingControlComponent::LoadPlayerVehicle(Entity* player,
 	if (auto* const physics = player->GetComponent<ControllablePhysicsComponent>()) physics->SetJetPackMode(jetPackMode.bUse, jetPackMode.effectID, jetPackMode.bBypassChecks);
 
 	SendVehicleLoaded(m_Parent->GetObjectID(), player->GetObjectID(), carEntity->GetObjectID());
+
+	GameMessages::VehicleSetWheelLockState wheelLock;
+	wheelLock.target = carEntity->GetObjectID();
+	wheelLock.bExtraFriction = false;
+	wheelLock.bLocked = initialLoad;
+	wheelLock.Send(UNASSIGNED_SYSTEM_ADDRESS);
 
 	// Make sure everything has the correct position.
 	GameMessages::Teleport(player->GetObjectID(), startPosition, startRotation, true).SendToClient(player->GetSystemAddress());
@@ -697,6 +714,13 @@ void RacingControlComponent::Run(float deltaTime) {
 						Game::entityManager->SerializeEntity(
 							playerEntity);
 					}
+				}
+
+				// Every racer back at their start, without smashing their car
+				for (const auto& player : m_RacingPlayers) {
+					if (!Game::entityManager->GetEntity(player.vehicleID) || !Game::entityManager->GetEntity(player.playerID)) continue;
+					SendResetInfo(m_Parent->GetObjectID(), player);
+					SendResetToLastReset(m_Parent->GetObjectID(), player.playerID);
 				}
 			}
 			// This 6 seconds seems to be hardcoded in the client, start race
@@ -1134,4 +1158,22 @@ std::vector<RacingControlComponent*> RacingControlComponent::All() {
 
 bool RacingControlComponent::IsRacingVehicle(const LWOOBJID vehicleID) const {
 	return std::ranges::any_of(m_RacingPlayers, [vehicleID](const RacingPlayerInfo& racer) { return racer.vehicleID == vehicleID; });
+}
+
+void RacingControlComponent::SendResetInfo(const LWOOBJID raceID, const RacingPlayerInfo& player) {
+	GameMessages::RacingSetPlayerResetInfo resetInfo;
+	resetInfo.target = raceID;
+	resetInfo.currentLap = static_cast<int32_t>(player.lap);
+	resetInfo.furthestResetPlane = player.respawnIndex;
+	resetInfo.playerID = player.playerID;
+	resetInfo.respawnPos = player.respawnPosition;
+	resetInfo.upcomingPlane = player.respawnIndex + 1;
+	resetInfo.Send(UNASSIGNED_SYSTEM_ADDRESS);
+}
+
+void RacingControlComponent::SendResetToLastReset(const LWOOBJID raceID, const LWOOBJID playerID) {
+	GameMessages::RacingResetPlayerToLastReset resetPlayer;
+	resetPlayer.target = raceID;
+	resetPlayer.playerID = playerID;
+	resetPlayer.Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
