@@ -5,8 +5,8 @@ models, what it expects the server to answer, and what DLU does. Sources: the cl
 bookmark category `BuildWorkflow`) and 2014 live captures (only the order of messages and how ids relate are used here;
 no capture data is copied). Arrows: `C->S` client to server, `S->C` server to client. Message names are the client's.
 
-Code: `dGame/dComponents/PropertyManagementComponent` (placing and removing models), `dGame/dUtilities/BrickByBrick`
-(BBB sessions, autosave, recovery), messages in `dGame/dGameMessages/BuildingMessages`, `PropertyMessages`,
+Code: `dGame/dComponents/PropertyManagementComponent` (placing and removing models), `dGame/dComponents/BBBComponent`
+(the player's BBB session, autosave, recovery), `dGame/dUtilities/BrickByBrick` (rules and constants), messages in `dGame/dGameMessages/BuildingMessages`, `PropertyMessages`,
 `InventoryMessages`, and `ClientPackets::BlueprintSaveResponse` / `BlueprintLoadItemResponse`.
 
 ## 1. Inventories and ids
@@ -63,7 +63,7 @@ a brick built model also the blueprint data: blueprint id, creation time, `userM
 to its origin, `userModelOpt` 1, `ugcIconReady` 1, the brick list (every brick's LOT followed by `:`), 1, and the
 number of bricks. Premade models got UG data only (behaviors, no owner); an unknown UGID got neither.
 
-DLU (`BrickByBrick::FillModelMetadata`) finds the UGID among the player's items (their subkey), else among the placed
+DLU (`BBBComponent::FillModelMetadata`) finds the UGID among the player's items (their subkey), else among the placed
 models (`properties_contents`), and fills the rest from the `ugc` row (owner) and its LXFML (bricks and box). Two
 differences: there is no creation time stored (0 is sent), and the box holds the bricks' origins (brick shapes are
 not known to the world server), so it is smaller than the model.
@@ -177,7 +177,7 @@ returned to your Backpack").
 Leaving: `C->S BBBResetMetadataSourceItem` (when the model is empty), `C->S SetBBBAutosave` (maybe), `C->S
 ActivateBrickMode(enterFlag false)`, `C->S BuildModeSet(false)`, then the property editor's leave (2).
 
-DLU resolves every build that ends without a save the same way (`BrickByBrick::RecoverUnfinishedBuild`), when the
+DLU resolves every build that ends without a save the same way (`BBBComponent::RecoverUnfinishedBuild`), when the
 player leaves brick mode (`ActivateBrickMode` with `enterFlag` false) and when a character loads into a world:
 
 - an autosave with a model: it is rebuilt into brick built model items in `MODELS` (new `ugc` rows), the models it was

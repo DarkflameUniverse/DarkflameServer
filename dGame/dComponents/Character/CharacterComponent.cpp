@@ -63,7 +63,7 @@
 #include "ScriptedActivityComponent.h"
 #include "MissionComponent.h"
 #include "eMissionTaskType.h"
-#include "BrickByBrick.h"
+#include "BBBComponent.h"
 #include "CppScripts.h"
 #include "DestroyableComponent.h"
 #include "GhostComponent.h"
@@ -1563,7 +1563,7 @@ bool CharacterComponent::MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessa
 
 	// A brick by brick build that ended without a save (disconnect, crash): rebuild the autosave or give back the
 	// models that were open
-	BrickByBrick::OnPlayerLoaded(*entity);
+	if (auto* const bbb = entity->GetComponent<BBBComponent>()) bbb->OnPlayerLoaded();
 
 	// On a property: whether they are a best friend of the owner, who may build (and the owner arriving lets them)
 	if (auto* property = PropertyManagementComponent::Instance()) property->OnPlayerLoaded(*entity);

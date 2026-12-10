@@ -14,19 +14,14 @@
 #include <vector>
 
 class Entity;
-class InventoryComponent;
 
 namespace GameMessages {
 	struct MoveInventoryBatch;
-	struct FetchModelMetadataResponse;
 }
 
-// Brick by brick building and the model items it works on, as the 1.10.64 client expects them (docs/BuildWorkflow.md).
-//
-// While a player builds, MODELS_IN_BBB holds the models they opened (their original items) and BRICKS_IN_BBB the bricks
-// they took out of their backpack. A save turns the build into new models on the property and uses up the originals.
-// Anything else that ends a build (leaving without saving, a disconnect or a crash) goes through RecoverUnfinishedBuild:
-// the client's last autosave is rebuilt into models, or the originals go back to MODELS, so a model is never lost.
+// The rules and constants of brick by brick building and the model items it works on, as the 1.10.64 client expects
+// them (docs/BuildWorkflow.md). They hold no game state; the player's building session is its BBBComponent, and the
+// property and trading use the same rules.
 namespace BrickByBrick {
 	// A brick built model as an item (in MODELS, VAULT_MODELS or MODELS_IN_BBB)
 	constexpr LOT MODEL_ITEM_LOT = 6662;
@@ -44,8 +39,6 @@ namespace BrickByBrick {
 	constexpr int32_t PLACE_MODEL_OUT_OF_BOUNDS = 12; // the client's "placement bounds" refusal
 	constexpr int32_t PLACE_MODEL_PLACED = 14;
 	constexpr int32_t PLACE_MODEL_REMOVED = 16;
-
-	// ---- Rules with no game state (unit tested) ----
 
 	// Whether a SetBBBAutosave / BBBSaveRequest payload holds no model: nothing, or only the sd0 header the client sends
 	// to clear its autosave
@@ -79,37 +72,8 @@ namespace BrickByBrick {
 	// BlueprintMetadata's brick list: every brick's LOT followed by ':' ("66:" for one 1x4 plate), as live sent it
 	std::u16string BrickList(const std::vector<LOT>& brickLots);
 
-	// ---- Handlers ----
-
-	// FetchModelMetadataRequest: fills in the UG data (and, for a brick built model, the blueprint data) of the model
-	// ugId: one of the player's model items (its subkey), else a model placed on any property. Neither: both left out.
-	void FillModelMetadata(Entity& player, LWOOBJID ugId, GameMessages::FetchModelMetadataResponse& response);
-
-	// BBBLoadItemRequest: moves the model item from MODELS to MODELS_IN_BBB keeping its object id (as live did).
-	// Returns the id in MODELS_IN_BBB, or LWOOBJID_EMPTY when the player has no such model.
-	LWOOBJID LoadModel(Entity& player, LWOOBJID itemId);
-
-	// BBBSaveRequest
-	void Save(Entity& player, LWOOBJID localId, const std::string& sd0);
-
-	// SetBBBAutosave: the client's quick save
-	void Autosave(Entity& player, const std::string& sd0);
-
-	// UnUseBBBModel: a model the player opened goes back where it came from (the import tool's undo, or a model that
-	// could not be loaded). With a world transform it goes back on the property there, otherwise to MODELS.
-	void ReturnModel(Entity& player, LWOOBJID itemId, bool hasWorldTransform, const NiPoint3& position, const NiQuaternion& rotation);
-
 	// MoveInventoryBatch between BRICKS and BRICKS_IN_BBB
 	void MoveBricks(Entity& player, const GameMessages::MoveInventoryBatch& move);
-
-	// ActivateBrickMode leaving brick mode
-	void EndSession(Entity& player);
-
-	// PlayerLoaded
-	void OnPlayerLoaded(Entity& player);
-
-	// Resolves a build that ended without a save; returns how many models were rebuilt from the autosave
-	uint32_t RecoverUnfinishedBuild(Entity& player);
 
 	// Whether an inventory bag saved as a BBB bag loads into the normal one (MODELS_IN_BBB -> MODELS,
 	// BRICKS_IN_BBB -> BRICKS): a build never survives a reload, its items do.

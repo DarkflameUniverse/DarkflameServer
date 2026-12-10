@@ -1,4 +1,5 @@
 #include "BrickByBrick.h"
+#include "BBBComponent.h"
 #include "BbbAutosaveItems.h"
 #include "Database.h"
 #include "Entity.h"
@@ -109,25 +110,27 @@ TEST_F(BrickByBrickTests, AutosaveItemsListRoundTrips) {
 
 TEST_F(BrickByBrickTests, QuickSaveIsKeptUntilClearedWithTheBareHeader) {
 	Entity player(1152921510000000001, info);
-	BrickByBrick::Autosave(player, ONE_CHUNK);
+	auto* const bbb = player.AddComponent<BBBComponent>(0);
+	bbb->Autosave(ONE_CHUNK);
 	const auto saved = Database::Get()->GetBbbAutosave(player.GetObjectID());
 	ASSERT_TRUE(saved.has_value());
 	EXPECT_EQ(saved->lxfml, ONE_CHUNK);
 	EXPECT_GT(saved->updatedAt, 0);
 
-	BrickByBrick::Autosave(player, HEADER_ONLY);
+	bbb->Autosave(HEADER_ONLY);
 	EXPECT_FALSE(Database::Get()->GetBbbAutosave(player.GetObjectID()).has_value());
 
 	// A new autosave replaces a held one, and the hold with it
 	Database::Get()->SetBbbAutosave(player.GetObjectID(), { ONE_CHUNK, {}, 1, 1700000000 });
-	BrickByBrick::Autosave(player, ONE_CHUNK);
+	bbb->Autosave(ONE_CHUNK);
 	EXPECT_EQ(Database::Get()->GetBbbAutosave(player.GetObjectID())->heldAt, 0);
 }
 
 TEST_F(BrickByBrickTests, AReturnedModelIsNeverUsedUpByTheAutosave) {
 	Entity player(1152921510000000002, info);
+	auto* const bbb = player.AddComponent<BBBComponent>(0);
 	Database::Get()->SetBbbAutosave(player.GetObjectID(), { ONE_CHUNK, { 7, 8 }, 1 });
-	BrickByBrick::ReturnModel(player, 7, false, NiPoint3Constant::ZERO, QuatUtils::IDENTITY);
+	bbb->ReturnModel(7, false, NiPoint3Constant::ZERO, QuatUtils::IDENTITY);
 	const auto saved = Database::Get()->GetBbbAutosave(player.GetObjectID());
 	ASSERT_TRUE(saved.has_value());
 	EXPECT_EQ(saved->sourceItems, (std::vector<LWOOBJID>{ 8 }));
