@@ -10,11 +10,13 @@
 #include "MovementMessages.h"
 #include "ControllablePhysicsComponent.h"
 #include "SkillMessages.h"
+#include "CombatMessages.h"
 
 PossessorComponent::PossessorComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	m_Possessable = LWOOBJID_EMPTY;
 	RegisterMsg(&PossessorComponent::MsgDismountComplete);
 	RegisterMsg(&PossessorComponent::MsgAcknowledgePossession);
+	RegisterMsg(&PossessorComponent::MsgDie);
 }
 
 PossessorComponent::~PossessorComponent() {
@@ -167,4 +169,11 @@ bool PossessorComponent::MsgAcknowledgePossession(GameMessages::NetGameMsgEvent<
 		if (mount) Game::entityManager->SerializeEntity(mount);
 	}
 	return true;
+}
+
+bool PossessorComponent::MsgDie(GameMessages::NetGameMsgEvent<GameMessages::Die>& event) {
+	if (m_Possessable == LWOOBJID_EMPTY) return false;
+	auto* const mount = Game::entityManager->GetEntity(m_Possessable);
+	if (mount) Dismount(mount, true);
+	return false;
 }

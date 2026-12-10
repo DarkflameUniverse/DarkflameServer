@@ -28,6 +28,7 @@ enum class eLootSourceType : uint32_t;
 class Item;
 
 namespace GameMessages {
+	struct Die;
 	struct GetObjectReportInfo;
 	struct SetCurrency;
 	struct ConfirmDonationOnPlayer;
@@ -524,6 +525,8 @@ private:
 	// The player's client finished loading the zone and the player: only for the player that sent it. Everything that
 	// waits for the player to be there happens here, in this order.
 	bool MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessages::PlayerLoaded>& event);
+	// The character died (the client's character handles Die too): it counts in TimesSmashed
+	bool MsgDie(GameMessages::NetGameMsgEvent<GameMessages::Die>& event);
 	// Sends the news screen's top properties to the client at the address
 	void SendHotProperties(const SystemAddress& sysAddr) const;
 	bool MsgGetHotPropertyData(GameMessages::NetGameMsgEvent<GameMessages::GetHotPropertyData>& event);

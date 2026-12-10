@@ -1068,9 +1068,6 @@ void DestroyableComponent::Die(Entity* const murderer, const eKillType killType)
 		for (auto* const spawner : Game::zoneManager->GetSpawnersByName(grpNameQBShowBricks)) if (spawner) spawner->Spawn();
 		for (auto* const spawner : Game::zoneManager->GetSpawnersInGroup(grpNameQBShowBricks)) if (spawner) spawner->Spawn();
 	}
-
-	// Track a player being smashed
-	if (auto* const characterComponent = m_Parent->GetComponent<CharacterComponent>()) characterComponent->UpdatePlayerStatistic(TimesSmashed);
 }
 
 std::optional<std::vector<int32_t>> DestroyableComponent::GetLevelFactions(const Entity& entity) {

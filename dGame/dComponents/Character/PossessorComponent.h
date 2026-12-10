@@ -6,6 +6,7 @@
 #include "eReplicaComponentType.h"
 
 namespace GameMessages {
+	struct Die;
 	struct DismountComplete;
 	struct AcknowledgePossession;
 }
@@ -54,6 +55,8 @@ public:
 
 	// The player's client finished dismounting (mountID empty: nothing was possessed). Only the player that sent it.
 	bool MsgDismountComplete(GameMessages::NetGameMsgEvent<GameMessages::DismountComplete>& event);
+	// The possessor died: it gets off what it rides (the client has no death dismount: the server's)
+	bool MsgDie(GameMessages::NetGameMsgEvent<GameMessages::Die>& event);
 
 	// The player's client has taken the possession: the player and the possessed object are sent again. Only the
 	// player that sent it.
