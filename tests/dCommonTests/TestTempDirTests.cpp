@@ -53,6 +53,15 @@ TEST(TestTempDirTests, DoesNotTouchAnythingOutsideItself) {
 	EXPECT_TRUE(fs::exists(neighbour / "keep.txt"));
 }
 
+TEST(TestTempDirTests, ScratchFoldersAreNewAndStayForTheTest) {
+	const auto first = TestTempDir::Scratch("scratch");
+	const auto second = TestTempDir::Scratch("scratch");
+	EXPECT_NE(first, second);
+	EXPECT_TRUE(fs::is_directory(first));
+	EXPECT_TRUE(fs::is_directory(second));
+	EXPECT_EQ(first.parent_path(), fs::temp_directory_path());
+}
+
 class TestTempDirParamTests : public ::testing::TestWithParam<int> {};
 
 TEST_P(TestTempDirParamTests, ParameterizedNamesHaveNoSlashes) {

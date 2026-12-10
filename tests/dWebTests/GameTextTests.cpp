@@ -6,6 +6,7 @@
 #include "GameText.h"
 #include "HTTPContext.h"
 #include "Locale.h"
+#include "../TestTempDir.h"
 
 using namespace GameText;
 
@@ -16,7 +17,7 @@ namespace {
 	class GameTextLocaleTest : public ::testing::Test {
 	protected:
 		void SetUp() override {
-			m_Path = std::filesystem::temp_directory_path() / "dlu_gametext_test_locale.xml";
+			m_Path = m_Temp / "gametext_test_locale.xml";
 			std::ofstream out(m_Path);
 			out << R"(<?xml version="1.0" encoding="UTF-8"?>
 <localization version="1.2">
@@ -38,6 +39,7 @@ namespace {
 			std::filesystem::remove(m_Path);
 		}
 
+		TestTempDir m_Temp{ "gametext" };
 		std::filesystem::path m_Path;
 	};
 }

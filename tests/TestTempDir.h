@@ -11,9 +11,12 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
+#include <mutex>
 #include <random>
 #include <string>
 #include <system_error>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -63,6 +66,18 @@ public:
 
 	const std::filesystem::path& Path() const { return m_Path; }
 	std::filesystem::path operator/(const std::filesystem::path& child) const { return m_Path / child; }
+
+	// For helpers that hand out a path and have no fixture to clean up with: a folder for the running test that lives
+	// until the process ends, then is removed. Every call gives a new folder.
+	static std::filesystem::path Scratch(const std::string& label) {
+		static std::mutex mutex;
+		static std::vector<std::unique_ptr<TestTempDir>> folders;
+		auto folder = std::make_unique<TestTempDir>(label);
+		const auto path = folder->Path();
+		std::lock_guard lock(mutex);
+		folders.push_back(std::move(folder));
+		return path;
+	}
 
 	// Empties the folder (keeping it) so a test can start over
 	void Clear() const {

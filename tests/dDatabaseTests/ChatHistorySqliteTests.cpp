@@ -17,6 +17,7 @@
 #include "Logger.h"
 #include "MigrationRunner.h"
 #include "SQLiteDatabase.h"
+#include "../TestTempDir.h"
 
 namespace Game {
 	Logger* logger = nullptr;
@@ -31,15 +32,15 @@ namespace {
 
 	std::filesystem::path g_Path;
 	std::filesystem::path g_Log;
+	std::unique_ptr<TestTempDir> g_Temp;
 	std::unique_ptr<SQLiteDatabase> g_Db;
 
 	class SqliteEnvironment : public ::testing::Environment {
 	public:
 		void SetUp() override {
-			const auto base = std::filesystem::temp_directory_path() / ("dDatabaseSqliteTests_" + std::to_string(getpid()));
-			g_Path = base.string() + ".sqlite";
-			g_Log = base.string() + ".log";
-			for (const auto* suffix : { "", "-wal", "-shm" }) std::filesystem::remove(g_Path.string() + suffix);
+			g_Temp = std::make_unique<TestTempDir>("dDatabaseSqliteTests");
+			g_Path = *g_Temp / "database.sqlite";
+			g_Log = *g_Temp / "database.log";
 			Game::logger = new Logger(g_Log.string(), false, false);
 			setenv("DATABASE_TYPE", "sqlite", 1);
 			setenv("SQLITE_DATABASE_PATH", g_Path.string().c_str(), 1);
@@ -54,12 +55,11 @@ namespace {
 		void TearDown() override {
 			if (g_Db) g_Db->Destroy("dDatabaseSqliteTests");
 			g_Db.reset();
-			for (const auto* suffix : { "", "-wal", "-shm" }) std::filesystem::remove(g_Path.string() + suffix);
-			std::filesystem::remove(g_Log);
 			delete Game::config;
 			Game::config = nullptr;
 			delete Game::logger;
 			Game::logger = nullptr;
+			g_Temp.reset();
 		}
 	};
 
