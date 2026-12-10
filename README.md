@@ -102,7 +102,8 @@ A web dashboard for running and moderating a server, started and supervised by m
   vehicle's wheel lock and racing control's six blocks, so every live race update reads.
   Follow-ups: the shooting gallery cannon names live's placeholder as its user while in use (the server keeps the real
   player), a racer who left is removed from racing control's players, and the racing construction carries the match's
-  racer count (from matchmaking) instead of rewriting it as racers load; a finish stays one update, as most live ones.
+  racer count (from matchmaking) instead of rewriting it as racers load; a finish sends the ranks and results first and
+  the players in the next update.
 * **Properties:** property pages with models, rent, reputation, moderation, import/remove/reprocess of models, a 3D
   property view that plays model behaviours, and a public property showcase.
 * **Economy:** economy reports, contraband list with flagging and optional removal, saved views and report emails.
