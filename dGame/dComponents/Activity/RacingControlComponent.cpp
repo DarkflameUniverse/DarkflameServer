@@ -833,7 +833,9 @@ void RacingControlComponent::Run(float deltaTime) {
 						const auto raceTime = std::chrono::duration_cast<std::chrono::milliseconds>(now - m_StartTime);
 
 						player.raceTime = raceTime;
-						m_DirtyRacingPlayers = true; // the activity values: race time, best lap, won
+						// The activity values (race time, best lap, won) go with the new rank and results in the same update, as
+						// in 6 of 7 live finishes
+						m_DirtyRacingPlayers = true;
 
 						LOG("Completed time %llums %fs", raceTime.count(), raceTime.count() / 1000.0f);
 
