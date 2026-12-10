@@ -384,12 +384,13 @@ TEST_F(TeamsTests, LeavingForgetsTheLeaderAndZones) {
 	EXPECT_EQ(left->GetSize(false), 0u);
 }
 
-// The local team of an activity's world (ZoneTable teamRadius below 0): made by the world as each player loads
+// The local team of an activity's world (an activity of one team of two or more players): made by the world as each
+// player loads
 class LocalTeamsTests : public TeamsTests {
 protected:
 	void SetUp() override {
 		TeamsTests::SetUp();
-		SetZoneTeamRadius(-1.0f);
+		SetActivity(false);
 	}
 
 	void TearDown() override {
@@ -398,11 +399,16 @@ protected:
 		TeamsTests::TearDown();
 	}
 
-	// The activity played in this world
+	// The activity played in this world (replacing the last one): one team of one to four players
 	void SetActivity(const bool noTeamLootOnDeath) {
+		CDClientManager::GetEntriesMutable<CDActivitiesTable>().clear();
 		CDActivities activity{};
 		activity.ActivityID = 61;
 		activity.instanceMapID = Game::zoneManager->GetZoneID().GetMapID();
+		activity.minTeams = 1;
+		activity.maxTeams = 1;
+		activity.minTeamSize = 1;
+		activity.maxTeamSize = 4;
 		activity.noTeamLootOnDeath = noTeamLootOnDeath;
 		CDClientManager::GetEntriesMutable<CDActivitiesTable>().push_back(activity);
 	}
@@ -442,12 +448,64 @@ protected:
 	}
 };
 
-// A world with a team radius of 0 or more has no local team
-TEST_F(TeamsTests, OnlyAWorldWithANegativeTeamRadiusHasALocalTeam) {
+// A world without an activity of one team of two or more players has no local team
+TEST_F(TeamsTests, AWorldWithNoActivityHasNoLocalTeam) {
 	EXPECT_FALSE(TeamsComponent::IsLocalTeamWorld());
 	const auto sent = PacketTestUtils::Capture([&] { Get(A).GetComponent<TeamsComponent>()->OnPlayerLoaded(); });
 	EXPECT_TRUE(sent.empty());
 	EXPECT_FALSE(Get(A).GetComponent<TeamsComponent>()->IsLocal());
+}
+
+namespace {
+	CDActivities Row(const uint32_t map, const uint32_t minTeams, const uint32_t maxTeams, const uint32_t minTeamSize, const uint32_t maxTeamSize) {
+		CDActivities activity{};
+		activity.instanceMapID = map;
+		activity.minTeams = minTeams;
+		activity.maxTeams = maxTeams;
+		activity.minTeamSize = minTeamSize;
+		activity.maxTeamSize = maxTeamSize;
+		return activity;
+	}
+}
+
+// The Activities rows (minTeams, maxTeams, minTeamSize, maxTeamSize) of the worlds live sent local teams in, and of
+// the ones it did not
+TEST(TeamsActivityTests, TheWorldsLiveSentLocalTeamsInAreOneTeamOfTwoOrMore) {
+	EXPECT_TRUE(TeamsComponent::IsLocalTeamActivity(Row(1101, 1, 1, 1, 4))); // Avant Gardens survival
+	EXPECT_TRUE(TeamsComponent::IsLocalTeamActivity(Row(1102, 1, 1, 1, 2))); // the spider queen
+	EXPECT_TRUE(TeamsComponent::IsLocalTeamActivity(Row(1204, 1, 1, 1, 4))); // the Battle of Nimbus Station
+	EXPECT_TRUE(TeamsComponent::IsLocalTeamActivity(Row(1402, 1, 1, 1, 4))); // the dragon
+	EXPECT_TRUE(TeamsComponent::IsLocalTeamActivity(Row(2001, 1, 1, 1, 4))); // Frakjaw
+}
+
+TEST(TeamsActivityTests, RacesAndSinglePlayerActivitiesAreNot) {
+	EXPECT_FALSE(TeamsComponent::IsLocalTeamActivity(Row(1203, 2, 6, 1, 1))); // a race: several teams of one
+	EXPECT_FALSE(TeamsComponent::IsLocalTeamActivity(Row(1403, 2, 6, 1, 1)));
+	EXPECT_FALSE(TeamsComponent::IsLocalTeamActivity(Row(1303, 2, 6, 1, 1)));
+	EXPECT_FALSE(TeamsComponent::IsLocalTeamActivity(Row(1302, 1, 1, 1, 1))); // one team of one
+	EXPECT_FALSE(TeamsComponent::IsLocalTeamActivity(Row(1202, 1, 1, 1, 1)));
+	EXPECT_FALSE(TeamsComponent::IsLocalTeamActivity(Row(1, 0, 0, 0, 0))); // no teams given
+	EXPECT_FALSE(TeamsComponent::IsLocalTeamActivity(Row(1, 1, 2, 1, 4)));  // two teams
+}
+
+// The world's activity decides, not its ZoneTable team radius: 1301 has a radius of -1 and no activity (not local); a
+// world with a normal radius and a one team activity is
+TEST_F(TeamsTests, TheWorldsActivityDecidesNotItsTeamRadius) {
+	SetZoneTeamRadius(-1.0f);
+	EXPECT_FALSE(TeamsComponent::IsLocalTeamWorld());
+
+	const auto mapID = Game::zoneManager->GetZoneID().GetMapID();
+	auto& activities = CDClientManager::GetEntriesMutable<CDActivitiesTable>();
+	activities.push_back(Row(mapID + 1, 1, 1, 1, 4));
+	EXPECT_FALSE(TeamsComponent::IsLocalTeamWorld()); // another world's
+
+	activities.push_back(Row(mapID, 2, 6, 1, 1));
+	EXPECT_FALSE(TeamsComponent::IsLocalTeamWorld()); // a race
+
+	SetZoneTeamRadius(250.0f);
+	activities.push_back(Row(mapID, 1, 1, 1, 4));
+	EXPECT_TRUE(TeamsComponent::IsLocalTeamWorld());
+	activities.clear();
 }
 
 // The first player in is told they are local, and has no team yet (as the client: no members)

@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <vector>
 
+struct CDActivities;
+
 /**
  * The player's team (92), as the client's: only a player has one (made with the player's own components, not from the
  * registry), and it holds that player's copy of the team. The chat server owns the team across worlds; a world keeps
@@ -36,8 +38,13 @@ public:
 	// The team ID of a world's local team (the chat server's teams have IDs far above it)
 	static constexpr LWOOBJID LOCAL_TEAM_ID = 1;
 
-	// Whether the players in this world are on its local team: a world whose ZoneTable teamRadius is below 0 (the
-	// activity worlds: survival, the spider queen, the Battle of Nimbus Station, the dragon, Frakjaw), as live
+	// Whether an activity is played by one team of two or more players (its Activities row: one team at most, a team
+	// of two or more). Survival, the spider queen, the Battle of Nimbus Station, the dragon and Frakjaw are; races
+	// (several teams of one), the shooting gallery and other single player activities are not
+	static bool IsLocalTeamActivity(const CDActivities& activity);
+
+	// Whether the players in this world are on its local team: an activity of this world is one team of two or more
+	// players, as live (the worlds it sent local teams in are exactly these)
 	static bool IsLocalTeamWorld();
 
 	/**
