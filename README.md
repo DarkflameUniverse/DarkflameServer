@@ -66,6 +66,9 @@ A web dashboard for running and moderating a server, started and supervised by m
   notes, status and history. The client's system info as it reports it at login (OS, memory, video card, CPU): each
   account's reports on its page and every report browsable, with unreliable values marked and each caveat as a tooltip.
 * **Guilds:** pending guild names in the review queue, guild pages with their chat.
+* **Racers can drive again (2026-12-10):** a race sends the racer's reset info at car load (and a reset to it a second
+  later, with the car's wheel lock state) and again at the countdown, as the server did when racing worked; without
+  them the client never switched to its driving controls. Pinned by tests against that server's bytes.
 * **Server-internal messages on their client owners (2026-12-09):** the stat check of a health, armor or imagination
   update (CheckTriggersAndFireIfNeeded) is answered by the faction trigger component (the player has one, as the client's
   own player does) which runs the equipped item sets' stat triggers; the loot drop registration (DropClientLoot) is the
