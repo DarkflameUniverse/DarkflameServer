@@ -22,6 +22,7 @@
 #include "EntityManager.h"
 #include "HavokVehiclePhysicsComponent.h"
 #include "GameMessages.h"
+#include "CombatMessages.h"
 #include "EffectsMessages.h"
 #include "PlayerMessages.h"
 #include "BuildingMessages.h"
@@ -126,6 +127,7 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&CharacterComponent::MsgConfirmDonationOnPlayer);
 	RegisterMsg(&CharacterComponent::MsgCancelDonationOnPlayer);
 	RegisterMsg(&CharacterComponent::MsgPlayerLoaded);
+	RegisterMsg(&CharacterComponent::MsgDie);
 	RegisterMsg(&CharacterComponent::MsgRequestUse);
 	RegisterMsg(&CharacterComponent::MsgMatchRequest);
 	RegisterMsg(&CharacterComponent::MsgRequestActivitySummaryLeaderboardData);
@@ -1779,4 +1781,9 @@ void CharacterComponent::SetCoins(int64_t coins, const eLootSourceType coinSourc
 
 	// Live followed every coin gain with CurrencyCollected (the amount gained); losses had none
 	if (gained > 0) UpdatePlayerStatistic(CurrencyCollected, gained);
+}
+
+bool CharacterComponent::MsgDie(GameMessages::NetGameMsgEvent<GameMessages::Die>& event) {
+	UpdatePlayerStatistic(TimesSmashed);
+	return false;
 }

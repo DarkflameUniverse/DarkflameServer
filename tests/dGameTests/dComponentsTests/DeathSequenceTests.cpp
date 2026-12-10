@@ -290,3 +290,31 @@ TEST_F(DeathSequenceTests, ResurrectBringsADeadPlayerBack) {
 	EXPECT_EQ(destroyable->GetHealth(), 4);
 	EXPECT_EQ(destroyable->GetImagination(), 6);
 }
+
+// The possessor hears its death (Die): a player killed by damage on a mount gets off it too, not only a smash
+TEST_F(DeathSequenceTests, APlayerKilledOnAMountIsDismounted) {
+	auto* const possessor = player->AddComponent<PossessorComponent>(-1);
+	info.lot = MOUNT_LOT;
+	Entity mount(MOUNT, info);
+	auto* const possessable = mount.AddComponent<PossessableComponent>(-1);
+	Game::entityManager->_addEntity(&mount);
+	possessable->SetPossessor(PLAYER);
+	possessor->SetPossessable(MOUNT);
+
+	player->GetComponent<DestroyableComponent>()->Damage(100, PLAYER + 5, 0);
+	EXPECT_TRUE(player->GetComponent<DestroyableComponent>()->GetIsDead());
+	EXPECT_EQ(possessable->GetPossessor(), LWOOBJID_EMPTY);
+	EXPECT_TRUE(possessor->GetIsDismounting());
+	Game::entityManager->_removeEntity(MOUNT);
+}
+
+// grpNameQBShowBricks is the destroyable's (only the client's destroyable reads it): an object without one shows no
+// bricks when it dies
+TEST_F(DeathSequenceTests, AnObjectWithoutADestroyableComponentShowsNoBricks) {
+	auto* const bricks = MakeSpawner(BRICKS, "QBBricks");
+	auto* const crate = MakeSpawner(CRATE, "Crates")->Spawn();
+	ASSERT_NE(crate, nullptr);
+	crate->SetVar<std::string>(u"grpNameQBShowBricks", "QBBricks");
+	crate->Smash(PLAYER);
+	EXPECT_TRUE(bricks->GetSpawnedObjectIDs().empty());
+}
