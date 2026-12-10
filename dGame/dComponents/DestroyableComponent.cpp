@@ -966,8 +966,8 @@ void DestroyableComponent::Smash(const LWOOBJID source, const eKillType killType
 	} else {
 		//Check if this zone allows coin drops
 		if (Game::zoneManager->GetPlayerLoseCoinOnDeath() && !Game::entityManager->GetHardcoreMode()) {
-			auto* character = m_Parent->GetCharacter();
-			uint64_t coinsTotal = character->GetCoins();
+			auto* const character = m_Parent->GetComponent<CharacterComponent>();
+			uint64_t coinsTotal = character ? character->GetCoins() : 0;
 			const uint64_t minCoinsToLose = Game::zoneManager->GetWorldConfig().coinsLostOnDeathMin;
 			if (coinsTotal >= minCoinsToLose) {
 				const uint64_t maxCoinsToLose = Game::zoneManager->GetWorldConfig().coinsLostOnDeathMax;
@@ -986,7 +986,7 @@ void DestroyableComponent::Smash(const LWOOBJID source, const eKillType killType
 				lootMsg.sourceID = source;
 				lootMsg.item = LOT_NULL;
 				GameMessages::DeliverLocally(lootMsg);
-				character->SetCoins(coinsTotal, eLootSourceType::DELETION);
+				if (character) character->SetCoins(coinsTotal, eLootSourceType::DELETION);
 				EconomyLedger::RecordMapEvent(IEconomyLedger::eMapEvent::PLAYER_COIN_DROPS, 0, m_Parent->GetPosition(), static_cast<int64_t>(coinsToLose), m_Parent);
 			}
 		}
@@ -1238,7 +1238,7 @@ void DestroyableComponent::DoHardcoreModeDrops(const LWOOBJID source) {
 		}
 
 		//get character:
-		auto* chars = m_Parent->GetCharacter();
+		auto* chars = m_Parent->GetComponent<CharacterComponent>();
 		if (chars) {
 			auto oldCoins = chars->GetCoins();
 			// Floor this so there arent coins generated from rounding

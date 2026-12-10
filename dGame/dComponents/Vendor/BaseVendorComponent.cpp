@@ -11,6 +11,7 @@
 #include "CDItemComponentTable.h"
 #include "InventoryComponent.h"
 #include "Character.h"
+#include "CharacterComponent.h"
 #include "eVendorTransactionResult.h"
 #include "UserManager.h"
 #include "CheatDetection.h"
@@ -238,24 +239,24 @@ void BaseVendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 		cost.AddItem(craftingCurrencyLOT, static_cast<uint64_t>(craftingCurrencyCount) * count);
 	}
 
-	Character* character = buyer->GetCharacter();
-	if (!character) {
+	auto* const player = buyer->GetComponent<CharacterComponent>();
+	if (!player) {
 		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
 		return;
 	}
 
 	// Every cost is checked before any is taken, so a player short on one keeps all of them
 	struct Payer {
-		Character& character;
+		CharacterComponent& player;
 		InventoryComponent& inventory;
 		Entity& vendor;
-		int64_t GetCoins() const { return character.GetCoins(); }
+		int64_t GetCoins() const { return player.GetCoins(); }
 		uint32_t GetLotCount(const LOT lot) const { return inventory.GetLotCount(lot); }
 		void TakeItem(const LOT lot, const uint64_t amount) { inventory.RemoveItem(lot, static_cast<uint32_t>(amount), eInventoryType::ALL); }
 		void TakeCoins(const uint64_t amount) {
-			character.SetCoins(character.GetCoins() - static_cast<int64_t>(amount), eLootSourceType::VENDOR, CoinSource::Object(vendor));
+			player.SetCoins(player.GetCoins() - static_cast<int64_t>(amount), eLootSourceType::VENDOR, CoinSource::Object(vendor));
 		}
-	} payer{ *character, *inventoryComponent, *m_Parent };
+	} payer{ *player, *inventoryComponent, *m_Parent };
 	if (!VendorPricing::TryPay(cost, payer)) {
 		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
 		return;
@@ -313,7 +314,7 @@ void BaseVendorComponent::SendTransactionResult(LWOOBJID target, const SystemAdd
 }
 
 void BaseVendorComponent::SellToVendor(Entity& player, const SystemAddress& sysAddr, LWOOBJID itemObjID, int32_t count) {
-	Character* character = player.GetCharacter();
+	auto* const character = player.GetComponent<CharacterComponent>();
 	if (!character) return;
 	InventoryComponent* inv = static_cast<InventoryComponent*>(player.GetComponent(eReplicaComponentType::INVENTORY));
 	if (!inv) return;
@@ -367,7 +368,7 @@ void BaseVendorComponent::SellToVendor(Entity& player, const SystemAddress& sysA
 }
 
 void BaseVendorComponent::BuybackFromVendor(Entity& player, const SystemAddress& sysAddr, LWOOBJID itemObjID, int32_t count) {
-	Character* character = player.GetCharacter();
+	auto* const character = player.GetComponent<CharacterComponent>();
 	if (!character) return;
 	InventoryComponent* inv = static_cast<InventoryComponent*>(player.GetComponent(eReplicaComponentType::INVENTORY));
 	if (!inv) return;
