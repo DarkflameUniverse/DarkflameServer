@@ -5,8 +5,6 @@
 #include "EntityManager.h"
 #include "Game.h"
 #include "Logger.h"
-#include "QuickBuildComponent.h"
-#include "SkillComponent.h"
 #include "User.h"
 #include "UserManager.h"
 #include "eReplicaComponentType.h"
@@ -73,9 +71,6 @@ Entity* PlayerManager::GetPlayer(LWOOBJID playerID) {
 }
 
 void PlayerManager::LeaveWorld(Entity& player, const bool save) {
-	auto* const skillComponent = player.GetComponent<SkillComponent>();
-	if (skillComponent != nullptr) skillComponent->Reset();
-
 	// What they were doing in this world ends before the save (a quickbuild they build gives back the items it took)
 	player.Preshutdown();
 

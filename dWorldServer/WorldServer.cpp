@@ -83,8 +83,6 @@
 #include "GameMessages.h"
 #include "Mail.h"
 #include "TeamsComponent.h"
-#include "SkillComponent.h"
-#include "QuickBuildComponent.h"
 #include "BuffComponent.h"
 #include "DestroyableComponent.h"
 #include "Game.h"
@@ -1996,11 +1994,6 @@ void WorldShutdownProcess(uint32_t zoneId) {
 		auto* entity = PlayerManager::GetPlayer(player);
 		LOG("Saving data!");
 		if (entity != nullptr && entity->GetCharacter() != nullptr) {
-			auto* skillComponent = entity->GetComponent<SkillComponent>();
-
-			if (skillComponent != nullptr) {
-				skillComponent->Reset();
-			}
 			LOG("Saving character %s...", entity->GetCharacter()->GetName().c_str());
 			entity->GetCharacter()->SaveXMLToDatabase();
 			LOG("Character data for %s was saved!", entity->GetCharacter()->GetName().c_str());

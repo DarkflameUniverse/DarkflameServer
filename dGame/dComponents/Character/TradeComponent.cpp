@@ -101,14 +101,8 @@ eTradeInviteResult TradeComponent::InviteResult(const bool inviteeFound, const L
 	return eTradeInviteResult::INVITE_SENT;
 }
 
-void TradeComponent::OnPlayerRemoved(const Entity& player) {
-	auto* const trade = player.GetComponent<TradeComponent>();
-	if (!trade || !trade->IsTrading()) return;
-	// the partner is told; the player who left is not in the world to be
-	trade->CancelTrade(player.GetObjectID());
-}
-
-void TradeComponent::Shutdown() {
+void TradeComponent::Preshutdown() {
+	if (!IsTrading()) return;
 	// the partner is told; the player who left is not in the world to be
 	CancelTrade(m_Parent->GetObjectID());
 }

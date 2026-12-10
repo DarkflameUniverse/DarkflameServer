@@ -121,12 +121,9 @@ public:
 	// The player accepts the offers (first, then finally)
 	bool MsgClientTradeAccept(GameMessages::NetGameMsgEvent<GameMessages::ClientTradeAccept>& event);
 
-	// The player is leaving the world (a disconnect or a zone change destroys it): their trade ends, and their trade
-	// partner is told, so nothing is left half done
-	static void OnPlayerRemoved(const Entity& player);
-
-	// The player's object is going away: the trade ends as when the player leaves
-	void Shutdown() override;
+	// The player is leaving the world (a disconnect or a zone change): their trade ends and their partner is told, before
+	// they are saved, so nothing can change hands after it (the client's trade ends in its Shutdown)
+	void Preshutdown() override;
 
 	// Whether the player is in a trade: one they asked for, or one they were invited to and have not turned down
 	bool IsTrading() const { return m_Partner != LWOOBJID_EMPTY; }
