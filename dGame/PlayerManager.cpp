@@ -79,6 +79,9 @@ void PlayerManager::LeaveWorld(Entity& player, const bool save) {
 	// Give back the items a quickbuild took when the build started, before they are saved without them
 	QuickBuildComponent::CancelBuildsBy(player);
 
+	// What they were doing in this world ends before the save
+	player.Preshutdown();
+
 	if (save) player.GetCharacter()->SaveXMLToDatabase();
 
 	LOG("Deleting player %llu", player.GetObjectID());

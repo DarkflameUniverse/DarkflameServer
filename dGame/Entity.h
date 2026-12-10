@@ -236,6 +236,13 @@ public:
 	void AddCallbackTimer(float time, const std::function<void()> callback);
 	bool HasTimer(const std::string& name);
 	void CancelCallbackTimers();
+
+	/**
+	 * The object is leaving the world (the client's PreShutdown, for every component in the order they were made):
+	 * a player is no longer listed as in the world, and each component lets go of what it holds there. Runs once:
+	 * a player leaving runs it before their save (PlayerManager::LeaveWorld), any other object when it is deleted.
+	 */
+	void Preshutdown();
 	void CancelAllTimers();
 	void CancelTimer(const std::string& name);
 
@@ -495,6 +502,10 @@ private:
 	std::vector<std::function<void(Entity* target)>> m_PhantomCollisionCallbacks;
 
 	std::unordered_map<eReplicaComponentType, Component*> m_Components;
+	// Every component in the order it was made, for Preshutdown and Shutdown (the client walks its components in order)
+	std::vector<Component*> m_ComponentOrder;
+	// Preshutdown has run
+	bool m_IsPreshutdown = false;
 
 	// Every component has had its Startup (the end of Initialize)
 	bool m_ComponentsStarted = false;
@@ -688,6 +699,7 @@ inline ComponentType* Entity::AddComponent(VaArgs... args) {
 	// If it doesn't exist, create it and forward the arguments to the constructor
 	if (!componentToReturn) {
 		componentToReturn = new ComponentType(this, std::forward<VaArgs>(args)...);
+		m_ComponentOrder.push_back(componentToReturn);
 	} else {
 		// In this case the block is already allocated and ready for use
 		// so we use a placement new to construct the component again as was requested by the caller.
