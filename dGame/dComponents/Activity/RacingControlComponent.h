@@ -131,6 +131,11 @@ public:
 	~RacingControlComponent();
 
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
+
+	/**
+	 * Writes the activity's players and their values (the block after its flag)
+	 */
+	void WriteRacingPlayers(RakNet::BitStream& outBitStream) const;
 	void Run(float deltaTime) override;
 
 	/**
@@ -328,6 +333,16 @@ private:
 	const int32_t m_ActivityExitConfirm = 1;
 
 	bool m_AllPlayersReady = false;
+
+	/**
+	 * Whether the activity's players (and their values) changed since the last update
+	 */
+	bool m_DirtyRacingPlayers = false;
+
+	/**
+	 * The players loading count the last update wrote
+	 */
+	uint32_t m_WrittenPlayerCount = 0;
 
 	/**
 	 * @brief The number of laps in this race. Configurable in the ConfigureRacingControl msg

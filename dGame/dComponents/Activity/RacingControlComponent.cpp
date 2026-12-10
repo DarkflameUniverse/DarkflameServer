@@ -246,6 +246,7 @@ void RacingControlComponent::LoadPlayerVehicle(Entity* player,
 			 0,
 			 0 });
 		m_AllPlayersReady = false;
+		m_DirtyRacingPlayers = true;
 	}
 
 	// Construct and serialize everything when done.
@@ -423,35 +424,30 @@ void RacingControlComponent::HandleMessageBoxResponse(Entity* player, int32_t bu
 }
 
 void RacingControlComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) {
+	// Six blocks, each behind its own flag and written only when it changed, as live: a construction had the players,
+	// the players loading count and the laps and path; the loading players went in updates until all had loaded, then
+	// from the race's start every update had the post-race ranks and the results (1,257 of 1,281 live updates had
+	// only those two)
+
 	// BEGIN Scripted Activity
-	outBitStream.Write1();
-
-	outBitStream.Write<uint32_t>(m_RacingPlayers.size());
-	for (const auto& player : m_RacingPlayers) {
-		outBitStream.Write(player.playerID);
-
-		outBitStream.Write(player.data[0]);
-		if (player.finished != 0) outBitStream.Write<float>(player.raceTime.count() / 1000.0f);
-		else outBitStream.Write(player.data[1]);
-		if (player.finished != 0) outBitStream.Write<float>(player.bestLapTime.count() / 1000.0f);
-		else outBitStream.Write(player.data[2]);
-		if (player.finished == 1) outBitStream.Write<float>(1.0f);
-		else outBitStream.Write(player.data[3]);
-		outBitStream.Write(player.data[4]);
-		outBitStream.Write(player.data[5]);
-		outBitStream.Write(player.data[6]);
-		outBitStream.Write(player.data[7]);
-		outBitStream.Write(player.data[8]);
-		outBitStream.Write(player.data[9]);
-	}
-
+	const bool writePlayers = bIsInitialUpdate || m_DirtyRacingPlayers;
+	outBitStream.Write(writePlayers);
+	if (writePlayers) WriteRacingPlayers(outBitStream);
+	if (!bIsInitialUpdate) m_DirtyRacingPlayers = false;
 	// END Scripted Activity
 
-	outBitStream.Write1();
-	outBitStream.Write<uint16_t>(m_RacingPlayers.size());
+	// Live knew how many were coming and wrote it in the construction only; here it is the players so far, written
+	// again when it grows so the client's loading screen counts them all
+	const bool writeCount = bIsInitialUpdate || m_WrittenPlayerCount != static_cast<uint32_t>(m_RacingPlayers.size());
+	outBitStream.Write(writeCount);
+	if (writeCount) {
+		outBitStream.Write<uint16_t>(m_RacingPlayers.size());
+		if (!bIsInitialUpdate) m_WrittenPlayerCount = static_cast<uint32_t>(m_RacingPlayers.size());
+	}
 
-	outBitStream.Write(!m_AllPlayersReady);
-	if (!m_AllPlayersReady) {
+	const bool writeLoading = !m_AllPlayersReady && !m_RacingPlayers.empty();
+	outBitStream.Write(writeLoading);
+	if (writeLoading) {
 		int32_t numReady = 0;
 		for (const auto& player : m_RacingPlayers) {
 			outBitStream.Write1(); // Has more player data
@@ -466,8 +462,8 @@ void RacingControlComponent::Serialize(RakNet::BitStream& outBitStream, bool bIs
 		if (numReady == m_RacingPlayers.size()) m_AllPlayersReady = true;
 	}
 
-	outBitStream.Write(!m_RacingPlayers.empty());
-	if (!m_RacingPlayers.empty()) {
+	outBitStream.Write(m_Started);
+	if (m_Started) {
 		for (const auto& player : m_RacingPlayers) {
 			if (player.finished == 0) continue;
 			outBitStream.Write1(); // Has more date
@@ -488,8 +484,8 @@ void RacingControlComponent::Serialize(RakNet::BitStream& outBitStream, bool bIs
 		}
 	}
 
-	outBitStream.Write(!m_RacingPlayers.empty());
-	if (!m_RacingPlayers.empty()) {
+	outBitStream.Write(m_Started);
+	if (m_Started) {
 		for (const auto& player : m_RacingPlayers) {
 			if (player.finished == 0) continue;
 			outBitStream.Write1(); // Has more data
@@ -499,6 +495,27 @@ void RacingControlComponent::Serialize(RakNet::BitStream& outBitStream, bool bIs
 		}
 
 		outBitStream.Write0(); // No more data
+	}
+}
+
+void RacingControlComponent::WriteRacingPlayers(RakNet::BitStream& outBitStream) const {
+	outBitStream.Write<uint32_t>(m_RacingPlayers.size());
+	for (const auto& player : m_RacingPlayers) {
+		outBitStream.Write(player.playerID);
+
+		outBitStream.Write(player.data[0]);
+		if (player.finished != 0) outBitStream.Write<float>(player.raceTime.count() / 1000.0f);
+		else outBitStream.Write(player.data[1]);
+		if (player.finished != 0) outBitStream.Write<float>(player.bestLapTime.count() / 1000.0f);
+		else outBitStream.Write(player.data[2]);
+		if (player.finished == 1) outBitStream.Write<float>(1.0f);
+		else outBitStream.Write(player.data[3]);
+		outBitStream.Write(player.data[4]);
+		outBitStream.Write(player.data[5]);
+		outBitStream.Write(player.data[6]);
+		outBitStream.Write(player.data[7]);
+		outBitStream.Write(player.data[8]);
+		outBitStream.Write(player.data[9]);
 	}
 }
 
@@ -593,6 +610,7 @@ void RacingControlComponent::Run(float deltaTime) {
 
 			if (playerEntity == nullptr) {
 				m_RacingPlayers.erase(m_RacingPlayers.begin() + i);
+				m_DirtyRacingPlayers = true;
 
 				--m_LoadedPlayers;
 
@@ -810,6 +828,7 @@ void RacingControlComponent::Run(float deltaTime) {
 						const auto raceTime = std::chrono::duration_cast<std::chrono::milliseconds>(now - m_StartTime);
 
 						player.raceTime = raceTime;
+						m_DirtyRacingPlayers = true; // the activity values: race time, best lap, won
 
 						LOG("Completed time %llums %fs", raceTime.count(), raceTime.count() / 1000.0f);
 

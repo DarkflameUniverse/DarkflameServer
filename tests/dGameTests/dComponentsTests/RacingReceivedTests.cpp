@@ -9,6 +9,7 @@
 #include "RacingControlComponent.h"
 #include "RacingMessages.h"
 #include "ReceivedMsg.h"
+#include "ReplicaLiveBits.h"
 
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 
@@ -41,11 +42,14 @@ protected:
 		AddRacer(*race, RACER, CAR);
 	}
 
+	static void Start(RacingControlComponent& race) { race.m_Started = true; }
+
 	static void AddRacer(RacingControlComponent& to, const LWOOBJID playerID, const LWOOBJID vehicleID) {
 		RacingPlayerInfo racing{};
 		racing.playerID = playerID;
 		racing.vehicleID = vehicleID;
 		to.m_RacingPlayers.push_back(racing);
+		to.m_DirtyRacingPlayers = true;
 	}
 
 	void TearDown() override {
@@ -137,4 +141,35 @@ TEST_F(RacingReceivedTests, AssemblyQueryIsAnsweredForTheCarsOfTheRace) {
 	};
 	EXPECT_TRUE(query(otherCar));
 	EXPECT_FALSE(query(strayCar));
+}
+
+// Live (GruntMonkey, Velocity Lane orbs, idx 1361; LOT 9306): the race's construction. The players (none yet), the
+// players loading count, no loading players, no ranks, the laps (3) and path (MainPath), no results. Live's count was
+// the 6 it expected; here it is the players so far (0).
+TEST_F(RacingReceivedTests, ConstructionBlocksAreLive) {
+	Entity other(RACE + 1, info);
+	auto* const fresh = other.AddComponent<RacingControlComponent>(-1);
+	auto live = ReplicaLiveBits::FromHex("8000000041800818004002680308034803700280030803a0034000", 214);
+	live.replace(34, 16, std::string(16, '0'));
+	EXPECT_EQ(ReplicaLiveBits::Serialized(*fresh, true), live);
+}
+
+// Live (same capture, idx 8471, the whole update 27b2c90900): after the race's start, an update with nothing else
+// changed has only the post-race ranks and the results, both empty; before the start neither
+TEST_F(RacingReceivedTests, UpdateAfterTheStartIsLive) {
+	Entity other(RACE + 1, info);
+	auto* const fresh = other.AddComponent<RacingControlComponent>(-1);
+	EXPECT_EQ(ReplicaLiveBits::Serialized(*fresh), "000000");
+	Start(*fresh);
+	EXPECT_EQ(ReplicaLiveBits::Serialized(*fresh), "00010010");
+}
+
+// Live (same capture, idx 1547): a racer added while loading: the players with their values and the loading players
+// (not loaded), no ranks or results yet
+TEST_F(RacingReceivedTests, RacerLoadingUpdateHasPlayersAndLoading) {
+	RakNet::BitStream first;
+	race->Serialize(first, false);
+	const auto bits = ReplicaLiveBits::Of(first);
+	EXPECT_EQ(bits[0], '1'); // the players
+	EXPECT_EQ(ReplicaLiveBits::Serialized(*race).substr(0, 2), "00"); // written once
 }
