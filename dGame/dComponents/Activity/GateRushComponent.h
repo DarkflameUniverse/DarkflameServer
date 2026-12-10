@@ -79,6 +79,7 @@ private:
 	bool m_Over{ false };
 
 	friend class GateRushTests;
+	friend class GateRushLoadTests;
 };
 
 #endif // GATERUSHCOMPONENT_H

@@ -299,6 +299,7 @@ public:
 protected:
 	friend class RacingReceivedTests; // the tests set racers up directly
 	friend class GateRushTests;
+	friend class GateRushLoadTests;
 
 	/**
 	 * The players that are currently racing
