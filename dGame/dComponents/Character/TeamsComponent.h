@@ -48,6 +48,19 @@ public:
 	uint8_t GetLootOption() const { return m_LootOption; }
 
 	/**
+	 * The members who share this player's loot, as the client's TeamGetLootMembers: the members in this world, a member
+	 * other than the player only within the world's team radius of the player (a radius below 0: every one of them), and
+	 * with noLootOnDeath no dead member (the player neither). In the team's order.
+	 */
+	std::vector<LWOOBJID> GetLootMembers(bool noLootOnDeath) const;
+
+	// The client's team radius when the world's ZoneTable teamRadius is 0
+	static constexpr float DEFAULT_TEAM_RADIUS = 250.0f;
+
+	// A world's team radius: its ZoneTable teamRadius, or DEFAULT_TEAM_RADIUS when that is 0
+	static float GetTeamRadius(uint32_t mapID);
+
+	/**
 	 * Round robin: the member whose turn it is for the next item (the member after the last one). The turn is the
 	 * team's: it moves on for every member's copy in the world, whoever's loot it is (live).
 	 */
