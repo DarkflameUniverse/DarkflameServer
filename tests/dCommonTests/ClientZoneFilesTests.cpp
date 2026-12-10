@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -47,26 +48,38 @@ namespace {
 	};
 
 	bool IsDamaged(const std::filesystem::path& path) {
+		// Read in one go: byte by byte through stream iterators took most of the time of these tests over thousands of files
+		std::error_code error;
+		std::string bytes(std::filesystem::file_size(path, error), '\0');
 		std::ifstream file(path, std::ios::binary);
-		const std::string bytes{ std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };
+		file.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
 		return DAMAGED_FILES.contains(MD5(bytes).hexdigest());
 	}
 
+	// The clients' tree is walked once for all of the tests (it holds hundreds of thousands of files): the files of each
+	// extension, sorted
 	std::vector<std::filesystem::path> FilesWithExtension(const std::string& extension) {
-		std::vector<std::filesystem::path> files;
-		const auto dir = ClientsDir();
-		std::error_code error;
-		if (dir.empty() || !std::filesystem::is_directory(dir, error)) return files;
-		const auto options = std::filesystem::directory_options::skip_permission_denied;
-		for (auto it = std::filesystem::recursive_directory_iterator(dir, options, error); !error && it != std::filesystem::recursive_directory_iterator(); it.increment(error)) {
-			// An empty file is not one the client can read either
-			if (!it->is_regular_file(error) || it->file_size(error) == 0) continue;
-			auto fileExtension = it->path().extension().string();
-			std::ranges::transform(fileExtension, fileExtension.begin(), ::tolower);
-			if (fileExtension == extension) files.push_back(it->path());
-		}
-		std::ranges::sort(files);
-		return files;
+		static const std::map<std::string, std::vector<std::filesystem::path>> byExtension = [] {
+			std::map<std::string, std::vector<std::filesystem::path>> found;
+			for (const auto* wanted : { ".luz", ".lvl", ".raw", ".lutriggers" }) found[wanted];
+			const auto dir = ClientsDir();
+			std::error_code error;
+			if (dir.empty() || !std::filesystem::is_directory(dir, error)) return found;
+			const auto options = std::filesystem::directory_options::skip_permission_denied;
+			for (auto it = std::filesystem::recursive_directory_iterator(dir, options, error); !error && it != std::filesystem::recursive_directory_iterator(); it.increment(error)) {
+				auto fileExtension = it->path().extension().string();
+				std::ranges::transform(fileExtension, fileExtension.begin(), ::tolower);
+				const auto list = found.find(fileExtension);
+				if (list == found.end()) continue;
+				// An empty file is not one the client can read either
+				if (!it->is_regular_file(error) || it->file_size(error) == 0) continue;
+				list->second.push_back(it->path());
+			}
+			for (auto& [_, files] : found) std::ranges::sort(files);
+			return found;
+		}();
+		const auto list = byExtension.find(extension);
+		return list == byExtension.end() ? std::vector<std::filesystem::path>{} : list->second;
 	}
 
 	// The file's bytes, uncompressed when it is sd0. Some clients' loose sd0 files hold what followed the file in its
