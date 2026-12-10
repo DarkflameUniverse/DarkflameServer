@@ -894,9 +894,6 @@ void Entity::Update(const float deltaTime) {
 			GameMessages::TimerDone timerDone;
 			timerDone.name = timerName;
 			HandleMsg(timerDone);
-			VanityUtilities::OnTimerDone(this, timerName);
-
-			TriggerEvent(eTriggerEventType::TIMER_DONE, this);
 		} else {
 			// If the timer isnt expired, go to the next timer.
 			timerPosition++;
@@ -971,12 +968,6 @@ void Entity::OnCollisionProximity(LWOOBJID otherEntity, const std::string& proxN
 	proximityUpdate.name = proxName;
 	proximityUpdate.status = status;
 	HandleMsg(proximityUpdate);
-	VanityUtilities::OnProximityUpdate(this, other, proxName, status);
-
-	auto* const rocketComp = GetComponent<RocketLaunchpadControlComponent>();
-	if (!rocketComp) return;
-
-	rocketComp->OnProximityUpdate(other, proxName, status);
 }
 
 void Entity::OnCollisionPhantom(const LWOOBJID otherEntity) {
@@ -991,7 +982,6 @@ void Entity::OnCollisionPhantom(const LWOOBJID otherEntity) {
 		callback(other);
 	}
 
-	TriggerEvent(eTriggerEventType::ENTER, other);
 
 	// POI system
 	const auto& poi = GetVar<std::u16string>(u"POI");
@@ -1013,7 +1003,6 @@ void Entity::OnCollisionLeavePhantom(const LWOOBJID otherEntity) {
 	offCollision.other = other;
 	HandleMsg(offCollision);
 
-	TriggerEvent(eTriggerEventType::EXIT, other);
 }
 
 void Entity::OnZoneLoadedInfo(const GameMessages::ZoneLoadedInfo& info) {
@@ -1033,8 +1022,8 @@ void Entity::OnFireEventServerSide(Entity* sender, std::string args, int32_t par
 	fireEvent.target = m_ObjectID;
 	fireEvent.sender = sender;
 	ScriptComponent::Forward(*this, fireEvent);
-	// The client's triggers take OnCustomEvent from the FireEvent message (the NJ Fire Temple doors start pathing on one)
-	if (!fromClient) TriggerEvent(eTriggerEventType::CUSTOM_EVENT, sender);
+	// The components hear a server's FireEvent (the trigger's CUSTOM_EVENT); a client's is the script's alone
+	if (!fromClient) HandleMsg(fireEvent);
 	// The scripts that asked to hear of this object's FireEvents (a Lua notification request); a copy, as one may cancel
 	const auto subscriptions = m_Subscriptions;
 	for (const auto& [subscriberID, scripts] : subscriptions) {
@@ -1059,12 +1048,7 @@ void Entity::NotifyObject(Entity* sender, const std::string& name, int32_t param
 
 void Entity::RequestUse(const GameMessages::RequestUse& msg, Entity& user) {
 	GameMessages::RequestUseEvent event(msg, user);
-	if (!msg.IsMissionChoice()) {
-		TriggerEvent(eTriggerEventType::INTERACT, &user);
-		// The script hears of the use before the components (as it always has)
-		ScriptComponent::Forward(*this, event);
-	}
-
+	// The trigger's INTERACT, then the script, then the components (MsgOrder)
 	HandleMsg(event);
 }
 
@@ -1706,14 +1690,17 @@ bool Entity::HandleMsg(GameMessages::GameMsg& msg) const {
 	bool handled = false;
 	const auto& handlers = it->second;
 	for (size_t i = 0, count = handlers.size(); i < count; i++) {
-		if (handlers[i]) handled |= handlers[i](msg);
+		if (handlers[i].handler) handled |= handlers[i].handler(msg);
 	}
 
 	return handled;
 }
 
-void Entity::RegisterMsg(const MessageType::Game msgId, std::function<bool(GameMessages::GameMsg&)> handler) {
-	m_MsgHandlers[msgId].push_back(std::move(handler));
+void Entity::RegisterMsg(const MessageType::Game msgId, std::function<bool(GameMessages::GameMsg&)> handler, const MsgOrder order) {
+	auto& handlers = m_MsgHandlers[msgId];
+	// After every handler of the same or an earlier order
+	const auto position = std::ranges::find_if(handlers, [order](const MsgHandler& other) { return other.order > order; });
+	handlers.insert(position, MsgHandler{ order, std::move(handler) });
 }
 
 bool Entity::MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event) {

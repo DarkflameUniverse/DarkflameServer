@@ -1,6 +1,8 @@
 #include "TriggerComponent.h"
 #include "PropertyEditorComponent.h"
 #include "ZoneMessages.h"
+#include "ScriptMessages.h"
+#include "ObjectMessages.h"
 #include "eTriggerEventType.h"
 #include "EntityManager.h"
 #include "Game.h"
@@ -527,6 +529,46 @@ void TriggerComponent::HandleGoToWaypoint(Entity* targetEntity, const std::vecto
 	const bool stopAtWaypoint = argArray.size() < 3 || argArray[2] != "false";
 	auto* const platform = targetEntity->GetComponent<MovingPlatformComponent>();
 	if (platform) platform->GotoWaypoint(index.value(), stopAtWaypoint);
+}
+
+void TriggerComponent::Startup() {
+	RegisterMsg(&TriggerComponent::MsgCollisionPhantom);
+	RegisterMsg(&TriggerComponent::MsgOffCollisionPhantom);
+	RegisterMsg(&TriggerComponent::MsgTimerDone);
+	// Before the script hears of the use (the trigger is made after every other component)
+	RegisterMsg(&TriggerComponent::MsgRequestUse, MsgOrder::BeforeScript);
+	RegisterMsg(&TriggerComponent::MsgFireEventServerSide);
+}
+
+bool TriggerComponent::MsgCollisionPhantom(GameMessages::CollisionPhantom& msg) {
+	if (!msg.other) return false;
+	TriggerEvent(eTriggerEventType::ENTER, msg.other);
+	return true;
+}
+
+bool TriggerComponent::MsgOffCollisionPhantom(GameMessages::OffCollisionPhantom& msg) {
+	if (!msg.other) return false;
+	TriggerEvent(eTriggerEventType::EXIT, msg.other);
+	return true;
+}
+
+bool TriggerComponent::MsgTimerDone(GameMessages::TimerDone& msg) {
+	TriggerEvent(eTriggerEventType::TIMER_DONE, m_Parent);
+	return true;
+}
+
+bool TriggerComponent::MsgRequestUse(GameMessages::RequestUseEvent& event) {
+	if (event.msg.IsMissionChoice() || !event.user) return false;
+	TriggerEvent(eTriggerEventType::INTERACT, event.user);
+	return true;
+}
+
+bool TriggerComponent::MsgFireEventServerSide(GameMessages::NetGameMsgEvent<GameMessages::FireEventServerSide>& event) {
+	// The client's triggers take OnCustomEvent from the FireEvent message (the NJ Fire Temple doors start pathing on
+	// one); a client's own FireEvent is its script's, not the trigger's
+	if (event.IsFromClient()) return false;
+	TriggerEvent(eTriggerEventType::CUSTOM_EVENT, event.sender);
+	return true;
 }
 
 bool TriggerComponent::MsgZoneSummaryDismissed(GameMessages::NetGameMsgEvent<GameMessages::ZoneSummaryDismissed>& event) {

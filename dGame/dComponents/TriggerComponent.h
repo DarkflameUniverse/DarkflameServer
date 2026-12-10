@@ -7,6 +7,11 @@
 
 namespace GameMessages {
 	struct ZoneSummaryDismissed;
+	struct CollisionPhantom;
+	struct OffCollisionPhantom;
+	struct TimerDone;
+	struct RequestUseEvent;
+	struct FireEventServerSide;
 }
 
 class TriggerComponent final : public Component {
@@ -18,6 +23,19 @@ public:
 	void TriggerEvent(eTriggerEventType event, Entity* optionalTarget = nullptr);
 	LUTriggers::Trigger* GetTrigger() const { return m_Trigger; }
 	void SetTriggerEnabled(bool enabled){ m_Trigger->enabled = enabled; };
+
+	// The client's Startup: the trigger's events come from the messages the object hears
+	void Startup() override;
+
+	// A thing entered or left the object's volume (ENTER, EXIT)
+	bool MsgCollisionPhantom(GameMessages::CollisionPhantom& msg);
+	bool MsgOffCollisionPhantom(GameMessages::OffCollisionPhantom& msg);
+	// One of the object's timers ended (TIMER_DONE)
+	bool MsgTimerDone(GameMessages::TimerDone& msg);
+	// The object was used (INTERACT); not the mission choice of a multi-interact use
+	bool MsgRequestUse(GameMessages::RequestUseEvent& event);
+	// The server fired an event at the object (CUSTOM_EVENT); a client's does not set a trigger off
+	bool MsgFireEventServerSide(GameMessages::NetGameMsgEvent<GameMessages::FireEventServerSide>& event);
 
 	// The zone summary was dismissed (it names no player in every live message; one it names must be the player that sent it)
 	bool MsgZoneSummaryDismissed(GameMessages::NetGameMsgEvent<GameMessages::ZoneSummaryDismissed>& event);

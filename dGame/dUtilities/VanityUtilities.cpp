@@ -4,6 +4,7 @@
 #include "EntityManager.h"
 #include "GameMessages.h"
 #include "ObjectMessages.h"
+#include "ScriptMessages.h"
 #include "InventoryComponent.h"
 #include "PhantomPhysicsComponent.h"
 #include "ProximityMonitorComponent.h"
@@ -317,29 +318,32 @@ std::string VanityUtilities::ParseMarkdown(const std::string& file) {
 	return output.str();
 }
 
+// The NPC talks to players that come near (its "talk" radius) every so often while one is there; the vanity NPC itself
+// (nothing in the client has this) hears the messages
 void SetupNPCTalk(Entity* npc) {
 	npc->AddCallbackTimer(15.0f, [npc]() { NPCTalk(npc); });
 
 	npc->SetProximityRadius(20.0f, "talk");
-}
 
-void VanityUtilities::OnProximityUpdate(Entity* entity, Entity* other, const std::string& proxName, const std::string& name) {
-	if (proxName != "talk") return;
-	const auto* const proximityMonitorComponent = entity->GetComponent<ProximityMonitorComponent>();
-	if (!proximityMonitorComponent) return;
-
-	if (name == "ENTER" && !entity->HasTimer("talk")) {
-		NPCTalk(entity);
-	}
-}
-
-void VanityUtilities::OnTimerDone(Entity* npc, const std::string& name) {
-	if (name == "talk") {
+	npc->RegisterMsg(MessageType::Game::PROXIMITY_UPDATE, [npc](GameMessages::GameMsg& msg) {
+		const auto& update = static_cast<GameMessages::ProximityUpdate&>(msg);
+		if (update.name != "talk") return false;
 		const auto* const proximityMonitorComponent = npc->GetComponent<ProximityMonitorComponent>();
-		if (!proximityMonitorComponent || proximityMonitorComponent->GetProximityObjects("talk").empty()) return;
+		if (!proximityMonitorComponent) return false;
+
+		if (update.status == "ENTER" && !npc->HasTimer("talk")) NPCTalk(npc);
+		return true;
+	});
+
+	npc->RegisterMsg(MessageType::Game::TIMER_DONE, [npc](GameMessages::GameMsg& msg) {
+		const auto& timer = static_cast<GameMessages::TimerDone&>(msg);
+		if (timer.name != "talk") return false;
+		const auto* const proximityMonitorComponent = npc->GetComponent<ProximityMonitorComponent>();
+		if (!proximityMonitorComponent || proximityMonitorComponent->GetProximityObjects("talk").empty()) return false;
 
 		NPCTalk(npc);
-	}
+		return true;
+	});
 }
 
 void NPCTalk(Entity* npc) {

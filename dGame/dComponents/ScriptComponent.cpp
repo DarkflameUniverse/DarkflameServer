@@ -219,6 +219,17 @@ void ScriptComponent::AddForwarder(const MessageType::Game msgId) {
 	});
 }
 
+void ScriptComponent::AddUseForwarder() {
+	const auto id = MessageType::Game::REQUEST_USE;
+	if (std::ranges::find(m_ForwardedIds, id) != m_ForwardedIds.end()) return;
+	m_ForwardedIds.push_back(id);
+	m_Parent->RegisterMsg(id, [this](GameMessages::GameMsg& msg) {
+		if (static_cast<GameMessages::RequestUseEvent&>(msg).msg.IsMissionChoice()) return false;
+		const auto thunk = FindHandler(msg.msgId);
+		return thunk && m_Script && thunk(*m_Script, *m_Parent, msg);
+	}, MsgOrder::Script);
+}
+
 void ScriptComponent::RegisterScriptMessages() {
 	m_Handlers.clear();
 	if (!m_Script) return;
@@ -227,7 +238,8 @@ void ScriptComponent::RegisterScriptMessages() {
 	m_Handlers = registrar.GetEntries();
 
 	for (const auto& entry : m_Handlers) {
-		if (!IsOwnerForwarded(entry.msgId)) AddForwarder(entry.msgId);
+		if (entry.msgId == MessageType::Game::REQUEST_USE) AddUseForwarder();
+		else if (!IsOwnerForwarded(entry.msgId)) AddForwarder(entry.msgId);
 	}
 }
 

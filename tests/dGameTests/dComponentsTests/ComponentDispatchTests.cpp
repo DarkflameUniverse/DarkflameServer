@@ -464,3 +464,31 @@ TEST_F(ComponentDispatchTests, TheScriptHearsProximityChanges) {
 	object->OnCollisionProximity(PLAYER, "talk", "ENTER");
 	EXPECT_EQ(script.heard, std::vector<std::string>{ "proximity talk ENTER" });
 }
+
+// A message's handlers run lowest order first, and in the order they were registered among equals
+TEST_F(ComponentDispatchTests, HandlersRunInTheirOrder) {
+	Make();
+	std::string order;
+	const auto add = [this, &order](const char tag, const MsgOrder at) {
+		object->RegisterMsg(MessageType::Game::ON_HIT, [&order, tag](GameMessages::GameMsg&) { order += tag; return true; }, at);
+	};
+	add('a', MsgOrder::Normal);
+	add('b', MsgOrder::Script);
+	add('c', MsgOrder::Normal);
+	add('d', MsgOrder::BeforeScript);
+	add('e', MsgOrder::Script);
+	GameMessages::OnHit hit;
+	EXPECT_TRUE(object->HandleMsg(hit));
+	EXPECT_EQ(order, "dbeac");
+}
+
+// A script that handles the use hears it once, however many times it is set
+TEST_F(ComponentDispatchTests, AScriptHearsAUseOnceWhenItIsSetAgain) {
+	Make();
+	auto* const scriptComponent = object->AddComponent<ScriptComponent>(-1);
+	scriptComponent->SetScript(&script);
+	scriptComponent->SetScript(&script);
+	scriptComponent->Startup();
+	object->OnUse(player.get());
+	EXPECT_EQ(script.heard, std::vector<std::string>{ "use" });
+}
