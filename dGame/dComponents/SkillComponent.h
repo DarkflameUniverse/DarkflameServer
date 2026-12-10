@@ -132,6 +132,9 @@ public:
 	 */
 	void Reset();
 
+	// The object leaves the world: its skills in flight end before its last update (the client clears them in Shutdown)
+	void Preshutdown() override { Reset(); }
+
 	/**
 	 * Interrupts active skills.
 	 */

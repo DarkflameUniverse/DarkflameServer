@@ -304,3 +304,7 @@ void TeamsComponent::LeaveLocalTeam(const bool tellPlayer) {
 	if (tellPlayer) SendTo(playerID, remove);
 	LeaveTeam();
 }
+
+void TeamsComponent::Preshutdown() {
+	LeaveLocalTeam(false);
+}

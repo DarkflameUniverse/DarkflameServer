@@ -98,7 +98,7 @@ protected:
 	void TearDown() override {
 		for (auto* const p : { &a, &b, &c }) {
 			if (p->entity) {
-				TradeComponent::OnPlayerRemoved(*p->entity);
+				p->entity->GetComponent<TradeComponent>()->Preshutdown();
 				Game::entityManager->_removeEntity(p->entity->GetObjectID());
 				p->entity->SetCharacter(nullptr);
 				p->entity.reset();
@@ -373,7 +373,7 @@ TEST_F(TradeReceivedTests, APlayerLeavingMidTradeEndsItWithNothingMoved) {
 	const auto before = Together();
 
 	// B disconnects before their final accept
-	auto sent = Capture([&] { TradeComponent::OnPlayerRemoved(*b.entity); });
+	auto sent = Capture([&] { b.entity->GetComponent<TradeComponent>()->Preshutdown(); });
 	const auto cancelled = SentGameMessages<GameMessages::ServerTradeCancel>(sent);
 	ASSERT_EQ(cancelled.size(), 1u);
 	EXPECT_EQ(cancelled[0].target, A); // only A is left to be told
@@ -421,11 +421,11 @@ TEST_F(TradeReceivedTests, ADestroyedPlayerEndsTheTradeWithNothingMoved) {
 // A player who leaves a trade that was only invited is not left holding the other in it
 TEST_F(TradeReceivedTests, APlayerLeavingBeforeTheInvitationIsAnsweredFreesTheOther) {
 	Begin(A, B);
-	auto sent = Capture([&] { TradeComponent::OnPlayerRemoved(*a.entity); });
+	auto sent = Capture([&] { a.entity->GetComponent<TradeComponent>()->Preshutdown(); });
 	EXPECT_EQ(SentGameMessages<GameMessages::ServerTradeCancel>(sent).size(), 1u);
 	EXPECT_FALSE(InTrade(B));
 	// a player not in a trade leaving does nothing
-	sent = Capture([&] { TradeComponent::OnPlayerRemoved(*c.entity); });
+	sent = Capture([&] { c.entity->GetComponent<TradeComponent>()->Preshutdown(); });
 	EXPECT_TRUE(sent.empty());
 }
 
@@ -670,7 +670,7 @@ TEST_F(TradeReceivedTests, APlayerLeavingBeforeAnyAcceptEndsTheTrade) {
 	EXPECT_TRUE(Deliver(Offer(200, { { sword, 1 } }), a, a.entity.get()));
 	EXPECT_TRUE(Deliver(Offer(0, { { bricks, 4 } }), b, b.entity.get()));
 	const auto before = Together();
-	auto sent = Capture([&] { TradeComponent::OnPlayerRemoved(*a.entity); });
+	auto sent = Capture([&] { a.entity->GetComponent<TradeComponent>()->Preshutdown(); });
 	const auto cancelled = SentGameMessages<GameMessages::ServerTradeCancel>(sent);
 	ASSERT_EQ(cancelled.size(), 1u);
 	EXPECT_EQ(cancelled[0].target, B);
@@ -748,7 +748,7 @@ TEST_F(TradeReceivedTests, AZoneChangeMidTradeEndsItWithNothingMoved) {
 // The invited player leaving before they answer frees the one who asked
 TEST_F(TradeReceivedTests, TheInviteeLeavingBeforeAnsweringFreesTheRequester) {
 	Begin(A, B);
-	auto sent = Capture([&] { TradeComponent::OnPlayerRemoved(*b.entity); });
+	auto sent = Capture([&] { b.entity->GetComponent<TradeComponent>()->Preshutdown(); });
 	const auto cancelled = SentGameMessages<GameMessages::ServerTradeCancel>(sent);
 	ASSERT_EQ(cancelled.size(), 1u);
 	EXPECT_EQ(cancelled[0].target, A);

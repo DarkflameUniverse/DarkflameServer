@@ -61,6 +61,9 @@ public:
 	 */
 	void LeaveLocalTeam(bool tellPlayer);
 
+	// The player leaves the world: off the local team, the others are told (the client's PreShutdown disbands its copy)
+	void Preshutdown() override;
+
 	// The team of an object, if it is a player on a team (nullptr otherwise)
 	static TeamsComponent* GetTeam(const Entity* player);
 	static TeamsComponent* GetTeam(LWOOBJID player);

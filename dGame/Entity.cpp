@@ -248,19 +248,11 @@ void Entity::Preshutdown() {
 	m_IsPreshutdown = true;
 
 	if (IsPlayer()) {
-		// Their trade ends with them, and their trade partner is told
-		TradeComponent::OnPlayerRemoved(*this);
-
 		// No longer listed as in the world: what hears them leave does not count them
 		if (!PlayerManager::RemovePlayer(this)) LOG("Unable to find player to remove from manager.");
 	}
 
 	for (auto* const component : m_ComponentOrder) component->Preshutdown();
-
-	// Off the world's local team, after the world heard them leave; the others are told
-	if (IsPlayer()) {
-		if (auto* const teams = GetComponent<TeamsComponent>()) teams->LeaveLocalTeam(false);
-	}
 }
 
 namespace {
