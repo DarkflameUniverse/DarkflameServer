@@ -23,7 +23,11 @@
 #include "Database.h"
 #include "DluAssert.h"
 #include "ObjectMessages.h"
-#include "ControlBehaviors.h"
+#include "BlockDefinitions.h"
+#include "Amf3.h"
+#include "CharacterComponent.h"
+#include "EffectsMessages.h"
+#include "ObjectIDManager.h"
 #include "PropertyManagementComponent.h"
 #include "PropertyMessages.h"
 #include "ObjectLoadState.h"
@@ -54,8 +58,132 @@ bool ModelComponent::MsgControlBehaviors(GameMessages::NetGameMsgEvent<GameMessa
 	auto* const builder = BehaviorEditor(event);
 	if (!builder || !event.msg.args) return false;
 
-	::ControlBehaviors::Instance().ProcessCommand(m_Parent, *event.msg.args, event.msg.command, builder);
+	ProcessControlBehaviorsCommand(*builder, *event.msg.args, event.msg.command);
 	return true;
+}
+
+void ModelComponent::RequestUpdatedID(Entity& editor, const AMFArrayValue& arguments) {
+	BehaviorMessageBase msgBase{ arguments };
+	const auto oldBehaviorID = msgBase.GetBehaviorId();
+	LWOOBJID persistentIdBig = ObjectIDManager::GetPersistentID();
+	// This updates the behavior ID of the behavior should this be a new behavior
+	AMFArrayValue args;
+
+	args.Insert("behaviorID", std::to_string(persistentIdBig));
+	args.Insert("objectID", std::to_string(m_Parent->GetObjectID()));
+
+	GameMessages::UIMessageServerToSingleClient uiMessage;
+	uiMessage.target = editor.GetObjectID();
+	uiMessage.strMessageName = "UpdateBehaviorID";
+	uiMessage.args = std::move(args);
+	uiMessage.SendToClient(editor.GetSystemAddress());
+	UpdatePendingBehaviorId(persistentIdBig, oldBehaviorID);
+
+	SendBehaviorListToEditor(editor);
+}
+
+void ModelComponent::SendBehaviorListToEditor(Entity& editor) {
+	AMFArrayValue behaviorsToSerialize;
+	SendBehaviorListToClient(behaviorsToSerialize);
+
+	GameMessages::UIMessageServerToSingleClient uiMessage;
+	uiMessage.target = editor.GetObjectID();
+	uiMessage.strMessageName = "UpdateBehaviorList";
+	uiMessage.args = std::move(behaviorsToSerialize);
+	uiMessage.SendToClient(editor.GetSystemAddress());
+}
+
+// TODO This is also supposed to serialize the state of the behaviors in progress but those aren't implemented yet
+void ModelComponent::SendBehaviorBlocksToEditor(Entity& editor, const AMFArrayValue& arguments) {
+	BehaviorMessageBase behaviorMsg{ arguments };
+
+	VerifyBehaviors();
+	AMFArrayValue behavior;
+	SendBehaviorBlocksToClient(behaviorMsg.GetBehaviorId(), behavior);
+	GameMessages::UIMessageServerToSingleClient uiMessage;
+	uiMessage.target = editor.GetObjectID();
+	uiMessage.strMessageName = "UpdateBehaviorBlocks";
+	uiMessage.args = std::move(behavior);
+	uiMessage.SendToClient(editor.GetSystemAddress());
+}
+
+void ModelComponent::ProcessControlBehaviorsCommand(Entity& editor, const AMFArrayValue& arguments, const std::string_view command) {
+	BlockDefinitions::Load();
+	if (!BlockDefinitions::Loaded()) return;
+
+	bool needsNewBehaviorID = false;
+
+	if (command == "sendBehaviorListToClient") {
+		SendBehaviorListToEditor(editor);
+	} else if (command == "sendBehaviorBlocksToClient") {
+		SendBehaviorBlocksToEditor(editor, arguments);
+	} else if (command == "modelTypeChanged") {
+		const auto* const modelType = arguments.Get<double>("ModelType");
+		if (!modelType) return;
+
+		auto* const property = PropertyManagementComponent::Instance();
+		if (property) property->SetModelType(*m_Parent, static_cast<int32_t>(modelType->GetValue()));
+		else m_Parent->SetVar<int32_t>(u"modelType", static_cast<int32_t>(modelType->GetValue()));
+	} else if (command == "toggleExecutionUpdates") {
+		// TODO
+	} else if (command == "addStrip") {
+		needsNewBehaviorID = HandleControlBehaviorsMsg<AddStripMessage>(arguments);
+	} else if (command == "removeStrip") {
+		needsNewBehaviorID = HandleControlBehaviorsMsg<RemoveStripMessage>(arguments);
+	} else if (command == "mergeStrips") {
+		needsNewBehaviorID = HandleControlBehaviorsMsg<MergeStripsMessage>(arguments);
+	} else if (command == "splitStrip") {
+		needsNewBehaviorID = HandleControlBehaviorsMsg<SplitStripMessage>(arguments);
+	} else if (command == "updateStripUI") {
+		needsNewBehaviorID = HandleControlBehaviorsMsg<UpdateStripUiMessage>(arguments);
+	} else if (command == "addAction") {
+		needsNewBehaviorID = HandleControlBehaviorsMsg<AddActionMessage>(arguments);
+	} else if (command == "migrateActions") {
+		needsNewBehaviorID = HandleControlBehaviorsMsg<MigrateActionsMessage>(arguments);
+	} else if (command == "rearrangeStrip") {
+		needsNewBehaviorID = HandleControlBehaviorsMsg<RearrangeStripMessage>(arguments);
+	} else if (command == "removeActions") {
+		needsNewBehaviorID = HandleControlBehaviorsMsg<RemoveActionsMessage>(arguments);
+	} else if (command == "updateAction") {
+		needsNewBehaviorID = HandleControlBehaviorsMsg<UpdateActionMessage>(arguments);
+	} else if (command == "rename") {
+		needsNewBehaviorID = HandleControlBehaviorsMsg<RenameMessage>(arguments);
+
+		// Send the list back to the client so the name is updated.
+		SendBehaviorListToEditor(editor);
+	} else if (command == "add") {
+		AddMessage msg{ arguments, editor.GetObjectID() };
+		AddBehavior(msg);
+		SendBehaviorListToEditor(editor);
+	} else if (command == "moveToInventory" || command == "remove") {
+		// both moveToInventory and remove use the same args
+		const bool isRemove = command != "remove";
+		MoveToInventoryMessage msg{ arguments, editor.GetObjectID() };
+		RemoveBehavior(msg, isRemove);
+		auto* characterComponent = editor.GetComponent<CharacterComponent>();
+		if (!characterComponent) return;
+
+		if (!isRemove) {
+			AMFArrayValue args;
+			args.Insert("BehaviorID", std::to_string(msg.GetBehaviorId()));
+			GameMessages::UIMessageServerToSingleClient uiMessage;
+			uiMessage.target = editor.GetObjectID();
+			uiMessage.strMessageName = "BehaviorRemoved";
+			uiMessage.args = std::move(args);
+			uiMessage.SendToClient(characterComponent->GetSystemAddress());
+		}
+
+		SendBehaviorListToEditor(editor);
+	} else {
+		LOG("Unknown behavior command (%s)", command.data());
+	}
+
+	// If we need a new behaviorID, request it and progress the mission for adding a behavior.
+	// "add" takes care of this in the ModelComponent directly so we do not need to do it here for that command.
+	if (needsNewBehaviorID) {
+		RequestUpdatedID(editor, arguments);
+		ProgressAddBehaviorMission(editor);
+	}
 }
 
 Entity* ModelComponent::BehaviorEditor(const GameMessages::NetGameMsgEvent<GameMessages::ControlBehaviors>& event) const {

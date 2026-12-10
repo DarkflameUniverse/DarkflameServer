@@ -56,6 +56,16 @@ public:
 	// The player whose command to a client's ControlBehaviors this is acted on for: the player at its address when it can
 	// build on the property and this model is on it, else nullptr
 	Entity* BehaviorEditor(const GameMessages::NetGameMsgEvent<GameMessages::ControlBehaviors>& event) const;
+
+	/**
+	 * @brief Runs a command of the behavior editor on this model (the editor's list and blocks, adding, editing, renaming
+	 * and removing behaviors, the model's type). Nothing is done until the client's block definitions are read.
+	 *
+	 * @param editor The player that sent the command and gets the answers
+	 * @param arguments The arguments formatted as an AMFArrayValue
+	 * @param command The command to perform
+	 */
+	void ProcessControlBehaviorsCommand(Entity& editor, const AMFArrayValue& arguments, std::string_view command);
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
@@ -209,6 +219,13 @@ public:
 	void RemoveAttack();
 	void DoDamage(const LWOOBJID target);
 private:
+	// Tells the editor the id of a behavior that was new (it was told after the first edit) and the list that has it
+	void RequestUpdatedID(Entity& editor, const AMFArrayValue& arguments);
+
+	// Sends the editor the model's behavior list or the blocks of one behavior (the UI messages the behavior editor shows)
+	void SendBehaviorListToEditor(Entity& editor);
+	void SendBehaviorBlocksToEditor(Entity& editor, const AMFArrayValue& arguments);
+
 	// Degrees per second per unit of behavior speed
 	static constexpr float BASE_ANGULAR_SPEED = 15.0f;
 
