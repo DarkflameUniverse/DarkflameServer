@@ -196,14 +196,6 @@ void RacingControlComponent::LoadPlayerVehicle(Entity* player,
 		destroyableComponent->SetImagination(0);
 	}
 
-	// Setup the vehicle as being possessed by the player.
-	auto* possessableComponent =
-		carEntity->GetComponent<PossessableComponent>();
-
-	if (possessableComponent != nullptr) {
-		possessableComponent->SetPossessor(player->GetObjectID());
-	}
-
 	// Load the vehicle's assemblyPartLOTs for display. Live wrote no assembly id on a race car (the car item's subkey
 	// stays on the item) and no optional parts.
 	auto* moduleAssemblyComponent =
@@ -217,14 +209,6 @@ void RacingControlComponent::LoadPlayerVehicle(Entity* player,
 		if (itr != lnv.end()) {
 			moduleAssemblyComponent->SetAssemblyPartsLOTs(GeneralUtils::ASCIIToUTF16(itr->second->GetValueAsString()));
 		}
-	}
-
-	// Setup the player as possessing the vehicle.
-	auto* possessorComponent = player->GetComponent<PossessorComponent>();
-
-	if (possessorComponent != nullptr) {
-		possessorComponent->SetPossessable(carEntity->GetObjectID());
-		possessorComponent->SetPossessableType(ePossessionType::ATTACHED_VISIBLE); // for racing it's always Attached_Visible
 	}
 
 	// Set the player's current activity as racing.
@@ -252,9 +236,14 @@ void RacingControlComponent::LoadPlayerVehicle(Entity* player,
 		m_DirtyRacingPlayers = true;
 	}
 
-	// Construct and serialize everything when done.
-
+	// As live: every client hears the racer and their car are loaded, then the car is constructed without its driver.
+	// The racer gets in once their client has loaded the car (the car's possessor, then the racer's, in the updates
+	// after the client's ReadyForUpdates for it); for racing the racer is always attached and visible.
+	SendRacerLoaded(m_Parent->GetObjectID(), player->GetObjectID(), carEntity->GetObjectID());
 	Game::entityManager->ConstructEntity(carEntity);
+	if (auto* const possessorComponent = player->GetComponent<PossessorComponent>()) {
+		possessorComponent->PossessWhenReady(carEntity->GetObjectID(), ePossessionType::ATTACHED_VISIBLE);
+	}
 	Game::entityManager->SerializeEntity(player);
 	Game::entityManager->SerializeEntity(m_Parent);
 
@@ -264,7 +253,7 @@ void RacingControlComponent::LoadPlayerVehicle(Entity* player,
 	jetPackMode.Send(UNASSIGNED_SYSTEM_ADDRESS);
 	if (auto* const physics = player->GetComponent<ControllablePhysicsComponent>()) physics->SetJetPackMode(jetPackMode.bUse, jetPackMode.effectID, jetPackMode.bBypassChecks);
 
-	SendVehicleLoaded(m_Parent->GetObjectID(), player->GetObjectID(), carEntity->GetObjectID());
+	SendVehicleRace(carEntity->GetObjectID(), m_Parent->GetObjectID());
 
 	// Make sure everything has the correct position.
 	GameMessages::Teleport(player->GetObjectID(), startPosition, startRotation, true).SendToClient(player->GetSystemAddress());
@@ -949,13 +938,15 @@ void RacingControlComponent::SendCountdownStart(const LWOOBJID raceID) {
 	notifyRacingClient.Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
-void RacingControlComponent::SendVehicleLoaded(const LWOOBJID raceID, const LWOOBJID playerID, const LWOOBJID vehicleID) {
+void RacingControlComponent::SendRacerLoaded(const LWOOBJID raceID, const LWOOBJID playerID, const LWOOBJID vehicleID) {
 	GameMessages::RacingPlayerLoaded playerLoaded;
 	playerLoaded.target = raceID;
 	playerLoaded.playerID = playerID;
 	playerLoaded.vehicleID = vehicleID;
 	playerLoaded.Send(UNASSIGNED_SYSTEM_ADDRESS);
+}
 
+void RacingControlComponent::SendVehicleRace(const LWOOBJID vehicleID, const LWOOBJID raceID) {
 	GameMessages::NotifyVehicleOfRacingObject notifyVehicle;
 	notifyVehicle.target = vehicleID;
 	notifyVehicle.racingObjectID = raceID;

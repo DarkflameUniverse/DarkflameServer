@@ -209,11 +209,16 @@ public:
 	static void SendPlayerExit(LWOOBJID raceID, const RacingPlayerInfo& player);
 
 	/**
-	 * A racer's car being ready, as live: every client is told the racer and their vehicle are loaded (live sent this
-	 * at car load, before the racer's client said it was ready), then the vehicle is given its race. The wheels are
-	 * not locked from here; live never sent the wheel lock state from the server.
+	 * A racer's car being made, as live: every client is told the racer and their vehicle are loaded, before the car's
+	 * construction (and before the racer's client said it was ready). The wheels are not locked from here; live never
+	 * sent the wheel lock state from the server.
 	 */
-	static void SendVehicleLoaded(LWOOBJID raceID, LWOOBJID playerID, LWOOBJID vehicleID);
+	static void SendRacerLoaded(LWOOBJID raceID, LWOOBJID playerID, LWOOBJID vehicleID);
+
+	/**
+	 * Every client is told which race the vehicle is in
+	 */
+	static void SendVehicleRace(LWOOBJID vehicleID, LWOOBJID raceID);
 
 	/**
 	 * Every racer being ready, as live: every client is told the countdown starts (ACTIVITY_START). Nobody's car is
