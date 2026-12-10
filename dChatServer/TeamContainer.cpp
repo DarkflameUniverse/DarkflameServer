@@ -499,6 +499,9 @@ void TeamContainer::PromoteMember(TeamData* team, LWOOBJID newLeader) {
 
 		SendTeamSetLeader(otherMember, newLeader);
 	}
+
+	// The worlds' copies have the new leader too
+	UpdateTeamsOnWorld(team, false);
 }
 
 void TeamContainer::DisbandTeam(TeamData* team, const LWOOBJID causingPlayerID, const std::u16string& causingPlayerName) {
@@ -555,6 +558,13 @@ void TeamContainer::UpdateTeamsOnWorld(TeamData* team, bool deleteTeam) {
 	if (!deleteTeam) {
 		update.lootFlag = team->lootFlag;
 		update.members = team->memberIDs;
+		update.leaderID = team->leaderID;
+		update.local = team->local;
+		// Each member's world, as the clients' off-world flags have it (an offline member: none)
+		for (const auto memberID : team->memberIDs) {
+			const auto& member = Game::playerContainer.GetPlayerData(memberID);
+			update.memberZones.push_back(member ? member.zoneID : LWOZONEID(0, 0, 0));
+		}
 	}
 
 	update.Broadcast();
