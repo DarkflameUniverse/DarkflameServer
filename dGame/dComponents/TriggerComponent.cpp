@@ -5,7 +5,7 @@
 #include "EntityManager.h"
 #include "Game.h"
 #include "dZoneManager.h"
-#include "TeamManager.h"
+#include "TeamsComponent.h"
 #include "eTriggerCommandType.h"
 #include "eMissionTaskType.h"
 #include "ePhysicsEffectType.h"
@@ -204,8 +204,8 @@ std::vector<Entity*> TriggerComponent::GatherTargets(LUTriggers::Command* comman
 	} else if (command->target == "target" && optionalTarget) {
 		entities.push_back(optionalTarget);
 	} else if (command->target == "targetTeam" && optionalTarget) {
-		auto* team = TeamManager::Instance()->GetTeam(optionalTarget->GetObjectID());
-		for (const auto memberId : team->members) {
+		const auto* const team = TeamsComponent::GetTeam(optionalTarget);
+		for (const auto memberId : team ? team->GetMembers() : std::vector<LWOOBJID>{}) {
 			auto* member = Game::entityManager->GetEntity(memberId);
 			if (member) entities.push_back(member);
 		}

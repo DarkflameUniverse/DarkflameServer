@@ -13,7 +13,7 @@
 #include "EntityManager.h"
 #include "CDClientManager.h"
 #include "CDSkillBehaviorTable.h"
-#include "TeamManager.h"
+#include "TeamsComponent.h"
 
 #include <algorithm>
 #include <cmath>
@@ -260,8 +260,8 @@ void BuffComponent::ApplyBuff(const int32_t id, const float duration, const LWOO
 	// Live gave a team buff to each teammate too, as their copy: addedByTeammate, this object as the source,
 	// apply_on_teammates off (buffs 9 and 10 in the 2014 captures)
 	if (applyOnTeammates && !addedByTeammate) {
-		const auto* const team = TeamManager::Instance()->GetTeam(m_Parent->GetObjectID());
-		for (const auto member : team ? team->members : std::vector<LWOOBJID>{}) {
+		const auto* const team = TeamsComponent::GetTeam(m_Parent);
+		for (const auto member : team ? team->GetMembers() : std::vector<LWOOBJID>{}) {
 			if (member == m_Parent->GetObjectID()) continue;
 			auto* const teammate = Game::entityManager->GetEntity(member);
 			auto* const teammateBuffs = teammate ? teammate->GetComponent<BuffComponent>() : nullptr;

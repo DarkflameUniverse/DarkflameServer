@@ -1,7 +1,6 @@
 #include "InventoryMessages.h"
 
 #include "BitStreamUtils.h"
-#include "TeamManager.h"
 #include "EntityManager.h"
 #include "Game.h"
 #include "Entity.h"

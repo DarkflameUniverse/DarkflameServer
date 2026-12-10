@@ -15,7 +15,7 @@
 #include "PhantomPhysicsComponent.h"
 #include "QuickBuildComponent.h"
 #include "eReplicaComponentType.h"
-#include "TeamManager.h"
+#include "TeamsComponent.h"
 #include "ServiceType.h"
 
 BehaviorSyncEntry::BehaviorSyncEntry() {
@@ -391,10 +391,10 @@ void BehaviorContext::FilterTargets(std::vector<Entity*>& targets, std::forward_
 
 		// check if they are a team member
 		if (targetTeam) {
-			auto* team = TeamManager::Instance()->GetTeam(this->caster);
+			const auto* const team = TeamsComponent::GetTeam(this->caster);
 			if (team) {
 				// if we find a team member keep it and continue to skip enemy checks
-				if (std::find(team->members.begin(), team->members.end(), candidate->GetObjectID()) != team->members.end()) {
+				if (team->IsMember(candidate->GetObjectID())) {
 					index++;
 					continue;
 				}

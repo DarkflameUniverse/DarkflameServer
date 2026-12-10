@@ -1,6 +1,6 @@
 #include "TreasureChestDragonServer.h"
 #include "ScriptedActivityComponent.h"
-#include "TeamManager.h"
+#include "TeamsComponent.h"
 #include "EntityManager.h"
 #include "Loot.h"
 
@@ -26,9 +26,9 @@ void TreasureChestDragonServer::OnUse(Entity* self, GameMessages::RequestUseEven
 		return;
 	}
 	
-	auto* team = TeamManager::Instance()->GetTeam(user->GetObjectID());
+	const auto* const team = TeamsComponent::GetTeam(user);
 	
-	Loot::DropActivityLoot(user, self->GetObjectID(), scriptedActivityComponent->GetActivityID(), team ? team->members.size() : 1);
+	Loot::DropActivityLoot(user, self->GetObjectID(), scriptedActivityComponent->GetActivityID(), team ? team->GetMembers().size() : 1);
 
 	self->Smash(self->GetObjectID());
 }

@@ -3,7 +3,7 @@
 #include "EntityManager.h"
 #include "GameMessages.h"
 #include "SkillComponent.h"
-#include "TeamManager.h"
+#include "TeamsComponent.h"
 #include "Loot.h"
 #include "InventoryMessages.h"
 
@@ -23,7 +23,7 @@ void AgSurvivalBuffStation::OnQuickBuildComplete(Entity* self, Entity* target) {
 	self->AddTimer("DropLife", dropLifeTimer);
 	self->AddTimer("Dropimagination", dropImaginationTimer);
 	// Since all survival players should be on the same team, we get the team.
-	auto team = TeamManager::Instance()->GetTeam(target->GetObjectID());
+	const auto* const team = TeamsComponent::GetTeam(target);
 
 	std::vector<LWOOBJID> builderTeam;
 	// Not on a team
@@ -33,7 +33,7 @@ void AgSurvivalBuffStation::OnQuickBuildComplete(Entity* self, Entity* target) {
 		return;
 	}
 
-	for (auto memberID : team->members) {
+	for (auto memberID : team->GetMembers()) {
 		builderTeam.push_back(memberID);
 	}
 	self->SetVar<std::vector<LWOOBJID>>(u"BuilderTeam", builderTeam);

@@ -10,7 +10,7 @@
 #include "CDClientManager.h"
 #include "CDObjectSkillsTable.h"
 #include "RenderComponent.h"
-#include "TeamManager.h"
+#include "TeamsComponent.h"
 #include "ProximityMonitorComponent.h"
 
 void ExplodingAsset::OnStartup(Entity* self) {
@@ -81,10 +81,10 @@ void ExplodingAsset::OnHit(Entity* self, GameMessages::OnHit& msg) {
 		// Technically supposed to get first skill in the skill component but only 1 object in the live game used this.
 		skillComponent->CalculateBehavior(147, 4721, LWOOBJID_EMPTY, true);
 	}
-	const auto* const team = TeamManager::Instance()->GetTeam(attacker->GetObjectID());
+	const auto* const team = TeamsComponent::GetTeam(attacker);
 	// Progress all scripted missions related to this asset
 	if (team) {
-		for (const auto& member : team->members) {
+		for (const auto& member : team->GetMembers()) {
 			auto* const memberEntity = Game::entityManager->GetEntity(member);
 			if (memberEntity) {
 				ProgressPlayerMissions(*self, *memberEntity);
