@@ -1,5 +1,5 @@
 // What the character component keeps of the player besides the character record: the unlocked emotes (<char><ue>)
-// and what unlocking one tells the client.
+// and what unlocking one tells the client, and the world respawn checkpoints (<res>).
 #include "GameDependencies.h"
 
 #include "CDClientDatabase.h"
@@ -117,4 +117,50 @@ TEST_F(CharacterComponentStateTests, UnlockEmote) {
 	ASSERT_EQ(doc.Parse(R"(<obj v="1"><mf/><char/></obj>)"), tinyxml2::XML_SUCCESS);
 	component->WriteSaveData(doc);
 	EXPECT_EQ(Section(Print(doc), "ue"), R"(<ue><e id="356"/></ue>)");
+}
+
+TEST_F(CharacterComponentStateTests, CheckpointsRoundTrip) {
+	tinyxml2::XMLDocument doc;
+	Load(doc, R"(<obj v="1"><mf/><char/><res><r w="1200" x="4" y="5" z="6"/><r w="1100" x="1.5" y="2.5" z="-3.5"/></res></obj>)");
+	EXPECT_TRUE(component->HasBeenToWorld(1100));
+	EXPECT_TRUE(component->HasBeenToWorld(1200));
+	EXPECT_FALSE(component->HasBeenToWorld(1300));
+	EXPECT_EQ(component->GetRespawnPoint(1100), NiPoint3(1.5f, 2.5f, -3.5f));
+	EXPECT_EQ(component->GetRespawnPoint(1300), NiPoint3Constant::ZERO);
+
+	component->SetRespawnPoint(1300, NiPoint3(7.0f, 8.0f, 9.0f));
+	component->WriteSaveData(doc);
+	const auto xml = Section(Print(doc), "res");
+	EXPECT_EQ(xml, R"(<res><r w="1100" x="1.5" y="2.5" z="-3.5"/><r w="1200" x="4" y="5" z="6"/><r w="1300" x="7" y="8" z="9"/></res>)");
+
+	// Loading what was written gives the same checkpoints; the list is replaced, not added to
+	tinyxml2::XMLDocument again;
+	Load(again, R"(<obj v="1"><mf/><char/><res><r w="1300" x="7" y="8" z="9"/></res></obj>)");
+	EXPECT_FALSE(component->HasBeenToWorld(1100));
+	EXPECT_EQ(component->GetRespawnPoint(1300), NiPoint3(7.0f, 8.0f, 9.0f));
+}
+
+// A save from before respawn points has no <res>: no world was visited, and saving adds the empty element
+TEST_F(CharacterComponentStateTests, SaveWithoutCheckpoints) {
+	tinyxml2::XMLDocument doc;
+	Load(doc, R"(<obj v="1"><mf/><char/></obj>)");
+	EXPECT_FALSE(component->HasBeenToWorld(1100));
+	component->WriteSaveData(doc);
+	EXPECT_EQ(Section(Print(doc), "res"), "<res/>");
+}
+
+// The checkpoints of a save without <char> are kept (they used to be read only with a <char>, and the next save
+// wrote an empty <res>)
+TEST_F(CharacterComponentStateTests, CheckpointsOfASaveWithoutCharAreKept) {
+	tinyxml2::XMLDocument doc;
+	Load(doc, R"(<obj v="1"><res><r w="1100" x="1" y="2" z="3"/></res></obj>)");
+	EXPECT_TRUE(component->HasBeenToWorld(1100));
+}
+
+// Reaching a respawn point makes it the checkpoint of the world the player is in
+TEST_F(CharacterComponentStateTests, ReachingARespawnPointSetsTheCheckpoint) {
+	const auto world = Game::zoneManager->GetZone()->GetWorldID();
+	component->SetRespawnPos(NiPoint3(3.0f, 4.0f, 5.0f));
+	EXPECT_TRUE(component->HasBeenToWorld(world));
+	EXPECT_EQ(component->GetRespawnPoint(world), NiPoint3(3.0f, 4.0f, 5.0f));
 }

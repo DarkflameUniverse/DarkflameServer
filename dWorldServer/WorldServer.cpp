@@ -1074,7 +1074,7 @@ void ReloadPlayerInPlace(const SystemAddress& sysAddr, Entity& player, Character
 	if (auto* const ghostComponent = player.GetComponent<GhostComponent>()) ghostComponent->ForgetObservedEntities();
 	Game::entityManager->ConstructAllEntities(sysAddr);
 
-	const auto respawnPoint = character.GetRespawnPoint(Game::zoneManager->GetZone()->GetWorldID());
+	const auto respawnPoint = characterComponent->GetRespawnPoint(Game::zoneManager->GetZone()->GetWorldID());
 	GameMessages::SendDoneLoading(player.GetObjectID(), respawnPoint, player.GetPosition(), player.GetRotation(), sysAddr);
 }
 
@@ -1233,7 +1233,7 @@ void LoadPlayer(const SystemAddress& sysAddr) {
 			ClientPackets::ServerStates serverStates;
 			serverStates.Send(sysAddr);
 
-			const auto respawnPoint = player->GetCharacter()->GetRespawnPoint(Game::zoneManager->GetZone()->GetWorldID());
+			const auto respawnPoint = characterComponent->GetRespawnPoint(Game::zoneManager->GetZone()->GetWorldID());
 			const auto spawnPosition = player->GetPosition();
 			const auto spawnRotation = player->GetRotation();
 

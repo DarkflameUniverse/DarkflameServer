@@ -257,10 +257,10 @@ void Character::SaveXMLToDatabase() {
 
 	}
 
-	// <flag> stays where saves have always had it, before <res>: made here when missing, filled by the flag component
+	// <flag> stays where saves have always had it: made here when missing, filled by the flag component
 	if (!obj->FirstChildElement("flag")) obj->LinkEndChild(m_Doc.NewElement("flag"));
-
-	SaveXmlRespawnCheckpoints();
+	// and <res> after it, filled by the character component
+	if (!obj->FirstChildElement("res")) obj->LinkEndChild(m_Doc.NewElement("res"));
 
 	m_OurEntity->UpdateXMLDoc(m_Doc);
 
@@ -315,55 +315,6 @@ void Character::OnStaleSave() {
 	}
 }
 
-void Character::SaveXmlRespawnCheckpoints() {
-	//Export our respawn points:
-	auto* const obj = m_Doc.FirstChildElement("obj");
-	if (!obj) return;
-
-	auto* points = obj->FirstChildElement("res");
-	if (!points) {
-		points = m_Doc.NewElement("res");
-		obj->LinkEndChild(points);
-	}
-
-	points->DeleteChildren();
-	for (const auto& point : m_WorldRespawnCheckpoints) {
-		auto* r = m_Doc.NewElement("r");
-		r->SetAttribute("w", point.first);
-
-		r->SetAttribute("x", point.second.x);
-		r->SetAttribute("y", point.second.y);
-		r->SetAttribute("z", point.second.z);
-
-		points->LinkEndChild(r);
-	}
-}
-
-void Character::LoadXmlRespawnCheckpoints() {
-	m_WorldRespawnCheckpoints.clear();
-
-	auto* points = GetXmlObjChild("res");
-	if (!points) {
-		return;
-	}
-
-	auto* r = points->FirstChildElement("r");
-	while (r != nullptr) {
-		int32_t map = 0;
-		NiPoint3 point = NiPoint3Constant::ZERO;
-
-		r->QueryAttribute("w", &map);
-		r->QueryAttribute("x", &point.x);
-		r->QueryAttribute("y", &point.y);
-		r->QueryAttribute("z", &point.z);
-
-		r = r->NextSiblingElement("r");
-
-		m_WorldRespawnCheckpoints[map] = point;
-	}
-
-}
-
 void Character::OnZoneLoad() {
 	if (m_OurEntity == nullptr) {
 		return;
@@ -396,18 +347,6 @@ ePermissionMap Character::GetPermissionMap() const {
 
 bool Character::HasPermission(ePermissionMap permission) const {
 	return (static_cast<uint64_t>(m_PermissionMap) & static_cast<uint64_t>(permission)) != 0;
-}
-
-void Character::SetRespawnPoint(LWOMAPID map, const NiPoint3& point) {
-	m_WorldRespawnCheckpoints[map] = point;
-}
-
-const NiPoint3& Character::GetRespawnPoint(LWOMAPID map) const {
-	const auto& pair = m_WorldRespawnCheckpoints.find(map);
-
-	if (pair == m_WorldRespawnCheckpoints.end()) return NiPoint3Constant::ZERO;
-
-	return pair->second;
 }
 
 CoinSource CoinSource::Object(const Entity& source) {
@@ -456,10 +395,6 @@ void Character::SetCoins(int64_t newCoins, eLootSourceType lootSource, const Coi
 	// Live followed every coin gain with CurrencyCollected (the amount gained); losses had none
 	auto* characterComponent = entity->GetComponent<CharacterComponent>();
 	if (gained > 0 && characterComponent) characterComponent->UpdatePlayerStatistic(CurrencyCollected, gained);
-}
-
-bool Character::HasBeenToWorld(LWOMAPID mapID) const {
-	return m_WorldRespawnCheckpoints.find(mapID) != m_WorldRespawnCheckpoints.end();
 }
 
 void Character::SendMuteNotice() const {
