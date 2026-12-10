@@ -7,18 +7,15 @@
 #include "BackupFiles.h"
 #include "Totp.h"
 #include "sqlite3.h"
+#include "../TestTempDir.h"
 
 namespace fs = std::filesystem;
 
 namespace {
 	class TempFolder {
 	public:
-		TempFolder() {
-			std::random_device random;
-			path = fs::temp_directory_path() / ("dlu-backup-test-" + std::to_string(random()));
-			fs::create_directories(path);
-		}
-		~TempFolder() { std::error_code ec; fs::remove_all(path, ec); }
+		TempFolder() : temp("backup"), path(temp.Path()) {}
+		TestTempDir temp;
 		fs::path path;
 	};
 

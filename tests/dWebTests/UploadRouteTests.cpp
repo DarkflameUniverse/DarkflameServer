@@ -11,6 +11,7 @@
 #include "Game.h"
 #include "Web.h"
 #include "eHTTPMethod.h"
+#include "../TestTempDir.h"
 
 /**
  * Upload routes (Web::RegisterUploadRoute) over a real connection: the test starts the web server on a loopback
@@ -32,6 +33,7 @@ namespace {
 	};
 	Seen g_Seen;
 	std::filesystem::path g_Dir;
+	std::unique_ptr<TestTempDir> g_Temp;
 	bool g_Started = false;
 
 	// Refuses a request that says so, before its body
@@ -91,9 +93,8 @@ namespace {
 	class UploadRouteTests : public ::testing::Test {
 	protected:
 		static void SetUpTestSuite() {
-			g_Dir = std::filesystem::temp_directory_path() / ("dlu-upload-route-tests-" + std::to_string(getpid()));
-			std::filesystem::remove_all(g_Dir);
-			std::filesystem::create_directories(g_Dir);
+			g_Temp = std::make_unique<TestTempDir>("upload_route");
+			g_Dir = g_Temp->Path();
 			for (uint32_t attempt = 0; attempt < 20 && !g_Started; ++attempt) {
 				g_Port = 38000 + (static_cast<uint32_t>(getpid()) * 7 + attempt * 131) % 2000;
 				g_Started = Game::web.Startup("127.0.0.1", g_Port);
@@ -116,7 +117,7 @@ namespace {
 		}
 		static void TearDownTestSuite() {
 			if (g_Started) Game::web.Shutdown();
-			std::filesystem::remove_all(g_Dir);
+			g_Temp.reset();
 		}
 		void SetUp() override {
 			if (!g_Started) GTEST_SKIP() << "No loopback port could be had";

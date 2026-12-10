@@ -2,6 +2,7 @@
 #include <filesystem>
 #include "Game.h"
 #include "Logger.h"
+#include "../TestTempDir.h"
 
 class dConfig;
 
@@ -14,14 +15,19 @@ namespace Game {
 class WebTestEnvironment : public ::testing::Environment {
 public:
 	void SetUp() override {
-		const auto path = std::filesystem::temp_directory_path() / "dWebTests.log";
+		m_Temp = std::make_unique<TestTempDir>("dWebTests");
+		const auto path = *m_Temp / "dWebTests.log";
 		Game::logger = new Logger(path.string(), false, false);
 	}
 
 	void TearDown() override {
 		delete Game::logger;
 		Game::logger = nullptr;
+		m_Temp.reset();
 	}
+
+private:
+	std::unique_ptr<TestTempDir> m_Temp;
 };
 
 static const auto* const g_Environment = ::testing::AddGlobalTestEnvironment(new WebTestEnvironment());

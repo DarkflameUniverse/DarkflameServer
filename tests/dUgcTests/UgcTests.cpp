@@ -30,6 +30,7 @@
 #include "Sd0.h"
 #include "ZCompression.h"
 #include "json.hpp"
+#include "../TestTempDir.h"
 
 class Logger;
 class dConfig;
@@ -59,12 +60,8 @@ namespace {
 	}
 
 	std::filesystem::path TempFolder(const std::string& name) {
-		// One folder per test and process: ctest runs the tests in parallel processes
-		const auto* test = ::testing::UnitTest::GetInstance()->current_test_info();
-		auto path = std::filesystem::temp_directory_path() / ("dlu_ugc_test_" + name + "_" + (test ? std::string(test->name()) : std::string()) + "_" + std::to_string(::getpid()));
-		std::filesystem::remove_all(path);
-		std::filesystem::create_directories(path);
-		return path;
+		// One folder per call, test and process: ctest runs the tests in parallel processes
+		return TestTempDir::Scratch("ugc_" + name);
 	}
 
 	// A res folder with brick 3001 (a 1x1x1 box) and brick 3002 (a big box)

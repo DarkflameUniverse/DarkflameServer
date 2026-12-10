@@ -8,6 +8,7 @@
 
 #include "LogBundle.h"
 #include "ZCompression.h"
+#include "../TestTempDir.h"
 
 namespace fs = std::filesystem;
 using namespace LogBundle;
@@ -61,13 +62,10 @@ namespace {
 	class LogBundleTest : public ::testing::Test {
 	protected:
 		void SetUp() override {
-			m_Root = fs::temp_directory_path() / ("log_bundle_test_" + std::to_string(::testing::UnitTest::GetInstance()->random_seed()) + "_" +
-				::testing::UnitTest::GetInstance()->current_test_info()->name());
-			fs::remove_all(m_Root);
+			m_Root = m_Temp.Path();
 			fs::create_directories(m_Root / "logs");
 			fs::create_directories(m_Root / "dumps");
 		}
-		void TearDown() override { fs::remove_all(m_Root); }
 
 		fs::path Make(const fs::path& relative, const std::string& content, int64_t written) {
 			const auto path = m_Root / relative;
@@ -83,6 +81,7 @@ namespace {
 			return names;
 		}
 
+		TestTempDir m_Temp{ "log_bundle" };
 		fs::path m_Root;
 	};
 

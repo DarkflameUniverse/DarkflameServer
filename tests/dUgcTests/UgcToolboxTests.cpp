@@ -16,14 +16,11 @@
 #include "UgcToolbox.h"
 #include "UgcToolboxProtocol.h"
 #include "json.hpp"
+#include "../TestTempDir.h"
 
 namespace {
 	std::filesystem::path Folder(const std::string& name) {
-		const auto* test = ::testing::UnitTest::GetInstance()->current_test_info();
-		auto path = std::filesystem::temp_directory_path() / ("dlu_toolbox_test_" + name + "_" + (test ? std::string(test->name()) : std::string()) + "_" + std::to_string(::getpid()));
-		std::filesystem::remove_all(path);
-		std::filesystem::create_directories(path);
-		return path;
+		return TestTempDir::Scratch("toolbox_" + name);
 	}
 
 	void WriteFile(const std::filesystem::path& path, const std::string& text) {
@@ -352,7 +349,7 @@ TEST(UgcToolboxIntegration, MakesAModelWithLuToolbox) {
 	config.scripts = env("DLU_TEST_TOOLBOX_SCRIPTS");
 	config.res = env("DLU_TEST_CLIENT_RES");
 	config.worker = DLU_TOOLBOX_WORKER;
-	const auto root = std::filesystem::temp_directory_path() / "dlu_toolbox_integration";
+	const auto root = TestTempDir::Scratch("toolbox_integration");
 	config.brickdb = env("DLU_TEST_TOOLBOX_BRICKDB").empty() ? root / "brickdb" : std::filesystem::path(env("DLU_TEST_TOOLBOX_BRICKDB"));
 	config.work = root / "work";
 	config.threads = 2;

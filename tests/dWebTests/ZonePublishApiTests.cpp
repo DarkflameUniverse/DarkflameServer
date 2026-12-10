@@ -8,6 +8,7 @@
 #include "Permissions.h"
 #include "ZonePublishAuth.h"
 #include "ZonePublishRoutes.h"
+#include "../TestTempDir.h"
 
 using namespace ZonePublishAuth;
 
@@ -176,13 +177,9 @@ TEST(ZonePublishProgressTests, AReloadIsDoneOnceMasterTookItAndNothingIsPending)
 
 namespace {
 	struct MultipartFixture : ::testing::Test {
+		TestTempDir temp{ "multipart" };
 		std::filesystem::path dir;
-		void SetUp() override {
-			dir = std::filesystem::temp_directory_path() / ("dlu-multipart-" + std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()));
-			std::filesystem::remove_all(dir);
-			std::filesystem::create_directories(dir);
-		}
-		void TearDown() override { std::filesystem::remove_all(dir); }
+		void SetUp() override { dir = temp.Path(); }
 		MultipartFile::eError Split(const std::string& body, std::vector<MultipartFile::Part>& parts, MultipartFile::Limits limits = {}) {
 			std::ofstream(dir / "body", std::ios::binary) << body;
 			return MultipartFile::Split(dir / "body", "XYZ", dir, limits, parts);

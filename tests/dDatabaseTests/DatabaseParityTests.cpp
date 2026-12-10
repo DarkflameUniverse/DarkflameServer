@@ -36,6 +36,7 @@
 #include "MySQLDatabase.h"
 #include "SQLiteDatabase.h"
 #include "json.hpp"
+#include "../TestTempDir.h"
 
 namespace Game {
 	Logger* logger = nullptr;
@@ -139,6 +140,7 @@ namespace {
 	std::string g_SetupError;
 	std::filesystem::path g_LogPath;
 	std::filesystem::path g_SqlitePath;
+	std::unique_ptr<TestTempDir> g_Temp;
 	std::string g_MysqlDatabase;
 	std::map<std::string, std::vector<std::string>> g_MigrationErrors; // backend -> errors logged while migrating
 
@@ -191,8 +193,8 @@ namespace {
 	class ParityEnvironment : public ::testing::Environment {
 	public:
 		void SetUp() override {
-			g_LogPath = std::filesystem::temp_directory_path() / ("dDatabaseTests_" + std::to_string(getpid()) + ".log");
-			std::filesystem::remove(g_LogPath);
+			g_Temp = std::make_unique<TestTempDir>("dDatabaseTests");
+			g_LogPath = *g_Temp / "database.log";
 			Game::logger = new Logger(g_LogPath.string(), false, false);
 
 			if (!std::getenv("DLU_TEST_MYSQL_HOST")) {
@@ -217,8 +219,7 @@ namespace {
 				return;
 			}
 
-			g_SqlitePath = std::filesystem::temp_directory_path() / ("dDatabaseTests_" + std::to_string(getpid()) + ".sqlite");
-			for (const auto* suffix : { "", "-wal", "-shm" }) std::filesystem::remove(g_SqlitePath.string() + suffix);
+			g_SqlitePath = *g_Temp / "database.sqlite";
 
 			// The servers' connection code reads these through the config; environment values win over the ini files
 			setenv("MYSQL_HOST", std::getenv("DLU_TEST_MYSQL_HOST"), 1);
@@ -253,13 +254,11 @@ namespace {
 					std::unique_ptr<sql::Statement>(raw->createStatement())->execute(("DROP DATABASE IF EXISTS `" + g_MysqlDatabase + "`;").c_str());
 				} catch (const std::exception&) {}
 			}
-			if (!g_SqlitePath.empty()) {
-				for (const auto* suffix : { "", "-wal", "-shm" }) std::filesystem::remove(g_SqlitePath.string() + suffix);
-			}
 			delete Game::config;
 			Game::config = nullptr;
 			delete Game::logger;
 			Game::logger = nullptr;
+			g_Temp.reset();
 		}
 	};
 
