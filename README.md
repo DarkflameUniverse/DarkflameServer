@@ -100,6 +100,10 @@ A web dashboard for running and moderating a server, started and supervised by m
   Pets: the player's pet list and its `<pet>` save, the pet that is out, summoning and sending it back belong to the
   player's pet control component, and the pet being tamed to the player's pet taming component (no more static pet
   maps); the saved `<pet>` section is unchanged, with round trip tests.
+  Player flags: the flags, session flags and their logic (mission progress, the client notice, retroactive flags)
+  belong to the flag component, which loads and saves `<flag>`; the unlocked emotes, world respawn checkpoints and the
+  nameplate belong to the character component, flying is the physics' jetpack mode, and the zone-load fixes run from
+  the flag and inventory components. The whole saved character xml is pinned by tests and unchanged.
 * **Replica updates as live wrote them (2026-12-09):** the blocks live wrote differently now match it: an enemy's
   combat AI with its 0 health, a player's forced movement with the current activity, no combat AI in a tamed pet's
   construction, the driver's ping and wheel lock in vehicle frames, a sound trigger's mixer result, and the shooting
