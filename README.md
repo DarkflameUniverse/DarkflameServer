@@ -172,6 +172,15 @@ A web dashboard for running and moderating a server, started and supervised by m
   static table read on the first command; without them, or without a client, commands do nothing. Pinned by tests
   before the move (totals, caps, rows written; every command's effect, the messages sent back and the saved
   behaviors loading back); nothing changed in play.
+  Script state per object (2026-12-10): a script file is loaded once and shared by every object running it, so state
+  a script kept in members reached every object with that script. As in the client, where each object runs its own
+  copy of its script, that state is now the object's own (self variables, as the original scripts keep it): the
+  console teleports' transferring players, the NS choice doors' box (built for each use, so it names the door used
+  and always lists both worlds), the NT tubes' players being teleported (now marked, so entering again during a
+  teleport starts nothing; cleared when the player loads in), the NT imagination beams' players and waits, the AG ship
+  consoles' sparking, the jet radar's builder and in-use flag, and the FV gate guards (found through their group, so
+  every guard of the other kind laughs). The GF organ's in-use flag is a network variable, which the client's organ
+  script reads. Pinned by tests with two objects on one script before each change.
 * **Replica updates as live wrote them (2026-12-09):** the blocks live wrote differently now match it: an enemy's
   combat AI with its 0 health, a player's forced movement with the current activity, no combat AI in a tamed pet's
   construction, the driver's ping and wheel lock in vehicle frames, a sound trigger's mixer result, and the shooting
