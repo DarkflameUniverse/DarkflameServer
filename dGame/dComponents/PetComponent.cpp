@@ -15,6 +15,7 @@
 #include "CharacterComponent.h"
 #include "InventoryComponent.h"
 #include "PetControlComponent.h"
+#include "PlayerPetTamingComponent.h"
 #include "Item.h"
 #include "MissionComponent.h"
 #include "User.h"
@@ -48,7 +49,6 @@
 #include "ObjectLoadState.h"
 #include "PathfindingComponent.h"
 
-std::unordered_map<LWOOBJID, LWOOBJID> PetComponent::currentActivities{};
 
 /**
  * Maps all the pet lots to a flag indicating that the player has caught it. All basic pets have been guessed by ObjID
@@ -269,7 +269,7 @@ bool PetComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
 	SetStatus(5);
 	Game::entityManager->SerializeEntity(m_Parent);
 
-	currentActivities.insert_or_assign(m_Tamer, m_Parent->GetObjectID());
+	if (auto* const taming = originator->GetComponent<PlayerPetTamingComponent>()) taming->SetTamingPet(m_Parent->GetObjectID());
 
 	// Notify the start of a pet taming minigame
 	NotifyScriptOfTaming(originator, ePetTamingNotifyType::BEGIN);
@@ -809,7 +809,7 @@ void PetComponent::RequestSetPetName(std::u16string name) {
 		modelEntity->Smash(m_Tamer);
 	}
 
-	currentActivities.erase(m_Tamer);
+	if (auto* const taming = tamer->GetComponent<PlayerPetTamingComponent>()) taming->ClearTamingPet(m_Parent->GetObjectID());
 
 	m_Tamer = LWOOBJID_EMPTY;
 
@@ -854,7 +854,7 @@ void PetComponent::ClientExitTamingMinigame(bool voluntaryExit) {
 
 	GameMessages::TerminateInteraction(m_Tamer, eTerminateType::FROM_INTERACTION, m_Parent->GetObjectID()).Send(UNASSIGNED_SYSTEM_ADDRESS);
 
-	currentActivities.erase(m_Tamer);
+	if (auto* const taming = tamer->GetComponent<PlayerPetTamingComponent>()) taming->ClearTamingPet(m_Parent->GetObjectID());
 
 	SetStatus(67108866);
 	m_Tamer = LWOOBJID_EMPTY;
@@ -910,7 +910,7 @@ void PetComponent::ClientFailTamingMinigame() {
 
 	GameMessages::TerminateInteraction(m_Tamer, eTerminateType::FROM_INTERACTION, m_Parent->GetObjectID()).Send(UNASSIGNED_SYSTEM_ADDRESS);
 
-	currentActivities.erase(m_Tamer);
+	if (auto* const taming = tamer->GetComponent<PlayerPetTamingComponent>()) taming->ClearTamingPet(m_Parent->GetObjectID());
 
 	SetStatus(67108866);
 	m_Tamer = LWOOBJID_EMPTY;
@@ -1428,21 +1428,9 @@ void PetComponent::SetAbility(ePetAbilityType value) {
 }
 
 PetComponent* PetComponent::GetTamingPet(LWOOBJID tamer) {
-	const auto& pair = currentActivities.find(tamer);
-
-	if (pair == currentActivities.end()) {
-		return nullptr;
-	}
-
-	auto* entity = Game::entityManager->GetEntity(pair->second);
-
-	if (entity == nullptr) {
-		currentActivities.erase(tamer);
-
-		return nullptr;
-	}
-
-	return entity->GetComponent<PetComponent>();
+	auto* const player = Game::entityManager->GetEntity(tamer);
+	const auto* const taming = player ? player->GetComponent<PlayerPetTamingComponent>() : nullptr;
+	return taming ? taming->GetTamingPet() : nullptr;
 }
 
 PetComponent* PetComponent::GetActivePet(LWOOBJID owner) {

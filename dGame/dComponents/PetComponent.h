@@ -344,11 +344,6 @@ private:
 	};
 
 	/**
-	 * Cache of all the pets that are currently being tamed, indexed by tamer
-	 */
-	static std::unordered_map<LWOOBJID, LWOOBJID> currentActivities;
-
-	/**
 	 * The ID of the model that was built to complete the taming minigame for this pet
 	 */
 	LWOOBJID m_ModelId;

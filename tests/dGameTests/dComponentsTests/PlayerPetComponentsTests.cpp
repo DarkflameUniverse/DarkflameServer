@@ -80,7 +80,6 @@ protected:
 
 	void TearDown() override {
 		for (const auto id : { TAMER, OTHER, PET }) Game::entityManager->_removeEntity(id);
-		PetComponent::currentActivities.clear();
 		pet.reset();
 		tamer.reset();
 		other.reset();
@@ -96,7 +95,7 @@ protected:
 
 	void SetTaming(const LWOOBJID who) {
 		petComponent->m_Tamer = who;
-		PetComponent::currentActivities.insert_or_assign(who, PET);
+		Game::entityManager->GetEntity(who)->GetComponent<PlayerPetTamingComponent>()->SetTamingPet(PET);
 	}
 
 	void SetOut(const LWOOBJID owner) {
@@ -105,8 +104,8 @@ protected:
 	}
 
 	void ClearTaming() {
+		if (auto* const taming = Game::entityManager->GetEntity(petComponent->m_Tamer)->GetComponent<PlayerPetTamingComponent>()) taming->ClearTamingPet(PET);
 		petComponent->m_Tamer = LWOOBJID_EMPTY;
-		PetComponent::currentActivities.clear();
 	}
 
 	bool IsDespawning() const { return petComponent->m_Despawning; }
@@ -173,6 +172,7 @@ TEST_F(PlayerPetReceivedTests, TheTamingMessagesAreHeardOnlyFromThePlayerTamingT
 	auto sent = Capture([&] { EXPECT_TRUE(Deliver(exit, *tamer, tamer.get())); });
 	EXPECT_FALSE(SentGameMessages<GameMessages::NotifyPetTamingMinigame>(sent).empty());
 	EXPECT_FALSE(IsTamedBy(TAMER)); // the minigame ended
+	EXPECT_EQ(tamer->GetComponent<PlayerPetTamingComponent>()->GetTamingPet(), nullptr);
 	EXPECT_FALSE(Deliver(exit, *tamer, tamer.get()));
 }
 
@@ -330,4 +330,46 @@ TEST_F(PlayerPetReceivedTests, SummoningThePetThatIsOutSendsItBack) {
 	EXPECT_TRUE(IsDespawning());
 	EXPECT_EQ(tamer->GetComponent<PetControlComponent>()->GetActivePet(), nullptr);
 	EXPECT_EQ(Game::entityManager->GetEntitiesByLOT(PET_LOT).size(), entitiesBefore); // no new pet
+}
+
+// Two players taming two pets: each player's taming is their own, and one ending leaves the other's
+TEST_F(PlayerPetReceivedTests, TwoPlayersTameDifferentPets) {
+	constexpr LWOOBJID SECOND = PET + 1;
+	info.lot = PET_LOT;
+	Entity second(SECOND, info);
+	auto* const secondPet = second.AddComponent<PetComponent>(1);
+	Game::entityManager->_addEntity(&second);
+
+	auto* const tamerTaming = tamer->GetComponent<PlayerPetTamingComponent>();
+	auto* const otherTaming = other->GetComponent<PlayerPetTamingComponent>();
+	SetTaming(TAMER);
+	otherTaming->SetTamingPet(SECOND);
+	EXPECT_EQ(tamerTaming->GetTamingPet(), petComponent);
+	EXPECT_EQ(otherTaming->GetTamingPet(), secondPet);
+	EXPECT_EQ(PetComponent::GetTamingPet(TAMER), petComponent);
+	EXPECT_EQ(PetComponent::GetTamingPet(OTHER), secondPet);
+
+	// the tamer leaves the minigame: the other player is still taming theirs
+	GameMessages::ClientExitTamingMinigame exit;
+	EXPECT_TRUE(Deliver(exit, *tamer, tamer.get()));
+	EXPECT_EQ(tamerTaming->GetTamingPet(), nullptr);
+	EXPECT_EQ(otherTaming->GetTamingPet(), secondPet);
+
+	// a pet that is not theirs ending changes nothing
+	otherTaming->ClearTamingPet(PET);
+	EXPECT_EQ(otherTaming->GetTamingPet(), secondPet);
+
+	Game::entityManager->_removeEntity(SECOND);
+	EXPECT_EQ(otherTaming->GetTamingPet(), nullptr); // gone from the zone
+}
+
+// The tamer leaves the zone mid-taming: nothing of it is left with the other player
+TEST_F(PlayerPetReceivedTests, ATamerLeavingMidTamingLeavesNothingBehind) {
+	SetTaming(TAMER);
+	Game::entityManager->_removeEntity(TAMER);
+	tamer.reset();
+	EXPECT_EQ(PetComponent::GetTamingPet(TAMER), nullptr);
+	EXPECT_EQ(other->GetComponent<PlayerPetTamingComponent>()->GetTamingPet(), nullptr);
+	GameMessages::ClientExitTamingMinigame exit;
+	EXPECT_FALSE(Deliver(exit, *other, other.get()));
 }
