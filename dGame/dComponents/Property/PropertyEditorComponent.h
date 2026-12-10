@@ -14,6 +14,7 @@ namespace GameMessages {
 	struct UpdatePropertyOrModelForFilterCheck;
 	struct BuildModeSet;
 	struct DoneArrangingWithItem;
+	struct SetBuildMode;
 }
 
 class PropertyManagementComponent;
@@ -36,6 +37,10 @@ public:
 	bool IsBuilding() const { return m_BuildMode; }
 	void SetBuildMode(bool buildMode);
 	static bool InBuildMode(const Entity* player);
+
+	// The player goes into or out of build mode at buildArea (the client's SetBuildMode, which names them) and is told
+	// so alone (SetBuildModeConfirmed). The caller (the area's component) has decided that they may.
+	void ConfirmBuildMode(Entity& buildArea, const GameMessages::SetBuildMode& msg);
 
 	// The player is done arranging at buildArea (a plaque or a build border): the items they built with (TEMP_MODELS) go
 	// back to their models, and, when they are still arranging (`arranging`) and picked something new, the client is told

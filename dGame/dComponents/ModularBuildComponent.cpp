@@ -1,6 +1,7 @@
 #include "ModularBuildComponent.h"
 
 #include "BuildBorderComponent.h"
+#include "PropertyEditorComponent.h"
 #include "BuildingMessages.h"
 #include "CDClientManager.h"
 #include "CDModularBuildComponentTable.h"
@@ -135,7 +136,8 @@ bool ModularBuildComponent::MsgModularBuildFinish(GameMessages::NetGameMsgEvent<
 bool ModularBuildComponent::MsgSetBuildMode(GameMessages::NetGameMsgEvent<GameMessages::SetBuildMode>& event) {
 	// A player sets their own build mode
 	auto* const player = event.sender;
-	if (!player || player->GetObjectID() != event.msg.playerId || !player->GetCharacter()) {
+	auto* const editor = player ? player->GetComponent<PropertyEditorComponent>() : nullptr;
+	if (!editor || player->GetObjectID() != event.msg.playerId) {
 		LOG("Player %llu of a build mode change is not the player that sent it", event.msg.playerId);
 		return false;
 	}
@@ -143,6 +145,6 @@ bool ModularBuildComponent::MsgSetBuildMode(GameMessages::NetGameMsgEvent<GameMe
 	const auto* const border = m_Parent->GetComponent<BuildBorderComponent>();
 	if (event.msg.start && (!border || !border->HasUser(*player))) return false;
 
-	GameMessages::ConfirmBuildMode(*m_Parent, *player, event.msg);
+	editor->ConfirmBuildMode(*m_Parent, event.msg);
 	return true;
 }

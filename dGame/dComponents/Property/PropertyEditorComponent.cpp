@@ -33,6 +33,28 @@ bool PropertyEditorComponent::InBuildMode(const Entity* const player) {
 	return editor && editor->IsBuilding();
 }
 
+void PropertyEditorComponent::ConfirmBuildMode(Entity& buildArea, const GameMessages::SetBuildMode& msg) {
+	auto confirmedStartPos = msg.startPos;
+	if (confirmedStartPos == NiPoint3Constant::ZERO) {
+		confirmedStartPos = m_Parent->GetPosition();
+	}
+
+	SetBuildMode(msg.start);
+
+	LOG("Sending build mode confirm (%i): (%d) (%i) (%d) (%i) (%llu)", buildArea.GetLOT(), msg.start, msg.distanceType, msg.modePaused, msg.modeValue, msg.playerId);
+
+	GameMessages::SetBuildModeConfirmed confirmed;
+	confirmed.target = buildArea.GetObjectID();
+	confirmed.start = msg.start;
+	confirmed.warnVisitors = !msg.start; // as a live server answered: false going in, true coming out
+	confirmed.modePaused = msg.modePaused;
+	confirmed.modeValue = msg.modeValue;
+	confirmed.playerId = msg.playerId;
+	confirmed.startPos = confirmedStartPos;
+	// Only the builder: another player building on the same property must not be put in (or out of) build mode
+	confirmed.Send(m_Parent->GetSystemAddress());
+}
+
 void PropertyEditorComponent::ArrangingDone(Entity& buildArea, const GameMessages::DoneArrangingWithItem& msg, const bool arranging) {
 	auto* const inv = m_Parent->GetComponent<InventoryComponent>();
 	if (!inv) return;
