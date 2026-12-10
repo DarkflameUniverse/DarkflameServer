@@ -14,6 +14,7 @@
 #include "CDActivityRewardsTable.h"
 #include "CDCurrencyTableTable.h"
 #include "Character.h"
+#include "CharacterComponent.h"
 #include "Entity.h"
 #include "GameMessages.h"
 #include "GeneralUtils.h"
@@ -593,9 +594,8 @@ void Loot::GiveActivityLoot(Entity* player, const LWOOBJID source, uint32_t acti
 
 	uint32_t coins = static_cast<uint32_t>(minCoins + GeneralUtils::GenerateRandomNumber<float>(0, 1) * (maxCoins - minCoins));
 
-	auto* character = player->GetCharacter();
-
-	character->SetCoins(character->GetCoins() + coins, eLootSourceType::ACTIVITY, CoinSource::Object(*player));
+	auto* const characterComponent = player->GetComponent<CharacterComponent>();
+	if (characterComponent) characterComponent->SetCoins(characterComponent->GetCoins() + coins, eLootSourceType::ACTIVITY, CoinSource::Object(*player));
 }
 
 namespace {
