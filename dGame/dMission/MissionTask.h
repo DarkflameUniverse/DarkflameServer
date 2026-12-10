@@ -109,6 +109,9 @@ public:
 	 */
 	std::vector<uint32_t> GetAllTargets() const;
 
+	// The target group and the target, each value once: a target that is also in the group is one target
+	std::vector<uint32_t> GetDistinctTargets() const;
+
 	/**
 	 * Returns whether the value is in the list of target values of this task
 	 * @param value the value to check for
