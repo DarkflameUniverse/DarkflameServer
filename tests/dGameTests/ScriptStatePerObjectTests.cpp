@@ -350,8 +350,8 @@ TEST_F(ScriptStatePerObjectTests, JetEffectBuilderIsTheRadarsOwn) {
 	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::NOTIFY_CLIENT_OBJECT), 2u);
 }
 
-// L_FV_NINJA_GUARDS: a roar at one guard makes the guards of the other kind laugh
-TEST_F(ScriptStatePerObjectTests, NinjaGuardLaughsWithTheLastStartedGuard) {
+// L_FV_NINJA_GUARDS: a roar at one guard makes every guard of the other kind laugh (found through the guards' group)
+TEST_F(ScriptStatePerObjectTests, NinjaGuardsLaughThroughTheirGroup) {
 	FvNinjaGuard script;
 	auto& left = MakeObject(&script, 7412);
 	auto& right = MakeObject(&script, 11128);
@@ -359,30 +359,52 @@ TEST_F(ScriptStatePerObjectTests, NinjaGuardLaughsWithTheLastStartedGuard) {
 	for (auto* const guard : { &left, &right, &otherRight }) {
 		guard->AddComponent<RenderComponent>(-1);
 		script.OnStartup(guard);
+		EXPECT_EQ(guard->GetGroups(), std::vector<std::string>{ "ninjaguard" });
 	}
-	Server().ClearSentPackets();
+	const auto played = [this](const std::u16string& animation) {
+		std::vector<LWOOBJID> targets;
+		for (const auto& sent : GameMessageTestUtils::SentGameMessages<GameMessages::PlayAnimation>(Server().GetSentPackets())) {
+			if (sent.animationID == animation) targets.push_back(sent.target);
+		}
+		std::ranges::sort(targets);
+		return targets;
+	};
 	GameMessages::EmoteReceived emote;
 	emote.senderID = PLAYER;
 	emote.emoteID = 392;
+	Server().ClearSentPackets();
 	left.HandleMsg(emote);
-	std::vector<LWOOBJID> laughing;
-	for (const auto& played : GameMessageTestUtils::SentGameMessages<GameMessages::PlayAnimation>(Server().GetSentPackets())) {
-		if (played.animationID == u"laugh_rt") laughing.push_back(played.target);
-	}
-	// (shared) only the right guard started last laughs
-	EXPECT_EQ(laughing, std::vector<LWOOBJID>{ otherRight.GetObjectID() });
+	EXPECT_EQ(played(u"scared"), std::vector<LWOOBJID>{ left.GetObjectID() });
+	EXPECT_EQ(played(u"laugh_rt"), (std::vector<LWOOBJID>{ right.GetObjectID(), otherRight.GetObjectID() }));
+	Server().ClearSentPackets();
+	right.HandleMsg(emote);
+	EXPECT_EQ(played(u"laugh_lt"), std::vector<LWOOBJID>{ left.GetObjectID() });
+	// Another emote: a shake of the head, nobody laughs
+	Server().ClearSentPackets();
+	emote.emoteID = 1;
+	left.HandleMsg(emote);
+	EXPECT_EQ(played(u"no"), std::vector<LWOOBJID>{ left.GetObjectID() });
+	EXPECT_TRUE(played(u"laugh_rt").empty());
 }
 
-// L_GF_ORGAN: the organ is in use for 5 s after a tune
-TEST_F(ScriptStatePerObjectTests, OrganInUseIsAServerVariable) {
+// L_GF_ORGAN: the organ is in use for 5 s after a tune, a network variable the client's organ script reads
+TEST_F(ScriptStatePerObjectTests, OrganInUseIsANetworkVariable) {
 	GfOrgan script;
 	auto& organ = MakeObject(&script);
+	auto& otherOrgan = MakeObject(&script);
 	Server().ClearSentPackets();
 	Use(organ, *player);
-	EXPECT_TRUE(organ.GetBoolean(u"bIsInUse"));
-	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::SCRIPT_NETWORK_VAR_UPDATE), 0u);
+	EXPECT_TRUE(organ.GetNetworkVar<bool>(u"bIsInUse"));
+	EXPECT_FALSE(otherOrgan.GetNetworkVar<bool>(u"bIsInUse"));
+	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::SCRIPT_NETWORK_VAR_UPDATE), 1u);
+	// In use: a second tune is not played; the other organ plays
 	Use(organ, *otherPlayer);
 	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::PLAY_ND_AUDIO_EMITTER), 1u);
+	Use(otherOrgan, *otherPlayer);
+	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::PLAY_ND_AUDIO_EMITTER), 2u);
 	Timer(organ, "reset");
-	EXPECT_FALSE(organ.GetBoolean(u"bIsInUse"));
+	EXPECT_FALSE(organ.GetNetworkVar<bool>(u"bIsInUse"));
+	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::SCRIPT_NETWORK_VAR_UPDATE), 3u);
+	Use(organ, *player);
+	EXPECT_EQ(CountSent(Server().GetSentPackets(), MessageType::Game::PLAY_ND_AUDIO_EMITTER), 3u);
 }

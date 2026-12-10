@@ -11,13 +11,11 @@ void GfOrgan::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
 
 void GfOrgan::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
 	[[maybe_unused]] Entity* user = event.user;
-	if (self->GetBoolean(u"bIsInUse")) {
-		m_canUse = false;
-		return;
-	}
+	// In use for 5 s after a tune: a network variable, as the original script (the client's organ script reads it)
+	if (self->GetNetworkVar<bool>(u"bIsInUse")) return;
 
 	GameMessages::PlayNDAudioEmitter(self->GetObjectID(), "{15d5f8bd-139a-4c31-8904-970c480cd70f}").Send(UNASSIGNED_SYSTEM_ADDRESS);
-	self->SetBoolean(u"bIsInUse", true);
+	self->SetNetworkVar<bool>(u"bIsInUse", true);
 	self->AddTimer("reset", 5.0f);
 
 	RenderComponent::PlayAnimation(user, u"jig");
@@ -26,6 +24,6 @@ void GfOrgan::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
 void GfOrgan::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
 	[[maybe_unused]] std::string timerName = msg.name;
 	if (timerName == "reset") {
-		self->SetBoolean(u"bIsInUse", false);
+		self->SetNetworkVar<bool>(u"bIsInUse", false);
 	}
 }
