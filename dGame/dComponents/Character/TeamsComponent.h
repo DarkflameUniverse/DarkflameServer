@@ -24,9 +24,11 @@ public:
 	/**
 	 * The chat server's update of a team (TEAM_GET_STATUS): every listed member in this world gets the copy; a player
 	 * whose copy it was and who is no longer listed leaves it. Fewer than two members make no new team; a team that
-	 * is down to fewer than two takes everyone's copies of team buffs, as does leaving it.
+	 * is down to fewer than two takes everyone's copies of team buffs, as does leaving it. memberZones is where each
+	 * member is, in members' order (all 0: offline); without them a member is in this world when their player is.
 	 */
-	static void OnTeamUpdate(LWOOBJID teamID, uint8_t lootOption, const std::vector<LWOOBJID>& members);
+	static void OnTeamUpdate(LWOOBJID teamID, uint8_t lootOption, const std::vector<LWOOBJID>& members,
+		LWOOBJID leaderID = LWOOBJID_EMPTY, bool local = false, const std::vector<LWOZONEID>& memberZones = {});
 
 	// The chat server deleted the team: everyone in the world leaves it and loses their copies of team buffs
 	static void OnTeamDeleted(LWOOBJID teamID);
@@ -46,6 +48,29 @@ public:
 
 	// 0: round robin, 1: free for all
 	uint8_t GetLootOption() const { return m_LootOption; }
+
+	// The team's leader (LWOOBJID_EMPTY: none, as a local team has)
+	LWOOBJID GetLeaderID() const { return m_LeaderID; }
+
+	bool IsLeader(LWOOBJID player) const { return m_LeaderID != LWOOBJID_EMPTY && m_LeaderID == player; }
+
+	// A local team: the players of an activity in its world, not a team made by invites
+	bool IsLocal() const { return m_IsLocal; }
+
+	// Whether a member who is dead shares no loot
+	bool GetNoLootOnDeath() const { return m_NoLootOnDeath; }
+
+	// Where a member is, as the chat server last said (LWOZONEID(0, 0, 0): offline or not known)
+	LWOZONEID GetMemberZone(LWOOBJID player) const;
+
+	// Whether a member is in this world (the client's off-world flag cleared): their zone is this world's
+	bool IsOnWorldMember(LWOOBJID player) const;
+
+	// The members in this world, in the team's order (the client's TeamGetOnWorldMembers)
+	std::vector<LWOOBJID> GetOnWorldMembers() const;
+
+	// How many members there are, or only those in this world (the client's TeamGetSize)
+	uint32_t GetSize(bool onWorldOnly) const;
 
 	/**
 	 * The members who share this player's loot, as the client's TeamGetLootMembers: the members in this world, a member
@@ -80,6 +105,11 @@ private:
 	LWOOBJID m_TeamID = LWOOBJID_EMPTY;
 	uint8_t m_LootOption = 0;
 	std::vector<LWOOBJID> m_Members{};
+	LWOOBJID m_LeaderID = LWOOBJID_EMPTY;
+	bool m_IsLocal = false;
+	bool m_NoLootOnDeath = false;
+	// Where each member is, in m_Members' order; empty when the update gave none
+	std::vector<LWOZONEID> m_MemberZones{};
 	// The member who had the last round robin item, by index in m_Members
 	uint32_t m_LootRound = 0;
 };
