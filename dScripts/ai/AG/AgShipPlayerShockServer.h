@@ -11,6 +11,5 @@ public:
 private:
 	std::u16string shockAnim = u"knockback-recovery";
 	float fxTime = 2.0;
-	bool active = false;
 };
 
