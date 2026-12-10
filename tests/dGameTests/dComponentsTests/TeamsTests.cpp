@@ -11,6 +11,7 @@
 #include "InventoryMessages.h"
 #include "Loot.h"
 #include "TeamManager.h"
+#include "TeamsComponent.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "PacketTestUtils.h"
 
@@ -65,6 +66,7 @@ protected:
 		player.entity->SetCharacter(player.character.get());
 		player.entity->AddComponent<CharacterComponent>(-1, player.character.get(), ClientAddress())->InitializeStatisticsFromString("");
 		player.entity->AddComponent<ControllablePhysicsComponent>(-1)->SetPosition(HERE);
+		player.entity->AddComponent<TeamsComponent>(-1);
 		Game::entityManager->_addEntity(player.entity.get());
 		return *player.entity;
 	}
@@ -215,4 +217,32 @@ TEST_F(TeamsTests, AnUpdateChangesTheLootOption) {
 	EXPECT_EQ(DropOne(A).front().ownerID, LWOOBJID_EMPTY);
 	UpdateTeam(TEAM, 0, { A, B, C });
 	EXPECT_NE(OwnerOfOneDrop(A), LWOOBJID_EMPTY);
+}
+
+// Each player in the world holds a copy of the team, as the client's TeamsComponent
+TEST_F(TeamsTests, EveryMemberInTheWorldHoldsACopy) {
+	UpdateTeam(TEAM, 1, { A, B, AWAY });
+	for (const auto id : { A, B }) {
+		const auto* const teams = TeamsComponent::GetTeam(id);
+		ASSERT_NE(teams, nullptr);
+		EXPECT_EQ(teams->GetTeamID(), TEAM);
+		EXPECT_EQ(teams->GetLootOption(), 1);
+		EXPECT_EQ(teams->GetMembers(), (std::vector<LWOOBJID>{ A, B, AWAY }));
+		EXPECT_TRUE(teams->IsMember(AWAY));
+		EXPECT_FALSE(teams->IsMember(C));
+	}
+	EXPECT_EQ(TeamsComponent::GetTeam(C), nullptr);
+	EXPECT_FALSE(Get(C).GetComponent<TeamsComponent>()->IsOnTeam());
+}
+
+// A member who comes into the world after the update takes the copy of a teammate already here, turn and all
+TEST_F(TeamsTests, AMemberWhoArrivesLaterCopiesATeammate) {
+	UpdateTeam(TEAM, 0, { A, B, AWAY });
+	EXPECT_EQ(OwnerOfOneDrop(A), B);
+	auto& arrived = AddPlayer(AWAY);
+	const auto* const teams = arrived.GetComponent<TeamsComponent>();
+	ASSERT_TRUE(teams->IsOnTeam());
+	EXPECT_EQ(teams->GetMembers(), (std::vector<LWOOBJID>{ A, B, AWAY }));
+	EXPECT_EQ(OwnerOfOneDrop(AWAY), AWAY);
+	EXPECT_EQ(OwnerOfOneDrop(B), A);
 }

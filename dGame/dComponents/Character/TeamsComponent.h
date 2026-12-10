@@ -1,0 +1,74 @@
+#ifndef TEAMSCOMPONENT_H
+#define TEAMSCOMPONENT_H
+
+#include "Component.h"
+#include "dCommonVars.h"
+#include "eReplicaComponentType.h"
+
+#include <cstdint>
+#include <vector>
+
+/**
+ * The player's team (92), as the client's: only a player has one (made with the player's own components, not from the
+ * registry), and it holds that player's copy of the team. The chat server owns the team across worlds; a world keeps
+ * no team table, only these copies, which the chat server's team updates set for every member in the world. Everything
+ * in the world that asks about a team asks a member's copy. Nothing of it is sent in a construction.
+ */
+class TeamsComponent final : public Component {
+public:
+	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::TEAMS;
+
+	// A copy of the team a teammate in the world has that lists the player, if any (a player made after the update)
+	TeamsComponent(Entity* parent, const int32_t componentID);
+
+	/**
+	 * The chat server's update of a team (TEAM_GET_STATUS): every listed member in this world gets the copy; a player
+	 * whose copy it was and who is no longer listed leaves it. Fewer than two members make no new team; a team that
+	 * is down to fewer than two takes everyone's copies of team buffs, as does leaving it.
+	 */
+	static void OnTeamUpdate(LWOOBJID teamID, uint8_t lootOption, const std::vector<LWOOBJID>& members);
+
+	// The chat server deleted the team: everyone in the world leaves it and loses their copies of team buffs
+	static void OnTeamDeleted(LWOOBJID teamID);
+
+	// The team of an object, if it is a player on a team (nullptr otherwise)
+	static TeamsComponent* GetTeam(const Entity* player);
+	static TeamsComponent* GetTeam(LWOOBJID player);
+
+	bool IsOnTeam() const { return m_TeamID != LWOOBJID_EMPTY; }
+
+	LWOOBJID GetTeamID() const { return m_TeamID; }
+
+	// Every member, in this world or not, as the chat server listed them
+	const std::vector<LWOOBJID>& GetMembers() const { return m_Members; }
+
+	bool IsMember(LWOOBJID player) const;
+
+	// 0: round robin, 1: free for all
+	uint8_t GetLootOption() const { return m_LootOption; }
+
+	/**
+	 * Round robin: the member whose turn it is for the next item (the member after the last one). The turn is the
+	 * team's: it moves on for every member's copy in the world, whoever's loot it is (live).
+	 */
+	LWOOBJID GetNextLootOwner();
+
+private:
+	// The TeamsComponent of a player in the world, on a team or not
+	static TeamsComponent* GetTeamsComponentOf(LWOOBJID player);
+
+	void SetTeam(LWOOBJID teamID, uint8_t lootOption, const std::vector<LWOOBJID>& members, uint32_t lootRound);
+
+	void LeaveTeam();
+
+	// The members' copies of this team in the world, this one too
+	std::vector<TeamsComponent*> CopiesInWorld() const;
+
+	LWOOBJID m_TeamID = LWOOBJID_EMPTY;
+	uint8_t m_LootOption = 0;
+	std::vector<LWOOBJID> m_Members{};
+	// The member who had the last round robin item, by index in m_Members
+	uint32_t m_LootRound = 0;
+};
+
+#endif // TEAMSCOMPONENT_H

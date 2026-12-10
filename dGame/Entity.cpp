@@ -140,6 +140,7 @@
 #include "ePlayerFlag.h"
 #include "FlagComponent.h"
 #include "PetControlComponent.h"
+#include "TeamsComponent.h"
 #include "TradeComponent.h"
 #include "PlayerPetTamingComponent.h"
 #include "PropertyEditorComponent.h"
@@ -393,6 +394,7 @@ ObjectLoadState Entity::DoObjectPreLoad() {
 		AddComponent<FactionTriggerComponent>(-1);
 		AddComponent<PlayerPetTamingComponent>(-1);
 		AddComponent<PropertyEditorComponent>(-1);
+		AddComponent<TeamsComponent>(-1);
 		AddComponent<PetControlComponent>(-1);
 		AddComponent<TradeComponent>(-1);
 	}

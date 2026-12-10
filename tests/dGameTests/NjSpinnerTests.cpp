@@ -7,6 +7,7 @@
 #include "EntityManager.h"
 #include "Spawner.h"
 #include "TeamManager.h"
+#include "TeamsComponent.h"
 #include "dZoneManager.h"
 #include "dpEntity.h"
 #include "dpShapeSphere.h"
@@ -110,6 +111,8 @@ TEST_F(NjSpinnerTests, ASpawnSpinnerResetsItsNetworkWhenItsEnemiesAreDead) {
 TEST_F(NjSpinnerTests, TheChestRewardsTheWholeTeam) {
 	auto* const user = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900310);
 	auto* const teammate = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, 288300744895900311);
+	user->AddComponent<TeamsComponent>(-1);
+	teammate->AddComponent<TeamsComponent>(-1);
 	MinigameTreasureChestServer chest;
 	EXPECT_EQ(chest.CalculateActivityRating(user, user->GetObjectID()), 1u);
 	EXPECT_EQ(MinigameTreasureChestServer::Rewarded(user), std::vector<Entity*>{ user });
