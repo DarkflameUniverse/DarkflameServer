@@ -19,6 +19,8 @@ struct ObjectLoadState;
 
 namespace GameMessages {
 	struct GetObjectReportInfo;
+	struct CollisionPhantom;
+	struct OffCollisionPhantom;
 };
 
 class MovementAIComponent;
@@ -295,6 +297,14 @@ public:
 
 	bool MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
+	// The client's Startup: the fighter hears of what enters and leaves its volume
+	void Startup() override;
+	bool MsgCollisionPhantom(GameMessages::CollisionPhantom& msg);
+	bool MsgOffCollisionPhantom(GameMessages::OffCollisionPhantom& msg);
+
+	// The enemies in the object's phantom volume (those that have left the world are forgotten)
+	std::vector<LWOOBJID> GetTargetsInPhantom();
+
 	void SetStartingPosition(const NiPoint3& pos) { m_StartPosition = pos; }
 
 	bool GetOutOfCombat() const { return m_OutOfCombat; }
@@ -319,7 +329,7 @@ private:
 	 * Gets all the targets that are in the aggro collision phantom of this entity
 	 * @return the targets within the aggro range of this entity
 	 */
-	std::vector<LWOOBJID> GetTargetWithinAggroRange() const;
+	std::vector<LWOOBJID> GetTargetWithinAggroRange();
 
 	/**
 	 * @brief Sets the AiState and prepares the entity for serialization next frame.
@@ -472,6 +482,9 @@ private:
 
 	// The amount of time a removed threat will be ignored for. 
 	std::map<LWOOBJID, float> m_RemovedThreatList;
+
+	// What is in the object's phantom volume, in the order it entered
+	std::vector<LWOOBJID> m_TargetsInPhantom;
 
 	/**
 	 * Whether the current entity is a mech enemy, needed as mechs tether radius works differently

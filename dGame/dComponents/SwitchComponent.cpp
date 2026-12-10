@@ -1,4 +1,5 @@
 #include "SwitchComponent.h"
+#include "ScriptMessages.h"
 #include "ObjectMessages.h"
 #include "EntityManager.h"
 #include "eTriggerEventType.h"
@@ -61,6 +62,23 @@ void SwitchComponent::EnterIfResponding(Entity* originator) {
 		if (m_UsersOnSwitch.size() < m_UsersRequired) return;
 	}
 	EntityEnter(originator);
+}
+
+void SwitchComponent::Startup() {
+	RegisterMsg(&SwitchComponent::MsgCollisionPhantom);
+	RegisterMsg(&SwitchComponent::MsgOffCollisionPhantom);
+}
+
+bool SwitchComponent::MsgCollisionPhantom(GameMessages::CollisionPhantom& msg) {
+	if (!msg.other) return false;
+	EnterIfResponding(msg.other);
+	return true;
+}
+
+bool SwitchComponent::MsgOffCollisionPhantom(GameMessages::OffCollisionPhantom& msg) {
+	if (!msg.other) return false;
+	EntityLeave(msg.other);
+	return true;
 }
 
 bool SwitchComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {

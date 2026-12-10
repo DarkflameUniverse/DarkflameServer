@@ -177,7 +177,6 @@ Entity::Entity(const LWOOBJID& objectID, const EntityInfo& info, User* parentUse
 	m_Timers = {};
 	m_ChildEntities = {};
 	m_ScheduleKiller = nullptr;
-	m_TargetsInPhantom = {};
 	m_Components = {};
 	m_DieCallbacks = {};
 	m_PhantomCollisionCallbacks = {};
@@ -992,15 +991,6 @@ void Entity::OnCollisionPhantom(const LWOOBJID otherEntity) {
 		callback(other);
 	}
 
-	SwitchComponent* const switchComp = GetComponent<SwitchComponent>();
-	if (switchComp) {
-		switchComp->EnterIfResponding(other);
-	}
-
-	// The players a pet bouncer bounces
-	auto* const bouncerComp = GetComponent<BouncerComponent>();
-	if (bouncerComp && other->IsPlayer()) bouncerComp->PlayerEnter(other);
-
 	TriggerEvent(eTriggerEventType::ENTER, other);
 
 	// POI system
@@ -1011,16 +1001,6 @@ void Entity::OnCollisionPhantom(const LWOOBJID otherEntity) {
 
 		if (missionComponent != nullptr) {
 			missionComponent->Progress(eMissionTaskType::EXPLORE, 0, 0, GeneralUtils::UTF16ToWTF8(poi));
-		}
-	}
-
-	if (!other->GetIsDead()) {
-		if (GetComponent<BaseCombatAIComponent>() != nullptr) {
-			const auto index = std::ranges::find(m_TargetsInPhantom, otherEntity);
-
-			if (index != m_TargetsInPhantom.end()) return;
-
-			m_TargetsInPhantom.push_back(otherEntity);
 		}
 	}
 }
@@ -1034,20 +1014,6 @@ void Entity::OnCollisionLeavePhantom(const LWOOBJID otherEntity) {
 	HandleMsg(offCollision);
 
 	TriggerEvent(eTriggerEventType::EXIT, other);
-
-	SwitchComponent* const switchComp = GetComponent<SwitchComponent>();
-	if (switchComp) {
-		switchComp->EntityLeave(other);
-	}
-
-	auto* const bouncerComp = GetComponent<BouncerComponent>();
-	if (bouncerComp) bouncerComp->PlayerLeave(other);
-
-	const auto index = std::ranges::find(m_TargetsInPhantom, otherEntity);
-
-	if (index == m_TargetsInPhantom.end()) return;
-
-	m_TargetsInPhantom.erase(index);
 }
 
 void Entity::OnZoneLoadedInfo(const GameMessages::ZoneLoadedInfo& info) {
@@ -1573,23 +1539,6 @@ uint16_t Entity::GetNetworkId() const {
 
 void Entity::SetNetworkId(const uint16_t id) {
 	m_NetworkID = id;
-}
-
-std::vector<LWOOBJID> Entity::GetTargetsInPhantom() {
-	// Clean up invalid targets, like disconnected players
-	m_TargetsInPhantom.erase(std::ranges::remove_if(m_TargetsInPhantom, [](const LWOOBJID id) {
-		return !Game::entityManager->GetEntity(id);
-		}).begin(), m_TargetsInPhantom.end());
-
-	std::vector<LWOOBJID> enemies;
-	for (const auto id : m_TargetsInPhantom) {
-		const auto* const combat = GetComponent<BaseCombatAIComponent>();
-		if (!combat || !combat->IsEnemy(id)) continue;
-
-		enemies.push_back(id);
-	}
-
-	return enemies;
 }
 
 void Entity::SendNetworkVar(const std::string& data, const SystemAddress& sysAddr) {

@@ -7,6 +7,11 @@
 #include "Component.h"
 #include "eReplicaComponentType.h"
 
+namespace GameMessages {
+	struct CollisionPhantom;
+	struct OffCollisionPhantom;
+}
+
 /**
  * Attached to bouncer entities, allowing other entities to bounce off of it
  */
@@ -17,6 +22,8 @@ public:
 	BouncerComponent(Entity* parentEntity, const int32_t componentID);
 
 	void LoadConfigData() override;
+	// The client's Startup: the bouncer hears of the players in its volume
+	void Startup() override;
 	~BouncerComponent() override;
 
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
@@ -46,6 +53,9 @@ public:
 	// A player entered or left the bouncer's volume
 	void PlayerEnter(const Entity* player);
 	void PlayerLeave(const Entity* player);
+	// Something entered or left the volume (only a player is kept)
+	bool MsgCollisionPhantom(GameMessages::CollisionPhantom& msg);
+	bool MsgOffCollisionPhantom(GameMessages::OffCollisionPhantom& msg);
 
 	// The players in the bouncer's volume, in the order they entered
 	const std::vector<LWOOBJID>& GetPlayersInVolume() const { return m_PlayersInVolume; }
