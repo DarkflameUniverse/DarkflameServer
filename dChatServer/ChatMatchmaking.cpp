@@ -9,7 +9,6 @@
 #include "GeneralUtils.h"
 #include "Logger.h"
 #include "PlayerContainer.h"
-#include "TeamContainer.h"
 #include "ZoneInstanceManager.h"
 #include "dServer.h"
 
@@ -52,15 +51,8 @@ namespace {
 			Game::server->Send(bitStream, world, false);
 		}
 
-		// Players who start an activity together are a team, as when a world made the lobby (teams of up to
-		// ChatPackets::CreateTeam::MAX_MEMBERS players; bigger groups never were one)
-		if (online.size() > 1 && online.size() <= ChatPackets::CreateTeam::MAX_MEMBERS) {
-			ChatPackets::CreateTeam team;
-			team.leaderID = online.front();
-			team.members = online;
-			team.zoneID = LWOZONEID(zoneID, zoneInstance, zoneClone);
-			TeamContainer::CreateTeamServer(team, UNASSIGNED_SYSTEM_ADDRESS);
-		}
+		// No team is made here: the activity's world puts its players on its local team as each arrives (live sent
+		// no team messages as a match started)
 
 		LOG("Matchmaking: activity %i starts in zone %u instance %u clone %u (%zu players, %zu worlds)", match.settings.activityID, zoneID, zoneInstance, zoneClone, online.size(), perWorld.size());
 	}

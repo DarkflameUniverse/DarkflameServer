@@ -69,6 +69,7 @@
 #include "MiniGameControlComponent.h"
 #include "PropertyManagementComponent.h"
 #include "RacingControlComponent.h"
+#include "TeamsComponent.h"
 #include "WorldMigration.h"
 #include "ZoneMessages.h"
 #include "ePlayerFlag.h"
@@ -1214,6 +1215,9 @@ void CharacterComponent::AwardClaimCodes() {
 void CharacterComponent::SendToZone(LWOMAPID zoneId, LWOCLONEID cloneId) const {
 	const auto objid = m_Parent->GetObjectID();
 
+	// Leaving an activity's world: off its local team, told so as they go (live)
+	if (auto* const teams = m_Parent->GetComponent<TeamsComponent>()) teams->LeaveLocalTeam(true);
+
 	ZoneInstanceManager::Instance()->RequestZoneTransfer(Game::server, zoneId, cloneId, false, [objid](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
 		auto* entity = Game::entityManager->GetEntity(objid);
 
@@ -1529,6 +1533,9 @@ bool CharacterComponent::MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessa
 			ScriptComponent::Forward(*scriptEntity, loaded);
 		}
 	}
+
+	// In an activity's world: onto its local team, once the zone's scripts have set the player up (live)
+	if (auto* const teams = entity->GetComponent<TeamsComponent>()) teams->OnPlayerLoaded();
 
 	//Kill player if health == 0
 	if (entity->GetIsDead()) {

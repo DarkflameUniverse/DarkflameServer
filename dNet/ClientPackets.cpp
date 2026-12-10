@@ -906,8 +906,9 @@ namespace ClientPackets {
 		bitStream.Write(bNoLootOnDeath);
 		bitStream.Write(i64PlayerID);
 		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, wsPlayerName);
-		bitStream.Write1(); // zoneID is always written
-		WriteZone(bitStream, zoneID);
+		const bool hasZone = zoneID != LWOZONEID(0, 0, 0);
+		bitStream.Write(hasZone);
+		if (hasZone) WriteZone(bitStream, zoneID);
 	}
 
 	bool TeamAddPlayer::Deserialize(RakNet::BitStream& bitStream) {
@@ -919,8 +920,8 @@ namespace ClientPackets {
 		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, wsPlayerName));
 		bool hasZone{};
 		VALIDATE_READ(bitStream.Read(hasZone));
-		if (!hasZone) return false; // always written
-		VALIDATE_READ(ReadZone(bitStream, zoneID));
+		zoneID = LWOZONEID(0, 0, 0);
+		if (hasZone) VALIDATE_READ(ReadZone(bitStream, zoneID));
 		return true;
 	}
 
@@ -951,6 +952,40 @@ namespace ClientPackets {
 		TeamGameMsg::Serialize(bitStream);
 		bitStream.Write(i64PlayerID);
 		WriteZone(bitStream, zoneID);
+	}
+
+	void TeamCreateLocal::Serialize(RakNet::BitStream& bitStream) const {
+		TeamGameMsg::Serialize(bitStream);
+		bitStream.Write<uint32_t>(members.size());
+		for (const auto& [playerID, isFreeTrial] : members) {
+			bitStream.Write(playerID);
+			bitStream.Write(isFreeTrial);
+		}
+	}
+
+	bool TeamCreateLocal::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(TeamGameMsg::Deserialize(bitStream));
+		uint32_t count{};
+		VALIDATE_READ(bitStream.Read(count));
+		members.clear();
+		for (uint32_t i = 0; i < count; i++) {
+			std::pair<LWOOBJID, bool> member{};
+			VALIDATE_READ(bitStream.Read(member.first));
+			VALIDATE_READ(bitStream.Read(member.second));
+			members.push_back(member);
+		}
+		return true;
+	}
+
+	void SetLocalTeam::Serialize(RakNet::BitStream& bitStream) const {
+		TeamGameMsg::Serialize(bitStream);
+		bitStream.Write(bIsLocal);
+	}
+
+	bool SetLocalTeam::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(TeamGameMsg::Deserialize(bitStream));
+		VALIDATE_READ(bitStream.Read(bIsLocal));
+		return true;
 	}
 
 	bool TeamSetOffWorldFlag::Deserialize(RakNet::BitStream& bitStream) {
