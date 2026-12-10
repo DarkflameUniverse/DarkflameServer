@@ -17,6 +17,7 @@
 #include "Logger.h"
 #include "eReplicaComponentType.h"
 #include "../FdbTestWriter.h"
+#include "../TestTempDir.h"
 
 using FdbTestWriter::Value;
 
@@ -57,8 +58,7 @@ namespace {
 	protected:
 		void SetUp() override {
 			CDFdbTestBase::SetUp();
-			m_Dir = std::filesystem::temp_directory_path() / ("dlu_cdfdb_" + std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()));
-			std::filesystem::create_directories(m_Dir);
+			m_Dir = m_Temp.Path();
 
 			FdbTestWriter::Table registry;
 			registry.name = "ComponentsRegistry";
@@ -77,7 +77,6 @@ namespace {
 			};
 			FdbTestWriter::WriteFile(m_Dir / "cdclient.fdb", FdbTestWriter::Write({ registry }));
 
-			std::filesystem::remove(m_Dir / "CDServer.sqlite");
 			CDClientDatabase::Connect((m_Dir / "CDServer.sqlite").string());
 			CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry ('id' int32, 'component_type' int32, 'component_id' int32);");
 			CDClientDatabase::ExecuteDML(
@@ -86,8 +85,6 @@ namespace {
 
 		void TearDown() override {
 			CDFdbTestBase::TearDown();
-			std::error_code error;
-			std::filesystem::remove_all(m_Dir, error);
 		}
 
 		void ExpectRegistryAnswers() {
@@ -105,6 +102,7 @@ namespace {
 			EXPECT_EQ(Component(3, 1), -99);
 		}
 
+		TestTempDir m_Temp{ "cdfdb" };
 		std::filesystem::path m_Dir;
 	};
 }

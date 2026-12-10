@@ -17,6 +17,7 @@
 #include "Logger.h"
 #include "eReplicaComponentType.h"
 #include "../FdbTestWriter.h"
+#include "../TestTempDir.h"
 
 using FdbTestWriter::Value;
 
@@ -42,8 +43,7 @@ namespace {
 		void SetUp() override {
 			m_Logger = std::make_unique<Logger>("./testing.log", false, false);
 			Game::logger = m_Logger.get();
-			m_Dir = std::filesystem::temp_directory_path() / ("dlu_cdreload_" + std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()));
-			std::filesystem::remove_all(m_Dir);
+			m_Dir = m_Temp.Path();
 			std::filesystem::create_directories(m_Dir / "res");
 			std::filesystem::create_directories(m_Dir / "resServer");
 			std::filesystem::create_directories(m_Dir / "migrations");
@@ -59,8 +59,6 @@ namespace {
 			CDClientManager::ResetTables();
 			CDFdb::Retire();
 			Game::logger = nullptr;
-			std::error_code error;
-			std::filesystem::remove_all(m_Dir, error);
 		}
 
 		// What master does on a change, then what every server does with the result
@@ -75,6 +73,7 @@ namespace {
 		}
 
 		std::unique_ptr<Logger> m_Logger;
+		TestTempDir m_Temp{ "cdreload" };
 		std::filesystem::path m_Dir;
 	};
 }

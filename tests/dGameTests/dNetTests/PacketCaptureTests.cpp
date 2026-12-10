@@ -22,6 +22,7 @@
 #include <fstream>
 
 #include <gtest/gtest.h>
+#include "../../TestTempDir.h"
 
 namespace {
 	std::string Bytes(const LUBitStream& packet) {
@@ -405,7 +406,8 @@ TEST(CaptureToolsTests, TimelineTracksAndBundles) {
 	EXPECT_EQ(bundle.meta["ids"]["char#1"]["kind"], "character");
 
 	// Saved and read back
-	const auto path = std::filesystem::temp_directory_path() / "dlu_capture_tools_test.bundle";
+	TestTempDir temp("capture_tools");
+	const auto path = temp / "capture_tools_test.bundle";
 	ASSERT_TRUE(CaptureBundle::Save(path, bundle));
 	CaptureBundle::Bundle read;
 	std::string error;
@@ -413,7 +415,6 @@ TEST(CaptureToolsTests, TimelineTracksAndBundles) {
 	EXPECT_EQ(read.records.size(), 3u);
 	EXPECT_EQ(read.records[1].bytes, bundle.records[1].bytes);
 	EXPECT_TRUE(read.meta["portable"].get<bool>());
-	std::filesystem::remove(path);
 }
 
 TEST(CaptureToolsTests, WorldsFollowTheClientAcrossWorldServers) {
@@ -513,7 +514,8 @@ TEST_F(PacketCaptureTest, OverheadOfCapturingEverything) {
 	ASSERT_EQ(PacketCapture::GetStats().recorded, static_cast<uint64_t>(PACKETS));
 
 	// The dashboard's side: one append per batch
-	const auto path = std::filesystem::temp_directory_path() / "dlu_capture_overhead.bundle";
+	TestTempDir temp("capture_overhead");
+	const auto path = temp / "capture_overhead.bundle";
 	const auto fileStart = Clock::now();
 	{
 		std::ofstream file(path, std::ios::binary | std::ios::trunc);
@@ -526,8 +528,7 @@ TEST_F(PacketCaptureTest, OverheadOfCapturingEverything) {
 	std::filesystem::remove(path);
 
 	// For comparison: a row per packet, one transaction per batch
-	const auto dbPath = std::filesystem::temp_directory_path() / "dlu_capture_overhead.sqlite";
-	std::filesystem::remove(dbPath);
+	const auto dbPath = temp / "capture_overhead.sqlite";
 	sqlite3* db = nullptr;
 	ASSERT_EQ(sqlite3_open(dbPath.string().c_str(), &db), SQLITE_OK);
 	sqlite3_exec(db, "PRAGMA journal_mode=WAL; CREATE TABLE e (session INTEGER, seq INTEGER, t INTEGER, payload BLOB, PRIMARY KEY (session, seq));", nullptr, nullptr, nullptr);
@@ -660,7 +661,8 @@ TEST(CaptureFixtureTests, SyntheticFixturePassesTheFixtureChecks) {
 
 	CaptureTools::MakePortable(bundle);
 	CaptureTools::Anonymise(bundle);
-	const auto path = std::filesystem::temp_directory_path() / "dlu_synthetic_fixture.bundle";
+	TestTempDir temp("synthetic_fixture");
+	const auto path = temp / "synthetic_fixture.bundle";
 	ASSERT_TRUE(CaptureBundle::Save(path, bundle));
 	CaptureBundle::Bundle loaded;
 	std::string error;
