@@ -315,32 +315,6 @@ void Character::OnStaleSave() {
 	}
 }
 
-void Character::OnZoneLoad() {
-	if (m_OurEntity == nullptr) {
-		return;
-	}
-
-	if (auto* const flags = m_OurEntity->GetComponent<FlagComponent>()) flags->OnPlayerLoaded();
-
-	const auto maxGMLevel = m_ParentUser->GetMaxGMLevel();
-
-	// This does not apply to the GMs
-	if (maxGMLevel > eGameMasterLevel::CIVILIAN) {
-		return;
-	}
-
-	auto* inventoryComponent = m_OurEntity->GetComponent<InventoryComponent>();
-
-	if (inventoryComponent == nullptr) {
-		return;
-	}
-
-	// Remove all GM items
-	for (const auto lot : Inventory::GetAllGMItems()) {
-		inventoryComponent->RemoveItem(lot, inventoryComponent->GetLotCount(lot), eInventoryType::ALL);
-	}
-}
-
 ePermissionMap Character::GetPermissionMap() const {
 	return m_PermissionMap;
 }

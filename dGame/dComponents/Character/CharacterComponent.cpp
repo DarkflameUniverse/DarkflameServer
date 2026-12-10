@@ -1534,14 +1534,9 @@ bool CharacterComponent::MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessa
 		//GameMessages::Teleport(entity->GetObjectID(), entity->GetCharacter()->GetOriginalPos(), entity->GetCharacter()->GetOriginalRot(), true).Send(entity->GetSystemAddress());
 	}
 
-	/**
-	 * Invoke the OnZoneLoad event on the player character
-	 */
-	auto* character = entity->GetCharacter();
-
-	if (character != nullptr) {
-		character->OnZoneLoad();
-	}
+	// The finish line flag of a player who finished its mission, then the GM-only items of a player who is no GM
+	if (auto* const flags = entity->GetComponent<FlagComponent>()) flags->OnPlayerLoaded();
+	if (auto* const inventory = entity->GetComponent<InventoryComponent>()) inventory->RemoveGMItemsUnlessGM();
 
 	// A jetpack that is worn works again in the new world (jetpack mode is not saved)
 	if (auto* const inventory = entity->GetComponent<InventoryComponent>()) inventory->RecastEquippedJetPacks();

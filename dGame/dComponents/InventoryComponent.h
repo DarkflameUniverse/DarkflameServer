@@ -396,6 +396,11 @@ public:
 	void RecastEquippedJetPacks() const;
 
 	/**
+	 * After a world load: a player whose account is no GM loses every GM-only item
+	 */
+	void RemoveGMItemsUnlessGM();
+
+	/**
 	 * One DeletionRestrictions row (CheckDeletionRestrictionIndex). visited stops rows that refer back to
 	 * themselves; the client lets such rows through.
 	 */
