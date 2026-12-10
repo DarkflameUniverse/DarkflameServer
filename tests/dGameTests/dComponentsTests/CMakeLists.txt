@@ -16,6 +16,7 @@ set(DCOMPONENTS_TESTS
 	"BaseCombatAIRadiiTests.cpp"
 	"MovingPlatformComponentTests.cpp"
 	"PlatformRiderTests.cpp"
+	"PositionUpdateTests.cpp"
 	"ScriptComponentTests.cpp"
 	"InventorySaveTests.cpp"
 	"EquipMessagesTests.cpp"
