@@ -11,7 +11,4 @@ public:
 	void BaseOnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3);
 	void TransferPlayer(Entity* self, Entity* player, int32_t altMapID);
 	void BaseOnTimerDone(Entity* self, const std::string& timerName);
-
-private:
-	std::vector<LWOOBJID> m_Players = {};
 };

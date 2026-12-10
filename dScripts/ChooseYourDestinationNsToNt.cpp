@@ -5,6 +5,27 @@
 #include "EffectsMessages.h"
 #include "ObjectMessages.h"
 #include "eTerminateType.h"
+#include "Amf3.h"
+
+void ChooseYourDestinationNsToNt::FillChoiceBoxArgs(const Entity& self, AMFArrayValue& args) {
+	args.Insert("callbackClient", std::to_string(self.GetObjectID()));
+	args.Insert("strIdentifier", "choiceDoor");
+	args.Insert("title", "%[UI_CHOICE_DESTINATION]");
+
+	auto& choiceOptions = *args.InsertArray("options");
+
+	auto& nsArgs = *choiceOptions.PushArray();
+	nsArgs.Insert("image", "textures/ui/zone_thumnails/Nimbus_Station.dds");
+	nsArgs.Insert("caption", "%[UI_CHOICE_NS]");
+	nsArgs.Insert("identifier", "zoneID_1200");
+	nsArgs.Insert("tooltipText", "%[UI_CHOICE_NS_HOVER]");
+
+	auto& ntArgs = *choiceOptions.PushArray();
+	ntArgs.Insert("image", "textures/ui/zone_thumnails/Nexus_Tower.dds");
+	ntArgs.Insert("caption", "%[UI_CHOICE_NT]");
+	ntArgs.Insert("identifier", "zoneID_1900");
+	ntArgs.Insert("tooltipText", "%[UI_CHOICE_NT_HOVER]");
+}
 
 bool ChooseYourDestinationNsToNt::CheckChoice(Entity* self, Entity* player) {
 	const auto choiceZoneID = self->GetVar<int32_t>(u"choiceZone");
