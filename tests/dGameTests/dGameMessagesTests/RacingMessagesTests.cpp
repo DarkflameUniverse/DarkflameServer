@@ -4,6 +4,7 @@
 #include "Legacy/RacingMessagesLegacy.h"
 
 #include <cstdio>
+#include <cstring>
 #include <functional>
 #include <limits>
 #include <string>
@@ -335,4 +336,85 @@ TEST_F(RacingMessagesTests, VehicleLockInputMatchesLive) {
 	EXPECT_EQ(copy.fLockedX, 0.5f);
 	EXPECT_EQ(copy.fLockedY, -1.0f);
 	ExpectTruncatedFails(held);
+}
+
+// The gate rush's messages, as the client writes and reads them
+namespace {
+	// The same bits, the same count
+	void ExpectSameBits(const GameMessages::NetGameMsg& msg, const RakNet::BitStream& client) {
+		RakNet::BitStream ours;
+		msg.Serialize(ours);
+		ASSERT_EQ(ours.GetNumberOfBitsUsed(), client.GetNumberOfBitsUsed());
+		EXPECT_EQ(0, memcmp(ours.GetData(), client.GetData(), ours.GetNumberOfBytesUsed()));
+	}
+}
+
+// Client -> server: objHit (behind a bit), then vehicleID (behind a bit)
+TEST_F(RacingMessagesTests, GateRushVehicleHitGateReadsTheGateFirst) {
+	RakNet::BitStream client;
+	client.Write1();
+	client.Write<LWOOBJID>(0x1000000000000005LL); // objHit
+	client.Write1();
+	client.Write<LWOOBJID>(0x1000000000000040LL); // vehicleID
+	GameMessages::GateRushVehicleHitGate msg;
+	ASSERT_TRUE(msg.Deserialize(client));
+	EXPECT_EQ(msg.objHit, 0x1000000000000005LL);
+	EXPECT_EQ(msg.vehicleID, 0x1000000000000040LL);
+	ExpectSameBits(msg, client);
+
+	GameMessages::GateRushVehicleHitGate empty;
+	RakNet::BitStream none;
+	none.Write0();
+	none.Write0();
+	ExpectSameBits(empty, none);
+	ExpectTruncatedFails(msg);
+}
+
+// Server -> client: the player, always
+TEST_F(RacingMessagesTests, GateRushPlayerCollectedGateIsThePlayer) {
+	GameMessages::GateRushPlayerCollectedGate msg;
+	msg.playerID = 0x1000000000000001LL;
+	RakNet::BitStream client;
+	client.Write<LWOOBJID>(0x1000000000000001LL);
+	ExpectSameBits(msg, client);
+	EXPECT_EQ(RoundTrip(msg).playerID, msg.playerID);
+	ExpectTruncatedFails(msg);
+}
+
+// Server -> client: the gate and where it is, each behind a bit (none for an empty id or the origin)
+TEST_F(RacingMessagesTests, GateRushAddGateIsTheGateAndItsPosition) {
+	GameMessages::GateRushAddGate msg;
+	msg.objectID = 0x1000000000000005LL;
+	msg.pos = NiPoint3(1.0f, -2.5f, 3.0f);
+	RakNet::BitStream client;
+	client.Write1();
+	client.Write<LWOOBJID>(0x1000000000000005LL);
+	client.Write1();
+	client.Write(1.0f);
+	client.Write(-2.5f);
+	client.Write(3.0f);
+	ExpectSameBits(msg, client);
+	const auto copy = RoundTrip(msg);
+	EXPECT_EQ(copy.objectID, msg.objectID);
+	EXPECT_EQ(copy.pos, msg.pos);
+	ExpectTruncatedFails(msg);
+
+	GameMessages::GateRushAddGate origin;
+	origin.objectID = 0x1000000000000005LL;
+	RakNet::BitStream atOrigin;
+	atOrigin.Write1();
+	atOrigin.Write<LWOOBJID>(0x1000000000000005LL);
+	atOrigin.Write0();
+	ExpectSameBits(origin, atOrigin);
+}
+
+TEST_F(RacingMessagesTests, GateRushRemoveGateIsTheGate) {
+	GameMessages::GateRushRemoveGate msg;
+	msg.objectID = 0x1000000000000005LL;
+	RakNet::BitStream client;
+	client.Write1();
+	client.Write<LWOOBJID>(0x1000000000000005LL);
+	ExpectSameBits(msg, client);
+	EXPECT_EQ(RoundTrip(msg).objectID, msg.objectID);
+	ExpectTruncatedFails(msg);
 }

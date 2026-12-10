@@ -174,4 +174,44 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, vehiclePosition, NiPoint3Constant::ZERO));
 		return true;
 	}
+
+	void GateRushVehicleHitGate::Serialize(RakNet::BitStream& bitStream) const {
+		BitStreamUtils::WriteOptional(bitStream, objHit, LWOOBJID_EMPTY);
+		BitStreamUtils::WriteOptional(bitStream, vehicleID, LWOOBJID_EMPTY);
+	}
+
+	bool GateRushVehicleHitGate::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, objHit, LWOOBJID_EMPTY));
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, vehicleID, LWOOBJID_EMPTY));
+		return true;
+	}
+
+	void GateRushPlayerCollectedGate::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(playerID);
+	}
+
+	bool GateRushPlayerCollectedGate::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(playerID));
+		return true;
+	}
+
+	void GateRushAddGate::Serialize(RakNet::BitStream& bitStream) const {
+		BitStreamUtils::WriteOptional(bitStream, objectID, LWOOBJID_EMPTY);
+		BitStreamUtils::WriteOptional(bitStream, pos, NiPoint3Constant::ZERO);
+	}
+
+	bool GateRushAddGate::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, objectID, LWOOBJID_EMPTY));
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, pos, NiPoint3Constant::ZERO));
+		return true;
+	}
+
+	void GateRushRemoveGate::Serialize(RakNet::BitStream& bitStream) const {
+		BitStreamUtils::WriteOptional(bitStream, objectID, LWOOBJID_EMPTY);
+	}
+
+	bool GateRushRemoveGate::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, objectID, LWOOBJID_EMPTY));
+		return true;
+	}
 }
