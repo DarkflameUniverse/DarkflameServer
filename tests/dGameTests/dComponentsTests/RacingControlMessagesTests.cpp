@@ -105,14 +105,12 @@ TEST_F(RacingControlMessagesTests, TheStartUnlocksEachVehicleForItsDriver) {
 	EXPECT_EQ(FromCapture(sent[1]).bytes, FromHex("5305000c0000000006ce010000400004cf0480").bytes);
 }
 
-// A car being made: every client hears the racer and their vehicle are loaded, before the car's construction (live
-// Dragonmaw race; RacingPlayerLoaded came at car load, before the racer's RacingClientReady), then the vehicle gets its
-// race
-TEST_F(RacingControlMessagesTests, ACarBeingMadeTellsEveryoneTheRacerIsLoaded) {
+// A car being ready: every client hears the racer and their vehicle are loaded, then the vehicle gets its race (live
+// Dragonmaw race; RacingPlayerLoaded came at car load, before the racer's RacingClientReady)
+TEST_F(RacingControlMessagesTests, ACarBeingReadyTellsEveryoneTheRacerIsLoaded) {
 	static constexpr LWOOBJID livePlayer = 1152921509091422791;
 	static constexpr LWOOBJID liveVehicle = 288300744895890182;
-	RacingControlComponent::SendRacerLoaded(raceID, livePlayer, liveVehicle);
-	RacingControlComponent::SendVehicleRace(liveVehicle, raceID);
+	RacingControlComponent::SendVehicleLoaded(raceID, livePlayer, liveVehicle);
 	const auto& sent = Sent();
 	// No VehicleSetWheelLockState: live only ever had the client send it
 	ASSERT_EQ(SentGameMessageIds(sent),
