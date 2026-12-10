@@ -98,11 +98,6 @@ TEST_F(CharacterXmlParseTests, SaveWithoutCheckpoints) {
 	EXPECT_NE(Print(character->GetXMLDoc()).find("<res/>"), std::string::npos);
 }
 
-TEST_F(CharacterXmlParseTests, UnlockedEmotesAreRead) {
-	const auto character = Load(R"(<char cc="1"><ue><e id="115"/><e id="383"/></ue></char>)");
-	EXPECT_EQ(character->GetUnlockedEmotes(), (std::vector<int>{ 115, 383 }));
-}
-
 namespace {
 	std::unique_ptr<Character> LoadWhole(const std::string& xml) {
 		auto character = std::make_unique<Character>(1, nullptr);
@@ -115,13 +110,12 @@ namespace {
 }
 
 // Each section is read on its own: a save without <mf>, <inv> or the first bag still gives the <char> attributes,
-// and the emotes (the flags are the flag component's; the load used to stop at the first missing element)
+// (the emotes and flags are their components'; the load used to stop at the first missing element)
 TEST_F(CharacterXmlParseTests, SaveWithoutMinifigKeepsTheRest) {
 	const auto character = LoadWhole(std::string(R"(<obj v="1"><inv><items><in t="0"><i l="1" id="1" eq="1"/></in></items></inv>)") + CharAndFlags + "</obj>");
 	EXPECT_EQ(character->GetCoins(), 77);
 	EXPECT_EQ(character->GetGMLevel(), static_cast<eGameMasterLevel>(2));
 	EXPECT_EQ(character->GetZoneID(), 1200u);
-	EXPECT_EQ(character->GetUnlockedEmotes(), (std::vector<int>{ 115 }));
 	EXPECT_EQ(character->GetEquippedItems(), (std::vector<LOT>{ 1 }));
 }
 
@@ -131,7 +125,6 @@ TEST_F(CharacterXmlParseTests, SaveWithoutInventoryKeepsTheRest) {
 	EXPECT_EQ(character->GetHairColor(), 4u);
 	EXPECT_EQ(character->GetCoins(), 77);
 	EXPECT_EQ(character->GetZoneID(), 1200u);
-	EXPECT_EQ(character->GetUnlockedEmotes(), (std::vector<int>{ 115 }));
 	EXPECT_TRUE(character->GetEquippedItems().empty());
 }
 

@@ -392,6 +392,12 @@ public:
 
 	void SetRespawnRot(const NiQuaternion& rotation);
 
+	// The emotes the player unlocked (<char><ue><e id/>), in the order they were unlocked
+	const std::vector<int32_t>& GetUnlockedEmotes() const { return m_UnlockedEmotes; }
+
+	// Unlocks an emote (a mission reward, a script, a GM) and tells the client (SetEmoteLockState)
+	void UnlockEmote(int32_t emoteID);
+
 	/**
 	 * Coins dropped for this player that they may still pick up.
 	 */
@@ -528,7 +534,7 @@ private:
 	/**
 	 * Universe score of the entity
 	 */
-	int64_t m_Uscore;
+	int64_t m_Uscore{};
 
 	// The tooltips the player has seen, one bit each (char@ttip)
 	uint64_t m_TooltipFlags{};
@@ -853,6 +859,11 @@ private:
 	SystemAddress m_SystemAddress;
 
 	NiPoint3 m_respawnPos;
+
+	// The unlocked emotes, and the <e> entries whose id is not a number: kept as read (no value: no id) and written
+	// back after the others
+	std::vector<int32_t> m_UnlockedEmotes;
+	std::vector<std::optional<std::string>> m_RawEmoteEntries;
 
 	NiQuaternion m_respawnRot = QuatUtils::IDENTITY;
 

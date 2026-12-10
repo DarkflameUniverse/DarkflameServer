@@ -1,4 +1,5 @@
 #include "PrWhistle.h"
+#include "CharacterComponent.h"
 #include "GeneralUtils.h"
 #include "Character.h"
 #include "Entity.h"
@@ -14,10 +15,10 @@ void PrWhistle::OnFireEventServerSide(Entity* self, GameMessages::FireEventServe
 	[[maybe_unused]] int32_t param2 = event.msg.param2;
 	[[maybe_unused]] int32_t param3 = event.msg.param3;
 	if (args == "unlockEmote") {
-		auto* character = sender->GetCharacter();
+		auto* const characterComponent = sender->GetComponent<CharacterComponent>();
 
-		if (character != nullptr) {
-			character->UnlockEmote(115);
+		if (characterComponent != nullptr) {
+			characterComponent->UnlockEmote(115);
 		}
 	}
 }

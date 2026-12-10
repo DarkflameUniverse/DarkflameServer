@@ -197,18 +197,6 @@ void Character::DoQuickXMLDataParse() {
 			character->SetAttribute("lzz", pos.z);
 		}
 
-		auto emotes = character->FirstChildElement("ue");
-		if (emotes) {
-			auto currentChild = emotes->FirstChildElement();
-
-			while (currentChild) {
-				int emoteID;
-				currentChild->QueryAttribute("id", &emoteID);
-				m_UnlockedEmotes.push_back(emoteID);
-				currentChild = currentChild->NextSiblingElement();
-			}
-		}
-
 		character->QueryAttribute("lzx", &m_OriginalPosition.x);
 		character->QueryAttribute("lzy", &m_OriginalPosition.y);
 		character->QueryAttribute("lzz", &m_OriginalPosition.z);
@@ -217,16 +205,6 @@ void Character::DoQuickXMLDataParse() {
 		character->QueryAttribute("lzrz", &m_OriginalRotation.z);
 		character->QueryAttribute("lzrw", &m_OriginalRotation.w);
 	}
-}
-
-void Character::UnlockEmote(int emoteID) {
-	m_UnlockedEmotes.push_back(emoteID);
-	auto* const entity = Game::entityManager->GetEntity(m_ObjectID);
-	GameMessages::SetEmoteLockState lockState;
-	lockState.target = entity->GetObjectID();
-	lockState.bLock = false;
-	lockState.emoteID = emoteID;
-	lockState.SendToClient(entity->GetSystemAddress());
 }
 
 void Character::SetBuildMode(bool buildMode) {
@@ -277,18 +255,6 @@ void Character::SaveXMLToDatabase() {
 			character->SetAttribute("tscene", m_TargetScene.c_str());
 		}
 
-		auto emotes = character->FirstChildElement("ue");
-		if (!emotes) emotes = m_Doc.NewElement("ue");
-
-		emotes->DeleteChildren();
-		for (int emoteID : m_UnlockedEmotes) {
-			auto emote = m_Doc.NewElement("e");
-			emote->SetAttribute("id", emoteID);
-
-			emotes->LinkEndChild(emote);
-		}
-
-		character->LinkEndChild(emotes);
 	}
 
 	// <flag> stays where saves have always had it, before <res>: made here when missing, filled by the flag component
