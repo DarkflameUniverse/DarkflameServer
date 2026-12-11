@@ -45,9 +45,12 @@
 #include "ModelComponent.h"
 
 #include <sstream>
+#include <ctime>
+#include <fstream>
 #include <future>
 #include <chrono>
 #include <ranges>
+#include <filesystem>
 #include "RakString.h"
 
 //CDB includes:
@@ -106,6 +109,40 @@
 #include "eItemType.h"
 #include "Lxfml.h"
 #include "Sd0.h"
+
+namespace {
+	constexpr std::string_view INVALID_LXFML_PREFIX = "invalid_lxfml_";
+
+	// Max invalid lxfml files kept in the log directory, so a client spamming bad saves can't fill the disk.
+	constexpr uint32_t MAX_INVALID_LXFML_FILES = 100;
+
+	/**
+	 * Saves an lxfml that failed to split to the log directory, unless the directory already holds the max number of them.
+	 * @param lxfml The pre-split lxfml to save
+	 * @param characterId The character that saved the model
+	 * @param localId The client local id of the model
+	 */
+	void SaveInvalidLxfml(const std::string& lxfml, const LWOOBJID characterId, const LWOOBJID localId) {
+		const auto& logDirectory = Game::logger->GetLogDirectory();
+		uint32_t existingFiles{};
+		std::error_code ec{};
+		for (const auto& file : std::filesystem::directory_iterator(logDirectory, ec)) {
+			if (file.path().filename().string().starts_with(INVALID_LXFML_PREFIX)) ++existingFiles;
+			if (existingFiles >= MAX_INVALID_LXFML_FILES) {
+				LOG("ERROR: Not saving invalid lxfml, %s already has %u invalid lxfml files", logDirectory.string().c_str(), MAX_INVALID_LXFML_FILES);
+				return;
+			}
+		}
+
+		const auto badLxfmlPath = logDirectory / (std::string(INVALID_LXFML_PREFIX) + std::to_string(characterId) + "_" + std::to_string(localId) + "_" + std::to_string(std::time(nullptr)) + ".lxfml");
+		std::ofstream badLxfmlFile(badLxfmlPath, std::ios::out | std::ios::binary);
+		if (badLxfmlFile << lxfml) {
+			LOG("ERROR: Saved pre-split lxfml that produced an invalid model to %s", badLxfmlPath.string().c_str());
+		} else {
+			LOG("ERROR: Failed to save pre-split lxfml that produced an invalid model to %s", badLxfmlPath.string().c_str());
+		}
+	}
+}
 
 void GameMessages::SendFireEventClientSide(const LWOOBJID& objectID, const SystemAddress& sysAddr, std::u16string args, const LWOOBJID& object, int64_t param1, int param2, const LWOOBJID& sender) {
 	CBITSTREAM;
@@ -2535,11 +2572,25 @@ void GameMessages::HandleBBBSaveRequest(RakNet::BitStream& inStream, Entity* ent
 		// save using localId to avoid conflicts
 		std::ofstream outFile("debug_lxfml_uncompressed_" + std::to_string(localId) + ".lxfml");
 		outFile << asStr;
-		outFile.close();
 	}
 
 	auto splitLxfmls = Lxfml::Split(asStr);
 	LOG_DEBUG("Split into %zu models", splitLxfmls.size());
+
+	bool hasInvalidModel = splitLxfmls.empty();
+	if (hasInvalidModel) LOG("ERROR: Lxfml from character %llu failed to split into any models", entity->GetObjectID());
+	for (size_t i = 0; i < splitLxfmls.size(); ++i) {
+		if (!splitLxfmls[i].lxfml.empty() && splitLxfmls[i].center.y <= Lxfml::MAX_VALID_Y) continue;
+		LOG("ERROR: Split model %zu of %zu from character %llu is invalid (y of %f, lxfml size %zu)", i, splitLxfmls.size(), entity->GetObjectID(), splitLxfmls[i].center.y, splitLxfmls[i].lxfml.size());
+		hasInvalidModel = true;
+	}
+
+	// If the split failed anywhere, don't trust any of it and save the model as the client sent it
+	if (hasInvalidModel) {
+		LOG("ERROR: Using the unsplit lxfml with a center of 0, 0, 0 for model from character %llu", entity->GetObjectID());
+		SaveInvalidLxfml(asStr, entity->GetObjectID(), localId);
+		splitLxfmls = { Lxfml::Result{ .lxfml = asStr, .center = NiPoint3Constant::ZERO } };
+	}
 
 	CBITSTREAM;
 	BitStreamUtils::WriteHeader(bitStream, ServiceType::CLIENT, MessageType::Client::BLUEPRINT_SAVE_RESPONSE);

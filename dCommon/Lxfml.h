@@ -11,6 +11,12 @@
 #include "NiPoint3.h"
 
 namespace Lxfml {
+	// Center Y produced by NormalizePosition when a model has no valid brick positions.
+	constexpr float INVALID_Y = 10'000.0f;
+
+	// A stock client cannot place a model above this height.
+	constexpr float MAX_VALID_Y = 5'000.0f;
+
 	struct Result {
 		std::string lxfml;
 		NiPoint3 center;

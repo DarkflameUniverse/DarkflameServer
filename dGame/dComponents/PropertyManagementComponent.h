@@ -1,6 +1,8 @@
 #pragma once
 
 #include <chrono>
+#include <set>
+
 #include "Entity.h"
 #include "Component.h"
 #include "eReplicaComponentType.h"
@@ -196,6 +198,9 @@ private:
 	 * The models that are placed on this property
 	 */
 	std::map<LWOOBJID /* ObjectID */, LWOOBJID /* SpawnerID */> models = {};
+
+	// Database IDs of models that were not loaded due to an invalid position. Kept so Save does not delete them.
+	std::set<LWOOBJID> m_SkippedModelIds;
 
 	/**
 	 * The name of this property
