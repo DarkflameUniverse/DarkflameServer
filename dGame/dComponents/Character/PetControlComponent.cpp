@@ -10,6 +10,8 @@
 #include "DestroyableComponent.h"
 #include "InventoryMessages.h"
 #include "Item.h"
+#include "InventoryComponent.h"
+#include "GeneralUtils.h"
 #include "dConfig.h"
 
 #include "tinyxml2.h"
@@ -95,6 +97,25 @@ void PetControlComponent::WriteSaveData(tinyxml2::XMLDocument& doc) {
 		petElement->SetAttribute("t", 0);
 
 		petInventoryElement->LinkEndChild(petElement);
+	}
+}
+
+void PetControlComponent::FixPetIds(InventoryComponent& inventory) {
+	// First copy the original ids
+	const auto pets = m_Pets;
+
+	// Then clear the pets so we can re-add them with the updated IDs
+	m_Pets.clear();
+	for (auto& [id, databasePet] : pets) {
+		const auto originalID = id;
+		const auto newId = GeneralUtils::ClearBit(id, 32); // Persistent bit that didn't exist
+		LOG("New ID %llu", newId);
+		auto* item = inventory.FindItemBySubKey(originalID);
+		if (item) {
+			LOG("item subkey %llu", item->GetSubKey());
+			item->SetSubKey(newId);
+			SetDatabasePet(newId, databasePet);
+		}
 	}
 }
 

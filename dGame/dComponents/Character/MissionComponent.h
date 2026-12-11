@@ -28,6 +28,8 @@ namespace GameMessages {
 	struct SetMissionViewed;
 }
 
+class InventoryComponent;
+
  /**
   * The mission inventory of an entity. Tracks mission state for each mission that can be accepted and allows for
   * progression of each of the mission task types (see eMissionTaskType).
@@ -195,6 +197,11 @@ public:
 	void ResetMission(const int32_t missionId);
 
 	void FixRacingMetaMissions();
+
+	// Character version migrations: the Jay mission items some saves kept after the missions were done, and the
+	// explorer mission for a player who finished the five zone missions before it existed
+	void RemoveBuggedJayItems(InventoryComponent& inventory);
+	void FixNexusForceExplorer();
 
 	// The journal state of a mission type and subtype (Missions.defined_type / defined_subtype), as the client sets it
 	// with SetMissionTypeState. Saved in the charxml: <mis><ts><type v="type"><st sub="subtype" val="state"/></type></ts>

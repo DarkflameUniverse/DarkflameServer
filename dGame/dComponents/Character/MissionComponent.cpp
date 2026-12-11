@@ -773,6 +773,34 @@ bool MissionComponent::OnMissionNeedsLot(GameMessages::MissionNeedsLot& missionN
 	return RequiresItem(missionNeedsLot.item);
 }
 
+void MissionComponent::RemoveBuggedJayItems(InventoryComponent& inventory) {
+	// https://explorer.lu/missions/1789
+	const auto* mission = GetMission(1789);
+	if (mission && mission->IsComplete()) {
+		inventory.RemoveItem(14474, 1, eInventoryType::ITEMS);
+		inventory.RemoveItem(14474, 1, eInventoryType::VAULT_ITEMS);
+	}
+	// https://explorer.lu/missions/1927
+	mission = GetMission(1927);
+	if (mission && mission->IsComplete()) {
+		inventory.RemoveItem(14493, 1, eInventoryType::ITEMS);
+		inventory.RemoveItem(14493, 1, eInventoryType::VAULT_ITEMS);
+	}
+}
+
+void MissionComponent::FixNexusForceExplorer() {
+	auto missions = { 502 /* Pet Cove */, 593/* Nimbus Station */, 938/* Avant Gardens */, 284/* Gnarled Forest */, 754/* Forbidden Valley */ };
+	bool complete = true;
+	for (auto missionID : missions) {
+		auto* mission = GetMission(missionID);
+		if (!mission || !mission->IsComplete()) {
+			complete = false;
+		}
+	}
+
+	if (complete) CompleteMission(937 /* Nexus Force explorer */);
+}
+
 void MissionComponent::FixRacingMetaMissions() {
 	for (auto* const mission : m_Missions | std::views::values) {
 		if (!mission || mission->IsComplete()) continue;

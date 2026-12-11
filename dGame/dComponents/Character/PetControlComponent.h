@@ -7,6 +7,7 @@
 
 #include <unordered_map>
 
+class InventoryComponent;
 class PetComponent;
 class Item;
 
@@ -64,6 +65,10 @@ public:
 
 	// The pet went away; a pet that is no longer the one out changes nothing
 	void ClearActivePet(LWOOBJID petObjectId);
+
+	// Character version migration: pets saved with the persistent bit in their id lose it, in the pet list and in the
+	// sub key of their item. A pet whose item is not found is not kept.
+	void FixPetIds(InventoryComponent& inventory);
 
 	// Sends the pet that is out back to the inventory, if one is
 	void DespawnPet();

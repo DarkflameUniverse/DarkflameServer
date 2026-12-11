@@ -483,6 +483,10 @@ public:
 	// Used to migrate a character version, no need to call outside of that context
 	void RegenerateItemIDs();
 
+	// Retroactively corrects the model vault size due to incorrect initialization in a previous patch (character
+	// version migration)
+	void RetroactiveVaultSize();
+
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
 	// The equipped sets' stat triggers (the client's faction trigger components on the items), run by the object's

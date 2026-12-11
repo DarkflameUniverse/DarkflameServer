@@ -2152,6 +2152,15 @@ void InventoryComponent::LoadGroupXml(const tinyxml2::XMLElement& groups) {
 	}
 }
 
+void InventoryComponent::RetroactiveVaultSize() {
+	auto* const itemsVault = GetInventory(eInventoryType::VAULT_ITEMS);
+	auto* const modelVault = GetInventory(eInventoryType::VAULT_MODELS);
+
+	if (itemsVault->GetSize() == modelVault->GetSize()) return;
+
+	modelVault->SetSize(itemsVault->GetSize());
+}
+
 void InventoryComponent::RegenerateItemIDs() {
 	for (auto* const inventory : m_Inventories | std::views::values) {
 		inventory->RegenerateItemIDs();

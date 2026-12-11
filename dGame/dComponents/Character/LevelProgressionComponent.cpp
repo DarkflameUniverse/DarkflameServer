@@ -4,9 +4,7 @@
 #include "InventoryComponent.h"
 #include "FlagComponent.h"
 #include "MissionComponent.h"
-#include "Mission.h"
 #include "PetControlComponent.h"
-#include "Item.h"
 #include "StringifiedEnum.h"
 #include "CharacterComponent.h"
 #include "tinyxml2.h"
@@ -119,6 +117,7 @@ void LevelProgressionComponent::MigrateCharacter() {
 	auto* const missionComponent = m_Parent->GetComponent<MissionComponent>();
 	if (!inventoryComponent || !missionComponent) return;
 
+	// Each step fixes the data of the component that owns it; this keeps their order and the version
 	auto version = GetCharacterVersion();
 	LOG("Updating character from version %s", StringifiedEnum::ToString(version).data());
 	if (version < eCharacterVersion::UP_TO_DATE) {
@@ -133,7 +132,7 @@ void LevelProgressionComponent::MigrateCharacter() {
 			[[fallthrough]];
 		case eCharacterVersion::PLAYER_FACTION_FLAGS:
 			LOG("Updating Vault Size");
-			m_Parent->RetroactiveVaultSize();
+			inventoryComponent->RetroactiveVaultSize();
 			SetCharacterVersion(eCharacterVersion::VAULT_SIZE);
 			[[fallthrough]];
 		case eCharacterVersion::VAULT_SIZE:
@@ -141,73 +140,31 @@ void LevelProgressionComponent::MigrateCharacter() {
 			SetRetroactiveBaseSpeed();
 			SetCharacterVersion(eCharacterVersion::SPEED_BASE);
 			[[fallthrough]];
-		case eCharacterVersion::SPEED_BASE: {
+		case eCharacterVersion::SPEED_BASE:
 			LOG("Removing lots from NJ Jay missions bugged at foss");
-			// https://explorer.lu/missions/1789
-			const auto* mission = missionComponent->GetMission(1789);
-			if (mission && mission->IsComplete()) {
-				inventoryComponent->RemoveItem(14474, 1, eInventoryType::ITEMS);
-				inventoryComponent->RemoveItem(14474, 1, eInventoryType::VAULT_ITEMS);
-			}
-			// https://explorer.lu/missions/1927
-			mission = missionComponent->GetMission(1927);
-			if (mission && mission->IsComplete()) {
-				inventoryComponent->RemoveItem(14493, 1, eInventoryType::ITEMS);
-				inventoryComponent->RemoveItem(14493, 1, eInventoryType::VAULT_ITEMS);
-			}
+			missionComponent->RemoveBuggedJayItems(*inventoryComponent);
 			SetCharacterVersion(eCharacterVersion::NJ_JAYMISSIONS);
 			[[fallthrough]];
-		}
-		case eCharacterVersion::NJ_JAYMISSIONS: {
+		case eCharacterVersion::NJ_JAYMISSIONS:
 			LOG("Fixing Nexus Force Explorer missions");
-			auto missions = { 502 /* Pet Cove */, 593/* Nimbus Station */, 938/* Avant Gardens */, 284/* Gnarled Forest */, 754/* Forbidden Valley */ };
-			bool complete = true;
-			for (auto missionID : missions) {
-				auto* mission = missionComponent->GetMission(missionID);
-				if (!mission || !mission->IsComplete()) {
-					complete = false;
-				}
-			}
-
-			if (complete) missionComponent->CompleteMission(937 /* Nexus Force explorer */);
+			missionComponent->FixNexusForceExplorer();
 			SetCharacterVersion(eCharacterVersion::NEXUS_FORCE_EXPLORER);
 			[[fallthrough]];
-		}
-		case eCharacterVersion::NEXUS_FORCE_EXPLORER: {
+		case eCharacterVersion::NEXUS_FORCE_EXPLORER:
 			LOG("Fixing pet IDs");
-
-			// First copy the original ids
-			auto* const petControl = m_Parent->GetComponent<PetControlComponent>();
-			const auto pets = petControl ? petControl->GetPets() : std::unordered_map<LWOOBJID, DatabasePet>{};
-
-			// Then clear the pets so we can re-add them with the updated IDs
-			if (petControl) petControl->GetPetsMut().clear();
-			for (auto& [id, databasePet] : pets) {
-				const auto originalID = id;
-				const auto newId = GeneralUtils::ClearBit(id, 32); // Persistent bit that didn't exist
-				LOG("New ID %llu", newId);
-				auto* item = inventoryComponent->FindItemBySubKey(originalID);
-				if (item) {
-					LOG("item subkey %llu", item->GetSubKey());
-					item->SetSubKey(newId);
-					petControl->SetDatabasePet(newId, databasePet);
-				}
-			}
+			if (auto* const petControl = m_Parent->GetComponent<PetControlComponent>()) petControl->FixPetIds(*inventoryComponent);
 			SetCharacterVersion(eCharacterVersion::PET_IDS);
 			[[fallthrough]];
-		}
-		case eCharacterVersion::PET_IDS: {
+		case eCharacterVersion::PET_IDS:
 			LOG("Regenerating item ids");
 			inventoryComponent->RegenerateItemIDs();
 			SetCharacterVersion(eCharacterVersion::INVENTORY_PERSISTENT_IDS);
 			[[fallthrough]];
-		}
-		case eCharacterVersion::INVENTORY_PERSISTENT_IDS: {
+		case eCharacterVersion::INVENTORY_PERSISTENT_IDS:
 			LOG("Fixing racing meta missions");
 			missionComponent->FixRacingMetaMissions();
 			SetCharacterVersion(eCharacterVersion::UP_TO_DATE);
 			[[fallthrough]];
-		}
 		case eCharacterVersion::UP_TO_DATE:
 			break;
 		}
