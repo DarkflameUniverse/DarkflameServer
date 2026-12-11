@@ -285,6 +285,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   fire), whose zone, property template, entrance and launcher rows are in the client, have ghosting off like the other
   property zones, and the earth plaque's L_PROPERTY_PLAGUE, a script no client has, runs nothing. The maps and the
   monastery launchers are not in the client, so a server only has these zones with the maps installed.
+* **Avant Gardens shooting gallery (2026-12-11):** zone 1103's cannon (L_AG_SG_CANNON_SERVER, the Duck SG Cannon)
+  and zone script (L_AG_ZONE_SG_SERVER) run the shared shooting gallery with AG's data: Stromling, Mech and Spiderling
+  waves on the map's paths, AG's loot matrices, no muzzle offset, and 1000 points off (never below 0) for each target
+  that gets away during a wave. The zone row is gated off in the client and the map is not in it, so a server only has
+  this gallery with both.
 * **Shooting gallery and rails on the wire as live (2026-12-08):** the cannon's aim from the player is serialized to
   the clients, the cannon carries the player's score, streak and accuracy after a game and drops the player when
   they leave, quitting sends ActivityExit, and ActivityStop never carries the cancel. A player's name billboard
