@@ -47,7 +47,11 @@ std::vector<LWOMAPID> EntityManager::m_GhostingExcludedZones = {
 	1250,
 	1251,
 	1350,
-	1450
+	1450,
+	2050,
+	2051,
+	2052,
+	2053
 };
 
 // Configure some exceptions for ghosting, nessesary for some special objects.
@@ -58,11 +62,7 @@ std::vector<LOT> EntityManager::m_GhostingExcludedLOTs = {
 
 void EntityManager::Initialize() {
 	// Check if this zone has ghosting enabled
-	m_GhostingEnabled = std::find(
-		m_GhostingExcludedZones.begin(),
-		m_GhostingExcludedZones.end(),
-		Game::zoneManager->GetZoneID().GetMapID()
-	) == m_GhostingExcludedZones.end();
+	m_GhostingEnabled = !IsGhostingExcludedZone(Game::zoneManager->GetZoneID().GetMapID());
 
 	// Scene ghosting (on unless ghosting_scenes=0) needs the terrain's scene map; without one it stays off
 	if (m_GhostingEnabled && GeneralUtils::TryParse<bool>(Game::config->GetValue("ghosting_scenes")).value_or(true)) {
@@ -658,6 +658,10 @@ void EntityManager::FireEventServerSide(Entity* origin, std::string args) {
 			entity->OnFireEventServerSide(origin, args);
 		}
 	}
+}
+
+bool EntityManager::IsGhostingExcludedZone(LWOMAPID mapID) {
+	return std::find(m_GhostingExcludedZones.begin(), m_GhostingExcludedZones.end(), mapID) != m_GhostingExcludedZones.end();
 }
 
 bool EntityManager::IsExcludedFromGhosting(LOT lot) {
