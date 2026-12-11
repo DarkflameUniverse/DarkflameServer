@@ -235,6 +235,42 @@ TEST_F(ShootingGalleryTest, ActivityTimerNames) {
 	EXPECT_EQ(script.done.size(), 1u);
 }
 
+// A timer its own update stops goes no further (the Castle Defense prototype stops its countdown in it); one its
+// update starts over has only its new next step
+TEST_F(ShootingGalleryTest, ActivityTimerStoppedOrRestartedInItsUpdate) {
+	class SelfStopping : public ActivityManager {
+	public:
+		bool restart = false;
+		int32_t updates = 0;
+		void OnActivityTimerUpdate(Entity* self, const std::string& name, float_t, float_t) override {
+			updates++;
+			if (restart) ActivityTimerStart(self, name, 1.0f);
+			else ActivityTimerStop(self, name);
+		}
+	};
+	Entity entity(288300744895900202, info);
+	GameMessages::TimerDone tick;
+	tick.name = "ActivityTimer_countdown";
+
+	SelfStopping stopping;
+	stopping.ActivityTimerStart(&entity, "countdown", 1.0f);
+	entity.Update(0.0f);
+	stopping.OnTimerDone(&entity, tick);
+	entity.Update(0.0f);
+	EXPECT_EQ(stopping.updates, 1);
+	EXPECT_FALSE(entity.HasTimer("ActivityTimer_countdown"));
+	stopping.OnTimerDone(&entity, tick);
+	EXPECT_EQ(stopping.updates, 1);
+
+	Entity other(288300744895900203, info);
+	SelfStopping restarting;
+	restarting.restart = true;
+	restarting.ActivityTimerStart(&other, "countdown", 1.0f);
+	other.Update(0.0f);
+	restarting.OnTimerDone(&other, tick);
+	EXPECT_FLOAT_EQ(restarting.ActivityTimerGetCurrentTime(&other, "countdown"), 0.0f);
+}
+
 // The waves: a wave ends (EndWave<n>), the next starts after the pause (SpawnWave<n + 1>); the last wave's
 // SpawnWave runs to GameOver with no EndWave
 TEST_F(ShootingGalleryTest, WaveTimers) {

@@ -228,8 +228,13 @@ void ActivityManager::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
 				OnActivityTimerDone(self, activityTimerName);
 			} else {
 				LOG_DEBUG("Updating timer '%s'", activityTimerName.c_str());
-				OnActivityTimerUpdate(self, timer->name, timer->stopTime - timer->runTime, timer->runTime);
-				self->AddTimer(GetPrefixedName(timer->name), timer->updateInterval);
+				const auto runTime = timer->runTime;
+				OnActivityTimerUpdate(self, activityTimerName, timer->stopTime - runTime, runTime);
+				// The update may have stopped or restarted the timer (the Castle Defense prototype stops its own
+				// countdown in it): only a timer still running as it was goes on (a restarted one is at 0 and has
+				// its own next step)
+				auto* const after = GetTimer(activityTimerName);
+				if (after && after->runTime == runTime) self->AddTimer(GetPrefixedName(after->name), after->updateInterval);
 			}
 		}
 	}
