@@ -36,6 +36,33 @@ namespace ShootingGallery {
 		std::optional<std::string> sdLastPath{};
 	};
 
+	// o_ShootingGallery.lua AddSpawn: [Template ID], [Initial Spawn Time Min], [Initial Spawn Time Max], [Does Respawn],
+	// [Respawn Time Min], [Respawn Time Max], [Initial Speed], [Score], [Change Speed at Waypoints],
+	// [Chance to Change Speed], [Min Speed], [Max Speed], [Is Moving Platform], [Despawn On Last Waypoint], [Time Score]
+	inline Spawn AddSpawn(std::vector<std::string> paths, const LOT id, const float initSpawnTimeMin, const float initSpawnTimeMax,
+		const bool bRespawn, const float mintime, const float maxtime, const float speed, const int32_t score, const bool bChangeSpeed,
+		const float chanceChangeSpeed, const float minSpeed, const float maxSpeed, const bool bMovingPlatform, const bool despawnTime,
+		const float timeScore) {
+		Spawn spawn;
+		spawn.path = std::move(paths);
+		spawn.id = id;
+		spawn.initSpawnTimeMin = initSpawnTimeMin;
+		spawn.initSpawnTimeMax = initSpawnTimeMax;
+		spawn.bRespawn = bRespawn;
+		spawn.minTime = mintime;
+		spawn.maxTime = maxtime;
+		spawn.speed = speed;
+		spawn.score = score;
+		spawn.bChangeSpeed = bChangeSpeed;
+		spawn.speedChangeChance = chanceChangeSpeed;
+		spawn.minSpeed = minSpeed;
+		spawn.maxSpeed = maxSpeed;
+		spawn.bMovingPlatform = bMovingPlatform;
+		spawn.despawnTime = despawnTime;
+		spawn.timeScore = timeScore;
+		return spawn;
+	}
+
 	// The spawns of each wave, wave 1 first (AddSpawnsForWave)
 	using SpawnTable = std::vector<std::vector<Spawn>>;
 
