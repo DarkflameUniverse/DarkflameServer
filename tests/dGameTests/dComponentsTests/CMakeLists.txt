@@ -52,6 +52,7 @@ set(DCOMPONENTS_TESTS
 	"RailActivatorComponentTests.cpp"
 	"GhostComponentSaveTests.cpp"
 	"MountControlComponentTests.cpp"
+	"MountUseTests.cpp"
 	"ConstructionOnlyComponentTests.cpp"
 	"PropertyEntranceComponentTests.cpp"
 	"BuildingReceivedTests.cpp"

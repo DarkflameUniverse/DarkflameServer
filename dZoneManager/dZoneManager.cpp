@@ -41,10 +41,7 @@ void dZoneManager::Initialize(const LWOZONEID& zoneID, const uint32_t launchPlay
 		const auto max = zone->ghostdistance != -1.0f ? zone->ghostdistance : 100;
 		Game::entityManager->SetGhostDistanceMax(max + min);
 		Game::entityManager->SetGhostDistanceMin(max);
-		m_PlayerLoseCoinsOnDeath = zone->PlayerLoseCoinsOnDeath;
-		m_DisableSaveLocation = zone->disableSaveLoc;
-		m_MountsAllowed = zone->mountsAllowed;
-		m_PetsAllowed = zone->petsAllowed;
+		ApplyZoneRules(*zone);
 	}
 
 	LOG("Creating zone control object %i", zoneControlTemplate);
@@ -87,6 +84,13 @@ dZoneManager::~dZoneManager() {
 Zone* dZoneManager::GetZoneMut() const {
 	DluAssert(m_pZone);
 	return m_pZone;
+}
+
+void dZoneManager::ApplyZoneRules(const CDZoneTable& zone) {
+	m_PlayerLoseCoinsOnDeath = zone.PlayerLoseCoinsOnDeath;
+	m_DisableSaveLocation = zone.disableSaveLoc;
+	m_MountsAllowed = zone.mountsAllowed;
+	m_PetsAllowed = zone.petsAllowed;
 }
 
 void dZoneManager::LoadZone(const LWOZONEID& zoneID) {

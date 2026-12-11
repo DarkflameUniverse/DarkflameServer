@@ -5,6 +5,8 @@
 #include "Spawner.h"
 #include <map>
 
+struct CDZoneTable;
+
 class dZoneManager {
 public:
 	enum class dZoneNotifier {
@@ -26,6 +28,8 @@ public:
 	// launchPlayers: the player count of the match this instance was started for (0: none). Once the zone is loaded,
 	// the world server gives it to the zone control object's script as ZoneLoadedInfo's maxPlayersSoft.
 	void Initialize(const LWOZONEID& zoneID, uint32_t launchPlayers = 0);
+	// The world rules of the zone's ZoneTable row: coins lost on death, saving the location, mounts and pets allowed
+	void ApplyZoneRules(const CDZoneTable& zone);
 	uint32_t GetLaunchPlayers() const { return m_LaunchPlayers; }
 	~dZoneManager();
 

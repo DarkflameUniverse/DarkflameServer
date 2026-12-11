@@ -14,6 +14,8 @@
 #include "EntityManager.h"
 #include "RenderComponent.h"
 #include "PossessableComponent.h"
+#include "MountControlComponent.h"
+#include "MovementMessages.h"
 #include "CharacterComponent.h"
 #include "eItemType.h"
 #include "AssetManager.h"
@@ -360,8 +362,9 @@ void Item::UseNonEquip(Item* item) {
 	if (type == eItemType::MOUNT) {
 		if (Game::zoneManager->GetMountsAllowed()) {
 			playerInventoryComponent->HandlePossession(this);
-		} else {
-			ChatPackets::SendSystemMessage(playerEntity->GetSystemAddress(), u"Mounts are not allowed in this zone");
+		} else if (const auto* const mountControl = playerEntity->GetComponent<MountControlComponent>()) {
+			// The zone's ZoneTable mountsAllowed is off: the client's own text says so
+			mountControl->SendMountFailure(GameMessages::MountFailureResponse::ZONE_DISALLOWED);
 		}
 	} else if (type == eItemType::PET_INVENTORY_ITEM && subKey != LWOOBJID_EMPTY) {
 		if (Game::zoneManager->GetPetsAllowed()) {
