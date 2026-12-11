@@ -249,3 +249,39 @@ TEST_F(QuickBuildCompleteTests, StartBuiltIsCompletedWithoutAnActivator) {
 	EXPECT_EQ(ReplicaLiveBits::Of(startBuilt), ReplicaLiveBits::Of(expected));
 }
 
+// SetRebuildState(completed) on an open one: built as it stands, everyone told, no player.
+TEST_F(QuickBuildCompleteTests, SetRebuildStateCompletesAnOpenOne) {
+	ASSERT_EQ(quickBuild->GetState(), eQuickBuildState::OPEN);
+	GameMessages::SetRebuildState set;
+	set.target = build->GetObjectID();
+	set.iState = static_cast<int32_t>(eQuickBuildState::COMPLETED);
+	const auto sent = Capture([&] { build->HandleMsg(set); });
+	EXPECT_EQ(quickBuild->GetState(), eQuickBuildState::COMPLETED);
+	EXPECT_EQ(quickBuild->GetActivator(), nullptr);
+	const auto notifies = SentGameMessages<GameMessages::RebuildNotifyState>(sent);
+	ASSERT_EQ(notifies.size(), 1u);
+	EXPECT_EQ(notifies[0].prevState, eQuickBuildState::OPEN);
+	EXPECT_EQ(notifies[0].state, eQuickBuildState::COMPLETED);
+	EXPECT_EQ(notifies[0].player, LWOOBJID_EMPTY);
+
+	// Already in that state: nothing more
+	const auto again = Capture([&] { build->HandleMsg(set); });
+	EXPECT_TRUE(SentGameMessages<GameMessages::RebuildNotifyState>(again).empty());
+}
+
+// SetRebuildState(completed) while a player builds it: the player finishes it.
+TEST_F(QuickBuildCompleteTests, SetRebuildStateFinishesABuildInProgress) {
+	quickBuild->SetCompleteTime(100.0f);
+	{ GameMessages::RequestUseEvent use(GameMessages::RequestUse{}, *player); quickBuild->OnRequestUse(use); }
+	quickBuild->Run(0.1f);
+	ASSERT_EQ(quickBuild->GetState(), eQuickBuildState::BUILDING);
+	GameMessages::SetRebuildState set;
+	set.target = build->GetObjectID();
+	set.iState = static_cast<int32_t>(eQuickBuildState::COMPLETED);
+	const auto sent = Capture([&] { build->HandleMsg(set); });
+	EXPECT_EQ(quickBuild->GetState(), eQuickBuildState::COMPLETED);
+	const auto enables = SentGameMessages<GameMessages::EnableRebuild>(sent);
+	ASSERT_EQ(enables.size(), 1u);
+	EXPECT_TRUE(enables[0].bSuccess);
+	EXPECT_EQ(enables[0].user, player->GetObjectID());
+}

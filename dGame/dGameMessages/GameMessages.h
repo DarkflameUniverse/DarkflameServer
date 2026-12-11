@@ -152,6 +152,13 @@ namespace GameMessages {
 		int32_t maxPlayersSoft{};
 	};
 
+	// A quickbuild is put in a state by the server (a script's SetRebuildState); the client hears of the state only
+	// through the quickbuild's serialization
+	struct SetRebuildState : public GameMsg {
+		SetRebuildState() : GameMsg(MessageType::Game::SET_REBUILD_STATE) {}
+		int32_t iState{};
+	};
+
 	struct ConfigureRacingControl : public GameMsg {
 		ConfigureRacingControl() : GameMsg(MessageType::Game::CONFIGURE_RACING_CONTROL) {}
 		LwoNameValue racingSettings{};

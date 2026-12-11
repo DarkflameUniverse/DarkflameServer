@@ -57,6 +57,13 @@ public:
 	bool MsgRebuildCancel(GameMessages::NetGameMsgEvent<GameMessages::RebuildCancel>& event);
 
 	/**
+	 * A script puts the quickbuild in a state (SetRebuildState). Completed: a player building it finishes it; with
+	 * nobody building, it is built as it stands (no activator, timers from 0), every client is told the state
+	 * (RebuildNotifyState, no player) and the script hears of it.
+	 */
+	bool MsgSetRebuildState(GameMessages::SetRebuildState& msg);
+
+	/**
 	 * Spawns the activator that can be used to initiate the quickbuild
 	 */
 	void SpawnActivator();

@@ -185,6 +185,7 @@ namespace MessageType {
 		GET_VISIBLE = 204,
 		REPORT_ITEM_INFO = 205,
 		GET_REBUILD_STATE = 207,
+		SET_REBUILD_STATE = 208, // server only: never sent
 		REBUILD_CANCEL = 209,
 		REBUILD_START = 211,
 		ENABLE_REBUILD = 213,

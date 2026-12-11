@@ -40,6 +40,7 @@
 QuickBuildComponent::QuickBuildComponent(Entity* const entity, const int32_t componentID) : ActivityComponent{ entity, componentID } {
 	RegisterMsg(&QuickBuildComponent::OnRequestUse);
 	RegisterMsg(&QuickBuildComponent::MsgRebuildCancel);
+	RegisterMsg(&QuickBuildComponent::MsgSetRebuildState);
 	RegisterMsg(&QuickBuildComponent::MsgPlayerExit);
 	RegisterMsg(&QuickBuildComponent::OnGetObjectReportInfo);
 }
@@ -818,6 +819,36 @@ bool QuickBuildComponent::MsgRebuildCancel(GameMessages::NetGameMsgEvent<GameMes
 	return true;
 }
 
+
+bool QuickBuildComponent::MsgSetRebuildState(GameMessages::SetRebuildState& msg) {
+	const auto state = static_cast<eQuickBuildState>(msg.iState);
+	if (state == m_State) return true;
+	if (state == eQuickBuildState::COMPLETED && m_State == eQuickBuildState::BUILDING) {
+		if (auto* const builder = GetBuilder()) {
+			CompleteQuickBuild(builder);
+			return true;
+		}
+	}
+
+	GameMessages::RebuildNotifyState notifyState;
+	notifyState.target = m_Parent->GetObjectID();
+	notifyState.prevState = m_State;
+	notifyState.state = state;
+	notifyState.player = LWOOBJID_EMPTY;
+	notifyState.Send(UNASSIGNED_SYSTEM_ADDRESS);
+
+	SetState(state);
+	SetTimer(0.0f);
+	SetIncompleteTimer(0.0f);
+	SetShowResetEffect(false);
+	m_DrainedImagination = 0;
+	if (state == eQuickBuildState::COMPLETED) DespawnActivator();
+	Game::entityManager->SerializeEntity(m_Parent);
+
+	NotifyScriptOfState();
+	for (const auto& callback : m_QuickBuildStateCallbacks) callback(m_State);
+	return true;
+}
 
 void QuickBuildComponent::NotifyScriptOfState() {
 	GameMessages::NetGameMsgEvent<GameMessages::RebuildNotifyState> notify;

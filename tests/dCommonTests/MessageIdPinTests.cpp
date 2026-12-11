@@ -347,6 +347,7 @@ static_assert(static_cast<int64_t>(MessageType::Game::SET_VISIBLE) == 203);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_VISIBLE) == 204);
 static_assert(static_cast<int64_t>(MessageType::Game::REPORT_ITEM_INFO) == 205);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_REBUILD_STATE) == 207);
+static_assert(static_cast<int64_t>(MessageType::Game::SET_REBUILD_STATE) == 208);
 static_assert(static_cast<int64_t>(MessageType::Game::REBUILD_CANCEL) == 209);
 static_assert(static_cast<int64_t>(MessageType::Game::REBUILD_START) == 211);
 static_assert(static_cast<int64_t>(MessageType::Game::ENABLE_REBUILD) == 213);
