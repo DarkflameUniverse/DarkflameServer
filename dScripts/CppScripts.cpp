@@ -362,6 +362,7 @@
 #include "WildPants.h"
 #include "GpPiece.h"
 #include "GpControl.h"
+#include "GpButtons.h"
 #include "WildNinjaStudent.h"
 #include "WildNinjaSensei.h"
 #include "WildNinjaBricks.h"
@@ -839,6 +840,10 @@ namespace {
 		{"scripts\\ai\\WILD\\L_GP_control-traps.lua", []() {return new GpControl(GpControls::Traps());}},
 		{"scripts\\ai\\WILD\\L_GP_control-misc.lua", []() {return new GpControl(GpControls::Misc());}},
 		{"scripts\\ai\\WILD\\L_GP_control-climber.lua", []() {return new GpControl(GpControls::Climber());}},
+		{"scripts\\ai\\WILD\\L_GP_place_01.lua", []() {return new GpPlace("Selected");}},
+		{"scripts\\ai\\WILD\\L_GP_trash_01.lua", []() {return new GpPlace("Trashed");}},
+		{"scripts\\ai\\WILD\\L_GP_reset.lua", []() {return new GpReset();}},
+		{"scripts\\ai\\WILD\\L_GP_level.lua", []() {return new GpLevel();}},
 		{"scripts\\ai\\WILD\\L_WILD_NINJA_BRICKS.lua", []() {return new WildNinjaBricks();}},
 		{"scripts\\ai\\WILD\\L_WILD_MEDUSA.lua", []() {return new WildMedusa();}},
 		{"scripts\\ai\\WILD\\L_WILD_snake_01.lua", []() {return new WildSnake();}},
@@ -892,6 +897,7 @@ namespace {
 		"scripts\\zone\\LUPs\\DeepFreeze Intro\\WBL_Enemy_Beaver.lua", // Really old alpha script
 		"scripts\\ai\\GENERAL\\L_NPC_GENERIC_WANDER_SMALL.lua", // Really old alpha script
 		"scripts\\zone\\LUPs\\Moonbase Intro\\WBL_Enemy_Grabbler.lua", // Really old alpha script, only sets wander variables
+		"scripts\\ai\\WILD\\L_GP_cancel.lua", // The platformer prototype's cancel button: an empty script
 		"scripts\\ai\\NP\\L_NPC_NP_OLD_MAN_SHERLAND.lua", // This NPC doesn't even exist in modern crux, the only place this is used...
 	};
 };
