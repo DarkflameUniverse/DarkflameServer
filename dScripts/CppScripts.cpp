@@ -898,6 +898,7 @@ namespace {
 		"scripts\\ai\\GENERAL\\L_NPC_GENERIC_WANDER_SMALL.lua", // Really old alpha script
 		"scripts\\zone\\LUPs\\Moonbase Intro\\WBL_Enemy_Grabbler.lua", // Really old alpha script, only sets wander variables
 		"scripts\\ai\\WILD\\L_GP_cancel.lua", // The platformer prototype's cancel button: an empty script
+		"scripts\\02_server\\Map\\General\\L_PROPERTY_PLAGUE.lua", // The Earth property's (2050) plaque spawner names it, but no client has the script
 		"scripts\\ai\\NP\\L_NPC_NP_OLD_MAN_SHERLAND.lua", // This NPC doesn't even exist in modern crux, the only place this is used...
 	};
 };
