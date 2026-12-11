@@ -290,6 +290,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   waves on the map's paths, AG's loot matrices, no muzzle offset, and 1000 points off (never below 0) for each target
   that gets away during a wave. The zone row is gated off in the client and the map is not in it, so a server only has
   this gallery with both.
+* **Smashable chains (2026-12-11):** the client's smashable chains (`SmashableChainIndex`, `SmashableChain`) run on
+  the server as the client's character component keeps them: smashing a chain's target LOT starts the chain, each level
+  takes its smash count within its time limit, any other smash ends it, and while a level is active the smashed
+  object drops the level's loot matrix, rarity table and coins instead of its own. The CDClient only has the test chain
+  (the GF banana crate, LOT 1947).
 * **Shooting gallery and rails on the wire as live (2026-12-08):** the cannon's aim from the player is serialized to
   the clients, the cannon carries the player's score, streak and accuracy after a game and drops the player when
   they leave, quitting sends ActivityExit, and ActivityStop never carries the cancel. A player's name billboard
