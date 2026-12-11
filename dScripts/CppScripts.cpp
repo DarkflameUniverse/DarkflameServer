@@ -365,6 +365,8 @@
 #include "GpPiece.h"
 #include "GpControl.h"
 #include "GpButtons.h"
+#include "CastleDefenseServer.h"
+#include "CastleDefenseWallServer.h"
 #include "WildNinjaStudent.h"
 #include "WildNinjaSensei.h"
 #include "WildNinjaBricks.h"
@@ -637,6 +639,10 @@ namespace {
 		{"scripts\\ai\\RACING\\OBJECTS\\FV_RACE_SMASH_EGG_IMAGINE_SERVER.lua", []() {return new FvRaceSmashEggImagineServer();}},
 		{"scripts\\02_server\\Map\\FV\\Racing\\FV_RACING_COLUMNS.lua", []() {return new FvRacingColumns();}},
 		{"scripts\\ai\\RACING\\OBJECTS\\RACE_SMASH_SERVER.lua", []() {return new RaceSmashServer();}},
+
+		// The Castle Defense prototype (the test zone 51)
+		{"scripts\\TestAndExample\\test_aaronB\\L_CASTLE_DEFENSE_TST_2_SERVER.lua", []() {return new CastleDefenseServer();}},
+		{"scripts\\TestAndExample\\test_aaronB\\L_CASTLE_DEFENSE_WALL_2_SERVER.lua", []() {return new CastleDefenseWallServer();}},
 
 		// Gate rush (the test zones 312 and 314)
 		{"scripts\\TestAndExample\\test_shane\\GATERUSH_Control_Server.lua", []() {return new GateRushServer(56);}},

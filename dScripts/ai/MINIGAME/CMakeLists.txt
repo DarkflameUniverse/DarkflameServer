@@ -18,6 +18,12 @@ foreach(file ${DSCRIPTS_SOURCES_AI_MINIGAME_SHOOTING_GALLERY})
 	set(DSCRIPTS_SOURCES_AI_MINIGAME ${DSCRIPTS_SOURCES_AI_MINIGAME} "ShootingGallery/${file}")
 endforeach()
 
+add_subdirectory(CastleDefense)
+
+foreach(file ${DSCRIPTS_SOURCES_AI_MINIGAME_CASTLE_DEFENSE})
+	set(DSCRIPTS_SOURCES_AI_MINIGAME ${DSCRIPTS_SOURCES_AI_MINIGAME} "CastleDefense/${file}")
+endforeach()
+
 add_subdirectory(Objects)
 
 foreach(file ${DSCRIPTS_SOURCES_AI_MINIGAME_OBJECTS})
@@ -25,5 +31,5 @@ foreach(file ${DSCRIPTS_SOURCES_AI_MINIGAME_OBJECTS})
 endforeach()
 
 add_library(dScriptsAiMinigame OBJECT ${DSCRIPTS_SOURCES_AI_MINIGAME})
-target_include_directories(dScriptsAiMinigame PUBLIC "." "Objects" "SG_AG" "SG_GF" "SG_GF/SERVER" "ShootingGallery")
+target_include_directories(dScriptsAiMinigame PUBLIC "." "Objects" "SG_AG" "SG_GF" "SG_GF/SERVER" "ShootingGallery" "CastleDefense")
 target_precompile_headers(dScriptsAiMinigame REUSE_FROM dScriptsBase)
