@@ -76,6 +76,7 @@ set(DCOMPONENTS_TESTS
 	"MovementBlockerScenarioTests.cpp"
 	"SavingTests.cpp"
 	"CharacterSaveFieldsTests.cpp"
+	"CharacterMigrationTests.cpp"
 	"CollectibleComponentTests.cpp"
 	"CharacterReceivedTests.cpp"
 	"MissionOfferTests.cpp"
