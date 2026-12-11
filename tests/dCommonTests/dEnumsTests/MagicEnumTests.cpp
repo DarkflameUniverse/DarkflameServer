@@ -100,6 +100,7 @@ TEST(MagicEnumTest, eGameMessageTypeTest) {
 	ENUM_EQ(MessageType::Game, 1769, CAN_ITEMS_BE_REFORGED);
 	ENUM_EQ(MessageType::Game, 1771, NOTIFY_CLIENT_RAIL_START_FAILED);
 	ENUM_EQ(MessageType::Game, 1772, GET_IS_ON_RAIL);
+	ENUM_EQ(MessageType::Game, 1788, PLAYER_ADDED_TO_LOCAL_TEAM);
 	ENUM_NE(MessageType::Game, 32);
 	ENUM_NE(MessageType::Game, 1776);
 

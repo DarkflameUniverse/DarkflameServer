@@ -159,6 +159,13 @@ namespace GameMessages {
 		int32_t iState{};
 	};
 
+	// The zone control object hears that a player joined one of the world's local teams (iTeamID from 0)
+	struct PlayerAddedToLocalTeam : public GameMsg {
+		PlayerAddedToLocalTeam() : GameMsg(MessageType::Game::PLAYER_ADDED_TO_LOCAL_TEAM) {}
+		LWOOBJID playerID{};
+		int32_t iTeamID{};
+	};
+
 	struct ConfigureRacingControl : public GameMsg {
 		ConfigureRacingControl() : GameMsg(MessageType::Game::CONFIGURE_RACING_CONTROL) {}
 		LwoNameValue racingSettings{};

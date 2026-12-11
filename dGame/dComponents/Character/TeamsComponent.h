@@ -38,10 +38,15 @@ public:
 	// The team ID of a world's local team (the chat server's teams have IDs far above it)
 	static constexpr LWOOBJID LOCAL_TEAM_ID = 1;
 
-	// Whether an activity is played by one team of two or more players (its Activities row: one team at most, a team
-	// of two or more). Survival, the spider queen, the Battle of Nimbus Station, the dragon and Frakjaw are; races
-	// (several teams of one), the shooting gallery and other single player activities are not
+	// Whether an activity is played by teams of two or more players (its Activities row: a team or more, a team of two
+	// or more). Survival, the spider queen, the Battle of Nimbus Station, the dragon and Frakjaw are (one team), so is a
+	// game of two such teams against each other (the Castle Defense prototype, Siege); races (several teams of one),
+	// the shooting gallery and other single player activities are not
 	static bool IsLocalTeamActivity(const CDActivities& activity);
+
+	// How many local teams the world's players are split into: the most teams of its activities that are played by
+	// teams (1 for a world of one team)
+	static uint32_t LocalTeamCount();
 
 	// Whether the players in this world are on its local team: an activity of this world is one team of two or more
 	// players, as live (the worlds it sent local teams in are exactly these)
@@ -51,6 +56,9 @@ public:
 	 * The player loaded into the world. In a local team world, as live: SetLocalTeam to them, then with others here
 	 * TeamCreateLocal (everyone, in the order they came, the player last) to them, and to a lone player already here;
 	 * a team already formed gets TeamAddPlayer (local, the activity's noTeamLootOnDeath, no zone) for them instead.
+	 * In a world of two or more local teams each is its own team: the player joins the one with the fewest players (the
+	 * first of those), only its members hear of it, and the team IDs follow LOCAL_TEAM_ID one per team.
+	 * Then the zone control object hears PlayerAddedToLocalTeam with the team (from 0).
 	 * The chat server is told first (ActivityWorldEntered): the player's invite team disbands, as live.
 	 */
 	void OnPlayerLoaded();
@@ -87,6 +95,9 @@ public:
 
 	// A local team: the players of an activity in its world, not a team made by invites
 	bool IsLocal() const { return m_IsLocal; }
+
+	// Which of the world's local teams the player is on (from 0); 0 when not on one
+	uint32_t GetLocalTeamIndex() const { return m_LocalTeamIndex; }
 
 	// Whether a member who is dead shares no loot
 	bool GetNoLootOnDeath() const { return m_NoLootOnDeath; }
@@ -131,7 +142,7 @@ private:
 	void LeaveTeam();
 
 	// This copy becomes the world's local team with these members (on a team once there are two)
-	void SetLocalTeam(const std::vector<LWOOBJID>& members, bool noLootOnDeath, uint32_t lootRound);
+	void SetLocalTeam(const std::vector<LWOOBJID>& members, bool noLootOnDeath, uint32_t lootRound, uint32_t teamIndex);
 
 	// The members' copies of this team in the world, this one too
 	std::vector<TeamsComponent*> CopiesInWorld() const;
@@ -141,6 +152,7 @@ private:
 	std::vector<LWOOBJID> m_Members{};
 	LWOOBJID m_LeaderID = LWOOBJID_EMPTY;
 	bool m_IsLocal = false;
+	uint32_t m_LocalTeamIndex = 0;
 	bool m_NoLootOnDeath = false;
 	// Where each member is, in m_Members' order; empty when the update gave none
 	std::vector<LWOZONEID> m_MemberZones{};

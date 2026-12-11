@@ -1767,6 +1767,7 @@ static_assert(static_cast<int64_t>(MessageType::Game::UPDATE_FORGED_ITEM) == 176
 static_assert(static_cast<int64_t>(MessageType::Game::CAN_ITEMS_BE_REFORGED) == 1769);
 static_assert(static_cast<int64_t>(MessageType::Game::NOTIFY_CLIENT_RAIL_START_FAILED) == 1771);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_IS_ON_RAIL) == 1772);
+static_assert(static_cast<int64_t>(MessageType::Game::PLAYER_ADDED_TO_LOCAL_TEAM) == 1788);
 
 // MessageType::Master: 48 enumerators
 static_assert(static_cast<int64_t>(MessageType::Master::REQUEST_ZONE_TRANSFER) == 1);

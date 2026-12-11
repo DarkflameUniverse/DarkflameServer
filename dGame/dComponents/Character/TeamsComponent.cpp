@@ -55,6 +55,17 @@ namespace {
 		return character ? GeneralUtils::UTF8ToUTF16(character->GetName()) : u"";
 	}
 
+	// The zone control object hears a player joined a local team
+	void TellZoneControl(const LWOOBJID player, const uint32_t teamIndex) {
+		auto* const zoneControl = Game::zoneManager->GetZoneControlObject();
+		if (!zoneControl) return;
+		GameMessages::PlayerAddedToLocalTeam added;
+		added.target = zoneControl->GetObjectID();
+		added.playerID = player;
+		added.iTeamID = static_cast<int32_t>(teamIndex);
+		zoneControl->HandleMsg(added);
+	}
+
 	void SendTo(const LWOOBJID player, ClientPackets::TeamGameMsg& msg) {
 		const auto* const entity = Game::entityManager->GetEntity(player);
 		if (!entity) return;
@@ -71,6 +82,7 @@ TeamsComponent::TeamsComponent(Entity* parent, const int32_t componentID) : Comp
 		SetTeam(teammate->m_TeamID, teammate->m_LootOption, teammate->m_Members, teammate->m_LootRound);
 		m_LeaderID = teammate->m_LeaderID;
 		m_IsLocal = teammate->m_IsLocal;
+		m_LocalTeamIndex = teammate->m_LocalTeamIndex;
 		m_NoLootOnDeath = teammate->m_NoLootOnDeath;
 		m_MemberZones = teammate->m_MemberZones;
 		// The player is here, whatever the teammate's copy last heard
@@ -202,6 +214,7 @@ void TeamsComponent::LeaveTeam() {
 	m_LootRound = 0;
 	m_LeaderID = LWOOBJID_EMPTY;
 	m_IsLocal = false;
+	m_LocalTeamIndex = 0;
 	m_NoLootOnDeath = false;
 	m_MemberZones.clear();
 }
@@ -216,7 +229,15 @@ std::vector<TeamsComponent*> TeamsComponent::CopiesInWorld() const {
 }
 
 bool TeamsComponent::IsLocalTeamActivity(const CDActivities& activity) {
-	return activity.maxTeams == 1 && activity.maxTeamSize >= 2;
+	return activity.maxTeams >= 1 && activity.maxTeamSize >= 2;
+}
+
+uint32_t TeamsComponent::LocalTeamCount() {
+	uint32_t count = 1;
+	for (const auto& activity : ActivitiesOfThisWorld()) {
+		if (IsLocalTeamActivity(activity)) count = std::max(count, activity.maxTeams);
+	}
+	return count;
 }
 
 bool TeamsComponent::IsLocalTeamWorld() {
@@ -224,10 +245,11 @@ bool TeamsComponent::IsLocalTeamWorld() {
 	return std::ranges::any_of(activities, IsLocalTeamActivity);
 }
 
-void TeamsComponent::SetLocalTeam(const std::vector<LWOOBJID>& members, const bool noLootOnDeath, const uint32_t lootRound) {
-	SetTeam(members.size() >= 2 ? LOCAL_TEAM_ID : LWOOBJID_EMPTY, 0, members, lootRound);
+void TeamsComponent::SetLocalTeam(const std::vector<LWOOBJID>& members, const bool noLootOnDeath, const uint32_t lootRound, const uint32_t teamIndex) {
+	SetTeam(members.size() >= 2 ? LOCAL_TEAM_ID + teamIndex : LWOOBJID_EMPTY, 0, members, lootRound);
 	m_LeaderID = LWOOBJID_EMPTY;
 	m_IsLocal = true;
+	m_LocalTeamIndex = teamIndex;
 	m_NoLootOnDeath = noLootOnDeath;
 	m_MemberZones.assign(members.size(), Game::zoneManager->GetZoneID());
 }
@@ -242,15 +264,26 @@ void TeamsComponent::OnPlayerLoaded() {
 	entered.playerID = playerID;
 	ChatServerLink::Send(entered);
 
-	// Whoever is on the local team already, in the order they came (every copy of it has the same list)
-	std::vector<LWOOBJID> previous;
-	uint32_t lootRound = 0;
+	// Whoever is on each local team already, in the order they came (every copy of a team has the same list)
+	const auto teamCount = LocalTeamCount();
+	std::vector<std::vector<LWOOBJID>> teamMembers(teamCount);
+	std::vector<uint32_t> lootRounds(teamCount, 0);
 	for (auto* const entity : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::TEAMS)) {
 		const auto* const teams = entity->GetComponent<TeamsComponent>();
-		if (!teams || teams == this || !teams->m_IsLocal || teams->m_Members.size() <= previous.size()) continue;
-		previous = teams->m_Members;
-		lootRound = teams->m_LootRound;
+		if (!teams || teams == this || !teams->m_IsLocal || teams->m_LocalTeamIndex >= teamCount) continue;
+		auto& known = teamMembers[teams->m_LocalTeamIndex];
+		if (teams->m_Members.size() <= known.size()) continue;
+		known = teams->m_Members;
+		lootRounds[teams->m_LocalTeamIndex] = teams->m_LootRound;
 	}
+
+	// The team with the fewest players, the first of those
+	uint32_t teamIndex = 0;
+	for (uint32_t index = 1; index < teamCount; index++) {
+		if (teamMembers[index].size() < teamMembers[teamIndex].size()) teamIndex = index;
+	}
+	const auto previous = teamMembers[teamIndex];
+	const auto lootRound = lootRounds[teamIndex];
 
 	ClientPackets::SetLocalTeam setLocal;
 	setLocal.bIsLocal = true;
@@ -260,8 +293,9 @@ void TeamsComponent::OnPlayerLoaded() {
 	members.push_back(playerID);
 	const bool noLootOnDeath = NoTeamLootOnDeath();
 	for (const auto member : members) {
-		if (auto* const teams = GetTeamsComponentOf(member)) teams->SetLocalTeam(members, noLootOnDeath, lootRound);
+		if (auto* const teams = GetTeamsComponentOf(member)) teams->SetLocalTeam(members, noLootOnDeath, lootRound, teamIndex);
 	}
+	TellZoneControl(playerID, teamIndex);
 	if (members.size() < 2) return;
 
 	// DLU has no free trial players
@@ -298,7 +332,7 @@ void TeamsComponent::LeaveLocalTeam(const bool tellPlayer) {
 	for (const auto member : remaining) {
 		auto* const teams = GetTeamsComponentOf(member);
 		if (!teams || !teams->m_IsLocal) continue;
-		teams->SetLocalTeam(remaining, teams->m_NoLootOnDeath, teams->m_LootRound);
+		teams->SetLocalTeam(remaining, teams->m_NoLootOnDeath, teams->m_LootRound, teams->m_LocalTeamIndex);
 		SendTo(member, remove);
 	}
 	if (tellPlayer) SendTo(playerID, remove);

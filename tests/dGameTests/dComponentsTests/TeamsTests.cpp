@@ -486,7 +486,12 @@ TEST(TeamsActivityTests, RacesAndSinglePlayerActivitiesAreNot) {
 	EXPECT_FALSE(TeamsComponent::IsLocalTeamActivity(Row(1302, 1, 1, 1, 1))); // one team of one
 	EXPECT_FALSE(TeamsComponent::IsLocalTeamActivity(Row(1202, 1, 1, 1, 1)));
 	EXPECT_FALSE(TeamsComponent::IsLocalTeamActivity(Row(1, 0, 0, 0, 0))); // no teams given
-	EXPECT_FALSE(TeamsComponent::IsLocalTeamActivity(Row(1, 1, 2, 1, 4)));  // two teams
+}
+
+// Two teams of two or more against each other: the Castle Defense prototype (51) and Siege (1401)
+TEST(TeamsActivityTests, TwoTeamsOfTwoOrMoreAreLocalTeams) {
+	EXPECT_TRUE(TeamsComponent::IsLocalTeamActivity(Row(51, 1, 2, 1, 3)));
+	EXPECT_TRUE(TeamsComponent::IsLocalTeamActivity(Row(1401, 2, 2, 2, 4)));
 }
 
 // The world's activity decides, not its ZoneTable team radius: 1301 has a radius of -1 and no activity (not local); a
@@ -700,4 +705,88 @@ TEST_F(TeamsTests, LoadingIntoAnotherWorldTellsChatNothing) {
 	Get(A).GetComponent<TeamsComponent>()->OnPlayerLoaded();
 	ChatServerLink::SetObserver(nullptr);
 	EXPECT_TRUE(entered.empty());
+}
+
+// A world of two local teams (the Castle Defense prototype's activity: one or two teams of one to three)
+class TwoLocalTeamsTests : public LocalTeamsTests {
+protected:
+	void SetUp() override {
+		LocalTeamsTests::SetUp();
+		auto& activities = CDClientManager::GetEntriesMutable<CDActivitiesTable>();
+		activities.front().minTeams = 1;
+		activities.front().maxTeams = 2;
+		activities.front().maxTeamSize = 3;
+		EntityInfo zoneInfo{};
+		zoneInfo.lot = 14231;
+		zoneControl = std::make_unique<Entity>(0x0000000000000777LL, zoneInfo);
+		zoneControl->RegisterMsg(MessageType::Game::PLAYER_ADDED_TO_LOCAL_TEAM, [this](GameMessages::GameMsg& msg) {
+			const auto& added = static_cast<GameMessages::PlayerAddedToLocalTeam&>(msg);
+			heard.emplace_back(added.playerID, added.iTeamID);
+			return true;
+		});
+		Game::zoneManager->_setZoneControlObject(zoneControl.get());
+	}
+
+	void TearDown() override {
+		Game::zoneManager->_setZoneControlObject(nullptr);
+		zoneControl.reset();
+		LocalTeamsTests::TearDown();
+	}
+
+	std::unique_ptr<Entity> zoneControl;
+	std::vector<std::pair<LWOOBJID, int32_t>> heard;
+};
+
+TEST_F(TwoLocalTeamsTests, TheWorldHasTwoTeams) {
+	EXPECT_EQ(TeamsComponent::LocalTeamCount(), 2u);
+}
+
+// Each player joins the team with the fewest players, the first of those; the zone control object hears each
+TEST_F(TwoLocalTeamsTests, PlayersAlternateBetweenTheTeams) {
+	Load(A);
+	Load(B);
+	Load(C);
+	EXPECT_EQ(heard, (std::vector<std::pair<LWOOBJID, int32_t>>{ { A, 0 }, { B, 1 }, { C, 0 } }));
+	EXPECT_EQ(Copy(A).GetLocalTeamIndex(), 0u);
+	EXPECT_EQ(Copy(B).GetLocalTeamIndex(), 1u);
+	EXPECT_EQ(Copy(C).GetLocalTeamIndex(), 0u);
+	EXPECT_EQ(Copy(A).GetMembers(), (std::vector<LWOOBJID>{ A, C }));
+	EXPECT_EQ(Copy(C).GetMembers(), (std::vector<LWOOBJID>{ A, C }));
+	EXPECT_EQ(Copy(B).GetMembers(), (std::vector<LWOOBJID>{ B }));
+	EXPECT_EQ(Copy(A).GetTeamID(), TeamsComponent::LOCAL_TEAM_ID);
+	EXPECT_FALSE(Copy(B).IsOnTeam()); // alone on the second team
+	EXPECT_TRUE(Copy(B).IsLocal());
+}
+
+// Only the members of the team a player joins hear of it
+TEST_F(TwoLocalTeamsTests, OnlyTheTeamHearsOfItsNewMember) {
+	Load(A);
+	Load(B);
+	const auto sent = Load(C);
+	const auto created = Sent<ClientPackets::TeamCreateLocal>(sent);
+	ASSERT_EQ(created.size(), 2u);
+	EXPECT_EQ(created[0].target, C);
+	EXPECT_EQ(created[1].target, A);
+	for (const auto& msg : created) EXPECT_EQ(Ids(msg), (std::vector<LWOOBJID>{ A, C }));
+}
+
+// The second team's ID follows the first's
+TEST_F(TwoLocalTeamsTests, TheSecondTeamHasTheNextID) {
+	for (const auto id : { A, B, C }) Load(id);
+	AddPlayer(AWAY);
+	Load(AWAY);
+	EXPECT_EQ(Copy(AWAY).GetLocalTeamIndex(), 1u);
+	EXPECT_EQ(Copy(B).GetMembers(), (std::vector<LWOOBJID>{ B, AWAY }));
+	EXPECT_EQ(Copy(B).GetTeamID(), TeamsComponent::LOCAL_TEAM_ID + 1);
+}
+
+// A leaver is taken off their own team only
+TEST_F(TwoLocalTeamsTests, ALeaverLeavesOnlyTheirTeam) {
+	for (const auto id : { A, B, C }) Load(id);
+	Get(C).GetComponent<TeamsComponent>()->LeaveLocalTeam(false);
+	EXPECT_EQ(Copy(A).GetMembers(), (std::vector<LWOOBJID>{ A }));
+	EXPECT_EQ(Copy(B).GetMembers(), (std::vector<LWOOBJID>{ B }));
+	// The next player fills the first team again
+	Load(C);
+	EXPECT_EQ(Copy(C).GetLocalTeamIndex(), 0u);
 }
