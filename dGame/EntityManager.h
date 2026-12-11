@@ -81,6 +81,9 @@ public:
 
 	static bool IsExcludedFromGhosting(LOT lot);
 
+	// Whether ghosting is off in this zone (small worlds, racing and property zones)
+	static bool IsGhostingExcludedZone(LWOMAPID mapID);
+
 	// Messaging
 	bool SendMessage(GameMessages::GameMsg& msg) const;
 

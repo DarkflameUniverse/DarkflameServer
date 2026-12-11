@@ -25,3 +25,13 @@ TEST_F(SceneGhostingTest, EntitiesKeepTheirScene) {
 	EXPECT_TRUE(ZoneScenes::InLoadedScene(spawned->GetScene(), 5, loaded));
 	EXPECT_FALSE(ZoneScenes::InLoadedScene(spawned->GetScene(), 12, loaded));
 }
+
+// Ghosting is off in the property zones, the Ninjago ones (2050-2053) too, and on in the worlds around them
+TEST_F(SceneGhostingTest, PropertyZonesHaveNoGhosting) {
+	for (const LWOMAPID zone : { 1150, 1151, 1250, 1251, 1350, 1450, 2050, 2051, 2052, 2053 }) {
+		EXPECT_TRUE(EntityManager::IsGhostingExcludedZone(zone)) << zone;
+	}
+	for (const LWOMAPID zone : { 1100, 1200, 2000, 2001, 2054 }) {
+		EXPECT_FALSE(EntityManager::IsGhostingExcludedZone(zone)) << zone;
+	}
+}
