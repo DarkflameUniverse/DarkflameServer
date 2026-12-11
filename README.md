@@ -276,6 +276,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   installed. A smashed car is teleported back to the last reset point of the path it passed (the client ignores the
   racing reset message in a gate rush), and a racer ranked at the end gets the racing finish tasks and a leaderboard
   row (race time, gates collected, won); a racer who left gets neither.
+* **Modular platformer prototype (2026-12-10):** the server scripts of the client's cut modular platformer test
+  (scripts\ai\WILD\L_GP_*.lua, LOTs 5850-5951) are ported as the original scripts do them: the console and six
+  category controls load their piece sets one piece at a time, the place pieces and trash move the next piece, reset
+  clears them, and the bouncers, fans and crate push players. The test map is not in the client, so a server only has
+  the prototype with its map installed.
 * **Shooting gallery and rails on the wire as live (2026-12-08):** the cannon's aim from the player is serialized to
   the clients, the cannon carries the player's score, streak and accuracy after a game and drops the player when
   they leave, quitting sends ActivityExit, and ActivityStop never carries the cancel. A player's name billboard
