@@ -32,6 +32,7 @@
 #include "CDCollectibleComponentTable.h"
 #include "CDEventGatingTable.h"
 #include "CDScriptComponentTable.h"
+#include "CDSmashableChainTable.h"
 #include "CDSkillBehaviorTable.h"
 #include "CDSceneTableTable.h"
 #include "CDZoneTableTable.h"
@@ -133,6 +134,7 @@ DEFINE_TABLE_STORAGE(CDEventGatingTable);
 DEFINE_TABLE_STORAGE(CDRewardCodesTable);
 DEFINE_TABLE_STORAGE(CDRewardsTable);
 DEFINE_TABLE_STORAGE(CDScriptComponentTable);
+DEFINE_TABLE_STORAGE(CDSmashableChainTable);
 DEFINE_TABLE_STORAGE(CDSkillBehaviorTable);
 DEFINE_TABLE_STORAGE(CDTamingBuildPuzzleTable);
 DEFINE_TABLE_STORAGE(CDVendorComponentTable);
@@ -197,6 +199,7 @@ void CDClientManager::LoadValuesFromDatabase(const std::filesystem::path& fdbPat
 	CDRewardsTable::Instance().LoadValuesFromDatabase();
 	CDSceneTableTable::LoadValuesFromDatabase();
 	CDScriptComponentTable::Instance().LoadValuesFromDatabase();
+	CDSmashableChainTable::Instance().LoadValuesFromDatabase();
 	CDSkillBehaviorTable::Instance().LoadValuesFromDatabase();
 	CDTamingBuildPuzzleTable::Instance().LoadValuesFromDatabase();
 	CDVendorComponentTable::Instance().LoadValuesFromDatabase();
