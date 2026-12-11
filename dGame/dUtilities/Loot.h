@@ -38,6 +38,13 @@ namespace Loot {
 	void GiveActivityLoot(Entity* player, const LWOOBJID source, uint32_t activityID, int32_t rating = 0);
 	void DropLoot(Entity* player, const LWOOBJID source, uint32_t matrixIndex, uint32_t minCoins, uint32_t maxCoins);
 	void DropItem(Entity& player, GameMessages::DropClientLoot& lootMsg, bool useTeam = false, bool forceFfa = false);
+	// The coin range {min, max} of a CurrencyTable index at an NPC level ({0, 0}: no row)
+	std::pair<uint32_t, uint32_t> GetCurrencyRange(uint32_t currencyIndex, uint32_t npcLevel);
+	/**
+	 * Drops a smashable chain level's loot for a smashed object instead of its own: the level's loot matrix with every
+	 * row rolling on the level's rarity table (0: the rows' own), and the coins of the level's currency index and level.
+	 */
+	void DropSmashChainLoot(Entity* player, LWOOBJID source, uint32_t matrixIndex, uint32_t rarityTableIndex, uint32_t currencyIndex, uint32_t currencyLevel);
 	/**
 	 * Drops the loot of an activity's reward for the given rating, spawning at the source object.
 	 * fromPlayer: the DropClientLoot source is the player instead of the object, as live sent quickbuild, chest and

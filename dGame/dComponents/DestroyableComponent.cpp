@@ -990,10 +990,29 @@ void DestroyableComponent::Smash(const LWOOBJID source, const eKillType killType
 		}
 	}
 
+	// The killer hears it smashed the object (the client's Die does the same): a smashable chain climbs
+	if (killType == eKillType::VIOLENT && source != LWOOBJID_EMPTY) {
+		auto* const killer = Game::entityManager->GetEntity(source);
+		if (killer) {
+			GameMessages::SmashedObject smashed;
+			smashed.target = source;
+			smashed.templateID = m_Parent->GetLOT();
+			smashed.objectID = m_Parent->GetObjectID();
+			killer->HandleMsg(smashed);
+		}
+	}
+
 	//NANI?!
 	if (!isPlayer) {
 		if (owner != nullptr) {
-			Loot::DropLoot(owner, m_Parent->GetObjectID(), GetLootMatrixID(), GetMinCoins(), GetMaxCoins());
+			// An active smashable chain's level drops its own loot instead of the object's
+			GameMessages::CheckSmashchainOverride chain;
+			chain.target = owner->GetObjectID();
+			if (owner->HandleMsg(chain)) {
+				Loot::DropSmashChainLoot(owner, m_Parent->GetObjectID(), chain.lootMatrixID, chain.rarityTableIndex, chain.currencyIndex, chain.currencyLevel);
+			} else {
+				Loot::DropLoot(owner, m_Parent->GetObjectID(), GetLootMatrixID(), GetMinCoins(), GetMaxCoins());
+			}
 		}
 	} else {
 		//Check if this zone allows coin drops

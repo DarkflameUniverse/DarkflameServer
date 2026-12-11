@@ -8,6 +8,7 @@
 #include "Component.h"
 #include <string>
 #include "CDMissionsTable.h"
+#include "CDSmashableChainTable.h"
 #include "tinyxml2.h"
 #include "eReplicaComponentType.h"
 #include <array>
@@ -39,6 +40,8 @@ namespace GameMessages {
 	struct RequestUse;
 	struct CinematicUpdate;
 	struct GetFactionTokenType;
+	struct SmashedObject;
+	struct CheckSmashchainOverride;
 	struct MatchRequest;
 	struct RequestActivitySummaryLeaderboardData;
 	struct ActivityStateChangeRequest;
@@ -558,6 +561,29 @@ private:
 	// The token LOT of the faction the player joined (a server-internal question from the loot drops: false when the
 	// player is in none), from the faction flags
 	bool MsgGetFactionTokenType(GameMessages::GetFactionTokenType& msg);
+
+	// The player smashed an object (SmashedObject, after the object's Die, before its loot): a target of the active
+	// smashable chain (or of any chain when none is active) fills the chain's level by one smash's share and the next
+	// level starts when it is full (a continuous chain stays at its last); any other smash ends the chain.
+	bool MsgSmashedObject(GameMessages::SmashedObject& msg);
+	// The active chain level's loot for the object the player smashed (false: no chain)
+	bool MsgCheckSmashchainOverride(GameMessages::CheckSmashchainOverride& msg);
+	void ResetSmashChain();
+
+	// The smashable chain the player is climbing (none: no chain), its level, how full the level is (each smash adds
+	// 1 / the level's smashCount) and the seconds the level has run (it ends at the level's timeLimit). Not saved.
+	std::optional<CDSmashableChain> m_ActiveSmashChain;
+	int32_t m_ActiveSmashChainLevel{};
+	float m_ActiveSmashChainProgress{};
+	float m_ActiveSmashChainTime{};
+public:
+	// The level's time limit runs out (the chain ends)
+	void Run(float deltaTime) override;
+	// For tests and the GM view: the active chain's id (0: none), level (from 0) and how full it is
+	int32_t GetSmashChainID() const { return m_ActiveSmashChain ? m_ActiveSmashChain->id : 0; }
+	int32_t GetSmashChainLevel() const { return m_ActiveSmashChainLevel; }
+	float GetSmashChainProgress() const { return m_ActiveSmashChainProgress; }
+private:
 
 	// Messages a client sends that nothing is done with (the leaderboard summary is only ever sent to a client)
 	bool MsgSendActivitySummaryLeaderboardData(GameMessages::NetGameMsgEvent<GameMessages::SendActivitySummaryLeaderboardData>& event);

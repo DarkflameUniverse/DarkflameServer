@@ -254,6 +254,25 @@ namespace GameMessages {
 		bool flag{};
 	};
 
+	// The killer smashed an object (local, after the object's Die): the killer's character climbs its smashable chain
+	struct SmashedObject : public GameMsg {
+		SmashedObject() : GameMsg(MessageType::Game::SMASHED_OBJECT) {}
+
+		LOT templateID{ LOT_NULL };
+		LWOOBJID objectID{};
+	};
+
+	// Asks the killer's character for its smashable chain's loot (local); the handler returns false without an active
+	// chain, else fills the active level's loot
+	struct CheckSmashchainOverride : public GameMsg {
+		CheckSmashchainOverride() : GameMsg(MessageType::Game::CHECK_SMASHCHAIN_OVERRIDE) {}
+
+		int32_t lootMatrixID{};
+		int32_t rarityTableIndex{};
+		int32_t currencyIndex{};
+		int32_t currencyLevel{};
+	};
+
 	struct GetFactionTokenType : public GameMsg {
 		GetFactionTokenType() : GameMsg(MessageType::Game::GET_FACTION_TOKEN_TYPE) {}
 

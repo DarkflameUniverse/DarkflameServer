@@ -29,6 +29,7 @@ set(DCOMPONENTS_TESTS
 	"DeathSequenceTests.cpp"
 	"PlayerRemovalTests.cpp"
 	"CharacterComponentStateTests.cpp"
+	"SmashableChainTests.cpp"
 	"JetpackFlyingTests.cpp"
 	"GmItemStripTests.cpp"
 	"FactionTriggerReceivedTests.cpp"

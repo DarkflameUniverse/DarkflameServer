@@ -135,6 +135,8 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&CharacterComponent::MsgActivityStateChangeRequest);
 	RegisterMsg(&CharacterComponent::MsgCinematicUpdate);
 	RegisterMsg(&CharacterComponent::MsgGetFactionTokenType);
+	RegisterMsg(&CharacterComponent::MsgSmashedObject);
+	RegisterMsg(&CharacterComponent::MsgCheckSmashchainOverride);
 }
 
 bool CharacterComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
@@ -1804,4 +1806,63 @@ void CharacterComponent::Preshutdown() {
 	GameMessages::PlayerExit playerExit;
 	playerExit.player = m_Parent;
 	for (auto* const listener : listeners) listener->HandleMsg(playerExit);
+}
+
+void CharacterComponent::ResetSmashChain() {
+	m_ActiveSmashChain.reset();
+	m_ActiveSmashChainLevel = 0;
+	m_ActiveSmashChainProgress = 0.0f;
+	m_ActiveSmashChainTime = 0.0f;
+}
+
+bool CharacterComponent::MsgSmashedObject(GameMessages::SmashedObject& msg) {
+	bool onChain = false;
+	if (m_ActiveSmashChain) {
+		onChain = m_ActiveSmashChain->HasTarget(msg.templateID);
+	} else {
+		for (const auto& chain : CDClientManager::GetTable<CDSmashableChainTable>()->GetChains()) {
+			if (chain.HasTarget(msg.templateID)) {
+				onChain = true;
+				ResetSmashChain();
+				m_ActiveSmashChain = chain;
+				break;
+			}
+		}
+	}
+
+	if (onChain) {
+		const auto& level = m_ActiveSmashChain->levels[m_ActiveSmashChainLevel];
+		// A level of 0 smashes fills at once (1 / 0 is infinite), as the client has it
+		m_ActiveSmashChainProgress += 1.0f / static_cast<float>(level.smashCount);
+		if (m_ActiveSmashChainProgress >= 1.0f) {
+			if (m_ActiveSmashChainLevel + 1 < static_cast<int32_t>(CDSmashableChain::MAX_LEVELS)) {
+				m_ActiveSmashChainLevel++;
+				m_ActiveSmashChainProgress = 0.0f;
+				m_ActiveSmashChainTime = 0.0f;
+			} else if (!m_ActiveSmashChain->continuous) {
+				onChain = false;
+			}
+		}
+	}
+
+	if (!onChain) ResetSmashChain();
+	return true;
+}
+
+bool CharacterComponent::MsgCheckSmashchainOverride(GameMessages::CheckSmashchainOverride& msg) {
+	if (!m_ActiveSmashChain) return false;
+	const auto& level = m_ActiveSmashChain->levels[m_ActiveSmashChainLevel];
+	msg.lootMatrixID = level.lootMatrixID;
+	msg.rarityTableIndex = level.rarityTableIndex;
+	msg.currencyIndex = level.currencyIndex;
+	msg.currencyLevel = level.currencyLevel;
+	return true;
+}
+
+void CharacterComponent::Run(const float deltaTime) {
+	if (!m_ActiveSmashChain) return;
+	const auto& level = m_ActiveSmashChain->levels[m_ActiveSmashChainLevel];
+	if (level.timeLimit <= 0) return;
+	m_ActiveSmashChainTime += deltaTime;
+	if (m_ActiveSmashChainTime >= static_cast<float>(level.timeLimit)) ResetSmashChain();
 }

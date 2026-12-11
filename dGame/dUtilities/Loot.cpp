@@ -38,8 +38,9 @@ struct LootDropInfo {
 	uint32_t count{ 0 };
 };
 
-// chanceMultiplier: a live event's loot bonus (1: none)
-std::map<LOT, LootDropInfo> RollLootMatrix(uint32_t matrixIndex, float chanceMultiplier = 1.0f) {
+// chanceMultiplier: a live event's loot bonus (1: none); rarityTableOverride: the rarity table every matrix row rolls
+// on instead of its own (0: the row's own, a smashable chain level sets one)
+std::map<LOT, LootDropInfo> RollLootMatrix(uint32_t matrixIndex, float chanceMultiplier = 1.0f, uint32_t rarityTableOverride = 0) {
 	CDComponentsRegistryTable* componentsRegistryTable = CDClientManager::GetTable<CDComponentsRegistryTable>();
 	CDItemComponentTable* itemComponentTable = CDClientManager::GetTable<CDItemComponentTable>();
 	CDLootMatrixTable* lootMatrixTable = CDClientManager::GetTable<CDLootMatrixTable>();
@@ -52,7 +53,7 @@ std::map<LOT, LootDropInfo> RollLootMatrix(uint32_t matrixIndex, float chanceMul
 	for (const auto& entry : matrix) {
 		if (GeneralUtils::GenerateRandomNumber<float>(0, 1) < LiveOpsRules::ScaleChance(entry.percent, chanceMultiplier)) {
 			const auto& lootTable = lootTableTable->GetTable(entry.LootTableIndex);
-			const auto& rarityTable = rarityTableTable->GetRarityTable(entry.RarityTableIndex);
+			const auto& rarityTable = rarityTableTable->GetRarityTable(rarityTableOverride != 0 ? rarityTableOverride : entry.RarityTableIndex);
 
 			uint32_t dropCount = GeneralUtils::GenerateRandomNumber<uint32_t>(entry.minToDrop, entry.maxToDrop);
 			for (uint32_t i = 0; i < dropCount; ++i) {
@@ -550,7 +551,7 @@ namespace {
 		return posMsg.pos;
 	}
 
-	void RollAndDropLoot(Entity* player, const LWOOBJID source, const NiPoint3& spawnPosition, uint32_t matrixIndex, uint32_t minCoins, uint32_t maxCoins) {
+	void RollAndDropLoot(Entity* player, const LWOOBJID source, const NiPoint3& spawnPosition, uint32_t matrixIndex, uint32_t minCoins, uint32_t maxCoins, const uint32_t rarityTableOverride = 0) {
 		player = player->GetOwner(); // if the owner is overwritten, we collect that here
 
 		auto* scriptedActivityComponent = Game::entityManager->GetZoneControlEntity()->GetComponent<ScriptedActivityComponent>();
@@ -561,7 +562,7 @@ namespace {
 		if (!inventoryComponent)
 			return;
 
-		const auto result = ::RollLootMatrix(matrixIndex, LiveEvents::LootChanceMultiplier());
+		const auto result = ::RollLootMatrix(matrixIndex, LiveEvents::LootChanceMultiplier(), rarityTableOverride);
 
 		::DropLoot(player, source, spawnPosition, result, minCoins, maxCoins, noTeamLootOnDeath);
 	}
@@ -569,6 +570,19 @@ namespace {
 
 void Loot::DropLoot(Entity* player, const LWOOBJID source, uint32_t matrixIndex, uint32_t minCoins, uint32_t maxCoins) {
 	RollAndDropLoot(player, source, GetDropSpawnPosition(source), matrixIndex, minCoins, maxCoins);
+}
+
+std::pair<uint32_t, uint32_t> Loot::GetCurrencyRange(const uint32_t currencyIndex, const uint32_t npcLevel) {
+	auto* const currencyTable = CDClientManager::GetTable<CDCurrencyTableTable>();
+	const auto rows = currencyTable->Query([currencyIndex, npcLevel](const CDCurrencyTable& entry) { return entry.currencyIndex == currencyIndex && entry.npcminlevel == npcLevel; });
+	if (rows.empty()) return { 0, 0 };
+	return { rows[0].minvalue, rows[0].maxvalue };
+}
+
+void Loot::DropSmashChainLoot(Entity* player, const LWOOBJID source, const uint32_t matrixIndex, const uint32_t rarityTableIndex, const uint32_t currencyIndex, const uint32_t currencyLevel) {
+	CacheMatrix(matrixIndex);
+	const auto [minCoins, maxCoins] = GetCurrencyRange(currencyIndex, currencyLevel);
+	RollAndDropLoot(player, source, GetDropSpawnPosition(source), matrixIndex, minCoins, maxCoins, rarityTableIndex);
 }
 
 void Loot::DropActivityLoot(Entity* player, const LWOOBJID source, uint32_t activityID, int32_t rating, const bool fromPlayer) {
