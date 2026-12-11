@@ -208,3 +208,44 @@ TEST_F(QuickBuildCompleteTests, PlayersGoOnlyWithTheState) {
 	EXPECT_EQ(bits.substr(0, 35), "001" + std::string(32, '0')); // the players block: no builder
 	EXPECT_EQ(bits[35], '1'); // the state block
 }
+
+// The level's rebuild_reset_time replaces the row's whenever it is set, 0 included: a built one then stays built.
+TEST_F(QuickBuildCompleteTests, LevelResetTimeOfZeroKeepsItBuilt) {
+	build->SetVar<float>(u"rebuild_reset_time", 0.0f);
+	quickBuild->LoadConfigData();
+	EXPECT_EQ(quickBuild->GetResetTime(), 0.0f);
+
+	Build();
+	ASSERT_EQ(quickBuild->GetState(), eQuickBuildState::COMPLETED);
+	for (int i = 0; i < 300; i++) quickBuild->Run(0.1f);
+	EXPECT_EQ(quickBuild->GetState(), eQuickBuildState::COMPLETED);
+}
+
+// Without the key the reset time stays what it was.
+TEST_F(QuickBuildCompleteTests, NoLevelResetTimeKeepsTheRows) {
+	quickBuild->LoadConfigData();
+	EXPECT_EQ(quickBuild->GetResetTime(), 20.0f);
+}
+
+// qbStrtBlt: built from the start, with no activator; its construction is a completed quickbuild's
+TEST_F(QuickBuildCompleteTests, StartBuiltIsCompletedWithoutAnActivator) {
+	quickBuild->DespawnActivator();
+	build->SetVar<bool>(u"qbStrtBlt", true);
+	quickBuild->LoadConfigData();
+	EXPECT_EQ(quickBuild->GetState(), eQuickBuildState::COMPLETED);
+	EXPECT_EQ(quickBuild->GetActivator(), nullptr);
+
+	auto otherInfo = info;
+	otherInfo.lot = 4717;
+	Entity other(0x0102030405060709LL, otherInfo);
+	auto* const completed = other.AddComponent<QuickBuildComponent>(-1);
+	completed->DespawnActivator();
+	completed->SetState(eQuickBuildState::COMPLETED);
+
+	RakNet::BitStream startBuilt;
+	quickBuild->Serialize(startBuilt, true);
+	RakNet::BitStream expected;
+	completed->Serialize(expected, true);
+	EXPECT_EQ(ReplicaLiveBits::Of(startBuilt), ReplicaLiveBits::Of(expected));
+}
+

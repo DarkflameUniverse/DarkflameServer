@@ -81,18 +81,25 @@ void QuickBuildComponent::LoadConfigData() {
 		m_ActivatorPosition = m_Parent->GetPosition();
 	}
 
-	// The activator is spawned as it was before the row loaded in LoadDataFromTemplate: without looking at
-	// self_activator (unchanged behaviour; whether live made activators for self-activating quickbuilds is unchecked)
-	const bool selfActivator = m_SelfActivator;
-	m_SelfActivator = false;
-	SpawnActivator();
-	m_SelfActivator = selfActivator;
+	// The level's rebuild_reset_time replaces the row's whenever it is set, 0 included (the client reads the row's
+	// reset_time only without the key); 0 or less: a built one never falls apart on a timer
+	if (m_Parent->HasVar(u"rebuild_reset_time")) SetResetTime(m_Parent->GetVar<float>(u"rebuild_reset_time"));
+
+	// qbStrtBlt: the quickbuild is there built from the start, with no activator until it is open
+	if (m_Parent->GetVar<bool>(u"qbStrtBlt")) {
+		m_State = eQuickBuildState::COMPLETED;
+		m_StateDirty = true;
+	} else {
+		// The activator is spawned as it was before the row loaded in LoadDataFromTemplate: without looking at
+		// self_activator (unchanged behaviour; whether live made activators for self-activating quickbuilds is unchecked)
+		const bool selfActivator = m_SelfActivator;
+		m_SelfActivator = false;
+		SpawnActivator();
+		m_SelfActivator = selfActivator;
+	}
 
 	// The level's settings over the row's
 	if (!m_HasRow) return;
-
-	const auto rebuildResetTime = m_Parent->GetVar<float>(u"rebuild_reset_time");
-	if (rebuildResetTime != 0.0f) SetResetTime(rebuildResetTime);
 
 	// The level's activityID replaces the template's. The client (LWOQuickBuildComponent::LoadDataFromTemplate)
 	// reads RebuildComponent.activityID over it only when actIDovrd is false, and actIDovrd left out means "the level
