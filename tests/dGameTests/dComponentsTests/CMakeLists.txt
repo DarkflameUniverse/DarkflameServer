@@ -54,6 +54,7 @@ set(DCOMPONENTS_TESTS
 	"MountControlComponentTests.cpp"
 	"MountUseTests.cpp"
 	"ConstructionOnlyComponentTests.cpp"
+	"ComponentListOrderTests.cpp"
 	"PropertyEntranceComponentTests.cpp"
 	"BuildingReceivedTests.cpp"
 	"BBBSessionTests.cpp"

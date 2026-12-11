@@ -197,7 +197,7 @@ TEST_F(PlayerStateSaveTests, NewCharacterFirstSave) {
 TEST_F(PlayerStateSaveTests, SaveWithoutTheSections) {
 	Load(R"(<obj v="1"><mf/><char cc="1"/></obj>)");
 	const auto saved = Save();
-	EXPECT_EQ(saved, R"(<obj v="1"><mf es="33" ess="1" hc="0" hs="0" l="1" lh="23571472" ms="8" rh="23124164" t="0"/><char cc="1" gm="0" lzid="132872" lzcs="0" lnzid="0" lwid="1800" tscene="" lzx="0" lzy="0" lzz="0" lzrx="0" lzry="0" lzrz="0" lzrw="1" ls="0" ttip="0" cm="9223372036854775807" edit="0" mldt="0" gid="0" gn="" v="3" vd="*" rpt="0" stt="0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;" lrid="0" time="*" stime="*"><ue/><vl/><zs/></char><flag/><res/><mis><done/><cur/><ts/></mis></obj>)") << saved;
+	EXPECT_EQ(saved, R"(<obj v="1"><mf es="33" ess="1" hc="0" hs="0" l="1" lh="23571472" ms="8" rh="23124164" t="0"/><char cc="1" gm="0" lzid="132872" lzcs="0" lnzid="0" lwid="1800" tscene="" ls="0" ttip="0" cm="9223372036854775807" edit="0" mldt="0" gid="0" gn="" v="3" vd="*" rpt="0" stt="0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;" lrid="0" time="*" stime="*" lzx="0" lzy="0" lzz="0" lzrx="0" lzry="0" lzrz="0" lzrw="1"><ue/><vl/><zs/></char><flag/><res/><mis><done/><cur/><ts/></mis></obj>)") << saved;
 }
 
 // A save without <mf>: the character component writes nothing of its own, the flags, emotes and checkpoints are kept

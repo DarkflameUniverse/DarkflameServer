@@ -488,8 +488,10 @@ private:
 	std::vector<std::function<void()>> m_DieCallbacks;
 	std::vector<std::function<void(Entity* target)>> m_PhantomCollisionCallbacks;
 
+	// The components by type, for GetComponent and HasComponent (the client walks its list for those; this is an index)
 	std::unordered_map<eReplicaComponentType, Component*> m_Components;
-	// Every component in the order it was made, for Preshutdown and Shutdown (the client walks its components in order)
+	// Every component in the order it was made (the client's component list): loading, Run, scope, save, Preshutdown,
+	// Shutdown and deletion walk it in that order
 	std::vector<Component*> m_ComponentOrder;
 	// Preshutdown has run
 	bool m_IsPreshutdown = false;
@@ -500,8 +502,6 @@ private:
 	bool m_ScriptStartupPending = false;
 	// Initialize is making the components (DoObjectComponentLoad); their config and save load after
 	bool m_LoadingComponents = false;
-	// The components in the order they were made (the client's componentList)
-	std::vector<Component*> m_ComponentList;
 	std::vector<EntityTimer> m_Timers;
 	std::vector<EntityTimer> m_PendingTimers;
 	std::vector<EntityCallbackTimer> m_CallbackTimers;
@@ -699,11 +699,9 @@ inline ComponentType* Entity::AddComponent(VaArgs... args) {
 	// PrepareConfigData); one added after the object started up starts up at once
 	componentToReturn->LoadDataFromTemplate();
 	componentToReturn->PrepareConfigData();
-	if (m_LoadingComponents) {
-		// While the object loads, its config, save and startup come after every component exists
-		// (LWOGameObject::MakeReadyForSerialization), in the order the components were made
-		if (std::ranges::find(m_ComponentList, componentToReturn) == m_ComponentList.end()) m_ComponentList.push_back(componentToReturn);
-	} else {
+	// While the object loads, its config, save and startup come after every component exists
+	// (LWOGameObject::MakeReadyForSerialization), in the order the components were made
+	if (!m_LoadingComponents) {
 		componentToReturn->LoadConfigData();
 		if (m_ComponentsStarted) componentToReturn->Startup();
 	}

@@ -221,12 +221,13 @@ Entity::~Entity() {
 	// The client's Shutdown, for every component in the order they were made, before any is deleted
 	for (auto* const component : m_ComponentOrder) component->Shutdown();
 
-	for (auto& component : m_Components | std::views::values) {
-		if (component) {
-			delete component;
-			component = nullptr;
-		}
+	// Deleted in the order they were made; one already deleted reads as absent to the ones still to go
+	for (auto* const component : m_ComponentOrder) {
+		for (auto& slot : m_Components | std::views::values) if (slot == component) slot = nullptr;
+		delete component;
 	}
+	m_ComponentOrder.clear();
+	m_Components.clear();
 
 	for (auto* const child : m_ChildEntities) {
 		if (child) child->RemoveParent();
@@ -510,21 +511,24 @@ void Entity::Initialize() {
 
 	LoadTemplateData();
 
+	const auto firstLoaded = m_ComponentOrder.size();
 	m_LoadingComponents = true;
 	auto loadState = DoObjectPreLoad();
 	DoObjectComponentLoad(loadState);
 	m_LoadingComponents = false;
+	// The components the load made (a component added while one of them loads its config loads at once instead)
+	const auto endLoaded = m_ComponentOrder.size();
 
 	// LWOGameObject::MakeReadyForSerialization: every component exists; the object loads its config, then
 	// each component the config and a character's save, in the order they were made
 	LoadConfigData();
-	for (auto* const component : m_ComponentList) {
-		component->LoadConfigData();
-		if (m_Character) component->LoadFromSaveData(m_Character->GetXMLDoc());
+	for (auto i = firstLoaded; i < endLoaded; i++) {
+		m_ComponentOrder[i]->LoadConfigData();
+		if (m_Character) m_ComponentOrder[i]->LoadFromSaveData(m_Character->GetXMLDoc());
 	}
 
 	// Every component exists: the client's Startup step
-	for (auto* const component : m_ComponentList) component->Startup();
+	for (auto i = firstLoaded; i < endLoaded; i++) m_ComponentOrder[i]->Startup();
 	m_ComponentsStarted = true;
 
 	ScheduleScriptStartup();
@@ -581,11 +585,11 @@ no_ghosting:
 }
 
 void Entity::OnEnterScope(Entity& player) {
-	for (auto* const component : m_Components | std::views::values) if (component) component->OnEnterScope(player);
+	for (size_t i = 0; i < m_ComponentOrder.size(); i++) m_ComponentOrder[i]->OnEnterScope(player);
 }
 
 void Entity::OnLeaveScope(Entity& player) {
-	for (auto* const component : m_Components | std::views::values) if (component) component->OnLeaveScope(player);
+	for (size_t i = 0; i < m_ComponentOrder.size(); i++) m_ComponentOrder[i]->OnLeaveScope(player);
 }
 
 bool Entity::operator==(const Entity& other) const {
@@ -865,11 +869,7 @@ void Entity::UpdateXMLDoc(tinyxml2::XMLDocument& doc) {
 	//This function should only ever be called from within Character, meaning doc should always exist when this is called.
 	//Naturally, we don't include any non-player components in this update function.
 
-	for (const auto& component : m_Components | std::views::values) {
-		if (!component) continue;
-
-		component->WriteSaveData(doc);
-	}
+	for (auto* const component : m_ComponentOrder) component->WriteSaveData(doc);
 }
 
 void Entity::Update(const float deltaTime) {
@@ -944,11 +944,8 @@ void Entity::Update(const float deltaTime) {
 
 	GetScript()->OnUpdate(this);
 
-	for (const auto& component : m_Components | std::views::values) {
-		if (!component) continue;
-
-		component->Run(deltaTime);
-	}
+	// LWOGameObject::runComponents: in the order the components were made (by index: a Run may add a component)
+	for (size_t i = 0; i < m_ComponentOrder.size(); i++) m_ComponentOrder[i]->Run(deltaTime);
 
 	if (m_ShouldDestroyAfterUpdate) {
 		Game::entityManager->DestroyEntity(this->GetObjectID());
@@ -1566,7 +1563,7 @@ void Entity::SetRespawnRot(const NiQuaternion& rotation) const {
 }
 
 int32_t Entity::GetCollisionGroup() const {
-	for (const auto* component : m_Components | std::views::values) {
+	for (const auto* component : m_ComponentOrder) {
 		auto* compToCheck = dynamic_cast<const PhysicsComponent*>(component);
 		if (compToCheck) {
 			return compToCheck->GetCollisionGroup();
