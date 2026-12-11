@@ -360,6 +360,7 @@
 #include "WildGfGlowbug.h"
 #include "WildAmbientCrab.h"
 #include "WildPants.h"
+#include "GpPiece.h"
 #include "WildNinjaStudent.h"
 #include "WildNinjaSensei.h"
 #include "WildNinjaBricks.h"
@@ -814,6 +815,22 @@ namespace {
 		{"scripts\\ai\\WILD\\L_WILD_GF_GLOWBUG.lua", []() {return new WildGfGlowbug();}},
 		{"scripts\\ai\\WILD\\L_WILD_AMBIENT_CRAB.lua", []() {return new WildAmbientCrab();}},
 		{"scripts\\ai\\WILD\\L_WILD_PANTS.lua", []() {return new WildPants();}},
+		{"scripts\\ai\\WILD\\L_GP_pad_01.lua", []() {return new GpPiece("GP_Pad", "PadNotify", "padloaded");}},
+		{"scripts\\ai\\WILD\\L_GP_blockers_01.lua", []() {return new GpPiece("GP_Blocker", "BlockerNotify", "blockerloaded");}},
+		{"scripts\\ai\\WILD\\L_GP_climbers_01.lua", []() {return new GpPiece("GP_Climb", "ClimberNotify", "climberloaded");}},
+		{"scripts\\ai\\WILD\\L_GP_vine_01.lua", []() {return new GpPiece("GP_Bounce", "BounceNotify", "bounceloaded");}},
+		{"scripts\\ai\\WILD\\L_GP_springpad_01.lua", []() {return new GpBouncePiece("GP_Bounce", "BounceNotify", "bounceloaded", 1.0f, 30.0f);}},
+		{"scripts\\ai\\WILD\\L_GP_fan.lua", []() {return new GpBouncePiece("GP_Bounce", "BounceNotify", "bounceloaded", 1.5f, 30.0f);}},
+		{"scripts\\ai\\WILD\\L_GP_crate.lua", []() {return new GpCrate();}},
+		{"scripts\\ai\\WILD\\L_GP_blue-tele.lua", []() {return new GpPiece("GP_Misc", "MiscNotify", "miscloaded");}},
+		{"scripts\\ai\\WILD\\L_GP_orange-tele.lua", []() {return new GpPiece("GP_Misc", "MiscNotify", "miscloaded");}},
+		{"scripts\\ai\\WILD\\L_GP_fire-trap.lua", []() {return new GpPiece("GP_Trap", "TrapNotify", "traploaded");}},
+		{"scripts\\ai\\WILD\\L_GP_spike-trap.lua", []() {return new GpPiece("GP_Trap", "TrapNotify", "traploaded");}},
+		{"scripts\\ai\\WILD\\L_GP_allpad_01.lua", []() {return new GpPiece("GP_ALL", "BlockerNotify", "totalloaded", true);}},
+		{"scripts\\ai\\WILD\\L_GP_allvine_01.lua", []() {return new GpPiece("GP_ALL", "AllNotify", "totalloaded");}},
+		{"scripts\\ai\\WILD\\L_GP_allspringpad_01.lua", []() {return new GpBouncePiece("GP_ALL", "AllNotify", "totalloaded", 1.0f, 30.0f);}},
+		{"scripts\\ai\\WILD\\L_GP_allfan.lua", []() {return new GpAllFan();}},
+		{"scripts\\ai\\WILD\\L_ALL_springpad_01.lua", []() {return new AllSpringpad();}},
 		{"scripts\\ai\\WILD\\L_WILD_NINJA_BRICKS.lua", []() {return new WildNinjaBricks();}},
 		{"scripts\\ai\\WILD\\L_WILD_MEDUSA.lua", []() {return new WildMedusa();}},
 		{"scripts\\ai\\WILD\\L_WILD_snake_01.lua", []() {return new WildSnake();}},
