@@ -361,6 +361,7 @@
 #include "WildAmbientCrab.h"
 #include "WildPants.h"
 #include "GpPiece.h"
+#include "GpControl.h"
 #include "WildNinjaStudent.h"
 #include "WildNinjaSensei.h"
 #include "WildNinjaBricks.h"
@@ -831,6 +832,13 @@ namespace {
 		{"scripts\\ai\\WILD\\L_GP_allspringpad_01.lua", []() {return new GpBouncePiece("GP_ALL", "AllNotify", "totalloaded", 1.0f, 30.0f);}},
 		{"scripts\\ai\\WILD\\L_GP_allfan.lua", []() {return new GpAllFan();}},
 		{"scripts\\ai\\WILD\\L_ALL_springpad_01.lua", []() {return new AllSpringpad();}},
+		{"scripts\\ai\\WILD\\L_GP_control-console.lua", []() {return new GpControlConsole();}},
+		{"scripts\\ai\\WILD\\L_GP_control-platforms.lua", []() {return new GpControl(GpControls::Platforms());}},
+		{"scripts\\ai\\WILD\\L_GP_control-blockers.lua", []() {return new GpControl(GpControls::Blockers());}},
+		{"scripts\\ai\\WILD\\L_GP_control-bouncer.lua", []() {return new GpControl(GpControls::Bouncer());}},
+		{"scripts\\ai\\WILD\\L_GP_control-traps.lua", []() {return new GpControl(GpControls::Traps());}},
+		{"scripts\\ai\\WILD\\L_GP_control-misc.lua", []() {return new GpControl(GpControls::Misc());}},
+		{"scripts\\ai\\WILD\\L_GP_control-climber.lua", []() {return new GpControl(GpControls::Climber());}},
 		{"scripts\\ai\\WILD\\L_WILD_NINJA_BRICKS.lua", []() {return new WildNinjaBricks();}},
 		{"scripts\\ai\\WILD\\L_WILD_MEDUSA.lua", []() {return new WildMedusa();}},
 		{"scripts\\ai\\WILD\\L_WILD_snake_01.lua", []() {return new WildSnake();}},

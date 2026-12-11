@@ -11,7 +11,8 @@ set(DSCRIPTS_SOURCES_AI_WILD
 	"WildNinjaStudent.cpp"
 	"WildNinjaSensei.cpp"
 	"WildPants.cpp"
-	"GpPiece.cpp")
+	"GpPiece.cpp"
+	"GpControl.cpp")
 
 add_library(dScriptsAiWild OBJECT ${DSCRIPTS_SOURCES_AI_WILD})
 target_include_directories(dScriptsAiWild PUBLIC "." "${CMAKE_CURRENT_SOURCE_DIR}/../LuaAI")
