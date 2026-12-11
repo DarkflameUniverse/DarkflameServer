@@ -11,10 +11,14 @@
 #include "ScriptComponent.h"
 #include "ScriptMessages.h"
 #include "ai/WILD/GpPiece.h"
+#include "ai/WILD/GpControl.h"
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <map>
+#include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -218,4 +222,243 @@ TEST_F(GpPrototypeScriptsTest, PieceStateIsPerObject) {
 	ASSERT_EQ(second.heard.size(), 1u);
 	EXPECT_EQ(first.heard[0].sender, a->GetObjectID());
 	EXPECT_EQ(second.heard[0].sender, b->GetObjectID());
+}
+
+namespace {
+	const std::map<LOT, const char*> PIECE_BY_LOT = {
+		{ 5851, "scripts\\ai\\WILD\\L_GP_pad_01.lua" },
+		{ 5913, "scripts\\ai\\WILD\\L_GP_blockers_01.lua" },
+		{ 5928, "scripts\\ai\\WILD\\L_GP_blockers_01.lua" },
+		{ 5914, "scripts\\ai\\WILD\\L_GP_climbers_01.lua" },
+		{ 5915, "scripts\\ai\\WILD\\L_GP_climbers_01.lua" },
+		{ 5916, "scripts\\ai\\WILD\\L_GP_climbers_01.lua" },
+		{ 5852, "scripts\\ai\\WILD\\L_GP_springpad_01.lua" },
+		{ 5861, "scripts\\ai\\WILD\\L_GP_fan.lua" },
+		{ 5875, "scripts\\ai\\WILD\\L_GP_vine_01.lua" },
+		{ 5884, "scripts\\ai\\WILD\\L_GP_crate.lua" },
+		{ 5895, "scripts\\ai\\WILD\\L_GP_blue-tele.lua" },
+		{ 5896, "scripts\\ai\\WILD\\L_GP_orange-tele.lua" },
+		{ 5917, "scripts\\ai\\WILD\\L_GP_fire-trap.lua" },
+		{ 5918, "scripts\\ai\\WILD\\L_GP_spike-trap.lua" },
+		{ 5942, "scripts\\ai\\WILD\\L_GP_allpad_01.lua" },
+		{ 5943, "scripts\\ai\\WILD\\L_GP_allspringpad_01.lua" },
+		{ 5944, "scripts\\ai\\WILD\\L_GP_allfan.lua" },
+		{ 5945, "scripts\\ai\\WILD\\L_GP_allvine_01.lua" },
+	};
+
+	struct ControlCase {
+		const char* script;
+		LOT lot;
+		const char* group;
+		std::vector<LOT> spawns;
+		NiPoint3 start;
+		NiPoint3 step;
+		const char* cancel;
+		// The notifies the other controls get on use, by LOT
+		std::vector<std::pair<LOT, std::string>> cancels;
+	};
+
+	const std::vector<ControlCase> CONTROL_CASES = {
+		{ "scripts\\ai\\WILD\\L_GP_control-platforms.lua", 5899, "GP_Pad", std::vector<LOT>(11, 5851), { -125.31f, 185.51f, -470.0f }, { 0, 0, 5 }, "padcancel",
+			{ { 5900, "bouncecancel" }, { 5901, "climbercancel" }, { 5925, "misccancel" }, { 5926, "trapcancel" }, { 5927, "blockercancel" }, { 5855, "allcancel" } } },
+		{ "scripts\\ai\\WILD\\L_GP_control-blockers.lua", 5927, "GP_Blocker", { 5913, 5913, 5913, 5913, 5913, 5928, 5928, 5928, 5928, 5928 }, { -118.31f, 185.83f, -470.0f }, { 0, 0, 5 }, "blockercancel",
+			{ { 5899, "padcancel" }, { 5900, "bouncecancel" }, { 5901, "climbercancel" }, { 5925, "misccancel" }, { 5926, "trapcancel" }, { 5855, "allcancel" } } },
+		{ "scripts\\ai\\WILD\\L_GP_control-bouncer.lua", 5900, "GP_Bounce", { 5852, 5852, 5861, 5861, 5875, 5875 }, { -111.31f, 185.23f, -470.0f }, { 0, 0, 10 }, "bouncecancel",
+			{ { 5899, "padcancel" }, { 5901, "climbercancel" }, { 5925, "misccancel" }, { 5926, "trapcancel" }, { 5927, "blockercancel" }, { 5855, "allcancel" } } },
+		{ "scripts\\ai\\WILD\\L_GP_control-traps.lua", 5926, "GP_Trap", { 5917, 5917, 5918, 5918 }, { -104.31f, 185.53f, -470.0f }, { 0, 0, 15 }, "trapcancel",
+			{ { 5899, "padcancel" }, { 5900, "bouncecancel" }, { 5901, "climbercancel" }, { 5925, "misccancel" }, { 5927, "blockercancel" }, { 5855, "allcancel" } } },
+		{ "scripts\\ai\\WILD\\L_GP_control-misc.lua", 5925, "GP_Misc", { 5884, 5884, 5884, 5895, 5896 }, { -97.31f, 185.38f, -470.0f }, { 0, 0, 15 }, "misccancel",
+			{ { 5899, "padcancel" }, { 5900, "bouncecancel" }, { 5901, "climbercancel" }, { 5926, "trapcancel" }, { 5927, "blockercancel" }, { 5855, "allcancel" } } },
+		{ "scripts\\ai\\WILD\\L_GP_control-climber.lua", 5901, "GP_Climb", { 5915, 5915, 5915, 5915, 5915, 5915, 5916, 5916, 5916, 5916, 5916, 5916, 5914, 5914, 5914, 5914 }, { -90.31f, 185.94f, -470.0f }, { 0, 0, 5 }, "climbercancel",
+			{ { 5899, "padcancel" }, { 5900, "bouncecancel" }, { 5925, "misccancel" }, { 5926, "trapcancel" }, { 5927, "blockercancel" }, { 5855, "allcancel" } } },
+		// The console never cancels the blockers control (5927) and sends blockercancel to its own LOT, as the original
+		{ "scripts\\ai\\WILD\\L_GP_control-console.lua", 5855, "GP_ALL", { 5942, 5942, 5943, 5943, 5944, 5945, 5942, 5942 }, { -177.0f, 184.0f, -482.0f }, { 5, 0, 0 }, "allcancel",
+			{ { 5899, "padcancel" }, { 5900, "bouncecancel" }, { 5901, "climbercancel" }, { 5925, "misccancel" }, { 5926, "trapcancel" }, { 5855, "blockercancel" } } },
+	};
+
+	const LOT CONTROL_LOTS[] = { 5899, 5900, 5901, 5925, 5926, 5927, 5855 };
+}
+
+class GpControlScriptsTest : public GpPrototypeScriptsTest {
+protected:
+	std::set<LWOOBJID> driven;
+
+	Entity* MakeControl(const ControlCase& control) {
+		auto* const entity = Make(control.lot, CppScripts::GetScript(nullptr, control.script));
+		entity->AddToGroup(control.group);
+		entity->AddToGroup("GP_Control");
+		entity->GetScript()->OnStartup(entity);
+		return entity;
+	}
+
+	static void Use(Entity& control, Entity& user) {
+		GameMessages::RequestUse use;
+		GameMessages::RequestUseEvent event(use, user);
+		ScriptComponent::Forward(control, event);
+	}
+
+	// Each new piece of the set gets its script and runs it to its notify, as it would load; returns the pieces in order
+	std::vector<Entity*> Drive(const std::vector<LOT>& lots) {
+		std::vector<Entity*> pieces;
+		for (bool more = true; more;) {
+			more = false;
+			for (const auto lot : std::set<LOT>(lots.begin(), lots.end())) {
+				for (auto* const piece : Game::entityManager->GetEntitiesByLOT(lot)) {
+					if (driven.contains(piece->GetObjectID())) continue;
+					driven.insert(piece->GetObjectID());
+					pieces.push_back(piece);
+					// A body to place (the pieces' own physics come from the CDClient, empty here)
+					piece->AddComponent<ControllablePhysicsComponent>(-1)->SetPosition(piece->GetDefaultPosition());
+					auto* const script = CppScripts::GetScript(piece, PIECE_BY_LOT.at(lot));
+					piece->AddComponent<ScriptComponent>(-1, "", false)->SetScript(script);
+					script->OnStartup(piece);
+					piece->Update(0.0f);
+					for (const auto* timer : { "PadNotify", "BlockerNotify", "ClimberNotify", "BounceNotify", "MiscNotify", "TrapNotify", "AllNotify" }) {
+						if (piece->HasTimer(timer)) FireTimer(*piece, timer);
+					}
+					more = true;
+				}
+			}
+		}
+		return pieces;
+	}
+
+	static void Notify(Entity& control, Entity& sender, const std::string& name) {
+		control.NotifyObject(&sender, name);
+	}
+};
+
+// Using a control loads its set one by one, each after the one before told it it loaded, along its offset
+TEST_F(GpControlScriptsTest, UseLoadsTheSetOneByOne) {
+	for (const auto& control : CONTROL_CASES) {
+		SCOPED_TRACE(control.script);
+		auto* const entity = MakeControl(control);
+		auto* const player = MakePlayer(NiPoint3Constant::ZERO);
+		Use(*entity, *player);
+		const auto pieces = Drive(control.spawns);
+		ASSERT_EQ(pieces.size(), control.spawns.size());
+		for (size_t i = 0; i < pieces.size(); i++) {
+			EXPECT_EQ(pieces[i]->GetLOT(), control.spawns[i]);
+			EXPECT_EQ(pieces[i]->GetPosition(), control.start + control.step * static_cast<float>(i));
+		}
+		EXPECT_EQ(entity->GetVar<std::vector<LWOOBJID>>(GpControl::SECTIONS).size(), control.spawns.size());
+		// Again: the old set goes, a new one loads from the start
+		Use(*entity, *player);
+		Game::entityManager->UpdateEntities(0.0f);
+		for (auto* const piece : pieces) EXPECT_EQ(Game::entityManager->GetEntity(piece->GetObjectID()), nullptr);
+		const auto again = Drive(control.spawns);
+		ASSERT_EQ(again.size(), control.spawns.size());
+		EXPECT_EQ(again[0]->GetPosition(), control.start);
+		// reset clears the set
+		Notify(*entity, *player, "reset");
+		Game::entityManager->UpdateEntities(0.0f);
+		for (auto* const piece : again) EXPECT_EQ(Game::entityManager->GetEntity(piece->GetObjectID()), nullptr);
+		EXPECT_TRUE(entity->GetVar<std::vector<LWOOBJID>>(GpControl::SECTIONS).empty());
+		Game::entityManager->DestroyEntity(entity);
+		Game::entityManager->DestroyEntity(player);
+		Game::entityManager->UpdateEntities(0.0f);
+	}
+}
+
+// Pillars spawn their pieces owned by the control; the climber's have no owner and their climbable config
+TEST_F(GpControlScriptsTest, ClimberPiecesAreClimbable) {
+	const auto& climber = CONTROL_CASES[5];
+	auto* const entity = MakeControl(climber);
+	Use(*entity, *MakePlayer(NiPoint3Constant::ZERO));
+	const auto pieces = Drive(climber.spawns);
+	ASSERT_EQ(pieces.size(), 16u);
+	for (auto* const piece : pieces) {
+		EXPECT_EQ(piece->GetSpawnerID(), LWOOBJID_EMPTY);
+		EXPECT_EQ(piece->GetVar<std::u16string>(u"climbable"), piece->GetLOT() == 5915 ? u"ladder" : u"wall");
+	}
+	auto* const platforms = MakeControl(CONTROL_CASES[0]);
+	Use(*platforms, *MakePlayer(NiPoint3Constant::ZERO));
+	const auto pads = Drive(CONTROL_CASES[0].spawns);
+	ASSERT_FALSE(pads.empty());
+	EXPECT_EQ(pads[0]->GetSpawnerID(), platforms->GetObjectID());
+}
+
+// Selected moves the next loaded piece to the place piece, Trashed 200 to its side; past the set nothing moves
+TEST_F(GpControlScriptsTest, PlaceAndTrashMoveTheNextPiece) {
+	const auto& traps = CONTROL_CASES[3];
+	auto* const entity = MakeControl(traps);
+	Use(*entity, *MakePlayer(NiPoint3Constant::ZERO));
+	const auto pieces = Drive(traps.spawns);
+	ASSERT_EQ(pieces.size(), 4u);
+	auto* const place = Make(5853, nullptr, { 10.0f, 20.0f, 30.0f });
+		place->AddComponent<ControllablePhysicsComponent>(-1)->SetPosition({ 10.0f, 20.0f, 30.0f });
+	Notify(*entity, *place, "Selected");
+	EXPECT_EQ(pieces[0]->GetPosition(), NiPoint3(10.0f, 20.0f, 30.0f));
+	Notify(*entity, *place, "Trashed");
+	EXPECT_EQ(pieces[1]->GetPosition(), NiPoint3(-190.0f, 20.0f, 30.0f));
+	Notify(*entity, *place, "Selected");
+	Notify(*entity, *place, "Selected");
+	EXPECT_EQ(entity->GetVar<int32_t>(GpControl::PLACE_INDEX), 5);
+	Notify(*entity, *place, "Selected");
+	EXPECT_EQ(entity->GetVar<int32_t>(GpControl::PLACE_INDEX), 5);
+}
+
+// Using a control tells the others by LOT to stop; one told stops loading and placing
+TEST_F(GpControlScriptsTest, UseCancelsTheOthers) {
+	for (const auto& control : CONTROL_CASES) {
+		SCOPED_TRACE(control.script);
+		std::vector<std::unique_ptr<NotifyRecorder>> recorders;
+		std::vector<Entity*> others;
+		for (const auto lot : CONTROL_LOTS) {
+			auto& recorder = recorders.emplace_back(std::make_unique<NotifyRecorder>());
+			auto* const other = Make(lot, recorder.get());
+			other->AddToGroup("GP_Control");
+			others.push_back(other);
+		}
+		auto* const entity = MakeControl(control);
+		auto* const player = MakePlayer(NiPoint3Constant::ZERO);
+		Use(*entity, *player);
+		for (size_t i = 0; i < others.size(); i++) {
+			const auto expected = std::ranges::find(control.cancels, others[i]->GetLOT(), &std::pair<LOT, std::string>::first);
+			if (expected == control.cancels.end()) {
+				EXPECT_TRUE(recorders[i]->heard.empty()) << others[i]->GetLOT();
+			} else {
+				ASSERT_EQ(recorders[i]->heard.size(), 1u) << others[i]->GetLOT();
+				EXPECT_EQ(recorders[i]->heard[0].name, expected->second);
+			}
+		}
+		// Told to cancel while loading: no more pieces, none placed
+		Notify(*entity, *player, control.cancel);
+		EXPECT_EQ(entity->GetVar<int32_t>(GpControl::LOAD_INDEX), static_cast<int32_t>(control.spawns.size()) + 1);
+		const auto pieces = Drive(control.spawns);
+		EXPECT_EQ(pieces.size(), 1u);
+		auto* const place = Make(5853, nullptr, { 10.0f, 20.0f, 30.0f });
+		place->AddComponent<ControllablePhysicsComponent>(-1)->SetPosition({ 10.0f, 20.0f, 30.0f });
+		Notify(*entity, *place, "Selected");
+		ASSERT_FALSE(pieces.empty());
+		EXPECT_NE(pieces[0]->GetPosition(), NiPoint3(10.0f, 20.0f, 30.0f));
+		for (auto* const other : others) Game::entityManager->DestroyEntity(other);
+		Game::entityManager->DestroyEntity(entity);
+		Game::entityManager->DestroyEntity(place);
+		Game::entityManager->DestroyEntity(player);
+		for (auto* const piece : pieces) Game::entityManager->DestroyEntity(piece);
+		Game::entityManager->UpdateEntities(0.0f);
+	}
+}
+
+// The console joins GP_Control and GP_ALL at startup
+TEST_F(GpControlScriptsTest, ConsoleJoinsItsGroups) {
+	auto* const console = Make(5855, CppScripts::GetScript(nullptr, "scripts\\ai\\WILD\\L_GP_control-console.lua"));
+	console->GetScript()->OnStartup(console);
+	const auto& groups = console->GetGroups();
+	EXPECT_NE(std::ranges::find(groups, "GP_Control"), groups.end());
+	EXPECT_NE(std::ranges::find(groups, "GP_ALL"), groups.end());
+}
+
+// Two controls on one script keep their own sets
+TEST_F(GpControlScriptsTest, ControlStateIsPerObject) {
+	auto* const a = MakeControl(CONTROL_CASES[0]);
+	auto* const b = MakeControl(CONTROL_CASES[0]);
+	auto* const player = MakePlayer(NiPoint3Constant::ZERO);
+	Use(*a, *player);
+	auto* const piece = Make(5851, nullptr);
+	Notify(*a, *piece, "padloaded");
+	EXPECT_EQ(a->GetVar<std::vector<LWOOBJID>>(GpControl::SECTIONS).size(), 1u);
+	EXPECT_TRUE(b->GetVar<std::vector<LWOOBJID>>(GpControl::SECTIONS).empty());
+	EXPECT_EQ(b->GetVar<int32_t>(GpControl::LOAD_INDEX), 1);
 }
