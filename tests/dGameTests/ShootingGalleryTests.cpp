@@ -8,6 +8,10 @@
 #include "ActivityManager.h"
 #include "ai/MINIGAME/SG_GF/GfShootingGalleryData.h"
 #include "ai/MINIGAME/SG_GF/SERVER/SGCannon.h"
+#include "ai/MINIGAME/SG_AG/AgShootingGalleryData.h"
+#include "ai/MINIGAME/SG_AG/AgSgCannonServer.h"
+#include "ai/MINIGAME/SG_AG/AgZoneSgServer.h"
+#include "CppScripts.h"
 #include "ai/MINIGAME/ShootingGallery/ShootingGalleryLogic.h"
 #include "ai/MINIGAME/ShootingGallery/ShootingGalleryCannon.h"
 #include "ShootingGalleryComponent.h"
@@ -172,6 +176,41 @@ TEST(ShootingGalleryLogicTest, GfData) {
 	EXPECT_EQ(table[0][2].speed, 10.0f);
 	EXPECT_EQ(table[1][3].score, 1500);
 	EXPECT_EQ(table[2][10].path, (std::vector<std::string>{ "Wave_3_FShip_3", "Wave_3_FShip_4" }));
+}
+
+// AG's data (L_AG_ZONE_SG_SERVER / L_AG_SG_CANNON_SERVER): the Duck SG Cannon, no muzzle offset, AG's loot
+// matrices, waves of 7, 10 and 15 Stromling / Mech / Spiderling spawns
+TEST(ShootingGalleryLogicTest, AgData) {
+	const auto& constants = AgShootingGalleryData::GetConstants();
+	EXPECT_EQ(constants.CANNON_TEMPLATEID, 7583);
+	EXPECT_EQ(constants.ActivityID, 7583u);
+	EXPECT_EQ(constants.PROJECTILE_TEMPLATEID, 7833);
+	EXPECT_EQ(constants.CANNON_SUPER_CHARGE, 7849);
+	EXPECT_EQ(constants.CANNON_SKILL, 397u);
+	EXPECT_EQ(constants.CANNON_SUPERCHARGE_SKILL, 398u);
+	EXPECT_EQ(constants.IMPACT_SKILLID, 396u);
+	EXPECT_EQ(constants.CANNON_PLAYER_OFFSET, NiPoint3(0.0f, 0.0f, -3.0f));
+	EXPECT_FLOAT_EQ(constants.CANNON_VELOCITY, 220.0f);
+	EXPECT_FLOAT_EQ(constants.CANNON_REFIRE_RATE, 400.0f);
+	EXPECT_FALSE(constants.CANNON_BARREL_OFFSET.has_value());
+	EXPECT_EQ(constants.Score_LootMatrix, (std::vector<uint32_t>{ 279, 280, 281, 282, 283 }));
+	EXPECT_EQ(constants.NUM_WAVES(), 3u);
+
+	const auto table = AgShootingGalleryData::GetTargetSettings();
+	ASSERT_EQ(table.size(), 3u);
+	EXPECT_EQ(table[0].size(), 7u);
+	EXPECT_EQ(table[1].size(), 10u);
+	EXPECT_EQ(table[2].size(), 15u);
+	// Wave 1's third Stromling runs at 5; wave 2's first Mech scores 2000 on Mech 5 / 6; wave 3's last Mech takes
+	// Mech 2 / 3 from 12 to 15 s
+	EXPECT_EQ(table[0][2].speed, 5.0f);
+	EXPECT_EQ(table[1][1].id, 6253);
+	EXPECT_EQ(table[1][1].score, 2000);
+	EXPECT_EQ(table[1][1].path, (std::vector<std::string>{ "Mech_5", "Mech_6" }));
+	EXPECT_EQ(table[2][7].id, 6359);
+	EXPECT_EQ(table[2][14].path, (std::vector<std::string>{ "Mech_2", "Mech_3" }));
+	EXPECT_EQ(table[2][14].initSpawnTimeMin, 12.0f);
+	EXPECT_EQ(table[2][14].initSpawnTimeMax, 15.0f);
 }
 
 // Activity timers keep a name with '_' in it, and a timer started again under its name starts over
@@ -452,4 +491,91 @@ TEST_F(ShootingGalleryTest, ACannonLeftHasNoUser) {
 	EXPECT_EQ(ReplicaLiveBits::SerializationHex(cannon, 24208),
 		"27905e0200000001000000000020604000000000000089400000000000003e40000000009a9989400000104100000000f9ff7f3f23d0d139"
 		"929064ba0000000000000000000080bf66666a42");
+}
+
+// The AG gallery's scripts are the ones its cannon (LOT 7583) and zone (1103) name
+TEST_F(ShootingGalleryTest, TheAgScriptsAreFound) {
+	Entity entity(288300744895900260, info);
+	EXPECT_NE(dynamic_cast<AgSgCannonServer*>(CppScripts::GetScript(&entity, "scripts\\02_server\\Minigame\\SG\\L_AG_SG_CANNON_SERVER.lua")), nullptr);
+	EXPECT_NE(dynamic_cast<AgZoneSgServer*>(CppScripts::GetScript(&entity, "scripts\\02_server\\Minigame\\SG\\L_AG_ZONE_SG_SERVER.lua")), nullptr);
+}
+
+// AG's waves start as the original's: wave 2 has 10 spawns, its first Mech on a timer from 1 s
+TEST_F(ShootingGalleryTest, AgWaveSpawns) {
+	Entity cannon(288300744895900261, info);
+	AgSgCannonServer script;
+	auto& state = script.GetState(&cannon);
+	state.spawns = script.TargetSettings();
+	state.GameStarted = true;
+	state.ThisWave = 2;
+	state.TIME_LIMIT = 30.0f;
+
+	script.OnActivityTimerDone(&cannon, "SpawnWave2");
+	EXPECT_TRUE(state.WaveStatus);
+	EXPECT_EQ(state.SpawnNum, 10u);
+	EXPECT_FLOAT_EQ(script.ActivityTimerGetRemainingTime(&cannon, "DoSpawn2"), 1.0f);
+	const auto mechTime = script.ActivityTimerGetRemainingTime(&cannon, "DoSpawn7");
+	EXPECT_GE(mechTime, 5.0f);
+	EXPECT_LE(mechTime, 10.0f);
+}
+
+// targetEscaped: a target at its path's end during a wave takes 1000 off a score above 0, never below 0, once per
+// target; not between waves, and not from a score of 0
+TEST_F(ShootingGalleryTest, AgTargetEscapeTakesPointsOff) {
+	Entity cannon(288300744895900262, info);
+	Entity target(288300744895900263, info);
+	Entity other(288300744895900264, info);
+	AgSgCannonServer script;
+	auto& state = script.GetState(&cannon);
+	const auto finished = [&](Entity& from) {
+		GameMessages::NotifyObjectEvent notify;
+		notify.msg.name = u"FinishedPath";
+		notify.sender = &from;
+		script.OnNotifyObject(&cannon, notify);
+	};
+
+	// Between waves: nothing
+	state.m_totalScore = 1500;
+	finished(target);
+	EXPECT_EQ(state.m_totalScore, 1500);
+	EXPECT_EQ(state.lastEscapeID, LWOOBJID_EMPTY);
+
+	state.WaveStatus = true;
+	finished(target);
+	EXPECT_EQ(state.m_totalScore, 500);
+	EXPECT_TRUE(cannon.GetNetworkVar<bool>(u"targetEscaped"));
+	EXPECT_EQ(cannon.GetNetworkVar<int32_t>(u"updateScore"), 500);
+	const auto& sent = static_cast<dServerMock*>(Game::server)->GetSentPackets();
+	EXPECT_EQ(GameMessageTestUtils::SentGameMessageIds(sent),
+		(std::vector{ MessageType::Game::SCRIPT_NETWORK_VAR_UPDATE, MessageType::Game::SCRIPT_NETWORK_VAR_UPDATE }));
+
+	// The same target again: once only
+	finished(target);
+	EXPECT_EQ(state.m_totalScore, 500);
+
+	// Another one: 500 - 1000 is 0
+	finished(other);
+	EXPECT_EQ(state.m_totalScore, 0);
+	EXPECT_EQ(cannon.GetNetworkVar<int32_t>(u"updateScore"), 0);
+
+	// From a score of 0: no change, but the target counts as the last one
+	finished(target);
+	EXPECT_EQ(state.m_totalScore, 0);
+	EXPECT_EQ(state.lastEscapeID, target.GetObjectID());
+}
+
+// GF's cannon takes nothing off for a target at its path's end
+TEST_F(ShootingGalleryTest, GfTargetAtPathEndTakesNothingOff) {
+	Entity cannon(288300744895900265, info);
+	Entity target(288300744895900266, info);
+	SGCannon script;
+	auto& state = script.GetState(&cannon);
+	state.WaveStatus = true;
+	state.m_totalScore = 1500;
+	GameMessages::NotifyObjectEvent notify;
+	notify.msg.name = u"FinishedPath";
+	notify.sender = &target;
+	script.OnNotifyObject(&cannon, notify);
+	EXPECT_EQ(state.m_totalScore, 1500);
+	EXPECT_TRUE(static_cast<dServerMock*>(Game::server)->GetSentPackets().empty());
 }

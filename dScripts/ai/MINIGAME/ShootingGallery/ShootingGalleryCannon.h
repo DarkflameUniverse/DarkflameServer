@@ -99,6 +99,8 @@ public:
 		bool friendly_hit = false;
 		std::optional<std::string> lastRandomPath{};
 		int32_t NumberOfCharges = 0;
+		// The last target that reached its path's end with a score taken off (Avant Gardens' cannon)
+		LWOOBJID lastEscapeID = LWOOBJID_EMPTY;
 	};
 	State& GetState(const Entity* self);
 

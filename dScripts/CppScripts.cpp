@@ -134,6 +134,8 @@
 #include "SGCannon.h"
 #include "SgTarget.h"
 #include "ZoneSGServer.h"
+#include "AgSgCannonServer.h"
+#include "AgZoneSgServer.h"
 
 // FV Scripts
 #include "FvCandle.h"
@@ -555,6 +557,8 @@ namespace {
 		// The cannon gives its targets this one, with forward slashes
 		{"scripts/ai/ACT/SG_TARGET.lua", []() {return new SgTarget();}},
 		{"scripts\\ai\\MINIGAME\\SG_GF\\L_ZONE_SG_SERVER.lua", []() {return new ZoneSGServer();}},
+		{"scripts\\02_server\\Minigame\\SG\\L_AG_SG_CANNON_SERVER.lua", []() {return new AgSgCannonServer();}},
+		{"scripts\\02_server\\Minigame\\SG\\L_AG_ZONE_SG_SERVER.lua", []() {return new AgZoneSgServer();}},
 
 		//PR
 		{"scripts\\client\\ai\\PR\\L_PR_WHISTLE.lua", []() {return new PrWhistle();}},
