@@ -21,6 +21,7 @@ set(DGAMETEST_SOURCES
 	"LupLuaAIScriptsTests.cpp"
 	"FireTempleScriptsTests.cpp"
 	"GpPrototypeScriptsTests.cpp"
+	"NjPropertyScriptsTests.cpp"
 	"ScriptConversionTests.cpp"
 	"ScriptConversion12cTests.cpp"
 	"ScriptConversion12dTests.cpp"
