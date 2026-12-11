@@ -8,6 +8,7 @@
 #include "InventoryComponent.h"
 #include "Item.h"
 #include "PossessorComponent.h"
+#include "MountControlComponent.h"
 #include "eGameMasterLevel.h"
 #include "eReplicaComponentType.h"
 
@@ -131,7 +132,7 @@ TEST_F(DeletionRestrictionTests, ThePossessedObjectAndTheMountItemAreNeverDelete
 	auto* const other = Give(1000);
 	auto* const possessor = entity->AddComponent<PossessorComponent>(-1);
 	possessor->SetPossessable(ridden->GetId());
-	possessor->SetMountItemID(mount->GetId());
+	entity->AddComponent<MountControlComponent>(-1)->SetMountInventoryID(mount->GetId());
 	entity->SetGMLevel(eGameMasterLevel::OPERATOR);
 
 	EXPECT_FALSE(inventory->CanDelete(*ridden));

@@ -12,6 +12,7 @@
 #include "SkillMessages.h"
 #include "CombatMessages.h"
 #include "ZoneMessages.h"
+#include "MountControlComponent.h"
 
 PossessorComponent::PossessorComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	m_Possessable = LWOOBJID_EMPTY;
@@ -28,11 +29,12 @@ PossessorComponent::~PossessorComponent() {
 			auto* possessable = mount->GetComponent<PossessableComponent>();
 			if (possessable) {
 				if (possessable->GetIsItemSpawned()) {
+					const auto* const mountControl = m_Parent->GetComponent<MountControlComponent>();
 					GameMessages::MarkInventoryItemAsActive markActive;
 					markActive.target = m_Parent->GetObjectID();
 					markActive.bActive = false;
 					markActive.iType = eUnequippableActiveType::MOUNT;
-					markActive.itemID = GetMountItemID();
+					markActive.itemID = mountControl ? mountControl->GetMountInventoryID() : LWOOBJID_EMPTY;
 					markActive.Send(m_Parent->GetSystemAddress());
 				}
 				possessable->Dismount();
@@ -128,19 +130,18 @@ void PossessorComponent::OnDismountComplete(const LWOOBJID mountId) {
 	SetPossessable(LWOOBJID_EMPTY);
 	SetPossessableType(ePossessionType::NO_POSSESSION);
 
-	// character related things
-	auto* character = m_Parent->GetComponent<CharacterComponent>();
-	if (character) {
-		// If we had an active item turn it off
-		if (GetMountItemID() != LWOOBJID_EMPTY) {
+	// The mount item is no longer ridden: its active mark goes
+	auto* const mountControl = m_Parent->GetComponent<MountControlComponent>();
+	if (mountControl) {
+		if (mountControl->GetMountInventoryID() != LWOOBJID_EMPTY) {
 			GameMessages::MarkInventoryItemAsActive markActive;
 			markActive.target = m_Parent->GetObjectID();
 			markActive.bActive = false;
 			markActive.iType = eUnequippableActiveType::MOUNT;
-			markActive.itemID = GetMountItemID();
+			markActive.itemID = mountControl->GetMountInventoryID();
 			markActive.Send(m_Parent->GetSystemAddress());
 		}
-		SetMountItemID(LWOOBJID_EMPTY);
+		mountControl->SetMountInventoryID(LWOOBJID_EMPTY);
 	}
 
 	// Set that the controllabel phsyics comp is teleporting

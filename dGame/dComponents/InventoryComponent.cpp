@@ -42,6 +42,7 @@
 #include "ItemSet.h"
 #include "PetComponent.h"
 #include "PossessorComponent.h"
+#include "MountControlComponent.h"
 #include "PossessableComponent.h"
 #include "ModuleAssemblyComponent.h"
 #include "HavokVehiclePhysicsComponent.h"
@@ -1348,21 +1349,20 @@ void InventoryComponent::HandlePossession(Item* item) {
 	// Don't do anything if we are busy dismounting
 	if (possessorComponent->GetIsDismounting()) return;
 
+	auto* const mountControl = m_Parent->GetComponent<MountControlComponent>();
+	if (!mountControl) return;
+
 	// Check to see if we are already mounting something
 	auto* currentlyPossessedEntity = Game::entityManager->GetEntity(possessorComponent->GetPossessable());
-	auto currentlyPossessedItem = possessorComponent->GetMountItemID();
+	auto currentlyPossessedItem = mountControl->GetMountInventoryID();
 
 	if (currentlyPossessedItem) {
 		if (currentlyPossessedEntity) possessorComponent->Dismount(currentlyPossessedEntity);
 		return;
 	}
 
-	// Set the mount item ID so that we know what we're handling
-	possessorComponent->SetMountItemID(item->GetId());
-	GameMessages::SetMountInventoryID mountInventoryID;
-	mountInventoryID.target = m_Parent->GetObjectID();
-	mountInventoryID.inventoryMountID = item->GetId();
-	mountInventoryID.Send(UNASSIGNED_SYSTEM_ADDRESS);
+	// The mount control keeps the mount item, and every client hears it
+	mountControl->SetMountInventoryID(item->GetId(), true);
 
 	// Create the mount entity
 	EntityInfo info{};
@@ -2787,7 +2787,9 @@ namespace {
 bool InventoryComponent::CanDelete(const Item& item) const {
 	// The object being ridden and the mount item are never deleted, not even by operators
 	const auto* const possessor = m_Parent->GetComponent<PossessorComponent>();
-	if (possessor && (possessor->GetPossessable() == item.GetId() || possessor->GetMountItemID() == item.GetId())) return false;
+	if (possessor && possessor->GetPossessable() == item.GetId()) return false;
+	const auto* const mountControl = m_Parent->GetComponent<MountControlComponent>();
+	if (mountControl && mountControl->GetMountInventoryID() == item.GetId()) return false;
 
 	if (m_Parent->GetGMLevel() == eGameMasterLevel::OPERATOR) return true;
 

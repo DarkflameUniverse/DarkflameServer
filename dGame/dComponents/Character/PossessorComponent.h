@@ -109,18 +109,6 @@ public:
 	ePossessionType GetPossessableType() const { return m_PossessableType; }
 
 
-	/**
-	 * Gets the object ID of the mount item that is being used
-	 * @return The object ID of the mount item that is being used
-	 */
-	LWOOBJID GetMountItemID() const { return m_MountItemID; }
-
-	/**
-	 * Sets the object ID of the mount item that is being used
-	 * @param m_MountItemID The object ID of the mount item that is being used
-	 */
-	void SetMountItemID(LWOOBJID mountItemID) { m_MountItemID = mountItemID; }
-
 private:
 
 	/**
@@ -145,11 +133,6 @@ private:
 	 *
 	 */
 	bool m_IsDismounting = false;
-
-	/**
-	 * Mount Item ID
-	 */
-	LWOOBJID m_MountItemID = LWOOBJID_EMPTY;
 
 	// The possessable the player gets in once their client has it, and how they are attached to it
 	LWOOBJID m_PendingPossessable = LWOOBJID_EMPTY;

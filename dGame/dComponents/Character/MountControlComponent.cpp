@@ -1,7 +1,25 @@
 #include "MountControlComponent.h"
 
+#include "Entity.h"
+#include "MovementMessages.h"
 
 #include "tinyxml2.h"
+
+void MountControlComponent::SetMountInventoryID(const LWOOBJID mountInventoryID, const bool broadcast) {
+	m_MountInventoryID = mountInventoryID;
+	if (!broadcast) return;
+	GameMessages::SetMountInventoryID msg;
+	msg.target = m_Parent->GetObjectID();
+	msg.inventoryMountID = mountInventoryID;
+	msg.Send(UNASSIGNED_SYSTEM_ADDRESS);
+}
+
+void MountControlComponent::SendMountFailure(const int32_t failureReason) const {
+	GameMessages::MountFailureResponse msg;
+	msg.target = m_Parent->GetObjectID();
+	msg.failureReason = failureReason;
+	msg.Send(m_Parent->GetSystemAddress());
+}
 
 void MountControlComponent::LoadFromSaveData(const tinyxml2::XMLDocument& doc) {
 	const auto* const obj = doc.FirstChildElement("obj");
