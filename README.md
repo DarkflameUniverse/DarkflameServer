@@ -171,6 +171,11 @@ A web dashboard for running and moderating a server, started and supervised by m
   static table read on the first command; without them, or without a client, commands do nothing. Pinned by tests
   before the move (totals, caps, rows written; every command's effect, the messages sent back and the saved
   behaviors loading back); nothing changed in play.
+  Character version migrations (2026-12-10): the one-time fixes an older save gets when its player loads run from the
+  level progression component, which holds the version, in the same order and with the same version written. Each fix
+  lives with the data it fixes: the vault size in the inventory, the Jay items and the explorer mission in the mission
+  component, the pet ids in pet control. WorldServer only starts them. Pinned by tests on whole charxmls (every step
+  from the version before it, the version written, a second load and run changing nothing); nothing changed in play.
   Script state per object (2026-12-10): a script file is loaded once and shared by every object running it, so state
   a script kept in members reached every object with that script. As in the client, where each object runs its own
   copy of its script, that state is now the object's own (self variables, as the original scripts keep it): the
