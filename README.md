@@ -281,6 +281,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   category controls load their piece sets one piece at a time, the place pieces and trash move the next piece, reset
   clears them, and the bouncers, fans and crate push players. The test map is not in the client, so a server only has
   the prototype with its map installed.
+* **Ninjago property zones (2026-12-10):** the four Ninjago properties (2050 earth, 2051 ice, 2052 lightning, 2053
+  fire), whose zone, property template, entrance and launcher rows are in the client, have ghosting off like the other
+  property zones, and the earth plaque's L_PROPERTY_PLAGUE, a script no client has, runs nothing. The maps and the
+  monastery launchers are not in the client, so a server only has these zones with the maps installed.
 * **Shooting gallery and rails on the wire as live (2026-12-08):** the cannon's aim from the player is serialized to
   the clients, the cannon carries the player's score, streak and accuracy after a game and drops the player when
   they leave, quitting sends ActivityExit, and ActivityStop never carries the cancel. A player's name billboard
