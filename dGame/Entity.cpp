@@ -1535,18 +1535,6 @@ void Entity::RemoveFromGroup(const std::string& group) {
 	std::erase(m_Groups, group);
 }
 
-void Entity::RetroactiveVaultSize() const {
-	auto* const inventoryComponent = GetComponent<InventoryComponent>();
-	if (!inventoryComponent) return;
-
-	auto itemsVault = inventoryComponent->GetInventory(eInventoryType::VAULT_ITEMS);
-	auto modelVault = inventoryComponent->GetInventory(eInventoryType::VAULT_MODELS);
-
-	if (itemsVault->GetSize() == modelVault->GetSize()) return;
-
-	modelVault->SetSize(itemsVault->GetSize());
-}
-
 uint8_t Entity::GetCollectibleID() const {
 	auto* collectible = GetComponent<CollectibleComponent>();
 	return collectible ? collectible->GetCollectibleId() : 0;
