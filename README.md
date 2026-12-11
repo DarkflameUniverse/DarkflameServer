@@ -285,6 +285,15 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   fire), whose zone, property template, entrance and launcher rows are in the client, have ghosting off like the other
   property zones, and the earth plaque's L_PROPERTY_PLAGUE, a script no client has, runs nothing. The maps and the
   monastery launchers are not in the client, so a server only has these zones with the maps installed.
+* **Castle Defense prototype (2026-12-11):** the zone control and wall scripts of the client's cut Castle Defense test
+  (zone 51, zone control LOT 14231, walls LOTs 17002-17011) are ported as the original scripts do them: two teams
+  build castle walls, each built wall scores its team a point a second, the first to 3960 wins, and everyone is asked
+  to play again (the walls that are down are rebuilt, and whoever has not answered in 30 seconds is put into the next
+  game). For it, a world whose activity has two or more teams splits its players into that many local teams (the
+  smaller team first) and tells the zone control object (PlayerAddedToLocalTeam), quickbuilds can start built
+  (qbStrtBlt), a level's rebuild_reset_time of 0 keeps a built one standing, SetRebuildState puts one up, and an
+  activity timer stopped in its own update no longer runs on. The catapult (LOT 16641) is not ported yet. The map
+  and its UI are not in the client, so a server only has the game with them installed.
 * **Avant Gardens shooting gallery (2026-12-11):** zone 1103's cannon (L_AG_SG_CANNON_SERVER, the Duck SG Cannon)
   and zone script (L_AG_ZONE_SG_SERVER) run the shared shooting gallery with AG's data: Stromling, Mech and Spiderling
   waves on the map's paths, AG's loot matrices, no muzzle offset, and 1000 points off (never below 0) for each target
