@@ -85,6 +85,10 @@ public:
 	 */
 	void SetRetroactiveBaseSpeed();
 
+	// Brings a character loaded from an older save up to date: each fix the saves from before it need runs once, in
+	// version order, and the version written is the one it reached
+	void MigrateCharacter();
+
 	// The client finished showing a level up: the player moves up a level when their score allows it. Only for the
 	// player that sent it.
 	bool MsgNotifyServerLevelProcessingComplete(GameMessages::NetGameMsgEvent<GameMessages::NotifyServerLevelProcessingComplete>& event);
