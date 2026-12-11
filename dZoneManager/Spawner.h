@@ -83,6 +83,7 @@ public:
 	void NotifyOfEntityDeath(const LWOOBJID& objectID);
 	void Activate();
 	void Deactivate() { m_Active = false; };
+	bool GetIsActive() const { return m_Active; }
 	int32_t GetAmountSpawned() { return m_AmountSpawned; };
 	std::string GetName() { return m_Info.name; };
 	std::vector<std::string> GetGroups() { return m_Info.groups; };

@@ -722,6 +722,8 @@ void RacingControlComponent::Run(float deltaTime) {
 					SendResetInfo(m_Parent->GetObjectID(), player);
 					SendResetToLastReset(m_Parent->GetObjectID(), player.playerID);
 				}
+
+				OnCountdownStart();
 			}
 			// This 6 seconds seems to be hardcoded in the client, start race
 			// after that amount of time

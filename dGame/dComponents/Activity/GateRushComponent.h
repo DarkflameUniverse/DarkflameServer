@@ -40,6 +40,12 @@ public:
 	void MoveToLastReset(const RacingPlayerInfo& player, Entity& vehicle) override;
 
 	/**
+	 * The gates come out as the countdown starts: the race's path is the zone's spawner network of the gates, which is
+	 * not active on load (the map's gate network has activate on load off and nothing else activates it)
+	 */
+	void OnCountdownStart() override;
+
+	/**
 	 * A player loading in hears of the race's gates (the gates spawned before them)
 	 */
 	void OnPlayerLoaded(Entity* player) override;

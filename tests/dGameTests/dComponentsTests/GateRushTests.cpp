@@ -28,6 +28,7 @@
 #include "GameDatabase/TestSQL/TestSQLDatabase.h"
 #include "Zone.h"
 #include "ZoneFile.h"
+#include "Spawner.h"
 #include "InventoryComponent.h"
 #include "CDComponentsRegistryTable.h"
 #include "CDItemComponentTable.h"
@@ -764,4 +765,71 @@ TEST_F(GateRushLoadTests, AnActivityWithoutACostTakesNothing) {
 	EXPECT_TRUE(race->TakeCost(player.get()));
 	SetCost(0, 0);
 	EXPECT_TRUE(race->TakeCost(player.get()));
+}
+
+// The gate rush maps' race path is the gates' spawner network (MainPath: the crystal gate, one at a time, 1 s respawn,
+// activate on load off); the countdown activates it, and only it
+class GateRushNetworkTests : public GateRushTests {
+protected:
+	void SetUp() override {
+		GateRushTests::SetUp();
+		// A spawner network is a spawner object, made from the CDClient (no components here)
+		CDClientDatabase::Connect(":memory:");
+		for (const auto* const table : {
+			"ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER)",
+			"Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL)",
+			}) {
+			CDClientDatabase::ExecuteDML(std::string("CREATE TABLE IF NOT EXISTS ") + table + ";");
+		}
+		auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+		for (const LOT lot : { 176, 13953 }) registry.insert_or_assign(static_cast<uint64_t>(lot), 0);
+	}
+
+	Spawner* MakeNetwork(const std::string& name, const bool activeOnLoad) {
+		SpawnerInfo spawnerInfo{};
+		spawnerInfo.name = name;
+		spawnerInfo.templateID = 13953;
+		spawnerInfo.respawnTime = 1.0f;
+		spawnerInfo.amountMaintained = 1;
+		spawnerInfo.activeOnLoad = activeOnLoad;
+		spawnerInfo.isNetwork = true;
+		spawnerInfo.nodes.push_back(m_Nodes.emplace_back(std::make_unique<SpawnerNode>()).get());
+		return Game::zoneManager->GetSpawner(Game::zoneManager->MakeSpawner(spawnerInfo));
+	}
+
+	std::vector<std::unique_ptr<SpawnerNode>> m_Nodes;
+};
+
+TEST_F(GateRushNetworkTests, TheGateNetworkIsNotActiveOnLoad) {
+	auto* const gates = MakeNetwork("MainPath", false);
+	ASSERT_NE(gates, nullptr);
+	EXPECT_FALSE(gates->GetIsActive());
+}
+
+TEST_F(GateRushNetworkTests, TheCountdownActivatesTheRacePathsNetwork) {
+	Configure(9);
+	auto* const gates = MakeNetwork("MainPath", false);
+	auto* const landmines = MakeNetwork("landmines", false);
+	ASSERT_NE(gates, nullptr);
+	ASSERT_NE(landmines, nullptr);
+	race->OnCountdownStart();
+	EXPECT_TRUE(gates->GetIsActive());
+	EXPECT_FALSE(landmines->GetIsActive());
+}
+
+TEST_F(GateRushNetworkTests, ARestartedCountdownLeavesTheActiveNetworkAlone) {
+	Configure(9);
+	auto* const gates = MakeNetwork("MainPath", false);
+	ASSERT_NE(gates, nullptr);
+	race->OnCountdownStart();
+	race->OnCountdownStart();
+	EXPECT_TRUE(gates->GetIsActive());
+}
+
+TEST_F(GateRushNetworkTests, ARaceWithoutAGateNetworkActivatesNothing) {
+	Configure(9, u"OtherPath");
+	auto* const gates = MakeNetwork("MainPath", false);
+	ASSERT_NE(gates, nullptr);
+	race->OnCountdownStart();
+	EXPECT_FALSE(gates->GetIsActive());
 }

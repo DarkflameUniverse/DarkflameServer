@@ -159,6 +159,11 @@ public:
 	virtual void RunRace(float deltaTime);
 
 	/**
+	 * The countdown starts: every racer is on their start marker
+	 */
+	virtual void OnCountdownStart() {}
+
+	/**
 	 * Moves the racer's reset point along the path as their car drives it (the last reset point passed is where a
 	 * smashed car comes back). onReached is told each path point the car reaches, in order; it returns true to stop.
 	 */

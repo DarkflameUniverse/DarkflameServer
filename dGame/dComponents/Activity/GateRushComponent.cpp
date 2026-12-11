@@ -11,6 +11,7 @@
 #include "dZoneManager.h"
 #include "Zone.h"
 #include "GeneralUtils.h"
+#include "Spawner.h"
 
 #include <algorithm>
 #include <ranges>
@@ -55,6 +56,20 @@ void GateRushComponent::MoveToLastReset(const RacingPlayerInfo& player, Entity& 
 	vehicle.SetRotation(player.respawnRotation);
 	auto* const driver = Game::entityManager->GetEntity(player.playerID);
 	if (driver) GameMessages::Teleport(vehicle.GetObjectID(), player.respawnPosition, player.respawnRotation, true).SendToClient(driver->GetSystemAddress());
+}
+
+void GateRushComponent::OnCountdownStart() {
+	const auto networkName = GeneralUtils::UTF16ToWTF8(m_PathName);
+	const auto networks = Game::zoneManager->GetSpawnersByName(networkName);
+	if (networks.empty()) {
+		LOG("Gate rush: no spawner network %s for the gates", networkName.c_str());
+		return;
+	}
+	for (auto* const network : networks) {
+		if (!network || network->GetIsActive()) continue;
+		LOG("Gate rush: activating the gate network %s", networkName.c_str());
+		network->Activate();
+	}
 }
 
 void GateRushComponent::OnPlayerLoaded(Entity* player) {
