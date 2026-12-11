@@ -12,6 +12,7 @@
 #include "ScriptMessages.h"
 #include "ai/WILD/GpPiece.h"
 #include "ai/WILD/GpControl.h"
+#include "ai/WILD/GpButtons.h"
 
 #include <gtest/gtest.h>
 
@@ -461,4 +462,77 @@ TEST_F(GpControlScriptsTest, ControlStateIsPerObject) {
 	EXPECT_EQ(a->GetVar<std::vector<LWOOBJID>>(GpControl::SECTIONS).size(), 1u);
 	EXPECT_TRUE(b->GetVar<std::vector<LWOOBJID>>(GpControl::SECTIONS).empty());
 	EXPECT_EQ(b->GetVar<int32_t>(GpControl::LOAD_INDEX), 1);
+}
+
+class GpButtonScriptsTest : public GpPrototypeScriptsTest {
+protected:
+	static void Use(Entity& button, Entity& user) {
+		GameMessages::RequestUse use;
+		GameMessages::RequestUseEvent event(use, user);
+		ScriptComponent::Forward(button, event);
+	}
+};
+
+// Place and trash tell the first object of each control group, in order
+TEST_F(GpButtonScriptsTest, PlaceAndTrashTellEveryGroup) {
+	const char* const groups[] = { "GP_Pad", "GP_Bounce", "GP_Climb", "GP_Misc", "GP_Trap", "GP_Blocker", "GP_ALL" };
+	std::vector<std::unique_ptr<NotifyRecorder>> recorders;
+	for (const auto* const group : groups) {
+		auto& recorder = recorders.emplace_back(std::make_unique<NotifyRecorder>());
+		Make(5899, recorder.get())->AddToGroup(group);
+	}
+	auto* const player = MakePlayer(NiPoint3Constant::ZERO);
+	for (const auto& [script, name] : { std::pair{ "scripts\\ai\\WILD\\L_GP_place_01.lua", "Selected" }, std::pair{ "scripts\\ai\\WILD\\L_GP_trash_01.lua", "Trashed" } }) {
+		SCOPED_TRACE(script);
+		auto* const button = Make(5853, CppScripts::GetScript(nullptr, script));
+		Use(*button, *player);
+		for (auto& recorder : recorders) {
+			ASSERT_EQ(recorder->heard.size(), 1u);
+			EXPECT_EQ(recorder->heard[0].name, name);
+			EXPECT_EQ(recorder->heard[0].sender, button->GetObjectID());
+			recorder->heard.clear();
+		}
+	}
+}
+
+// A missing group ends the place piece there, as the error does in the original script
+TEST_F(GpButtonScriptsTest, PlaceStopsAtAMissingGroup) {
+	NotifyRecorder pad;
+	NotifyRecorder climb;
+	Make(5899, &pad)->AddToGroup("GP_Pad");
+	Make(5901, &climb)->AddToGroup("GP_Climb");
+	auto* const button = Make(5853, CppScripts::GetScript(nullptr, "scripts\\ai\\WILD\\L_GP_place_01.lua"));
+	Use(*button, *MakePlayer(NiPoint3Constant::ZERO));
+	EXPECT_EQ(pad.heard.size(), 1u);
+	EXPECT_TRUE(climb.heard.empty());
+}
+
+// Reset tells the controls in GP_Control, by LOT
+TEST_F(GpButtonScriptsTest, ResetTellsTheControls) {
+	std::vector<std::pair<LOT, std::unique_ptr<NotifyRecorder>>> recorders;
+	for (const LOT lot : { 5899, 5900, 5901, 5925, 5926, 5927, 5855, 5853 }) {
+		auto& [_, recorder] = recorders.emplace_back(lot, std::make_unique<NotifyRecorder>());
+		Make(lot, recorder.get())->AddToGroup("GP_Control");
+	}
+	NotifyRecorder outside;
+	Make(5899, &outside);
+	auto* const reset = Make(5951, CppScripts::GetScript(nullptr, "scripts\\ai\\WILD\\L_GP_reset.lua"));
+	Use(*reset, *MakePlayer(NiPoint3Constant::ZERO));
+	for (const auto& [lot, recorder] : recorders) {
+		if (lot == 5853) {
+			EXPECT_TRUE(recorder->heard.empty());
+			continue;
+		}
+		ASSERT_EQ(recorder->heard.size(), 1u) << lot;
+		EXPECT_EQ(recorder->heard[0].name, "reset");
+	}
+	EXPECT_TRUE(outside.heard.empty());
+}
+
+// The level piece joins Level; the cancel button's script is empty
+TEST_F(GpButtonScriptsTest, LevelJoinsItsGroup) {
+	auto* const level = Make(5850, CppScripts::GetScript(nullptr, "scripts\\ai\\WILD\\L_GP_level.lua"));
+	level->GetScript()->OnStartup(level);
+	EXPECT_EQ(Game::entityManager->GetEntitiesInGroup("Level"), std::vector<Entity*>{ level });
+	EXPECT_TRUE(CppScripts::IsPorted("scripts\\ai\\WILD\\L_GP_cancel.lua"));
 }
