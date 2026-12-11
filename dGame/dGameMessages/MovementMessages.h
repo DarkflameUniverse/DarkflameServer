@@ -224,6 +224,25 @@ namespace GameMessages {
 		LWOOBJID inventoryMountID{ LWOOBJID_EMPTY }; // optional
 	};
 
+	// Server -> the rider's client: why a mount could not be used. The client shows a tooltip for each reason.
+	struct MountFailureResponse : public NetGameMsg {
+		// The client's texts: 5 and 6 have their own, 1 to 4 ask the player to try again
+		enum eReason : int32_t {
+			TRY_AGAIN_1 = 1,
+			TRY_AGAIN_2 = 2,
+			TRY_AGAIN_3 = 3,
+			TRY_AGAIN_4 = 4,
+			NO_CLEAR_AREA = 5,   // "Please find a clear area and try again."
+			ZONE_DISALLOWED = 6, // "Sorry, you can not use your mount in this zone."
+		};
+
+		MountFailureResponse() : NetGameMsg(MessageType::Game::MOUNT_FAILURE_RESPONSE) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		int32_t failureReason{};
+	};
+
 	// Client -> server.
 	struct DismountComplete : public NetGameMsg {
 		DismountComplete() : NetGameMsg(MessageType::Game::DISMOUNT_COMPLETE) {}

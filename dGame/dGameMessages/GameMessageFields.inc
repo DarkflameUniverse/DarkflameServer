@@ -155,6 +155,7 @@ json ToJson(const GameMessages::RequestRailActivatorState& m);
 json ToJson(const GameMessages::NotifyRailActivatorStateChange& m);
 json ToJson(const GameMessages::PlayerRailArrivedNotification& m);
 json ToJson(const GameMessages::SetMountInventoryID& m);
+json ToJson(const GameMessages::MountFailureResponse& m);
 json ToJson(const GameMessages::DismountComplete& m);
 json ToJson(const GameMessages::AcknowledgePossession& m);
 json ToJson(const GameMessages::ModifyGhostingDistance& m);
@@ -1509,6 +1510,11 @@ json ToJson(const GameMessages::SetMountInventoryID& m) {
 	j["inventoryMountID"] = ToJson(m.inventoryMountID);
 	return j;
 }
+json ToJson(const GameMessages::MountFailureResponse& m) {
+	json j = json::object();
+	j["failureReason"] = ToJson(m.failureReason);
+	return j;
+}
 json ToJson(const GameMessages::DismountComplete& m) {
 	json j = json::object();
 	j["mountID"] = ToJson(m.mountID);
@@ -2770,6 +2776,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::NOTIFY_RAIL_ACTOVATOR_STATE_CHANGE, eDirection::TO_CLIENT, "NotifyRailActivatorStateChange", &ReadWith<GameMessages::NotifyRailActivatorStateChange> },
 		{ MessageType::Game::PLAYER_RAIL_ARRIVED_NOTIFICATION, eDirection::TO_SERVER, "PlayerRailArrivedNotification", &ReadWith<GameMessages::PlayerRailArrivedNotification> },
 		{ MessageType::Game::SET_MOUNT_INVENTORY_ID, eDirection::TO_CLIENT, "SetMountInventoryID", &ReadWith<GameMessages::SetMountInventoryID> },
+		{ MessageType::Game::MOUNT_FAILURE_RESPONSE, eDirection::TO_CLIENT, "MountFailureResponse", &ReadWith<GameMessages::MountFailureResponse> },
 		{ MessageType::Game::DISMOUNT_COMPLETE, eDirection::TO_SERVER, "DismountComplete", &ReadWith<GameMessages::DismountComplete> },
 		{ MessageType::Game::ACKNOWLEDGE_POSSESSION, eDirection::TO_SERVER, "AcknowledgePossession", &ReadWith<GameMessages::AcknowledgePossession> },
 		{ MessageType::Game::MODIFY_GHOSTING_DISTANCE, eDirection::TO_SERVER, "ModifyGhostingDistance", &ReadWith<GameMessages::ModifyGhostingDistance> },

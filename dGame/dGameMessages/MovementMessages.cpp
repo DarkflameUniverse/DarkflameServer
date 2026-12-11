@@ -279,6 +279,14 @@ namespace GameMessages {
 		return BitStreamUtils::ReadOptional(bitStream, inventoryMountID, LWOOBJID_EMPTY);
 	}
 
+	void MountFailureResponse::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(failureReason);
+	}
+
+	bool MountFailureResponse::Deserialize(RakNet::BitStream& bitStream) {
+		return bitStream.Read(failureReason);
+	}
+
 	void DismountComplete::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(mountID);
 	}
