@@ -295,6 +295,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   takes its smash count within its time limit, any other smash ends it, and while a level is active the smashed
   object drops the level's loot matrix, rarity table and coins instead of its own. The CDClient only has the test chain
   (the GF banana crate, LOT 1947).
+* **Mount control as the client (2026-12-11):** the mount item being ridden is kept by the mount control component,
+  as the client keeps it, and using a mount item in a zone whose ZoneTable mountsAllowed is off sends
+  MountFailureResponse, so the client shows its own "you can not use your mount in this zone" text.
 * **Shooting gallery and rails on the wire as live (2026-12-08):** the cannon's aim from the player is serialized to
   the clients, the cannon carries the player's score, streak and accuracy after a game and drops the player when
   they leave, quitting sends ActivityExit, and ActivityStop never carries the cancel. A player's name billboard
