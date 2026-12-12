@@ -103,6 +103,8 @@ bool GateRushComponent::MsgNotifyObject(GameMessages::NetGameMsgEvent<GameMessag
 	auto* const gate = event.sender;
 	if (event.msg.name == u"AddGate") {
 		m_Gates.insert_or_assign(gate->GetObjectID(), gate->GetPosition());
+		const auto& position = gate->GetPosition();
+		LOG_DEBUG("Gate rush: gate %llu added at (%.1f, %.1f, %.1f), %zu live", gate->GetObjectID(), position.x, position.y, position.z, m_Gates.size());
 		GameMessages::GateRushAddGate add;
 		add.target = m_Parent->GetObjectID();
 		add.objectID = gate->GetObjectID();
@@ -112,6 +114,7 @@ bool GateRushComponent::MsgNotifyObject(GameMessages::NetGameMsgEvent<GameMessag
 	}
 	if (event.msg.name == u"RemoveGate") {
 		m_Gates.erase(gate->GetObjectID());
+		LOG_DEBUG("Gate rush: gate %llu removed, %zu live", gate->GetObjectID(), m_Gates.size());
 		GameMessages::GateRushRemoveGate remove;
 		remove.target = m_Parent->GetObjectID();
 		remove.objectID = gate->GetObjectID();
@@ -140,11 +143,15 @@ bool GateRushComponent::MsgGateRushVehicleHitGate(GameMessages::NetGameMsgEvent<
 	}
 
 	// A gate counts once, for the first car to hit it
-	if (m_Gates.erase(event.msg.objHit) == 0) return false;
+	if (m_Gates.erase(event.msg.objHit) == 0) {
+		LOG_DEBUG("Gate rush: vehicle %llu hit %llu, which is not a live gate", event.msg.vehicleID, event.msg.objHit);
+		return false;
+	}
 
 	auto& collected = m_Collected[racer->playerID];
 	collected.gates++;
 	collected.last = std::chrono::steady_clock::now();
+	LOG_DEBUG("Gate rush: player %llu collected gate %llu (%u of %u)", racer->playerID, event.msg.objHit, collected.gates, static_cast<uint32_t>(m_GateCount));
 
 	GameMessages::GateRushPlayerCollectedGate gate;
 	gate.target = m_Parent->GetObjectID();
