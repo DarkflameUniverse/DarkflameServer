@@ -96,6 +96,24 @@ namespace {
 		return 1;
 	}
 
+	// self:GetRotation(): the object's rotation as { x, y, z, w }; nil for an object that is gone
+	int MethodGetRotation(lua_State* L) {
+		CheckProxy(L, 1);
+		const auto* const entity = Lua::Object::ToEntity(L, 1);
+		if (!entity) return 0;
+		const auto& rotation = entity->GetRotation();
+		lua_createtable(L, 0, 4);
+		lua_pushnumber(L, rotation.x);
+		lua_setfield(L, -2, "x");
+		lua_pushnumber(L, rotation.y);
+		lua_setfield(L, -2, "y");
+		lua_pushnumber(L, rotation.z);
+		lua_setfield(L, -2, "z");
+		lua_pushnumber(L, rotation.w);
+		lua_setfield(L, -2, "w");
+		return 1;
+	}
+
 	int UnknownMethod(lua_State* L) {
 		static std::set<std::string> logged;
 		const char* name = lua_tostring(L, lua_upvalueindex(1));
@@ -196,6 +214,7 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "SetVar", &MethodSetVar },
 		{ "DeleteVar", &MethodDeleteVar },
 		{ "GetLOT", &MethodGetLOT },
+		{ "GetRotation", &MethodGetRotation },
 		{ nullptr, nullptr },
 	};
 	for (const auto* m = methods; m->name; ++m) {

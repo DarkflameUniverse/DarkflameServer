@@ -19,6 +19,7 @@
 #include "CDComponentsRegistryTable.h"
 #include "PossessableComponent.h"
 #include "ScriptComponent.h"
+#include "SimplePhysicsComponent.h"
 #include "ScriptMessages.h"
 #include "Lua/LuaEngine.h"
 #include "Lua/LuaMessages.h"
@@ -694,4 +695,30 @@ self:SetVar("lot", self:GetLOT().objtemplate)
 	EXPECT_FALSE(object->GetVar<bool>(u"noflag"));
 	EXPECT_EQ(object->GetVar<uint64_t>(u"state"), static_cast<uint64_t>(eMissionState::ACTIVE));
 	EXPECT_EQ(object->GetVar<uint64_t>(u"lot"), 4321u);
+}
+
+// NotifyClientZoneObject and SetName carry their structs' bytes; GetRotation gives x, y, z, w
+TEST_F(LuaMessageTests, ZoneNotifySetNameAndRotation) {
+	auto* const script = Attach("L_ZoneNotify", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	object->AddComponent<SimplePhysicsComponent>(-1)->SetRotation(NiQuaternion(0.5f, 0.5f, 0.5f, 0.5f));
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, "self:NotifyClientZoneObject{ name = 'go', paramStr = 'now' }");
+		Call(*script, "self:SetName{ name = 'Bob' }");
+	});
+	ASSERT_EQ(sent.size(), 2u);
+	GameMessages::NotifyClientZoneObject notify;
+	notify.target = OBJECT;
+	notify.name = u"go";
+	notify.paramStr = "now";
+	EXPECT_PACKET_EQ(StructPacket(notify), PacketTestUtils::FromCapture(sent[0]));
+	GameMessages::SetName name;
+	name.target = OBJECT;
+	name.name = u"Bob";
+	EXPECT_PACKET_EQ(StructPacket(name), PacketTestUtils::FromCapture(sent[1]));
+	Call(*script, "local r = self:GetRotation() self:SetVar('r', r.x + r.y * 10 + r.z * 100 + r.w * 1000)");
+	EXPECT_DOUBLE_EQ(object->GetVar<double>(u"r"), 555.5);
 }

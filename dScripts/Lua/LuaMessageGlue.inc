@@ -482,6 +482,24 @@ namespace {
 		lua_setfield(L, -2, "cooldownFinished");
 		return 1;
 	}
+	void ReadNotifyClientZoneObject(lua_State* L, int32_t table, GameMessages::NotifyClientZoneObject& m) {
+		Lua::Glue::Read(L, table, "name", m.name);
+		Lua::Glue::Read(L, table, "param1", m.param1);
+		Lua::Glue::Read(L, table, "param2", m.param2);
+		Lua::Glue::ReadObject(L, table, "paramObj", m.paramObj);
+		Lua::Glue::Read(L, table, "paramStr", m.paramStr);
+	}
+	int SendNotifyClientZoneObject(lua_State* L) {
+		GameMessages::NotifyClientZoneObject m;
+		return Lua::Messages::SendFromLua(L, m, &ReadNotifyClientZoneObject, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadSetName(lua_State* L, int32_t table, GameMessages::SetName& m) {
+		Lua::Glue::Read(L, table, "name", m.name);
+	}
+	int SendSetName(lua_State* L) {
+		GameMessages::SetName m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetName, Lua::Messages::Route::BROADCAST);
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -527,6 +545,8 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "IsDead", &RequestIsDead },
 		{ "GetFlag", &RequestGetFlag },
 		{ "GetMissionState", &RequestGetMissionState },
+		{ "NotifyClientZoneObject", &SendNotifyClientZoneObject },
+		{ "SetName", &SendSetName },
 	};
 	return methods;
 }

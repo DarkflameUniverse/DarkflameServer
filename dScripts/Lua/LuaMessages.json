@@ -253,6 +253,20 @@
 				"cooldownInfoRequested": { "member": "cooldownInfoRequested" },
 				"cooldownFinished": { "member": "cooldownFinished", "out": true }
 			}
+		},
+		{
+			"lua": "NotifyClientZoneObject", "struct": "NotifyClientZoneObject", "send": true,
+			"keys": {
+				"name": { "member": "name" },
+				"param1": { "member": "param1" },
+				"param2": { "member": "param2" },
+				"paramObj": { "member": "paramObj", "object": true },
+				"paramStr": { "member": "paramStr" }
+			}
+		},
+		{
+			"lua": "SetName", "struct": "SetName", "send": true,
+			"keys": { "name": { "member": "name" } }
 		}
 	]
 }
