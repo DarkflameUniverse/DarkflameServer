@@ -279,6 +279,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   racing reset message in a gate rush), and a racer ranked at the end gets the racing finish tasks and a leaderboard
   row (race time, gates collected, won); a racer who left gets neither. The countdown activates the race path's
   spawner network of the crystal gates (off on load in the map), so the gates come out one at a time as the race starts.
+  The missile and landmine pickups (LOTs 14012, 14050) come out with them: a car that drives through one gets its
+  weapon for the casts the pickup's script gives (missiles 2, landmines 3; the client shows the count), each cast uses
+  one, and a racer's car brought down by a missile is wrecked and reset by the race as after any other smash.
 * **Modular platformer prototype (2026-12-10):** the server scripts of the client's cut modular platformer test
   (scripts\ai\WILD\L_GP_*.lua, LOTs 5850-5951) are ported as the original scripts do them: the console and six
   category controls load their piece sets one piece at a time, the place pieces and trash move the next piece, reset
