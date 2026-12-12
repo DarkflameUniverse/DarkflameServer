@@ -47,8 +47,9 @@ namespace Lua::Messages {
 	enum class Route : uint8_t {
 		// every client
 		BROADCAST,
-		// the target's own client when the target is a player (as the C++ scripts send it), else every client
-		TARGET_CLIENT,
+		// only the client that owns the target: the player itself, or the possessor of a possessed object; nobody
+		// for an object no client owns
+		OWNER,
 	};
 
 	// Sends a network message as obj:<Name>{...} does: rerouteID (an object) sends it to that player's client only,

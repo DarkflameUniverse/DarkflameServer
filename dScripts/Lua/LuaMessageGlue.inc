@@ -65,16 +65,19 @@ namespace {
 		return Lua::Messages::SendFromLua(L, m, &ReadPlayFXEffect, Lua::Messages::Route::BROADCAST);
 	}
 	void ReadTeleport(lua_State* L, int32_t table, GameMessages::Teleport& m) {
-		Lua::Glue::Read(L, table, "bIgnoreY", m.bIgnoreY);
-		Lua::Glue::Read(L, table, "bSetRotation", m.bSetRotation);
-		Lua::Glue::Read(L, table, "bSkipAllChecks", m.bSkipAllChecks);
 		Lua::Glue::Read(L, table, "pos", m.pos);
-		Lua::Glue::Read(L, table, "bUseNavmesh", m.bUseNavmesh);
-		Lua::Glue::Read(L, table, "rot", m.rot);
+		Lua::Glue::Read(L, table, "x", m.rot.x);
+		Lua::Glue::Read(L, table, "y", m.rot.y);
+		Lua::Glue::Read(L, table, "z", m.rot.z);
+		Lua::Glue::Read(L, table, "w", m.rot.w);
+		Lua::Glue::Read(L, table, "bSetRotation", m.bSetRotation);
+		Lua::Glue::Read(L, table, "bIgnoreY", m.bIgnoreY);
+		Lua::Glue::Read(L, table, "useNavmesh", m.bUseNavmesh);
+		Lua::Glue::Read(L, table, "bSkipAllChecks", m.bSkipAllChecks);
 	}
 	int SendTeleport(lua_State* L) {
 		GameMessages::Teleport m;
-		return Lua::Messages::SendFromLua(L, m, &ReadTeleport, Lua::Messages::Route::TARGET_CLIENT);
+		return Lua::Messages::SendFromLua(L, m, &ReadTeleport, Lua::Messages::Route::OWNER);
 	}
 }
 

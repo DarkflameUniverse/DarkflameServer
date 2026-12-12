@@ -6,6 +6,7 @@
 #include "GameMessages.h"
 #include "LuaGlue.h"
 #include "LuaObject.h"
+#include "PossessableComponent.h"
 
 #include "LuaMessageGlue.inc"
 
@@ -39,12 +40,14 @@ void Lua::Messages::SendNetwork(lua_State* L, int32_t table, const GameMessages:
 		msg.BroadcastExcept(ignore->GetSystemAddress());
 		return;
 	}
-	if (route == Route::TARGET_CLIENT) {
-		auto* const target = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
-		if (target && target->IsPlayer()) {
-			msg.SendToClient(target->GetSystemAddress());
-			return;
+	if (route == Route::OWNER) {
+		auto* owner = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+		if (owner && !owner->IsPlayer()) {
+			const auto* const possessable = owner->GetComponent<PossessableComponent>();
+			owner = possessable ? Game::entityManager->GetEntity(possessable->GetPossessor()) : nullptr;
 		}
+		if (owner && owner->IsPlayer()) msg.SendToClient(owner->GetSystemAddress());
+		return;
 	}
 	msg.Send(UNASSIGNED_SYSTEM_ADDRESS);
 }

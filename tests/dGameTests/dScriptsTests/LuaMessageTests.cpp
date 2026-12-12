@@ -5,12 +5,14 @@
 #include <fstream>
 
 #include "Character.h"
+#include "CDClientDatabase.h"
 #include "CharacterComponent.h"
 #include "CppScripts.h"
 #include "EffectsMessages.h"
 #include "Entity.h"
 #include "EntityManager.h"
 #include "MovementMessages.h"
+#include "PossessableComponent.h"
 #include "ScriptComponent.h"
 #include "ScriptMessages.h"
 #include "Lua/LuaEngine.h"
@@ -211,8 +213,8 @@ TEST_F(LuaMessageTests, RerouteAndIgnore) {
 	EXPECT_EQ(ignored[0].sysAddr, ClientAddress());
 }
 
-// player:Teleport{...} goes to the player's own client, as the C++ scripts send it
-TEST_F(LuaMessageTests, TeleportGoesToThePlayersClient) {
+// player:Teleport{...} goes to the player's own client only
+TEST_F(LuaMessageTests, TeleportGoesToThePlayersClientOnly) {
 	auto* const script = Attach("L_Teleport", "x = 1\n");
 	ASSERT_NE(script, nullptr);
 	const auto sent = PacketTestUtils::Capture([&] {
@@ -261,4 +263,52 @@ TEST_F(LuaMessageTests, BoolFieldsTakeOnlyBooleans) {
 	EXPECT_TRUE(read[0].serialize);
 	EXPECT_TRUE(read[1].serialize);
 	EXPECT_FALSE(read[2].serialize);
+}
+
+// Teleport reads the rotation from x, y, z, w (w defaults to 1), useNavmesh, and keeps bIgnoreY true by default
+TEST_F(LuaMessageTests, TeleportKeysAndDefaults) {
+	auto* const script = Attach("L_TeleportKeys", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, "GAMEOBJ:GetObjectByID('1152921504606847072'):Teleport{ pos = { x = 1, y = 2, z = 3 }, y = 1, w = 0, bSetRotation = true, useNavmesh = true }");
+		Call(*script, "GAMEOBJ:GetObjectByID('1152921504606847072'):Teleport{}");
+	});
+	ASSERT_EQ(sent.size(), 2u);
+	GameMessages::Teleport expected;
+	expected.target = PLAYER;
+	expected.pos = NiPoint3(1.0f, 2.0f, 3.0f);
+	expected.rot.x = 0.0f;
+	expected.rot.y = 1.0f;
+	expected.rot.z = 0.0f;
+	expected.rot.w = 0.0f;
+	expected.bSetRotation = true;
+	expected.bUseNavmesh = true;
+	EXPECT_PACKET_EQ(StructPacket(expected), PacketTestUtils::FromCapture(sent[0]));
+	const auto read = SentGameMessages<GameMessages::Teleport>(sent);
+	ASSERT_EQ(read.size(), 2u);
+	EXPECT_EQ(read[0].rot.y, 1.0f);
+	EXPECT_EQ(read[0].rot.w, 0.0f);
+	EXPECT_TRUE(read[1].bIgnoreY);
+	EXPECT_FALSE(read[1].bSetRotation);
+	EXPECT_EQ(read[1].rot.w, 1.0f);
+	EXPECT_EQ(read[1].pos, NiPoint3());
+}
+
+// Teleport on a possessed object goes to its possessor's client; on an object no client owns, nowhere
+TEST_F(LuaMessageTests, TeleportGoesToTheOwningClient) {
+	auto* const script = Attach("L_TeleportOwner", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto unowned = PacketTestUtils::Capture([&] { Call(*script, "self:Teleport{ pos = { x = 1, y = 2, z = 3 } }"); });
+	EXPECT_TRUE(unowned.empty());
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE PossessableComponent (id INTEGER, possessionType INTEGER, depossessOnHit INTEGER, skillSet INTEGER);");
+	other->AddComponent<PossessableComponent>(-1)->SetPossessor(PLAYER);
+	const auto possessed = PacketTestUtils::Capture([&] {
+		Call(*script, "GAMEOBJ:GetObjectByID('1152921504606847074'):Teleport{ pos = { x = 1, y = 2, z = 3 } }");
+	});
+	ASSERT_EQ(possessed.size(), 1u);
+	EXPECT_FALSE(possessed[0].broadcast);
+	EXPECT_EQ(possessed[0].sysAddr, ClientAddress());
 }

@@ -224,7 +224,7 @@ def lua_glue():
 		members = all_members(st) + ["target"]
 		keys = msg.get("keys", {})
 		for key, field in keys.items():
-			if field["member"] not in members:
+			if field["member"].split(".")[0] not in members:
 				raise SystemExit(f"LuaMessages.json: {name}.{key}: GameMessages::{short} has no member {field['member']}")
 		qualified = f"GameMessages::{short}"
 		if msg.get("callback"):
@@ -245,7 +245,7 @@ def lua_glue():
 			lines.append("\t}")
 			lines.append(f"\tint Send{name}(lua_State* L) {{")
 			lines.append(f"\t\t{qualified} m;")
-			route = {"broadcast": "BROADCAST", "client": "TARGET_CLIENT"}[msg.get("route", "broadcast")]
+			route = {"broadcast": "BROADCAST", "owner": "OWNER"}[msg.get("route", "broadcast")]
 			lines.append(f"\t\treturn Lua::Messages::SendFromLua(L, m, &Read{name}, Lua::Messages::Route::{route});")
 			lines.append("\t}")
 			methods.append(f"\t\t{{ \"{name}\", &Send{name} }},")
