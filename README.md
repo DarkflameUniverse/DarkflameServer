@@ -514,6 +514,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   crafting item before it takes any, so a short player keeps them all; a `no_auto_spawn` spawner whose
   `spawnNetNameForSpawnGroupOnSmash` names a zone spawner network spawns when that network's crate is smashed
   (Fire Temple room and waves quick builds, Aura Mar bouncers).
+  Component list (merged 2026-12-11): an object keeps one list of its components in the order they were made, as the
+  client does; each frame's update, scope changes, the character save, shutdown and deletion walk it in that order.
   Script choice (merged 2026-11-27): an object's custom server script from the level config always wins over its
   ScriptComponent row's script, as the client picks its script; an unported custom script is logged once per LOT.
   Shooting gallery target leftovers (merged 2026-11-27): SG_TARGET writes a hit's points as activity user data 5,
