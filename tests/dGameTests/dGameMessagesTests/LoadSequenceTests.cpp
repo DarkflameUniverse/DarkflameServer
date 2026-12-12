@@ -1,8 +1,10 @@
 #include "GameDependencies.h"
 #include "GameMessageTestUtils.h"
 
+#include "GameMessageHandler.h"
 #include "Mail.h"
 #include "MovementMessages.h"
+#include "WorldMigration.h"
 #include "ZoneMessages.h"
 
 #include <gtest/gtest.h>
@@ -130,4 +132,17 @@ TEST_F(LoadSequenceTests, ZoneTransferCarriesThePropertyClone) {
 	RoundTrip(transfers[0]);
 	RoundTrip(checked[0]);
 	ExpectTruncatedFails(transfers[0]);
+}
+
+// A seamless arrival's fallback hands on the PlayerLoaded the client would send: it reads as one, naming the player
+TEST_F(LoadSequenceTests, TheSeamlessArrivalFallbackReadsAsTheClientsPlayerLoaded) {
+	RakNet::BitStream stream;
+	WorldMigration::WritePlayerLoaded(stream, PLAYER);
+	auto msg = GameMessageHandler::CreateReceived(MessageType::Game::PLAYER_LOADED);
+	ASSERT_NE(msg, nullptr);
+	ASSERT_TRUE(msg->Deserialize(stream));
+	auto* const loaded = dynamic_cast<GameMessages::PlayerLoaded*>(msg.get());
+	ASSERT_NE(loaded, nullptr);
+	EXPECT_EQ(loaded->playerID, PLAYER);
+	EXPECT_EQ(stream.GetNumberOfUnreadBits(), 0u);
 }

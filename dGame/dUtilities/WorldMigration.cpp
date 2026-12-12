@@ -409,6 +409,12 @@ void WorldMigration::KeepClientPlayer(Entity* player, const bool keep) {
 	if (auto* characterComponent = player->GetComponent<CharacterComponent>()) characterComponent->SetKeepClientScene(keep);
 }
 
+void WorldMigration::WritePlayerLoaded(RakNet::BitStream& stream, const LWOOBJID playerId) {
+	GameMessages::PlayerLoaded loaded;
+	loaded.playerID = playerId;
+	loaded.Serialize(stream);
+}
+
 void WorldMigration::OnSeamlessArrival(Entity* player) {
 	if (!player) return;
 	const auto playerId = player->GetObjectID();
@@ -419,8 +425,9 @@ void WorldMigration::OnSeamlessArrival(Entity* player) {
 	player->AddCallbackTimer(SEAMLESS_LOADED_FALLBACK_SECONDS, [playerId, sysAddr]() {
 		if (!g_Carried.contains(playerId) || !Game::entityManager->GetEntity(playerId)) return;
 		LOG("Player %llu sent no PlayerLoaded after arriving without a reload, running it for them", playerId);
-		RakNet::BitStream empty;
-		GameMessageHandler::HandleMessage(empty, sysAddr, playerId, MessageType::Game::PLAYER_LOADED);
+		RakNet::BitStream stream;
+		WritePlayerLoaded(stream, playerId);
+		GameMessageHandler::HandleMessage(stream, sysAddr, playerId, MessageType::Game::PLAYER_LOADED);
 	});
 }
 
