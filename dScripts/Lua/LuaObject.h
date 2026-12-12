@@ -5,6 +5,7 @@
 
 #include "dCommonVars.h"
 #include "lua.h"
+#include "lauxlib.h"
 
 class Entity;
 
@@ -15,7 +16,8 @@ class Entity;
  */
 namespace Lua::Object {
 	// Sets up the proxy type in a state (once per state)
-	void Register(lua_State* L);
+	// extra: more methods (ending with a null entry), for the ones that need the running script
+	void Register(lua_State* L, const luaL_Reg* extra = nullptr);
 
 	void Push(lua_State* L, LWOOBJID id);
 	void Push(lua_State* L, const Entity* entity);

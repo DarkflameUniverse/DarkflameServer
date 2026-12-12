@@ -1,6 +1,7 @@
 #include "LuaScript.h"
 
 #include <fstream>
+#include <set>
 #include <sstream>
 
 #include "lauxlib.h"
@@ -28,6 +29,48 @@ namespace {
 	bool MessageThunk(CppScripts::Script& script, Entity& self, GameMessages::GameMsg& msg) {
 		return static_cast<LuaScript&>(script).OnMessage(self, msg);
 	}
+
+	// Registry key of the script a state belongs to
+	int g_ScriptKey = 0;
+
+	// The message a messageName names: the message whose callback is on<messageName>
+	const Lua::Messages::Callback* FindByName(const std::string& messageName) {
+		for (const auto& callback : Lua::Messages::GetCallbacks()) {
+			if (std::string_view(callback.function).substr(2) == messageName) return &callback;
+		}
+		return nullptr;
+	}
+
+	// self:SendLuaNotificationRequest{ requestTarget = obj, messageName = "Name" } (request) or
+	// self:SendLuaNotificationCancel{...}: from then on (or no longer) obj hearing the message calls
+	// notify<Name>(self, obj, msg) in this script
+	int Notification(lua_State* L, bool request) {
+		auto* const script = LuaScript::FromState(L);
+		auto* const self = Lua::Object::ToEntity(L, 1);
+		if (!script || !self || !lua_istable(L, 2)) return 0;
+		lua_getfield(L, 2, "requestTarget");
+		auto* const target = Lua::Object::ToEntity(L, -1);
+		lua_getfield(L, 2, "messageName");
+		const char* name = lua_tostring(L, -1);
+		const std::string messageName = name ? name : "";
+		lua_pop(L, 2);
+		const auto* const callback = FindByName(messageName);
+		if (!callback) {
+			static std::set<std::string> logged;
+			if (logged.insert(messageName).second) LUA_LOG("Lua script %s asks about message %s, which scripts can't hear yet; ignored", script->GetScriptName().c_str(), messageName.c_str());
+			return 0;
+		}
+		if (!target) {
+			LUA_LOG("Lua script %s asks about %s on an object that doesn't exist; ignored", script->GetScriptName().c_str(), messageName.c_str());
+			return 0;
+		}
+		if (request) target->AddNotificationRequest(self->GetObjectID(), callback->id, script);
+		else target->CancelNotificationRequest(self->GetObjectID(), callback->id, script);
+		return 0;
+	}
+
+	int SendLuaNotificationRequest(lua_State* L) { return Notification(L, true); }
+	int SendLuaNotificationCancel(lua_State* L) { return Notification(L, false); }
 
 	// Marks a module being loaded, to catch a module that requires itself
 	int g_LoadingSentinel = 0;
@@ -89,7 +132,15 @@ bool LuaScript::Load() {
 
 	auto* const L = m_VM->State();
 	try {
-		Lua::Object::Register(L);
+		lua_pushlightuserdata(L, &g_ScriptKey);
+		lua_pushlightuserdata(L, this);
+		lua_rawset(L, LUA_REGISTRYINDEX);
+		const luaL_Reg methods[] = {
+			{ "SendLuaNotificationRequest", &SendLuaNotificationRequest },
+			{ "SendLuaNotificationCancel", &SendLuaNotificationCancel },
+			{ nullptr, nullptr },
+		};
+		Lua::Object::Register(L, methods);
 		Lua::Globals::Register(L);
 		lua_register(L, "require", &Require);
 	} catch (const std::exception& e) {
@@ -177,4 +228,25 @@ bool LuaScript::OnMessage(Entity& self, GameMessages::GameMsg& msg) {
 			return 1;
 		},
 		0, [](lua_State*) { return true; });
+}
+
+void LuaScript::OnNotification(Entity& self, Entity& target, GameMessages::GameMsg& msg) {
+	const auto* const callback = Lua::Messages::FindCallback(msg.msgId);
+	if (!callback) return;
+	const std::string name = std::string("notify") + (callback->function + 2);
+	CallCallback(name.c_str(), self,
+		[&](lua_State* L) {
+			Lua::Object::Push(L, &target);
+			callback->push(L, msg);
+			return 2;
+		},
+		0, [](lua_State*) { return true; });
+}
+
+LuaScript* LuaScript::FromState(lua_State* L) {
+	lua_pushlightuserdata(L, &g_ScriptKey);
+	lua_rawget(L, LUA_REGISTRYINDEX);
+	auto* const script = static_cast<LuaScript*>(lua_touserdata(L, -1));
+	lua_pop(L, 1);
+	return script;
 }

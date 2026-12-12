@@ -62,6 +62,12 @@ public:
 	// Equivalent to 'function onStartup(self)'
 	void OnStartup(Entity* self) override;
 
+	// A message an object this one asked about heard: notify<Name>(self, target, msg)
+	void OnNotification(Entity& self, Entity& target, GameMessages::GameMsg& msg) override;
+
+	// The script a state belongs to (nullptr for a state no script made)
+	static LuaScript* FromState(lua_State* L);
+
 private:
 	// Pushes name and self for a callback call; false (nothing pushed) when the script can't take it
 	bool BeginCallback(const char* name, const Entity& self);

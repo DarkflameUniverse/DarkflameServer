@@ -312,3 +312,50 @@ TEST_F(LuaMessageTests, TeleportGoesToTheOwningClient) {
 	EXPECT_FALSE(possessed[0].broadcast);
 	EXPECT_EQ(possessed[0].sysAddr, ClientAddress());
 }
+
+// self:SendLuaNotificationRequest{ requestTarget = obj, messageName = "CollisionPhantom" }: obj hearing it calls
+// notifyCollisionPhantom(self, obj, msg); the cancel stops it, and unknown names or missing objects are ignored
+TEST_F(LuaMessageTests, NotificationRequestAndCancel) {
+	auto* const script = Attach("L_Notify", R"(
+function notifyCollisionPhantom(self, target, msg)
+	self:SetVar("heard", (self:GetVar("heard") or 0) + 1)
+	self:SetVar("from", target:GetID() .. ",")
+	self:SetVar("other", msg.objectID:GetID() .. ",")
+end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local target = GAMEOBJ:GetObjectByID('1152921504606847074')
+self:SendLuaNotificationRequest{ requestTarget = target, messageName = "CollisionPhantom" }
+self:SendLuaNotificationRequest{ requestTarget = target, messageName = "CollisionPhantom" }
+self:SendLuaNotificationRequest{ requestTarget = target, messageName = "NoSuchMessage" }
+self:SendLuaNotificationRequest{ requestTarget = GAMEOBJ:GetObjectByID('1'), messageName = "CollisionPhantom" }
+)");
+	EXPECT_EQ(other->GetNotificationRequestCount(), 1u);
+	GameMessages::CollisionPhantom msg;
+	msg.target = OTHER;
+	msg.other = player.get();
+	other->HandleMsg(msg);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<uint64_t>(u"heard"), 1u);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"from"), GeneralUtils::ASCIIToUTF16(std::to_string(OTHER) + ","));
+	EXPECT_EQ(object->GetVar<std::u16string>(u"other"), GeneralUtils::ASCIIToUTF16(std::to_string(PLAYER) + ","));
+
+	Call(*script, "self:SendLuaNotificationCancel{ requestTarget = GAMEOBJ:GetObjectByID('1152921504606847074'), messageName = 'CollisionPhantom' }");
+	EXPECT_EQ(other->GetNotificationRequestCount(), 0u);
+	other->HandleMsg(msg);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"heard"), 1u);
+}
+
+// A script without the notify function hears nothing and stays enabled
+TEST_F(LuaMessageTests, NotificationWithoutHandler) {
+	auto* const script = Attach("L_NotifyNone", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, "self:SendLuaNotificationRequest{ requestTarget = GAMEOBJ:GetObjectByID('1152921504606847074'), messageName = 'CollisionPhantom' }");
+	GameMessages::CollisionPhantom msg;
+	msg.target = OTHER;
+	msg.other = player.get();
+	other->HandleMsg(msg);
+	EXPECT_FALSE(script->IsDisabled());
+	EXPECT_EQ(other->GetNotificationRequestCount(), 1u);
+}

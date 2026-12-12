@@ -169,7 +169,7 @@ namespace {
 	}
 }
 
-void Lua::Object::Register(lua_State* L) {
+void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 	luaL_newmetatable(L, PROXY_TYPE);
 
 	lua_newtable(L);
@@ -182,6 +182,10 @@ void Lua::Object::Register(lua_State* L) {
 		{ nullptr, nullptr },
 	};
 	for (const auto* m = methods; m->name; ++m) {
+		lua_pushcfunction(L, m->func);
+		lua_setfield(L, -2, m->name);
+	}
+	for (const auto* m = extra; m && m->name; ++m) {
 		lua_pushcfunction(L, m->func);
 		lua_setfield(L, -2, m->name);
 	}
