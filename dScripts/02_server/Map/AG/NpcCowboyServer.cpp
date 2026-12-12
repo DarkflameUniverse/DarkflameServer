@@ -3,6 +3,7 @@
 #include "InventoryComponent.h"
 #include "dZoneManager.h"
 #include "ObjectMessages.h"
+#include "SpawnerMessages.h"
 
 void NpcCowboyServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
 	registrar.Register<&NpcCowboyServer::OnMissionDialogueOK>();
@@ -39,9 +40,10 @@ void NpcCowboyServer::OnMissionDialogueOK(Entity* self, GameMessages::MissionDia
 		visible = 0;
 	}
 
-	auto spawners = Game::zoneManager->GetSpawnersByName("PlungerGunTargets");
-	for (auto* spawner : spawners) {
-		for (const auto entity : spawner->GetSpawnedObjectIDs())
+	for (const auto spawner : Game::zoneManager->GetSpawnerIDsByName("PlungerGunTargets")) {
+		GameMessages::SpawnerGetAllObjectIDsSpawned spawned;
+		spawned.Send(spawner);
+		for (const auto entity : spawned.objects)
 			GameMessages::NotifyClientObject(entity, u"SetVisibility", visible, 0, target->GetObjectID(), "").Send(target->GetSystemAddress());
 	}
 }

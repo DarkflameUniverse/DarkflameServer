@@ -6,6 +6,7 @@
 #include "ObjectMessages.h"
 #include "eMissionState.h"
 #include "Spawner.h"
+#include "SpawnerMessages.h"
 
 void NpcWispServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
 	registrar.Register<&NpcWispServer::OnMissionDialogueOK>();
@@ -44,9 +45,10 @@ void NpcWispServer::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialo
 	: std::vector<std::string>{ "MaelstromSamples", "MaelstromSamples2ndary1", "MaelstromSamples2ndary2" };
 
 	for (const auto& group : groups) {
-		auto spawners = Game::zoneManager->GetSpawnersByName(group);
-		for (const auto* spawner : spawners) {
-			for (const auto objId : spawner->GetSpawnedObjectIDs())
+		for (const auto spawner : Game::zoneManager->GetSpawnerIDsByName(group)) {
+			GameMessages::SpawnerGetAllObjectIDsSpawned spawned;
+			spawned.Send(spawner);
+			for (const auto objId : spawned.objects)
 			GameMessages::NotifyClientObject(objId, u"SetVisibility", visible, 0, target->GetObjectID(), "").Send(target->GetSystemAddress());
 		}
 	}

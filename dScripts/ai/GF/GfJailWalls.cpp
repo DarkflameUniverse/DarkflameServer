@@ -2,16 +2,17 @@
 #include "dZoneManager.h"
 #include "GeneralUtils.h"
 #include "eQuickBuildState.h"
+#include "SpawnerMessages.h"
 
 void GfJailWalls::OnQuickBuildComplete(Entity* self, Entity* target) {
 	const auto wall = GeneralUtils::UTF16ToWTF8(self->GetVar<std::u16string>(u"Wall"));
 
-	for (auto* spawner : Game::zoneManager->GetSpawnersByName("Jail0" + wall)) {
-		spawner->Deactivate();
+	for (const auto spawner : Game::zoneManager->GetSpawnerIDsByName("Jail0" + wall)) {
+		GameMessages::SpawnerDeactivate().Send(spawner);
 	}
 
-	for (auto* spawner : Game::zoneManager->GetSpawnersByName("JailCaptain0" + wall)) {
-		spawner->Deactivate();
+	for (const auto spawner : Game::zoneManager->GetSpawnerIDsByName("JailCaptain0" + wall)) {
+		GameMessages::SpawnerDeactivate().Send(spawner);
 	}
 }
 
@@ -25,11 +26,11 @@ void GfJailWalls::OnQuickBuildNotifyState(Entity* self, GameMessages::RebuildNot
 
 	const auto wall = GeneralUtils::UTF16ToWTF8(self->GetVar<std::u16string>(u"Wall"));
 
-	for (auto* spawner : Game::zoneManager->GetSpawnersByName("Jail0" + wall)) {
-		spawner->Activate();
+	for (const auto spawner : Game::zoneManager->GetSpawnerIDsByName("Jail0" + wall)) {
+		GameMessages::SpawnerActivate().Send(spawner);
 	}
 
-	for (auto* spawner : Game::zoneManager->GetSpawnersByName("JailCaptain0" + wall)) {
-		spawner->Activate();
+	for (const auto spawner : Game::zoneManager->GetSpawnerIDsByName("JailCaptain0" + wall)) {
+		GameMessages::SpawnerActivate().Send(spawner);
 	}
 }

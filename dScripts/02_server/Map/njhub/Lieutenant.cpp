@@ -1,6 +1,7 @@
 #include "Lieutenant.h"
 #include "SkillComponent.h"
 #include "dZoneManager.h"
+#include "SpawnerMessages.h"
 
 void Lieutenant::OnStartup(Entity* self) {
 	auto* skillComponent = self->GetComponent<SkillComponent>();
@@ -36,14 +37,14 @@ void Lieutenant::OnDie(Entity* self, GameMessages::DieEvent& event) {
 		return;
 	}
 
-	const auto spawners = Game::zoneManager->GetSpawnersByName(spawnerName);
+	const auto spawners = Game::zoneManager->GetSpawnerIDsByName(spawnerName);
 
 	if (spawners.empty()) {
 		return;
 	}
 
-	for (auto* spawner : spawners) {
-		spawner->Reset();
-		spawner->Activate();
+	for (const auto spawner : spawners) {
+		GameMessages::SpawnerReset().Send(spawner);
+		GameMessages::SpawnerActivate().Send(spawner);
 	}
 }

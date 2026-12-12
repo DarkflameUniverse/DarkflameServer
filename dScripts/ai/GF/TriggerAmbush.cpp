@@ -1,6 +1,7 @@
 #include "TriggerAmbush.h"
 
 #include "dZoneManager.h"
+#include "SpawnerMessages.h"
 
 void TriggerAmbush::OnStartup(Entity* self) {
 	self->SetProximityRadius(20, "ambush");
@@ -21,10 +22,10 @@ void TriggerAmbush::OnProximityUpdate(Entity* self, GameMessages::ProximityUpdat
 
 	self->SetVar(u"triggered", true);
 
-	const auto spawners = Game::zoneManager->GetSpawnersByName("Ambush");
+	const auto spawners = Game::zoneManager->GetSpawnerIDsByName("Ambush");
 
-	for (auto* spawner : spawners) {
-		spawner->Activate();
+	for (const auto spawner : spawners) {
+		GameMessages::SpawnerActivate().Send(spawner);
 	}
 
 	self->AddTimer("TriggeredTimer", 45);
@@ -36,11 +37,11 @@ void TriggerAmbush::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
 
 	self->SetVar(u"triggered", false);
 
-	const auto spawners = Game::zoneManager->GetSpawnersByName("Ambush");
+	const auto spawners = Game::zoneManager->GetSpawnerIDsByName("Ambush");
 
-	for (auto* spawner : spawners) {
-		spawner->Reset();
+	for (const auto spawner : spawners) {
+		GameMessages::SpawnerReset().Send(spawner);
 
-		spawner->Deactivate();
+		GameMessages::SpawnerDeactivate().Send(spawner);
 	}
 }

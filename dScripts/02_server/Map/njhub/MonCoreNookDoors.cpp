@@ -1,6 +1,7 @@
 #include "MonCoreNookDoors.h"
 #include "GeneralUtils.h"
 #include "dZoneManager.h"
+#include "SpawnerMessages.h"
 
 void MonCoreNookDoors::OnStartup(Entity* self) {
 	SpawnDoor(self);
@@ -13,16 +14,16 @@ void MonCoreNookDoors::SpawnDoor(Entity* self) {
 		return;
 	}
 
-	const auto spawners = Game::zoneManager->GetSpawnersByName("MonCoreNookDoor0" + doorNum);
+	const auto spawners = Game::zoneManager->GetSpawnerIDsByName("MonCoreNookDoor0" + doorNum);
 
 	if (spawners.empty()) {
 		return;
 	}
 
-	auto* spawner = spawners[0];
+	const auto spawner = spawners[0];
 
-	spawner->Reset();
-	spawner->Activate();
+	GameMessages::SpawnerReset().Send(spawner);
+	GameMessages::SpawnerActivate().Send(spawner);
 }
 
 void MonCoreNookDoors::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {

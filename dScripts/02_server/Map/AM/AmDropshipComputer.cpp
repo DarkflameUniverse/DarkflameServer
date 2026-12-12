@@ -5,6 +5,7 @@
 #include "InventoryComponent.h"
 #include "dZoneManager.h"
 #include "eMissionState.h"
+#include "SpawnerMessages.h"
 
 void AmDropshipComputer::OnStartup(Entity* self) {
 	self->AddTimer("reset", 45.0f);
@@ -49,10 +50,10 @@ void AmDropshipComputer::OnDie(Entity* self, GameMessages::DieEvent& event) {
 		samePipeSpawners[0]->Deactivate();
 	}
 
-	const auto firstPipeSpawners = Game::zoneManager->GetSpawnersByName(pipeGroup + "1");
+	const auto firstPipeSpawners = Game::zoneManager->GetSpawnerIDsByName(pipeGroup + "1");
 
 	if (!firstPipeSpawners.empty()) {
-		firstPipeSpawners[0]->Activate();
+		GameMessages::SpawnerActivate().Send(firstPipeSpawners[0]);
 	}
 }
 

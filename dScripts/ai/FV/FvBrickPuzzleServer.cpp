@@ -3,6 +3,7 @@
 #include "dZoneManager.h"
 #include "Spawner.h"
 #include "QuickBuildComponent.h"
+#include "SpawnerMessages.h"
 
 void FvBrickPuzzleServer::OnStartup(Entity* self) {
 	const auto myGroup = GeneralUtils::UTF16ToWTF8(self->GetVar<std::u16string>(u"spawner_name"));
@@ -44,18 +45,18 @@ void FvBrickPuzzleServer::OnDie(Entity* self, GameMessages::DieEvent& event) {
 	if (killer && killer->IsPlayer()) {
 		const auto nextPipe = pipeGroup + std::to_string(nextPipeNum);
 
-		const auto nextPipeSpawners = Game::zoneManager->GetSpawnersByName(nextPipe);
+		const auto nextPipeSpawners = Game::zoneManager->GetSpawnerIDsByName(nextPipe);
 
 		if (!nextPipeSpawners.empty()) {
-			nextPipeSpawners[0]->Activate();
+			GameMessages::SpawnerActivate().Send(nextPipeSpawners[0]);
 		}
 	} else {
 		const auto nextPipe = pipeGroup + "1";
 
-		const auto firstPipeSpawners = Game::zoneManager->GetSpawnersByName(nextPipe);
+		const auto firstPipeSpawners = Game::zoneManager->GetSpawnerIDsByName(nextPipe);
 
 		if (!firstPipeSpawners.empty()) {
-			firstPipeSpawners[0]->Activate();
+			GameMessages::SpawnerActivate().Send(firstPipeSpawners[0]);
 		}
 	}
 

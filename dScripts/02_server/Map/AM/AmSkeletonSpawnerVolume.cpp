@@ -3,6 +3,7 @@
 #include "Entity.h"
 #include "dZoneManager.h"
 #include "Spawner.h"
+#include "SpawnerMessages.h"
 
 namespace {
 	const std::u16string TotalPlayers = u"TotalPlayers";
@@ -10,9 +11,11 @@ namespace {
 	const std::u16string JustChanged = u"JustChanged";
 
 	void SetNumAndReset(const std::string& spawnerName, const int32_t num) {
-		for (auto* const spawner : Game::zoneManager->GetSpawnersByName(spawnerName)) {
-			spawner->SetNumToMaintain(num);
-			spawner->Reset();
+		for (const auto spawner : Game::zoneManager->GetSpawnerIDsByName(spawnerName)) {
+			GameMessages::SpawnerSetNumToMaintain setNum;
+			setNum.uiNum = num;
+			setNum.Send(spawner);
+			GameMessages::SpawnerReset().Send(spawner);
 		}
 	}
 }

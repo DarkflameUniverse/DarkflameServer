@@ -7,6 +7,7 @@
 #include "EntityManager.h"
 #include "dZoneManager.h"
 #include "eMissionState.h"
+#include "SpawnerMessages.h"
 
 void AgPropguards::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
 	registrar.Register<&AgPropguards::OnMissionDialogueOK>();
@@ -41,9 +42,9 @@ void AgPropguards::OnMissionDialogueOK(Entity* self, GameMessages::MissionDialog
 			if (spawnerName.empty())
 				spawnerName = "Guard";
 
-			auto spawners = Game::zoneManager->GetSpawnersByName(spawnerName);
-			for (auto* spawner : spawners) {
-				spawner->Deactivate();
+			auto spawners = Game::zoneManager->GetSpawnerIDsByName(spawnerName);
+			for (const auto spawner : spawners) {
+				GameMessages::SpawnerDeactivate().Send(spawner);
 			}
 
 			self->Smash();

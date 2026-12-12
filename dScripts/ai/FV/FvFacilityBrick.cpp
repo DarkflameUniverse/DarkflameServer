@@ -4,6 +4,7 @@
 #include "EffectsMessages.h"
 #include "dZoneManager.h"
 #include "EntityManager.h"
+#include "SpawnerMessages.h"
 
 void FvFacilityBrick::OnStartup(Entity* self) {
 	self->SetVar(u"ConsoleLEFTActive", false);
@@ -20,12 +21,12 @@ void FvFacilityBrick::OnNotifyObject(Entity* self, GameMessages::NotifyObjectEve
 	[[maybe_unused]] const std::string& name = GeneralUtils::UTF16ToWTF8(event.msg.name);
 	[[maybe_unused]] int32_t param1 = event.msg.param1;
 	[[maybe_unused]] int32_t param2 = event.msg.param2;
-	const auto brickObjs = Game::zoneManager->GetSpawnersByName("ImaginationBrick");
-	auto* const brickSpawner = brickObjs.empty() ? nullptr : brickObjs[0];
-	const auto bugObjs = Game::zoneManager->GetSpawnersByName("MaelstromBug");
-	auto* const bugSpawner = bugObjs.empty() ? nullptr : bugObjs[0];
-	const auto canisterObjs = Game::zoneManager->GetSpawnersByName("BrickCanister");
-	auto* const canisterSpawner = canisterObjs.empty() ? nullptr : canisterObjs[0];
+	const auto brickObjs = Game::zoneManager->GetSpawnerIDsByName("ImaginationBrick");
+	const auto brickSpawner = brickObjs.empty() ? LWOOBJID_EMPTY : brickObjs[0];
+	const auto bugObjs = Game::zoneManager->GetSpawnerIDsByName("MaelstromBug");
+	const auto bugSpawner = bugObjs.empty() ? LWOOBJID_EMPTY : bugObjs[0];
+	const auto canisterObjs = Game::zoneManager->GetSpawnerIDsByName("BrickCanister");
+	const auto canisterSpawner = canisterObjs.empty() ? LWOOBJID_EMPTY : canisterObjs[0];
 
 	if (name == "ConsoleLeftUp") {
 		GameMessages::StopFXEffect(self->GetObjectID(), true, "LeftPipeOff").Send(UNASSIGNED_SYSTEM_ADDRESS);
@@ -73,10 +74,10 @@ void FvFacilityBrick::OnNotifyObject(Entity* self, GameMessages::NotifyObjectEve
 			object->Smash(self->GetObjectID(), eKillType::SILENT);
 		}
 
-		canisterSpawner->Reset();
-		canisterSpawner->Deactivate();
+		GameMessages::SpawnerReset().Send(canisterSpawner);
+		GameMessages::SpawnerDeactivate().Send(canisterSpawner);
 	} else if (self->GetVar<bool>(u"ConsoleLEFTActive") || self->GetVar<bool>(u"ConsoleRIGHTActive")) {
-		if (brickSpawner) brickSpawner->Activate();
+		if (brickSpawner != LWOOBJID_EMPTY) GameMessages::SpawnerActivate().Send(brickSpawner);
 
 		auto* object = Game::entityManager->GetEntitiesInGroup("Brick")[0];
 
@@ -84,24 +85,24 @@ void FvFacilityBrick::OnNotifyObject(Entity* self, GameMessages::NotifyObjectEve
 			GameMessages::StopFXEffect(object->GetObjectID(), true, "bluebrick").Send(UNASSIGNED_SYSTEM_ADDRESS);
 		}
 
-		if (bugSpawner) {
-			bugSpawner->Reset();
-			bugSpawner->Deactivate();
+		if (bugSpawner != LWOOBJID_EMPTY) {
+			GameMessages::SpawnerReset().Send(bugSpawner);
+			GameMessages::SpawnerDeactivate().Send(bugSpawner);
 		}
 
-		if (canisterSpawner) {
-			canisterSpawner->Reset();
-			canisterSpawner->Activate();
+		if (canisterSpawner != LWOOBJID_EMPTY) {
+			GameMessages::SpawnerReset().Send(canisterSpawner);
+			GameMessages::SpawnerActivate().Send(canisterSpawner);
 		}
 	} else {
-		if (brickSpawner) {
-			brickSpawner->Reset();
-			brickSpawner->Deactivate();
+		if (brickSpawner != LWOOBJID_EMPTY) {
+			GameMessages::SpawnerReset().Send(brickSpawner);
+			GameMessages::SpawnerDeactivate().Send(brickSpawner);
 		}
 
-		if (bugSpawner) {
-			bugSpawner->Reset();
-			bugSpawner->Activate();
+		if (bugSpawner != LWOOBJID_EMPTY) {
+			GameMessages::SpawnerReset().Send(bugSpawner);
+			GameMessages::SpawnerActivate().Send(bugSpawner);
 		}
 	}
 }
