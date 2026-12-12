@@ -4867,8 +4867,13 @@ bool RakPeer::RunUpdateCycle( void )
 				// These types are for internal use and should never arrive from a network packet
 				if (data[0]==ID_CONNECTION_ATTEMPT_FAILED || data[0]==ID_MODIFIED_PACKET)
 				{
-					RakAssert(0);
+					// BEGIN CUSTOM CODE
+					// RakAssert compiles out in release, and continuing without fetching the next message spun this loop forever.
+					// Drop the forged message and move on.
+					rakFree(data);
+					bitSize = remoteSystem->reliabilityLayer.Receive( &data );
 					continue;
+					// END CUSTOM CODE
 				}
 
 				// Put the input through compression if necessary
