@@ -149,12 +149,12 @@ void Spawner::Reset() {
 	m_NeedsUpdate = true;
 }
 
-void Spawner::DestroyAllEntities(){
+void Spawner::DestroyAllEntities(const eKillType killType) {
 	for (auto* node : m_Info.nodes) {
 		for (const auto& element : node->entities) {
 			auto* entity = Game::entityManager->GetEntity(element);
 			if (entity == nullptr) continue;
-			entity->Kill();
+			entity->Kill(nullptr, killType);
 		}
 		node->entities.clear();
 	}

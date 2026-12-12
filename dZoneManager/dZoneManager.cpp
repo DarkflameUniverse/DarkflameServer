@@ -79,6 +79,7 @@ dZoneManager::~dZoneManager() {
 
 	// Each spawner belongs to its object's SpawnerComponent
 	m_Spawners.clear();
+	m_SpawnerIDsByName.clear();
 }
 
 Zone* dZoneManager::GetZoneMut() const {
@@ -101,7 +102,10 @@ void dZoneManager::LoadZone(const LWOZONEID& zoneID) {
 }
 
 void dZoneManager::AddSpawner(LWOOBJID id, Spawner* spawner) {
+	const auto it = m_Spawners.find(id);
+	if (it != m_Spawners.end() && it->second) m_SpawnerIDsByName[it->second->GetName()].erase(id);
 	m_Spawners[id] = spawner;
+	if (spawner) m_SpawnerIDsByName[spawner->GetName()].insert(id);
 }
 
 const LWOZONEID& dZoneManager::GetZoneID() const {
@@ -177,24 +181,38 @@ void dZoneManager::RemoveSpawner(const LWOOBJID id) {
 	LOG("Destroyed spawner (%llu)", id);
 
 	// The spawner goes with its object's SpawnerComponent
+	m_SpawnerIDsByName[spawner->GetName()].erase(id);
 	m_Spawners.erase(id);
 }
 
 void dZoneManager::ForgetSpawner(const LWOOBJID id, const Spawner* spawner) {
 	const auto it = m_Spawners.find(id);
-	if (it != m_Spawners.end() && it->second == spawner) m_Spawners.erase(it);
+	if (it != m_Spawners.end() && it->second == spawner) {
+		if (spawner) m_SpawnerIDsByName[spawner->GetName()].erase(id);
+		m_Spawners.erase(it);
+	}
 }
 
 
 std::vector<Spawner*> dZoneManager::GetSpawnersByName(const std::string& spawnerName) {
 	std::vector<Spawner*> spawners;
-	for (const auto& spawner : m_Spawners | std::views::values) {
-		if (spawner->GetName() == spawnerName) {
-			spawners.push_back(spawner);
-		}
-	}
-
+	for (const auto id : GetSpawnerIDsByName(spawnerName)) spawners.push_back(GetSpawner(id));
 	return spawners;
+}
+
+std::vector<LWOOBJID> dZoneManager::GetSpawnerIDsByName(const std::string& spawnerName) const {
+	const auto it = m_SpawnerIDsByName.find(spawnerName);
+	if (it == m_SpawnerIDsByName.end()) return {};
+	return std::vector<LWOOBJID>(it->second.begin(), it->second.end());
+}
+
+std::vector<LWOOBJID> dZoneManager::GetSpawnerIDsInGroup(const std::string& group) const {
+	std::vector<LWOOBJID> ids;
+	for (const auto& [id, spawner] : m_Spawners) {
+		const auto& groups = spawner->m_Info.groups;
+		if (std::find(groups.begin(), groups.end(), group) != groups.end()) ids.push_back(id);
+	}
+	return ids;
 }
 
 std::vector<Spawner*> dZoneManager::GetSpawnersInGroup(const std::string& group) {

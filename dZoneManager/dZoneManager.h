@@ -3,6 +3,7 @@
 #include "WorldConfig.h"
 #include "Zone.h"
 #include "Spawner.h"
+#include <set>
 #include <map>
 
 struct CDZoneTable;
@@ -51,6 +52,11 @@ public:
 	void ForgetSpawner(LWOOBJID id, const Spawner* spawner);
 	std::vector<Spawner*> GetSpawnersByName(const std::string& spawnerName);
 	std::vector<Spawner*> GetSpawnersInGroup(const std::string& group);
+	// The spawner objects of that name (a level's GetSpawnerByName), in object ID order; send them the spawner game
+	// messages (SpawnerMessages.h)
+	std::vector<LWOOBJID> GetSpawnerIDsByName(const std::string& spawnerName) const;
+	// The spawner objects in that group, in object ID order
+	std::vector<LWOOBJID> GetSpawnerIDsInGroup(const std::string& group) const;
 	// Every spawner in the zone (live events pick walkable places from their nodes)
 	const std::map<LWOOBJID, Spawner*>& GetSpawners() const { return m_Spawners; }
 	void Update(float deltaTime);
@@ -116,6 +122,8 @@ private:
 	bool m_MountsAllowed = true;
 	bool m_PetsAllowed = true;
 	std::map<LWOOBJID, Spawner*> m_Spawners;
+	// Spawner object IDs by spawner name (a spawner's name never changes)
+	std::map<std::string, std::set<LWOOBJID>> m_SpawnerIDsByName;
 	std::optional<WorldConfig> m_WorldConfig = std::nullopt;
 
 	Entity* m_ZoneControlObject = nullptr;

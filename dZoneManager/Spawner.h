@@ -85,13 +85,18 @@ public:
 	void Deactivate() { m_Active = false; };
 	bool GetIsActive() const { return m_Active; }
 	int32_t GetAmountSpawned() { return m_AmountSpawned; };
-	std::string GetName() { return m_Info.name; };
+	// How many of the objects it spawned are still there
+	int32_t GetCurrentSpawned() const { return static_cast<int32_t>(m_Entities.size()); }
+	// Whether a respawn timer is running
+	bool IsOnSpawnTimer() const { return !m_WaitTimes.empty(); }
+	const std::string& GetName() const { return m_Info.name; }
 	std::vector<std::string> GetGroups() { return m_Info.groups; };
 	void AddSpawnedEntityDieCallback(const std::function<void()> callback);
 	void AddEntitySpawnedCallback(const std::function<void(Entity*)> callback);
 	void SetSpawnLot(const LOT lot);
+	LOT GetSpawnLot() const { return m_EntityInfo.lot; }
 	void Reset();
-	void DestroyAllEntities();
+	void DestroyAllEntities(const eKillType killType = eKillType::SILENT);
 	void SoftReset();
 	void SetRespawnTime(const float time);
 	void SetNumToMaintain(const int32_t value);

@@ -6,6 +6,7 @@
 #include "Entity.h"
 #include "Spawner.h"
 #include "SpawnerComponent.h"
+#include "SpawnerMessages.h"
 #include "dZoneManager.h"
 
 #include <gtest/gtest.h>
@@ -77,4 +78,147 @@ TEST_F(SpawnerComponentTests, SpawnAtIndexSpawnsAtThatNode) {
 	EXPECT_EQ(spawned->GetDefaultPosition(), second.position);
 	EXPECT_EQ(spawner.GetNodeIndex(spawned->GetObjectID()), 1);
 	EXPECT_EQ(spawner.GetNodeIndex(1), -1);
+}
+
+// The spawner game messages sent to a spawner object reach its spawner
+TEST_F(SpawnerComponentTests, TheSpawnerAnswersItsMessages) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	constexpr LWOOBJID id = 4322;
+	auto spawnerInfo = InactiveSpawner(id);
+	spawnerInfo.templateID = info.lot;
+	spawnerInfo.amountMaintained = 0;
+	spawnerInfo.respawnTime = 5.0f;
+	SpawnerNode first;
+	first.position = NiPoint3(1.0f, 0.0f, 0.0f);
+	SpawnerNode second;
+	second.position = NiPoint3(2.0f, 0.0f, 0.0f);
+	second.rotation = NiQuaternion(0.0f, 1.0f, 0.0f, 0.0f);
+	spawnerInfo.nodes = { &first, &second };
+	auto entity = std::make_unique<Entity>(id, info);
+	entity->AddComponent<SpawnerComponent>(-1)->SetSpawner(std::make_unique<Spawner>(spawnerInfo));
+
+	GameMessages::SpawnerIsActive isActive;
+	EXPECT_TRUE(entity->HandleMsg(isActive));
+	EXPECT_FALSE(isActive.bActive);
+	GameMessages::SpawnerActivate activate;
+	EXPECT_TRUE(entity->HandleMsg(activate));
+	EXPECT_FALSE(activate.bSpawnerWasAlreadyActive);
+	EXPECT_TRUE(entity->HandleMsg(isActive));
+	EXPECT_TRUE(isActive.bActive);
+	EXPECT_TRUE(entity->HandleMsg(activate));
+	EXPECT_TRUE(activate.bSpawnerWasAlreadyActive);
+	GameMessages::SpawnerDeactivate deactivate;
+	EXPECT_TRUE(entity->HandleMsg(deactivate));
+	EXPECT_TRUE(entity->HandleMsg(isActive));
+	EXPECT_FALSE(isActive.bActive);
+
+	GameMessages::SpawnerSetNumToMaintain setNum;
+	setNum.uiNum = 3;
+	entity->HandleMsg(setNum);
+	GameMessages::SpawnerGetNumToMaintain getNum;
+	entity->HandleMsg(getNum);
+	EXPECT_EQ(getNum.uiNum, 3u);
+	GameMessages::SpawnerSetMaxToSpawn setMax;
+	setMax.iNum = 7;
+	entity->HandleMsg(setMax);
+	GameMessages::SpawnerGetMaxToSpawn getMax;
+	entity->HandleMsg(getMax);
+	EXPECT_EQ(getMax.iNum, 7);
+	GameMessages::SpawnerGetRespawnTime getTime;
+	entity->HandleMsg(getTime);
+	EXPECT_EQ(getTime.fTime, 5.0f);
+	GameMessages::SpawnerSetRespawnTime setTime;
+	setTime.fTime = 2.5f;
+	entity->HandleMsg(setTime);
+	entity->HandleMsg(getTime);
+	EXPECT_EQ(getTime.fTime, 2.5f);
+	GameMessages::SpawnerGetNumNodes numNodes;
+	entity->HandleMsg(numNodes);
+	EXPECT_EQ(numNodes.uiNum, 2u);
+	GameMessages::SpawnerSetSpawnTemplateID setTemplate;
+	setTemplate.iObjTemplate = 1234;
+	entity->HandleMsg(setTemplate);
+	GameMessages::SpawnerGetSpawnTemplateID getTemplate;
+	entity->HandleMsg(getTemplate);
+	EXPECT_EQ(getTemplate.iObjTemplate, 1234);
+	setTemplate.iObjTemplate = info.lot;
+	entity->HandleMsg(setTemplate);
+
+	GameMessages::GetPositionOfSpawner position;
+	entity->HandleMsg(position);
+	EXPECT_EQ(position.pos, first.position);
+	position.nodeID = 1;
+	entity->HandleMsg(position);
+	EXPECT_EQ(position.pos, second.position);
+	GameMessages::GetRotationOfSpawner rotation;
+	rotation.nodeID = 1;
+	entity->HandleMsg(rotation);
+	EXPECT_EQ(rotation.w, 0.0f);
+	EXPECT_EQ(rotation.x, 1.0f);
+
+	// SpawnerSpawnNewAtIndex spawns even while inactive; the counts follow
+	GameMessages::SpawnerSpawnNewAtIndex spawnAt;
+	spawnAt.spawnLocIndex = 1;
+	EXPECT_TRUE(entity->HandleMsg(spawnAt));
+	GameMessages::SpawnerGetTotalSpawned total;
+	GameMessages::SpawnerGetCurrentSpawned current;
+	GameMessages::SpawnerGetAllObjectIDsSpawned all;
+	entity->HandleMsg(total);
+	entity->HandleMsg(current);
+	entity->HandleMsg(all);
+	EXPECT_EQ(total.iSpawned, 1);
+	EXPECT_EQ(current.iSpawned, 1);
+	ASSERT_EQ(all.objects.size(), 1u);
+
+	GameMessages::NotifySpawnerOfDeath death;
+	death.objectID = all.objects[0];
+	EXPECT_TRUE(entity->HandleMsg(death));
+	entity->HandleMsg(total);
+	entity->HandleMsg(current);
+	EXPECT_EQ(total.iSpawned, 1);
+	EXPECT_EQ(current.iSpawned, 0);
+
+	// A reset reports how many it had and starts the count over
+	entity->HandleMsg(spawnAt);
+	GameMessages::SpawnerReset reset;
+	EXPECT_TRUE(entity->HandleMsg(reset));
+	EXPECT_EQ(reset.bSpawnerResetCount, 1u);
+	entity->HandleMsg(total);
+	EXPECT_EQ(total.iSpawned, 0);
+}
+
+// An object with no spawner leaves the messages unhandled
+TEST_F(SpawnerComponentTests, NoSpawnerNoAnswer) {
+	auto entity = std::make_unique<Entity>(4323, info);
+	entity->AddComponent<SpawnerComponent>(-1);
+	GameMessages::SpawnerIsActive isActive;
+	EXPECT_FALSE(entity->HandleMsg(isActive));
+}
+
+// A level's GetSpawnerByName: the zone indexes spawner objects by name, in object ID order
+TEST_F(SpawnerComponentTests, TheZoneFindsSpawnersByName) {
+	auto infoA = InactiveSpawner(20);
+	infoA.name = "net";
+	infoA.groups = { "grp" };
+	auto infoB = InactiveSpawner(10);
+	infoB.name = "net";
+	auto infoC = InactiveSpawner(30);
+	infoC.name = "other";
+	infoC.groups = { "grp" };
+	Spawner a(infoA), b(infoB), c(infoC);
+	Game::zoneManager->AddSpawner(20, &a);
+	Game::zoneManager->AddSpawner(10, &b);
+	Game::zoneManager->AddSpawner(30, &c);
+
+	EXPECT_EQ(Game::zoneManager->GetSpawnerIDsByName("net"), (std::vector<LWOOBJID>{ 10, 20 }));
+	EXPECT_EQ(Game::zoneManager->GetSpawnersByName("net"), (std::vector<Spawner*>{ &b, &a }));
+	EXPECT_EQ(Game::zoneManager->GetSpawnerIDsInGroup("grp"), (std::vector<LWOOBJID>{ 20, 30 }));
+	EXPECT_TRUE(Game::zoneManager->GetSpawnerIDsByName("none").empty());
+
+	Game::zoneManager->ForgetSpawner(10, &b);
+	EXPECT_EQ(Game::zoneManager->GetSpawnerIDsByName("net"), (std::vector<LWOOBJID>{ 20 }));
+	Game::zoneManager->ForgetSpawner(20, &a);
+	Game::zoneManager->ForgetSpawner(30, &c);
 }
