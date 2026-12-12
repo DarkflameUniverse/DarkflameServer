@@ -22,6 +22,7 @@
 #include "ScriptMessages.h"
 #include "Lua/LuaEngine.h"
 #include "Lua/LuaMessages.h"
+#include "Lua/LuaMissing.h"
 #include "Lua/LuaObject.h"
 #include "Lua/LuaScript.h"
 #include "Lua/LuaVM.h"
@@ -468,4 +469,47 @@ spawner:SpawnerSpawnNewAtIndex{ spawnLocIndex = 0 }
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"spawner"), GeneralUtils::ASCIIToUTF16(std::to_string(spawnerID) + ","));
 	EXPECT_EQ(object->GetVar<std::u16string>(u"died"), GeneralUtils::ASCIIToUTF16(std::to_string(spawned[0]) + ","));
+}
+
+// The missing-API tally: names from Lua errors and from object methods the server doesn't have
+TEST(LuaMissingTests, ParsesErrors) {
+	Lua::Missing::Clear();
+	EXPECT_TRUE(Lua::Missing::NoteError("scripts\\a.lua:9: attempt to call method 'GetZoneControlID' (a nil value)", "a.lua"));
+	EXPECT_TRUE(Lua::Missing::NoteError("b.lua:39: attempt to call method 'GetZoneControlID' (a nil value)", "b.lua"));
+	EXPECT_TRUE(Lua::Missing::NoteError("c.lua:93: attempt to index global 'RESMGR' (a nil value)", "c.lua"));
+	EXPECT_TRUE(Lua::Missing::NoteError("d.lua:1: attempt to call global 'DoThing' (a nil value)", "d.lua"));
+	EXPECT_TRUE(Lua::Missing::NoteError("e.lua:1: attempt to call field 'insertAll' (a nil value)", "e.lua"));
+	EXPECT_FALSE(Lua::Missing::NoteError("f.lua:11: attempt to index a nil value", "f.lua"));
+	EXPECT_FALSE(Lua::Missing::NoteError("g.lua:1: attempt to call global 'x' (a number value)", "g.lua"));
+	const auto list = Lua::Missing::List();
+	ASSERT_EQ(list.size(), 4u);
+	EXPECT_EQ(list[0].name, "GetZoneControlID");
+	EXPECT_EQ(list[0].kind, "method");
+	EXPECT_EQ(list[0].count, 2u);
+	EXPECT_EQ(list[0].script, "a.lua");
+	EXPECT_TRUE(std::ranges::any_of(list, [](const auto& e) { return e.name == "RESMGR" && e.kind == "global"; }));
+	Lua::Missing::Clear();
+	EXPECT_TRUE(Lua::Missing::List().empty());
+}
+
+TEST_F(LuaMessageTests, MissingMethodsAndErrorsAreTallied) {
+	Lua::Missing::Clear();
+	auto* const script = Attach("L_Missing", R"(
+function onStartup(self)
+	self:NoSuchMethodYet{}
+	self:NoSuchMethodYet{}
+	GAMEOBJ:GetZoneControlIDNotThere()
+end
+)");
+	ASSERT_NE(script, nullptr);
+	script->OnStartup(object.get());
+	EXPECT_TRUE(script->IsDisabled());
+	const auto list = Lua::Missing::List();
+	ASSERT_EQ(list.size(), 2u);
+	EXPECT_EQ(list[0].name, "NoSuchMethodYet");
+	EXPECT_EQ(list[0].count, 2u);
+	EXPECT_EQ(list[0].script, "scripts\\ai\\DLU_TEST\\L_Missing.lua");
+	EXPECT_EQ(list[1].name, "GetZoneControlIDNotThere");
+	EXPECT_EQ(list[1].kind, "method");
+	Lua::Missing::Clear();
 }

@@ -715,6 +715,15 @@ void SlashCommandHandler::Startup() {
 	};
 	RegisterCommand(InspectCommand);
 
+	Command LuaMissingCommand{
+		.help = "List the script API Lua scripts asked for that the server doesn't have",
+		.info = "Lists, most asked first, the object methods and globals this world's Lua scripts called that the server doesn't have yet, with how often and the first script that asked. `log` writes the list to the world's log instead, `clear` starts it over.",
+		.aliases = { "luamissing" },
+		.handle = DEVGMCommands::LuaMissing,
+		.requiredLevel = eGameMasterLevel::DEVELOPER
+	};
+	RegisterCommand(LuaMissingCommand);
+
 	Command ListSpawnsCommand{
 		.help = "List spawn points for players",
 		.info = "Lists all the character spawn points in the zone. Additionally, this command will display the current scene that plays when the character lands in the next zone, if there is one.",

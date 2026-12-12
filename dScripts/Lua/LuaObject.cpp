@@ -13,6 +13,8 @@
 #include "LDFFormat.h"
 #include "LuaLog.h"
 #include "LuaMessages.h"
+#include "LuaMissing.h"
+#include "LuaVM.h"
 
 namespace {
 	const char* const PROXY_TYPE = "dlu.object";
@@ -86,7 +88,10 @@ namespace {
 	int UnknownMethod(lua_State* L) {
 		static std::set<std::string> logged;
 		const char* name = lua_tostring(L, lua_upvalueindex(1));
-		if (name && logged.insert(name).second) LUA_LOG("Lua scripts call %s, which the server doesn't have yet; it returns nil", name);
+		if (!name) return 0;
+		if (logged.insert(name).second) LUA_LOG("Lua scripts call %s, which the server doesn't have yet; it returns nil", name);
+		const auto* const vm = Lua::VM::FromState(L);
+		Lua::Missing::Note("method", name, vm ? vm->GetName() : "");
 		return 0;
 	}
 

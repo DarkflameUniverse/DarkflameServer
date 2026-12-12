@@ -37,6 +37,7 @@ namespace DEVGMCommands {
 	void GiveUScore(Entity* entity, const SystemAddress& sysAddr, const std::string args);
 	void GmAddItem(Entity* entity, const SystemAddress& sysAddr, const std::string args);
 	void Inspect(Entity* entity, const SystemAddress& sysAddr, const std::string args);
+	void LuaMissing(Entity* entity, const SystemAddress& sysAddr, const std::string args);
 	void ListSpawns(Entity* entity, const SystemAddress& sysAddr, const std::string args);
 	void LocRow(Entity* entity, const SystemAddress& sysAddr, const std::string args);
 	void Lookup(Entity* entity, const SystemAddress& sysAddr, const std::string args);

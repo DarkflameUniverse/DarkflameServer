@@ -10,6 +10,7 @@
 #include "LuaEngine.h"
 #include "LuaGlobals.h"
 #include "LuaMessages.h"
+#include "LuaMissing.h"
 #include "LuaLog.h"
 #include "LuaObject.h"
 #include "LuaScriptIndex.h"
@@ -161,6 +162,7 @@ void LuaScript::Disable(const std::string& where, const std::string& error) {
 	if (m_Disabled) return;
 	m_Disabled = true;
 	m_DisabledReason = where + ": " + error;
+	Lua::Missing::NoteError(error, m_ScriptName);
 	LUA_LOG("Lua script %s disabled until it is reloaded (%s)", m_ScriptName.c_str(), m_DisabledReason.c_str());
 }
 

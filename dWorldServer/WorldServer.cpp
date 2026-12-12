@@ -13,6 +13,7 @@
 #include "PropertyRent.h"
 #include "LiveEvents.h"
 #include "ZoneEditor.h"
+#include "Lua/LuaMissing.h"
 #include "UgcManifest.h"
 #include <iostream>
 #include <string>
@@ -1943,6 +1944,7 @@ void WorldShutdownSequence() {
 
 void FinalizeShutdown() {
 	ZoneEditor::Shutdown();
+	Lua::Missing::LogAll();
 	LOG("Shutdown complete, zone (%i), instance (%i)", Game::server->GetZoneID(), g_InstanceID);
 
 	//Delete our objects here:

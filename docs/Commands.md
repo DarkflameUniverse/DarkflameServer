@@ -163,6 +163,7 @@ These commands are primarily for development and testing. The usage of many of t
 |giveuscore|`/giveuscore <uscore>`|Gives uscore|8|
 |gmadditem|`/gmadditem <id> (count)`|Adds the given item to your inventory by id. Aliases: `/give`.|8|
 |inspect|`/inspect <component or ldf variable or player name> (-m <waypoint> | -a <animation> | -s | -p | -f (faction) | -t)`|Finds the closest entity with the given component or LNV variable (ignoring players and racing cars), printing its ID, distance from the player, and whether it is sleeping, as well as the IDs of all components the entity has. Use `localCharacter` or `zoneControl` to inspect your current character or the zone control object.|8|
+|luamissing|`/luamissing [log \| clear]`|Lists, most asked first, the object methods and globals this world's Lua scripts called that the server doesn't have yet, with how often and the first script that asked. `log` writes the list to the world's log instead, `clear` starts it over. The list is also logged when the world shuts down.|8|
 |list-spawns|`/list-spawns`|Lists all the character spawn points in the zone. Additionally, this command will display the current scene that plays when the character lands in the next zone, if there is one. Aliases: `/listspawns`.|8|
 |locrow|`/locrow`|Prints your current position and rotation information to the console|8|
 |lookup|`/lookup <query>`|Searches through the Objects table in the client SQLite database for items whose display name, name, or description contains the query. Query can be multiple words delimited by spaces.|8|

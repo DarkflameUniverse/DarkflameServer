@@ -11,6 +11,7 @@ add_compile_definitions(WorldServer PRIVATE PROJECT_VERSION="\"${PROJECT_VERSION
 
 target_include_directories(WorldServer PRIVATE
 	"${PROJECT_SOURCE_DIR}/dServer" # BinaryPathFinder.h
+	"${PROJECT_SOURCE_DIR}/dScripts" # Lua/LuaMissing.h
 )
 
 target_link_libraries(WorldServer ${COMMON_LIBRARIES}

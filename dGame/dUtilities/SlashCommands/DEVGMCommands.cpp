@@ -1,4 +1,5 @@
 #include "DEVGMCommands.h"
+#include "Lua/LuaMissing.h"
 #include "FlagComponent.h"
 #include "WorldPackets.h"
 
@@ -1601,6 +1602,27 @@ namespace DEVGMCommands {
 
 		auto id = cdrewardCodes->GetCodeID(splitArgs[0]);
 		if (id != -1) Database::Get()->InsertRewardCode(user->GetAccountID(), id);
+	}
+
+	void LuaMissing(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
+		if (args == "clear") {
+			Lua::Missing::Clear();
+			ChatPackets::SendSystemMessage(sysAddr, u"Cleared the list of missing Lua script API.");
+			return;
+		}
+		if (args == "log") {
+			Lua::Missing::LogAll();
+			ChatPackets::SendSystemMessage(sysAddr, u"Wrote the missing Lua script API to the world's log.");
+			return;
+		}
+		const auto list = Lua::Missing::List();
+		if (list.empty()) {
+			ChatPackets::SendSystemMessage(sysAddr, u"No Lua script asked for anything missing.");
+			return;
+		}
+		for (const auto& missing : list) {
+			ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::ASCIIToUTF16(missing.kind + " " + missing.name + ": " + std::to_string(missing.count) + "x, first " + missing.script));
+		}
 	}
 
 	void Inspect(Entity* entity, const SystemAddress& sysAddr, const std::string args) {

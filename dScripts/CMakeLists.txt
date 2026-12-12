@@ -51,6 +51,7 @@ add_library(dScripts STATIC
 	"Lua/LuaGlobals.cpp"
 	"Lua/LuaGlue.cpp"
 	"Lua/LuaMessages.cpp"
+	"Lua/LuaMissing.cpp"
 	"Lua/LuaObject.cpp"
 	"Lua/LuaScript.cpp"
 	"Lua/LuaScriptIndex.cpp"
