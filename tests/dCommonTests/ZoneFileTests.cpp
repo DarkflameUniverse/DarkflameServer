@@ -628,3 +628,51 @@ TEST(LevelFileTests, OversizedRenderTechniqueCountThrows) {
 	LevelFile level;
 	EXPECT_THROW(level.Read(stream), std::runtime_error);
 }
+
+// The gate rush maps' layout (zone 314): the race's path name is a spawner network of the crystal gate (version 17,
+// one at a time, 1 s respawn, activate on load off), its waypoints with the full spawner config, then camera paths
+TEST(ZoneFileTests, ReadsTheGateRushGateNetwork) {
+	ZoneBytes w;
+	w.Put<uint32_t>(41).Put<uint32_t>(3).Put<uint32_t>(314);
+	w.Point(0, 0, 0).Put(1.0f).Put(0.0f).Put(0.0f).Put(0.0f);
+	w.Put<uint32_t>(1);
+	w.Text("maelstrom_gaterush.lvl").Put<uint32_t>(0).Put<uint32_t>(0).Text("Global").Put<uint8_t>(0).Put<uint8_t>(0).Put<uint8_t>(0);
+	w.Put<uint8_t>(0).Text("maelstrom_gaterush.raw").Text("Name").Text("Description");
+	w.Put<uint32_t>(0).Paths().Put<uint32_t>(1).Put<uint32_t>(2);
+	w.Put<uint32_t>(17).Wide("MainPath").Put<uint32_t>(4).Put<uint32_t>(0).Put<uint32_t>(0);
+	w.Put<int32_t>(13953).Put<uint32_t>(1).Put<int32_t>(-1).Put<uint32_t>(1).Put<int64_t>(3112334).Put<uint8_t>(0);
+	w.Put<uint32_t>(2);
+	for (int node = 0; node < 2; node++) {
+		w.Point(36.1f + node, 240.1f, 358.8f).Put(1.0f).Put(0.0f).Put(0.0f).Put(0.0f).Put<uint32_t>(4);
+		w.Wide("spawner_active_on_load").Wide("7:1");
+		w.Wide("spawner_name").Wide("0:MainPath");
+		w.Wide("spawner_node_id").Wide("1:" + std::to_string(node));
+		w.Wide("spawntemplate").Wide("1:13953");
+	}
+	w.Put<uint32_t>(17).Wide("Precountdown").Put<uint32_t>(3).Put<uint32_t>(0).Put<uint32_t>(2);
+	w.Wide("Countdown").Put<uint8_t>(0);
+	w.Put<uint32_t>(1).Point(1, 2, 3).Put(1.0f).Put(0.0f).Put(0.0f).Put(0.0f).Put(2.0f).Put(60.0f).Put(0.0f).Put(0.0f).Put(0.0f);
+
+	std::istringstream stream(w.Done());
+	ZoneFile zone;
+	zone.Read(stream);
+	EXPECT_FALSE(stream.fail());
+	EXPECT_EQ(stream.peek(), std::char_traits<char>::eof());
+	ASSERT_EQ(zone.paths.size(), 2u);
+	const auto& gates = zone.paths[0];
+	EXPECT_EQ(gates.pathName, "MainPath");
+	EXPECT_EQ(gates.pathType, PathType::Spawner);
+	EXPECT_EQ(gates.spawner.spawnedLOT, 13953);
+	EXPECT_EQ(gates.spawner.respawnTime, 1u);
+	EXPECT_EQ(gates.spawner.maxToSpawn, -1);
+	EXPECT_EQ(gates.spawner.amountMaintained, 1u);
+	EXPECT_EQ(gates.spawner.spawnerObjID, 3112334);
+	// The network header's flag, not the waypoints' spawner_active_on_load: the gates wait for the race
+	EXPECT_EQ(gates.spawner.spawnerNetActive, 0);
+	ASSERT_EQ(gates.pathWaypoints.size(), 2u);
+	EXPECT_EQ(gates.pathWaypoints[1].config.find(u"spawner_node_id")->second->GetValueAsString(), "1");
+	EXPECT_EQ(gates.pathWaypoints[1].config.find(u"spawntemplate")->second->GetValueAsString(), "13953");
+	EXPECT_EQ(zone.paths[1].pathName, "Precountdown");
+	EXPECT_EQ(zone.paths[1].pathType, PathType::Camera);
+	EXPECT_EQ(zone.paths[1].camera.nextPath, "Countdown");
+}
