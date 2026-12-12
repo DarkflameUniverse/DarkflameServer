@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <ranges>
 #include <vector>
+#include "SpawnerMessages.h"
 
 GateRushComponent::GateRushComponent(Entity* parent, const int32_t componentID) : RacingControlComponent(parent, componentID) {
 	RegisterMsg(&GateRushComponent::MsgConfigureGateRush);
@@ -69,15 +70,17 @@ void GateRushComponent::OnCountdownStart() {
 	}
 
 	const auto networkName = GeneralUtils::UTF16ToWTF8(m_PathName);
-	const auto networks = Game::zoneManager->GetSpawnersByName(networkName);
+	const auto networks = Game::zoneManager->GetSpawnerIDsByName(networkName);
 	if (networks.empty()) {
 		LOG("Gate rush: no spawner network %s for the gates", networkName.c_str());
 		return;
 	}
-	for (auto* const network : networks) {
-		if (!network || network->GetIsActive()) continue;
+	for (const auto network : networks) {
+		GameMessages::SpawnerIsActive isActive;
+		isActive.Send(network);
+		if (isActive.bActive) continue;
 		LOG("Gate rush: activating the gate network %s", networkName.c_str());
-		network->Activate();
+		GameMessages::SpawnerActivate().Send(network);
 	}
 }
 

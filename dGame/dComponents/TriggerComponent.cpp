@@ -29,6 +29,7 @@
 #include "EffectsMessages.h"
 #include "ZoneMessages.h"
 #include "eTriggerEventType.h"
+#include "SpawnerMessages.h"
 
 TriggerComponent::TriggerComponent(Entity* parent, const int32_t componentID, const std::string triggerInfo) : Component(parent, componentID) {
 	m_Parent = parent;
@@ -436,27 +437,19 @@ void TriggerComponent::HandleSetPhysicsVolumeStatus(Entity* targetEntity, std::s
 }
 
 void TriggerComponent::HandleActivateSpawnerNetwork(std::string args) {
-	for (auto* spawner : Game::zoneManager->GetSpawnersByName(args)) {
-		if (spawner) spawner->Activate();
-	}
+	for (const auto spawnerID : Game::zoneManager->GetSpawnerIDsByName(args)) GameMessages::SpawnerActivate().Send(spawnerID);
 }
 
 void TriggerComponent::HandleDeactivateSpawnerNetwork(std::string args) {
-	for (auto* spawner : Game::zoneManager->GetSpawnersByName(args)) {
-		if (spawner) spawner->Deactivate();
-	}
+	for (const auto spawnerID : Game::zoneManager->GetSpawnerIDsByName(args)) GameMessages::SpawnerDeactivate().Send(spawnerID);
 }
 
 void TriggerComponent::HandleResetSpawnerNetwork(std::string args) {
-	for (auto* spawner : Game::zoneManager->GetSpawnersByName(args)) {
-		if (spawner) spawner->Reset();
-	}
+	for (const auto spawnerID : Game::zoneManager->GetSpawnerIDsByName(args)) GameMessages::SpawnerReset().Send(spawnerID);
 }
 
 void TriggerComponent::HandleDestroySpawnerNetworkObjects(std::string args) {
-	for (auto* spawner : Game::zoneManager->GetSpawnersByName(args)) {
-		if (spawner) spawner->DestroyAllEntities();
-	}
+	for (const auto spawnerID : Game::zoneManager->GetSpawnerIDsByName(args)) GameMessages::SpawnerDestroyObjects().Send(spawnerID);
 }
 
 void TriggerComponent::HandleActivatePhysics(Entity* targetEntity, std::string args) {

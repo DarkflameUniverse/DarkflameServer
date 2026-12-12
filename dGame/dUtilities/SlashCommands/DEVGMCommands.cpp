@@ -68,6 +68,7 @@
 #include "MovementMessages.h"
 #include "PlayerMessages.h"
 #include "ObjectMessages.h"
+#include "SpawnerMessages.h"
 
 namespace DEVGMCommands {
 	void SetGMLevel(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -1292,17 +1293,8 @@ namespace DEVGMCommands {
 		const auto splitArgs = GeneralUtils::SplitString(args, ' ');
 		if (splitArgs.empty()) return;
 
-		auto spawners = Game::zoneManager->GetSpawnersByName(splitArgs[0]);
-
-		for (auto* spawner : spawners) {
-			spawner->Activate();
-		}
-
-		spawners = Game::zoneManager->GetSpawnersInGroup(splitArgs[0]);
-
-		for (auto* spawner : spawners) {
-			spawner->Activate();
-		}
+		for (const auto spawnerID : Game::zoneManager->GetSpawnerIDsByName(splitArgs[0])) GameMessages::SpawnerActivate().Send(spawnerID);
+		for (const auto spawnerID : Game::zoneManager->GetSpawnerIDsInGroup(splitArgs[0])) GameMessages::SpawnerActivate().Send(spawnerID);
 	}
 
 	void SpawnPhysicsVerts(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
