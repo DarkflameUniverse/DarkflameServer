@@ -109,7 +109,8 @@ void Lua::Glue::PushObject(lua_State* L, const std::vector<LWOOBJID>& value) {
 
 void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, bool& value) {
 	if (!Field(L, table, key)) return;
-	value = lua_toboolean(L, -1) != 0;
+	// only a real boolean: a number or a string leaves the default (bSetRotation = 0 doesn't mean false)
+	if (lua_isboolean(L, -1)) value = lua_toboolean(L, -1) != 0;
 	lua_pop(L, 1);
 }
 

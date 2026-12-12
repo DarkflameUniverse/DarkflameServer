@@ -246,3 +246,19 @@ TEST(LuaMessageGlueTests, EveryCallbackAndMethodIsNamed) {
 	for (const auto& callback : Lua::Messages::GetCallbacks()) EXPECT_EQ(std::string(callback.function).rfind("on", 0), 0u);
 	for (const auto& method : Lua::Messages::GetMethods()) EXPECT_NE(method.send, nullptr);
 }
+
+// A bool field takes only a real boolean: 0, 1 or text leave its default
+TEST_F(LuaMessageTests, BoolFieldsTakeOnlyBooleans) {
+	auto* const script = Attach("L_Bools", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, "self:PlayFXEffect{ effectType = 'a', serialize = 0 }");
+		Call(*script, "self:PlayFXEffect{ effectType = 'b', serialize = 'false' }");
+		Call(*script, "self:PlayFXEffect{ effectType = 'c', serialize = false }");
+	});
+	const auto read = SentGameMessages<GameMessages::PlayFXEffect>(sent);
+	ASSERT_EQ(read.size(), 3u);
+	EXPECT_TRUE(read[0].serialize);
+	EXPECT_TRUE(read[1].serialize);
+	EXPECT_FALSE(read[2].serialize);
+}

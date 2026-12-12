@@ -18,7 +18,7 @@ class Entity;
  * (LuaMessageGlue.inc). A member type with no overload here is a compile error, on purpose.
  *
  * Reading a key the table doesn't have keeps the member's default. A number that doesn't fit an integer member (out of
- * range, NaN, or a fraction) keeps the default too.
+ * range, NaN, or a fraction) keeps the default too, as does anything but a boolean for a bool member.
  */
 namespace Lua::Glue {
 	void Push(lua_State* L, bool value);
