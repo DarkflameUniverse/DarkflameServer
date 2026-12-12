@@ -549,7 +549,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   (`lua_force_scripts` / `lua_force_all` run the Lua anyway, to compare). Scripts get object vars, timers, onStartup and
   game messages through glue generated from `dScripts/Lua/LuaMessages.json`; first messages: onTimerDone,
   onCollisionPhantom, PlayFXEffect, Teleport, GetPosition, GetObjectsInGroup (enough for Forbidden Valley's
-  l_zone_teleport_to_tree).
+  l_zone_teleport_to_tree). Since 2026-12-12: notification requests (`SendLuaNotificationRequest` /
+  `notify<Name>`), spawners (`LEVEL:GetSpawnerByName` and every spawner message, `notifyNotifySpawnerOfDeath`),
+  flattened-table GetVar, booleans-only bool fields, GetObjectsInGroup in join order with ignoreSelf, and Teleport
+  with the original keys and defaults, sent only to the owning client.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
