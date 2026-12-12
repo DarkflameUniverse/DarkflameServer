@@ -79,8 +79,10 @@ const char *SystemAddress::ToString(bool writePort) const
 #ifdef _XBOX360
 	return "";
 #else
-	static unsigned char strIndex=0;
-	static char str[8][22];
+	// BEGIN CUSTOM CODE
+	thread_local unsigned char strIndex=0;
+	thread_local char str[8][22];
+	// END CUSTOM CODE
 	in_addr in;
 	in.s_addr = binaryAddress;
 	strcpy(str[strIndex], inet_ntoa( in ));
