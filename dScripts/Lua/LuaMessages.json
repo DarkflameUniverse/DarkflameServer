@@ -21,6 +21,7 @@
 			"keys": {
 				"group": { "member": "group" },
 				"ignoreSpawners": { "member": "ignoreSpawners" },
+				"ignoreSelf": { "member": "ignoreSelf" },
 				"objects": { "member": "objects", "object": true, "out": true }
 			}
 		},

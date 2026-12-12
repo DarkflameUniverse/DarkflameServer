@@ -166,7 +166,13 @@
 
 Observable<Entity*, const PositionUpdate&> Entity::OnPlayerPositionUpdate;
 
+namespace {
+	// Creation and group joins, in order (main thread only)
+	uint64_t g_JoinCounter = 0;
+}
+
 Entity::Entity(const LWOOBJID& objectID, const EntityInfo& info, User* parentUser, Entity* parentEntity) {
+	m_CreationOrder = ++g_JoinCounter;
 	m_ObjectID = objectID;
 	m_TemplateID = info.lot;
 	m_ParentEntity = parentEntity;
@@ -1558,11 +1564,18 @@ std::string Entity::GetVarAsString(const std::u16string& name) const {
 void Entity::AddToGroup(const std::string& group) {
 	if (std::ranges::find(m_Groups, group) == m_Groups.end()) {
 		m_Groups.push_back(group);
+		m_GroupJoinOrder[group] = ++g_JoinCounter;
 	}
+}
+
+uint64_t Entity::GetGroupJoinOrder(const std::string& group) const {
+	const auto it = m_GroupJoinOrder.find(group);
+	return it != m_GroupJoinOrder.end() ? it->second : m_CreationOrder;
 }
 
 void Entity::RemoveFromGroup(const std::string& group) {
 	std::erase(m_Groups, group);
+	m_GroupJoinOrder.erase(group);
 }
 
 uint8_t Entity::GetCollectibleID() const {
@@ -1668,11 +1681,13 @@ void Entity::RegisterMsg(const MessageType::Game msgId, std::function<bool(GameM
 bool Entity::MsgGetObjectsInGroup(GameMessages::GetObjectsInGroup& msg) {
 	msg.objects.clear();
 	if (!Game::entityManager) return true;
-	for (const auto* const entity : Game::entityManager->GetEntitiesInGroup(msg.group)) {
+	auto members = Game::entityManager->GetEntitiesInGroup(msg.group);
+	std::ranges::stable_sort(members, {}, [&msg](const Entity* entity) { return entity->GetGroupJoinOrder(msg.group); });
+	for (const auto* const entity : members) {
 		if (msg.ignoreSpawners && entity->GetLOT() == 176) continue;
+		if (msg.ignoreSelf && entity->GetObjectID() == msg.target) continue;
 		msg.objects.push_back(entity->GetObjectID());
 	}
-	std::ranges::sort(msg.objects);
 	return true;
 }
 

@@ -28,13 +28,16 @@ namespace {
 		if (lua_istable(L, 2)) {
 			Lua::Glue::Read(L, 2, "group", m.group);
 			Lua::Glue::Read(L, 2, "ignoreSpawners", m.ignoreSpawners);
+			Lua::Glue::Read(L, 2, "ignoreSelf", m.ignoreSelf);
 		}
 		Lua::Messages::SendGet(m);
-		lua_createtable(L, 0, 3);
+		lua_createtable(L, 0, 4);
 		Lua::Glue::Push(L, m.group);
 		lua_setfield(L, -2, "group");
 		Lua::Glue::Push(L, m.ignoreSpawners);
 		lua_setfield(L, -2, "ignoreSpawners");
+		Lua::Glue::Push(L, m.ignoreSelf);
+		lua_setfield(L, -2, "ignoreSelf");
 		Lua::Glue::PushObject(L, m.objects);
 		lua_setfield(L, -2, "objects");
 		return 1;

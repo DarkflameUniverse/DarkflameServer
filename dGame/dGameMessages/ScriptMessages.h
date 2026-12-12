@@ -31,8 +31,12 @@ namespace GameMessages {
 	// object answers, from the world's objects; ignoreSpawners leaves out spawner objects. Objects in ID order.
 	struct GetObjectsInGroup : public GameMsg {
 		GetObjectsInGroup() : GameMsg(MessageType::Game::GET_OBJECTS_IN_GROUP) {}
+		// case-sensitive
 		std::string group;
 		bool ignoreSpawners{ false };
+		// leaves out the object asking
+		bool ignoreSelf{ false };
+		// in the order they joined the group
 		std::vector<LWOOBJID> objects;
 	};
 

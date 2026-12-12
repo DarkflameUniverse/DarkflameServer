@@ -130,6 +130,58 @@ TEST_F(LuaZoneScriptTests, GroupObjectsAndPosition) {
 	EXPECT_EQ(group.objects, (std::vector<LWOOBJID>{ TREE }));
 }
 
+// A group lists its objects in the order they joined it, not by ID; ignoreSelf leaves out the object asking and
+// group names are case-sensitive
+TEST_F(LuaZoneScriptTests, GroupJoinOrderIgnoreSelfAndCase) {
+	phantom->AddToGroup("switchTree");
+	GameMessages::GetObjectsInGroup group;
+	group.target = PHANTOM;
+	group.group = "switchTree";
+	phantom->HandleMsg(group);
+	EXPECT_EQ(group.objects, (std::vector<LWOOBJID>{ SPAWNER, TREE, PHANTOM }));
+	tree->RemoveFromGroup("switchTree");
+	tree->AddToGroup("switchTree");
+	phantom->HandleMsg(group);
+	EXPECT_EQ(group.objects, (std::vector<LWOOBJID>{ SPAWNER, PHANTOM, TREE }));
+	group.ignoreSelf = true;
+	phantom->HandleMsg(group);
+	EXPECT_EQ(group.objects, (std::vector<LWOOBJID>{ SPAWNER, TREE }));
+	group.group = "SwitchTree";
+	phantom->HandleMsg(group);
+	EXPECT_TRUE(group.objects.empty());
+}
+
+// From Lua: ignoreSelf and the objects table in join order
+TEST_F(LuaZoneScriptTests, GroupFromLua) {
+	phantom->AddToGroup("switchTree");
+	WriteFile(dir / "ai/DLU_TEST/L_GROUP.lua", R"(
+function onStartup(self)
+	local all = self:GetObjectsInGroup{ group = "switchTree" }.objects
+	local others = self:GetObjectsInGroup{ group = "switchTree", ignoreSelf = true, ignoreSpawners = true }.objects
+	local order = ""
+	for _, obj in ipairs(all) do order = order .. obj:GetID() .. "," end
+	self:SetVar("order", order)
+	self:SetVar("others", #others)
+	self:SetVar("other", others[1]:GetID() .. ",")
+end
+)");
+	Lua::Engine::Settings settings;
+	settings.scriptsDir = dir.Path();
+	Lua::Engine::Configure(settings);
+	auto* const script = dynamic_cast<LuaScript*>(CppScripts::GetScript(phantom.get(), "scripts\\ai\\DLU_TEST\\L_GROUP.lua"));
+	ASSERT_NE(script, nullptr);
+	script->OnStartup(phantom.get());
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	const auto ids = [](std::initializer_list<LWOOBJID> list) {
+		std::string text;
+		for (const auto id : list) text += std::to_string(id) + ",";
+		return GeneralUtils::ASCIIToUTF16(text);
+	};
+	EXPECT_EQ(phantom->GetVar<std::u16string>(u"order"), ids({ SPAWNER, TREE, PHANTOM }));
+	EXPECT_EQ(phantom->GetVar<uint64_t>(u"others"), 1u);
+	EXPECT_EQ(phantom->GetVar<std::u16string>(u"other"), ids({ TREE }));
+}
+
 TEST_F(LuaZoneScriptTests, PhantomTeleportsThePlayerByTheTree) {
 	WriteFile(dir / "zone/FV/L_ZONE_TELEPORT_TO_TREE.lua", FIXTURE);
 	Run(dir.Path());

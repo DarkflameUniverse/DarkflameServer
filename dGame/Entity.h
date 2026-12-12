@@ -268,6 +268,9 @@ public:
 	void CancelTimer(const std::string& name);
 
 	void AddToGroup(const std::string& group);
+	// When the object joined a group, for listing a group in join order: groups it had from the start count from
+	// its creation
+	uint64_t GetGroupJoinOrder(const std::string& group) const;
 	void RemoveFromGroup(const std::string& group);
 	bool IsPlayer() const;
 
@@ -512,6 +515,8 @@ private:
 	std::vector<Entity*> m_ChildEntities;
 	eGameMasterLevel m_GMLevel;
 	std::vector<std::string> m_Groups;
+	uint64_t m_CreationOrder{ 0 };
+	std::map<std::string, uint64_t> m_GroupJoinOrder;
 	uint16_t m_NetworkID;
 	std::vector<std::function<void()>> m_DieCallbacks;
 	std::vector<std::function<void(Entity* target)>> m_PhantomCollisionCallbacks;
