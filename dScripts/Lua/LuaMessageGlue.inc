@@ -4,6 +4,7 @@
 #include "GameMessages.h"
 #include "MovementMessages.h"
 #include "ScriptMessages.h"
+#include "SpawnerMessages.h"
 
 // Per message: its table as a callback hears it, and its send from obj:<Name>{...}
 namespace {
@@ -82,12 +83,331 @@ namespace {
 		GameMessages::Teleport m;
 		return Lua::Messages::SendFromLua(L, m, &ReadTeleport, Lua::Messages::Route::OWNER);
 	}
+	int RequestSpawnerActivate(lua_State* L) {
+		GameMessages::SpawnerActivate m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "bUseRespawnTime", m.bUseRespawnTime);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 3);
+		Lua::Glue::Push(L, m.bSpawnerWasAlreadyActive);
+		lua_setfield(L, -2, "bSpawnerWasAlreadyActive");
+		Lua::Glue::Push(L, m.bSpawnerNotOnSpawnTimer);
+		lua_setfield(L, -2, "bSpawnerNotOnSpawnTimer");
+		Lua::Glue::Push(L, m.bUseRespawnTime);
+		lua_setfield(L, -2, "bUseRespawnTime");
+		return 1;
+	}
+	int RequestSpawnerDeactivate(lua_State* L) {
+		GameMessages::SpawnerDeactivate m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 0);
+		return 1;
+	}
+	int RequestSpawnerReset(lua_State* L) {
+		GameMessages::SpawnerReset m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "bUseRespawnTime", m.bUseRespawnTime);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 3);
+		Lua::Glue::Push(L, m.bSpawnerResetCount);
+		lua_setfield(L, -2, "bSpawnerResetCount");
+		Lua::Glue::Push(L, m.bSpawnerNotOnSpawnTimer);
+		lua_setfield(L, -2, "bSpawnerNotOnSpawnTimer");
+		Lua::Glue::Push(L, m.bUseRespawnTime);
+		lua_setfield(L, -2, "bUseRespawnTime");
+		return 1;
+	}
+	int RequestSpawnerDestroyObjects(lua_State* L) {
+		GameMessages::SpawnerDestroyObjects m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "bDieSilent", m.bDieSilent);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.bDieSilent);
+		lua_setfield(L, -2, "bDieSilent");
+		return 1;
+	}
+	int RequestSpawnerIsActive(lua_State* L) {
+		GameMessages::SpawnerIsActive m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.bActive);
+		lua_setfield(L, -2, "bActive");
+		return 1;
+	}
+	int RequestSpawnerGetTotalSpawned(lua_State* L) {
+		GameMessages::SpawnerGetTotalSpawned m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.iSpawned);
+		lua_setfield(L, -2, "iSpawned");
+		return 1;
+	}
+	int RequestSpawnerGetCurrentSpawned(lua_State* L) {
+		GameMessages::SpawnerGetCurrentSpawned m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.iSpawned);
+		lua_setfield(L, -2, "iSpawned");
+		return 1;
+	}
+	int RequestSpawnerGetNumToMaintain(lua_State* L) {
+		GameMessages::SpawnerGetNumToMaintain m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.uiNum);
+		lua_setfield(L, -2, "uiNum");
+		return 1;
+	}
+	int RequestSpawnerGetNumNodes(lua_State* L) {
+		GameMessages::SpawnerGetNumNodes m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.uiNum);
+		lua_setfield(L, -2, "uiNum");
+		return 1;
+	}
+	int RequestSpawnerSetNumToMaintain(lua_State* L) {
+		GameMessages::SpawnerSetNumToMaintain m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "uiNum", m.uiNum);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.uiNum);
+		lua_setfield(L, -2, "uiNum");
+		return 1;
+	}
+	int RequestSpawnerSetMaxToSpawn(lua_State* L) {
+		GameMessages::SpawnerSetMaxToSpawn m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "iNum", m.iNum);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.iNum);
+		lua_setfield(L, -2, "iNum");
+		return 1;
+	}
+	int RequestSpawnerGetMaxToSpawn(lua_State* L) {
+		GameMessages::SpawnerGetMaxToSpawn m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.iNum);
+		lua_setfield(L, -2, "iNum");
+		return 1;
+	}
+	int RequestSpawnerGetRespawnTime(lua_State* L) {
+		GameMessages::SpawnerGetRespawnTime m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.fTime);
+		lua_setfield(L, -2, "fTime");
+		return 1;
+	}
+	int RequestSpawnerSetRespawnTime(lua_State* L) {
+		GameMessages::SpawnerSetRespawnTime m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "fTime", m.fTime);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.fTime);
+		lua_setfield(L, -2, "fTime");
+		return 1;
+	}
+	int RequestSpawnerGetAllObjectIDsSpawned(lua_State* L) {
+		GameMessages::SpawnerGetAllObjectIDsSpawned m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.objects);
+		lua_setfield(L, -2, "objects");
+		return 1;
+	}
+	int RequestSpawnerSpawnNewAtIndex(lua_State* L) {
+		GameMessages::SpawnerSpawnNewAtIndex m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "spawnLocIndex", m.spawnLocIndex);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.spawnLocIndex);
+		lua_setfield(L, -2, "spawnLocIndex");
+		return 1;
+	}
+	int RequestSpawnerSetSpawnTemplateID(lua_State* L) {
+		GameMessages::SpawnerSetSpawnTemplateID m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "iObjTemplate", m.iObjTemplate);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.iObjTemplate);
+		lua_setfield(L, -2, "iObjTemplate");
+		return 1;
+	}
+	int RequestSpawnerGetSpawnTemplateID(lua_State* L) {
+		GameMessages::SpawnerGetSpawnTemplateID m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.iObjTemplate);
+		lua_setfield(L, -2, "iObjTemplate");
+		return 1;
+	}
+	int RequestGetPositionOfSpawner(lua_State* L) {
+		GameMessages::GetPositionOfSpawner m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "nodeID", m.nodeID);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.pos);
+		lua_setfield(L, -2, "pos");
+		Lua::Glue::Push(L, m.nodeID);
+		lua_setfield(L, -2, "nodeID");
+		return 1;
+	}
+	int RequestGetRotationOfSpawner(lua_State* L) {
+		GameMessages::GetRotationOfSpawner m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "nodeID", m.nodeID);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 5);
+		Lua::Glue::Push(L, m.w);
+		lua_setfield(L, -2, "w");
+		Lua::Glue::Push(L, m.x);
+		lua_setfield(L, -2, "x");
+		Lua::Glue::Push(L, m.y);
+		lua_setfield(L, -2, "y");
+		Lua::Glue::Push(L, m.z);
+		lua_setfield(L, -2, "z");
+		Lua::Glue::Push(L, m.nodeID);
+		lua_setfield(L, -2, "nodeID");
+		return 1;
+	}
+	void PushNotifySpawnerOfDeath(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::NotifySpawnerOfDeath&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.objectID);
+		lua_setfield(L, -2, "objectID");
+	}
+	void PushSpawnedObjectLoaded(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::SpawnedObjectLoaded&>(base);
+		lua_createtable(L, 0, 3);
+		Lua::Glue::PushObject(L, m.objectID);
+		lua_setfield(L, -2, "objectID");
+		Lua::Glue::Push(L, m.templateID);
+		lua_setfield(L, -2, "templateID");
+		Lua::Glue::Push(L, m.spawnNode);
+		lua_setfield(L, -2, "spawnNode");
+	}
+	int RequestGetSpawnedObjectSpawnerInfo(lua_State* L) {
+		GameMessages::GetSpawnedObjectSpawnerInfo m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.spawnerID);
+		lua_setfield(L, -2, "spawnerID");
+		Lua::Glue::Push(L, m.spawnerNodeIndex);
+		lua_setfield(L, -2, "spawnerNodeIndex");
+		return 1;
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 	static const std::vector<Callback> callbacks{
 		{ MessageType::Game::TIMER_DONE, "onTimerDone", &PushTimerDone },
 		{ MessageType::Game::COLLISION_PHANTOM, "onCollisionPhantom", &PushCollisionPhantom },
+		{ MessageType::Game::NOTIFY_SPAWNER_OF_DEATH, "onNotifySpawnerOfDeath", &PushNotifySpawnerOfDeath },
+		{ MessageType::Game::SPAWNED_OBJECT_LOADED, "onSpawnedObjectLoaded", &PushSpawnedObjectLoaded },
 	};
 	return callbacks;
 }
@@ -98,6 +418,27 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "GetObjectsInGroup", &RequestGetObjectsInGroup },
 		{ "PlayFXEffect", &SendPlayFXEffect },
 		{ "Teleport", &SendTeleport },
+		{ "SpawnerActivate", &RequestSpawnerActivate },
+		{ "SpawnerDeactivate", &RequestSpawnerDeactivate },
+		{ "SpawnerReset", &RequestSpawnerReset },
+		{ "SpawnerDestroyObjects", &RequestSpawnerDestroyObjects },
+		{ "SpawnerIsActive", &RequestSpawnerIsActive },
+		{ "SpawnerGetTotalSpawned", &RequestSpawnerGetTotalSpawned },
+		{ "SpawnerGetCurrentSpawned", &RequestSpawnerGetCurrentSpawned },
+		{ "SpawnerGetNumToMaintain", &RequestSpawnerGetNumToMaintain },
+		{ "SpawnerGetNumNodes", &RequestSpawnerGetNumNodes },
+		{ "SpawnerSetNumToMaintain", &RequestSpawnerSetNumToMaintain },
+		{ "SpawnerSetMaxToSpawn", &RequestSpawnerSetMaxToSpawn },
+		{ "SpawnerGetMaxToSpawn", &RequestSpawnerGetMaxToSpawn },
+		{ "SpawnerGetRespawnTime", &RequestSpawnerGetRespawnTime },
+		{ "SpawnerSetRespawnTime", &RequestSpawnerSetRespawnTime },
+		{ "SpawnerGetAllObjectIDsSpawned", &RequestSpawnerGetAllObjectIDsSpawned },
+		{ "SpawnerSpawnNewAtIndex", &RequestSpawnerSpawnNewAtIndex },
+		{ "SpawnerSetSpawnTemplateID", &RequestSpawnerSetSpawnTemplateID },
+		{ "SpawnerGetSpawnTemplateID", &RequestSpawnerGetSpawnTemplateID },
+		{ "GetPositionOfSpawner", &RequestGetPositionOfSpawner },
+		{ "GetRotationOfSpawner", &RequestGetRotationOfSpawner },
+		{ "GetSpawnedObjectSpawnerInfo", &RequestGetSpawnedObjectSpawnerInfo },
 	};
 	return methods;
 }

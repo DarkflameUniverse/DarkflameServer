@@ -1,6 +1,7 @@
 #include "LuaGlobals.h"
 
 #include <string>
+#include <vector>
 
 #include "lauxlib.h"
 
@@ -8,6 +9,7 @@
 #include "EntityManager.h"
 #include "Game.h"
 #include "LuaObject.h"
+#include "dZoneManager.h"
 
 namespace {
 	// Methods are called with ':' on GAMEOBJ or the timer object: argument 1 is that object, and is ignored
@@ -51,6 +53,19 @@ namespace {
 		return 1;
 	}
 
+	// LEVEL:GetSpawnerByName(name): the spawner object of that name (the first by object ID when several share it),
+	// or nil
+	int GetSpawnerByName(lua_State* L) {
+		const char* name = luaL_checkstring(L, 2);
+		const auto ids = Game::zoneManager ? Game::zoneManager->GetSpawnerIDsByName(name) : std::vector<LWOOBJID>{};
+		if (ids.empty()) {
+			lua_pushnil(L);
+			return 1;
+		}
+		Lua::Object::Push(L, ids.front());
+		return 1;
+	}
+
 	void SetFunctions(lua_State* L, const luaL_Reg* functions) {
 		for (; functions->name; ++functions) {
 			lua_pushcfunction(L, functions->func);
@@ -78,4 +93,12 @@ void Lua::Globals::Register(lua_State* L) {
 	lua_newtable(L);
 	SetFunctions(L, gameObj);
 	lua_setglobal(L, "GAMEOBJ");
+
+	const luaL_Reg level[] = {
+		{ "GetSpawnerByName", &GetSpawnerByName },
+		{ nullptr, nullptr },
+	};
+	lua_newtable(L);
+	SetFunctions(L, level);
+	lua_setglobal(L, "LEVEL");
 }

@@ -12,6 +12,11 @@
 #include "Entity.h"
 #include "EntityManager.h"
 #include "MovementMessages.h"
+#include "Spawner.h"
+#include "SpawnerMessages.h"
+#include "dZoneManager.h"
+#include "CDClientManager.h"
+#include "CDComponentsRegistryTable.h"
 #include "PossessableComponent.h"
 #include "ScriptComponent.h"
 #include "ScriptMessages.h"
@@ -358,4 +363,109 @@ TEST_F(LuaMessageTests, NotificationWithoutHandler) {
 	other->HandleMsg(msg);
 	EXPECT_FALSE(script->IsDisabled());
 	EXPECT_EQ(other->GetNotificationRequestCount(), 1u);
+}
+
+// A spawner found with LEVEL:GetSpawnerByName answers the spawner messages from Lua as it does from C++
+class LuaSpawnerTests : public LuaMessageTests {
+protected:
+	LWOOBJID spawnerID = LWOOBJID_EMPTY;
+	SpawnerNode* node = nullptr;
+
+	void SetUp() override {
+		LuaMessageTests::SetUp();
+		CDClientDatabase::Connect(":memory:");
+		CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+		CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>().insert_or_assign(static_cast<uint64_t>(4321), 0);
+		SpawnerInfo spawnerInfo{};
+		spawnerInfo.spawnerID = 4400;
+		spawnerInfo.name = "net";
+		spawnerInfo.activeOnLoad = false;
+		spawnerInfo.templateID = 4321;
+		spawnerInfo.amountMaintained = 0;
+		spawnerInfo.respawnTime = 5.0f;
+		node = new SpawnerNode();
+		node->position = NiPoint3(7.0f, 8.0f, 9.0f);
+		spawnerInfo.nodes = { node };
+		spawnerID = Game::zoneManager->MakeSpawner(spawnerInfo);
+	}
+
+	void TearDown() override {
+		Game::zoneManager->RemoveSpawner(spawnerID);
+		LuaMessageTests::TearDown();
+	}
+
+	// The same request sent from C++
+	template<typename Msg>
+	Msg Ask() {
+		Msg msg;
+		msg.Send(spawnerID);
+		return msg;
+	}
+};
+
+TEST_F(LuaSpawnerTests, SpawnerMessagesFromLua) {
+	auto* const script = Attach("L_Spawner", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	ASSERT_NE(Game::entityManager->GetEntity(spawnerID), nullptr);
+	Call(*script, R"(
+local spawner = LEVEL:GetSpawnerByName("net")
+self:SetVar("missing", LEVEL:GetSpawnerByName("none") == nil)
+self:SetVar("found", spawner:GetID() .. ",")
+self:SetVar("wasActive", spawner:SpawnerActivate().bSpawnerWasAlreadyActive)
+self:SetVar("active", spawner:SpawnerIsActive().bActive)
+spawner:SpawnerDeactivate()
+spawner:SpawnerSetNumToMaintain{ uiNum = 3 }
+spawner:SpawnerSetMaxToSpawn{ iNum = 7 }
+spawner:SpawnerSetRespawnTime{ fTime = 2.5 }
+spawner:SpawnerSetSpawnTemplateID{ iObjTemplate = 4321 }
+spawner:SpawnerSpawnNewAtIndex{ spawnLocIndex = 0 }
+self:SetVar("num", spawner:SpawnerGetNumToMaintain().uiNum)
+self:SetVar("nodes", spawner:SpawnerGetNumNodes().uiNum)
+self:SetVar("total", spawner:SpawnerGetTotalSpawned().iSpawned)
+self:SetVar("spawned", #spawner:SpawnerGetAllObjectIDsSpawned().objects)
+self:SetVar("x", spawner:GetPositionOfSpawner().pos.x)
+self:SetVar("w", spawner:GetRotationOfSpawner().w)
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(object->GetVar<bool>(u"missing"));
+	EXPECT_EQ(object->GetVar<std::u16string>(u"found"), GeneralUtils::ASCIIToUTF16(std::to_string(spawnerID) + ","));
+	EXPECT_FALSE(object->GetVar<bool>(u"wasActive"));
+	EXPECT_TRUE(object->GetVar<bool>(u"active"));
+	EXPECT_FALSE(Ask<GameMessages::SpawnerIsActive>().bActive);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"num"), Ask<GameMessages::SpawnerGetNumToMaintain>().uiNum);
+	EXPECT_EQ(Ask<GameMessages::SpawnerGetNumToMaintain>().uiNum, 3u);
+	EXPECT_EQ(Ask<GameMessages::SpawnerGetMaxToSpawn>().iNum, 7);
+	EXPECT_EQ(Ask<GameMessages::SpawnerGetRespawnTime>().fTime, 2.5f);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"nodes"), 1u);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"total"), 1u);
+	EXPECT_EQ(Ask<GameMessages::SpawnerGetTotalSpawned>().iSpawned, 1);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"spawned"), Ask<GameMessages::SpawnerGetAllObjectIDsSpawned>().objects.size());
+	EXPECT_EQ(object->GetVar<uint64_t>(u"x"), 7u);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"w"), 1u);
+}
+
+// A script asking about NotifySpawnerOfDeath on a spawner hears notifyNotifySpawnerOfDeath(self, spawner, msg) when
+// something it spawned dies, with msg.objectID the object that died
+TEST_F(LuaSpawnerTests, NotifySpawnerOfDeathReachesLua) {
+	auto* const script = Attach("L_SpawnerDeath", R"(
+function notifyNotifySpawnerOfDeath(self, spawner, msg)
+	self:SetVar("spawner", spawner:GetID() .. ",")
+	self:SetVar("died", msg.objectID:GetID() .. ",")
+end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local spawner = LEVEL:GetSpawnerByName("net")
+self:SendLuaNotificationRequest{ requestTarget = spawner, messageName = "NotifySpawnerOfDeath" }
+spawner:SpawnerSpawnNewAtIndex{ spawnLocIndex = 0 }
+)");
+	const auto spawned = Ask<GameMessages::SpawnerGetAllObjectIDsSpawned>().objects;
+	ASSERT_EQ(spawned.size(), 1u);
+	auto* const victim = Game::entityManager->GetEntity(spawned[0]);
+	ASSERT_NE(victim, nullptr);
+	victim->Kill();
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"spawner"), GeneralUtils::ASCIIToUTF16(std::to_string(spawnerID) + ","));
+	EXPECT_EQ(object->GetVar<std::u16string>(u"died"), GeneralUtils::ASCIIToUTF16(std::to_string(spawned[0]) + ","));
 }

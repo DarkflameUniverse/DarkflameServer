@@ -58,6 +58,153 @@
 				"useNavmesh": { "member": "bUseNavmesh" },
 				"bSkipAllChecks": { "member": "bSkipAllChecks" }
 			}
+		},
+		{
+			"lua": "SpawnerActivate", "struct": "SpawnerActivate", "get": true,
+			"keys": {
+				"bSpawnerWasAlreadyActive": { "member": "bSpawnerWasAlreadyActive", "out": true },
+				"bSpawnerNotOnSpawnTimer": { "member": "bSpawnerNotOnSpawnTimer", "out": true },
+				"bUseRespawnTime": { "member": "bUseRespawnTime" }
+			}
+		},
+		{
+			"lua": "SpawnerDeactivate", "struct": "SpawnerDeactivate", "get": true
+		},
+		{
+			"lua": "SpawnerReset", "struct": "SpawnerReset", "get": true,
+			"keys": {
+				"bSpawnerResetCount": { "member": "bSpawnerResetCount", "out": true },
+				"bSpawnerNotOnSpawnTimer": { "member": "bSpawnerNotOnSpawnTimer", "out": true },
+				"bUseRespawnTime": { "member": "bUseRespawnTime" }
+			}
+		},
+		{
+			"lua": "SpawnerDestroyObjects", "struct": "SpawnerDestroyObjects", "get": true,
+			"keys": {
+				"bDieSilent": { "member": "bDieSilent" }
+			}
+		},
+		{
+			"lua": "SpawnerIsActive", "struct": "SpawnerIsActive", "get": true,
+			"keys": {
+				"bActive": { "member": "bActive", "out": true }
+			}
+		},
+		{
+			"lua": "SpawnerGetTotalSpawned", "struct": "SpawnerGetTotalSpawned", "get": true,
+			"keys": {
+				"iSpawned": { "member": "iSpawned", "out": true }
+			}
+		},
+		{
+			"lua": "SpawnerGetCurrentSpawned", "struct": "SpawnerGetCurrentSpawned", "get": true,
+			"keys": {
+				"iSpawned": { "member": "iSpawned", "out": true }
+			}
+		},
+		{
+			"lua": "SpawnerGetNumToMaintain", "struct": "SpawnerGetNumToMaintain", "get": true,
+			"keys": {
+				"uiNum": { "member": "uiNum", "out": true }
+			}
+		},
+		{
+			"lua": "SpawnerGetNumNodes", "struct": "SpawnerGetNumNodes", "get": true,
+			"keys": {
+				"uiNum": { "member": "uiNum", "out": true }
+			}
+		},
+		{
+			"lua": "SpawnerSetNumToMaintain", "struct": "SpawnerSetNumToMaintain", "get": true,
+			"keys": {
+				"uiNum": { "member": "uiNum" }
+			}
+		},
+		{
+			"lua": "SpawnerSetMaxToSpawn", "struct": "SpawnerSetMaxToSpawn", "get": true,
+			"keys": {
+				"iNum": { "member": "iNum" }
+			}
+		},
+		{
+			"lua": "SpawnerGetMaxToSpawn", "struct": "SpawnerGetMaxToSpawn", "get": true,
+			"keys": {
+				"iNum": { "member": "iNum", "out": true }
+			}
+		},
+		{
+			"lua": "SpawnerGetRespawnTime", "struct": "SpawnerGetRespawnTime", "get": true,
+			"keys": {
+				"fTime": { "member": "fTime", "out": true }
+			}
+		},
+		{
+			"lua": "SpawnerSetRespawnTime", "struct": "SpawnerSetRespawnTime", "get": true,
+			"keys": {
+				"fTime": { "member": "fTime" }
+			}
+		},
+		{
+			"lua": "SpawnerGetAllObjectIDsSpawned", "struct": "SpawnerGetAllObjectIDsSpawned", "get": true,
+			"keys": {
+				"objects": { "member": "objects", "object": true, "out": true }
+			}
+		},
+		{
+			"lua": "SpawnerSpawnNewAtIndex", "struct": "SpawnerSpawnNewAtIndex", "get": true,
+			"keys": {
+				"spawnLocIndex": { "member": "spawnLocIndex" }
+			}
+		},
+		{
+			"lua": "SpawnerSetSpawnTemplateID", "struct": "SpawnerSetSpawnTemplateID", "get": true,
+			"keys": {
+				"iObjTemplate": { "member": "iObjTemplate" }
+			}
+		},
+		{
+			"lua": "SpawnerGetSpawnTemplateID", "struct": "SpawnerGetSpawnTemplateID", "get": true,
+			"keys": {
+				"iObjTemplate": { "member": "iObjTemplate", "out": true }
+			}
+		},
+		{
+			"lua": "GetPositionOfSpawner", "struct": "GetPositionOfSpawner", "get": true,
+			"keys": {
+				"pos": { "member": "pos", "out": true },
+				"nodeID": { "member": "nodeID" }
+			}
+		},
+		{
+			"lua": "GetRotationOfSpawner", "struct": "GetRotationOfSpawner", "get": true,
+			"keys": {
+				"w": { "member": "w", "out": true },
+				"x": { "member": "x", "out": true },
+				"y": { "member": "y", "out": true },
+				"z": { "member": "z", "out": true },
+				"nodeID": { "member": "nodeID" }
+			}
+		},
+		{
+			"lua": "NotifySpawnerOfDeath", "struct": "NotifySpawnerOfDeath", "callback": true,
+			"keys": {
+				"objectID": { "member": "objectID", "object": true }
+			}
+		},
+		{
+			"lua": "SpawnedObjectLoaded", "struct": "SpawnedObjectLoaded", "callback": true,
+			"keys": {
+				"objectID": { "member": "objectID", "object": true },
+				"templateID": { "member": "templateID" },
+				"spawnNode": { "member": "spawnNode" }
+			}
+		},
+		{
+			"lua": "GetSpawnedObjectSpawnerInfo", "struct": "GetSpawnedObjectSpawnerInfo", "get": true,
+			"keys": {
+				"spawnerID": { "member": "spawnerID", "object": true, "out": true },
+				"spawnerNodeIndex": { "member": "spawnerNodeIndex", "out": true }
+			}
 		}
 	]
 }
