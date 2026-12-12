@@ -6,6 +6,7 @@
 #include "Item.h"
 #include "MovementMessages.h"
 #include "PlayerMessages.h"
+#include "RollerComponent.h"
 #include "SkillComponent.h"
 
 PossessableComponent::PossessableComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
@@ -66,10 +67,18 @@ void PossessableComponent::SetPossessor(const LWOOBJID value) {
 	m_DirtyPossessable = true;
 	if (previous == LWOOBJID_EMPTY || value != LWOOBJID_EMPTY) return;
 	if (auto* const skills = m_Parent->GetComponent<SkillComponent>()) skills->ForgetSkillSetSkills();
+	if (auto* const roller = m_Parent->GetComponent<RollerComponent>()) roller->OnPossessorLeft();
+}
+
+int32_t PossessableComponent::GetSkillSet() const {
+	const auto* const roller = m_Parent->GetComponent<RollerComponent>();
+	if (roller && roller->GetSkillSetID() != 0) return roller->GetSkillSetID();
+	return m_SkillSet;
 }
 
 bool PossessableComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
-	if (event.msg.IsMissionChoice()) return false;
+	// A launcher seats its own user
+	if (event.msg.IsMissionChoice() || m_Parent->GetComponent<RollerComponent>()) return false;
 	auto* const originator = event.user;
 	auto* possessor = originator->GetComponent<PossessorComponent>();
 	if (possessor) {

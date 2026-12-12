@@ -78,7 +78,7 @@ TEST_F(ConstructionOnlyComponentTests, ChoiceBuild) {
 }
 
 // Construction: camera position and look-at (3 floats each), the projectile skill (u32, the client starts at 1348),
-// then the flag of the user block, which is never set. An update is that flag alone.
+// then the flag of the user block, unset while nobody uses it. An update is that flag alone.
 TEST_F(ConstructionOnlyComponentTests, Roller) {
 	Entity entity(15, info);
 	auto* const roller = entity.AddComponent<RollerComponent>(13951);

@@ -37,7 +37,7 @@ public:
 	 * Sets the possessor of this Entity
 	 * @param value the ID of the possessor to set
 	 */
-	// A possessor leaving drops the skill set skills the object had
+	// A possessor leaving tells a launcher on the object (its use ends) and drops the skill set skills it had
 	void SetPossessor(LWOOBJID value);
 
 	/**
@@ -68,7 +68,9 @@ public:
 	 * Returns the skill set ID for this possessable (0 = no skill set)
 	 * @return the skill set ID
 	 */
-	int32_t GetSkillSet() const { return m_SkillSet; };
+	// The skill set its possessor gets: a launcher's, from its skill load out, while one is in use; else its own
+	// (PossessableComponent's skillSet)
+	int32_t GetSkillSet() const;
 
 	/**
 	 * Forcibly depossess the Entity
