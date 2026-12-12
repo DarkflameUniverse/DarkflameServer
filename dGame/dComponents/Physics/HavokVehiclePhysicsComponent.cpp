@@ -12,10 +12,14 @@
 #include "PossessorComponent.h"
 #include "RacingControlComponent.h"
 #include "RacingMessages.h"
+#include "SkillComponent.h"
+#include "CDClientManager.h"
+#include "CDObjectSkillsTable.h"
 
 HavokVehiclePhysicsComponent::HavokVehiclePhysicsComponent(Entity* parent, const int32_t componentID) : PhysicsComponent(parent, componentID) {
 	RegisterMsg(&HavokVehiclePhysicsComponent::OnGetObjectReportInfo);
 	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleNotifyHitImaginationServer);
+	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleNotifyHitWeaponPowerupServer);
 	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleSetWheelLockState);
 	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleNotifyServerAddPassiveBoostAction);
 	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleNotifyServerRemovePassiveBoostAction);
@@ -167,16 +171,11 @@ void HavokVehiclePhysicsComponent::Allocator(Entity& entity, ObjectLoadState& st
 	}
 }
 
-bool HavokVehiclePhysicsComponent::MsgVehicleNotifyHitImaginationServer(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyHitImaginationServer>& event) {
-	auto& vehicle = *m_Parent;
-	auto* pickup = Game::entityManager->GetEntity(event.msg.pickupObjID);
-
-	if (pickup == nullptr) {
-		return false;
-	}
+bool HavokVehiclePhysicsComponent::TakesPickup(const Entity& pickup, const SystemAddress& sysAddr, const bool fromClient) const {
+	const auto& vehicle = *m_Parent;
 
 	// A player reports the pickups their own vehicle drove through
-	if (event.IsFromClient() && !CheatDetection::IsSendersPlayer(vehicle.GetObjectID(), event.sysAddr)) {
+	if (fromClient && !CheatDetection::IsSendersPlayer(vehicle.GetObjectID(), sysAddr)) {
 		LOG("Object %llu (LOT %i) is not the vehicle of the player that reported a pickup for it", vehicle.GetObjectID(), vehicle.GetLOT());
 		return false;
 	}
@@ -184,22 +183,32 @@ bool HavokVehiclePhysicsComponent::MsgVehicleNotifyHitImaginationServer(GameMess
 	// Pickups are objects of a race track, and never a player, a vehicle or the zone's own object
 	const auto* const zoneControl = Game::entityManager->GetZoneControlEntity();
 	if (!zoneControl || !RacingControlComponent::Of(zoneControl)
-		|| pickup == zoneControl || pickup->IsPlayer()
-		|| pickup->GetComponent<PossessableComponent>() || pickup->GetComponent<PossessorComponent>()) {
-		LOG("Object %llu (LOT %i) is not a pickup of a race track", event.msg.pickupObjID, pickup->GetLOT());
+		|| &pickup == zoneControl || pickup.IsPlayer()
+		|| pickup.GetComponent<PossessableComponent>() || pickup.GetComponent<PossessorComponent>()) {
+		LOG("Object %llu (LOT %i) is not a pickup of a race track", pickup.GetObjectID(), pickup.GetLOT());
 		return false;
 	}
+	return true;
+}
 
+Entity* HavokVehiclePhysicsComponent::GetDriver() const {
 	// The sender is the vehicle; credit its driver if it has one.
-	Entity* entity = &vehicle;
-	auto* possessableComponent = entity->GetComponent<PossessableComponent>();
+	auto* const possessableComponent = m_Parent->GetComponent<PossessableComponent>();
+	if (possessableComponent == nullptr) return m_Parent;
+	return Game::entityManager->GetEntity(possessableComponent->GetPossessor());
+}
 
-	if (possessableComponent != nullptr) {
-		entity = Game::entityManager->GetEntity(possessableComponent->GetPossessor());
-
-		if (entity == nullptr) {
-			return true;
-		}
+bool HavokVehiclePhysicsComponent::MsgVehicleNotifyHitImaginationServer(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyHitImaginationServer>& event) {
+	auto* const pickup = Game::entityManager->GetEntity(event.msg.pickupObjID);
+	if (pickup == nullptr) {
+		return false;
+	}
+	if (!TakesPickup(*pickup, event.sysAddr, event.IsFromClient())) {
+		return false;
+	}
+	auto* const entity = GetDriver();
+	if (entity == nullptr) {
+		return true;
 	}
 
 	auto* characterComponent = entity->GetComponent<CharacterComponent>();
@@ -210,6 +219,46 @@ bool HavokVehiclePhysicsComponent::MsgVehicleNotifyHitImaginationServer(GameMess
 	pickup->OnFireEventServerSide(entity, "powerup");
 
 	pickup->Kill(entity);
+	return true;
+}
+
+uint32_t HavokVehiclePhysicsComponent::GetWeaponPowerupSkill(const LOT pickupLot) {
+	for (const auto& entry : CDClientManager::GetTable<CDObjectSkillsTable>()->Get(pickupLot)) {
+		if (entry.castOnType == WEAPON_POWERUP_CAST_ON_TYPE) return entry.skillID;
+	}
+	return 0;
+}
+
+bool HavokVehiclePhysicsComponent::MsgVehicleNotifyHitWeaponPowerupServer(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyHitWeaponPowerupServer>& event) {
+	// The pickup may be gone already: another racer took it first
+	auto* const pickup = Game::entityManager->GetEntity(event.msg.pickupObjID);
+	if (pickup == nullptr) {
+		return false;
+	}
+	if (!TakesPickup(*pickup, event.sysAddr, event.IsFromClient())) {
+		return false;
+	}
+	auto* const driver = GetDriver();
+	if (driver == nullptr) {
+		return true;
+	}
+
+	// What the weapon gives: the pickup's script answers (RACE_*_POWERUP_SERVER); its skill unless the script names one
+	GameMessages::VehicleGetWeaponPowerupStats stats;
+	stats.target = pickup->GetObjectID();
+	pickup->HandleMsg(stats);
+	const auto skillID = stats.iSkillID != -1 ? static_cast<uint32_t>(stats.iSkillID) : GetWeaponPowerupSkill(pickup->GetLOT());
+	if (skillID == 0) {
+		LOG("Object %llu (LOT %i) is not a weapon pickup", pickup->GetObjectID(), pickup->GetLOT());
+		return false;
+	}
+
+	auto* const skillComponent = m_Parent->GetComponent<SkillComponent>();
+	if (skillComponent != nullptr) {
+		skillComponent->AddTemporarySkill(skillID, stats.iTimesCanCast, stats.fTimeSecs, driver->GetSystemAddress());
+	}
+
+	pickup->Kill(driver);
 	return true;
 }
 

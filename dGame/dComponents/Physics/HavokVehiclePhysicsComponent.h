@@ -10,6 +10,7 @@ struct ObjectLoadState;
 
 namespace GameMessages {
 	struct VehicleNotifyHitImaginationServer;
+	struct VehicleNotifyHitWeaponPowerupServer;
 	struct VehicleSetWheelLockState;
 	struct VehicleNotifyServerAddPassiveBoostAction;
 	struct VehicleNotifyServerRemovePassiveBoostAction;
@@ -95,6 +96,15 @@ public:
 	// power-up, and the pickup is used up.
 	bool MsgVehicleNotifyHitImaginationServer(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyHitImaginationServer>& event);
 
+	// The driver's client tells the server it drove through a weapon pickup of the race track (same checks as an
+	// imagination pickup). The pickup's weapon skill (ObjectSkills cast type 6, or what its script answers to
+	// VehicleGetWeaponPowerupStats) becomes the vehicle's temporary skill for the casts or seconds the pickup's script
+	// answers, and the pickup is used up.
+	bool MsgVehicleNotifyHitWeaponPowerupServer(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyHitWeaponPowerupServer>& event);
+
+	// The skill a vehicle weapon pickup gives (its ObjectSkills row with cast type 6); 0 when it gives none
+	static uint32_t GetWeaponPowerupSkill(LOT pickupLot);
+
 	// The driver's client tells the server about its wheels and boosts. Live answered none of them; the wheel lock it
 	// wrote in the vehicle's updates for the other clients.
 	bool MsgVehicleSetWheelLockState(GameMessages::NetGameMsgEvent<GameMessages::VehicleSetWheelLockState>& event);
@@ -107,6 +117,18 @@ public:
 	bool MsgVehicleNotifyServerRemovePassiveBoostAction(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyServerRemovePassiveBoostAction>& event);
 
 private:
+	// Whether a pickup report for this vehicle may be taken: from the vehicle's driver (or the server itself), in a
+	// race, for an object of the track (logged when not)
+	bool TakesPickup(const Entity& pickup, const SystemAddress& sysAddr, bool fromClient) const;
+
+	// Who a pickup credits: the vehicle's driver (nullptr when nobody drives it), or the object itself when it is not
+	// a possessable
+	Entity* GetDriver() const;
+
+	// The ObjectSkills cast type of the skill a vehicle weapon pickup gives (only TEST CAR POWERUP and TEST CAR
+	// LANDMINE POWERUP have it)
+	static constexpr uint32_t WEAPON_POWERUP_CAST_ON_TYPE = 6;
+
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
 	NiPoint3 m_Velocity;
