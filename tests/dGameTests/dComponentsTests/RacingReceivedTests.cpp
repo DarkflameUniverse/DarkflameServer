@@ -446,3 +446,16 @@ TEST_F(RacingReceivedTests, ACarBroughtDownIsWreckedByTheRace) {
 	Game::entityManager->_removeEntity(CAR);
 	Game::zoneManager->_setZoneControlObject(nullptr);
 }
+
+// Where a racer goes when they leave: the race's own world (1203 -> 1200, 1261 -> 1260, ...); a race whose world the
+// server lacks (the gate rush maps 312/314, no zone 310) sends each racer back to their last world that was not an
+// instance (the prototype hub they joined from) when the server has it, else to Nimbus Station
+TEST_F(RacingReceivedTests, ARacerLeavesForTheRacesWorldOrWhereTheyCameFrom) {
+	EXPECT_EQ(RacingControlComponent::ExitZone(1200, 1810, true), 1200u);
+	EXPECT_EQ(RacingControlComponent::ExitZone(1260, 1100, true), 1260u);
+	EXPECT_EQ(RacingControlComponent::ExitZone(0, 1810, true), 1810u);
+	EXPECT_EQ(RacingControlComponent::ExitZone(0, 1810, false), 1200u);
+	EXPECT_EQ(RacingControlComponent::ExitZone(0, 0, false), 1200u);
+	// This test world has no zone 310 and the racer has no last world: Nimbus Station
+	EXPECT_EQ(race->ExitZone(*racer), 1200u);
+}

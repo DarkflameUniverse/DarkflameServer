@@ -3,6 +3,7 @@
  */
 
 #include "RacingControlComponent.h"
+#include "Character.h"
 #include "EffectsMessages.h"
 #include "GeneralUtils.h"
 #include "ReceivedMsg.h"
@@ -63,7 +64,9 @@ RacingControlComponent::RacingControlComponent(Entity* parent, const int32_t com
 	m_EmptyTimer = 0;
 	m_SoloRacing = Game::config->GetValue("solo_racing") == "1";
 
-	m_MainWorld = 1200;
+	// The race's own world (1203 -> 1200); 0 when this server does not have it (a test race), then each racer goes back
+	// where they came from (ExitZone)
+	m_MainWorld = 0;
 	const auto worldID = Game::server->GetZoneID();
 	if (Game::zoneManager->CheckIfAccessibleZone((worldID / 10) * 10)) m_MainWorld = (worldID / 10) * 10;
 
@@ -96,7 +99,7 @@ void RacingControlComponent::OnPlayerLoaded(Entity* player) {
 	// If the race has already started, send the player back to the main world.
 	if (m_Loaded || !vehicle || !TakeCost(player)) {
 		auto* characterComponent = player->GetComponent<CharacterComponent>();
-		if (characterComponent) characterComponent->SendToZone(m_MainWorld);
+		if (characterComponent) characterComponent->SendToZone(ExitZone(*player));
 		return;
 	}
 
@@ -145,7 +148,7 @@ void RacingControlComponent::LoadPlayerVehicle(Entity* player,
 
 		if (characterComponent) {
 			m_LoadedPlayers--;
-			characterComponent->SendToZone(m_MainWorld);
+			characterComponent->SendToZone(ExitZone(*player));
 		}
 		return;
 
@@ -393,6 +396,18 @@ void RacingControlComponent::OnRequestDie(Entity* player, const std::u16string& 
 	}
 }
 
+uint32_t RacingControlComponent::ExitZone(const uint32_t mainWorld, const uint32_t lastNonInstanceZone, const bool lastAccessible) {
+	if (mainWorld != 0) return mainWorld;
+	if (lastNonInstanceZone != 0 && lastAccessible) return lastNonInstanceZone;
+	return 1200;
+}
+
+uint32_t RacingControlComponent::ExitZone(const Entity& player) const {
+	const auto* const character = player.GetCharacter();
+	const uint32_t last = character ? character->GetLastNonInstanceZoneID() : 0;
+	return ExitZone(m_MainWorld, last, m_MainWorld == 0 && last != 0 && Game::zoneManager->CheckIfAccessibleZone(last));
+}
+
 void RacingControlComponent::MoveToLastReset(const RacingPlayerInfo& player, Entity&) {
 	GameMessages::RacingResetPlayerToLastReset resetPlayer;
 	resetPlayer.target = m_Parent->GetObjectID();
@@ -444,7 +459,7 @@ void RacingControlComponent::HandleMessageBoxResponse(Entity* player, int32_t bu
 
 		auto* characterComponent = player->GetComponent<CharacterComponent>();
 
-		if (characterComponent) characterComponent->SendToZone(m_MainWorld);
+		if (characterComponent) characterComponent->SendToZone(ExitZone(*player));
 
 		vehicle->Kill();
 	}
@@ -609,7 +624,7 @@ void RacingControlComponent::Run(float deltaTime) {
 
 				auto* characterComponent = playerEntity->GetComponent<CharacterComponent>();
 
-				if (characterComponent) characterComponent->SendToZone(m_MainWorld);
+				if (characterComponent) characterComponent->SendToZone(ExitZone(*playerEntity));
 			}
 
 			m_LobbyPlayers.clear();
@@ -672,7 +687,7 @@ void RacingControlComponent::Run(float deltaTime) {
 
 				auto* characterComponent = playerEntity->GetComponent<CharacterComponent>();
 
-				if (characterComponent) characterComponent->SendToZone(m_MainWorld);
+				if (characterComponent) characterComponent->SendToZone(ExitZone(*playerEntity));
 			}
 
 			return;

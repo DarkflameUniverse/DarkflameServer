@@ -283,6 +283,14 @@ public:
 	RacingPlayerInfo* GetPlayerData(LWOOBJID playerID);
 
 	/**
+	 * Where a racer goes when they leave the race: the race's own world; when this server does not have it (a test
+	 * race such as the gate rush maps), the player's last world that was not an instance (where they joined the race
+	 * from, the prototype hub) if the server has it; else Nimbus Station
+	 */
+	uint32_t ExitZone(const Entity& player) const;
+	static uint32_t ExitZone(uint32_t mainWorld, uint32_t lastNonInstanceZone, bool lastAccessible);
+
+	/**
 	 * Whether a racer of this race drives the vehicle
 	 */
 	bool IsRacingVehicle(LWOOBJID vehicleID) const;
@@ -332,7 +340,8 @@ protected:
 	uint32_t m_ActivityID;
 
 	/**
-	 * The world the players return to when they finish the race
+	 * The race's own world (the race's zone rounded down to 10: 1203 -> 1200), where racers return when they leave; 0
+	 * when this server does not have it
 	 */
 	uint32_t m_MainWorld;
 
