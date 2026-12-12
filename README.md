@@ -282,6 +282,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   The missile and landmine pickups (LOTs 14012, 14050) come out with them: a car that drives through one gets its
   weapon for the casts the pickup's script gives (missiles 2, landmines 3; the client shows the count), each cast uses
   one, and a racer's car brought down by a missile is wrecked and reset by the race as after any other smash.
+  Leaving a race whose own world the server lacks (the gate rush maps) goes back to the world the racer came from
+  (the prototype hub) instead of Nimbus Station, and a server's own launchpads (a level targetZone) mark the world they
+  launch from as the one to come back to, so the prototype maps' exits return to the hub.
 * **Modular platformer prototype (2026-12-10):** the server scripts of the client's cut modular platformer test
   (scripts\ai\WILD\L_GP_*.lua, LOTs 5850-5951) are ported as the original scripts do them: the console and six
   category controls load their piece sets one piece at a time, the place pieces and trash move the next piece, reset
