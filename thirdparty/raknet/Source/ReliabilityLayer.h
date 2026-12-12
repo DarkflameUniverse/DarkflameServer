@@ -43,6 +43,11 @@ class PluginInterface;
 /// Number of ordered streams available. You can use up to 32 ordered streams
 #define NUMBER_OF_ORDERED_STREAMS 32 // 2^5
 
+// BEGIN CUSTOM CODE
+/// Most bytes of incoming split fragments one connection may hold. A peer that goes over is disconnected.
+/// Must stay well under 512MB so the reassembled bit length can't overflow.
+#define MAX_BUFFERED_RECEIVE_BYTES (32 * 1024 * 1024)
+// END CUSTOM CODE
 #define RESEND_TREE_ORDER 32
 
 #include "BitStream.h"
@@ -223,13 +228,18 @@ private:
 	/// Split the passed packet into chunks under MTU_SIZE bytes (including headers) and save those new chunks
 	void SplitPacket( InternalPacket *internalPacket, int MTUSize );
 
+	// BEGIN CUSTOM CODE
 	/// Insert a packet into the split packet list
-	void InsertIntoSplitPacketList( InternalPacket * internalPacket, RakNetTimeNS time );
+	/// \return false if the packet was rejected. The caller still owns it and must free it.
+	bool InsertIntoSplitPacketList( InternalPacket * internalPacket, RakNetTimeNS time );
+	// END CUSTOM CODE
 
 	/// Take all split chunks with the specified splitPacketId and try to reconstruct a packet. If we can, allocate and return it.  Otherwise return 0
 	InternalPacket * BuildPacketFromSplitPacketList( SplitPacketIdType splitPacketId, RakNetTimeNS time );
 
-	/// Delete any unreliable split packets that have long since expired
+	// BEGIN CUSTOM CODE
+	/// Delete any split packets, reliable or not, that have long since expired
+	// END CUSTOM CODE
 	void DeleteOldUnreliableSplitPackets( RakNetTimeNS time );
 
 	/// Creates a copy of the specified internal packet with data copied from the original starting at dataByteOffset for dataByteLength bytes.
@@ -280,6 +290,10 @@ private:
 	// Used ONLY for RELIABLE_ORDERED
 	// RELIABLE_SEQUENCED just returns the newest one
 	DataStructures::List<DataStructures::LinkedList<InternalPacket*>*> orderingList;
+	// BEGIN CUSTOM CODE
+	// Bytes held in splitPacketChannelList, checked against MAX_BUFFERED_RECEIVE_BYTES
+	unsigned int bufferedReceiveBytes;
+	// END CUSTOM CODE
 	DataStructures::Queue<InternalPacket*> outputQueue;
 	DataStructures::RangeList<MessageNumberType> acknowlegements;
 	int splitMessageProgressInterval;

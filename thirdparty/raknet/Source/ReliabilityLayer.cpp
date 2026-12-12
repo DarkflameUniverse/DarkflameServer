@@ -67,6 +67,13 @@ int SplitPacketIndexComp( SplitPacketIndexType const &key, InternalPacket* const
 	return 1;
 }
 
+// BEGIN CUSTOM CODE
+// What a buffered incoming packet costs against MAX_BUFFERED_RECEIVE_BYTES, counting the struct so tiny packets aren't free
+static unsigned int GetBufferedReceiveSize( const InternalPacket *internalPacket )
+{
+	return (unsigned int) BITS_TO_BYTES( internalPacket->dataBitLength ) + (unsigned int) sizeof( InternalPacket );
+}
+// END CUSTOM CODE
 
 //-------------------------------------------------------------------------------------------------------
 // Constructor
@@ -86,6 +93,9 @@ ReliabilityLayer::ReliabilityLayer() : updateBitStream( DEFAULT_MTU_SIZE + 21 ) 
 	maxSendBPS=minExtraPing=extraPingVariance=0;
 #endif
 
+	// BEGIN CUSTOM CODE
+	bufferedReceiveBytes = 0;
+	// END CUSTOM CODE
 	InitializeVariables();
 }
 
@@ -251,6 +261,10 @@ void ReliabilityLayer::FreeThreadSafeMemory( void )
 	}
 
 	orderingList.Clear();
+
+	// BEGIN CUSTOM CODE
+	bufferedReceiveBytes = 0;
+	// END CUSTOM CODE
 
 	//resendList.ForEachData(DeleteInternalPacket);
 	resendList.Clear();
@@ -685,7 +699,14 @@ bool ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer( const char *buffe
 
 
 						// Check for a rebuilt packet
-						InsertIntoSplitPacketList( internalPacket, time );
+						// BEGIN CUSTOM CODE
+						if ( InsertIntoSplitPacketList( internalPacket, time ) == false )
+						{
+							rakFree(internalPacket->data);
+							internalPacketPool.Release( internalPacket );
+							goto CONTINUE_SOCKET_DATA_PARSE_LOOP;
+						}
+						// END CUSTOM CODE
 
 						// Sequenced
 						internalPacket = BuildPacketFromSplitPacketList( internalPacket->splitPacketId, time );
@@ -734,7 +755,14 @@ bool ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer( const char *buffe
 				if ( internalPacket->reliability != RELIABLE_ORDERED )
 					internalPacket->orderingChannel = 255; // Use 255 to designate not sequenced and not ordered
 
-				InsertIntoSplitPacketList( internalPacket, time );
+				// BEGIN CUSTOM CODE
+				if ( InsertIntoSplitPacketList( internalPacket, time ) == false )
+				{
+					rakFree(internalPacket->data);
+					internalPacketPool.Release( internalPacket );
+					goto CONTINUE_SOCKET_DATA_PARSE_LOOP;
+				}
+				// END CUSTOM CODE
 
 				internalPacket = BuildPacketFromSplitPacketList( internalPacket->splitPacketId, time );
 
@@ -2158,6 +2186,14 @@ InternalPacket* ReliabilityLayer::CreateInternalPacketFromBitStream( RakNet::Bit
 			internalPacketPool.Release( internalPacket );
 			return 0;
 		}
+		// BEGIN CUSTOM CODE
+		// A fragment index outside the count can never complete a set, and a count of 0 isn't a split packet
+		if ( internalPacket->splitPacketIndex >= internalPacket->splitPacketCount )
+		{
+			internalPacketPool.Release( internalPacket );
+			return 0;
+		}
+		// END CUSTOM CODE
 	}
 
 	else
@@ -2465,18 +2501,44 @@ void ReliabilityLayer::SplitPacket( InternalPacket *internalPacket, int MTUSize 
 //-------------------------------------------------------------------------------------------------------
 // Insert a packet into the split packet list
 //-------------------------------------------------------------------------------------------------------
-void ReliabilityLayer::InsertIntoSplitPacketList( InternalPacket * internalPacket, RakNetTimeNS time )
+// BEGIN CUSTOM CODE
+bool ReliabilityLayer::InsertIntoSplitPacketList( InternalPacket * internalPacket, RakNetTimeNS time )
 {
 	bool objectExists;
 	unsigned index;
+	const unsigned int bufferedSize = GetBufferedReceiveSize( internalPacket );
+
+	// Too much is already buffered for this connection. Dropping the fragment would leave a reliable set that never completes, so disconnect.
+	if ( bufferedSize > MAX_BUFFERED_RECEIVE_BYTES - bufferedReceiveBytes )
+	{
+		deadConnection = true;
+		return false;
+	}
+
 	index=splitPacketChannelList.GetIndexFromKey(internalPacket->splitPacketId, &objectExists);
 	if (objectExists==false)
 	{
 		SplitPacketChannel *newChannel = new SplitPacketChannel;
 		index=splitPacketChannelList.Insert(internalPacket->splitPacketId, newChannel, true);
 	}
-	splitPacketChannelList[index]->splitPacketList.Insert(internalPacket->splitPacketIndex, internalPacket, true);
+	else
+	{
+		// The rebuilt packet takes its count, reliability and ordering channel from one fragment, so every fragment has to agree.
+		// A set mixing sequenced and unordered fragments would otherwise come out with ordering channel 255 on the sequenced path.
+		const InternalPacket *first = splitPacketChannelList[index]->splitPacketList[0];
+		if ( first->splitPacketCount != internalPacket->splitPacketCount ||
+			first->reliability != internalPacket->reliability ||
+			first->orderingChannel != internalPacket->orderingChannel )
+			return false;
+	}
+
+	// A duplicate fragment index is rejected instead of leaking
+	if ( splitPacketChannelList[index]->splitPacketList.Insert(internalPacket->splitPacketIndex, internalPacket, false) == (unsigned)-1 )
+		return false;
+
+	bufferedReceiveBytes += bufferedSize;
 	splitPacketChannelList[index]->lastUpdateTime=time;
+// END CUSTOM CODE
 
 	if (splitMessageProgressInterval &&
 		splitPacketChannelList[index]->splitPacketList[0]->splitPacketIndex==0 &&
@@ -2509,6 +2571,9 @@ void ReliabilityLayer::InsertIntoSplitPacketList( InternalPacket * internalPacke
 		memcpy(progressIndicator->data+sizeof(MessageID)+sizeof(unsigned int)*3, splitPacketChannelList[index]->splitPacketList[0]->data, (size_t) BITS_TO_BYTES(splitPacketChannelList[index]->splitPacketList[0]->dataBitLength));
 		outputQueue.Push(progressIndicator);
 	}
+	// BEGIN CUSTOM CODE
+	return true;
+	// END CUSTOM CODE
 }
 
 //-------------------------------------------------------------------------------------------------------
@@ -2547,6 +2612,7 @@ InternalPacket * ReliabilityLayer::BuildPacketFromSplitPacketList( SplitPacketId
 		{
 			for (j=0; j < splitPacketChannelList[i]->splitPacketList.Size(); j++)
 			{
+				bufferedReceiveBytes -= GetBufferedReceiveSize( splitPacketChannelList[i]->splitPacketList[j] );
 				rakFree(splitPacketChannelList[i]->splitPacketList[j]->data);
 				internalPacketPool.Release(splitPacketChannelList[i]->splitPacketList[j]);
 			}
@@ -2572,6 +2638,9 @@ InternalPacket * ReliabilityLayer::BuildPacketFromSplitPacketList( SplitPacketId
 
 		for (j=0; j < splitPacketChannelList[i]->splitPacketList.Size(); j++)
 		{
+			// BEGIN CUSTOM CODE
+			bufferedReceiveBytes -= GetBufferedReceiveSize( splitPacketChannelList[i]->splitPacketList[j] );
+			// END CUSTOM CODE
 			rakFree(splitPacketChannelList[i]->splitPacketList[j]->data);
 			internalPacketPool.Release(splitPacketChannelList[i]->splitPacketList[j]);
 		}
@@ -2584,19 +2653,20 @@ InternalPacket * ReliabilityLayer::BuildPacketFromSplitPacketList( SplitPacketId
 	return 0;
 }
 
-// Delete any unreliable split packets that have long since expired
+// BEGIN CUSTOM CODE
+// Delete any split packets that have long since expired. Reliable sets expire too: a sender that stopped sending fragments
+// for the whole timeout is gone or malicious, and keeping them would let a peer pin memory forever.
 void ReliabilityLayer::DeleteOldUnreliableSplitPackets( RakNetTimeNS time )
 {
 	unsigned i,j;
 	i=0;
 	while (i < splitPacketChannelList.Size())
 	{
-		if (time > splitPacketChannelList[i]->lastUpdateTime + (RakNetTimeNS)timeoutTime*(RakNetTimeNS)1000 &&
-			(splitPacketChannelList[i]->splitPacketList[0]->reliability==UNRELIABLE || splitPacketChannelList[i]->splitPacketList[0]->reliability==UNRELIABLE_SEQUENCED))
+		if (time > splitPacketChannelList[i]->lastUpdateTime + (RakNetTimeNS)timeoutTime*(RakNetTimeNS)1000)
 		{
 			for (j=0; j < splitPacketChannelList[i]->splitPacketList.Size(); j++)
 			{
-				// BEGIN CUSTOM CODE
+				bufferedReceiveBytes -= GetBufferedReceiveSize( splitPacketChannelList[i]->splitPacketList[j] );
 				rakFree(splitPacketChannelList[i]->splitPacketList[j]->data);
 				// END CUSTOM CODE
 				internalPacketPool.Release(splitPacketChannelList[i]->splitPacketList[j]);
