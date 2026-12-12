@@ -1,0 +1,34 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+
+#include "dCommonVars.h"
+#include "lua.h"
+
+class Entity;
+
+/**
+ * Game objects as scripts see them: a proxy holding the object's ID (never the object itself), looked up again on
+ * every use, compared by ID. Methods: GetID, Exists, GetVar, SetVar, DeleteVar. A method name the server doesn't know
+ * logs once and returns nil (scripts treat nil as false).
+ */
+namespace Lua::Object {
+	// Sets up the proxy type in a state (once per state)
+	void Register(lua_State* L);
+
+	void Push(lua_State* L, LWOOBJID id);
+	void Push(lua_State* L, const Entity* entity);
+
+	// The object ID a value names: a proxy, or the text of an ID (what GetID gives)
+	std::optional<LWOOBJID> ToID(lua_State* L, int32_t index);
+
+	// The live object a value names, or nullptr
+	Entity* ToEntity(lua_State* L, int32_t index);
+
+	// Pushes the value of an object var as GetVar gives it (nil when unset)
+	void PushVar(lua_State* L, const Entity& entity, const std::u16string& name);
+
+	// Stores the value at index as an object var, as SetVar does (nil removes it). Raises a Lua error for a nested table.
+	void SetVar(lua_State* L, Entity& entity, const std::u16string& name, int32_t index);
+}

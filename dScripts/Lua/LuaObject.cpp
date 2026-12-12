@@ -1,0 +1,280 @@
+#include "LuaObject.h"
+
+#include <cstdlib>
+#include <set>
+#include <string>
+
+#include "lauxlib.h"
+
+#include "Entity.h"
+#include "EntityManager.h"
+#include "Game.h"
+#include "GeneralUtils.h"
+#include "LDFFormat.h"
+#include "LuaLog.h"
+
+namespace {
+	const char* const PROXY_TYPE = "dlu.object";
+
+	struct Proxy {
+		LWOOBJID id;
+	};
+
+	Proxy* CheckProxy(lua_State* L, int32_t index) {
+		return static_cast<Proxy*>(luaL_checkudata(L, index, PROXY_TYPE));
+	}
+
+	Proxy* TestProxy(lua_State* L, int32_t index) {
+		auto* const p = lua_touserdata(L, index);
+		if (!p || !lua_getmetatable(L, index)) return nullptr;
+		lua_getfield(L, LUA_REGISTRYINDEX, PROXY_TYPE);
+		const bool same = lua_rawequal(L, -1, -2);
+		lua_pop(L, 2);
+		return same ? static_cast<Proxy*>(p) : nullptr;
+	}
+
+	std::u16string CheckVarName(lua_State* L, int32_t index) {
+		// a number key is turned into text, as a string key
+		if (!lua_isstring(L, index)) luaL_argerror(L, index, "var name expected");
+		return GeneralUtils::UTF8ToUTF16(lua_tostring(L, index));
+	}
+
+	// self:GetID(): the ID as text, so it never loses digits in a float
+	int MethodGetID(lua_State* L) {
+		const auto* const proxy = CheckProxy(L, 1);
+		const auto text = std::to_string(proxy->id);
+		lua_pushlstring(L, text.data(), text.size());
+		return 1;
+	}
+
+	int MethodExists(lua_State* L) {
+		const auto* const proxy = CheckProxy(L, 1);
+		lua_pushboolean(L, Game::entityManager && Game::entityManager->GetEntity(proxy->id) != nullptr);
+		return 1;
+	}
+
+	int MethodGetVar(lua_State* L) {
+		CheckProxy(L, 1);
+		auto* const entity = Lua::Object::ToEntity(L, 1);
+		if (!entity || lua_isnoneornil(L, 2)) {
+			lua_pushnil(L);
+			return 1;
+		}
+		Lua::Object::PushVar(L, *entity, CheckVarName(L, 2));
+		return 1;
+	}
+
+	int MethodSetVar(lua_State* L) {
+		CheckProxy(L, 1);
+		auto* const entity = Lua::Object::ToEntity(L, 1);
+		if (!entity) return 0;
+		const auto name = CheckVarName(L, 2);
+		lua_settop(L, 3);
+		Lua::Object::SetVar(L, *entity, name, 3);
+		return 0;
+	}
+
+	int MethodDeleteVar(lua_State* L) {
+		CheckProxy(L, 1);
+		auto* const entity = Lua::Object::ToEntity(L, 1);
+		if (entity) entity->RemoveVar(CheckVarName(L, 2));
+		return 0;
+	}
+
+	// A method the server doesn't have: logged once per name, returns nil
+	int UnknownMethod(lua_State* L) {
+		static std::set<std::string> logged;
+		const char* name = lua_tostring(L, lua_upvalueindex(1));
+		if (name && logged.insert(name).second) LUA_LOG("Lua scripts call %s, which the server doesn't have yet; it returns nil", name);
+		return 0;
+	}
+
+	// proxy.Name: a method, or the stand-in for one the server doesn't have
+	int Index(lua_State* L) {
+		lua_pushvalue(L, 2);
+		lua_rawget(L, lua_upvalueindex(1));
+		if (!lua_isnil(L, -1) || lua_type(L, 2) != LUA_TSTRING) return 1;
+		lua_pop(L, 1);
+		lua_pushvalue(L, 2);
+		lua_pushcclosure(L, &UnknownMethod, 1);
+		return 1;
+	}
+
+	int Equal(lua_State* L) {
+		const auto* const a = TestProxy(L, 1);
+		const auto* const b = TestProxy(L, 2);
+		lua_pushboolean(L, a && b && a->id == b->id);
+		return 1;
+	}
+
+	int ToString(lua_State* L) {
+		const auto* const proxy = CheckProxy(L, 1);
+		const auto text = "object " + std::to_string(proxy->id);
+		lua_pushlstring(L, text.data(), text.size());
+		return 1;
+	}
+
+	void SetNumberVar(lua_State* L, Entity& entity, const std::u16string& name, int32_t index) {
+		// The value as text decides the type: a fraction is a double, a whole number an int64, and a positive whole
+		// number too big for 32 bits is kept as text
+		const std::string text = lua_tostring(L, index);
+		if (text.find_first_of(".,") != std::string::npos) {
+			std::string dotted = text;
+			for (auto& c : dotted) if (c == ',') c = '.';
+			entity.SetVar<double>(name, std::strtod(dotted.c_str(), nullptr));
+			return;
+		}
+		const bool digits = !text.empty() && text.find_first_not_of("0123456789", text[0] == '-' ? 1 : 0) == std::string::npos && text != "-";
+		const int64_t value = std::strtoll(text.c_str(), nullptr, 10);
+		if (digits && text[0] != '-' && (text.size() > 10 || value > UINT32_MAX)) {
+			entity.SetVar<std::string>(name, text);
+			return;
+		}
+		entity.SetVar<uint64_t>(name, static_cast<uint64_t>(value));
+	}
+}
+
+void Lua::Object::Register(lua_State* L) {
+	luaL_newmetatable(L, PROXY_TYPE);
+
+	lua_newtable(L);
+	const luaL_Reg methods[] = {
+		{ "GetID", &MethodGetID },
+		{ "Exists", &MethodExists },
+		{ "GetVar", &MethodGetVar },
+		{ "SetVar", &MethodSetVar },
+		{ "DeleteVar", &MethodDeleteVar },
+		{ nullptr, nullptr },
+	};
+	for (const auto* m = methods; m->name; ++m) {
+		lua_pushcfunction(L, m->func);
+		lua_setfield(L, -2, m->name);
+	}
+	lua_pushcclosure(L, &Index, 1);
+	lua_setfield(L, -2, "__index");
+
+	lua_pushcfunction(L, &Equal);
+	lua_setfield(L, -2, "__eq");
+	lua_pushcfunction(L, &ToString);
+	lua_setfield(L, -2, "__tostring");
+	lua_pushliteral(L, "object");
+	lua_setfield(L, -2, "__metatable");
+	lua_pop(L, 1);
+}
+
+void Lua::Object::Push(lua_State* L, LWOOBJID id) {
+	auto* const proxy = static_cast<Proxy*>(lua_newuserdata(L, sizeof(Proxy)));
+	proxy->id = id;
+	luaL_getmetatable(L, PROXY_TYPE);
+	lua_setmetatable(L, -2);
+}
+
+void Lua::Object::Push(lua_State* L, const Entity* entity) {
+	if (!entity) lua_pushnil(L);
+	else Push(L, entity->GetObjectID());
+}
+
+std::optional<LWOOBJID> Lua::Object::ToID(lua_State* L, int32_t index) {
+	if (const auto* const proxy = TestProxy(L, index)) return proxy->id;
+	if (lua_type(L, index) == LUA_TSTRING) return GeneralUtils::TryParse<LWOOBJID>(lua_tostring(L, index));
+	return std::nullopt;
+}
+
+Entity* Lua::Object::ToEntity(lua_State* L, int32_t index) {
+	const auto id = ToID(L, index);
+	if (!id || !Game::entityManager) return nullptr;
+	return Game::entityManager->GetEntity(*id);
+}
+
+void Lua::Object::PushVar(lua_State* L, const Entity& entity, const std::u16string& name) {
+	const auto& vars = entity.GetSettings().values;
+	const auto it = vars.find(name);
+	if (it == vars.end() || !it->second) {
+		lua_pushnil(L);
+		return;
+	}
+	const auto* const data = it->second.get();
+	switch (data->GetValueType()) {
+	case LDF_TYPE_UTF_16: {
+		const auto text = GeneralUtils::UTF16ToWTF8(static_cast<const LDFData<std::u16string>*>(data)->GetValue());
+		lua_pushlstring(L, text.data(), text.size());
+		break;
+	}
+	case LDF_TYPE_UTF_8: {
+		const auto& text = static_cast<const LDFData<std::string>*>(data)->GetValue();
+		lua_pushlstring(L, text.data(), text.size());
+		break;
+	}
+	case LDF_TYPE_S32:
+		lua_pushnumber(L, static_cast<lua_Number>(static_cast<const LDFData<int32_t>*>(data)->GetValue()));
+		break;
+	case LDF_TYPE_U32:
+		lua_pushnumber(L, static_cast<lua_Number>(static_cast<const LDFData<uint32_t>*>(data)->GetValue()));
+		break;
+	case LDF_TYPE_FLOAT:
+		lua_pushnumber(L, static_cast<lua_Number>(static_cast<const LDFData<float>*>(data)->GetValue()));
+		break;
+	case LDF_TYPE_DOUBLE:
+		lua_pushnumber(L, static_cast<lua_Number>(static_cast<const LDFData<double>*>(data)->GetValue()));
+		break;
+	case LDF_TYPE_U64:
+		lua_pushnumber(L, static_cast<lua_Number>(static_cast<int64_t>(static_cast<const LDFData<uint64_t>*>(data)->GetValue())));
+		break;
+	case LDF_TYPE_BOOLEAN:
+		lua_pushboolean(L, static_cast<const LDFData<bool>*>(data)->GetValue());
+		break;
+	case LDF_TYPE_OBJID:
+		Push(L, static_cast<const LDFData<LWOOBJID>*>(data)->GetValue());
+		break;
+	default:
+		lua_pushnil(L);
+		break;
+	}
+}
+
+void Lua::Object::SetVar(lua_State* L, Entity& entity, const std::u16string& name, int32_t index) {
+	switch (lua_type(L, index)) {
+	case LUA_TNIL:
+	case LUA_TNONE:
+		entity.RemoveVar(name);
+		return;
+	case LUA_TBOOLEAN:
+		entity.SetVar<bool>(name, lua_toboolean(L, index) != 0);
+		return;
+	case LUA_TNUMBER:
+		SetNumberVar(L, entity, name, index);
+		return;
+	case LUA_TSTRING: {
+		// a numeric string is stored as the number; a leading "|" forces text and is dropped
+		if (lua_isnumber(L, index)) {
+			SetNumberVar(L, entity, name, index);
+			return;
+		}
+		std::string_view text(lua_tostring(L, index), lua_objlen(L, index));
+		if (text.starts_with('|')) text.remove_prefix(1);
+		entity.SetVar<std::u16string>(name, GeneralUtils::UTF8ToUTF16(text));
+		return;
+	}
+	case LUA_TTABLE: {
+		// flattened into dotted keys: name.1, name.2 ... or name.key; a table inside it is an error
+		const int32_t table = index > 0 ? index : lua_gettop(L) + index + 1;
+		lua_pushnil(L);
+		while (lua_next(L, table) != 0) {
+			if (lua_type(L, -1) == LUA_TTABLE) luaL_error(L, "storing nested tables is not supported");
+			lua_pushvalue(L, -2);
+			const char* key = lua_tostring(L, -1);
+			const std::u16string fullName = name + u"." + GeneralUtils::UTF8ToUTF16(key ? key : "");
+			lua_pop(L, 1);
+			SetVar(L, entity, fullName, lua_gettop(L));
+			lua_pop(L, 1);
+		}
+		return;
+	}
+	case LUA_TUSERDATA:
+		if (const auto* const proxy = TestProxy(L, index)) entity.SetVar<LWOOBJID>(name, proxy->id);
+		return;
+	default:
+		// functions and other values are ignored
+		return;
+	}
+}

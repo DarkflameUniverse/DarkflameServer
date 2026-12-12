@@ -1,0 +1,154 @@
+#include "LuaScript.h"
+
+#include <fstream>
+#include <sstream>
+
+#include "lauxlib.h"
+
+#include "Entity.h"
+#include "LuaEngine.h"
+#include "LuaLog.h"
+#include "LuaObject.h"
+#include "LuaScriptIndex.h"
+#include "LuaVM.h"
+
+namespace {
+	bool ReadFile(const std::filesystem::path& file, std::string& out) {
+		std::ifstream in(file, std::ios::binary);
+		if (!in) return false;
+		std::stringstream buffer;
+		buffer << in.rdbuf();
+		out = buffer.str();
+		return true;
+	}
+
+	// Marks a module being loaded, to catch a module that requires itself
+	int g_LoadingSentinel = 0;
+
+	// require(name): the module path is scripts\?.lua under the resource root; a module loads once per state, kept by
+	// its name as written
+	int Require(lua_State* L) {
+		const char* name = luaL_checkstring(L, 1);
+		lua_settop(L, 1);
+		lua_getfield(L, LUA_REGISTRYINDEX, "_LOADED");
+		lua_getfield(L, 2, name);
+		if (lua_toboolean(L, -1)) {
+			if (lua_touserdata(L, -1) == &g_LoadingSentinel) return luaL_error(L, "loop or previous error loading module '%s'", name);
+			return 1;
+		}
+		lua_pop(L, 1);
+
+		const auto file = Lua::Engine::GetIndex().FindModule(name);
+		std::string code;
+		if (!file || !ReadFile(*file, code)) return luaL_error(L, "module '%s' not found", name);
+		auto* const vm = Lua::VM::FromState(L);
+		std::string error;
+		if (!vm || !vm->Load(code, std::string(name) + ".lua", error)) return luaL_error(L, "error loading module '%s': %s", name, error.c_str());
+
+		lua_pushlightuserdata(L, &g_LoadingSentinel);
+		lua_setfield(L, 2, name);
+		lua_pushstring(L, name);
+		lua_call(L, 1, 1);
+		if (!lua_isnil(L, -1)) lua_setfield(L, 2, name);
+		lua_getfield(L, 2, name);
+		if (lua_touserdata(L, -1) == &g_LoadingSentinel) {
+			lua_pushboolean(L, 1);
+			lua_pushvalue(L, -1);
+			lua_setfield(L, 2, name);
+		}
+		return 1;
+	}
+}
+
+LuaScript::LuaScript(std::string scriptName, std::filesystem::path file)
+	: m_ScriptName(std::move(scriptName)), m_File(std::move(file)) {}
+
+LuaScript::~LuaScript() = default;
+
+bool LuaScript::Load() {
+	m_Disabled = false;
+	m_DisabledReason.clear();
+	m_VM = std::make_unique<Lua::VM>(m_ScriptName);
+	if (!m_VM->IsValid()) {
+		Disable("load", "no Lua state");
+		return false;
+	}
+
+	std::string code;
+	if (!ReadFile(m_File, code)) {
+		Disable("load", "can't read " + m_File.string());
+		return false;
+	}
+
+	auto* const L = m_VM->State();
+	try {
+		Lua::Object::Register(L);
+		lua_register(L, "require", &Require);
+	} catch (const std::exception& e) {
+		lua_settop(L, 0);
+		Disable("load", e.what());
+		return false;
+	}
+
+	std::string error;
+	if (!m_VM->Run(code, m_ScriptName, error)) {
+		Disable("load", error);
+		return false;
+	}
+	return true;
+}
+
+void LuaScript::Disable(const std::string& where, const std::string& error) {
+	if (m_Disabled) return;
+	m_Disabled = true;
+	m_DisabledReason = where + ": " + error;
+	LUA_LOG("Lua script %s disabled until it is reloaded (%s)", m_ScriptName.c_str(), m_DisabledReason.c_str());
+}
+
+bool LuaScript::HasFunction(const char* name) const {
+	if (m_Disabled || !m_VM || !m_VM->IsValid()) return false;
+	auto* const L = m_VM->State();
+	lua_getglobal(L, name);
+	const bool isFunction = lua_isfunction(L, -1);
+	lua_pop(L, 1);
+	return isFunction;
+}
+
+bool LuaScript::BeginCallback(const char* name, const Entity& self) {
+	if (m_Disabled || !m_VM || !m_VM->IsValid()) return false;
+	auto* const L = m_VM->State();
+	m_CallBase = lua_gettop(L);
+	try {
+		lua_getglobal(L, name);
+		if (!lua_isfunction(L, -1)) {
+			lua_settop(L, m_CallBase);
+			return false;
+		}
+		Lua::Object::Push(L, &self);
+	} catch (const std::exception& e) {
+		AbortCallback(name, e.what());
+		return false;
+	}
+	return true;
+}
+
+bool LuaScript::FinishCallback(const char* name, const Entity& self, int32_t nargs, int32_t nresults) {
+	std::string error;
+	if (m_VM->Call(nargs + 1, nresults, error)) return true;
+	lua_settop(m_VM->State(), m_CallBase);
+	Disable(std::string(name) + " (LOT " + std::to_string(self.GetLOT()) + ", object " + std::to_string(self.GetObjectID()) + ")", error);
+	return false;
+}
+
+void LuaScript::EndCallback(int32_t nresults) {
+	lua_settop(m_VM->State(), m_CallBase);
+}
+
+void LuaScript::AbortCallback(const char* name, const std::string& error) {
+	lua_settop(m_VM->State(), m_CallBase);
+	Disable(name, error);
+}
+
+void LuaScript::OnStartup(Entity* self) {
+	if (self) CallCallback("onStartup", *self);
+}

@@ -356,6 +356,9 @@ public:
 	template<typename T>
 	void SetVar(const std::u16string& name, T value);
 
+	// Removes a var (a script's DeleteVar, or SetVar with nil)
+	void RemoveVar(const std::u16string& name) { m_Settings.values.erase(name); }
+
 	void SendNetworkVar(const std::string& data, const SystemAddress& sysAddr);
 
 	template<typename T>

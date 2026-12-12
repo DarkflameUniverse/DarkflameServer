@@ -47,6 +47,10 @@ add_library(dScripts STATIC
 	$<TARGET_OBJECTS:dScriptsEquipmentTriggers>
 	$<TARGET_OBJECTS:dScriptsZone>
 	"CppScripts.cpp"
+	"Lua/LuaEngine.cpp"
+	"Lua/LuaObject.cpp"
+	"Lua/LuaScript.cpp"
+	"Lua/LuaScriptIndex.cpp"
 	"Lua/LuaVM.cpp"
 )
 target_link_libraries(dScripts PRIVATE dScriptsAI dScriptsServer)

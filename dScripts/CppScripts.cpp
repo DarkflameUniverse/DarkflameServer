@@ -9,6 +9,8 @@
 #include "Game.h"
 #include "Logger.h"
 #include "InvalidScript.h"
+#include "Lua/LuaEngine.h"
+#include "Lua/LuaScript.h"
 
 //VE / AG scripts:
 #include "AgShipPlayerDeathTrigger.h"
@@ -916,21 +918,32 @@ namespace {
 	};
 };
 
+// Which script runs (Lua::Engine has the full rule): a script forced to Lua, then the C++ port, then nothing for an
+// excluded script, then the original Lua file, then nothing
 CppScripts::Script* const CppScripts::GetScript(Entity* parent, const std::string& scriptName) {
-	auto itr = g_Scripts.find(scriptName);
-	if (itr != g_Scripts.end()) {
-		return itr->second;
+	if (Lua::Engine::IsForced(scriptName)) {
+		if (auto* const lua = Lua::Engine::GetScript(scriptName)) return lua;
 	}
 
-	const auto itrTernary = scriptLoader.find(scriptName);
-	Script* script = itrTernary != scriptLoader.cend() ? itrTernary->second() : &InvalidToReturn;
+	auto itr = g_Scripts.find(scriptName);
+	const bool known = itr != g_Scripts.end();
+	Script* script = nullptr;
+	if (known) {
+		script = itr->second;
+	} else {
+		const auto itrTernary = scriptLoader.find(scriptName);
+		script = itrTernary != scriptLoader.cend() ? itrTernary->second() : &InvalidToReturn;
+		g_Scripts[scriptName] = script;
+	}
 
 	if (script == &InvalidToReturn && !scriptName.empty() && !g_ExcludedScripts.contains(scriptName)) {
-		const auto [x, y, z] = parent->GetPosition();
-		LOG_DEBUG("LOT %i at %f %f %f attempted to load CppScript for '%s', but returned InvalidScript.", parent->GetLOT(), x, y, z, scriptName.c_str());
+		if (auto* const lua = Lua::Engine::GetScript(scriptName)) return lua;
+		if (!known) {
+			const auto [x, y, z] = parent->GetPosition();
+			LOG_DEBUG("LOT %i at %f %f %f attempted to load CppScript for '%s', but returned InvalidScript.", parent->GetLOT(), x, y, z, scriptName.c_str());
+		}
 	}
 
-	g_Scripts[scriptName] = script;
 	return script;
 }
 

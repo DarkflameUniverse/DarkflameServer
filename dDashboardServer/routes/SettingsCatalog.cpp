@@ -419,6 +419,13 @@ namespace {
 		c.Add(Bool(WORLD, "contraband_ignore_staff", "Don't check staff", "Accounts with a GM level keep listed items and aren't flagged.", true));
 		c.Add(Bool(WORLD, "contraband_notify_players", "Tell players", "A mail (at login) or a chat message (when received) says which item was removed and why.", true));
 
+		c.AddSection("Lua scripts", "The game's original server scripts, run for objects that have no C++ script. Read when a world starts.");
+		c.Add(Format(Text(WORLD, "lua_scripts_dir", "Scripts folder", "The client's res/scripts, or a folder laid out like it; relative to the server binaries unless absolute. Empty: off.", "", true), eFormat::PATH));
+		c.Add(Text(WORLD, "lua_force_scripts", "Run as Lua anyway", "Comma-separated script paths (as the game names them, scripts\\ai\\...) run from their Lua file even when a C++ script exists, to compare the two.", "", true));
+		c.Add(Bool(WORLD, "lua_force_all", "Run every script as Lua", "Every script that has a Lua file runs from it, C++ script or not.", false, true));
+		c.Add(Unit(Int(WORLD, "lua_instruction_limit", "Instruction limit", "Instructions one script call may run; past it the script is off until reloaded.", "10000000", 1000, std::nullopt, true), "instructions"));
+		c.Add(Unit(Int(WORLD, "lua_memory_limit_mb", "Memory limit", "For all Lua scripts of a world together.", "256", 1, 65536, true), "MB"));
+
 		c.AddSection("Database usage", "The Database usage page. How often the database is measured is the Database usage task's schedule (Tasks page, hourly by default); samples are kept for database_usage_days.");
 		c.Add(Unit(Float(DASHBOARD, "database_disk_warn_percent", "Warn when disk free is under", "An alert (webhooks subscribed to server events) and a warning on the page when the free space on the database's disk drops under this share of the disk. 0: never.", "10", 0, 100), "%"));
 		c.Add(Format(Text(DASHBOARD, "database_disk_path", "Disk to check", "A path on the database's disk, for the free space. Empty: the SQLite file, or a MySQL/MariaDB data directory when mysql_host is this machine; a database on another machine is not checked."), eFormat::PATH));
