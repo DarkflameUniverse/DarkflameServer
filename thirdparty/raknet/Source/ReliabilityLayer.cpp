@@ -370,33 +370,55 @@ bool ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer( const char *buffe
 				return false;
 			}
 
-			for (messageNumber=incomingAcks.ranges[i].minIndex; messageNumber >= incomingAcks.ranges[i].minIndex && messageNumber <= incomingAcks.ranges[i].maxIndex; messageNumber++)
+			// BEGIN CUSTOM CODE
+			// The range comes off the wire, so looping over all of it let one forged range run for billions of iterations,
+			// or forever for [0, 0xFFFFFFFF] since the counter wrapped back to 0. Only messages we sent that are still
+			// awaiting an ack can be acknowledged, so clip the range to that window. Anything outside it was a no-op anyway.
+			// Ignores message number wraparound, which the resend tree's key order doesn't handle either.
+			const DataStructures::Page<MessageNumberType, InternalPacket*, RESEND_TREE_ORDER> *oldestPage = resendList.GetListHead();
+			if ( resendList.IsEmpty() == false && oldestPage != 0 && oldestPage->size > 0 )
 			{
-				hasAcks=true;
+				const MessageNumberType oldestUnacked = oldestPage->keys[ 0 ];
+				const MessageNumberType newestSent = sendMessageNumberIndex - 1;
+				const MessageNumberType lo = incomingAcks.ranges[i].minIndex > oldestUnacked ? incomingAcks.ranges[i].minIndex : oldestUnacked;
+				const MessageNumberType hi = incomingAcks.ranges[i].maxIndex < newestSent ? incomingAcks.ranges[i].maxIndex : newestSent;
 
-				// GOT ACK
+				if ( lo <= hi )
+				{
+					for ( messageNumber = lo; ; messageNumber++ )
+					{
+						// GOT ACK
 
-				// SHOW - ack received
-		//		printf("Got Ack for %i\n",messageNumber);
-				RemovePacketFromResendListAndDeleteOlderReliableSequenced( messageNumber, time );
+						// SHOW - ack received
+				//		printf("Got Ack for %i\n",messageNumber);
+						RemovePacketFromResendListAndDeleteOlderReliableSequenced( messageNumber, time );
 
 #ifdef _DEBUG_LOGGER
-				{
-					char temp[256];
-					sprintf(temp, "%p: Got ack for %i. Resend queue size=%i\n", this, messageNumber, resendQueue.Size());
-					OutputDebugStr(temp);
-				}
+						{
+							char temp[256];
+							sprintf(temp, "%p: Got ack for %i. Resend queue size=%i\n", this, messageNumber, resendQueue.Size());
+							OutputDebugStr(temp);
+						}
 #endif
 
-				if ( resendList.IsEmpty() )
-				{
-					lastAckTime = 0; // Not resending anything so clear this var so we don't drop the connection on not getting any more acks
-				}
-				else
-				{
-					lastAckTime = time; // Just got an ack.  Record when we got it so we know the connection is alive
+						// Stop explicitly so hi == 0xFFFFFFFF can't wrap the counter
+						if ( messageNumber == hi )
+							break;
+					}
 				}
 			}
+
+			// Same as before: any well formed range counts as hearing from the peer, even if none of it was still in flight
+			hasAcks=true;
+			if ( resendList.IsEmpty() )
+			{
+				lastAckTime = 0; // Not resending anything so clear this var so we don't drop the connection on not getting any more acks
+			}
+			else
+			{
+				lastAckTime = time; // Just got an ack.  Record when we got it so we know the connection is alive
+			}
+			// END CUSTOM CODE
 		}
 
 		RakNetTimeNS rst = (RakNetTimeNS) ourSystemTime * (RakNetTimeNS) 1000;
