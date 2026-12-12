@@ -301,8 +301,17 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   game). For it, a world whose activity has two or more teams splits its players into that many local teams (the
   smaller team first) and tells the zone control object (PlayerAddedToLocalTeam), quickbuilds can start built
   (qbStrtBlt), a level's rebuild_reset_time of 0 keeps a built one standing, SetRebuildState puts one up, and an
-  activity timer stopped in its own update no longer runs on. The catapult (LOT 16641) is not ported yet. The map
-  and its UI are not in the client, so a server only has the game with them installed.
+  activity timer stopped in its own update no longer runs on. The map and its UI are not in the client, so a server
+  only has the game with them installed.
+* **Catapults and mount skill sets (2026-12-11):** the Castle Defense catapult (LOT 16641, L_CASTLE_DEFENSE_CANNON_2)
+  works as the client's projectile launcher (roller): using it seats the player in it, they get the skill set of
+  its skill load out's level (the normal shot, or the super shot after building five walls) and fire it where they
+  aim (UseLauncher, SetActiveProjectileSkill, StartLauncher), their aim goes to everyone else
+  (UpdateProjectileLauncherRotation), and leaving or getting off it ends the use (ActivityExit). Every possessed
+  object's skill set now works as the client expects: once the client has the possession, the possessed object gets
+  the set's skills in their action bar slots (AddSkill from the skill set) and the server takes those casts; getting
+  off takes them away. The mini catapult mounts (16884, 16890) get their sets this way. SkillSets and the launcher
+  tables are optional: without them a launcher fires its default skill.
 * **Avant Gardens shooting gallery (2026-12-11):** zone 1103's cannon (L_AG_SG_CANNON_SERVER, the Duck SG Cannon)
   and zone script (L_AG_ZONE_SG_SERVER) run the shared shooting gallery with AG's data: Stromling, Mech and Spiderling
   waves on the map's paths, AG's loot matrices, no muzzle offset, and 1000 points off (never below 0) for each target
