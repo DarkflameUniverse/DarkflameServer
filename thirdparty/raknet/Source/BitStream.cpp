@@ -399,7 +399,10 @@ bool BitStream::ReadAlignedBytesSafeAlloc( char **input, unsigned int &inputLeng
 		inputLength=maxBytesToRead;
 	if (inputLength==0)
 		return true;
-	*input = (char*) rakMalloc( (size_t) BITS_TO_BYTES( inputLength ) );
+	// BEGIN CUSTOM CODE
+	// Changed from BITS_TO_BYTES(inputLength) to inputLength because inputLength is already in bytes, not bits.
+	*input = (char*) rakMalloc( (size_t) inputLength );
+	// END CUSTOM CODE
 	return ReadAlignedBytes((unsigned char*) *input, inputLength);
 }
 // Align the next write and/or read to a byte boundary.  This can be used to 'waste' bits to byte align for efficiency reasons
