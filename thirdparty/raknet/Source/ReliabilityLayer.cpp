@@ -2530,6 +2530,31 @@ InternalPacket * ReliabilityLayer::BuildPacketFromSplitPacketList( SplitPacketId
 
 	if (splitPacketChannelList[i]->splitPacketList.Size()==splitPacketChannelList[i]->splitPacketList[0]->splitPacketCount)
 	{
+		// BEGIN CUSTOM CODE
+		// The allocation below is sized from the summed bit length, but each fragment is copied as whole bytes.
+		// Every fragment except the last must be byte aligned or the copy overruns the buffer, so drop malformed sets.
+		bool malformed = false;
+		for (j=0; j + 1 < splitPacketChannelList[i]->splitPacketList.Size(); j++)
+		{
+			if (splitPacketChannelList[i]->splitPacketList[j]->dataBitLength % 8 != 0)
+			{
+				malformed = true;
+				break;
+			}
+		}
+
+		if (malformed)
+		{
+			for (j=0; j < splitPacketChannelList[i]->splitPacketList.Size(); j++)
+			{
+				rakFree(splitPacketChannelList[i]->splitPacketList[j]->data);
+				internalPacketPool.Release(splitPacketChannelList[i]->splitPacketList[j]);
+			}
+			delete splitPacketChannelList[i];
+			splitPacketChannelList.RemoveAtIndex(i);
+			return 0;
+		}
+		// END CUSTOM CODE
 		// Reconstruct
 		internalPacket = CreateInternalPacketCopy( splitPacketChannelList[i]->splitPacketList[0], 0, 0, time );
 		internalPacket->dataBitLength=0;
