@@ -379,6 +379,8 @@ void RacingControlComponent::OnRequestDie(Entity* player, const std::u16string& 
 
 			auto* destroyableComponent = vehicle->GetComponent<DestroyableComponent>();
 			if (destroyableComponent) destroyableComponent->Resurrect();
+			// A car brought down (a missile) comes back whole
+			if (destroyableComponent) destroyableComponent->SetHealth(static_cast<int32_t>(destroyableComponent->GetMaxHealth()));
 			// Reset imagination to half its current value, rounded up to the nearest value divisible by 10, as it was done in live.
 			if (destroyableComponent) destroyableComponent->SetImagination(respawnImagination);
 			Game::entityManager->SerializeEntity(vehicle);
