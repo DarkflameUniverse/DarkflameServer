@@ -94,6 +94,7 @@ ReliabilityLayer::ReliabilityLayer() : updateBitStream( DEFAULT_MTU_SIZE + 21 ) 
 #endif
 
 	// BEGIN CUSTOM CODE
+	memset( orderingList, 0, sizeof( orderingList ) );
 	bufferedReceiveBytes = 0;
 	// END CUSTOM CODE
 	InitializeVariables();
@@ -240,29 +241,25 @@ void ReliabilityLayer::FreeThreadSafeMemory( void )
 
 	outputQueue.ClearAndForceAllocation( 32 );
 
-	for ( i = 0; i < orderingList.Size(); i++ )
+	// BEGIN CUSTOM CODE
+	for ( i = 0; i < NUMBER_OF_ORDERED_STREAMS; i++ )
 	{
 		if ( orderingList[ i ] )
 		{
-			DataStructures::LinkedList<InternalPacket*>* theList = orderingList[ i ];
-
-			if ( theList )
+			for ( j = 0; j < MAX_ORDERED_PACKET_DISTANCE; j++ )
 			{
-				while ( theList->Size() )
+				if ( orderingList[ i ][ j ] )
 				{
-					internalPacket = orderingList[ i ]->Pop();
-					rakFree(internalPacket->data);
-					//		internalPacketPool.Release( internalPacket );
+					rakFree(orderingList[ i ][ j ]->data);
+					//		internalPacketPool.Release( orderingList[ i ][ j ] );
 				}
-
-				delete theList;
 			}
+
+			rakFree(orderingList[ i ]);
+			orderingList[ i ] = 0;
 		}
 	}
 
-	orderingList.Clear();
-
-	// BEGIN CUSTOM CODE
 	bufferedReceiveBytes = 0;
 	// END CUSTOM CODE
 
@@ -326,8 +323,9 @@ bool ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer( const char *buffe
 
 	//int numberOfAcksInFrame = 0;
 	RakNetTimeNS time;
-	bool indexFound;
-	int count, size;
+	// BEGIN CUSTOM CODE
+	// indexFound, count and size were only used by the old ordering list drain loop
+	// END CUSTOM CODE
 	MessageNumberType holeCount;
 	unsigned i;
 	bool hasAcks=false;
@@ -800,8 +798,10 @@ bool ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer( const char *buffe
 
 				if ( waitingForOrderedPacketReadIndex[ internalPacket->orderingChannel ] == internalPacket->orderingIndex )
 				{
-					// Get the list to hold ordered packets for this stream
-					DataStructures::LinkedList<InternalPacket*> *orderingListAtOrderingStream;
+					// BEGIN CUSTOM CODE
+					// Get the ring buffer holding ordered packets for this stream
+					InternalPacket **orderingBuffer;
+					// END CUSTOM CODE
 					unsigned char orderingChannelCopy = internalPacket->orderingChannel;
 
 					statistics.orderedMessagesInOrder++;
@@ -816,43 +816,25 @@ bool ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer( const char *buffe
 					// Wait for the next ordered packet in sequence
 					waitingForOrderedPacketReadIndex[ orderingChannelCopy ] ++; // This wraps
 
-					orderingListAtOrderingStream = GetOrderingListAtOrderingStream( orderingChannelCopy );
+					// BEGIN CUSTOM CODE
+					// Every buffered packet is less than MAX_ORDERED_PACKET_DISTANCE ahead of the read index, so the slot for the
+					// read index can only hold the packet we're waiting for. Release consecutive packets until there's a gap.
+					orderingBuffer = orderingList[ orderingChannelCopy ];
 
-					if ( orderingListAtOrderingStream != 0)
+					if ( orderingBuffer != 0 )
 					{
-						while ( orderingListAtOrderingStream->Size() > 0 )
+						unsigned int slot = waitingForOrderedPacketReadIndex[ orderingChannelCopy ] % MAX_ORDERED_PACKET_DISTANCE;
+
+						while ( orderingBuffer[ slot ] != 0 )
 						{
-							// Cycle through the list until nothing is found
-							orderingListAtOrderingStream->Beginning();
-							indexFound=false;
-							size=orderingListAtOrderingStream->Size();
-							count=0;
-
-							while (count++ < size)
-							{
-								if ( orderingListAtOrderingStream->Peek()->orderingIndex == waitingForOrderedPacketReadIndex[ orderingChannelCopy ] )
-								{
-									/*
-									RakNet::BitStream temp(orderingListAtOrderingStream->Peek()->data, BITS_TO_BYTES(orderingListAtOrderingStream->Peek()->dataBitLength), false);
-									temp.IgnoreBits(8);
-									unsigned int receivedPacketNumber=0;
-									temp.Read(receivedPacketNumber);
-									printf("Receive: receivedPacketNumber=%i orderingIndex=%i waitingFor=%i\n", receivedPacketNumber, orderingListAtOrderingStream->Peek()->orderingIndex, waitingForOrderedPacketReadIndex[ orderingChannelCopy ]);
-									*/
-
-									//printf("Pushing delayed packet %i with ordering index %i. outputQueue.Size()==%i\n", orderingListAtOrderingStream->Peek()->messageNumber, orderingListAtOrderingStream->Peek()->orderingIndex, outputQueue.Size() );
-									outputQueue.Push( orderingListAtOrderingStream->Pop() );
-									waitingForOrderedPacketReadIndex[ orderingChannelCopy ]++;
-									indexFound=true;
-								}
-								else
-									(*orderingListAtOrderingStream)++;
-							}
-
-							if (indexFound==false)
-								break;
+							bufferedReceiveBytes -= GetBufferedReceiveSize( orderingBuffer[ slot ] );
+							outputQueue.Push( orderingBuffer[ slot ] );
+							orderingBuffer[ slot ] = 0;
+							waitingForOrderedPacketReadIndex[ orderingChannelCopy ]++;
+							slot = waitingForOrderedPacketReadIndex[ orderingChannelCopy ] % MAX_ORDERED_PACKET_DISTANCE;
 						}
 					}
+					// END CUSTOM CODE
 
 					internalPacket = 0;
 				}
@@ -2724,55 +2706,57 @@ InternalPacket * ReliabilityLayer::CreateInternalPacketCopy( InternalPacket *ori
 	return copy;
 }
 
-//-------------------------------------------------------------------------------------------------------
-// Get the specified ordering list
-//-------------------------------------------------------------------------------------------------------
-DataStructures::LinkedList<InternalPacket*> *ReliabilityLayer::GetOrderingListAtOrderingStream( unsigned char orderingChannel )
-{
-	if ( orderingChannel >= orderingList.Size() )
-		return 0;
-
-	return orderingList[ orderingChannel ];
-}
+// BEGIN CUSTOM CODE
+// GetOrderingListAtOrderingStream was removed along with the linked list it returned.
 
 //-------------------------------------------------------------------------------------------------------
-// Add the internal packet to the ordering list in order based on order index
+// Buffer an out of order RELIABLE_ORDERED packet in its stream's ring buffer until the packets before it arrive.
+// Takes ownership of the packet and frees it if it is rejected.
 //-------------------------------------------------------------------------------------------------------
 void ReliabilityLayer::AddToOrderingList( InternalPacket * internalPacket )
 {
-#ifdef _DEBUG
-	assert( internalPacket->orderingChannel < NUMBER_OF_ORDERED_STREAMS );
-#endif
-
-	if ( internalPacket->orderingChannel >= NUMBER_OF_ORDERED_STREAMS )
+	const unsigned char orderingChannel = internalPacket->orderingChannel;
+	if ( orderingChannel >= NUMBER_OF_ORDERED_STREAMS ||
+		// Already delivered. Reliable duplicates are dropped earlier by message number, so only a forged packet gets here.
+		IsOlderOrderedPacket( internalPacket->orderingIndex, waitingForOrderedPacketReadIndex[ orderingChannel ] ) )
 	{
+		rakFree(internalPacket->data);
+		internalPacketPool.Release( internalPacket );
 		return;
 	}
 
-	DataStructures::LinkedList<InternalPacket*> *theList;
+	// The read index is never buffered (it would have been delivered), so the distance here is at least 1 and wraps correctly
+	const OrderingIndexType distance = internalPacket->orderingIndex - waitingForOrderedPacketReadIndex[ orderingChannel ];
+	const unsigned int bufferedSize = GetBufferedReceiveSize( internalPacket );
 
-	if ( internalPacket->orderingChannel >= orderingList.Size() || orderingList[ internalPacket->orderingChannel ] == 0 )
+	// Too far ahead or too much buffered. The packet was already acknowledged, so dropping it would stall the stream forever. Disconnect instead.
+	if ( distance >= MAX_ORDERED_PACKET_DISTANCE || bufferedSize > MAX_BUFFERED_RECEIVE_BYTES - bufferedReceiveBytes )
 	{
-		// Need a linked list in this index
-		orderingList.Replace( new DataStructures::LinkedList<InternalPacket*>, 0, internalPacket->orderingChannel );
-		theList=orderingList[ internalPacket->orderingChannel ];
-	}
-	else
-	{
-		// Have a linked list in this index
-		if ( orderingList[ internalPacket->orderingChannel ]->Size() == 0 )
-		{
-			theList=orderingList[ internalPacket->orderingChannel ];
-		}
-		else
-		{
-			theList = GetOrderingListAtOrderingStream( internalPacket->orderingChannel );
-		}
+		deadConnection = true;
+		rakFree(internalPacket->data);
+		internalPacketPool.Release( internalPacket );
+		return;
 	}
 
-	theList->End();
-	theList->Add(internalPacket);
+	if ( orderingList[ orderingChannel ] == 0 )
+	{
+		orderingList[ orderingChannel ] = (InternalPacket**) rakMalloc( sizeof( InternalPacket* ) * MAX_ORDERED_PACKET_DISTANCE );
+		memset( orderingList[ orderingChannel ], 0, sizeof( InternalPacket* ) * MAX_ORDERED_PACKET_DISTANCE );
+	}
+
+	// Every buffered packet is within MAX_ORDERED_PACKET_DISTANCE of the read index, so an occupied slot means the same ordering index was sent twice
+	const unsigned int slot = internalPacket->orderingIndex % MAX_ORDERED_PACKET_DISTANCE;
+	if ( orderingList[ orderingChannel ][ slot ] != 0 )
+	{
+		rakFree(internalPacket->data);
+		internalPacketPool.Release( internalPacket );
+		return;
+	}
+
+	orderingList[ orderingChannel ][ slot ] = internalPacket;
+	bufferedReceiveBytes += bufferedSize;
 }
+// END CUSTOM CODE
 
 //-------------------------------------------------------------------------------------------------------
 // Inserts a packet into the resend list in order

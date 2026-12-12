@@ -44,7 +44,15 @@ class PluginInterface;
 #define NUMBER_OF_ORDERED_STREAMS 32 // 2^5
 
 // BEGIN CUSTOM CODE
-/// Most bytes of incoming split fragments one connection may hold. A peer that goes over is disconnected.
+/// How far ahead of the next expected ordering index an out of order RELIABLE_ORDERED packet may be buffered, per ordered stream.
+/// A peer that gets further ahead is disconnected. Each stream's buffer is allocated on first use and costs sizeof(void*) times this.
+/// Must be a power of 2 so the ring buffer index stays consistent when the ordering index wraps.
+#define MAX_ORDERED_PACKET_DISTANCE 4096
+#if (MAX_ORDERED_PACKET_DISTANCE & (MAX_ORDERED_PACKET_DISTANCE - 1)) != 0
+#error MAX_ORDERED_PACKET_DISTANCE must be a power of 2
+#endif
+
+/// Most bytes of incoming split fragments and out of order packets one connection may hold. A peer that goes over is disconnected.
 /// Must stay well under 512MB so the reassembled bit length can't overflow.
 #define MAX_BUFFERED_RECEIVE_BYTES (32 * 1024 * 1024)
 // END CUSTOM CODE
@@ -246,11 +254,12 @@ private:
 	/// Does not copy any split data parameters as that information is always generated does not have any reason to be copied
 	InternalPacket * CreateInternalPacketCopy( InternalPacket *original, int dataByteOffset, int dataByteLength, RakNetTimeNS time );
 
-	/// Get the specified ordering list
-	DataStructures::LinkedList<InternalPacket*> *GetOrderingListAtOrderingStream( unsigned char orderingChannel );
+	// BEGIN CUSTOM CODE
+	// GetOrderingListAtOrderingStream was removed along with the linked list it returned.
 
-	/// Add the internal packet to the ordering list in order based on order index
+	/// Buffer an out of order RELIABLE_ORDERED packet until the packets before it arrive. Takes ownership of the packet, and frees it if it is rejected.
 	void AddToOrderingList( InternalPacket * internalPacket );
+	// END CUSTOM CODE
 
 	/// Inserts a packet into the resend list in order
 	void InsertPacketIntoResendList( InternalPacket *internalPacket, RakNetTimeNS time, bool makeCopyOfInternalPacket, bool firstResend );
@@ -289,9 +298,11 @@ private:
 
 	// Used ONLY for RELIABLE_ORDERED
 	// RELIABLE_SEQUENCED just returns the newest one
-	DataStructures::List<DataStructures::LinkedList<InternalPacket*>*> orderingList;
 	// BEGIN CUSTOM CODE
-	// Bytes held in splitPacketChannelList, checked against MAX_BUFFERED_RECEIVE_BYTES
+	// One ring buffer of MAX_ORDERED_PACKET_DISTANCE slots per ordered stream, indexed by orderingIndex % MAX_ORDERED_PACKET_DISTANCE.
+	// Allocated on first use. Replaces an unbounded linked list that took O(n^2) to drain.
+	InternalPacket **orderingList[ NUMBER_OF_ORDERED_STREAMS ];
+	// Bytes held in splitPacketChannelList and orderingList, checked against MAX_BUFFERED_RECEIVE_BYTES
 	unsigned int bufferedReceiveBytes;
 	// END CUSTOM CODE
 	DataStructures::Queue<InternalPacket*> outputQueue;
