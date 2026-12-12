@@ -23,6 +23,9 @@
 #include "dServer.h"
 #include "BitStreamUtils.h"
 #include "eObjectWorldState.h"
+#include "CDClientManager.h"
+#include "CDActivitiesTable.h"
+#include "Character.h"
 #include "ServiceType.h"
 #include "MessageType/Master.h"
 
@@ -58,7 +61,10 @@ void RocketLaunchpadControlComponent::LoadDataFromTemplate() {
 void RocketLaunchpadControlComponent::LoadConfigData() {
 	if (!m_Parent->HasVar(u"rocketLaunchUseDBDefaults") || m_Parent->GetVarAs<bool>(u"rocketLaunchUseDBDefaults")) return;
 
-	if (m_Parent->HasVar(u"targetZone")) m_TargetZone = m_Parent->GetVarAs<int32_t>(u"targetZone");
+	if (m_Parent->HasVar(u"targetZone")) {
+		m_TargetZone = m_Parent->GetVarAs<int32_t>(u"targetZone");
+		m_TargetZoneFromLevel = true;
+	}
 	m_DefaultZone = m_Parent->GetVarAs<int32_t>(u"propertyDefaultTargetZone");
 	m_TargetScene = m_Parent->GetVarAsString(u"targetScene");
 	m_GMLevel = m_Parent->GetVarAs<int32_t>(u"GMLevel");
@@ -114,6 +120,13 @@ void RocketLaunchpadControlComponent::Launch(Entity* originator, LWOMAPID mapId,
 		character->SetTargetScene(m_AltLandingScene);
 	} else {
 		character->SetTargetScene(m_TargetScene);
+	}
+
+	// A pad its level points somewhere (a server's own pads, the prototype hub's) is where the player comes back to:
+	// the exits that send a player to their last world that was not an instance bring them back here
+	if (m_TargetZoneFromLevel) {
+		const auto& here = Game::zoneManager->GetZoneID();
+		if (IsNonInstanceWorld(here.GetMapID(), here.GetCloneID())) character->SetLastNonInstanceZoneID(here.GetMapID());
 	}
 
 	character->SaveXMLToDatabase();
@@ -250,4 +263,11 @@ LWOMAPID RocketLaunchpadControlComponent::GetTargetZone() const {
 
 LWOMAPID RocketLaunchpadControlComponent::GetDefaultZone() const {
 	return m_DefaultZone;
+}
+
+bool RocketLaunchpadControlComponent::IsNonInstanceWorld(const LWOMAPID mapID, const LWOCLONEID cloneID) {
+	if (cloneID != 0) return false;
+	return CDClientManager::GetTable<CDActivitiesTable>()->Query([mapID](const CDActivities& activity) {
+		return activity.instanceMapID == mapID;
+	}).empty();
 }

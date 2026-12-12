@@ -112,6 +112,15 @@ public:
 	 */
 	LWOMAPID GetDefaultZone() const;
 
+public:
+	/**
+	 * Whether a world is one to come back to from an instance: not a clone (a property) and no activity's instance map
+	 * (Activities.instanceMapID: races, survival, the prototype maps)
+	 */
+	static bool IsNonInstanceWorld(LWOMAPID mapID, LWOCLONEID cloneID);
+
+	bool GetTargetZoneFromLevel() const { return m_TargetZoneFromLevel; }
+
 private:
 
 	/**
@@ -123,6 +132,10 @@ private:
 	 * The map that the launchpad goes to
 	 */
 	LWOMAPID m_TargetZone;
+
+	// Whether the pad's level names its zone (rocketLaunchUseDBDefaults off and a targetZone key: a server's own pads,
+	// such as the prototype hub's)
+	bool m_TargetZoneFromLevel{ false };
 
 	/**
 	 * Currently unused

@@ -5,6 +5,8 @@
 #include "Entity.h"
 #include "ObjectMessages.h"
 #include "RocketLaunchpadControlComponent.h"
+#include "CDClientManager.h"
+#include "CDActivitiesTable.h"
 
 #include <gtest/gtest.h>
 
@@ -151,7 +153,33 @@ TEST_F(RocketLaunchTests, APadThatUsesTheTableIgnoresItsLevelKeys) {
 		auto* const component = pad.AddComponent<RocketLaunchpadControlComponent>(16);
 		EXPECT_EQ(component->GetTargetZone(), 1300);
 		EXPECT_EQ(component->GetTargetScene(), "GFLanding");
+		EXPECT_FALSE(component->GetTargetZoneFromLevel()); // a table pad leaves the player's last world alone
 		Entity player(PLAYER, info);
 		EXPECT_FALSE(component->MayLaunch(player)); // the row's precondition, not the level's "none"
 	}
+}
+
+// A pad whose level names its zone (a server's own pad, the prototype hub's) marks the world it launches from as the
+// player's last world that was not an instance, when it is one: not a property, no activity's instance map
+TEST_F(RocketLaunchTests, APadWhoseLevelNamesItsZoneMarksTheWorldToComeBackTo) {
+	MakePadTables();
+	Entity pad(PAD, info);
+	pad.SetVar<bool>(u"rocketLaunchUseDBDefaults", false);
+	pad.SetVar<int32_t>(u"targetZone", 312);
+	EXPECT_TRUE(pad.AddComponent<RocketLaunchpadControlComponent>(16)->GetTargetZoneFromLevel());
+
+	// Off, but no zone of its own: the row's zone, nothing marked
+	Entity rowZone(PAD + 1, info);
+	rowZone.SetVar<bool>(u"rocketLaunchUseDBDefaults", false);
+	EXPECT_FALSE(rowZone.AddComponent<RocketLaunchpadControlComponent>(16)->GetTargetZoneFromLevel());
+
+	auto& activities = CDClientManager::GetEntriesMutable<CDActivitiesTable>();
+	CDActivities race{};
+	race.ActivityID = 990056;
+	race.instanceMapID = 312;
+	activities.push_back(race);
+	EXPECT_TRUE(RocketLaunchpadControlComponent::IsNonInstanceWorld(1810, 0));
+	EXPECT_FALSE(RocketLaunchpadControlComponent::IsNonInstanceWorld(312, 0)); // an activity's instance
+	EXPECT_FALSE(RocketLaunchpadControlComponent::IsNonInstanceWorld(1150, 7)); // a property
+	std::erase_if(activities, [](const CDActivities& activity) { return activity.ActivityID == 990056; });
 }
