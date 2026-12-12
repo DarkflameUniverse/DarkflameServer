@@ -398,3 +398,51 @@ TEST_F(RacingReceivedTests, ASmashedCarKeepsItsDriver) {
 	EXPECT_EQ(possessable->GetPossessor(), RACER);
 	Game::entityManager->_removeEntity(CAR);
 }
+
+// A racer's car brought to no health (a missile's hit) is wrecked by the race, not smashed for good: Die to the car, it
+// stays alive on the server and comes back with Resurrect. A car of no racer is not the race's to wreck.
+TEST_F(RacingReceivedTests, ACarBroughtDownIsWreckedByTheRace) {
+	CDClientDatabase::Connect(":memory:");
+	for (const auto* const table : {
+		"ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER)",
+		"Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL)",
+		"PossessableComponent (id INTEGER, possessionType INTEGER, depossessOnHit INTEGER, skillSet INTEGER)",
+		}) {
+		CDClientDatabase::ExecuteDML(std::string("CREATE TABLE IF NOT EXISTS ") + table + ";");
+	}
+	Game::zoneManager->_setZoneControlObject(raceEntity.get());
+	info.lot = 8092;
+	Entity car(CAR, info);
+	car.AddComponent<PossessableComponent>(-1)->SetPossessor(RACER);
+	auto* const destroyable = car.AddComponent<DestroyableComponent>(-1);
+	destroyable->SetMaxHealth(1.0f);
+	destroyable->SetHealth(1);
+	Game::entityManager->_addEntity(&car);
+
+	const auto hit = Capture([&] { destroyable->Damage(1, CAR + 7, 429); });
+	const auto dies = SentGameMessages<GameMessages::Die>(hit);
+	ASSERT_EQ(dies.size(), 1u);
+	EXPECT_EQ(dies[0].target, CAR);
+	EXPECT_FALSE(destroyable->GetIsDead());
+	EXPECT_EQ(race->GetPlayerData(RACER)->smashedTimes, 1u);
+
+	car.Update(0.0f);
+	const auto back = Capture([&] { car.Update(2.5f); });
+	ASSERT_EQ(SentGameMessages<GameMessages::Resurrect>(back).size(), 1u);
+	EXPECT_EQ(destroyable->GetHealth(), 1);
+
+	// Not a racer's car: smashed
+	info.lot = 8092;
+	Entity stray(CAR + 1, info);
+	stray.AddComponent<PossessableComponent>(-1)->SetPossessor(BYSTANDER);
+	auto* const strayDestroyable = stray.AddComponent<DestroyableComponent>(-1);
+	strayDestroyable->SetMaxHealth(1.0f);
+	strayDestroyable->SetHealth(1);
+	Game::entityManager->_addEntity(&stray);
+	EXPECT_FALSE(strayDestroyable->WreckIfRaceCar());
+	EXPECT_TRUE(destroyable->WreckIfRaceCar());
+
+	Game::entityManager->_removeEntity(CAR + 1);
+	Game::entityManager->_removeEntity(CAR);
+	Game::zoneManager->_setZoneControlObject(nullptr);
+}

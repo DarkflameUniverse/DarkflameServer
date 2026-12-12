@@ -474,6 +474,12 @@ public:
 	void Smash(LWOOBJID source, eKillType killType = eKillType::VIOLENT, const std::u16string& deathType = u"", uint32_t skillID = 0, const DeathDirection& deathDirection = {});
 
 	/**
+	 * A racer's car brought to no health is wrecked by its race (RacingControlComponent::OnRequestDie of its driver:
+	 * it comes back at its last reset), as when its client asks to die. True when it was such a car.
+	 */
+	bool WreckIfRaceCar();
+
+	/**
 	 * The object's death after a smash or a kill (the client's msgDie and Run): the die callbacks, Die to the object
 	 * naming the killer, its spawner told, the object destroyed (a player stays; death behaviour 0 waits for the death
 	 * animation), then the spawners its grpNameQBShowBricks names spawn

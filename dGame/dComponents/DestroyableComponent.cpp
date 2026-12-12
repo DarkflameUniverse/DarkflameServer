@@ -858,7 +858,23 @@ void DestroyableComponent::Damage(uint32_t damage, const LWOOBJID source, uint32
 		return;
 	}
 
+	// A race car brought down (a missile) is wrecked as the race wrecks it when its client asks (RequestDie): it
+	// comes back at its last reset, not smashed for good
+	if (WreckIfRaceCar()) return;
+
 	Smash(source, eKillType::VIOLENT, u"", skillID, deathDirection);
+}
+
+bool DestroyableComponent::WreckIfRaceCar() {
+	auto* const possessable = m_Parent->GetComponent<PossessableComponent>();
+	if (!possessable) return false;
+	auto* const race = RacingControlComponent::Of(Game::zoneManager->GetZoneControlObject());
+	if (!race) return false;
+	if (!race->IsRacingVehicle(m_Parent->GetObjectID())) return false;
+	auto* const driver = Game::entityManager->GetEntity(possessable->GetPossessor());
+	if (!driver) return false;
+	race->OnRequestDie(driver);
+	return true;
 }
 
 void DestroyableComponent::Subscribe(LWOOBJID scriptObjId, CppScripts::Script* scriptToAdd) {

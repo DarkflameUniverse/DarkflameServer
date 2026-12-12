@@ -18,6 +18,10 @@
 #include "ReceivedMsg.h"
 #include "ScriptComponent.h"
 #include "ScriptMessages.h"
+#include "SkillComponent.h"
+#include "SkillMessages.h"
+#include "CDObjectSkillsTable.h"
+#include "ai/RACING/OBJECTS/RaceWeaponPowerupServer.h"
 
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 
@@ -206,4 +210,58 @@ TEST_F(VehicleReceivedTests, AssemblyQueryIsAnsweredForTheDriversCar) {
 
 	// Objects without an assembly take nothing
 	EXPECT_FALSE(Deliver(GameMessages::ModuleAssemblyQueryData{}, *pickup, player.get(), ClientAddress()));
+}
+
+// A weapon pickup (TEST CAR LANDMINE POWERUP): the driver's car gets the pickup's weapon skill for the casts its
+// script answers (3), told to the driver in slot 0, and the pickup is used up
+TEST_F(VehicleReceivedTests, WeaponPickupGivesTheCarItsWeapon) {
+	StartRace();
+	CDClientManager::GetEntriesMutable<CDObjectSkillsTable>().push_back({ 14050, 412, 6, 0 });
+	auto* const skills = vehicle->AddComponent<SkillComponent>(-1);
+	RaceWeaponPowerupServer landmines(3);
+	info.lot = 14050;
+	Entity weapon(PICKUP + 1, info);
+	weapon.AddComponent<ScriptComponent>(-1)->SetScript(&landmines);
+	Game::entityManager->_addEntity(&weapon);
+
+	GameMessages::VehicleNotifyHitWeaponPowerupServer hit;
+	hit.pickupObjID = PICKUP + 1;
+	// Not the driver: nothing
+	EXPECT_FALSE(Deliver(hit, *vehicle, other.get(), OtherAddress()));
+	EXPECT_FALSE(skills->HasTemporarySkill(412));
+
+	const auto sent = Capture([&] { EXPECT_TRUE(Deliver(hit, *vehicle, player.get(), ClientAddress())); });
+	EXPECT_EQ(skills->GetTimesCanCast(412), 3);
+	const auto adds = SentGameMessages<GameMessages::AddSkill>(sent);
+	ASSERT_EQ(adds.size(), 1u);
+	EXPECT_EQ(adds[0].target, VEHICLE);
+	EXPECT_EQ(adds[0].skillID, 412u);
+	EXPECT_EQ(adds[0].iTimesCanCast, 3);
+	EXPECT_TRUE(adds[0].temporary);
+	EXPECT_EQ(static_cast<int32_t>(adds[0].slotID), 0);
+
+	// An object with no weapon skill gives nothing
+	hit.pickupObjID = PICKUP;
+	EXPECT_FALSE(Deliver(hit, *vehicle, player.get(), ClientAddress()));
+	// A pickup already taken by another racer is gone
+	hit.pickupObjID = PICKUP + 9;
+	EXPECT_FALSE(Deliver(hit, *vehicle, player.get(), ClientAddress()));
+
+	Game::entityManager->_removeEntity(PICKUP + 1);
+	std::erase_if(CDClientManager::GetEntriesMutable<CDObjectSkillsTable>(), [](const CDObjectSkills& entry) { return entry.castOnType == 6; });
+}
+
+// The two original pickup scripts' counts: missiles 2, landmines 3
+TEST_F(VehicleReceivedTests, WeaponPickupScriptsAnswerTheirCasts) {
+	for (const int32_t times : { 2, 3 }) {
+		RaceWeaponPowerupServer script(times);
+		info.lot = 14012;
+		Entity weapon(PICKUP + 2, info);
+		weapon.AddComponent<ScriptComponent>(-1)->SetScript(&script);
+		GameMessages::VehicleGetWeaponPowerupStats stats;
+		stats.target = weapon.GetObjectID();
+		weapon.HandleMsg(stats);
+		EXPECT_EQ(stats.iTimesCanCast, times);
+		EXPECT_EQ(stats.iSkillID, -1);
+	}
 }
