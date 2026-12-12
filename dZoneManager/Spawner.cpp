@@ -6,6 +6,7 @@
 #include <functional>
 #include "GeneralUtils.h"
 #include "dZoneManager.h"
+#include "SpawnerMessages.h"
 #include <algorithm>
 #include <ranges>
 
@@ -107,6 +108,10 @@ Entity* Spawner::Spawn(const std::vector<SpawnerNode*>& freeNodes, const bool fo
 		m_EntityInfo.id = 0;
 		m_EntityInfo.spawner = this;
 
+		const auto nodeIt = std::ranges::find(m_Info.nodes, spawnNode);
+		const int32_t nodeIndex = nodeIt != m_Info.nodes.end() ? static_cast<int32_t>(nodeIt - m_Info.nodes.begin()) : -1;
+		m_EntityInfo.spawnerNodeIndex = nodeIndex;
+
 		if (!m_Info.emulated) {
 			m_EntityInfo.spawnerNodeID = spawnNode->nodeID;
 			m_EntityInfo.hasSpawnerNodeID = true;
@@ -124,6 +129,13 @@ Entity* Spawner::Spawn(const std::vector<SpawnerNode*>& freeNodes, const bool fo
 		if (m_Entities.size() == m_Info.amountMaintained) {
 			m_NeedsUpdate = false;
 		}
+
+		// The spawner object hears the object is loaded (the node is -1 when the spawner is not a network)
+		GameMessages::SpawnedObjectLoaded loaded;
+		loaded.objectID = spawnedEntity->GetObjectID();
+		loaded.templateID = spawnedEntity->GetLOT();
+		loaded.spawnNode = m_Info.isNetwork ? nodeIndex : -1;
+		loaded.Send(m_Info.spawnerID);
 
 		for (const auto& cb : m_EntitySpawnedCallbacks) {
 			cb(spawnedEntity);

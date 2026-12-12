@@ -29,6 +29,8 @@ struct EntityInfo {
 
 	bool hasSpawnerNodeID;
 	uint32_t spawnerNodeID;
+	// The index of the spawner node it was spawned at (GetSpawnedObjectSpawnerInfo), -1 when none
+	int32_t spawnerNodeIndex = -1;
 
 	LWOOBJID id;
 	LOT lot;

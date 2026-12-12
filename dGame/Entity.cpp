@@ -25,6 +25,7 @@
 #include "dZoneManager.h"
 #include "Zone.h"
 #include "Spawner.h"
+#include "SpawnerMessages.h"
 #include "UserManager.h"
 #include "dpWorld.h"
 #include "LUTriggers.h"
@@ -191,6 +192,8 @@ Entity::Entity(const LWOOBJID& objectID, const EntityInfo& info, User* parentUse
 	m_SpawnerID = info.spawnerID;
 	m_HasSpawnerNodeID = info.hasSpawnerNodeID;
 	m_SpawnerNodeID = info.spawnerNodeID;
+	m_SpawnerObjectID = info.spawner ? info.spawner->m_Info.spawnerID : LWOOBJID_EMPTY;
+	m_SpawnerNodeIndex = info.spawnerNodeIndex;
 
 	m_PlayerIsReadyForUpdates = info.lot != 1;
 
@@ -487,6 +490,7 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgModularBuildConvertModel);
 	RegisterMsg(&Entity::MsgUnUseBBBModel);
 	RegisterMsg(&Entity::MsgChildRemoved);
+	RegisterMsg(&Entity::MsgGetSpawnedObjectSpawnerInfo);
 	RegisterMsg(&Entity::MsgFireEventServerSide);
 	/**
 	 * Setup groups
@@ -1147,8 +1151,22 @@ void Entity::Kill(Entity* murderer, const eKillType killType) {
 	die.target = m_ObjectID;
 	die.sender = murderer;
 	HandleMsg(die);
-	if (m_Spawner != nullptr) m_Spawner->NotifyOfEntityDeath(m_ObjectID);
+	NotifySpawnerOfDeath();
 	if (!IsPlayer()) Game::entityManager->DestroyEntity(this);
+}
+
+void Entity::NotifySpawnerOfDeath() const {
+	if (m_SpawnerObjectID == LWOOBJID_EMPTY) return;
+	GameMessages::NotifySpawnerOfDeath notify;
+	notify.objectID = m_ObjectID;
+	notify.Send(m_SpawnerObjectID);
+}
+
+bool Entity::MsgGetSpawnedObjectSpawnerInfo(GameMessages::GetSpawnedObjectSpawnerInfo& msg) {
+	if (m_SpawnerObjectID == LWOOBJID_EMPTY) return false;
+	msg.spawnerID = m_SpawnerObjectID;
+	msg.spawnerNodeIndex = m_SpawnerNodeIndex;
+	return true;
 }
 
 void Entity::AddDieCallback(const std::function<void()>& callback) {

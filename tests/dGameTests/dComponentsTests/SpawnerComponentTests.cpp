@@ -222,3 +222,52 @@ TEST_F(SpawnerComponentTests, TheZoneFindsSpawnersByName) {
 	Game::zoneManager->ForgetSpawner(20, &a);
 	Game::zoneManager->ForgetSpawner(30, &c);
 }
+
+// A spawned object knows its spawner object and node: the spawner hears it loaded (SpawnedObjectLoaded) and of its
+// death (NotifySpawnerOfDeath), and the object answers GetSpawnedObjectSpawnerInfo
+TEST_F(SpawnerComponentTests, ASpawnedObjectTalksToItsSpawner) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	auto spawnerInfo = InactiveSpawner(4400);
+	spawnerInfo.templateID = info.lot;
+	spawnerInfo.amountMaintained = 0;
+	spawnerInfo.isNetwork = true;
+	auto* const first = new SpawnerNode();
+	auto* const second = new SpawnerNode();
+	second->nodeID = 1;
+	spawnerInfo.nodes = { first, second };
+	const auto spawnerID = Game::zoneManager->MakeSpawner(spawnerInfo);
+	auto* const spawnerObject = Game::entityManager->GetEntity(spawnerID);
+	ASSERT_NE(spawnerObject, nullptr);
+
+	std::vector<GameMessages::SpawnedObjectLoaded> loaded;
+	spawnerObject->RegisterMsg(MessageType::Game::SPAWNED_OBJECT_LOADED, [&loaded](GameMessages::GameMsg& msg) {
+		loaded.push_back(static_cast<GameMessages::SpawnedObjectLoaded&>(msg));
+		return true;
+	});
+
+	GameMessages::SpawnerSpawnNewAtIndex spawnAt;
+	spawnAt.spawnLocIndex = 1;
+	EXPECT_TRUE(spawnAt.Send(spawnerID));
+	ASSERT_EQ(loaded.size(), 1u);
+	EXPECT_EQ(loaded[0].templateID, info.lot);
+	EXPECT_EQ(loaded[0].spawnNode, 1);
+	auto* const spawned = Game::entityManager->GetEntity(loaded[0].objectID);
+	ASSERT_NE(spawned, nullptr);
+
+	GameMessages::GetSpawnedObjectSpawnerInfo spawnerOf;
+	EXPECT_TRUE(spawnerOf.Send(spawned->GetObjectID()));
+	EXPECT_EQ(spawnerOf.spawnerID, spawnerID);
+	EXPECT_EQ(spawnerOf.spawnerNodeIndex, 1);
+
+	spawned->Kill();
+	GameMessages::SpawnerGetCurrentSpawned current;
+	EXPECT_TRUE(current.Send(spawnerID));
+	EXPECT_EQ(current.iSpawned, 0);
+	GameMessages::SpawnerGetTotalSpawned total;
+	total.Send(spawnerID);
+	EXPECT_EQ(total.iSpawned, 1);
+
+	Game::zoneManager->RemoveSpawner(spawnerID);
+}

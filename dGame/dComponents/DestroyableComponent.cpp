@@ -1088,7 +1088,7 @@ void DestroyableComponent::Die(Entity* const murderer, const eKillType killType)
 	die.sender = murderer;
 	m_Parent->HandleMsg(die);
 
-	if (auto* const spawner = m_Parent->GetSpawner()) spawner->NotifyOfEntityDeath(m_Parent->GetObjectID());
+	m_Parent->NotifySpawnerOfDeath();
 
 	if (!m_Parent->IsPlayer()) {
 		// Live waited a hard coded 12 seconds for death animations of type 0 before networking destruction!

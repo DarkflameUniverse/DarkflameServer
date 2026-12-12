@@ -36,6 +36,7 @@ namespace GameMessages {
 	struct UnUseBBBModel;
 	struct RequestUse;
 	struct ChildRemoved;
+	struct GetSpawnedObjectSpawnerInfo;
 	struct ZoneLoadedInfo;
 };
 
@@ -107,6 +108,12 @@ public:
 	Spawner* GetSpawner() const { return m_Spawner; }
 
 	LWOOBJID GetSpawnerID() const { return m_SpawnerID; }
+
+	// The spawner object that made this one (LWOOBJID_EMPTY when none); GetSpawnerID is what clients are told
+	LWOOBJID GetSpawnerObjectID() const { return m_SpawnerObjectID; }
+
+	// The object tells its spawner it died (NotifySpawnerOfDeath)
+	void NotifySpawnerOfDeath() const;
 
 	const LwoNameValue& GetSettings() const { return m_Settings; }
 
@@ -204,6 +211,8 @@ public:
 	bool MsgModularBuildConvertModel(GameMessages::NetGameMsgEvent<GameMessages::ModularBuildConvertModel>& event);
 	bool MsgUnUseBBBModel(GameMessages::NetGameMsgEvent<GameMessages::UnUseBBBModel>& event);
 	bool MsgChildRemoved(GameMessages::ChildRemoved& msg);
+	// The spawner object that made this one and the index of its node
+	bool MsgGetSpawnedObjectSpawnerInfo(GameMessages::GetSpawnedObjectSpawnerInfo& msg);
 	// A client's script fired an event at this object's server script (FireEventServerSide). The object's only handler
 	// (the client's request protocol: one per object): a launchpad's "ZonePlayer" sends on the player it launched, an entrance's
 	// "CancelLaunch" takes the player's rocket off, then the script hears of it (OnFireEventServerSide, not the
@@ -477,6 +486,8 @@ private:
 
 	bool m_HasSpawnerNodeID;
 	uint32_t m_SpawnerNodeID;
+	LWOOBJID m_SpawnerObjectID = LWOOBJID_EMPTY;
+	int32_t m_SpawnerNodeIndex = -1;
 
 	Character* m_Character;
 
