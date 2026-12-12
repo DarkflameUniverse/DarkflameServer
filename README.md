@@ -561,7 +561,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   l_zone_teleport_to_tree). Since 2026-12-12: notification requests (`SendLuaNotificationRequest` /
   `notify<Name>`), spawners (`LEVEL:GetSpawnerByName` and every spawner message, `notifyNotifySpawnerOfDeath`),
   flattened-table GetVar, booleans-only bool fields, GetObjectsInGroup in join order with ignoreSelf, and Teleport
-  with the original keys and defaults, sent only to the owning client.
+  with the original keys and defaults, sent only to the owning client. A Lua script that turns itself off falls back
+  to its C++ port (when there is one) for every object running it; `/luamissing` and the world's shutdown log list
+  the script API Lua scripts asked for that the server doesn't have yet. Added from the ranked missing list:
+  GAMEOBJ:GetZoneControlID, LEVEL:GetCurrentZoneID, PlayAnimation, StopFXEffect, NotifyClientObject, IsDead, GetFlag,
+  GetMissionState, GetLOT.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
