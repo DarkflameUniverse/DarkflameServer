@@ -1284,6 +1284,11 @@ void Entity::CancelTimer(const std::string& name) {
 	}
 }
 
+void Entity::CancelTimersNamed(const std::string& name) {
+	std::erase_if(m_Timers, [&name](const EntityTimer& timer) { return timer == name; });
+	std::erase_if(m_PendingTimers, [&name](const EntityTimer& timer) { return timer == name; });
+}
+
 void Entity::CancelAllTimers() {
 	// The script's OnStartup was one of them: it will not come
 	m_ScriptStartupPending = false;
@@ -1649,6 +1654,19 @@ void Entity::CancelNotificationRequest(const LWOOBJID requester, const MessageTy
 	std::erase(m_NotificationRequests, NotificationRequest{ requester, msgId, script });
 	if (std::ranges::any_of(m_NotificationRequests, [requester](const NotificationRequest& r) { return r.requester == requester; })) return;
 	if (auto* const requesterEntity = Game::entityManager ? Game::entityManager->GetEntity(requester) : nullptr) requesterEntity->ForgetNotificationTarget(m_ObjectID);
+}
+
+void Entity::CancelNotificationRequestsBy(CppScripts::Script* const script) {
+	// a copy: cancelling the last request on a target forgets it
+	const auto targets = m_NotificationTargets;
+	for (const auto targetID : targets) {
+		auto* const target = Game::entityManager ? Game::entityManager->GetEntity(targetID) : nullptr;
+		if (!target) continue;
+		const auto requests = target->m_NotificationRequests;
+		for (const auto& request : requests) {
+			if (request.requester == m_ObjectID && request.script == script) target->CancelNotificationRequest(m_ObjectID, request.msgId, script);
+		}
+	}
 }
 
 void Entity::DropNotificationRequestsFrom(const LWOOBJID requester) {

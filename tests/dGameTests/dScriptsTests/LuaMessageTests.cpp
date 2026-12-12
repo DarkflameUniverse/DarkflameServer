@@ -513,3 +513,100 @@ end
 	EXPECT_EQ(list[1].kind, "method");
 	Lua::Missing::Clear();
 }
+
+// A forced Lua script that turns itself off hands its objects to the script's C++ port
+class LuaFallbackTests : public LuaMessageTests {
+protected:
+	// The geyser's C++ port starts the timers startSkill and killSelf in its OnStartup
+	static constexpr const char* GEYSER = "scripts\\ai\\FV\\L_FV_MAELSTROM_GEYSER.lua";
+
+	LuaScript* AttachForced(const std::string& relative, const std::string& scriptName, const std::string& code) {
+		WriteFile(dir / relative, code);
+		Lua::Engine::Settings settings;
+		settings.scriptsDir = dir.Path();
+		settings.forceAll = true;
+		Lua::Engine::Configure(settings);
+		auto* const script = dynamic_cast<LuaScript*>(CppScripts::GetScript(object.get(), scriptName));
+		if (!script) return nullptr;
+		object->AddComponent<ScriptComponent>(-1)->SetScript(script);
+		return script;
+	}
+
+	// The fallback happens a frame after the error; timers started then run a frame later
+	void Frames() {
+		for (int i = 0; i < 3; i++) object->Update(0.0f);
+	}
+
+	CppScripts::Script* Running() { return object->GetComponent<ScriptComponent>()->GetScript(); }
+};
+
+TEST_F(LuaFallbackTests, OnStartupErrorFallsBack) {
+	auto* const script = AttachForced("ai/FV/L_FV_MAELSTROM_GEYSER.lua", GEYSER, R"(
+function onStartup(self)
+	GAMEOBJ:GetTimer():AddTimerWithCancel(30, "luaTimer", self)
+	GAMEOBJ:NotThereYet()
+end
+)");
+	ASSERT_NE(script, nullptr);
+	script->OnStartup(object.get());
+	EXPECT_TRUE(script->IsDisabled());
+	// not inside the dispatch the error happened in
+	EXPECT_EQ(Running(), script);
+	Frames();
+	auto* const cpp = CppScripts::GetCppScript(GEYSER);
+	ASSERT_NE(cpp, nullptr);
+	EXPECT_EQ(Running(), cpp);
+	EXPECT_TRUE(object->HasTimer("startSkill"));
+	EXPECT_TRUE(object->HasTimer("killSelf"));
+	EXPECT_FALSE(object->HasTimer("luaTimer"));
+	// objects made from now on get the C++ script at once
+	EXPECT_EQ(CppScripts::GetScript(other.get(), GEYSER), cpp);
+}
+
+TEST_F(LuaFallbackTests, LaterCallbackErrorFallsBack) {
+	auto* const script = AttachForced("ai/FV/L_FV_MAELSTROM_GEYSER.lua", GEYSER, R"(
+function onStartup(self)
+	GAMEOBJ:GetTimer():AddTimerWithCancel(30, "luaTimer", self)
+	self:SendLuaNotificationRequest{ requestTarget = GAMEOBJ:GetObjectByID('1152921504606847074'), messageName = "CollisionPhantom" }
+end
+function onCollisionPhantom(self, msg)
+	error("broken")
+end
+)");
+	ASSERT_NE(script, nullptr);
+	script->OnStartup(object.get());
+	object->Update(0.0f);
+	EXPECT_TRUE(object->HasTimer("luaTimer"));
+	EXPECT_EQ(other->GetNotificationRequestCount(), 1u);
+
+	GameMessages::CollisionPhantom msg;
+	msg.target = OBJECT;
+	msg.other = player.get();
+	object->HandleMsg(msg);
+	EXPECT_TRUE(script->IsDisabled());
+	Frames();
+	EXPECT_EQ(Running(), CppScripts::GetCppScript(GEYSER));
+	EXPECT_FALSE(object->HasTimer("luaTimer"));
+	EXPECT_EQ(other->GetNotificationRequestCount(), 0u);
+	EXPECT_TRUE(object->HasTimer("startSkill"));
+}
+
+TEST_F(LuaFallbackTests, NoCppScriptNoFallback) {
+	auto* const script = AttachForced("ai/DLU_TEST/L_NO_PORT.lua", "scripts\\ai\\DLU_TEST\\L_NO_PORT.lua", "function onStartup(self) error('broken') end\n");
+	ASSERT_NE(script, nullptr);
+	EXPECT_EQ(CppScripts::GetCppScript("scripts\\ai\\DLU_TEST\\L_NO_PORT.lua"), nullptr);
+	script->OnStartup(object.get());
+	EXPECT_TRUE(script->IsDisabled());
+	Frames();
+	EXPECT_EQ(Running(), script);
+}
+
+// A Lua file that doesn't load never runs: the object gets the C++ script straight away
+TEST_F(LuaFallbackTests, FailedLoadUsesCpp) {
+	WriteFile(dir / "ai/FV/L_FV_MAELSTROM_GEYSER.lua", "function onStartup(self\n");
+	Lua::Engine::Settings settings;
+	settings.scriptsDir = dir.Path();
+	settings.forceAll = true;
+	Lua::Engine::Configure(settings);
+	EXPECT_EQ(CppScripts::GetScript(object.get(), GEYSER), CppScripts::GetCppScript(GEYSER));
+}

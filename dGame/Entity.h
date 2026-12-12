@@ -240,6 +240,8 @@ public:
 	void CancelNotificationRequest(LWOOBJID requester, MessageType::Game msgId, CppScripts::Script* script);
 	// How many notification requests are on this object (tests)
 	uint32_t GetNotificationRequestCount() const { return static_cast<uint32_t>(m_NotificationRequests.size()); }
+	// Cancels every request this object made through that script, on every target
+	void CancelNotificationRequestsBy(CppScripts::Script* script);
 	// Tells the scripts subscribed to "CelebrationCompleted" that this player's celebration ended
 	void NotifyCelebrationCompleted();
 	// Tells the scripts subscribed to this rail activator ("PlayerRailArrivedNotification") of a rider's arrival
@@ -266,6 +268,8 @@ public:
 	void Preshutdown();
 	void CancelAllTimers();
 	void CancelTimer(const std::string& name);
+	// Every timer of that name, running or starting next frame
+	void CancelTimersNamed(const std::string& name);
 
 	void AddToGroup(const std::string& group);
 	// When the object joined a group, for listing a group in join order: groups it had from the start count from

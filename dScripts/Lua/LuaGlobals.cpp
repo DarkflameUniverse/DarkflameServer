@@ -9,6 +9,7 @@
 #include "EntityManager.h"
 #include "Game.h"
 #include "LuaObject.h"
+#include "LuaScript.h"
 #include "dZoneManager.h"
 
 namespace {
@@ -19,7 +20,9 @@ namespace {
 		const auto time = static_cast<float>(luaL_checknumber(L, 2));
 		const char* name = luaL_checkstring(L, 3);
 		auto* const entity = Lua::Object::ToEntity(L, 4);
-		if (entity) entity->AddTimer(name, time);
+		if (!entity) return 0;
+		entity->AddTimer(name, time);
+		if (auto* const script = LuaScript::FromState(L)) script->NoteTimer(entity->GetObjectID(), name);
 		return 0;
 	}
 

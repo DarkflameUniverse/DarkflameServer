@@ -250,6 +250,9 @@ namespace CppScripts {
 
 	Script* const GetScript(Entity* parent, const std::string& scriptName);
 
+	// The C++ port of a script path, or nullptr when there is none (the Lua engine falls back to it)
+	Script* GetCppScript(const std::string& scriptName);
+
 	// Get the invalid script.  Would be a static variable of the namespace, but that would be
 	// more cluttery to use.  Also this allows us to control where this invalid script is defined and initialized
 	// since we dont want anyone externally modifying it.

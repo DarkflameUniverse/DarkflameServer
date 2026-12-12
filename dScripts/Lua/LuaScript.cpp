@@ -7,6 +7,10 @@
 #include "lauxlib.h"
 
 #include "Entity.h"
+#include "EntityManager.h"
+#include "Game.h"
+#include "ScriptComponent.h"
+#include "eReplicaComponentType.h"
 #include "LuaEngine.h"
 #include "LuaGlobals.h"
 #include "LuaMessages.h"
@@ -163,6 +167,7 @@ void LuaScript::Disable(const std::string& where, const std::string& error) {
 	m_Disabled = true;
 	m_DisabledReason = where + ": " + error;
 	Lua::Missing::NoteError(error, m_ScriptName);
+	FallBack();
 	LUA_LOG("Lua script %s disabled until it is reloaded (%s)", m_ScriptName.c_str(), m_DisabledReason.c_str());
 }
 
@@ -251,4 +256,29 @@ LuaScript* LuaScript::FromState(lua_State* L) {
 	auto* const script = static_cast<LuaScript*>(lua_touserdata(L, -1));
 	lua_pop(L, 1);
 	return script;
+}
+
+void LuaScript::FallBack() {
+	auto* const cpp = CppScripts::GetCppScript(m_ScriptName);
+	if (!cpp) return;
+	LUA_LOG("Lua script %s is off; its C++ script runs instead", m_ScriptName.c_str());
+	if (!Game::entityManager) return;
+	for (auto* const entity : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPT)) {
+		auto* const component = entity->GetComponent<ScriptComponent>();
+		if (!component || component->GetScript() != this) continue;
+		entity->AddCallbackTimer(0, [this, entity, cpp]() { SwitchToCpp(*entity, *cpp); });
+	}
+}
+
+void LuaScript::SwitchToCpp(Entity& entity, CppScripts::Script& cpp) {
+	auto* const component = entity.GetComponent<ScriptComponent>();
+	if (!component || component->GetScript() != this) return;
+	if (const auto it = m_TimerNames.find(entity.GetObjectID()); it != m_TimerNames.end()) {
+		for (const auto& name : it->second) entity.CancelTimersNamed(name);
+		m_TimerNames.erase(it);
+	}
+	entity.CancelNotificationRequestsBy(this);
+	const bool startupToCome = entity.IsScriptStartupPending();
+	component->SetScript(&cpp);
+	if (!startupToCome) cpp.OnStartup(&entity);
 }

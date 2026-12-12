@@ -2,10 +2,13 @@
 
 #include <exception>
 #include <filesystem>
+#include <map>
+#include <set>
 #include <memory>
 #include <string>
 
 #include "CppScripts.h"
+#include "dCommonVars.h"
 #include "lua.h"
 #include "LuaVM.h"
 
@@ -36,8 +39,14 @@ public:
 	const std::string& GetDisabledReason() const { return m_DisabledReason; }
 	Lua::VM* GetVM() const { return m_VM.get(); }
 
-	// Stops the script until it is reloaded, logged once
+	/**
+	 * Stops the script until it is reloaded, logged once. When the script has a C++ port, every object running it
+	 * moves to the C++ script next frame (see FallBack).
+	 */
 	void Disable(const std::string& where, const std::string& error);
+
+	// A timer the script started on an object (timer:AddTimerWithCancel), cancelled if the object falls back to C++
+	void NoteTimer(LWOOBJID object, const std::string& name) { m_TimerNames[object].insert(name); }
 
 	// Whether the script defines a global function of this name
 	bool HasFunction(const char* name) const;
@@ -76,7 +85,18 @@ private:
 	void EndCallback(int32_t nresults);
 	void AbortCallback(const char* name, const std::string& error);
 
+	/**
+	 * The script turned itself off: objects running it move to its C++ port, if it has one, one frame later (never
+	 * inside the message dispatch the error happened in). Per object: the timers the Lua script started and the
+	 * notification requests it made are cancelled, the C++ script takes over the script component, and its OnStartup
+	 * runs unless the object's startup is still to come (then it runs the C++ one itself). Object vars the Lua script
+	 * set stay. The message the Lua script failed on is not given to the C++ script.
+	 */
+	void FallBack();
+	void SwitchToCpp(Entity& entity, CppScripts::Script& cpp);
+
 	int32_t m_CallBase = 0;
+	std::map<LWOOBJID, std::set<std::string>> m_TimerNames;
 
 	std::string m_ScriptName;
 	std::filesystem::path m_File;

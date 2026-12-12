@@ -924,7 +924,12 @@ namespace {
 // excluded script, then the original Lua file, then nothing
 CppScripts::Script* const CppScripts::GetScript(Entity* parent, const std::string& scriptName) {
 	if (Lua::Engine::IsForced(scriptName)) {
-		if (auto* const lua = Lua::Engine::GetScript(scriptName)) return lua;
+		// a Lua script that turned itself off (an error, the instruction limit, a failed load) leaves it to C++
+		if (auto* const lua = Lua::Engine::GetScript(scriptName)) {
+			if (!lua->IsDisabled()) return lua;
+			if (auto* const cpp = GetCppScript(scriptName)) return cpp;
+			return lua;
+		}
 	}
 
 	auto itr = g_Scripts.find(scriptName);
@@ -947,6 +952,13 @@ CppScripts::Script* const CppScripts::GetScript(Entity* parent, const std::strin
 	}
 
 	return script;
+}
+
+CppScripts::Script* CppScripts::GetCppScript(const std::string& scriptName) {
+	if (const auto it = g_Scripts.find(scriptName); it != g_Scripts.end()) return it->second != &InvalidToReturn ? it->second : nullptr;
+	const auto loader = scriptLoader.find(scriptName);
+	if (loader == scriptLoader.cend()) return nullptr;
+	return g_Scripts[scriptName] = loader->second();
 }
 
 CppScripts::Script* const CppScripts::GetInvalidScript() {
