@@ -183,6 +183,52 @@ namespace GameMessages {
 	};
 	using ShootingGalleryFireEvent = NetGameMsgEvent<ShootingGalleryFire>;
 
+	// Server -> every client, to a projectile launcher (a roller): the player now using it. The user's client takes
+	// the launcher's input and hides most of its interface; every client keeps the user.
+	struct UseLauncher : public NetGameMsg {
+		UseLauncher() : NetGameMsg(MessageType::Game::USE_LAUNCHER) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		LWOOBJID userID{ LWOOBJID_EMPTY }; // optional
+	};
+
+	// Server -> every client, to a projectile launcher: it may fire again (after StopLauncher); the user's client also
+	// turns its camera to the launcher's. No payload.
+	struct StartLauncher : public NetGameMsg {
+		StartLauncher() : NetGameMsg(MessageType::Game::START_LAUNCHER) {}
+	};
+
+	// Server -> every client, to a projectile launcher: it stops firing and takes its aim off until StartLauncher
+	struct StopLauncher : public NetGameMsg {
+		StopLauncher() : NetGameMsg(MessageType::Game::STOP_LAUNCHER) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		bool bExit{};
+		bool bUserCancel{};
+	};
+
+	// Server -> every client, to a projectile launcher: the skill its shots cast
+	struct SetActiveProjectileSkill : public NetGameMsg {
+		SetActiveProjectileSkill() : NetGameMsg(MessageType::Game::SET_ACTIVE_PROJECTILE_SKILL) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		int32_t skillID{};
+	};
+
+	// Client -> server, to a projectile launcher: its user's aim, every 0.2 seconds while it is on a target
+	struct UpdateProjectileLauncherRotation : public NetGameMsg {
+		UpdateProjectileLauncherRotation() : NetGameMsg(MessageType::Game::UPDATE_PROJECTILE_LAUNCHER_ROTATION) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		float angle{};
+		NiPoint3 facing{};
+		NiPoint3 muzzlePos{};
+	};
+
 	// Client -> server.
 	struct ActivityStateChangeRequest : public NetGameMsg {
 		ActivityStateChangeRequest() : NetGameMsg(MessageType::Game::ACTIVITY_STATE_CHANGE_REQUEST) {}

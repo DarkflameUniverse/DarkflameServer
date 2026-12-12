@@ -18,6 +18,11 @@ json ToJson(const GameMessages::SendActivitySummaryLeaderboardData& m);
 json ToJson(const GameMessages::NotifyClientShootingGalleryScore& m);
 json ToJson(const GameMessages::UpdateShootingGalleryRotation& m);
 json ToJson(const GameMessages::ShootingGalleryFire& m);
+json ToJson(const GameMessages::UseLauncher& m);
+json ToJson(const GameMessages::StartLauncher& m);
+json ToJson(const GameMessages::StopLauncher& m);
+json ToJson(const GameMessages::SetActiveProjectileSkill& m);
+json ToJson(const GameMessages::UpdateProjectileLauncherRotation& m);
 json ToJson(const GameMessages::ActivityStateChangeRequest& m);
 json ToJson(const GameMessages::MiniGameUpdateClient& m);
 json ToJson(const GameMessages::StartBuildingWithItem& m);
@@ -424,6 +429,33 @@ json ToJson(const GameMessages::ShootingGalleryFire& m) {
 	json j = json::object();
 	j["targetPos"] = ToJson(m.targetPos);
 	j["rotation"] = ToJson(m.rotation);
+	return j;
+}
+json ToJson(const GameMessages::UseLauncher& m) {
+	json j = json::object();
+	j["userID"] = ToJson(m.userID);
+	return j;
+}
+json ToJson(const GameMessages::StartLauncher& m) {
+	json j = json::object();
+	return j;
+}
+json ToJson(const GameMessages::StopLauncher& m) {
+	json j = json::object();
+	j["bExit"] = ToJson(m.bExit);
+	j["bUserCancel"] = ToJson(m.bUserCancel);
+	return j;
+}
+json ToJson(const GameMessages::SetActiveProjectileSkill& m) {
+	json j = json::object();
+	j["skillID"] = ToJson(m.skillID);
+	return j;
+}
+json ToJson(const GameMessages::UpdateProjectileLauncherRotation& m) {
+	json j = json::object();
+	j["angle"] = ToJson(m.angle);
+	j["facing"] = ToJson(m.facing);
+	j["muzzlePos"] = ToJson(m.muzzlePos);
 	return j;
 }
 json ToJson(const GameMessages::ActivityStateChangeRequest& m) {
@@ -2650,6 +2682,11 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::NOTIFY_CLIENT_SHOOTING_GALLERY_SCORE, eDirection::TO_CLIENT, "NotifyClientShootingGalleryScore", &ReadWith<GameMessages::NotifyClientShootingGalleryScore> },
 		{ MessageType::Game::UPDATE_SHOOTING_GALLERY_ROTATION, eDirection::TO_SERVER, "UpdateShootingGalleryRotation", &ReadWith<GameMessages::UpdateShootingGalleryRotation> },
 		{ MessageType::Game::SHOOTING_GALLERY_FIRE, eDirection::TO_SERVER, "ShootingGalleryFire", &ReadWith<GameMessages::ShootingGalleryFire> },
+		{ MessageType::Game::USE_LAUNCHER, eDirection::TO_CLIENT, "UseLauncher", &ReadWith<GameMessages::UseLauncher> },
+		{ MessageType::Game::START_LAUNCHER, eDirection::TO_CLIENT, "StartLauncher", &ReadWith<GameMessages::StartLauncher> },
+		{ MessageType::Game::STOP_LAUNCHER, eDirection::TO_CLIENT, "StopLauncher", &ReadWith<GameMessages::StopLauncher> },
+		{ MessageType::Game::SET_ACTIVE_PROJECTILE_SKILL, eDirection::TO_CLIENT, "SetActiveProjectileSkill", &ReadWith<GameMessages::SetActiveProjectileSkill> },
+		{ MessageType::Game::UPDATE_PROJECTILE_LAUNCHER_ROTATION, eDirection::TO_SERVER, "UpdateProjectileLauncherRotation", &ReadWith<GameMessages::UpdateProjectileLauncherRotation> },
 		{ MessageType::Game::ACTIVITY_STATE_CHANGE_REQUEST, eDirection::TO_SERVER, "ActivityStateChangeRequest", &ReadWith<GameMessages::ActivityStateChangeRequest> },
 		{ MessageType::Game::MINI_GAME_UPDATE_CLIENT, eDirection::TO_CLIENT, "MiniGameUpdateClient", &ReadWith<GameMessages::MiniGameUpdateClient> },
 		{ MessageType::Game::START_BUILDING_WITH_ITEM, eDirection::TO_SERVER, "StartBuildingWithItem", &ReadWith<GameMessages::StartBuildingWithItem> },

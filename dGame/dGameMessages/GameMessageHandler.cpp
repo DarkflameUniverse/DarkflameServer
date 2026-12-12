@@ -220,6 +220,7 @@ namespace {
 		{ SEND_ACTIVITY_SUMMARY_LEADERBOARD_DATA, Receive<SendActivitySummaryLeaderboardData>() },
 		{ ACTIVITY_STATE_CHANGE_REQUEST, Receive<ActivityStateChangeRequest>() },
 		{ UPDATE_SHOOTING_GALLERY_ROTATION, Receive<UpdateShootingGalleryRotation>() },
+		{ UPDATE_PROJECTILE_LAUNCHER_ROTATION, Receive<UpdateProjectileLauncherRotation>() },
 
 		// Movement: platforms, rails, mounts, ghosting
 		{ REQUEST_PLATFORM_RESYNC, Receive<RequestPlatformResync>() },

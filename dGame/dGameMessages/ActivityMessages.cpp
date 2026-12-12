@@ -198,6 +198,46 @@ namespace GameMessages {
 		return true;
 	}
 
+	void UseLauncher::Serialize(RakNet::BitStream& bitStream) const {
+		BitStreamUtils::WriteOptional(bitStream, userID, LWOOBJID_EMPTY);
+	}
+
+	bool UseLauncher::Deserialize(RakNet::BitStream& bitStream) {
+		return BitStreamUtils::ReadOptional(bitStream, userID, LWOOBJID_EMPTY);
+	}
+
+	void StopLauncher::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(bExit);
+		bitStream.Write(bUserCancel);
+	}
+
+	bool StopLauncher::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(bExit));
+		VALIDATE_READ(bitStream.Read(bUserCancel));
+		return true;
+	}
+
+	void SetActiveProjectileSkill::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(skillID);
+	}
+
+	bool SetActiveProjectileSkill::Deserialize(RakNet::BitStream& bitStream) {
+		return bitStream.Read(skillID);
+	}
+
+	void UpdateProjectileLauncherRotation::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(angle);
+		WritePoint(bitStream, facing);
+		WritePoint(bitStream, muzzlePos);
+	}
+
+	bool UpdateProjectileLauncherRotation::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(angle));
+		VALIDATE_READ(ReadPoint(bitStream, facing));
+		VALIDATE_READ(ReadPoint(bitStream, muzzlePos));
+		return true;
+	}
+
 	void ActivityStateChangeRequest::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(objectID);
 		bitStream.Write(value1);
