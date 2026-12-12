@@ -275,7 +275,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   zones' scripts are ported; their map files are not in the client, so a server only has a gate rush with maps
   installed. A smashed car is teleported back to the last reset point of the path it passed (the client ignores the
   racing reset message in a gate rush), and a racer ranked at the end gets the racing finish tasks and a leaderboard
-  row (race time, gates collected, won); a racer who left gets neither.
+  row (race time, gates collected, won); a racer who left gets neither. The countdown activates the race path's
+  spawner network of the crystal gates (off on load in the map), so the gates come out one at a time as the race starts.
 * **Modular platformer prototype (2026-12-10):** the server scripts of the client's cut modular platformer test
   (scripts\ai\WILD\L_GP_*.lua, LOTs 5850-5951) are ported as the original scripts do them: the console and six
   category controls load their piece sets one piece at a time, the place pieces and trash move the next piece, reset
