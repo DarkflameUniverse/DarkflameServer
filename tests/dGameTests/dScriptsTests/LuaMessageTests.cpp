@@ -23,6 +23,7 @@
 #include "Lua/LuaEngine.h"
 #include "Lua/LuaMessages.h"
 #include "Lua/LuaMissing.h"
+#include "eMissionState.h"
 #include "Lua/LuaObject.h"
 #include "Lua/LuaScript.h"
 #include "Lua/LuaVM.h"
@@ -632,4 +633,65 @@ self:SetVar("zone", LEVEL:GetCurrentZoneID())
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"zc"), GeneralUtils::ASCIIToUTF16(std::to_string(zone->GetObjectID()) + ","));
 	EXPECT_EQ(object->GetVar<uint64_t>(u"zone"), Game::zoneManager->GetZoneID().GetMapID());
+}
+
+// PlayAnimation, StopFXEffect and NotifyClientObject from Lua carry the bytes of their structs
+TEST_F(LuaMessageTests, AnimationEffectAndNotifyBytes) {
+	auto* const script = Attach("L_Anim", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, "self:PlayAnimation{ animationID = 'wave', bPlayImmediate = true }");
+		Call(*script, "self:StopFXEffect{ name = 'glow' }");
+		Call(*script, "self:NotifyClientObject{ name = 'open', param1 = 2, paramObj = GAMEOBJ:GetObjectByID('1152921504606847074'), paramStr = 'x' }");
+	});
+	ASSERT_EQ(sent.size(), 3u);
+	GameMessages::PlayAnimation animation;
+	animation.target = OBJECT;
+	animation.animationID = u"wave";
+	animation.bPlayImmediate = true;
+	EXPECT_PACKET_EQ(StructPacket(animation), PacketTestUtils::FromCapture(sent[0]));
+	GameMessages::StopFXEffect stop;
+	stop.target = OBJECT;
+	stop.name = "glow";
+	EXPECT_PACKET_EQ(StructPacket(stop), PacketTestUtils::FromCapture(sent[1]));
+	GameMessages::NotifyClientObject notify;
+	notify.target = OBJECT;
+	notify.name = u"open";
+	notify.param1 = 2;
+	notify.paramObj = OTHER;
+	notify.paramStr = "x";
+	EXPECT_PACKET_EQ(StructPacket(notify), PacketTestUtils::FromCapture(sent[2]));
+}
+
+// IsDead, GetFlag and GetMissionState answer from the object's handlers, under the scripts' key names
+TEST_F(LuaMessageTests, RequestsReturnTheirKeys) {
+	auto* const script = Attach("L_Requests", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	object->RegisterMsg(MessageType::Game::IS_DEAD, [](GameMessages::GameMsg& msg) {
+		static_cast<GameMessages::IsDead&>(msg).bDead = true;
+		return true;
+	});
+	object->RegisterMsg(MessageType::Game::GET_FLAG, [](GameMessages::GameMsg& msg) {
+		auto& flag = static_cast<GameMessages::GetFlag&>(msg);
+		flag.flag = flag.flagID == 77;
+		return true;
+	});
+	object->RegisterMsg(MessageType::Game::GET_MISSION_STATE, [](GameMessages::GameMsg& msg) {
+		auto& state = static_cast<GameMessages::GetMissionState&>(msg);
+		if (state.missionID == 5) state.missionState = eMissionState::ACTIVE;
+		return true;
+	});
+	Call(*script, R"(
+self:SetVar("dead", self:IsDead().bDead)
+self:SetVar("flag", self:GetFlag{ iFlagID = 77 }.bFlag)
+self:SetVar("noflag", self:GetFlag{ iFlagID = 78 }.bFlag)
+self:SetVar("state", self:GetMissionState{ missionID = 5 }.missionState)
+self:SetVar("lot", self:GetLOT().objtemplate)
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(object->GetVar<bool>(u"dead"));
+	EXPECT_TRUE(object->GetVar<bool>(u"flag"));
+	EXPECT_FALSE(object->GetVar<bool>(u"noflag"));
+	EXPECT_EQ(object->GetVar<uint64_t>(u"state"), static_cast<uint64_t>(eMissionState::ACTIVE));
+	EXPECT_EQ(object->GetVar<uint64_t>(u"lot"), 4321u);
 }

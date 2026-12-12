@@ -205,6 +205,54 @@
 				"spawnerID": { "member": "spawnerID", "object": true, "out": true },
 				"spawnerNodeIndex": { "member": "spawnerNodeIndex", "out": true }
 			}
+		},
+		{
+			"lua": "PlayAnimation", "struct": "PlayAnimation", "send": true,
+			"keys": {
+				"animationID": { "member": "animationID" },
+				"bExpectAnimToExist": { "member": "bExpectAnimToExist" },
+				"bPlayImmediate": { "member": "bPlayImmediate" },
+				"bTriggerOnCompleteMsg": { "member": "bTriggerOnCompleteMsg" },
+				"fPriority": { "member": "fPriority" },
+				"fScale": { "member": "fScale" }
+			}
+		},
+		{
+			"lua": "StopFXEffect", "struct": "StopFXEffect", "send": true,
+			"keys": {
+				"name": { "member": "name" },
+				"killImmediate": { "member": "killImmediate" }
+			}
+		},
+		{
+			"lua": "NotifyClientObject", "struct": "NotifyClientObject", "send": true,
+			"keys": {
+				"name": { "member": "name" },
+				"param1": { "member": "param1" },
+				"param2": { "member": "param2" },
+				"paramObj": { "member": "paramObj", "object": true },
+				"paramStr": { "member": "paramStr" }
+			}
+		},
+		{
+			"lua": "IsDead", "struct": "IsDead", "get": true,
+			"keys": { "bDead": { "member": "bDead", "out": true } }
+		},
+		{
+			"lua": "GetFlag", "struct": "GetFlag", "get": true,
+			"keys": {
+				"iFlagID": { "member": "flagID" },
+				"bFlag": { "member": "flag", "out": true }
+			}
+		},
+		{
+			"lua": "GetMissionState", "struct": "GetMissionState", "get": true,
+			"keys": {
+				"missionID": { "member": "missionID" },
+				"missionState": { "member": "missionState", "out": true },
+				"cooldownInfoRequested": { "member": "cooldownInfoRequested" },
+				"cooldownFinished": { "member": "cooldownFinished", "out": true }
+			}
 		}
 	]
 }

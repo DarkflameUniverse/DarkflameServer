@@ -85,6 +85,17 @@ namespace {
 	}
 
 	// A method the server doesn't have: logged once per name, returns nil
+	// self:GetLOT().objtemplate: the object's template (LOT); nil for an object that is gone
+	int MethodGetLOT(lua_State* L) {
+		CheckProxy(L, 1);
+		const auto* const entity = Lua::Object::ToEntity(L, 1);
+		if (!entity) return 0;
+		lua_createtable(L, 0, 1);
+		lua_pushnumber(L, static_cast<lua_Number>(entity->GetLOT()));
+		lua_setfield(L, -2, "objtemplate");
+		return 1;
+	}
+
 	int UnknownMethod(lua_State* L) {
 		static std::set<std::string> logged;
 		const char* name = lua_tostring(L, lua_upvalueindex(1));
@@ -184,6 +195,7 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "GetVar", &MethodGetVar },
 		{ "SetVar", &MethodSetVar },
 		{ "DeleteVar", &MethodDeleteVar },
+		{ "GetLOT", &MethodGetLOT },
 		{ nullptr, nullptr },
 	};
 	for (const auto* m = methods; m->name; ++m) {

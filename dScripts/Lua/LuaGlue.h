@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "dCommonVars.h"
@@ -46,4 +47,14 @@ namespace Lua::Glue {
 	void Read(lua_State* L, int32_t table, const char* key, NiQuaternion& value);
 	void ReadObject(lua_State* L, int32_t table, const char* key, LWOOBJID& value);
 	void ReadObject(lua_State* L, int32_t table, const char* key, Entity*& value);
+
+	// An enum goes through its integer
+	template<typename E> requires std::is_enum_v<E>
+	void Push(lua_State* L, E value) { Push(L, static_cast<int32_t>(value)); }
+	template<typename E> requires std::is_enum_v<E>
+	void Read(lua_State* L, int32_t table, const char* key, E& value) {
+		auto number = static_cast<int32_t>(value);
+		Read(L, table, key, number);
+		value = static_cast<E>(number);
+	}
 }

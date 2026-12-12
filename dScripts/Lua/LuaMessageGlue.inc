@@ -3,6 +3,7 @@
 #include "EffectsMessages.h"
 #include "GameMessages.h"
 #include "MovementMessages.h"
+#include "ObjectMessages.h"
 #include "ScriptMessages.h"
 #include "SpawnerMessages.h"
 
@@ -400,6 +401,87 @@ namespace {
 		lua_setfield(L, -2, "spawnerNodeIndex");
 		return 1;
 	}
+	void ReadPlayAnimation(lua_State* L, int32_t table, GameMessages::PlayAnimation& m) {
+		Lua::Glue::Read(L, table, "animationID", m.animationID);
+		Lua::Glue::Read(L, table, "bExpectAnimToExist", m.bExpectAnimToExist);
+		Lua::Glue::Read(L, table, "bPlayImmediate", m.bPlayImmediate);
+		Lua::Glue::Read(L, table, "bTriggerOnCompleteMsg", m.bTriggerOnCompleteMsg);
+		Lua::Glue::Read(L, table, "fPriority", m.fPriority);
+		Lua::Glue::Read(L, table, "fScale", m.fScale);
+	}
+	int SendPlayAnimation(lua_State* L) {
+		GameMessages::PlayAnimation m;
+		return Lua::Messages::SendFromLua(L, m, &ReadPlayAnimation, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadStopFXEffect(lua_State* L, int32_t table, GameMessages::StopFXEffect& m) {
+		Lua::Glue::Read(L, table, "name", m.name);
+		Lua::Glue::Read(L, table, "killImmediate", m.killImmediate);
+	}
+	int SendStopFXEffect(lua_State* L) {
+		GameMessages::StopFXEffect m;
+		return Lua::Messages::SendFromLua(L, m, &ReadStopFXEffect, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadNotifyClientObject(lua_State* L, int32_t table, GameMessages::NotifyClientObject& m) {
+		Lua::Glue::Read(L, table, "name", m.name);
+		Lua::Glue::Read(L, table, "param1", m.param1);
+		Lua::Glue::Read(L, table, "param2", m.param2);
+		Lua::Glue::ReadObject(L, table, "paramObj", m.paramObj);
+		Lua::Glue::Read(L, table, "paramStr", m.paramStr);
+	}
+	int SendNotifyClientObject(lua_State* L) {
+		GameMessages::NotifyClientObject m;
+		return Lua::Messages::SendFromLua(L, m, &ReadNotifyClientObject, Lua::Messages::Route::BROADCAST);
+	}
+	int RequestIsDead(lua_State* L) {
+		GameMessages::IsDead m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.bDead);
+		lua_setfield(L, -2, "bDead");
+		return 1;
+	}
+	int RequestGetFlag(lua_State* L) {
+		GameMessages::GetFlag m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "iFlagID", m.flagID);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.flagID);
+		lua_setfield(L, -2, "iFlagID");
+		Lua::Glue::Push(L, m.flag);
+		lua_setfield(L, -2, "bFlag");
+		return 1;
+	}
+	int RequestGetMissionState(lua_State* L) {
+		GameMessages::GetMissionState m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "missionID", m.missionID);
+			Lua::Glue::Read(L, 2, "cooldownInfoRequested", m.cooldownInfoRequested);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 4);
+		Lua::Glue::Push(L, m.missionID);
+		lua_setfield(L, -2, "missionID");
+		Lua::Glue::Push(L, m.missionState);
+		lua_setfield(L, -2, "missionState");
+		Lua::Glue::Push(L, m.cooldownInfoRequested);
+		lua_setfield(L, -2, "cooldownInfoRequested");
+		Lua::Glue::Push(L, m.cooldownFinished);
+		lua_setfield(L, -2, "cooldownFinished");
+		return 1;
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -439,6 +521,12 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "GetPositionOfSpawner", &RequestGetPositionOfSpawner },
 		{ "GetRotationOfSpawner", &RequestGetRotationOfSpawner },
 		{ "GetSpawnedObjectSpawnerInfo", &RequestGetSpawnedObjectSpawnerInfo },
+		{ "PlayAnimation", &SendPlayAnimation },
+		{ "StopFXEffect", &SendStopFXEffect },
+		{ "NotifyClientObject", &SendNotifyClientObject },
+		{ "IsDead", &RequestIsDead },
+		{ "GetFlag", &RequestGetFlag },
+		{ "GetMissionState", &RequestGetMissionState },
 	};
 	return methods;
 }
