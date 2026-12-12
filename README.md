@@ -543,6 +543,13 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   as the client's movement AI does; the actions run in order until one pauses, with the client's handlers for bounce,
   stop, delay, emote, groupemote, teleport, pathspeed, removeNPC, changeWP, DeleteSelf, killself, spawnOBJ and
   playSound. Objects on the shared Lua AI get the actions in Arrived and send ContinueWaypoints themselves.
+* **Server Lua engine (merged 2026-12-11, first steps):** the game's original server scripts that have no C++ port run
+  from a scripts folder (`lua_scripts_dir`, off when empty) in DLU's own Lua 5.1.5 (float numbers, sandboxed, one state
+  per script file, instruction and memory limits; an erroring script is off until reloaded). C++ scripts always win
+  (`lua_force_scripts` / `lua_force_all` run the Lua anyway, to compare). Scripts get object vars, timers, onStartup and
+  game messages through glue generated from `dScripts/Lua/LuaMessages.json`; first messages: onTimerDone,
+  onCollisionPhantom, PlayFXEffect, Teleport, GetPosition, GetObjectsInGroup (enough for Forbidden Valley's
+  l_zone_teleport_to_tree).
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
