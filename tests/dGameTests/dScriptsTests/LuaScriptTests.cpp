@@ -205,3 +205,31 @@ end
 	EXPECT_EQ(Eval(*script, *first, "require('o_dlu_lib'); return loads"), "2");
 	EXPECT_NE(Eval(*script, *first, "require('o_missing')").find("not found"), std::string::npos);
 }
+
+// GetVar of a table SetVar flattened gives the table back, one level deep, number-like keys as numbers
+TEST_F(LuaScriptTests, GetVarRebuildsAFlattenedTable) {
+	auto* const script = Script("L_Table", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	EXPECT_EQ(Eval(*script, *first, "self:SetVar('t', { 10, 20, name = 'a', [2.5] = true }); local t = self:GetVar('t'); return t[1] + t[2] .. t.name .. tostring(t[2.5])"), "30atrue");
+	EXPECT_EQ(Eval(*script, *first, "return type(self:GetVar('t'))"), "table");
+	EXPECT_EQ(Eval(*script, *first, "return self:GetVar('t')['1']"), "nil");
+	// a var of the name itself wins
+	EXPECT_EQ(Eval(*script, *first, "self:SetVar('t', 5); return self:GetVar('t')"), "5");
+	EXPECT_EQ(Eval(*script, *first, "return self:GetVar('nothing')"), "nil");
+}
+
+// An int64 too big for 32 bits reads back as its text (SetVar keeps one that big as text too)
+TEST_F(LuaScriptTests, LargeInt64ReadsAsText) {
+	auto* const script = Script("L_Int64", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	first->SetVar<uint64_t>(u"huge", 5000000000ULL);
+	first->SetVar<uint64_t>(u"edge", 4294967295ULL);
+	first->SetVar<uint64_t>(u"neg", static_cast<uint64_t>(-3LL));
+	EXPECT_EQ(Eval(*script, *first, "return type(self:GetVar('huge')) .. self:GetVar('huge')"), "string5000000000");
+	EXPECT_EQ(Eval(*script, *first, "return type(self:GetVar('edge'))"), "number");
+	EXPECT_EQ(Eval(*script, *first, "return self:GetVar('neg')"), "-3");
+	// above UINT32_MAX SetVar stores text, below it an int64
+	EXPECT_EQ(Eval(*script, *first, "self:SetVar('a', 3000000000); self:SetVar('b', 8589934592); return 1"), "1");
+	EXPECT_EQ(first->GetSettings().values.at(u"a")->GetValueType(), LDF_TYPE_U64);
+	EXPECT_EQ(first->GetSettings().values.at(u"b")->GetValueType(), LDF_TYPE_UTF_8);
+}

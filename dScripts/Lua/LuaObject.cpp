@@ -115,6 +115,40 @@ namespace {
 		return 1;
 	}
 
+	// "1", "-2", "2.5": a sub-key of a flattened table that reads back as a number key
+	bool IsNumberKey(const std::string& key) {
+		size_t i = key.starts_with('-') ? 1 : 0;
+		bool digits = false;
+		bool dot = false;
+		for (; i < key.size(); i++) {
+			if (key[i] >= '0' && key[i] <= '9') digits = true;
+			else if (key[i] == '.' && !dot) dot = true;
+			else return false;
+		}
+		return digits && !key.ends_with('.');
+	}
+
+	// GetVar of a name with no var of its own but name.<sub> vars (a table SetVar flattened): a new table of them, one
+	// level deep; number-like sub-keys become number keys. nil when there are none.
+	void PushFlattenedTable(lua_State* L, const Entity& entity, const std::u16string& name) {
+		const auto& vars = entity.GetSettings().values;
+		const std::u16string prefix = name + u".";
+		auto it = vars.lower_bound(prefix);
+		if (it == vars.end() || !it->first.starts_with(prefix)) {
+			lua_pushnil(L);
+			return;
+		}
+		lua_newtable(L);
+		const int32_t table = lua_gettop(L);
+		for (; it != vars.end() && it->first.starts_with(prefix); ++it) {
+			const auto key = GeneralUtils::UTF16ToWTF8(std::u16string_view(it->first).substr(prefix.size()));
+			if (IsNumberKey(key)) lua_pushnumber(L, static_cast<lua_Number>(std::strtod(key.c_str(), nullptr)));
+			else lua_pushlstring(L, key.data(), key.size());
+			Lua::Object::PushVar(L, entity, it->first);
+			lua_settable(L, table);
+		}
+	}
+
 	void SetNumberVar(lua_State* L, Entity& entity, const std::u16string& name, int32_t index) {
 		// The value as text decides the type: a fraction is a double, a whole number an int64, and a positive whole
 		// number too big for 32 bits is kept as text
@@ -196,7 +230,7 @@ void Lua::Object::PushVar(lua_State* L, const Entity& entity, const std::u16stri
 	const auto& vars = entity.GetSettings().values;
 	const auto it = vars.find(name);
 	if (it == vars.end() || !it->second) {
-		lua_pushnil(L);
+		PushFlattenedTable(L, entity, name);
 		return;
 	}
 	const auto* const data = it->second.get();
@@ -223,9 +257,17 @@ void Lua::Object::PushVar(lua_State* L, const Entity& entity, const std::u16stri
 	case LDF_TYPE_DOUBLE:
 		lua_pushnumber(L, static_cast<lua_Number>(static_cast<const LDFData<double>*>(data)->GetValue()));
 		break;
-	case LDF_TYPE_U64:
-		lua_pushnumber(L, static_cast<lua_Number>(static_cast<int64_t>(static_cast<const LDFData<uint64_t>*>(data)->GetValue())));
+	case LDF_TYPE_U64: {
+		// an int64 too big for 32 bits comes back as its text, as SetVar stores one
+		const auto value = static_cast<int64_t>(static_cast<const LDFData<uint64_t>*>(data)->GetValue());
+		if (value > static_cast<int64_t>(UINT32_MAX)) {
+			const auto text = std::to_string(value);
+			lua_pushlstring(L, text.data(), text.size());
+		} else {
+			lua_pushnumber(L, static_cast<lua_Number>(value));
+		}
 		break;
+	}
 	case LDF_TYPE_BOOLEAN:
 		lua_pushboolean(L, static_cast<const LDFData<bool>*>(data)->GetValue());
 		break;
