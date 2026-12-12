@@ -192,6 +192,30 @@ namespace GameMessages {
 	};
 	using VehicleNotifyHitImaginationServerEvent = NetGameMsgEvent<VehicleNotifyHitImaginationServer>;
 
+	// Client -> server, to the vehicle: it drove through a weapon pickup (the pickup's client script tells the car, whose
+	// vehicle physics adds its position and the pickup's spawner). Same fields and order as VehicleNotifyHitImaginationServer.
+	struct VehicleNotifyHitWeaponPowerupServer : public NetGameMsg {
+		VehicleNotifyHitWeaponPowerupServer() : NetGameMsg(MessageType::Game::VEHICLE_NOTIFY_HIT_WEAPON_POWERUP_SERVER) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		LWOOBJID pickupObjID{ LWOOBJID_EMPTY }; // optional
+		LWOOBJID pickupSpawnerID{ LWOOBJID_EMPTY }; // optional
+		int32_t pickupSpawnerIndex{ -1 }; // optional
+		NiPoint3 vehiclePosition{ NiPoint3Constant::ZERO }; // optional
+	};
+	using VehicleNotifyHitWeaponPowerupServerEvent = NetGameMsgEvent<VehicleNotifyHitWeaponPowerupServer>;
+
+	// Server only: asked of a weapon pickup when a vehicle takes it; its script answers what the weapon gives
+	// (how many casts, or for how long). iSkillID -1 keeps the pickup's own weapon skill.
+	struct VehicleGetWeaponPowerupStats : public GameMsg {
+		VehicleGetWeaponPowerupStats() : GameMsg(MessageType::Game::VEHICLE_GET_WEAPON_POWERUP_STATS) {}
+
+		int32_t iSkillID{ -1 };
+		int32_t iTimesCanCast{ 0 };
+		float fTimeSecs{ -1.0f };
+	};
+
 	// Client -> server (the zone's gate rush): the racer's vehicle drove into a gate. The client reads objHit before
 	// vehicleID.
 	struct GateRushVehicleHitGate : public NetGameMsg {

@@ -418,3 +418,36 @@ TEST_F(RacingMessagesTests, GateRushRemoveGateIsTheGate) {
 	EXPECT_EQ(RoundTrip(msg).objectID, msg.objectID);
 	ExpectTruncatedFails(msg);
 }
+
+// Client -> server (to the vehicle): pickup, its spawner, the spawner's node, the car's position, each behind a bit
+TEST_F(RacingMessagesTests, VehicleNotifyHitWeaponPowerupServerIsThePickupItsSpawnerAndTheCar) {
+	RakNet::BitStream client;
+	client.Write1();
+	client.Write<LWOOBJID>(0x1000000000000005LL); // pickupObjID
+	client.Write1();
+	client.Write<LWOOBJID>(0x1000000000000006LL); // pickupSpawnerID
+	client.Write1();
+	client.Write<int32_t>(3); // pickupSpawnerIndex
+	client.Write1();
+	client.Write(1.0f);
+	client.Write(-2.5f);
+	client.Write(3.0f);
+	GameMessages::VehicleNotifyHitWeaponPowerupServer msg;
+	EXPECT_EQ(msg.msgId, MessageType::Game::VEHICLE_NOTIFY_HIT_WEAPON_POWERUP_SERVER);
+	ASSERT_TRUE(msg.Deserialize(client));
+	EXPECT_EQ(msg.pickupObjID, 0x1000000000000005LL);
+	EXPECT_EQ(msg.pickupSpawnerID, 0x1000000000000006LL);
+	EXPECT_EQ(msg.pickupSpawnerIndex, 3);
+	EXPECT_EQ(msg.vehiclePosition, NiPoint3(1.0f, -2.5f, 3.0f));
+	ExpectSameBits(msg, client);
+	ExpectTruncatedFails(msg);
+
+	// Defaults: four zero bits
+	GameMessages::VehicleNotifyHitWeaponPowerupServer empty;
+	RakNet::BitStream none;
+	for (int i = 0; i < 4; i++) none.Write0();
+	ExpectSameBits(empty, none);
+	const auto copy = RoundTrip(empty);
+	EXPECT_EQ(copy.pickupObjID, LWOOBJID_EMPTY);
+	EXPECT_EQ(copy.pickupSpawnerIndex, -1);
+}

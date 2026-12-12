@@ -175,6 +175,21 @@ namespace GameMessages {
 		return true;
 	}
 
+	void VehicleNotifyHitWeaponPowerupServer::Serialize(RakNet::BitStream& bitStream) const {
+		BitStreamUtils::WriteOptional(bitStream, pickupObjID, LWOOBJID_EMPTY);
+		BitStreamUtils::WriteOptional(bitStream, pickupSpawnerID, LWOOBJID_EMPTY);
+		BitStreamUtils::WriteOptional(bitStream, pickupSpawnerIndex, -1);
+		BitStreamUtils::WriteOptional(bitStream, vehiclePosition, NiPoint3Constant::ZERO);
+	}
+
+	bool VehicleNotifyHitWeaponPowerupServer::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, pickupObjID, LWOOBJID_EMPTY));
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, pickupSpawnerID, LWOOBJID_EMPTY));
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, pickupSpawnerIndex, -1));
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, vehiclePosition, NiPoint3Constant::ZERO));
+		return true;
+	}
+
 	void GateRushVehicleHitGate::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteOptional(bitStream, objHit, LWOOBJID_EMPTY);
 		BitStreamUtils::WriteOptional(bitStream, vehicleID, LWOOBJID_EMPTY);

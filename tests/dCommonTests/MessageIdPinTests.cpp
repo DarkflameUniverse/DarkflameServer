@@ -1699,6 +1699,7 @@ static_assert(static_cast<int64_t>(MessageType::Game::GATE_RUSH_REMOVE_GATE) == 
 static_assert(static_cast<int64_t>(MessageType::Game::NOTIFY_VEHICLE_UPDATED) == 1692);
 static_assert(static_cast<int64_t>(MessageType::Game::VEHICLE_NOTIFY_HIT_WEAPON_POWERUP) == 1693);
 static_assert(static_cast<int64_t>(MessageType::Game::VEHICLE_NOTIFY_HIT_WEAPON_POWERUP_SERVER) == 1694);
+static_assert(static_cast<int64_t>(MessageType::Game::VEHICLE_GET_WEAPON_POWERUP_STATS) == 1695);
 static_assert(static_cast<int64_t>(MessageType::Game::LOCAL_PLAYER_TARGETED) == 1696);
 static_assert(static_cast<int64_t>(MessageType::Game::SKILL_COUNT_CHANGED) == 1697);
 static_assert(static_cast<int64_t>(MessageType::Game::DO_YAW_ROTATION) == 1698);

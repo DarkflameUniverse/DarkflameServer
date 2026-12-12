@@ -269,6 +269,7 @@ json ToJson(const GameMessages::VehicleNotifyServerRemovePassiveBoostAction& m);
 json ToJson(const GameMessages::RacingClientReady& m);
 json ToJson(const GameMessages::RacingPlayerInfoResetFinished& m);
 json ToJson(const GameMessages::VehicleNotifyHitImaginationServer& m);
+json ToJson(const GameMessages::VehicleNotifyHitWeaponPowerupServer& m);
 json ToJson(const GameMessages::GateRushVehicleHitGate& m);
 json ToJson(const GameMessages::GateRushPlayerCollectedGate& m);
 json ToJson(const GameMessages::GateRushAddGate& m);
@@ -2262,6 +2263,14 @@ json ToJson(const GameMessages::VehicleNotifyHitImaginationServer& m) {
 	j["vehiclePosition"] = ToJson(m.vehiclePosition);
 	return j;
 }
+json ToJson(const GameMessages::VehicleNotifyHitWeaponPowerupServer& m) {
+	json j = json::object();
+	j["pickupObjID"] = ToJson(m.pickupObjID);
+	j["pickupSpawnerID"] = ToJson(m.pickupSpawnerID);
+	j["pickupSpawnerIndex"] = ToJson(m.pickupSpawnerIndex);
+	j["vehiclePosition"] = ToJson(m.vehiclePosition);
+	return j;
+}
 json ToJson(const GameMessages::GateRushVehicleHitGate& m) {
 	json j = json::object();
 	j["vehicleID"] = ToJson(m.vehicleID);
@@ -2888,6 +2897,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::RACING_CLIENT_READY, eDirection::TO_SERVER, "RacingClientReady", &ReadWith<GameMessages::RacingClientReady> },
 		{ MessageType::Game::RACING_PLAYER_INFO_RESET_FINISHED, eDirection::TO_SERVER, "RacingPlayerInfoResetFinished", &ReadWith<GameMessages::RacingPlayerInfoResetFinished> },
 		{ MessageType::Game::VEHICLE_NOTIFY_HIT_IMAGINATION_SERVER, eDirection::TO_SERVER, "VehicleNotifyHitImaginationServer", &ReadWith<GameMessages::VehicleNotifyHitImaginationServer> },
+		{ MessageType::Game::VEHICLE_NOTIFY_HIT_WEAPON_POWERUP_SERVER, eDirection::TO_SERVER, "VehicleNotifyHitWeaponPowerupServer", &ReadWith<GameMessages::VehicleNotifyHitWeaponPowerupServer> },
 		{ MessageType::Game::GATE_RUSH_VEHICLE_HIT_GATE, eDirection::TO_SERVER, "GateRushVehicleHitGate", &ReadWith<GameMessages::GateRushVehicleHitGate> },
 		{ MessageType::Game::GATE_RUSH_PLAYER_COLLECTED_GATE, eDirection::TO_CLIENT, "GateRushPlayerCollectedGate", &ReadWith<GameMessages::GateRushPlayerCollectedGate> },
 		{ MessageType::Game::GATE_RUSH_ADD_GATE, eDirection::TO_CLIENT, "GateRushAddGate", &ReadWith<GameMessages::GateRushAddGate> },
