@@ -12,6 +12,18 @@
 	],
 	"messages": [
 		{
+			"lua": "GetPosition", "struct": "GetPosition", "get": true,
+			"keys": { "pos": { "member": "pos", "out": true } }
+		},
+		{
+			"lua": "GetObjectsInGroup", "struct": "GetObjectsInGroup", "get": true,
+			"keys": {
+				"group": { "member": "group" },
+				"ignoreSpawners": { "member": "ignoreSpawners" },
+				"objects": { "member": "objects", "object": true, "out": true }
+			}
+		},
+		{
 			"lua": "TimerDone", "struct": "TimerDone", "callback": true,
 			"keys": { "name": { "member": "name" } }
 		},

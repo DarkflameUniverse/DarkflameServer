@@ -159,6 +159,7 @@
 
 #include "StringifiedEnum.h"
 
+#include <algorithm>
 #include <ranges>
 #include "InventoryMessages.h"
 #include "ActivityMessages.h"
@@ -492,6 +493,7 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgChildRemoved);
 	RegisterMsg(&Entity::MsgGetSpawnedObjectSpawnerInfo);
 	RegisterMsg(&Entity::MsgFireEventServerSide);
+	RegisterMsg(&Entity::MsgGetObjectsInGroup);
 	/**
 	 * Setup groups
 	 */
@@ -1611,6 +1613,17 @@ void Entity::RegisterMsg(const MessageType::Game msgId, std::function<bool(GameM
 	// After every handler of the same or an earlier order
 	const auto position = std::ranges::find_if(handlers, [order](const MsgHandler& other) { return other.order > order; });
 	handlers.insert(position, MsgHandler{ order, std::move(handler) });
+}
+
+bool Entity::MsgGetObjectsInGroup(GameMessages::GetObjectsInGroup& msg) {
+	msg.objects.clear();
+	if (!Game::entityManager) return true;
+	for (const auto* const entity : Game::entityManager->GetEntitiesInGroup(msg.group)) {
+		if (msg.ignoreSpawners && entity->GetLOT() == 176) continue;
+		msg.objects.push_back(entity->GetObjectID());
+	}
+	std::ranges::sort(msg.objects);
+	return true;
 }
 
 bool Entity::MsgFireEventServerSide(GameMessages::NetGameMsgEvent<GameMessages::FireEventServerSide>& event) {

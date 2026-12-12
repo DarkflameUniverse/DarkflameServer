@@ -27,6 +27,15 @@ class Entity;
  * ChildLoaded, ChildRemoved). See the script conversion recipe for the full list.
  */
 namespace GameMessages {
+	// A script asks for the objects of a group (GetObjectsInGroup, a request: the answer is filled into objects). Any
+	// object answers, from the world's objects; ignoreSpawners leaves out spawner objects. Objects in ID order.
+	struct GetObjectsInGroup : public GameMsg {
+		GetObjectsInGroup() : GameMsg(MessageType::Game::GET_OBJECTS_IN_GROUP) {}
+		std::string group;
+		bool ignoreSpawners{ false };
+		std::vector<LWOOBJID> objects;
+	};
+
 	// A named timer of the object ran out
 	struct TimerDone : public GameMsg {
 		TimerDone() : GameMsg(MessageType::Game::TIMER_DONE) {}
