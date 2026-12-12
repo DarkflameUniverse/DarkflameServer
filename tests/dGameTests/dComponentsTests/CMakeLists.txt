@@ -31,6 +31,7 @@ set(DCOMPONENTS_TESTS
 	"CharacterComponentStateTests.cpp"
 	"SmashableChainTests.cpp"
 	"SkillSetTableTests.cpp"
+	"SkillSetTests.cpp"
 	"JetpackFlyingTests.cpp"
 	"GmItemStripTests.cpp"
 	"FactionTriggerReceivedTests.cpp"

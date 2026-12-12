@@ -15,6 +15,9 @@
 #include "Entity.h"
 #include "Logger.h"
 #include "eReplicaComponentType.h"
+#include "BehaviorSlot.h"
+
+#include <array>
 
 struct ObjectLoadState;
 
@@ -195,6 +198,31 @@ public:
 	// dropped too
 	bool IsSkippedClientHandle(uint32_t skillUid) const { return m_SkippedClientHandles.contains(skillUid); }
 
+	// The action bar slot of each of a skill set's slots, slot1 to slot4 (LWOSkillComponent::msgUseSkillSet)
+	static constexpr std::array<BehaviorSlot, 4> SKILL_SET_SLOTS = { BehaviorSlot::Primary, BehaviorSlot::Head, BehaviorSlot::Offhand, BehaviorSlot::Neck };
+
+	/**
+	 * A player's skill set (SkillSets) from the object they possess, as the client's skill component keeps it: the
+	 * player's client is told (UseSkillSet), and once it has taken the possession (AcknowledgePossession) the
+	 * possessed object gets the set's skills (AddSkill, from the skill set, in the set's slots), which its client casts
+	 * them from and shows on the action bar. A set already in use is replaced.
+	 */
+	void UseSkillSet(int32_t setId, LWOOBJID possessedId);
+	// The skill set leaves: the possessed object's skills from it go, and the client is told (UseSkillSet, remove)
+	void RemoveSkillSet(int32_t setId, LWOOBJID possessedId);
+	// The player's client has taken the possession of possessedId: the skill set's skills go to it
+	void OnPossessionAcknowledged(LWOOBJID possessedId);
+	int32_t GetSkillSetID() const { return m_SkillSet.setId; }
+	LWOOBJID GetSkillSetPossessedID() const { return m_SkillSet.possessedId; }
+
+	// A skill a skill set gives this (possessed) object: its possessor's client hears of it (AddSkill, not
+	// temporary) and may start it for this object; RevokeSkillSetSkill takes one reference of it away (RemoveSkill)
+	void GrantSkillSetSkill(uint32_t skillID, BehaviorSlot slot, const SystemAddress& possessor);
+	void RevokeSkillSetSkill(uint32_t skillID, const SystemAddress& possessor);
+	bool HasSkillSetSkill(uint32_t skillID) const { return m_SkillSetSkills.contains(skillID); }
+	// Its possessor left: the skill set skills it still had are gone (its client drops them with the possession)
+	void ForgetSkillSetSkills() { m_SkillSetSkills.clear(); }
+
 	/**
 	 * Starts a player skill. Should only be called when the server receives a start skill message from the client.
 	 * @param behaviorId the root behavior ID of the skill
@@ -336,6 +364,21 @@ private:
 
 	// The skill handles of a client's starts that were not cast (see IsClientSkill), so their syncs are dropped too
 	std::set<uint32_t> m_SkippedClientHandles;
+
+	// A player's skill set in use, and whether its skills went to the possessed object
+	struct SkillSetUse {
+		int32_t setId{};
+		LWOOBJID possessedId{ LWOOBJID_EMPTY };
+		bool skillsGranted{};
+	};
+	SkillSetUse m_SkillSet;
+
+	// The skills skill sets gave this possessed object (one entry per reference)
+	std::multiset<uint32_t> m_SkillSetSkills;
+
+	// The set's skills to the possessed object, or back from it
+	void GrantSkillSet();
+	void RevokeSkillSet();
 	static constexpr size_t SKIPPED_CLIENT_HANDLES_KEPT = 64;
 
 	/**

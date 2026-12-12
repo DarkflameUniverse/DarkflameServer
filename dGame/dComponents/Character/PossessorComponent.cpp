@@ -9,7 +9,7 @@
 #include "InventoryMessages.h"
 #include "MovementMessages.h"
 #include "ControllablePhysicsComponent.h"
-#include "SkillMessages.h"
+#include "SkillComponent.h"
 #include "CombatMessages.h"
 #include "ZoneMessages.h"
 #include "MountControlComponent.h"
@@ -64,13 +64,8 @@ void PossessorComponent::Mount(Entity* mount) {
 		possessableComponent->SetPossessor(m_Parent->GetObjectID());
 		SetPossessable(mount->GetObjectID());
 		SetPossessableType(possessableComponent->GetPossessionType());
-		if (possessableComponent->GetSkillSet() != 0) {
-			GameMessages::UseSkillSet useSkillSet;
-			useSkillSet.target = m_Parent->GetObjectID();
-			useSkillSet.possessedId = mount->GetObjectID();
-			useSkillSet.setId = possessableComponent->GetSkillSet();
-			useSkillSet.Send(m_Parent->GetSystemAddress());
-		}
+		auto* const skills = m_Parent->GetComponent<SkillComponent>();
+		if (skills && possessableComponent->GetSkillSet() != 0) skills->UseSkillSet(possessableComponent->GetSkillSet(), mount->GetObjectID());
 	}
 
 	// GM's to send
@@ -100,16 +95,12 @@ void PossessorComponent::Dismount(Entity* mount, bool forceDismount) {
 	if (mount) {
 		auto* possessableComponent = mount->GetComponent<PossessableComponent>();
 		if (possessableComponent) {
+			// (the set before the possessor goes: a launcher's ends with its use)
+			const auto skillSet = possessableComponent->GetSkillSet();
+			auto* const skills = m_Parent->GetComponent<SkillComponent>();
+			if (skills && skillSet != 0) skills->RemoveSkillSet(skillSet, mount->GetObjectID());
 			possessableComponent->SetPossessor(LWOOBJID_EMPTY);
 			if (forceDismount) possessableComponent->ForceDepossess();
-			if (possessableComponent->GetSkillSet() != 0) {
-				GameMessages::UseSkillSet useSkillSet;
-				useSkillSet.target = m_Parent->GetObjectID();
-				useSkillSet.possessedId = mount->GetObjectID();
-				useSkillSet.setId = possessableComponent->GetSkillSet();
-				useSkillSet.bRemove = true;
-				useSkillSet.Send(m_Parent->GetSystemAddress());
-			}
 		}
 		Game::entityManager->SerializeEntity(m_Parent);
 		Game::entityManager->SerializeEntity(mount);
@@ -170,6 +161,9 @@ bool PossessorComponent::MsgAcknowledgePossession(GameMessages::NetGameMsgEvent<
 	if (event.msg.possessedObjID != LWOOBJID_EMPTY) {
 		auto* mount = Game::entityManager->GetEntity(event.msg.possessedObjID);
 		if (mount) Game::entityManager->SerializeEntity(mount);
+		// Only now does the client know whose the possessed object is, so the skill set's skills can go on its bar
+		auto* const skills = m_Parent->GetComponent<SkillComponent>();
+		if (skills && event.msg.possessedObjID == m_Possessable) skills->OnPossessionAcknowledged(event.msg.possessedObjID);
 	}
 	return true;
 }

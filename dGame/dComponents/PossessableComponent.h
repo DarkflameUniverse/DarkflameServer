@@ -37,7 +37,8 @@ public:
 	 * Sets the possessor of this Entity
 	 * @param value the ID of the possessor to set
 	 */
-	void SetPossessor(LWOOBJID value) { m_Possessor = value; m_DirtyPossessable = true; };
+	// A possessor leaving drops the skill set skills the object had
+	void SetPossessor(LWOOBJID value);
 
 	/**
 	 * Returns the possessor of this Entity

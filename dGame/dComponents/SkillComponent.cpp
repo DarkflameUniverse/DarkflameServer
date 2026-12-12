@@ -4,6 +4,7 @@
  */
 
 #include "SkillComponent.h"
+#include "CDSkillSetsTable.h"
 #include "ScriptMessages.h"
 #include "GeneralUtils.h"
 #include "tinyxml2.h"
@@ -637,6 +638,7 @@ void SkillComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 std::set<uint32_t> SkillComponent::GetClientSkills() const {
 	std::set<uint32_t> skills;
 	for (const auto& entry : CDClientManager::GetTable<CDObjectSkillsTable>()->Get(m_Parent->GetLOT())) skills.insert(entry.skillID);
+	skills.insert(m_SkillSetSkills.begin(), m_SkillSetSkills.end());
 	if (auto* const inventory = m_Parent->GetComponent<InventoryComponent>()) {
 		for (const auto& [slot, skill] : inventory->GetSkills()) skills.insert(skill);
 	}
@@ -690,6 +692,82 @@ bool SkillComponent::IsClientSkill(const uint32_t skillID, const LWOOBJID itemID
 		if (entry.skillID == skillID && (entry.castOnType == 3 || entry.castOnType == 4)) return true;
 	}
 	return false;
+}
+
+void SkillComponent::UseSkillSet(const int32_t setId, const LWOOBJID possessedId) {
+	if (m_SkillSet.setId != 0) RemoveSkillSet(m_SkillSet.setId, m_SkillSet.possessedId);
+	m_SkillSet = SkillSetUse{ .setId = setId, .possessedId = possessedId };
+
+	GameMessages::UseSkillSet useSkillSet;
+	useSkillSet.target = m_Parent->GetObjectID();
+	useSkillSet.possessedId = possessedId;
+	useSkillSet.setId = setId;
+	useSkillSet.Send(m_Parent->GetSystemAddress());
+}
+
+void SkillComponent::RemoveSkillSet(const int32_t setId, const LWOOBJID possessedId) {
+	if (m_SkillSet.setId == setId && m_SkillSet.possessedId == possessedId) {
+		RevokeSkillSet();
+		m_SkillSet = SkillSetUse{};
+	}
+
+	GameMessages::UseSkillSet useSkillSet;
+	useSkillSet.target = m_Parent->GetObjectID();
+	useSkillSet.possessedId = possessedId;
+	useSkillSet.setId = setId;
+	useSkillSet.bRemove = true;
+	useSkillSet.Send(m_Parent->GetSystemAddress());
+}
+
+void SkillComponent::OnPossessionAcknowledged(const LWOOBJID possessedId) {
+	if (m_SkillSet.setId == 0 || m_SkillSet.possessedId != possessedId || m_SkillSet.skillsGranted) return;
+	GrantSkillSet();
+}
+
+void SkillComponent::GrantSkillSet() {
+	const auto* const set = CDClientManager::GetTable<CDSkillSetsTable>()->Get(m_SkillSet.setId);
+	auto* const possessed = Game::entityManager->GetEntity(m_SkillSet.possessedId);
+	auto* const skills = possessed ? possessed->GetComponent<SkillComponent>() : nullptr;
+	m_SkillSet.skillsGranted = true;
+	if (!set || !skills) return;
+	for (size_t i = 0; i < set->slots.size(); i++) {
+		if (set->slots[i] > 0) skills->GrantSkillSetSkill(set->slots[i], SKILL_SET_SLOTS[i], m_Parent->GetSystemAddress());
+	}
+}
+
+void SkillComponent::RevokeSkillSet() {
+	if (!m_SkillSet.skillsGranted) return;
+	m_SkillSet.skillsGranted = false;
+	const auto* const set = CDClientManager::GetTable<CDSkillSetsTable>()->Get(m_SkillSet.setId);
+	auto* const possessed = Game::entityManager->GetEntity(m_SkillSet.possessedId);
+	auto* const skills = possessed ? possessed->GetComponent<SkillComponent>() : nullptr;
+	if (!set || !skills) return;
+	for (const auto skill : set->slots) {
+		if (skill > 0) skills->RevokeSkillSetSkill(skill, m_Parent->GetSystemAddress());
+	}
+}
+
+void SkillComponent::GrantSkillSetSkill(const uint32_t skillID, const BehaviorSlot slot, const SystemAddress& possessor) {
+	m_SkillSetSkills.insert(skillID);
+	GameMessages::AddSkill addSkill;
+	addSkill.target = m_Parent->GetObjectID();
+	addSkill.skillID = skillID;
+	addSkill.slotID = slot;
+	addSkill.bFromSkillSet = true;
+	// A temporary skill would take the place of the set's other skills (the client keeps one temporary skill)
+	addSkill.temporary = false;
+	addSkill.Send(possessor);
+}
+
+void SkillComponent::RevokeSkillSetSkill(const uint32_t skillID, const SystemAddress& possessor) {
+	const auto it = m_SkillSetSkills.find(skillID);
+	if (it == m_SkillSetSkills.end()) return;
+	m_SkillSetSkills.erase(it);
+	GameMessages::RemoveSkill removeSkill;
+	removeSkill.target = m_Parent->GetObjectID();
+	removeSkill.skillID = skillID;
+	removeSkill.bFromSkillSet = true;
+	removeSkill.Send(possessor);
 }
 
 bool SkillComponent::MsgStartSkill(GameMessages::NetGameMsgEvent<GameMessages::StartSkill>& event) {

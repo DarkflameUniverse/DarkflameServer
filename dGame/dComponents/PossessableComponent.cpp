@@ -6,6 +6,7 @@
 #include "Item.h"
 #include "MovementMessages.h"
 #include "PlayerMessages.h"
+#include "SkillComponent.h"
 
 PossessableComponent::PossessableComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&PossessableComponent::OnRequestUse);
@@ -57,6 +58,14 @@ void PossessableComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsIn
 void PossessableComponent::Dismount() {
 	SetPossessor(LWOOBJID_EMPTY);
 	if (m_ItemSpawned) m_Parent->ScheduleKillAfterUpdate();
+}
+
+void PossessableComponent::SetPossessor(const LWOOBJID value) {
+	const auto previous = m_Possessor;
+	m_Possessor = value;
+	m_DirtyPossessable = true;
+	if (previous == LWOOBJID_EMPTY || value != LWOOBJID_EMPTY) return;
+	if (auto* const skills = m_Parent->GetComponent<SkillComponent>()) skills->ForgetSkillSetSkills();
 }
 
 bool PossessableComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
