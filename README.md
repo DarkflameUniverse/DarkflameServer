@@ -230,6 +230,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   master coordination). In the opt-in seamless mode a move within a zone keeps the player in scope and in place and
   leaves out the white fade (merged 2026-11-10): the player's construction can leave out its position and world
   transition, and taking every object from a client can leave one out. See [docs/SeamlessTransfer.md](docs/SeamlessTransfer.md).
+  When the client sends no PlayerLoaded after a seamless move, the server's stand-in names the player, so it is no
+  longer dropped (merged 2026-12-11).
 * Master's failed server starts no longer leave a second master running.
 
 ### Gameplay and world
