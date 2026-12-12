@@ -8,6 +8,11 @@
 #include "CDClientManager.h"
 #include "CDComponentsRegistryTable.h"
 #include "CDSkillSetsTable.h"
+#include "CDBehaviorParameterTable.h"
+#include "CDBehaviorTemplateTable.h"
+#include "BehaviorBranchContext.h"
+#include "BehaviorContext.h"
+#include "MountBehavior.h"
 #include "Character.h"
 #include "CharacterComponent.h"
 #include "Entity.h"
@@ -46,12 +51,19 @@ protected:
 			"Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL)",
 			"PossessableComponent (id INTEGER, possessionType INTEGER, depossessOnHit INTEGER, skillSet INTEGER)",
 			"SkillSets (id INTEGER, slot1 INTEGER, slot2 INTEGER, slot3 INTEGER, slot4 INTEGER, priority REAL, description TEXT)",
+			"BehaviorTemplate (behaviorID INTEGER, templateID INTEGER, effectID INTEGER, effectHandle TEXT)",
+			"BehaviorParameter (behaviorID INTEGER, parameterID TEXT, value REAL)",
 			}) {
 			CDClientDatabase::ExecuteDML(std::string("CREATE TABLE IF NOT EXISTS ") + table + ";");
 		}
 		CDClientDatabase::ExecuteDML("INSERT INTO PossessableComponent VALUES (15, 1, 1, 7), (5, 1, 1, 1);");
 		CDClientDatabase::ExecuteDML("INSERT INTO SkillSets VALUES (7, 1737, 1348, NULL, 1648, 100.0, ''), (5, 1655, NULL, NULL, NULL, 100.0, 'catapult'), (1, 1657, NULL, NULL, 1648, 100.0, 'TEST horse mount');");
 		CDSkillSetsTable::Instance().LoadValuesFromDatabase();
+		// The dismount skill's Mount behavior (mount 0), and one with mount 1
+		CDClientDatabase::ExecuteDML("INSERT INTO BehaviorTemplate VALUES (990801, 64, 0, ''), (990802, 64, 0, '');");
+		CDClientDatabase::ExecuteDML("INSERT INTO BehaviorParameter VALUES (990801, 'mount', 0), (990802, 'mount', 1);");
+		CDClientManager::GetTable<CDBehaviorTemplateTable>()->LoadValuesFromDatabase();
+		CDClientManager::GetTable<CDBehaviorParameterTable>()->LoadValuesFromDatabase();
 		auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
 		registry.insert_or_assign(static_cast<uint64_t>(1), 0);
 		registry.insert_or_assign(static_cast<uint64_t>(MINI_CATAPULT), 0);
@@ -233,4 +245,44 @@ TEST_F(SkillSetTests, TheHorse) {
 	EXPECT_EQ(SentGameMessages<GameMessages::RemoveSkill>(off).size(), 2u);
 	EXPECT_FALSE(horseSkills->IsClientSkill(1657));
 	Game::entityManager->_removeEntity(MOUNT + 1);
+}
+
+// The dismount skill (1648, a Mount behavior with mount 0) cast by the mount for its rider: the rider gets off it
+TEST_F(SkillSetTests, TheDismountSkillDismounts) {
+	possessor->Mount(mount.get());
+	Acknowledge();
+	MountBehavior other(990802);
+	other.Load();
+	EXPECT_TRUE(other.GetMount());
+	MountBehavior dismount(990801);
+	dismount.Load();
+	EXPECT_FALSE(dismount.GetMount());
+
+	BehaviorContext context(PLAYER);
+	context.caster = MOUNT;
+	RakNet::BitStream bitStream;
+	// mount 1 is in no data: nothing happens
+	other.Handle(&context, bitStream, BehaviorBranchContext());
+	EXPECT_FALSE(possessor->GetIsDismounting());
+
+	const auto sent = Capture([&] { dismount.Handle(&context, bitStream, BehaviorBranchContext()); });
+	EXPECT_TRUE(possessor->GetIsDismounting());
+	EXPECT_EQ(mount->GetComponent<PossessableComponent>()->GetPossessor(), LWOOBJID_EMPTY);
+	// It reads nothing from the client's stream (the client writes nothing for it)
+	EXPECT_EQ(bitStream.GetReadOffset(), 0u);
+	const auto sets = SentGameMessages<GameMessages::UseSkillSet>(sent);
+	ASSERT_EQ(sets.size(), 1u);
+	EXPECT_TRUE(sets[0].bRemove);
+}
+
+// Cast by the player for what they ride, the same
+TEST_F(SkillSetTests, TheDismountSkillFromThePlayer) {
+	possessor->Mount(mount.get());
+	MountBehavior dismount(990801);
+	dismount.Load();
+	BehaviorContext context(PLAYER);
+	context.caster = PLAYER;
+	RakNet::BitStream bitStream;
+	dismount.Calculate(&context, bitStream, BehaviorBranchContext());
+	EXPECT_TRUE(possessor->GetIsDismounting());
 }
