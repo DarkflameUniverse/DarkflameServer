@@ -13,11 +13,13 @@
 #include "MovementMessages.h"
 #include "ObjectMessages.h"
 #include "QuickBuildComponent.h"
+#include "RollerComponent.h"
 #include "ScriptComponent.h"
 #include "ScriptMessages.h"
 #include "ZoneMessages.h"
 #include "dZoneManager.h"
 #include "eQuickBuildState.h"
+#include "ai/MINIGAME/CastleDefense/CastleDefenseCannonServer.h"
 #include "ai/MINIGAME/CastleDefense/CastleDefenseServer.h"
 #include "ai/MINIGAME/CastleDefense/CastleDefenseWallServer.h"
 
@@ -34,6 +36,7 @@ using namespace GameMessageTestUtils;
 namespace {
 	constexpr const char* ZoneScript = "scripts\\TestAndExample\\test_aaronB\\L_CASTLE_DEFENSE_TST_2_SERVER.lua";
 	constexpr const char* WallScript = "scripts\\TestAndExample\\test_aaronB\\L_CASTLE_DEFENSE_WALL_2_SERVER.lua";
+	constexpr const char* CannonScript = "scripts\\TestAndExample\\test_aaronB\\L_CASTLE_DEFENSE_CANNON_2_SERVER.lua";
 }
 
 class CastleDefenseScriptsTest : public GameDependenciesTest {
@@ -63,6 +66,7 @@ protected:
 	LWOOBJID nextID = 288300744895930000;
 	CastleDefenseServer zoneScript;
 	CastleDefenseWallServer wallScript;
+	CastleDefenseCannonServer cannonScript;
 	Entity* zone{};
 
 	Entity* Make(const LOT lot, CppScripts::Script* script, const NiPoint3& pos = NiPoint3Constant::ZERO) {
@@ -155,6 +159,7 @@ protected:
 TEST_F(CastleDefenseScriptsTest, ScriptsAreRegistered) {
 	EXPECT_NE(CppScripts::GetScript(zone, ZoneScript), CppScripts::GetInvalidScript());
 	EXPECT_NE(CppScripts::GetScript(zone, WallScript), CppScripts::GetInvalidScript());
+	EXPECT_NE(CppScripts::GetScript(zone, CannonScript), CppScripts::GetInvalidScript());
 }
 
 // The zone's player count is the match's
@@ -419,4 +424,65 @@ TEST_F(CastleDefenseScriptsTest, RebuildStandsTheWallUp) {
 	EXPECT_EQ(wall->GetComponent<QuickBuildComponent>()->GetState(), eQuickBuildState::COMPLETED);
 	FireEvent(wall, zone, "Other");
 	EXPECT_EQ(wall->GetComponent<QuickBuildComponent>()->GetState(), eQuickBuildState::COMPLETED);
+}
+
+// The catapult (LOT 16641): its launcher's settings, its player 12 behind it with a 78 degree camera
+TEST_F(CastleDefenseScriptsTest, CatapultSetsItsLauncher) {
+	auto* const catapult = Make(16641, &cannonScript);
+	auto* const roller = catapult->AddComponent<RollerComponent>(1);
+	cannonScript.OnStartup(catapult);
+	EXPECT_EQ(roller->GetCameraFOV(), 78.0f);
+	EXPECT_EQ(roller->GetPlayerPosOffset(), NiPoint3(0.0f, 0.0f, -12.0f));
+	EXPECT_EQ(roller->GetCooldown(), 0.0f);
+}
+
+// The user's level: the super shot (2) once they built five walls since their last one, else the normal shot (1)
+TEST_F(CastleDefenseScriptsTest, CatapultPicksTheSuperShotAtFiveWalls) {
+	auto* const catapult = Make(16641, &cannonScript);
+	auto* const player = MakePlayer();
+	const auto level = [&] {
+		GameMessages::GetActiveSkillLoadLevel msg;
+		msg.target = catapult->GetObjectID();
+		catapult->HandleMsg(msg);
+		return msg.iLoadLevel;
+	};
+	catapult->OnUse(player);
+	EXPECT_EQ(catapult->GetVar<LWOOBJID>(u"playerID"), player->GetObjectID());
+	EXPECT_EQ(level(), CastleDefenseCannonServer::NormalLoadout);
+	for (int i = 0; i < 4; i++) FireEvent(zone, player, "incSuperShotTbl");
+	EXPECT_EQ(level(), CastleDefenseCannonServer::NormalLoadout);
+	FireEvent(zone, player, "incSuperShotTbl");
+	EXPECT_EQ(level(), CastleDefenseCannonServer::SuperLoadout);
+	// Another player's count is theirs
+	auto* const other = MakePlayer();
+	catapult->OnUse(other);
+	EXPECT_EQ(level(), CastleDefenseCannonServer::NormalLoadout);
+}
+
+// Firing (the client's superShotCheck) spends a full super shot, and only a full one
+TEST_F(CastleDefenseScriptsTest, CatapultSpendsTheSuperShot) {
+	auto* const catapult = Make(16641, &cannonScript);
+	auto* const player = MakePlayer();
+	for (int i = 0; i < 3; i++) FireEvent(zone, player, "incSuperShotTbl");
+	const auto check = [&] {
+		GameMessages::FireEventServerSide fire;
+		fire.target = catapult->GetObjectID();
+		fire.senderID = player->GetObjectID();
+		fire.args = u"superShotCheck";
+		GameMessages::FireEventServerSideEvent event(fire);
+		event.sender = player;
+		cannonScript.OnFireEventServerSide(catapult, event);
+	};
+	check();
+	EXPECT_EQ(zoneScript.GetSuperShotCount(zone, player->GetObjectID()), 3);
+	for (int i = 0; i < 2; i++) FireEvent(zone, player, "incSuperShotTbl");
+	check();
+	EXPECT_EQ(zoneScript.GetSuperShotCount(zone, player->GetObjectID()), 0);
+}
+
+// Without a Castle Defense zone control object the catapult fires the normal shot
+TEST_F(CastleDefenseScriptsTest, CatapultWithoutTheGame) {
+	Game::zoneManager->_setZoneControlObject(nullptr);
+	EXPECT_EQ(CastleDefenseCannonServer::GetSuperShotCount(0x1000000000000001LL), 0);
+	Game::zoneManager->_setZoneControlObject(zone);
 }
