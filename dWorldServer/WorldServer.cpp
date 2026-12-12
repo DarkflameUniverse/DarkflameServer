@@ -655,7 +655,8 @@ void HandlePacketChat(Packet* packet) {
 				std::vector<LWOOBJID> members;
 
 				inStream.Read(teamID);
-				bool deleteTeam = inStream.ReadBit();
+				bool deleteTeam{};
+				inStream.Read(deleteTeam);
 
 				if (deleteTeam) {
 					TeamManager::Instance()->DeleteTeam(teamID);

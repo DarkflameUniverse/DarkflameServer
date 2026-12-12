@@ -490,8 +490,9 @@ namespace RakNet
 		/// Write a 1 
 		void Write1( void );
 		
-		/// Reads 1 bit and returns true if that bit is 1 and false if it is 0
-		bool ReadBit( void );
+		// BEGIN CUSTOM CODE
+		// ReadBit was removed because it read past the end of the buffer without a bounds check. Use Read(bool&) instead.
+		// END CUSTOM CODE
 		
 		/// If we used the constructor version with copy data off, this
 		/// *makes sure it is set to on and the data pointed to is copied.

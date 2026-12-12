@@ -310,13 +310,9 @@ void BitStream::Write1( void )
 	numberOfBitsUsed++;
 }
 
-// Returns true if the next data read is a 1, false if it is a 0
-bool BitStream::ReadBit( void )
-{
-	bool result = ( data[ readOffset >> 3 ] & ( 0x80 >> ( readOffset & 7 ) ) ) !=0;
-	readOffset++;
-	return result;
-}
+// BEGIN CUSTOM CODE
+// ReadBit was removed because it read past the end of the buffer without a bounds check. Use Read(bool&) instead.
+// END CUSTOM CODE
 
 // Align the bitstream to the byte boundary and then write the specified number of bits.
 // This is faster than WriteBits but wastes the bits to do the alignment and requires you to call

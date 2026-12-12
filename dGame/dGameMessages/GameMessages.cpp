@@ -1635,21 +1635,30 @@ void GameMessages::SendActivitySummaryLeaderboardData(const LWOOBJID& objectID, 
 
 void GameMessages::HandleRequestActivitySummaryLeaderboardData(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
 	int32_t gameID = 0;
-	if (inStream.ReadBit()) inStream.Read(gameID);
+	bool hasGameID{};
+	inStream.Read(hasGameID);
+	if (hasGameID) inStream.Read(gameID);
 
 	Leaderboard::InfoType queryType = Leaderboard::InfoType::MyStanding;
-	if (inStream.ReadBit()) inStream.Read<Leaderboard::InfoType>(queryType);
+	bool hasQueryType{};
+	inStream.Read(hasQueryType);
+	if (hasQueryType) inStream.Read<Leaderboard::InfoType>(queryType);
 
 	int32_t resultsEnd = 10;
-	if (inStream.ReadBit()) inStream.Read(resultsEnd);
+	bool hasResultsEnd{};
+	inStream.Read(hasResultsEnd);
+	if (hasResultsEnd) inStream.Read(resultsEnd);
 
 	int32_t resultsStart = 0;
-	if (inStream.ReadBit()) inStream.Read(resultsStart);
+	bool hasResultsStart{};
+	inStream.Read(hasResultsStart);
+	if (hasResultsStart) inStream.Read(resultsStart);
 
 	LWOOBJID target{};
 	inStream.Read(target);
 
-	bool weekly = inStream.ReadBit();
+	bool weekly{};
+	inStream.Read(weekly);
 
 	// The client won't accept more than 10 results even if we wanted it to
 	LeaderboardManager::SendLeaderboard(gameID, queryType, weekly, entity->GetObjectID(), entity->GetObjectID(), 10);
@@ -2237,17 +2246,23 @@ void GameMessages::HandleSetBuildMode(RakNet::BitStream& inStream, Entity* entit
 
 	inStream.Read(start);
 
-	if (inStream.ReadBit())
+	bool hasDistanceType{};
+	inStream.Read(hasDistanceType);
+	if (hasDistanceType)
 		inStream.Read(distanceType);
 
 	inStream.Read(modePaused);
 
-	if (inStream.ReadBit())
+	bool hasModeValue{};
+	inStream.Read(hasModeValue);
+	if (hasModeValue)
 		inStream.Read(modeValue);
 
 	inStream.Read(playerId);
 
-	if (inStream.ReadBit())
+	bool hasStartPosition{};
+	inStream.Read(hasStartPosition);
+	if (hasStartPosition)
 		inStream.Read(startPosition);
 
 	auto* player = Game::entityManager->GetEntity(playerId);
@@ -2357,7 +2372,9 @@ void GameMessages::HandleUpdatePropertyModel(RakNet::BitStream& inStream, Entity
 	inStream.Read(model);
 	inStream.Read(position);
 
-	if (inStream.ReadBit()) {
+	bool hasRotation{};
+	inStream.Read(hasRotation);
+	if (hasRotation) {
 		inStream.Read(rotation);
 	}
 
@@ -2368,11 +2385,15 @@ void GameMessages::HandleDeletePropertyModel(RakNet::BitStream& inStream, Entity
 	LWOOBJID model = LWOOBJID_EMPTY;
 	int deleteReason = 0;
 
-	if (inStream.ReadBit()) {
+	bool hasModel{};
+	inStream.Read(hasModel);
+	if (hasModel) {
 		inStream.Read(model);
 	}
 
-	if (inStream.ReadBit()) {
+	bool hasDeleteReason{};
+	inStream.Read(hasDeleteReason);
+	if (hasDeleteReason) {
 		inStream.Read(deleteReason);
 
 	}
@@ -2845,14 +2866,18 @@ void GameMessages::SendEndCinematic(LWOOBJID objectId, std::u16string pathName, 
 
 void GameMessages::HandleCinematicUpdate(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
 	eCinematicEvent event;
-	if (!inStream.ReadBit()) {
+	bool hasEvent{};
+	inStream.Read(hasEvent);
+	if (!hasEvent) {
 		event = eCinematicEvent::STARTED;
 	} else {
 		inStream.Read<eCinematicEvent>(event);
 	}
 
 	float_t overallTime;
-	if (!inStream.ReadBit()) {
+	bool hasOverallTime{};
+	inStream.Read(hasOverallTime);
+	if (!hasOverallTime) {
 		overallTime = -1.0f;
 	} else {
 		inStream.Read<float_t>(overallTime);
@@ -2869,14 +2894,18 @@ void GameMessages::HandleCinematicUpdate(RakNet::BitStream& inStream, Entity* en
 	}
 
 	float_t pathTime;
-	if (!inStream.ReadBit()) {
+	bool hasPathTime{};
+	inStream.Read(hasPathTime);
+	if (!hasPathTime) {
 		pathTime = -1.0f;
 	} else {
 		inStream.Read<float_t>(pathTime);
 	}
 
 	int32_t waypoint;
-	if (!inStream.ReadBit()) {
+	bool hasWaypoint{};
+	inStream.Read(hasWaypoint);
+	if (!hasWaypoint) {
 		waypoint = -1;
 	} else {
 		inStream.Read<int32_t>(waypoint);
@@ -3105,7 +3134,7 @@ void GameMessages::HandleVerifyAck(RakNet::BitStream& inStream, Entity* entity, 
 	std::string sBitStream;
 	uint32_t uiHandle = 0;
 
-	bDifferent = inStream.ReadBit();
+	inStream.Read(bDifferent);
 
 	uint32_t sBitStreamLength = 0;
 	inStream.Read(sBitStreamLength);
@@ -3116,7 +3145,9 @@ void GameMessages::HandleVerifyAck(RakNet::BitStream& inStream, Entity* entity, 
 		sBitStream.push_back(character);
 	}
 
-	if (inStream.ReadBit()) {
+	bool hasUiHandle{};
+	inStream.Read(hasUiHandle);
+	if (hasUiHandle) {
 		inStream.Read(uiHandle);
 	}
 }
@@ -3259,7 +3290,8 @@ void GameMessages::HandleClientTradeRequest(RakNet::BitStream& inStream, Entity*
 		return;
 	}
 
-	bool bNeedInvitePopUp = inStream.ReadBit();
+	bool bNeedInvitePopUp{};
+	inStream.Read(bNeedInvitePopUp);
 	LWOOBJID i64Invitee;
 
 	inStream.Read(i64Invitee);
@@ -3314,7 +3346,8 @@ void GameMessages::HandleClientTradeCancel(RakNet::BitStream& inStream, Entity* 
 }
 
 void GameMessages::HandleClientTradeAccept(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	bool bFirst = inStream.ReadBit();
+	bool bFirst{};
+	inStream.Read(bFirst);
 
 	LOG("Trade accepted from (%llu) -> (%d)", entity->GetObjectID(), bFirst);
 
@@ -3353,22 +3386,33 @@ void GameMessages::HandleClientTradeUpdate(RakNet::BitStream& inStream, Entity* 
 		bool unknown4;
 
 		inStream.Read(lot);
-		if (inStream.ReadBit()) {
+		bool hasUnknown1{};
+		inStream.Read(hasUnknown1);
+		if (hasUnknown1) {
 			inStream.Read(unknown1);
 		}
-		if (inStream.ReadBit()) {
+		bool hasUnknown2{};
+		inStream.Read(hasUnknown2);
+		if (hasUnknown2) {
 			inStream.Read(unknown2);
 		}
-		if (inStream.ReadBit()) {
+		bool hasSlot{};
+		inStream.Read(hasSlot);
+		if (hasSlot) {
 			inStream.Read(slot);
 		}
-		if (inStream.ReadBit()) {
+		bool hasUnknown3{};
+		inStream.Read(hasUnknown3);
+		if (hasUnknown3) {
 			inStream.Read(unknown3);
 		}
-		if (inStream.ReadBit()) // No
+		bool hasLdfSize{};
+		inStream.Read(hasLdfSize);
+		if (hasLdfSize) // No
 		{
 			inStream.Read(ldfSize);
-			bool compressed = inStream.ReadBit();
+			bool compressed{};
+			inStream.Read(compressed);
 			if (compressed) {
 				uint32_t ldfCompressedSize = 0;
 				inStream.Read(ldfCompressedSize);
@@ -3377,7 +3421,7 @@ void GameMessages::HandleClientTradeUpdate(RakNet::BitStream& inStream, Entity* 
 				inStream.IgnoreBytes(ldfSize);
 			}
 		}
-		unknown4 = inStream.ReadBit();
+		inStream.Read(unknown4);
 
 		items.push_back({ itemId, lot, unknown2 });
 
@@ -3673,7 +3717,8 @@ void GameMessages::SendPetNameChanged(LWOOBJID objectId, int32_t moderationStatu
 
 
 void GameMessages::HandleClientExitTamingMinigame(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	bool bVoluntaryExit = inStream.ReadBit();
+	bool bVoluntaryExit{};
+	inStream.Read(bVoluntaryExit);
 
 	auto* petComponent = PetComponent::GetTamingPet(entity->GetObjectID());
 
@@ -3713,7 +3758,7 @@ void GameMessages::HandlePetTamingTryBuild(RakNet::BitStream& inStream, Entity* 
 		bricks.push_back(brick);
 	}
 
-	clientFailed = inStream.ReadBit();
+	inStream.Read(clientFailed);
 
 	auto* petComponent = PetComponent::GetTamingPet(entity->GetObjectID());
 
@@ -3775,7 +3820,7 @@ void GameMessages::HandleCommandPet(RakNet::BitStream& inStream, Entity* entity,
 	inStream.Read(objIdSource);
 	inStream.Read(iPetCommandType);
 	inStream.Read(iTypeID);
-	overrideObey = inStream.ReadBit();
+	inStream.Read(overrideObey);
 
 	auto* petComponent = entity->GetComponent<PetComponent>();
 
@@ -3789,7 +3834,7 @@ void GameMessages::HandleCommandPet(RakNet::BitStream& inStream, Entity* entity,
 void GameMessages::HandleDespawnPet(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
 	bool bDeletePet;
 
-	bDeletePet = inStream.ReadBit();
+	inStream.Read(bDeletePet);
 
 	auto* petComponent = PetComponent::GetActivePet(entity->GetObjectID());
 
@@ -4094,8 +4139,10 @@ void GameMessages::HandleModularAssemblyNIFCompleted(RakNet::BitStream& inStream
 
 
 void GameMessages::HandleVehicleSetWheelLockState(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	bool bExtraFriction = inStream.ReadBit();
-	bool bLocked = inStream.ReadBit();
+	bool bExtraFriction{};
+	inStream.Read(bExtraFriction);
+	bool bLocked{};
+	inStream.Read(bLocked);
 }
 
 
@@ -4131,8 +4178,8 @@ void GameMessages::HandleRequestDie(RakNet::BitStream& inStream, Entity* entity,
 	LWOOBJID killerID;
 	LWOOBJID lootOwnerID = LWOOBJID_EMPTY;
 
-	bClientDeath = inStream.ReadBit();
-	bSpawnLoot = inStream.ReadBit();
+	inStream.Read(bClientDeath);
+	inStream.Read(bSpawnLoot);
 
 	uint32_t deathTypeLength = 0;
 	inStream.Read(deathTypeLength);
@@ -4148,13 +4195,17 @@ void GameMessages::HandleRequestDie(RakNet::BitStream& inStream, Entity* entity,
 	inStream.Read(directionRelativeAngleY);
 	inStream.Read(directionRelativeForce);
 
-	if (inStream.ReadBit()) {
+	bool hasKillType{};
+	inStream.Read(hasKillType);
+	if (hasKillType) {
 		inStream.Read(killType);
 	}
 
 	inStream.Read(killerID);
 
-	if (inStream.ReadBit()) {
+	bool hasLootOwnerID{};
+	inStream.Read(hasLootOwnerID);
+	if (hasLootOwnerID) {
 		inStream.Read(lootOwnerID);
 	}
 
@@ -4233,7 +4284,9 @@ void GameMessages::SendUpdateReputation(const LWOOBJID objectId, const int64_t r
 void GameMessages::HandleUpdatePropertyPerformanceCost(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
 	float performanceCost = 0.0f;
 
-	if (inStream.ReadBit()) inStream.Read(performanceCost);
+	bool hasPerformanceCost{};
+	inStream.Read(hasPerformanceCost);
+	if (hasPerformanceCost) inStream.Read(performanceCost);
 
 	if (performanceCost == 0.0f) return;
 
@@ -4258,10 +4311,18 @@ void GameMessages::HandleVehicleNotifyHitImaginationServer(RakNet::BitStream& in
 	int32_t pickupSpawnerIndex = -1;
 	NiPoint3 vehiclePosition = NiPoint3Constant::ZERO;
 
-	if (inStream.ReadBit()) inStream.Read(pickupObjID);
-	if (inStream.ReadBit()) inStream.Read(pickupSpawnerID);
-	if (inStream.ReadBit()) inStream.Read(pickupSpawnerIndex);
-	if (inStream.ReadBit()) inStream.Read(vehiclePosition);
+	bool hasPickupObjID{};
+	inStream.Read(hasPickupObjID);
+	if (hasPickupObjID) inStream.Read(pickupObjID);
+	bool hasPickupSpawnerID{};
+	inStream.Read(hasPickupSpawnerID);
+	if (hasPickupSpawnerID) inStream.Read(pickupSpawnerID);
+	bool hasPickupSpawnerIndex{};
+	inStream.Read(hasPickupSpawnerIndex);
+	if (hasPickupSpawnerIndex) inStream.Read(pickupSpawnerIndex);
+	bool hasVehiclePosition{};
+	inStream.Read(hasVehiclePosition);
+	if (hasVehiclePosition) inStream.Read(vehiclePosition);
 
 	auto* pickup = Game::entityManager->GetEntity(pickupObjID);
 
@@ -4594,15 +4655,29 @@ void GameMessages::HandleRequestMoveItemBetweenInventoryTypes(RakNet::BitStream&
 	LWOOBJID subkey = LWOOBJID_EMPTY;
 	LOT itemLOT = 0;
 
-	bAllowPartial = inStream.ReadBit();
-	if (inStream.ReadBit()) inStream.Read(destSlot);
-	if (inStream.ReadBit()) inStream.Read(iStackCount);
-	if (inStream.ReadBit()) inStream.Read(invTypeDst);
-	if (inStream.ReadBit()) inStream.Read(invTypeSrc);
-	if (inStream.ReadBit()) inStream.Read(itemID);
-	showFlyingLoot = inStream.ReadBit();
-	if (inStream.ReadBit()) inStream.Read(subkey);
-	if (inStream.ReadBit()) inStream.Read(itemLOT);
+	inStream.Read(bAllowPartial);
+	bool hasDestSlot{};
+	inStream.Read(hasDestSlot);
+	if (hasDestSlot) inStream.Read(destSlot);
+	bool hasIStackCount{};
+	inStream.Read(hasIStackCount);
+	if (hasIStackCount) inStream.Read(iStackCount);
+	bool hasInvTypeDst{};
+	inStream.Read(hasInvTypeDst);
+	if (hasInvTypeDst) inStream.Read(invTypeDst);
+	bool hasInvTypeSrc{};
+	inStream.Read(hasInvTypeSrc);
+	if (hasInvTypeSrc) inStream.Read(invTypeSrc);
+	bool hasItemID{};
+	inStream.Read(hasItemID);
+	if (hasItemID) inStream.Read(itemID);
+	inStream.Read(showFlyingLoot);
+	bool hasSubkey{};
+	inStream.Read(hasSubkey);
+	if (hasSubkey) inStream.Read(subkey);
+	bool hasItemLOT{};
+	inStream.Read(hasItemLOT);
+	if (hasItemLOT) inStream.Read(itemLOT);
 
 	if (invTypeDst == invTypeSrc) {
 		SendResponseMoveItemBetweenInventoryTypes(entity->GetObjectID(), sysAddr, invTypeDst, invTypeSrc, eReponseMoveItemBetweenInventoryTypeCode::FAIL_GENERIC);
@@ -5751,7 +5826,8 @@ void GameMessages::HandleModularBuildMoveAndEquip(RakNet::BitStream& inStream, E
 }
 
 void GameMessages::HandleResurrect(RakNet::BitStream& inStream, Entity* entity) {
-	bool immediate = inStream.ReadBit();
+	bool immediate{};
+	inStream.Read(immediate);
 
 	Entity* zoneControl = Game::entityManager->GetZoneControlEntity();
 	if (zoneControl) {
@@ -5972,7 +6048,8 @@ GameMessages::HandleClientRailMovementReady(RakNet::BitStream& inStream, Entity*
 }
 
 void GameMessages::HandleCancelRailMovement(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	const auto immediate = inStream.ReadBit();
+	bool immediate{};
+	inStream.Read(immediate);
 
 	const auto possibleRails = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RAIL_ACTIVATOR);
 	for (const auto* possibleRail : possibleRails) {
@@ -6005,18 +6082,23 @@ void GameMessages::HandlePlayerRailArrivedNotification(RakNet::BitStream& inStre
 }
 
 void GameMessages::HandleModifyPlayerZoneStatistic(RakNet::BitStream& inStream, Entity* entity) {
-	const auto set = inStream.ReadBit();
+	bool set{};
+	inStream.Read(set);
 	const auto statisticsName = GeneralUtils::ReadWString(inStream);
 
 	int32_t value;
-	if (inStream.ReadBit()) {
+	bool hasValue{};
+	inStream.Read(hasValue);
+	if (hasValue) {
 		inStream.Read<int32_t>(value);
 	} else {
 		value = 0;
 	}
 
 	LWOMAPID zone;
-	if (inStream.ReadBit()) {
+	bool hasZone{};
+	inStream.Read(hasZone);
+	if (hasZone) {
 		inStream.Read<LWOMAPID>(zone);
 	} else {
 		zone = LWOMAPID_INVALID;
@@ -6034,7 +6116,9 @@ void GameMessages::HandleUpdatePlayerStatistic(RakNet::BitStream& inStream, Enti
 	inStream.Read<int32_t>(updateID);
 
 	int64_t updateValue;
-	if (inStream.ReadBit()) {
+	bool hasUpdateValue{};
+	inStream.Read(hasUpdateValue);
+	if (hasUpdateValue) {
 		inStream.Read<int64_t>(updateValue);
 	} else {
 		updateValue = 1;
