@@ -134,6 +134,7 @@ namespace MessageType {
 		COLLISION = 148,
 		OFF_COLLISION = 149,
 		GET_SKILLS = 150,
+		NOTIFY_SPAWNER_OF_DEATH = 151, // server only: never sent (to the dying object's spawner)
 		CLEAR_FX_SINGLE_EFFECT = 152,
 		GET_FX_EXIST_EFFECT = 153,
 		PLAY_FX_EFFECT = 154,
@@ -572,6 +573,7 @@ namespace MessageType {
 		CHILD_ENTERED_SCOPE = 617,
 		CHILD_LEFT_SCOPE = 618,
 		GET_CHILD_OBJECTS = 619,
+		SPAWNED_OBJECT_LOADED = 620, // server only: never sent (to the spawner of the object)
 		ZONE_TRANSFER_FINISHED = 621,
 		CHAT_CONNECTION_UPDATE = 622,
 		PLATFORM_AT_LAST_WAYPOINT = 623,
@@ -1005,6 +1007,22 @@ namespace MessageType {
 		MODULAR_BUILD_END = 1095,
 		MODULAR_BUILD_MOVE_AND_EQUIP = 1096,
 		MODULAR_BUILD_FINISH = 1097,
+		SPAWNER_ACTIVATE = 1098, // server only: never sent (to a spawner object)
+		SPAWNER_DEACTIVATE = 1099, // server only: never sent (to a spawner object)
+		SPAWNER_RESET = 1100, // server only: never sent (to a spawner object)
+		SPAWNER_DESTROY_OBJECTS = 1101, // server only: never sent (to a spawner object)
+		SPAWNER_IS_ACTIVE = 1102, // server only: never sent (to a spawner object)
+		SPAWNER_GET_TOTAL_SPAWNED = 1103, // server only: never sent (to a spawner object)
+		SPAWNER_GET_CURRENT_SPAWNED = 1104, // server only: never sent (to a spawner object)
+		SPAWNER_GET_NUM_TO_MAINTAIN = 1105, // server only: never sent (to a spawner object)
+		SPAWNER_GET_NUM_NODES = 1106, // server only: never sent (to a spawner object)
+		SPAWNER_SET_NUM_TO_MAINTAIN = 1107, // server only: never sent (to a spawner object)
+		SPAWNER_SET_MAX_TO_SPAWN = 1108, // server only: never sent (to a spawner object)
+		SPAWNER_GET_MAX_TO_SPAWN = 1109, // server only: never sent (to a spawner object)
+		SPAWNER_GET_RESPAWN_TIME = 1110, // server only: never sent (to a spawner object)
+		SPAWNER_SET_RESPAWN_TIME = 1111, // server only: never sent (to a spawner object)
+		SPAWNER_GET_ALL_OBJECT_IDS_SPAWNED = 1112, // server only: never sent (to a spawner object)
+		SPAWNER_SPAWN_NEW_AT_INDEX = 1113, // server only: never sent (to a spawner object)
 		SET_REGISTRATION_FOR_UI_UPDATE = 1114,
 		GO_TO_WAYPOINT = 1115,
 		ARRIVED_AT_DESIRED_WAYPOINT = 1116,
@@ -1100,6 +1118,8 @@ namespace MessageType {
 		VEHICLE_SET_POWERSLIDE_METHOD = 1210,
 		SHOWS_NAMETAG = 1211,
 		FIRE_EVENT_CLIENT_SIDE = 1213,
+		SPAWNER_SET_SPAWN_TEMPLATE_ID = 1214, // server only: never sent (to a spawner object)
+		SPAWNER_GET_SPAWN_TEMPLATE_ID = 1215, // server only: never sent (to a spawner object)
 		GET_REQUIRES_NAME_RESUBMISSION = 1216,
 		SET_REQUIRES_NAME_RESUBMISSION = 1217,
 		TOGGLE_GM_INVIS = 1218,
@@ -1164,6 +1184,8 @@ namespace MessageType {
 		ENABLE_CLIENT_EQUIP_MODE = 1278,
 		CLIENT_EQUIP_MODE_WAS_CHANGED = 1279,
 		VEHICLE_GET_SPAWN_HEIGHT = 1281,
+		GET_POSITION_OF_SPAWNER = 1282, // server only: never sent (to a spawner object)
+		GET_ROTATION_OF_SPAWNER = 1283, // server only: never sent (to a spawner object)
 		SET_NAME_BILLBOARD_STATE = 1284,
 		CHECK_TARGETING_REQUIREMENTS = 1285,
 		VEHICLE_CAN_WRECK = 1286,

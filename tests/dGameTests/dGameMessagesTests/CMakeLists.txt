@@ -28,6 +28,7 @@ SET(DGAMEMESSAGES_TESTS
 	"TradeOfferTests.cpp"
 	"VendorPricingTests.cpp"
 	"SenderTargetTests.cpp"
+	"SpawnerMessagesTests.cpp"
 	"ClientMessageWalkTests.cpp")
 
 # Get the folder name and prepend it to the files above
