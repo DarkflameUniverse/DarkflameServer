@@ -780,12 +780,24 @@ BitSize_t BitStream::CopyData( unsigned char** _data ) const
 // Ignore data we don't intend to read
 void BitStream::IgnoreBits( const BitSize_t numberOfBits )
 {
-	readOffset += numberOfBits;
+	// BEGIN CUSTOM CODE
+	// Clamp to the end of the stream so an untrusted length can't push readOffset out of bounds or wrap it
+	if ( readOffset >= numberOfBitsUsed || numberOfBits > numberOfBitsUsed - readOffset )
+		readOffset = numberOfBitsUsed;
+	else
+		readOffset += numberOfBits;
+	// END CUSTOM CODE
 }
 
 void BitStream::IgnoreBytes( const unsigned int numberOfBytes )
 {
-	IgnoreBits(BYTES_TO_BITS(numberOfBytes));
+	// BEGIN CUSTOM CODE
+	// BYTES_TO_BITS wraps for counts of 2^29 and up, so clamp those to the end of the stream instead
+	if ( numberOfBytes > ( (BitSize_t) -1 >> 3 ) )
+		readOffset = numberOfBitsUsed;
+	else
+		IgnoreBits(BYTES_TO_BITS(numberOfBytes));
+	// END CUSTOM CODE
 }
 
 // Move the write pointer to a position on the array.  Dangerous if you don't know what you are doing!
