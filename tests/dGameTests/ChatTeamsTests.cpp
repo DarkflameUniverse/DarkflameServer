@@ -173,3 +173,23 @@ TEST_F(ChatTeamsTests, ADisbandOtherwiseStillSendsTheLeaderFirst) {
 	EXPECT_EQ(sent.setLeaderTargets, (std::vector<LWOOBJID>{ ALPHA, BRAVO }));
 	EXPECT_EQ(sent.removes[0].i64LeaderID, ALPHA);
 }
+
+// Changing worlds: the world they left says they disconnected after the new one added them; they stay online
+TEST_F(ChatTeamsTests, ADisconnectFromAWorldTheyLeftKeepsThePlayer) {
+	ChatPackets::UnexpectedDisconnect notify;
+	notify.playerID = ALPHA;
+	Game::playerContainer.ScheduleRemovePlayer(notify, WorldAt(3009));
+	Game::playerContainer.Update(25.0f);
+	EXPECT_TRUE(static_cast<bool>(Game::playerContainer.GetPlayerData(ALPHA)));
+}
+
+// The world they are in lost them: they go offline after the wait
+TEST_F(ChatTeamsTests, ADisconnectFromTheirWorldRemovesThePlayer) {
+	ChatPackets::UnexpectedDisconnect notify;
+	notify.playerID = ALPHA;
+	Game::playerContainer.ScheduleRemovePlayer(notify, WorldAt(3001));
+	Game::playerContainer.Update(10.0f);
+	EXPECT_TRUE(static_cast<bool>(Game::playerContainer.GetPlayerData(ALPHA)));
+	Game::playerContainer.Update(15.0f);
+	EXPECT_FALSE(static_cast<bool>(Game::playerContainer.GetPlayerData(ALPHA)));
+}

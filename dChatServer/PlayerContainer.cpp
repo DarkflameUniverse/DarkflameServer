@@ -87,7 +87,14 @@ void PlayerContainer::InsertPlayer(const ChatPackets::LoginSessionNotify& notify
 void PlayerContainer::ScheduleRemovePlayer(const ChatPackets::UnexpectedDisconnect& notify, const SystemAddress& sysAddr) {
 	const LWOOBJID playerID = notify.playerID;
 	constexpr float updatePlayerOnLogoutTime = 20.0f;
-	if (playerID != LWOOBJID_EMPTY) m_PlayersToRemove.insert_or_assign(playerID, updatePlayerOnLogoutTime);
+	if (playerID == LWOOBJID_EMPTY) return;
+	// A world they already left can say so after their new world added them: they are still online there
+	const auto& player = GetPlayerData(playerID);
+	if (player && player.worldServerSysAddr != sysAddr) {
+		LOG("Ignored a disconnect of %llu from a world they already left", playerID);
+		return;
+	}
+	m_PlayersToRemove.insert_or_assign(playerID, updatePlayerOnLogoutTime);
 }
 
 void PlayerContainer::Update(const float deltaTime) {
