@@ -1805,7 +1805,9 @@ void RakPeer::ClearBanList( void )
 	for ( ; index < banList.Size(); index++ )
 	{
 		rakFree(banList[ index ]->IP);
-		delete [] banList[ index ];
+		// BEGIN CUSTOM CODE
+		delete banList[ index ];
+		// END CUSTOM CODE
 	}
 
 	banList.Clear();

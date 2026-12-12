@@ -2596,7 +2596,9 @@ void ReliabilityLayer::DeleteOldUnreliableSplitPackets( RakNetTimeNS time )
 		{
 			for (j=0; j < splitPacketChannelList[i]->splitPacketList.Size(); j++)
 			{
-				delete [] splitPacketChannelList[i]->splitPacketList[j]->data;
+				// BEGIN CUSTOM CODE
+				rakFree(splitPacketChannelList[i]->splitPacketList[j]->data);
+				// END CUSTOM CODE
 				internalPacketPool.Release(splitPacketChannelList[i]->splitPacketList[j]);
 			}
 			delete splitPacketChannelList[i];

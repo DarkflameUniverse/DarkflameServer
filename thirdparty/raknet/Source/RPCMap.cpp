@@ -139,7 +139,9 @@ void RPCMap::AddIdentifierAtIndex(const char *uniqueIdentifier, RPCIndex inserti
 		oldNode=rpcSet[insertionIndex];
 		if (oldNode)
 		{
-			delete [] oldNode->uniqueIdentifier;
+			// BEGIN CUSTOM CODE
+			rakFree(oldNode->uniqueIdentifier);
+			// END CUSTOM CODE
 			delete oldNode;
 		}
 		rpcSet[insertionIndex]=node;
