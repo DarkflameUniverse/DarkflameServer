@@ -565,7 +565,7 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   to its C++ port (when there is one) for every object running it; `/luamissing` and the world's shutdown log list
   the script API Lua scripts asked for that the server doesn't have yet. Added from the ranked missing list:
   GAMEOBJ:GetZoneControlID, LEVEL:GetCurrentZoneID, PlayAnimation, StopFXEffect, NotifyClientObject, IsDead, GetFlag,
-  GetMissionState, GetLOT.
+  GetMissionState, GetLOT, NotifyClientZoneObject, SetName, GetRotation.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
