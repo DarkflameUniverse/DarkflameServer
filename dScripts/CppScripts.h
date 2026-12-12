@@ -238,6 +238,14 @@ namespace CppScripts {
 		 */
 		virtual void OnFactionTriggerItemUnequipped(Entity* itemOwner, LWOOBJID itemObjId) {};
 
+		/**
+		 * Invoked when target, which self asked for notifications of a message (Entity::AddNotificationRequest), handled
+		 * that message.
+		 *
+		 * Equivalent to 'function notify<Message>(self, target, msg)'
+		 */
+		virtual void OnNotification(Entity& self, Entity& target, GameMessages::GameMsg& msg) {};
+
 	};
 
 	Script* const GetScript(Entity* parent, const std::string& scriptName);

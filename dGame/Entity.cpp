@@ -222,6 +222,19 @@ Entity::~Entity() {
 	CancelAllTimers();
 	CancelCallbackTimers();
 
+	// No notification outlives either object: drop the requests this object made, and tell the objects that asked
+	// this one for notifications to forget them
+	if (Game::entityManager) {
+		for (const auto targetID : m_NotificationTargets) {
+			if (auto* const target = Game::entityManager->GetEntity(targetID); target && target != this) target->DropNotificationRequestsFrom(m_ObjectID);
+		}
+		for (const auto& request : m_NotificationRequests) {
+			if (auto* const requester = Game::entityManager->GetEntity(request.requester); requester && requester != this) requester->ForgetNotificationTarget(m_ObjectID);
+		}
+	}
+	m_NotificationTargets.clear();
+	m_NotificationRequests.clear();
+
 	// The client's Shutdown, for every component in the order they were made, before any is deleted
 	for (auto* const component : m_ComponentOrder) component->Shutdown();
 
@@ -1596,16 +1609,53 @@ int32_t Entity::GetCollisionGroup() const {
 // LWOGameObject::PassMessageToComponents: every handler registered for the message, in registration
 // order; only the ones there when the call starts (the client copies the list first; GetPosition is too hot for a copy)
 bool Entity::HandleMsg(GameMessages::GameMsg& msg) const {
-	const auto it = m_MsgHandlers.find(msg.msgId);
-	if (it == m_MsgHandlers.end()) return false;
-
 	bool handled = false;
-	const auto& handlers = it->second;
-	for (size_t i = 0, count = handlers.size(); i < count; i++) {
-		if (handlers[i].handler) handled |= handlers[i].handler(msg);
+	if (const auto it = m_MsgHandlers.find(msg.msgId); it != m_MsgHandlers.end()) {
+		const auto& handlers = it->second;
+		for (size_t i = 0, count = handlers.size(); i < count; i++) {
+			if (handlers[i].handler) handled |= handlers[i].handler(msg);
+		}
 	}
+	if (!m_NotificationRequests.empty()) NotifyRequesters(msg);
 
 	return handled;
+}
+
+bool Entity::AddNotificationRequest(const LWOOBJID requester, const MessageType::Game msgId, CppScripts::Script* const script) {
+	const NotificationRequest request{ requester, msgId, script };
+	if (!script || std::ranges::find(m_NotificationRequests, request) != m_NotificationRequests.end()) return false;
+	m_NotificationRequests.push_back(request);
+	auto* const requesterEntity = Game::entityManager ? Game::entityManager->GetEntity(requester) : nullptr;
+	if (requesterEntity && std::ranges::find(requesterEntity->m_NotificationTargets, m_ObjectID) == requesterEntity->m_NotificationTargets.end()) {
+		requesterEntity->m_NotificationTargets.push_back(m_ObjectID);
+	}
+	return true;
+}
+
+void Entity::CancelNotificationRequest(const LWOOBJID requester, const MessageType::Game msgId, CppScripts::Script* const script) {
+	std::erase(m_NotificationRequests, NotificationRequest{ requester, msgId, script });
+	if (std::ranges::any_of(m_NotificationRequests, [requester](const NotificationRequest& r) { return r.requester == requester; })) return;
+	if (auto* const requesterEntity = Game::entityManager ? Game::entityManager->GetEntity(requester) : nullptr) requesterEntity->ForgetNotificationTarget(m_ObjectID);
+}
+
+void Entity::DropNotificationRequestsFrom(const LWOOBJID requester) {
+	std::erase_if(m_NotificationRequests, [requester](const NotificationRequest& r) { return r.requester == requester; });
+}
+
+void Entity::ForgetNotificationTarget(const LWOOBJID target) {
+	std::erase(m_NotificationTargets, target);
+}
+
+void Entity::NotifyRequesters(GameMessages::GameMsg& msg) const {
+	// A copy: a callback may cancel its request, or others
+	const auto requests = m_NotificationRequests;
+	for (const auto& request : requests) {
+		if (request.msgId != msg.msgId) continue;
+		// cancelled by an earlier callback of this dispatch
+		if (std::ranges::find(m_NotificationRequests, request) == m_NotificationRequests.end()) continue;
+		auto* const requester = Game::entityManager ? Game::entityManager->GetEntity(request.requester) : nullptr;
+		if (requester) request.script->OnNotification(*requester, const_cast<Entity&>(*this), msg);
+	}
 }
 
 void Entity::RegisterMsg(const MessageType::Game msgId, std::function<bool(GameMessages::GameMsg&)> handler, const MsgOrder order) {

@@ -229,6 +229,17 @@ public:
 
 	void Subscribe(LWOOBJID scriptObjId, CppScripts::Script* scriptToAdd, const std::string& notificationName);
 	void Unsubscribe(LWOOBJID scriptObjId, const std::string& notificationName);
+
+	/**
+	 * A notification request on this object (a script's SendLuaNotificationRequest): every msgId message this object
+	 * handles is passed on to script's OnNotification for requester. False (nothing added) when the same request
+	 * (requester, message, script) is already there. Both objects keep a record: when either goes away the request
+	 * goes with it.
+	 */
+	bool AddNotificationRequest(LWOOBJID requester, MessageType::Game msgId, CppScripts::Script* script);
+	void CancelNotificationRequest(LWOOBJID requester, MessageType::Game msgId, CppScripts::Script* script);
+	// How many notification requests are on this object (tests)
+	uint32_t GetNotificationRequestCount() const { return static_cast<uint32_t>(m_NotificationRequests.size()); }
 	// Tells the scripts subscribed to "CelebrationCompleted" that this player's celebration ended
 	void NotifyCelebrationCompleted();
 	// Tells the scripts subscribed to this rail activator ("PlayerRailArrivedNotification") of a rider's arrival
@@ -549,6 +560,20 @@ private:
 
 	// objectID of receiver and map of notification name to script
 	std::map<LWOOBJID, std::map<std::string, CppScripts::Script*>> m_Subscriptions;
+
+	// Notification requests on this object, and the objects this object made requests on
+	struct NotificationRequest {
+		LWOOBJID requester;
+		MessageType::Game msgId;
+		CppScripts::Script* script;
+		bool operator==(const NotificationRequest&) const = default;
+	};
+	std::vector<NotificationRequest> m_NotificationRequests;
+	std::vector<LWOOBJID> m_NotificationTargets;
+	// Drops every request requester made on this object / forgets target in this object's records
+	void DropNotificationRequestsFrom(LWOOBJID requester);
+	void ForgetNotificationTarget(LWOOBJID target);
+	void NotifyRequesters(GameMessages::GameMsg& msg) const;
 
 	// Each message's handlers in the order they registered: the object's own, then its components' in load order
 	// (LWOGameObject::registeredGameMessages)
