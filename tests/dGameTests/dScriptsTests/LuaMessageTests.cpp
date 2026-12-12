@@ -1,0 +1,248 @@
+// Lua scripts and game messages: timers, callbacks with message tables, messages sent as object methods
+#include "GameDependencies.h"
+#include <gtest/gtest.h>
+
+#include <fstream>
+
+#include "Character.h"
+#include "CharacterComponent.h"
+#include "CppScripts.h"
+#include "EffectsMessages.h"
+#include "Entity.h"
+#include "EntityManager.h"
+#include "MovementMessages.h"
+#include "ScriptComponent.h"
+#include "ScriptMessages.h"
+#include "Lua/LuaEngine.h"
+#include "Lua/LuaMessages.h"
+#include "Lua/LuaObject.h"
+#include "Lua/LuaScript.h"
+#include "Lua/LuaVM.h"
+#include "../TestTempDir.h"
+#include "../PacketTestUtils.h"
+#include "../dGameMessagesTests/GameMessageTestUtils.h"
+
+using namespace GameMessageTestUtils;
+
+namespace {
+	void WriteFile(const std::filesystem::path& path, const std::string& text) {
+		std::filesystem::create_directories(path.parent_path());
+		std::ofstream(path, std::ios::binary) << text;
+	}
+}
+
+class LuaMessageTests : public GameDependenciesTest {
+protected:
+	static constexpr LWOOBJID PLAYER = 0x1000000000000060LL;
+	static constexpr LWOOBJID OBJECT = 0x1000000000000061LL;
+	static constexpr LWOOBJID OTHER = 0x1000000000000062LL;
+	TestTempDir dir{ "lua_messages" };
+	std::unique_ptr<Entity> player;
+	std::unique_ptr<Character> character;
+	std::unique_ptr<Entity> object;
+	std::unique_ptr<Entity> other;
+
+	void SetUp() override {
+		SetUpDependencies();
+		info.lot = 1;
+		player = std::make_unique<Entity>(PLAYER, info);
+		character = std::make_unique<Character>(1, nullptr);
+		player->SetCharacter(character.get());
+		player->AddComponent<CharacterComponent>(-1, character.get(), ClientAddress());
+		info.lot = 4321;
+		object = std::make_unique<Entity>(OBJECT, info);
+		other = std::make_unique<Entity>(OTHER, info);
+		Game::entityManager->_addEntity(player.get());
+		Game::entityManager->_addEntity(object.get());
+		Game::entityManager->_addEntity(other.get());
+	}
+
+	void TearDown() override {
+		Lua::Engine::Configure({});
+		for (const auto id : { PLAYER, OBJECT, OTHER }) Game::entityManager->_removeEntity(id);
+		player->SetCharacter(nullptr);
+		player.reset();
+		object.reset();
+		other.reset();
+		character.reset();
+		TearDownDependencies();
+	}
+
+	// Runs scripts\ai\DLU_TEST\<name>.lua on the object, as its script component would
+	LuaScript* Attach(const std::string& name, const std::string& code) {
+		WriteFile(dir / "ai/DLU_TEST" / (name + ".lua"), code);
+		Lua::Engine::Settings settings;
+		settings.scriptsDir = dir.Path();
+		Lua::Engine::Configure(settings);
+		auto* const script = dynamic_cast<LuaScript*>(CppScripts::GetScript(object.get(), "scripts\\ai\\DLU_TEST\\" + name + ".lua"));
+		if (!script) return nullptr;
+		object->AddComponent<ScriptComponent>(-1)->SetScript(script);
+		return script;
+	}
+
+	// Calls fn(self) defined by code in the script's state
+	bool Call(LuaScript& script, const std::string& code) {
+		auto* const vm = script.GetVM();
+		std::string error;
+		if (!vm->Load("local self = ...\n" + code, "call", error)) return false;
+		Lua::Object::Push(vm->State(), object.get());
+		const bool ok = vm->Call(1, 0, error);
+		EXPECT_TRUE(ok) << error;
+		return ok;
+	}
+};
+
+TEST_F(LuaMessageTests, TimerFiresOnTimerDone) {
+	auto* const script = Attach("L_Timer", R"(
+function onStartup(self)
+	GAMEOBJ:GetTimer():AddTimerWithCancel(1.0, "tick", self)
+	GAMEOBJ:GetTimer():AddTimerWithCancel(1.0, "cancelled", self)
+end
+function onTimerDone(self, msg)
+	self:SetVar("fired", (self:GetVar("fired") or "") .. msg.name .. ";")
+end
+)");
+	ASSERT_NE(script, nullptr);
+	auto* const component = object->GetComponent<ScriptComponent>();
+	EXPECT_TRUE(component->HandlesMessage(MessageType::Game::TIMER_DONE));
+	EXPECT_FALSE(component->HandlesMessage(MessageType::Game::COLLISION_PHANTOM));
+	script->OnStartup(object.get());
+	object->Update(0.0f);
+	ASSERT_TRUE(Call(*script, "GAMEOBJ:GetTimer():CancelTimer('cancelled', self)"));
+	object->Update(0.5f);
+	EXPECT_FALSE(object->HasVar(u"fired"));
+	object->Update(0.6f);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"fired"), u"tick;");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+}
+
+TEST_F(LuaMessageTests, CancelAllTimersAndTimersOnMissingObjects) {
+	auto* const script = Attach("L_TimerCancel", R"(
+function onTimerDone(self, msg)
+	self:SetVar("fired", true)
+end
+)");
+	ASSERT_NE(script, nullptr);
+	ASSERT_TRUE(Call(*script, R"(
+GAMEOBJ:GetTimer():AddTimerWithCancel(0.1, "a", self)
+GAMEOBJ:GetTimer():CancelAllTimers(self)
+GAMEOBJ:GetTimer():AddTimerWithCancel(0.1, "b", GAMEOBJ:GetObjectByID("1152921504606847999"))
+)"));
+	object->Update(0.0f);
+	object->Update(1.0f);
+	EXPECT_FALSE(object->HasVar(u"fired"));
+}
+
+// A timer on an object that is gone never reaches Lua: the object's timers go with it
+TEST_F(LuaMessageTests, TimerOnDeletedObjectNeverCallsLua) {
+	auto* const script = Attach("L_TimerGone", "function onTimerDone(self, msg) hits = (hits or 0) + 1 end\n");
+	ASSERT_NE(script, nullptr);
+	ASSERT_TRUE(Call(*script, "GAMEOBJ:GetTimer():AddTimerWithCancel(0.1, 'a', self)"));
+	Game::entityManager->_removeEntity(OBJECT);
+	object.reset();
+	object = std::make_unique<Entity>(OBJECT, info);
+	Game::entityManager->_addEntity(object.get());
+	object->Update(0.0f);
+	object->Update(1.0f);
+	auto* const L = script->GetVM()->State();
+	lua_getglobal(L, "hits");
+	EXPECT_TRUE(lua_isnil(L, -1));
+	lua_pop(L, 1);
+}
+
+TEST_F(LuaMessageTests, CollisionPhantomGivesTheOtherObject) {
+	auto* const script = Attach("L_Phantom", R"(
+function onCollisionPhantom(self, msg)
+	self:SetVar("entered", msg.objectID)
+	self:SetVar("isOther", msg.objectID == GAMEOBJ:GetObjectByID(msg.objectID:GetID()))
+end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::CollisionPhantom msg;
+	msg.other = other.get();
+	EXPECT_TRUE(object->HandleMsg(msg));
+	EXPECT_EQ(object->GetVar<LWOOBJID>(u"entered"), OTHER);
+	EXPECT_TRUE(object->GetVar<bool>(u"isOther"));
+}
+
+// self:PlayFXEffect{...} sends the same bytes as the struct filled in C++, and reads back to the Lua values
+TEST_F(LuaMessageTests, PlayFXEffectBytesMatchTheStruct) {
+	auto* const script = Attach("L_Effect", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(self:PlayFXEffect{ name = "febuildpop", effectID = 105, effectType = "create", priority = 0.5, secondary = GAMEOBJ:GetObjectByID("1152921504606847074") })");
+	});
+	ASSERT_EQ(sent.size(), 1u);
+	EXPECT_TRUE(sent[0].broadcast);
+
+	GameMessages::PlayFXEffect expected;
+	expected.target = OBJECT;
+	expected.name = "febuildpop";
+	expected.effectID = 105;
+	expected.effectType = u"create";
+	expected.priority = 0.5f;
+	expected.secondary = OTHER;
+	EXPECT_PACKET_EQ(StructPacket(expected), PacketTestUtils::FromCapture(sent[0]));
+
+	const auto read = SentGameMessages<GameMessages::PlayFXEffect>(sent);
+	ASSERT_EQ(read.size(), 1u);
+	EXPECT_EQ(read[0].name, "febuildpop");
+	EXPECT_EQ(read[0].effectID, 105);
+	EXPECT_EQ(read[0].effectType, u"create");
+	EXPECT_FLOAT_EQ(read[0].scale, 1.0f);
+}
+
+// rerouteID sends to that player's client only; ignoreID to everyone else
+TEST_F(LuaMessageTests, RerouteAndIgnore) {
+	auto* const script = Attach("L_Route", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto rerouted = PacketTestUtils::Capture([&] {
+		Call(*script, "self:PlayFXEffect{ effectType = 'a', rerouteID = GAMEOBJ:GetObjectByID('1152921504606847072') }");
+	});
+	ASSERT_EQ(rerouted.size(), 1u);
+	EXPECT_FALSE(rerouted[0].broadcast);
+	EXPECT_EQ(rerouted[0].sysAddr, ClientAddress());
+
+	const auto ignored = PacketTestUtils::Capture([&] {
+		Call(*script, "self:PlayFXEffect{ effectType = 'a', ignoreID = GAMEOBJ:GetObjectByID('1152921504606847072') }");
+	});
+	ASSERT_EQ(ignored.size(), 1u);
+	EXPECT_TRUE(ignored[0].broadcast);
+	EXPECT_EQ(ignored[0].sysAddr, ClientAddress());
+}
+
+// player:Teleport{...} goes to the player's own client, as the C++ scripts send it
+TEST_F(LuaMessageTests, TeleportGoesToThePlayersClient) {
+	auto* const script = Attach("L_Teleport", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, "GAMEOBJ:GetObjectByID('1152921504606847072'):Teleport{ pos = { x = 4, y = -10, z = 4.5 }, bIgnoreY = false }");
+	});
+	ASSERT_EQ(sent.size(), 1u);
+	EXPECT_FALSE(sent[0].broadcast);
+	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
+	GameMessages::Teleport expected;
+	expected.target = PLAYER;
+	expected.pos = NiPoint3(4.0f, -10.0f, 4.5f);
+	expected.bIgnoreY = false;
+	EXPECT_PACKET_EQ(StructPacket(expected), PacketTestUtils::FromCapture(sent[0]));
+}
+
+// An integer field given a number that doesn't fit keeps its default
+TEST_F(LuaMessageTests, BadNumbersKeepDefaults) {
+	auto* const script = Attach("L_BadNumber", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] { Call(*script, "self:PlayFXEffect{ effectID = 0.5, effectType = 'x' }"); });
+	const auto read = SentGameMessages<GameMessages::PlayFXEffect>(sent);
+	ASSERT_EQ(read.size(), 1u);
+	EXPECT_EQ(read[0].effectID, -1);
+}
+
+// The committed glue is what the generator writes from LuaMessages.json (the PacketFieldsUpToDate test runs the
+// generator's check); every callback names a message
+TEST(LuaMessageGlueTests, EveryCallbackAndMethodIsNamed) {
+	EXPECT_NE(Lua::Messages::FindCallback(MessageType::Game::TIMER_DONE), nullptr);
+	EXPECT_NE(Lua::Messages::FindCallback(MessageType::Game::COLLISION_PHANTOM), nullptr);
+	for (const auto& callback : Lua::Messages::GetCallbacks()) EXPECT_EQ(std::string(callback.function).rfind("on", 0), 0u);
+	for (const auto& method : Lua::Messages::GetMethods()) EXPECT_NE(method.send, nullptr);
+}

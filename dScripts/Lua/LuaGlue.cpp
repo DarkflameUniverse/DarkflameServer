@@ -1,0 +1,175 @@
+#include "LuaGlue.h"
+
+#include <set>
+
+#include "Entity.h"
+#include "GeneralUtils.h"
+#include "LuaLog.h"
+#include "LuaObject.h"
+
+namespace {
+	// Pushes table[key]; false (nothing left pushed) when it is nil
+	bool Field(lua_State* L, int32_t table, const char* key) {
+		lua_getfield(L, table, key);
+		if (!lua_isnil(L, -1)) return true;
+		lua_pop(L, 1);
+		return false;
+	}
+
+	void LogBadNumber(const char* key) {
+		static std::set<std::string> logged;
+		if (logged.insert(key).second) LUA_LOG("Lua scripts: a value for %s doesn't fit its integer field; the default is kept", key);
+	}
+
+	template<typename Int>
+	void ReadInteger(lua_State* L, int32_t table, const char* key, Int& value) {
+		if (!Field(L, table, key)) return;
+		if (lua_isnumber(L, -1)) {
+			const double number = lua_tonumber(L, -1);
+			if (!std::isnan(number) && number >= static_cast<double>(std::numeric_limits<Int>::min())
+				&& number <= static_cast<double>(std::numeric_limits<Int>::max()) && number == std::floor(number)) {
+				value = static_cast<Int>(number);
+			} else {
+				LogBadNumber(key);
+			}
+		}
+		lua_pop(L, 1);
+	}
+
+	void ReadNumberField(lua_State* L, int32_t table, const char* key, float& value) {
+		lua_getfield(L, table, key);
+		if (lua_isnumber(L, -1)) value = static_cast<float>(lua_tonumber(L, -1));
+		lua_pop(L, 1);
+	}
+}
+
+void Lua::Glue::Push(lua_State* L, bool value) {
+	lua_pushboolean(L, value);
+}
+
+void Lua::Glue::Push(lua_State* L, int32_t value) {
+	lua_pushnumber(L, static_cast<lua_Number>(value));
+}
+
+void Lua::Glue::Push(lua_State* L, uint32_t value) {
+	lua_pushnumber(L, static_cast<lua_Number>(value));
+}
+
+void Lua::Glue::Push(lua_State* L, float value) {
+	lua_pushnumber(L, static_cast<lua_Number>(value));
+}
+
+void Lua::Glue::Push(lua_State* L, const std::string& value) {
+	lua_pushlstring(L, value.data(), value.size());
+}
+
+void Lua::Glue::Push(lua_State* L, const std::u16string& value) {
+	Push(L, GeneralUtils::UTF16ToWTF8(value));
+}
+
+void Lua::Glue::Push(lua_State* L, const NiPoint3& value) {
+	lua_createtable(L, 0, 3);
+	Push(L, value.x);
+	lua_setfield(L, -2, "x");
+	Push(L, value.y);
+	lua_setfield(L, -2, "y");
+	Push(L, value.z);
+	lua_setfield(L, -2, "z");
+}
+
+void Lua::Glue::Push(lua_State* L, const NiQuaternion& value) {
+	lua_createtable(L, 0, 4);
+	Push(L, value.x);
+	lua_setfield(L, -2, "x");
+	Push(L, value.y);
+	lua_setfield(L, -2, "y");
+	Push(L, value.z);
+	lua_setfield(L, -2, "z");
+	Push(L, value.w);
+	lua_setfield(L, -2, "w");
+}
+
+void Lua::Glue::PushObject(lua_State* L, const Entity* value) {
+	Lua::Object::Push(L, value);
+}
+
+void Lua::Glue::PushObject(lua_State* L, LWOOBJID value) {
+	if (value == LWOOBJID_EMPTY) lua_pushnil(L);
+	else Lua::Object::Push(L, value);
+}
+
+void Lua::Glue::PushObject(lua_State* L, const std::vector<LWOOBJID>& value) {
+	lua_createtable(L, static_cast<int32_t>(value.size()), 0);
+	int32_t index = 1;
+	for (const auto id : value) {
+		Lua::Object::Push(L, id);
+		lua_rawseti(L, -2, index++);
+	}
+}
+
+void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, bool& value) {
+	if (!Field(L, table, key)) return;
+	value = lua_toboolean(L, -1) != 0;
+	lua_pop(L, 1);
+}
+
+void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, int32_t& value) {
+	ReadInteger(L, table, key, value);
+}
+
+void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, uint32_t& value) {
+	ReadInteger(L, table, key, value);
+}
+
+void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, float& value) {
+	if (!Field(L, table, key)) return;
+	if (lua_isnumber(L, -1)) value = static_cast<float>(lua_tonumber(L, -1));
+	lua_pop(L, 1);
+}
+
+void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, std::string& value) {
+	if (!Field(L, table, key)) return;
+	if (lua_isstring(L, -1)) value.assign(lua_tostring(L, -1), lua_objlen(L, -1));
+	lua_pop(L, 1);
+}
+
+void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, std::u16string& value) {
+	if (!Field(L, table, key)) return;
+	if (lua_isstring(L, -1)) value = GeneralUtils::UTF8ToUTF16(std::string_view(lua_tostring(L, -1), lua_objlen(L, -1)));
+	lua_pop(L, 1);
+}
+
+void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, NiPoint3& value) {
+	if (!Field(L, table, key)) return;
+	if (lua_istable(L, -1)) {
+		const int32_t t = lua_gettop(L);
+		ReadNumberField(L, t, "x", value.x);
+		ReadNumberField(L, t, "y", value.y);
+		ReadNumberField(L, t, "z", value.z);
+	}
+	lua_pop(L, 1);
+}
+
+void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, NiQuaternion& value) {
+	if (!Field(L, table, key)) return;
+	if (lua_istable(L, -1)) {
+		const int32_t t = lua_gettop(L);
+		ReadNumberField(L, t, "x", value.x);
+		ReadNumberField(L, t, "y", value.y);
+		ReadNumberField(L, t, "z", value.z);
+		ReadNumberField(L, t, "w", value.w);
+	}
+	lua_pop(L, 1);
+}
+
+void Lua::Glue::ReadObject(lua_State* L, int32_t table, const char* key, LWOOBJID& value) {
+	if (!Field(L, table, key)) return;
+	if (const auto id = Lua::Object::ToID(L, -1)) value = *id;
+	lua_pop(L, 1);
+}
+
+void Lua::Glue::ReadObject(lua_State* L, int32_t table, const char* key, Entity*& value) {
+	if (!Field(L, table, key)) return;
+	value = Lua::Object::ToEntity(L, -1);
+	lua_pop(L, 1);
+}

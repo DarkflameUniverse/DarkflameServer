@@ -7,6 +7,8 @@
 
 #include "Entity.h"
 #include "LuaEngine.h"
+#include "LuaGlobals.h"
+#include "LuaMessages.h"
 #include "LuaLog.h"
 #include "LuaObject.h"
 #include "LuaScriptIndex.h"
@@ -20,6 +22,11 @@ namespace {
 		buffer << in.rdbuf();
 		out = buffer.str();
 		return true;
+	}
+
+	// The one handler every message a Lua script registers goes through
+	bool MessageThunk(CppScripts::Script& script, Entity& self, GameMessages::GameMsg& msg) {
+		return static_cast<LuaScript&>(script).OnMessage(self, msg);
 	}
 
 	// Marks a module being loaded, to catch a module that requires itself
@@ -83,6 +90,7 @@ bool LuaScript::Load() {
 	auto* const L = m_VM->State();
 	try {
 		Lua::Object::Register(L);
+		Lua::Globals::Register(L);
 		lua_register(L, "require", &Require);
 	} catch (const std::exception& e) {
 		lua_settop(L, 0);
@@ -151,4 +159,22 @@ void LuaScript::AbortCallback(const char* name, const std::string& error) {
 
 void LuaScript::OnStartup(Entity* self) {
 	if (self) CallCallback("onStartup", *self);
+}
+
+void LuaScript::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	if (m_Disabled) return;
+	for (const auto& callback : Lua::Messages::GetCallbacks()) {
+		if (HasFunction(callback.function)) registrar.AddThunk(callback.id, &MessageThunk);
+	}
+}
+
+bool LuaScript::OnMessage(Entity& self, GameMessages::GameMsg& msg) {
+	const auto* const callback = Lua::Messages::FindCallback(msg.msgId);
+	if (!callback) return false;
+	return CallCallback(callback->function, self,
+		[&](lua_State* L) {
+			callback->push(L, msg);
+			return 1;
+		},
+		0, [](lua_State*) { return true; });
 }

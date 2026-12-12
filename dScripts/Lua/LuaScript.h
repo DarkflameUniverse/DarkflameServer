@@ -11,6 +11,10 @@
 
 class Entity;
 
+namespace GameMessages {
+	struct GameMsg;
+}
+
 /**
  * One of the game's original server scripts, run by the Lua engine. One per script file, shared by every object
  * running it, with one Lua state: globals are shared, per-object state lives in the objects' vars.
@@ -48,6 +52,12 @@ public:
 	bool CallCallback(const char* name, const Entity& self) {
 		return CallCallback(name, self, [](lua_State*) { return 0; }, 0, [](lua_State*) { return true; });
 	}
+
+	// Registers every message whose on<Name> the script defines (after its chunk ran)
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+
+	// A message the object heard: on<Name>(self, msg) with the message as a table
+	bool OnMessage(Entity& self, GameMessages::GameMsg& msg);
 
 	// Equivalent to 'function onStartup(self)'
 	void OnStartup(Entity* self) override;

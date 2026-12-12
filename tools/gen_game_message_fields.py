@@ -10,9 +10,17 @@ the packet); for every wire struct: its message ID, direction and whether it can
 struct definitions, so a member added to a struct shows up in the viewer, and the build fails if a member's type has
 no ToJson overload (GameMessageDecoder.cpp, PacketDecoder.cpp). Members that hold secrets are never listed.
 
+It also writes the Lua engine's message glue from dScripts/Lua/LuaMessages.json (which names, per message the original
+scripts use, the struct and the struct member of each Lua key):
+
+  dScripts/Lua/LuaMessageGlue.inc             push/read functions per message, the callback and method tables
+
+A key naming a member the struct doesn't have is an error; a member type with no Lua::Glue overload fails the build.
+
   gen_game_message_fields.py            rewrite the files
   gen_game_message_fields.py --check    exit 1 if a file is out of date (the PacketFieldsUpToDate test)
 """
+import json
 import pathlib
 import re
 import sys
@@ -64,7 +72,7 @@ def parse(path):
 			name = m.group(2)
 			qualified = "::".join(namespaces + [p["short"] for p in parents] + [name])
 			s = {"name": qualified, "short": "::".join([p["short"] for p in parents] + [name]), "base": m.group(3),
-				 "members": [], "types": [], "id": None, "enum": None, "handle": False, "deserialize": False, "file": path.name}
+				 "members": [], "types": [], "pointers": [], "id": None, "enum": None, "handle": False, "deserialize": False, "file": path.name}
 			structs.append(s)
 			depth += line.count("{") - line.count("}")
 			stack.append(("struct", s, depth))
@@ -84,6 +92,8 @@ def parse(path):
 				if typ.split()[0] not in SKIP_TYPES and not typ.endswith("*"):
 					current["members"].append(name)
 					current["types"].append(typ)
+				elif typ.split()[0] not in SKIP_TYPES:
+					current["pointers"].append(name)
 		depth += line.count("{") - line.count("}")
 		while stack and depth < stack[-1][2]:
 			stack.pop()
@@ -189,9 +199,101 @@ def packets():
 	return directory / "PacketFields.inc", lines, f"{len(wire)} packets, unreadable: {unreadable}"
 
 
+def lua_glue():
+	"""The Lua engine's message glue (dScripts/Lua/LuaMessages.json -> LuaMessageGlue.inc)"""
+	spec = json.loads((ROOT / "dScripts" / "Lua" / "LuaMessages.json").read_text())
+	directory = ROOT / "dGame" / "dGameMessages"
+	structs = {}
+	for path in sorted(directory.glob("*Messages.h")):
+		for st in parse(path):
+			structs.setdefault(st["short"], st)
+
+	def all_members(st):
+		members = list(st["members"]) + list(st["pointers"])
+		base = structs.get(st["base"] or "")
+		return (all_members(base) if base else []) + members
+
+	headers = sorted({structs[m["struct"]]["file"] for m in spec["messages"] if m["struct"] in structs})
+	lines = [f"#include \"{h}\"" for h in headers] + ["", "// Per message: its table as a callback hears it, and its send from obj:<Name>{...}", "namespace {"]
+	callbacks, methods = [], []
+	for msg in spec["messages"]:
+		name, short = msg["lua"], msg["struct"]
+		st = structs.get(short)
+		if st is None:
+			raise SystemExit(f"LuaMessages.json: {name}: no struct GameMessages::{short}")
+		members = all_members(st) + ["target"]
+		keys = msg.get("keys", {})
+		for key, field in keys.items():
+			if field["member"] not in members:
+				raise SystemExit(f"LuaMessages.json: {name}.{key}: GameMessages::{short} has no member {field['member']}")
+		qualified = f"GameMessages::{short}"
+		if msg.get("callback"):
+			lines.append(f"\tvoid Push{name}(lua_State* L, const GameMessages::GameMsg& base) {{")
+			lines.append(f"\t\tconst auto& m = static_cast<const {qualified}&>(base);")
+			lines.append(f"\t\tlua_createtable(L, 0, {len(keys)});")
+			for key, field in keys.items():
+				push = "PushObject" if field.get("object") else "Push"
+				lines.append(f"\t\tLua::Glue::{push}(L, m.{field['member']});")
+				lines.append(f"\t\tlua_setfield(L, -2, \"{key}\");")
+			lines.append("\t}")
+			callbacks.append(f"\t\t{{ MessageType::Game::{st['id'] or ''}, \"on{name}\", &Push{name} }},")
+		if msg.get("send"):
+			lines.append(f"\tvoid Read{name}(lua_State* L, int32_t table, {qualified}& m) {{")
+			for key, field in keys.items():
+				read = "ReadObject" if field.get("object") else "Read"
+				lines.append(f"\t\tLua::Glue::{read}(L, table, \"{key}\", m.{field['member']});")
+			lines.append("\t}")
+			lines.append(f"\tint Send{name}(lua_State* L) {{")
+			lines.append(f"\t\t{qualified} m;")
+			route = {"broadcast": "BROADCAST", "client": "TARGET_CLIENT"}[msg.get("route", "broadcast")]
+			lines.append(f"\t\treturn Lua::Messages::SendFromLua(L, m, &Read{name}, Lua::Messages::Route::{route});")
+			lines.append("\t}")
+			methods.append(f"\t\t{{ \"{name}\", &Send{name} }},")
+		if msg.get("get"):
+			lines.append(f"\tint Request{name}(lua_State* L) {{")
+			lines.append(f"\t\t{qualified} m;")
+			lines.append("\t\tint64_t target = 0;")
+			lines.append("\t\tif (!Lua::Messages::ReadTarget(L, target)) return 0;")
+			lines.append("\t\tm.target = target;")
+			lines.append("\t\tif (lua_istable(L, 2)) {")
+			for key, field in keys.items():
+				if field.get("out"):
+					continue
+				read = "ReadObject" if field.get("object") else "Read"
+				lines.append(f"\t\t\tLua::Glue::{read}(L, 2, \"{key}\", m.{field['member']});")
+			lines.append("\t\t}")
+			lines.append("\t\tLua::Messages::SendGet(m);")
+			lines.append(f"\t\tlua_createtable(L, 0, {len(keys)});")
+			for key, field in keys.items():
+				push = "PushObject" if field.get("object") else "Push"
+				lines.append(f"\t\tLua::Glue::{push}(L, m.{field['member']});")
+				lines.append(f"\t\tlua_setfield(L, -2, \"{key}\");")
+			lines.append("\t\treturn 1;")
+			lines.append("\t}")
+			methods.append(f"\t\t{{ \"{name}\", &Request{name} }},")
+		if not st["id"] and msg.get("callback"):
+			raise SystemExit(f"LuaMessages.json: {name}: GameMessages::{short} has no message ID")
+	lines.append("}")
+	lines.append("")
+	lines.append("const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {")
+	lines.append("\tstatic const std::vector<Callback> callbacks{")
+	lines += callbacks
+	lines.append("\t};")
+	lines.append("\treturn callbacks;")
+	lines.append("}")
+	lines.append("")
+	lines.append("const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {")
+	lines.append("\tstatic const std::vector<Method> methods{")
+	lines += methods
+	lines.append("\t};")
+	lines.append("\treturn methods;")
+	lines.append("}")
+	return ROOT / "dScripts" / "Lua" / "LuaMessageGlue.inc", lines, f"{len(callbacks)} callbacks, {len(methods)} methods"
+
+
 def main():
 	status = 0
-	for out, lines, summary in (game_messages(), packets()):
+	for out, lines, summary in (game_messages(), packets(), lua_glue()):
 		header = [
 			"// Generated by tools/gen_game_message_fields.py from the packet structs. Do not edit: run the script.",
 			"",

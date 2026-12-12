@@ -1,0 +1,76 @@
+#pragma once
+
+#include <cstdint>
+#include <type_traits>
+#include <vector>
+
+#include "lua.h"
+#include "MessageType/Game.h"
+
+namespace GameMessages {
+	struct GameMsg;
+	struct NetGameMsg;
+}
+
+/**
+ * Game messages as scripts see them (glue generated from LuaMessages.json into LuaMessageGlue.inc):
+ *  - a message an object hears calls the script's on<Name>(self, msg), msg being a table keyed by the original
+ *    scripts' field names;
+ *  - obj:<Name>{...} fills the message's struct from the table (target = obj) and sends it.
+ */
+namespace Lua::Messages {
+	struct Callback {
+		MessageType::Game id;
+		// The script's function: "onTimerDone"
+		const char* function;
+		// Pushes the message as a table
+		void (*push)(lua_State* L, const GameMessages::GameMsg& msg);
+	};
+
+	struct Method {
+		// The method scripts call: "PlayFXEffect"
+		const char* name;
+		lua_CFunction send;
+	};
+
+	// The callbacks scripts can define, one per message
+	const std::vector<Callback>& GetCallbacks();
+	const Callback* FindCallback(MessageType::Game id);
+
+	// The messages scripts can send as methods of an object
+	const std::vector<Method>& GetMethods();
+
+	// The target (argument 1) of a method call; false when it isn't an object
+	bool ReadTarget(lua_State* L, int64_t& target);
+
+	// Who a network message sent from a script goes to when it names no rerouteID or ignoreID
+	enum class Route : uint8_t {
+		// every client
+		BROADCAST,
+		// the target's own client when the target is a player (as the C++ scripts send it), else every client
+		TARGET_CLIENT,
+	};
+
+	// Sends a network message as obj:<Name>{...} does: rerouteID (an object) sends it to that player's client only,
+	// ignoreID (an object) to every client but that player's, otherwise as route says
+	void SendNetwork(lua_State* L, int32_t table, const GameMessages::NetGameMsg& msg, Route route);
+
+	// Delivers a local message to its target's handlers
+	void SendLocal(GameMessages::GameMsg& msg);
+
+	// A request (obj:Get...{}): delivered to the target's handlers, which fill in the answer
+	void SendGet(GameMessages::GameMsg& msg);
+
+	// obj:<Name>{...}: fills msg from the table with read and sends it to obj
+	template<typename Msg, typename Reader>
+	int SendFromLua(lua_State* L, Msg& msg, Reader read, Route route = Route::BROADCAST) {
+		int64_t target = 0;
+		if (!ReadTarget(L, target)) return 0;
+		msg.target = target;
+		const int32_t table = lua_istable(L, 2) ? 2 : 0;
+		if (table) read(L, table, msg);
+		if constexpr (std::is_base_of_v<GameMessages::NetGameMsg, Msg>) SendNetwork(L, table, msg, route);
+		else SendLocal(msg);
+		return 0;
+	}
+}

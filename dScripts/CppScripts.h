@@ -49,6 +49,9 @@ namespace CppScripts {
 
 		const std::vector<Entry>& GetEntries() const { return m_Entries; }
 
+		// A handler bound at run time (a Lua script's messages: one thunk for all of them, which reads msg.msgId)
+		void AddThunk(const MessageType::Game msgId, const Thunk thunk) { Add(msgId, thunk); }
+
 	private:
 		template<typename>
 		struct HandlerTraits;

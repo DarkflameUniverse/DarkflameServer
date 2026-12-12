@@ -1,0 +1,46 @@
+{
+	"_comment": [
+		"Game messages as the original server scripts see them. Read by tools/gen_game_message_fields.py, which writes",
+		"LuaMessageGlue.inc. Per message: the name scripts use (callback on<lua>, method obj:<lua>{...}), the DLU struct",
+		"(GameMessages::<struct>), and per Lua key the struct member it maps to. object: the member is an object (a proxy",
+		"in Lua). callback: scripts can define on<lua>(self, msg). send: scripts can call obj:<lua>{...}, which fills the",
+		"struct (target = obj) and sends it: a network message to the clients (rerouteID: only that player's client,",
+		"ignoreID: everyone but that player; otherwise route: broadcast (default) or client, obj's own client when obj is a",
+		"player, as the C++ scripts send it), a local one to obj's handlers. get: obj:<lua>{...} is a request: the",
+		"struct is filled from the table, obj's handlers answer into it, and the call returns its keys as a table",
+		"(out: a key only returned, never read). Keys come from the scripts' own use."
+	],
+	"messages": [
+		{
+			"lua": "TimerDone", "struct": "TimerDone", "callback": true,
+			"keys": { "name": { "member": "name" } }
+		},
+		{
+			"lua": "CollisionPhantom", "struct": "CollisionPhantom", "callback": true,
+			"keys": { "objectID": { "member": "other", "object": true } }
+		},
+		{
+			"lua": "PlayFXEffect", "struct": "PlayFXEffect", "send": true,
+			"keys": {
+				"effectID": { "member": "effectID" },
+				"effectType": { "member": "effectType" },
+				"scale": { "member": "scale" },
+				"name": { "member": "name" },
+				"priority": { "member": "priority" },
+				"secondary": { "member": "secondary", "object": true },
+				"serialize": { "member": "serialize" }
+			}
+		},
+		{
+			"lua": "Teleport", "struct": "Teleport", "send": true, "route": "client",
+			"keys": {
+				"bIgnoreY": { "member": "bIgnoreY" },
+				"bSetRotation": { "member": "bSetRotation" },
+				"bSkipAllChecks": { "member": "bSkipAllChecks" },
+				"pos": { "member": "pos" },
+				"bUseNavmesh": { "member": "bUseNavmesh" },
+				"rot": { "member": "rot" }
+			}
+		}
+	]
+}

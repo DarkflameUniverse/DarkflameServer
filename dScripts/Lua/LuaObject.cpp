@@ -12,6 +12,7 @@
 #include "GeneralUtils.h"
 #include "LDFFormat.h"
 #include "LuaLog.h"
+#include "LuaMessages.h"
 
 namespace {
 	const char* const PROXY_TYPE = "dlu.object";
@@ -149,6 +150,11 @@ void Lua::Object::Register(lua_State* L) {
 	for (const auto* m = methods; m->name; ++m) {
 		lua_pushcfunction(L, m->func);
 		lua_setfield(L, -2, m->name);
+	}
+	// game messages sent as methods (generated glue)
+	for (const auto& method : Lua::Messages::GetMethods()) {
+		lua_pushcfunction(L, method.send);
+		lua_setfield(L, -2, method.name);
 	}
 	lua_pushcclosure(L, &Index, 1);
 	lua_setfield(L, -2, "__index");

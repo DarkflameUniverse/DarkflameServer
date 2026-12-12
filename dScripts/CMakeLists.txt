@@ -48,6 +48,9 @@ add_library(dScripts STATIC
 	$<TARGET_OBJECTS:dScriptsZone>
 	"CppScripts.cpp"
 	"Lua/LuaEngine.cpp"
+	"Lua/LuaGlobals.cpp"
+	"Lua/LuaGlue.cpp"
+	"Lua/LuaMessages.cpp"
 	"Lua/LuaObject.cpp"
 	"Lua/LuaScript.cpp"
 	"Lua/LuaScriptIndex.cpp"
