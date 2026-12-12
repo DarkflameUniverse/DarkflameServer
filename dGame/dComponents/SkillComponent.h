@@ -174,9 +174,10 @@ public:
 	 * Gives this object a temporary skill: one it may cast iTimesCanCast times, or for timeSecs seconds (a race car's
 	 * weapon from a pickup), and tells the client (AddSkill to sysAddr) in slot 0, which makes it the object's active
 	 * skill there. As the client's skill component keeps them: a skill it already has keeps the larger count and time;
-	 * a new one replaces the other temporary skill it had (one at a time).
+	 * a new one replaces the other temporary skill it had (one at a time). castType goes with it in the AddSkill: a race
+	 * car fires only a skill of the weapon cast type (6), which the client looks up among the car's skills.
 	 */
-	void AddTemporarySkill(uint32_t skillID, int32_t timesCanCast, float timeSecs, const SystemAddress& sysAddr);
+	void AddTemporarySkill(uint32_t skillID, int32_t timesCanCast, float timeSecs, const SystemAddress& sysAddr, int32_t castType = 0);
 
 	/**
 	 * A cast of a temporary skill uses one of its casts; the last one takes the skill away (the client removes it

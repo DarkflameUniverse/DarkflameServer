@@ -643,7 +643,7 @@ std::set<uint32_t> SkillComponent::GetClientSkills() const {
 	return skills;
 }
 
-void SkillComponent::AddTemporarySkill(const uint32_t skillID, const int32_t timesCanCast, const float timeSecs, const SystemAddress& sysAddr) {
+void SkillComponent::AddTemporarySkill(const uint32_t skillID, const int32_t timesCanCast, const float timeSecs, const SystemAddress& sysAddr, const int32_t castType) {
 	if (timesCanCast < 1 && timeSecs <= 0.0f) return;
 
 	const auto existing = m_TemporarySkills.find(skillID);
@@ -660,6 +660,7 @@ void SkillComponent::AddTemporarySkill(const uint32_t skillID, const int32_t tim
 	addSkill.target = m_Parent->GetObjectID();
 	addSkill.skillID = skillID;
 	addSkill.temporary = true;
+	addSkill.castType = castType;
 	addSkill.slotID = BehaviorSlot::Primary;
 	if (timesCanCast >= 1) addSkill.iTimesCanCast = timesCanCast;
 	if (timeSecs > 0.0f) addSkill.fTimeSecs = timeSecs;

@@ -10,6 +10,7 @@
 #include "DestroyableComponent.h"
 #include "Entity.h"
 #include "SkillComponent.h"
+#include "SkillMessages.h"
 
 #include <gtest/gtest.h>
 
@@ -160,6 +161,43 @@ TEST_F(SkillComponentTests, TemporarySkillCountsItsCasts) {
 	// Nothing to give: no count, no time
 	skills->AddTemporarySkill(428, 0, -1.0f, address);
 	EXPECT_FALSE(skills->HasTemporarySkill(428));
+}
+
+// A race car's weapon goes to the client with the weapon cast type: the car fires the first of its skills of that type
+// when the driver casts, so a weapon without it can never be fired
+TEST_F(SkillComponentTests, TemporarySkillSendsItsCastType) {
+	Entity car(33, info);
+	auto* const skills = car.AddComponent<SkillComponent>(-1);
+	auto* const server = static_cast<dServerMock*>(Game::server);
+	const auto sentAddSkill = [server]() {
+		std::vector<GameMessages::AddSkill> sent;
+		for (const auto& packet : server->GetSentPackets()) {
+			RakNet::BitStream bitStream(const_cast<unsigned char*>(packet.bytes.data()), packet.bytes.size(), false);
+			LWOOBJID target{};
+			MessageType::Game msgId{};
+			if (!GameMessages::NetGameMsg::ReadPacketHeader(bitStream, target, msgId) || msgId != MessageType::Game::ADD_SKILL) continue;
+			GameMessages::AddSkill msg;
+			EXPECT_TRUE(msg.Deserialize(bitStream));
+			sent.push_back(msg);
+		}
+		return sent;
+	};
+
+	server->ClearSentPackets();
+	skills->AddTemporarySkill(428, 2, -1.0f, UNASSIGNED_SYSTEM_ADDRESS, 6);
+	auto sent = sentAddSkill();
+	ASSERT_EQ(sent.size(), 1u);
+	EXPECT_EQ(sent[0].skillID, 428u);
+	EXPECT_EQ(sent[0].castType, 6);
+	EXPECT_EQ(sent[0].iTimesCanCast, 2);
+	EXPECT_TRUE(sent[0].temporary);
+
+	// Without one it is a plain skill (cast type 0)
+	server->ClearSentPackets();
+	skills->AddTemporarySkill(412, 3, -1.0f, UNASSIGNED_SYSTEM_ADDRESS);
+	sent = sentAddSkill();
+	ASSERT_EQ(sent.size(), 1u);
+	EXPECT_EQ(sent[0].castType, 0);
 }
 
 // A timed temporary skill runs out

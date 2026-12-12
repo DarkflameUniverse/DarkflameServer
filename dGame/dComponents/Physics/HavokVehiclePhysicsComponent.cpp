@@ -255,7 +255,8 @@ bool HavokVehiclePhysicsComponent::MsgVehicleNotifyHitWeaponPowerupServer(GameMe
 
 	auto* const skillComponent = m_Parent->GetComponent<SkillComponent>();
 	if (skillComponent != nullptr) {
-		skillComponent->AddTemporarySkill(skillID, stats.iTimesCanCast, stats.fTimeSecs, driver->GetSystemAddress());
+		// The weapon cast type: the car fires the first of its skills of that type when the driver casts
+		skillComponent->AddTemporarySkill(skillID, stats.iTimesCanCast, stats.fTimeSecs, driver->GetSystemAddress(), WEAPON_POWERUP_CAST_ON_TYPE);
 	}
 
 	pickup->Kill(driver);
