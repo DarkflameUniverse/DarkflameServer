@@ -1,6 +1,7 @@
 set(DSCRIPTS_SOURCES_AI_RACING_OBJECTS 
 	"RaceImagineCrateServer.cpp"
 	"RaceImaginePowerup.cpp"
+	"RaceWeaponPowerupServer.cpp"
 	"FvRaceDragon.cpp"
 	"FvRacePillarServer.cpp"
 	"FvRacePillarABCServer.cpp"

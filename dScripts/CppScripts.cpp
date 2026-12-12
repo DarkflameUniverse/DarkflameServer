@@ -198,6 +198,7 @@
 #include "RaceImagineCrateServer.h"
 #include "ActVehicleDeathTrigger.h"
 #include "RaceImaginePowerup.h"
+#include "RaceWeaponPowerupServer.h"
 #include "RaceMaelstromGeiser.h"
 #include "FvRaceSmashEggImagineServer.h"
 #include "RaceSmashServer.h"
@@ -635,6 +636,8 @@ namespace {
 		{"scripts\\ai\\RACING\\OBJECTS\\RACE_IMAGINE_CRATE_SERVER.lua", []() {return new RaceImagineCrateServer();}},
 		{"scripts\\ai\\ACT\\L_ACT_VEHICLE_DEATH_TRIGGER.lua", []() {return new ActVehicleDeathTrigger();}},
 		{"scripts\\ai\\RACING\\OBJECTS\\RACE_IMAGINE_POWERUP.lua", []() {return new RaceImaginePowerup();}},
+		{"scripts\\ai\\RACING\\OBJECTS\\RACE_MISSILE_POWERUP_SERVER.lua", []() {return new RaceWeaponPowerupServer(2);}},
+		{"scripts\\ai\\RACING\\OBJECTS\\RACE_LANDMINE_POWERUP_SERVER.lua", []() {return new RaceWeaponPowerupServer(3);}},
 		{"scripts\\02_server\\Map\\FV\\Racing\\RACE_MAELSTROM_GEISER.lua", []() {return new RaceMaelstromGeiser();}},
 		{"scripts\\ai\\RACING\\OBJECTS\\FV_RACE_SMASH_EGG_IMAGINE_SERVER.lua", []() {return new FvRaceSmashEggImagineServer();}},
 		{"scripts\\02_server\\Map\\FV\\Racing\\FV_RACING_COLUMNS.lua", []() {return new FvRacingColumns();}},
