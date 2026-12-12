@@ -31,6 +31,7 @@
 #include "Spawner.h"
 #include "InventoryComponent.h"
 #include "CDComponentsRegistryTable.h"
+#include "CDObjectSkillsTable.h"
 #include "CDItemComponentTable.h"
 #include "eReplicaComponentType.h"
 #include "CDActivitiesTable.h"
@@ -782,13 +783,22 @@ protected:
 			CDClientDatabase::ExecuteDML(std::string("CREATE TABLE IF NOT EXISTS ") + table + ";");
 		}
 		auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
-		for (const LOT lot : { 176, 13953 }) registry.insert_or_assign(static_cast<uint64_t>(lot), 0);
+		for (const LOT lot : { 176, 13953, 14012, 14050 }) registry.insert_or_assign(static_cast<uint64_t>(lot), 0);
+		// The weapon pickups' skills (cast type 6)
+		auto& objectSkills = CDClientManager::GetEntriesMutable<CDObjectSkillsTable>();
+		objectSkills.push_back({ 14012, 428, 6, 0 });
+		objectSkills.push_back({ 14050, 412, 6, 0 });
 	}
 
-	Spawner* MakeNetwork(const std::string& name, const bool activeOnLoad) {
+	void TearDown() override {
+		std::erase_if(CDClientManager::GetEntriesMutable<CDObjectSkillsTable>(), [](const CDObjectSkills& entry) { return entry.castOnType == 6; });
+		GateRushTests::TearDown();
+	}
+
+	Spawner* MakeNetwork(const std::string& name, const bool activeOnLoad, const LOT lot = 13953) {
 		SpawnerInfo spawnerInfo{};
 		spawnerInfo.name = name;
-		spawnerInfo.templateID = 13953;
+		spawnerInfo.templateID = lot;
 		spawnerInfo.respawnTime = 1.0f;
 		spawnerInfo.amountMaintained = 1;
 		spawnerInfo.activeOnLoad = activeOnLoad;
@@ -815,6 +825,23 @@ TEST_F(GateRushNetworkTests, TheCountdownActivatesTheRacePathsNetwork) {
 	race->OnCountdownStart();
 	EXPECT_TRUE(gates->GetIsActive());
 	EXPECT_FALSE(landmines->GetIsActive());
+}
+
+// The maps' "missiles" (TEST CAR POWERUP) and "landmines" (TEST CAR LANDMINE POWERUP) networks come out with the
+// gates; a network of anything else stays as it is
+TEST_F(GateRushNetworkTests, TheCountdownActivatesTheWeaponPickupNetworks) {
+	Configure(9);
+	auto* const gates = MakeNetwork("MainPath", false);
+	auto* const missiles = MakeNetwork("missiles", false, 14012);
+	auto* const landmines = MakeNetwork("landmines", false, 14050);
+	auto* const other = MakeNetwork("Imagination", false, 176);
+	ASSERT_NE(missiles, nullptr);
+	ASSERT_NE(landmines, nullptr);
+	race->OnCountdownStart();
+	EXPECT_TRUE(gates->GetIsActive());
+	EXPECT_TRUE(missiles->GetIsActive());
+	EXPECT_TRUE(landmines->GetIsActive());
+	EXPECT_FALSE(other->GetIsActive());
 }
 
 TEST_F(GateRushNetworkTests, ARestartedCountdownLeavesTheActiveNetworkAlone) {

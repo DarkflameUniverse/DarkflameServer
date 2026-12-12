@@ -12,6 +12,7 @@
 #include "Zone.h"
 #include "GeneralUtils.h"
 #include "Spawner.h"
+#include "HavokVehiclePhysicsComponent.h"
 
 #include <algorithm>
 #include <ranges>
@@ -59,6 +60,14 @@ void GateRushComponent::MoveToLastReset(const RacingPlayerInfo& player, Entity& 
 }
 
 void GateRushComponent::OnCountdownStart() {
+	// The weapon pickups: no data ties their networks to the race, so they are found by what they spawn
+	for (auto* const network : Game::zoneManager->GetSpawners() | std::views::values) {
+		if (!network || network->GetIsActive()) continue;
+		if (HavokVehiclePhysicsComponent::GetWeaponPowerupSkill(network->m_Info.templateID) == 0) continue;
+		LOG("Gate rush: activating the weapon pickup network %s (LOT %i)", network->GetName().c_str(), network->m_Info.templateID);
+		network->Activate();
+	}
+
 	const auto networkName = GeneralUtils::UTF16ToWTF8(m_PathName);
 	const auto networks = Game::zoneManager->GetSpawnersByName(networkName);
 	if (networks.empty()) {

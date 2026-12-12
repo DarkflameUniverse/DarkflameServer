@@ -41,7 +41,9 @@ public:
 
 	/**
 	 * The gates come out as the countdown starts: the race's path is the zone's spawner network of the gates, which is
-	 * not active on load (the map's gate network has activate on load off and nothing else activates it)
+	 * not active on load (the map's gate network has activate on load off and nothing else activates it). The weapon
+	 * pickups come out with them: the zone's inactive spawner networks of vehicle weapon pickups (the maps' "missiles"
+	 * and "landmines", activate on load off too)
 	 */
 	void OnCountdownStart() override;
 
