@@ -56,6 +56,23 @@ namespace {
 		return 1;
 	}
 
+	// GAMEOBJ:GetZoneControlID(): the zone control object, or nil when the zone has none
+	int GetZoneControlID(lua_State* L) {
+		auto* const zoneControl = Game::entityManager ? Game::entityManager->GetZoneControlEntity() : nullptr;
+		if (!zoneControl) {
+			lua_pushnil(L);
+			return 1;
+		}
+		Lua::Object::Push(L, zoneControl);
+		return 1;
+	}
+
+	// LEVEL:GetCurrentZoneID(): the zone's map ID (1200 for Nimbus Station)
+	int GetCurrentZoneID(lua_State* L) {
+		lua_pushnumber(L, Game::zoneManager ? static_cast<lua_Number>(Game::zoneManager->GetZoneID().GetMapID()) : 0);
+		return 1;
+	}
+
 	// LEVEL:GetSpawnerByName(name): the spawner object of that name (the first by object ID when several share it),
 	// or nil
 	int GetSpawnerByName(lua_State* L) {
@@ -91,6 +108,7 @@ void Lua::Globals::Register(lua_State* L) {
 	const luaL_Reg gameObj[] = {
 		{ "GetTimer", &GetTimer },
 		{ "GetObjectByID", &GetObjectByID },
+		{ "GetZoneControlID", &GetZoneControlID },
 		{ nullptr, nullptr },
 	};
 	lua_newtable(L);
@@ -99,6 +117,7 @@ void Lua::Globals::Register(lua_State* L) {
 
 	const luaL_Reg level[] = {
 		{ "GetSpawnerByName", &GetSpawnerByName },
+		{ "GetCurrentZoneID", &GetCurrentZoneID },
 		{ nullptr, nullptr },
 	};
 	lua_newtable(L);

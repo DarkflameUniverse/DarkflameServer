@@ -610,3 +610,26 @@ TEST_F(LuaFallbackTests, FailedLoadUsesCpp) {
 	Lua::Engine::Configure(settings);
 	EXPECT_EQ(CppScripts::GetScript(object.get(), GEYSER), CppScripts::GetCppScript(GEYSER));
 }
+
+// GAMEOBJ:GetZoneControlID() is the zone control object (nil without one); LEVEL:GetCurrentZoneID() the map ID
+TEST_F(LuaMessageTests, ZoneControlAndZoneID) {
+	auto* const script = Attach("L_Zone", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, "self:SetVar('none', GAMEOBJ:GetZoneControlID() == nil)");
+	EXPECT_TRUE(object->GetVar<bool>(u"none"));
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	EntityInfo zoneInfo = info;
+	zoneInfo.lot = 999;
+	auto* const zone = Game::entityManager->CreateEntity(zoneInfo, nullptr, nullptr, true, 0x3FFF'FFFFFFFELL);
+	ASSERT_EQ(Game::entityManager->GetZoneControlEntity(), zone);
+	Call(*script, R"(
+local zc = GAMEOBJ:GetZoneControlID()
+self:SetVar("zc", zc and (zc:GetID() .. ",") or "none")
+self:SetVar("zone", LEVEL:GetCurrentZoneID())
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"zc"), GeneralUtils::ASCIIToUTF16(std::to_string(zone->GetObjectID()) + ","));
+	EXPECT_EQ(object->GetVar<uint64_t>(u"zone"), Game::zoneManager->GetZoneID().GetMapID());
+}
