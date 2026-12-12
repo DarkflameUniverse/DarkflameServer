@@ -1628,6 +1628,7 @@ namespace MessageType {
 		CAN_ITEMS_BE_REFORGED = 1769,
 		NOTIFY_CLIENT_RAIL_START_FAILED = 1771,
 		GET_IS_ON_RAIL = 1772,
+		GET_ACTIVE_SKILL_LOAD_LEVEL = 1787, // server only: never sent (to a projectile launcher)
 		PLAYER_ADDED_TO_LOCAL_TEAM = 1788 // server only: never sent (to the zone control object)
 	};
 }

@@ -166,6 +166,25 @@ namespace GameMessages {
 		int32_t iTeamID{};
 	};
 
+	// A projectile launcher's settings, from its script (server only). The client keeps the camera's field of view
+	// (cameraFOV, 0: the camera's own), the cooldown in milliseconds, the projectile velocity and the minimum
+	// distance; playerPosOffset is where its user sits.
+	struct SetProjectileLauncherParams : public GameMsg {
+		SetProjectileLauncherParams() : GameMsg(MessageType::Game::SET_PROJECTILE_LAUNCHER_PARAMS) {}
+		NiPoint3 playerPosOffset{};
+		float projectileVelocity{};
+		float cooldown{};
+		float minDistance{};
+		float cameraFOV{};
+	};
+
+	// A projectile launcher asks its script which of its skill load out's levels its user gets (iLoadLevel, from 1);
+	// a script that does not answer leaves the first
+	struct GetActiveSkillLoadLevel : public GameMsg {
+		GetActiveSkillLoadLevel() : GameMsg(MessageType::Game::GET_ACTIVE_SKILL_LOAD_LEVEL) {}
+		int32_t iLoadLevel{ 1 };
+	};
+
 	struct ConfigureRacingControl : public GameMsg {
 		ConfigureRacingControl() : GameMsg(MessageType::Game::CONFIGURE_RACING_CONTROL) {}
 		LwoNameValue racingSettings{};

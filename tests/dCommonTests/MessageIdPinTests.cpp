@@ -166,7 +166,7 @@ static_assert(static_cast<int64_t>(MessageType::Client::GENERAL_TEXT_FOR_LOCALIZ
 static_assert(static_cast<int64_t>(MessageType::Client::UPDATE_FREE_TRIAL_STATUS) == 65);
 static_assert(static_cast<int64_t>(MessageType::Client::UGC_DOWNLOAD_FAILED) == 120);
 
-// MessageType::Game: 1621 enumerators
+// MessageType::Game: 1625 enumerators
 static_assert(static_cast<int64_t>(MessageType::Game::GET_POSITION) == 0);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_ROTATION) == 1);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_LINEAR_VELOCITY) == 2);
@@ -1768,6 +1768,7 @@ static_assert(static_cast<int64_t>(MessageType::Game::UPDATE_FORGED_ITEM) == 176
 static_assert(static_cast<int64_t>(MessageType::Game::CAN_ITEMS_BE_REFORGED) == 1769);
 static_assert(static_cast<int64_t>(MessageType::Game::NOTIFY_CLIENT_RAIL_START_FAILED) == 1771);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_IS_ON_RAIL) == 1772);
+static_assert(static_cast<int64_t>(MessageType::Game::GET_ACTIVE_SKILL_LOAD_LEVEL) == 1787);
 static_assert(static_cast<int64_t>(MessageType::Game::PLAYER_ADDED_TO_LOCAL_TEAM) == 1788);
 static_assert(static_cast<int64_t>(MessageType::Game::NOTIFY_SPAWNER_OF_DEATH) == 151);
 static_assert(static_cast<int64_t>(MessageType::Game::SPAWNED_OBJECT_LOADED) == 620);
