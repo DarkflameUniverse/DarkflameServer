@@ -338,6 +338,12 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   to 0.
 * **Spawner networks as objects (2026-12-08):** a zone's spawner paths are spawner objects whose spawner component owns
   them, like every other spawner; spawning is unchanged.
+* **Spawners reached by game messages (2026-12-11):** a spawner object answers the server-only spawner messages
+  (SpawnerActivate, SpawnerDeactivate, SpawnerReset, SpawnerDestroyObjects, the counts, numbers to maintain and
+  spawn, respawn time, template, nodes, SpawnerSpawnNewAtIndex, GetPositionOfSpawner and GetRotationOfSpawner); the
+  zone finds spawner objects by name, objects a spawner made tell it of their death (NotifySpawnerOfDeath), it hears
+  SpawnedObjectLoaded, and they answer GetSpawnedObjectSpawnerInfo. Triggers and most scripts now send these;
+  spawning is unchanged.
 * **Assembly set imagination trigger (2026-12-08):** the low imagination skill of the Assembly sets is checked on every
   health, armor or imagination update while imagination is 0, as the client checks it; the sets' 11 second cooldown
   still limits it.
