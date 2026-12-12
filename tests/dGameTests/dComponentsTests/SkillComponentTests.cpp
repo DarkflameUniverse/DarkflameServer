@@ -121,3 +121,56 @@ TEST_F(SkillComponentTests, CooldownsFollowTheClient) {
 
 	CDClientManager::GetEntriesMutable<CDSkillBehaviorTable>().clear();
 }
+
+// A temporary skill (a race car's weapon): its casts as the client counts them, the larger count kept, one temporary
+// skill at a time, used up by casting
+TEST_F(SkillComponentTests, TemporarySkillCountsItsCasts) {
+	Entity car(31, info);
+	auto* const skills = car.AddComponent<SkillComponent>(-1);
+	const auto address = UNASSIGNED_SYSTEM_ADDRESS;
+
+	EXPECT_EQ(skills->GetTimesCanCast(412), -1);
+	skills->AddTemporarySkill(412, 3, -1.0f, address);
+	EXPECT_EQ(skills->GetTimesCanCast(412), 3);
+	EXPECT_TRUE(skills->IsClientSkill(412));
+
+	// Picking up the same weapon again keeps the larger count, never adds
+	skills->AddTemporarySkill(412, 2, -1.0f, address);
+	EXPECT_EQ(skills->GetTimesCanCast(412), 3);
+
+	skills->UseTemporarySkill(412);
+	EXPECT_EQ(skills->GetTimesCanCast(412), 2);
+	skills->AddTemporarySkill(412, 3, -1.0f, address);
+	EXPECT_EQ(skills->GetTimesCanCast(412), 3);
+
+	// Another weapon replaces it
+	skills->AddTemporarySkill(428, 2, -1.0f, address);
+	EXPECT_FALSE(skills->HasTemporarySkill(412));
+	EXPECT_FALSE(skills->IsClientSkill(412));
+	EXPECT_EQ(skills->GetTimesCanCast(428), 2);
+
+	// The last cast takes it away; casts of other skills use nothing
+	skills->UseTemporarySkill(583);
+	skills->UseTemporarySkill(428);
+	EXPECT_EQ(skills->GetTimesCanCast(428), 1);
+	skills->UseTemporarySkill(428);
+	EXPECT_FALSE(skills->HasTemporarySkill(428));
+	EXPECT_FALSE(skills->IsClientSkill(428));
+
+	// Nothing to give: no count, no time
+	skills->AddTemporarySkill(428, 0, -1.0f, address);
+	EXPECT_FALSE(skills->HasTemporarySkill(428));
+}
+
+// A timed temporary skill runs out
+TEST_F(SkillComponentTests, TimedTemporarySkillRunsOut) {
+	Entity car(32, info);
+	auto* const skills = car.AddComponent<SkillComponent>(-1);
+	skills->AddTemporarySkill(428, 0, 2.0f, UNASSIGNED_SYSTEM_ADDRESS);
+	EXPECT_TRUE(skills->HasTemporarySkill(428));
+	EXPECT_EQ(skills->GetTimesCanCast(428), -1);
+	skills->Run(1.5f);
+	EXPECT_TRUE(skills->HasTemporarySkill(428));
+	skills->Run(1.0f);
+	EXPECT_FALSE(skills->HasTemporarySkill(428));
+}

@@ -170,6 +170,26 @@ public:
 	 */
 	bool IsClientSkill(uint32_t skillID, LWOOBJID itemID = LWOOBJID_EMPTY) const;
 
+	/**
+	 * Gives this object a temporary skill: one it may cast iTimesCanCast times, or for timeSecs seconds (a race car's
+	 * weapon from a pickup), and tells the client (AddSkill to sysAddr) in slot 0, which makes it the object's active
+	 * skill there. As the client's skill component keeps them: a skill it already has keeps the larger count and time;
+	 * a new one replaces the other temporary skill it had (one at a time).
+	 */
+	void AddTemporarySkill(uint32_t skillID, int32_t timesCanCast, float timeSecs, const SystemAddress& sysAddr);
+
+	/**
+	 * A cast of a temporary skill uses one of its casts; the last one takes the skill away (the client removes it
+	 * itself). Nothing for a skill that is not temporary or has no count.
+	 */
+	void UseTemporarySkill(uint32_t skillID);
+
+	// How many casts a temporary skill has left: -1 when it has none or no count
+	int32_t GetTimesCanCast(uint32_t skillID) const;
+
+	// Whether the object has this temporary skill
+	bool HasTemporarySkill(uint32_t skillID) const { return m_TemporarySkills.contains(skillID); }
+
 	// Whether a client's start with this skill handle was not cast (its skill was not IsClientSkill); its syncs are
 	// dropped too
 	bool IsSkippedClientHandle(uint32_t skillUid) const { return m_SkippedClientHandles.contains(skillUid); }
@@ -304,6 +324,14 @@ private:
 
 	// Cooldown group -> seconds left, for the player's save
 	std::map<int32_t, float> m_CooldownGroups;
+
+	// A temporary skill's casts and seconds left (-1: not limited by that)
+	struct TemporarySkill {
+		int32_t timesCanCast{ -1 };
+		float timeLeft{ -1.0f };
+	};
+	// The temporary skills (AddTemporarySkill) by skill ID
+	std::map<uint32_t, TemporarySkill> m_TemporarySkills;
 
 	// The skill handles of a client's starts that were not cast (see IsClientSkill), so their syncs are dropped too
 	std::set<uint32_t> m_SkippedClientHandles;

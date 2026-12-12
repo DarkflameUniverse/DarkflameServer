@@ -25,6 +25,7 @@
 #include "BuffComponent.h"
 #include "DestroyableComponent.h"
 #include "SkillMessages.h"
+#include "BehaviorSlot.h"
 #include "MissionComponent.h"
 #include "eMissionTaskType.h"
 #include "InventoryComponent.h"
@@ -228,6 +229,16 @@ void SkillComponent::Run(const float deltaTime) {
 	for (auto it = m_CooldownGroups.begin(); it != m_CooldownGroups.end();) {
 		it->second -= deltaTime;
 		it = it->second <= 0.0f ? m_CooldownGroups.erase(it) : std::next(it);
+	}
+
+	// Timed temporary skills run out (LWOSkillComponent::Run); counted ones last until used up
+	for (auto it = m_TemporarySkills.begin(); it != m_TemporarySkills.end();) {
+		if (it->second.timeLeft <= 0.0f) {
+			++it;
+			continue;
+		}
+		it->second.timeLeft -= deltaTime;
+		it = it->second.timeLeft <= 0.0f ? m_TemporarySkills.erase(it) : std::next(it);
 	}
 
 	if (!m_Parent->HasComponent(eReplicaComponentType::BASE_COMBAT_AI) && m_Parent->GetLOT() != 1) {
@@ -632,8 +643,42 @@ std::set<uint32_t> SkillComponent::GetClientSkills() const {
 	return skills;
 }
 
+void SkillComponent::AddTemporarySkill(const uint32_t skillID, const int32_t timesCanCast, const float timeSecs, const SystemAddress& sysAddr) {
+	if (timesCanCast < 1 && timeSecs <= 0.0f) return;
+
+	const auto existing = m_TemporarySkills.find(skillID);
+	if (existing != m_TemporarySkills.end()) {
+		existing->second.timesCanCast = std::max(existing->second.timesCanCast, timesCanCast);
+		existing->second.timeLeft = std::max(existing->second.timeLeft, timeSecs);
+	} else {
+		// One temporary skill at a time: the client drops the one it had for the new one
+		m_TemporarySkills.clear();
+		m_TemporarySkills.insert_or_assign(skillID, TemporarySkill{ timesCanCast < 1 ? -1 : timesCanCast, timeSecs > 0.0f ? timeSecs : -1.0f });
+	}
+
+	GameMessages::AddSkill addSkill;
+	addSkill.target = m_Parent->GetObjectID();
+	addSkill.skillID = skillID;
+	addSkill.temporary = true;
+	addSkill.slotID = BehaviorSlot::Primary;
+	if (timesCanCast >= 1) addSkill.iTimesCanCast = timesCanCast;
+	if (timeSecs > 0.0f) addSkill.fTimeSecs = timeSecs;
+	addSkill.SendToClient(sysAddr);
+}
+
+void SkillComponent::UseTemporarySkill(const uint32_t skillID) {
+	const auto it = m_TemporarySkills.find(skillID);
+	if (it == m_TemporarySkills.end() || it->second.timesCanCast < 1) return;
+	if (--it->second.timesCanCast < 1) m_TemporarySkills.erase(it);
+}
+
+int32_t SkillComponent::GetTimesCanCast(const uint32_t skillID) const {
+	const auto it = m_TemporarySkills.find(skillID);
+	return it == m_TemporarySkills.end() ? -1 : it->second.timesCanCast;
+}
+
 bool SkillComponent::IsClientSkill(const uint32_t skillID, const LWOOBJID itemID) const {
-	if (GetClientSkills().contains(skillID)) return true;
+	if (GetClientSkills().contains(skillID) || m_TemporarySkills.contains(skillID)) return true;
 	if (itemID == LWOOBJID_EMPTY) return false;
 
 	// An item used or consumed: the cast names it (StartSkill's consumableItemID)
@@ -669,6 +714,9 @@ bool SkillComponent::MsgStartSkill(GameMessages::NetGameMsgEvent<GameMessages::S
 
 	// LWOSkillComponent::msgStartSkill: a start with a skill handle still in progress is dropped
 	if (IsSkillPending(cast.uiSkillHandle)) return true;
+
+	// A cast of a temporary skill uses one of its casts (LWOSkillComponent::msgCastSkillHandler)
+	UseTemporarySkill(cast.skillID);
 
 	auto* const mission = m_Parent->GetComponent<MissionComponent>();
 	if (mission) mission->Progress(eMissionTaskType::USE_SKILL, cast.skillID);
