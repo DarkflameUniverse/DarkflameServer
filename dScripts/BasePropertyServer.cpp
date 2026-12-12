@@ -14,6 +14,7 @@
 #include "MissionComponent.h"
 #include "eMissionTaskType.h"
 #include "eMissionState.h"
+#include "SpawnerMessages.h"
 
 void BasePropertyServer::SetGameVariables(Entity* self) {
 	self->SetVar<std::string>(ClaimMarkerGroup, "");
@@ -312,15 +313,11 @@ void BasePropertyServer::RequestDie(Entity* self, Entity* other) {
 }
 
 void BasePropertyServer::ActivateSpawner(const std::string& spawnerName) {
-	for (auto* spawner : Game::zoneManager->GetSpawnersByName(spawnerName)) {
-		spawner->Activate();
-	}
+	for (const auto spawner : Game::zoneManager->GetSpawnerIDsByName(spawnerName)) GameMessages::SpawnerActivate().Send(spawner);
 }
 
 void BasePropertyServer::DeactivateSpawner(const std::string& spawnerName) {
-	for (auto* spawner : Game::zoneManager->GetSpawnersByName(spawnerName)) {
-		spawner->Deactivate();
-	}
+	for (const auto spawner : Game::zoneManager->GetSpawnerIDsByName(spawnerName)) GameMessages::SpawnerDeactivate().Send(spawner);
 }
 
 void BasePropertyServer::TriggerSpawner(const std::string& spawnerName) {
@@ -330,16 +327,13 @@ void BasePropertyServer::TriggerSpawner(const std::string& spawnerName) {
 }
 
 void BasePropertyServer::ResetSpawner(const std::string& spawnerName) {
-	for (auto* spawner : Game::zoneManager->GetSpawnersByName(spawnerName)) {
-		spawner->Reset();
-	}
+	for (const auto spawner : Game::zoneManager->GetSpawnerIDsByName(spawnerName)) GameMessages::SpawnerReset().Send(spawner);
 }
 
 void BasePropertyServer::DestroySpawner(const std::string& spawnerName) {
-	for (auto* spawner : Game::zoneManager->GetSpawnersByName(spawnerName)) {
-		if (!spawner) return;
-		spawner->DestroyAllEntities();
-		spawner->Deactivate();
+	for (const auto spawner : Game::zoneManager->GetSpawnerIDsByName(spawnerName)) {
+		GameMessages::SpawnerDestroyObjects().Send(spawner);
+		GameMessages::SpawnerDeactivate().Send(spawner);
 	}
 }
 

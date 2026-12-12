@@ -14,6 +14,7 @@
 #include "eMissionState.h"
 #include "MissionComponent.h"
 #include "Character.h"
+#include "SpawnerMessages.h"
 
 void BaseWavesServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
 	ActivityManager::RegisterMessages(registrar);
@@ -418,17 +419,22 @@ void BaseWavesServer::GameWon(Entity* self) {
 
 // Done
 void BaseWavesServer::SpawnNow(const std::string& spawnerName, uint32_t amount, LOT spawnLot) {
-	const auto spawners = Game::zoneManager->GetSpawnersByName(spawnerName);
-	for (auto* spawner : spawners) {
+	for (const auto spawner : Game::zoneManager->GetSpawnerIDsByName(spawnerName)) {
 		if (spawnLot != LOT_NULL) {
-			spawner->SetSpawnLot(spawnLot);
+			GameMessages::SpawnerSetSpawnTemplateID setTemplate;
+			setTemplate.iObjTemplate = spawnLot;
+			setTemplate.Send(spawner);
 		}
 
-		spawner->m_Info.amountMaintained = amount;
-		spawner->m_Info.maxToSpawn = amount;
+		GameMessages::SpawnerSetNumToMaintain setNum;
+		setNum.uiNum = amount;
+		setNum.Send(spawner);
+		GameMessages::SpawnerSetMaxToSpawn setMax;
+		setMax.iNum = amount;
+		setMax.Send(spawner);
 
-		spawner->Reset();
-		spawner->Activate();
+		GameMessages::SpawnerReset().Send(spawner);
+		GameMessages::SpawnerActivate().Send(spawner);
 	}
 }
 
@@ -607,11 +613,9 @@ void BaseWavesServer::UpdateMissionForAllPlayers(Entity* self, uint32_t missionI
 
 void BaseWavesServer::ClearSpawners() {
 	for (const auto& spawnerName : spawners) {
-		const auto spawnerObjects = Game::zoneManager->GetSpawnersByName(spawnerName);
-
-		for (auto* spawnerObject : spawnerObjects) {
-			spawnerObject->Reset();
-			spawnerObject->Deactivate();
+		for (const auto spawnerObject : Game::zoneManager->GetSpawnerIDsByName(spawnerName)) {
+			GameMessages::SpawnerReset().Send(spawnerObject);
+			GameMessages::SpawnerDeactivate().Send(spawnerObject);
 		}
 	}
 }

@@ -14,6 +14,7 @@
 #include "Spawner.h"
 #include "dZoneManager.h"
 #include "dpEntity.h"
+#include "SpawnerMessages.h"
 
 namespace {
 	// L_NJ_SPINNER_SERVER's defaults when the level config sets nothing
@@ -219,11 +220,13 @@ void NjSpinnerServer::OnSpawnedDied(Entity* self, const std::string& network) {
 	if (alive < 0) return;
 	self->SetVar<int32_t>(u"TotalSpawnedAlive", alive);
 
-	for (auto* const spawner : Game::zoneManager->GetSpawnersByName(network)) {
-		// SpawnerGetCurrentSpawned: none of its objects is left
-		if (spawner->GetSpawnedObjectIDs().empty()) {
-			spawner->Deactivate();
-			spawner->Reset();
+	for (const auto spawner : Game::zoneManager->GetSpawnerIDsByName(network)) {
+		// None of its objects is left
+		GameMessages::SpawnerGetCurrentSpawned current;
+		current.Send(spawner);
+		if (current.iSpawned == 0) {
+			GameMessages::SpawnerDeactivate().Send(spawner);
+			GameMessages::SpawnerReset().Send(spawner);
 		}
 	}
 	if (alive > 0) return;

@@ -3,6 +3,7 @@
 #include "Game.h"
 #include "dZoneManager.h"
 #include "ObjectMessages.h"
+#include "SpawnerMessages.h"
 
 void VisToggleNotifierServer::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
 	registrar.Register<&VisToggleNotifierServer::OnMissionDialogueOK>();
@@ -19,11 +20,12 @@ void VisToggleNotifierServer::OnMissionDialogueOK(Entity* self, GameMessages::Mi
 			visible = false;
 		}
 
-		auto spawners = Game::zoneManager->GetSpawnersByName(itr->second);
+		const auto spawners = Game::zoneManager->GetSpawnerIDsByName(itr->second);
 		if (spawners.empty()) return;
 		for (const auto spawner : spawners) {
-			const auto& spawnedObjIds = spawner->GetSpawnedObjectIDs();
-			for (const auto& objId : spawnedObjIds) {
+			GameMessages::SpawnerGetAllObjectIDsSpawned spawned;
+			spawned.Send(spawner);
+			for (const auto& objId : spawned.objects) {
 				GameMessages::NotifyClientObject(objId, u"SetVisibility", visible).Send(UNASSIGNED_SYSTEM_ADDRESS);
 			}
 		}

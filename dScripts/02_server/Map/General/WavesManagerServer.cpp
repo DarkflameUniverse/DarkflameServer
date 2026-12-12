@@ -6,6 +6,7 @@
 #include "dZoneManager.h"
 #include "Spawner.h"
 #include "FireTempleCinematics.h"
+#include "SpawnerMessages.h"
 
 namespace {
 	constexpr float CamDelay = 1.0f;
@@ -74,13 +75,17 @@ void WavesManagerServer::ActivateWaveSpinners(Entity* self, const int32_t waveNu
 	PlayCamera(self, SpawningCam);
 	self->SetVar<int32_t>(u"CurrentWave", waveNum);
 	for (const auto& enemy : Waves()[waveNum - 1]) {
-		const auto spawners = Game::zoneManager->GetSpawnersByName(EnemySpawnerPre + enemy.name + EnemySpawnerPost);
-		if (spawners.empty() || !spawners.front()) continue;
-		auto* const spawner = spawners.front();
+		const auto spawners = Game::zoneManager->GetSpawnerIDsByName(EnemySpawnerPre + enemy.name + EnemySpawnerPost);
+		if (spawners.empty()) continue;
+		const auto spawner = spawners.front();
 		const auto spawnNum = self->GetVar<bool>(u"LargeTeam") ? enemy.largeNum : enemy.smallNum;
 		if (spawnNum <= 0) continue;
-		spawner->m_Info.maxToSpawn = spawnNum;
-		spawner->SetNumToMaintain(spawnNum);
+		GameMessages::SpawnerSetMaxToSpawn setMax;
+		setMax.iNum = spawnNum;
+		setMax.Send(spawner);
+		GameMessages::SpawnerSetNumToMaintain setNum;
+		setNum.uiNum = spawnNum;
+		setNum.Send(spawner);
 		auto spinnersUp = self->GetVar<int32_t>(u"SpinnersActive");
 		for (auto* const spinner : Game::entityManager->GetEntitiesInGroup(SpawnerSpinners + enemy.name)) {
 			if (!spinner) continue;
