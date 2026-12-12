@@ -2626,7 +2626,9 @@ InternalPacket * ReliabilityLayer::CreateInternalPacketCopy( InternalPacket *ori
 
 	if ( dataByteLength > 0 )
 	{
-		copy->data = (unsigned char*) rakMalloc( BITS_TO_BYTES(dataByteLength ) );
+		// BEGIN CUSTOM CODE
+		copy->data = (unsigned char*) rakMalloc( dataByteLength );
+		// END CUSTOM CODE
 		memcpy( copy->data, original->data + dataByteOffset, dataByteLength );
 	}
 	else
