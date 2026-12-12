@@ -34,6 +34,9 @@ target_include_directories(bcrypt PRIVATE "libbcrypt/src")
 # Source code for sqlite
 add_subdirectory(SQLite)
 
+# Source code for Lua 5.1.5 (server-side scripts)
+add_subdirectory(lua)
+
 # Source code for magic_enum
 add_subdirectory(magic_enum)
 

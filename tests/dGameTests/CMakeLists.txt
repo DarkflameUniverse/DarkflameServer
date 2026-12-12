@@ -69,6 +69,8 @@ add_subdirectory(dNetTests)
 list(APPEND DGAMETEST_SOURCES ${DNET_TESTS})
 add_subdirectory(dZoneManagerTests)
 list(APPEND DGAMETEST_SOURCES ${DZONEMANAGER_TESTS})
+add_subdirectory(dScriptsTests)
+list(APPEND DGAMETEST_SOURCES ${DSCRIPTS_TESTS})
 
 file(COPY ${GAMEMESSAGE_TESTBITSTREAMS} DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
 file(COPY ${COMPONENT_TEST_DATA} DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
@@ -92,7 +94,7 @@ target_include_directories(dGameTests PRIVATE "${PROJECT_SOURCE_DIR}/dMasterServ
 # Local capture fixtures (tests/fixtures-local, never committed) are found from the source folder
 target_compile_definitions(dGameTests PRIVATE DLU_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_link_libraries(dGameTests ${COMMON_LIBRARIES} sqlite3 GTest::gtest_main
-	dGame dScripts dPhysics Detour Recast tinyxml2 dWorldServer dZoneManager dChatFilter dChatServer dNavigation bcrypt MD5)
+	dGame dScripts dPhysics Detour Recast tinyxml2 dWorldServer dZoneManager dChatFilter dChatServer dNavigation bcrypt MD5 lua)
 
 # Discover the tests
 gtest_discover_tests(dGameTests)
