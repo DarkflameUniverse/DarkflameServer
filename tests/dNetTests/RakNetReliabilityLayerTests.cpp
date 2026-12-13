@@ -348,3 +348,24 @@ TEST_F(RakNetReliabilityLayerTests, ManyWideAckRangesDoNotStall) {
 	RunWithDeadline(5s, [this, &ranges]() { Feed({}, ranges); });
 	EXPECT_EQ(ResendCount(), 0u);
 }
+
+// ---------------------------------------------------------------- Message numbers
+
+TEST_F(RakNetReliabilityLayerTests, AcceptsMessageAtMaxHoleCount) {
+	auto packet = Packet(RELIABLE, { 'a' });
+	packet.messageNumber = MAX_RECEIVE_HOLE_COUNT;
+	Feed({ packet });
+
+	EXPECT_EQ(ReceiveAll().size(), 1u);
+	EXPECT_FALSE(m_Layer->IsDeadConnection());
+}
+
+// Each message number skipped holds a slot for 60 seconds. The old limit of 1000000 let a peer make us hold up to 16MB.
+TEST_F(RakNetReliabilityLayerTests, DisconnectsWhenMessageNumberTooFarAhead) {
+	auto packet = Packet(RELIABLE, { 'a' });
+	packet.messageNumber = MAX_RECEIVE_HOLE_COUNT + 1;
+	Feed({ packet });
+
+	EXPECT_TRUE(ReceiveAll().empty());
+	EXPECT_TRUE(m_Layer->IsDeadConnection());
+}
