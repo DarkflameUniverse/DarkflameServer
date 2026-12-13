@@ -2542,6 +2542,12 @@ void GameMessages::HandleBBBSaveRequest(RakNet::BitStream& inStream, Entity* ent
 	uint32_t sd0Size;
 	inStream.Read(sd0Size);
 
+	// The model data has to fit in what's left of the packet, so a bigger size is a lie. Rejecting it also stops a client from making us allocate up to 4GB.
+	if (sd0Size > inStream.GetNumberOfUnreadBits() / 8) {
+		LOG("Rejected BBB save from %s: sd0 size %u is larger than the rest of the packet", sysAddr.ToString(), sd0Size);
+		return;
+	}
+
 	// For the sake of letting players make models as big as they want, only reject if we cant allocate the required memory.
 	std::unique_ptr<char[]> sd0Data;
 	try {
@@ -2551,7 +2557,10 @@ void GameMessages::HandleBBBSaveRequest(RakNet::BitStream& inStream, Entity* ent
 		return;
 	}
 
-	inStream.ReadAlignedBytes(reinterpret_cast<unsigned char*>(sd0Data.get()), sd0Size);
+	if (!inStream.ReadAlignedBytes(reinterpret_cast<unsigned char*>(sd0Data.get()), sd0Size)) {
+		LOG("Rejected BBB save from %s: failed to read %u bytes of sd0 data", sysAddr.ToString(), sd0Size);
+		return;
+	}
 
 	uint32_t timeTaken;
 	inStream.Read(timeTaken);
