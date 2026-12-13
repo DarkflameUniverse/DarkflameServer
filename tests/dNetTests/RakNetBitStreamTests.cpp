@@ -111,3 +111,60 @@ TEST(RakNetBitStreamTests, ReadAlignedBytesSafeAllocReturnsFullLength) {
 	EXPECT_EQ(std::vector<char>(result, result + resultLength), payload);
 	rakFree(result);
 }
+
+// 0x20000001 << 3 wraps to 8, so the bounds check used to pass and the copy then read 512MB past the end of the stream
+TEST(RakNetBitStreamTests, ReadAlignedBytesHugeCountFails) {
+	RakNet::BitStream bitStream;
+	Fill(bitStream, { 0x11, 0x22, 0x33, 0x44 });
+
+	std::vector<uint8_t> output(16);
+	EXPECT_FALSE(bitStream.ReadAlignedBytes(output.data(), 0x20000001));
+	EXPECT_EQ(bitStream.GetReadOffset(), 0u);
+}
+
+TEST(RakNetBitStreamTests, ReadAlignedBytesReadsExactlyToEnd) {
+	RakNet::BitStream bitStream;
+	Fill(bitStream, { 0x11, 0x22, 0x33, 0x44 });
+
+	std::vector<uint8_t> output(4);
+	EXPECT_FALSE(bitStream.ReadAlignedBytes(output.data(), 5));
+	ASSERT_TRUE(bitStream.ReadAlignedBytes(output.data(), 4));
+	EXPECT_EQ(output, std::vector<uint8_t>({ 0x11, 0x22, 0x33, 0x44 }));
+}
+
+// Same wrap as ReadAlignedBytes, through the byte-aligned path of Read(char*)
+TEST(RakNetBitStreamTests, ReadCharArrayHugeCountFails) {
+	RakNet::BitStream bitStream;
+	Fill(bitStream, { 0x11, 0x22, 0x33, 0x44 });
+
+	std::vector<char> output(16);
+	EXPECT_FALSE(bitStream.Read(output.data(), 0x20000001));
+	EXPECT_EQ(bitStream.GetReadOffset(), 0u);
+}
+
+// Off a byte boundary, Read(char*) passes numberOfBytes * 8 to ReadBits. That wrapped to 8, so it read one byte and reported success.
+TEST(RakNetBitStreamTests, ReadCharArrayHugeCountFailsUnaligned) {
+	RakNet::BitStream bitStream;
+	bitStream.Write(true);
+	Fill(bitStream, { 0x11, 0x22, 0x33, 0x44 });
+
+	bool flag{};
+	ASSERT_TRUE(bitStream.Read(flag));
+
+	std::vector<char> output(16);
+	EXPECT_FALSE(bitStream.Read(output.data(), 0x20000001));
+	EXPECT_EQ(bitStream.GetReadOffset(), 1u);
+}
+
+// 8 + 0xFFFFFFF9 wraps to 1, which used to pass the bounds check and then read about 4 billion bits
+TEST(RakNetBitStreamTests, ReadBitsHugeCountFails) {
+	RakNet::BitStream bitStream;
+	Fill(bitStream, { 0x11, 0x22, 0x33, 0x44 });
+
+	uint8_t first{};
+	ASSERT_TRUE(bitStream.Read(first));
+
+	std::vector<uint8_t> output(16);
+	EXPECT_FALSE(bitStream.ReadBits(output.data(), 0xFFFFFFF9));
+	EXPECT_EQ(bitStream.GetReadOffset(), 8u);
+}
