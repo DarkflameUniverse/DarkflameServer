@@ -1467,6 +1467,76 @@ namespace {
 		GameMessages::ServerSetUserCtrlCompPause m;
 		return Lua::Messages::SendFromLua(L, m, &ReadServerSetUserCtrlCompPause, Lua::Messages::Route::OWNER);
 	}
+	int RequestCheckListOfPreconditionsFromLua(lua_State* L) {
+		GameMessages::CheckListOfPreconditionsFromLua m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "PreconditionsToCheck", m.PreconditionsToCheck);
+			Lua::Glue::ReadObject(L, 2, "requestingID", m.requestingID);
+			Lua::Glue::Read(L, 2, "Context", m.Context);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 11);
+		Lua::Glue::Push(L, m.PreconditionsToCheck);
+		lua_setfield(L, -2, "PreconditionsToCheck");
+		Lua::Glue::PushObject(L, m.requestingID);
+		lua_setfield(L, -2, "requestingID");
+		Lua::Glue::Push(L, m.Context);
+		lua_setfield(L, -2, "Context");
+		Lua::Glue::Push(L, m.bPass);
+		lua_setfield(L, -2, "bPass");
+		Lua::Glue::Push(L, m.FailedPreconditionID);
+		lua_setfield(L, -2, "FailedPreconditionID");
+		Lua::Glue::Push(L, m.FailedReason);
+		lua_setfield(L, -2, "FailedReason");
+		Lua::Glue::Push(L, m.IconID);
+		lua_setfield(L, -2, "IconID");
+		Lua::Glue::Push(L, m.TargetAmount);
+		lua_setfield(L, -2, "TargetAmount");
+		Lua::Glue::Push(L, m.TargetLOT);
+		lua_setfield(L, -2, "TargetLOT");
+		Lua::Glue::PushObject(L, m.approvingID);
+		lua_setfield(L, -2, "approvingID");
+		Lua::Glue::Push(L, m.iPreconditionType);
+		lua_setfield(L, -2, "iPreconditionType");
+		return 1;
+	}
+	int RequestCheckPrecondition(lua_State* L) {
+		GameMessages::CheckPrecondition m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "PreconditionID", m.PreconditionID);
+			Lua::Glue::ReadObject(L, 2, "requestingID", m.requestingID);
+			Lua::Glue::Read(L, 2, "Context", m.Context);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 10);
+		Lua::Glue::Push(L, m.PreconditionID);
+		lua_setfield(L, -2, "PreconditionID");
+		Lua::Glue::PushObject(L, m.requestingID);
+		lua_setfield(L, -2, "requestingID");
+		Lua::Glue::Push(L, m.Context);
+		lua_setfield(L, -2, "Context");
+		Lua::Glue::Push(L, m.bPass);
+		lua_setfield(L, -2, "bPass");
+		Lua::Glue::Push(L, m.FailedReason);
+		lua_setfield(L, -2, "FailedReason");
+		Lua::Glue::Push(L, m.iPreconditionType);
+		lua_setfield(L, -2, "iPreconditionType");
+		Lua::Glue::Push(L, m.IconID);
+		lua_setfield(L, -2, "IconID");
+		Lua::Glue::Push(L, m.TargetAmount);
+		lua_setfield(L, -2, "TargetAmount");
+		Lua::Glue::Push(L, m.TargetLOT);
+		lua_setfield(L, -2, "TargetLOT");
+		Lua::Glue::PushObject(L, m.approvingID);
+		lua_setfield(L, -2, "approvingID");
+		return 1;
+	}
 	void ReadStopMoving(lua_State* L, int32_t table, GameMessages::StopMoving& m) {
 	}
 	int SendStopMoving(lua_State* L) {
@@ -1688,6 +1758,8 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "Resurrect", &SendResurrect },
 		{ "ActivityStart", &SendActivityStart },
 		{ "ServerSetUserCtrlCompPause", &SendServerSetUserCtrlCompPause },
+		{ "CheckListOfPreconditionsFromLua", &RequestCheckListOfPreconditionsFromLua },
+		{ "CheckPrecondition", &RequestCheckPrecondition },
 		{ "StopMoving", &SendStopMoving },
 		{ "ResetMissions", &SendResetMissions },
 		{ "GoTo", &SendGoTo },

@@ -1720,3 +1720,28 @@ player:ServerSetUserCtrlCompPause{ bPaused = true }
 	EXPECT_PACKET_EQ(StructPacket(pause), PacketTestUtils::FromCapture(sent[2]));
 	EXPECT_EQ(sent[2].sysAddr, ClientAddress());
 }
+
+// CheckListOfPreconditionsFromLua: groups at ";" all pass, "|" alternatives one; the first failing group names its
+// first precondition. CheckPrecondition checks one and says its type.
+TEST_F(LuaMessageTests, PreconditionChecksFromLua) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Preconditions (id INTEGER, type INTEGER, targetLOT TEXT, targetCount INTEGER, validContexts INTEGER);");
+	CDClientDatabase::ExecuteDML("INSERT INTO Preconditions VALUES (98701, 10, NULL, 1, 255);");
+	CDClientDatabase::ExecuteDML("INSERT INTO Preconditions VALUES (98702, 2, '6086', 3, 255);");
+	CDClientDatabase::ExecuteDML("INSERT INTO Preconditions VALUES (98703, 2, '1234', 1, 255);");
+	object->RegisterMsg(&Entity::MsgCheckListOfPreconditionsFromLua);
+	object->RegisterMsg(&Entity::MsgCheckPrecondition);
+	auto* const script = Attach("L_Preconditions", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local list = self:CheckListOfPreconditionsFromLua{ PreconditionsToCheck = "98702|98701;98703", requestingID = self }
+self:SetVar("list", tostring(list.bPass) .. "," .. list.FailedPreconditionID .. "," .. list.TargetLOT .. "," .. list.TargetAmount .. "," .. list.iPreconditionType)
+self:SetVar("passes", self:CheckListOfPreconditionsFromLua{ PreconditionsToCheck = "98702|98701" }.bPass)
+local one = self:CheckPrecondition{ PreconditionID = 98702 }
+self:SetVar("one", tostring(one.bPass) .. "," .. one.iPreconditionType .. "," .. one.TargetLOT .. "," .. one.TargetAmount)
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"list"), u"false,98703,1234,1,-1");
+	EXPECT_TRUE(object->GetVar<bool>(u"passes"));
+	EXPECT_EQ(object->GetVar<std::u16string>(u"one"), u"false,2,6086,3");
+}

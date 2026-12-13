@@ -866,6 +866,37 @@
 			"keys": { "bPaused": { "member": "bPaused" } }
 		},
 		{
+			"lua": "CheckListOfPreconditionsFromLua", "struct": "CheckListOfPreconditionsFromLua", "get": true,
+			"keys": {
+				"PreconditionsToCheck": { "member": "PreconditionsToCheck" },
+				"requestingID": { "member": "requestingID", "object": true },
+				"Context": { "member": "Context" },
+				"bPass": { "member": "bPass", "out": true },
+				"FailedPreconditionID": { "member": "FailedPreconditionID", "out": true },
+				"FailedReason": { "member": "FailedReason", "out": true },
+				"IconID": { "member": "IconID", "out": true },
+				"TargetAmount": { "member": "TargetAmount", "out": true },
+				"TargetLOT": { "member": "TargetLOT", "out": true },
+				"approvingID": { "member": "approvingID", "object": true, "out": true },
+				"iPreconditionType": { "member": "iPreconditionType", "out": true }
+			}
+		},
+		{
+			"lua": "CheckPrecondition", "struct": "CheckPrecondition", "get": true,
+			"keys": {
+				"PreconditionID": { "member": "PreconditionID" },
+				"requestingID": { "member": "requestingID", "object": true },
+				"Context": { "member": "Context" },
+				"bPass": { "member": "bPass", "out": true },
+				"FailedReason": { "member": "FailedReason", "out": true },
+				"iPreconditionType": { "member": "iPreconditionType", "out": true },
+				"IconID": { "member": "IconID", "out": true },
+				"TargetAmount": { "member": "TargetAmount", "out": true },
+				"TargetLOT": { "member": "TargetLOT", "out": true },
+				"approvingID": { "member": "approvingID", "object": true, "out": true }
+			}
+		},
+		{
 			"lua": "StopMoving", "struct": "StopMoving", "send": true,
 			"keys": {}
 		},

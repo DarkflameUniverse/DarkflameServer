@@ -369,6 +369,38 @@ namespace GameMessages {
 		float armor{}; // returned
 	};
 
+	// Checks a precondition list on the object it is sent to: groups at any of ",;:" all have to pass, the
+	// alternatives of a group at "|" one. The first group that fails names its first precondition.
+	struct CheckListOfPreconditionsFromLua : public GameMsg {
+		CheckListOfPreconditionsFromLua() : GameMsg(MessageType::Game::CHECK_LIST_OF_PRECONDITIONS_FROM_LUA) {}
+		std::string PreconditionsToCheck;
+		LWOOBJID requestingID{};
+		int32_t Context{ -1 };
+		bool bPass{ true }; // returned
+		int32_t FailedPreconditionID{}; // returned
+		std::string FailedReason; // returned
+		int32_t IconID{}; // returned
+		int32_t TargetAmount{}; // returned
+		LOT TargetLOT{}; // returned
+		LWOOBJID approvingID{}; // returned
+		int32_t iPreconditionType{ -1 }; // returned; the list check leaves it at -1
+	};
+
+	// The same for one precondition
+	struct CheckPrecondition : public GameMsg {
+		CheckPrecondition() : GameMsg(MessageType::Game::CHECK_PRECONDITION) {}
+		int32_t PreconditionID{};
+		LWOOBJID requestingID{};
+		int32_t Context{ -1 };
+		bool bPass{ true }; // returned
+		std::string FailedReason; // returned
+		int32_t iPreconditionType{ -1 }; // returned
+		int32_t IconID{}; // returned
+		int32_t TargetAmount{}; // returned
+		LOT TargetLOT{}; // returned
+		LWOOBJID approvingID{}; // returned
+	};
+
 	// The movement AI stops where it is
 	struct StopMoving : public GameMsg {
 		StopMoving() : GameMsg(MessageType::Game::STOP_MOVING) {}

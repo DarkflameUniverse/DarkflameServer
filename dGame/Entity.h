@@ -45,6 +45,8 @@ namespace GameMessages {
 	struct GetType;
 	struct GetVersioningInfo;
 	struct GetParentObj;
+	struct CheckListOfPreconditionsFromLua;
+	struct CheckPrecondition;
 	struct FaceTarget;
 	struct ZoneLoadedInfo;
 };
@@ -238,6 +240,9 @@ public:
 	// Not an internal build; the release pair of the client the server is made for (1.10)
 	bool MsgGetVersioningInfo(GameMessages::GetVersioningInfo& msg);
 	bool MsgGetParentObj(GameMessages::GetParentObj& msg);
+	// Preconditions checked on this object (a script's; DLU has no precondition component of its own)
+	bool MsgCheckListOfPreconditionsFromLua(GameMessages::CheckListOfPreconditionsFromLua& msg);
+	bool MsgCheckPrecondition(GameMessages::CheckPrecondition& msg);
 	bool MsgFaceTarget(GameMessages::FaceTarget& msg);
 
 

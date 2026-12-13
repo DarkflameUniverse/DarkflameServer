@@ -19,6 +19,7 @@
 #include "ObjectMessages.h"
 #include "PlayerMessages.h"
 #include "ScriptMessages.h"
+#include "Preconditions.h"
 #include "CombatMessages.h"
 #include "ActivityMessages.h"
 #include "EntityManager.h"
@@ -520,6 +521,8 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgGetType);
 	RegisterMsg(&Entity::MsgGetVersioningInfo);
 	RegisterMsg(&Entity::MsgGetParentObj);
+	RegisterMsg(&Entity::MsgCheckListOfPreconditionsFromLua);
+	RegisterMsg(&Entity::MsgCheckPrecondition);
 	RegisterMsg(&Entity::MsgFaceTarget);
 	/**
 	 * Setup groups
@@ -1752,6 +1755,40 @@ bool Entity::MsgGetVersioningInfo(GameMessages::GetVersioningInfo& msg) {
 
 bool Entity::MsgGetParentObj(GameMessages::GetParentObj& msg) {
 	msg.objIDParent = m_ParentEntity ? m_ParentEntity->GetObjectID() : LWOOBJID_EMPTY;
+	return true;
+}
+
+bool Entity::MsgCheckListOfPreconditionsFromLua(GameMessages::CheckListOfPreconditionsFromLua& msg) {
+	msg.bPass = true;
+	const auto context = static_cast<PreconditionContext>(msg.Context);
+	for (const auto& group : PreconditionExpression::Parse(msg.PreconditionsToCheck)) {
+		if (group.empty()) continue;
+		bool groupPasses = false;
+		for (const auto condition : group) {
+			if (Preconditions::Check(this, condition, context)) {
+				groupPasses = true;
+				break;
+			}
+		}
+		if (groupPasses) continue;
+		const auto& failed = Preconditions::Get(group.front());
+		msg.bPass = false;
+		msg.FailedPreconditionID = static_cast<int32_t>(group.front());
+		msg.TargetAmount = static_cast<int32_t>(failed.GetCount());
+		msg.TargetLOT = failed.GetValues().empty() ? LOT_NULL : static_cast<LOT>(failed.GetValues().front());
+		break;
+	}
+	return true;
+}
+
+bool Entity::MsgCheckPrecondition(GameMessages::CheckPrecondition& msg) {
+	const auto& precondition = Preconditions::Get(static_cast<uint32_t>(msg.PreconditionID));
+	msg.bPass = precondition.Check(this, static_cast<PreconditionContext>(msg.Context));
+	msg.iPreconditionType = static_cast<int32_t>(precondition.GetType());
+	if (!msg.bPass) {
+		msg.TargetAmount = static_cast<int32_t>(precondition.GetCount());
+		msg.TargetLOT = precondition.GetValues().empty() ? LOT_NULL : static_cast<LOT>(precondition.GetValues().front());
+	}
 	return true;
 }
 
