@@ -15,6 +15,10 @@
 #include "LuaMessages.h"
 #include "LuaMissing.h"
 #include "LuaVM.h"
+#include "InventoryMessages.h"
+#include "LuaGlue.h"
+#include "Loot.h"
+#include "ObjectIDManager.h"
 
 namespace {
 	const char* const PROXY_TYPE = "dlu.object";
@@ -135,6 +139,55 @@ namespace {
 		lua_pushnumber(L, rotation.w);
 		lua_setfield(L, -2, "w");
 		return 1;
+	}
+
+	// obj:DropLoot{ owner, sourceObj, lootID, itemTemplate, iCurrency, bUsePosition, spawnPosition, finalPosition }:
+	// a server-only message. The owner's server side remembers the drop under lootID (a fresh one when none is given)
+	// so its pickup is honoured, and the owner's client gets DropClientLoot. Without bUsePosition the loot comes out
+	// of sourceObj (obj when not given) and lands a little way off.
+	int MethodDropLoot(lua_State* L) {
+		const auto* const proxy = CheckProxy(L, 1);
+		luaL_checktype(L, 2, LUA_TTABLE);
+		if (!Game::entityManager) return 0;
+		LWOOBJID owner = LWOOBJID_EMPTY;
+		LWOOBJID source = proxy->id;
+		LWOOBJID lootID = LWOOBJID_EMPTY;
+		int32_t item = LOT_NULL;
+		int32_t currency = 0;
+		bool usePosition = false;
+		NiPoint3 spawnPosition{};
+		NiPoint3 finalPosition{};
+		Lua::Glue::ReadObject(L, 2, "owner", owner);
+		Lua::Glue::ReadObject(L, 2, "sourceObj", source);
+		Lua::Glue::ReadObject(L, 2, "lootID", lootID);
+		Lua::Glue::Read(L, 2, "itemTemplate", item);
+		Lua::Glue::Read(L, 2, "iCurrency", currency);
+		Lua::Glue::Read(L, 2, "bUsePosition", usePosition);
+		Lua::Glue::Read(L, 2, "spawnPosition", spawnPosition);
+		Lua::Glue::Read(L, 2, "finalPosition", finalPosition);
+		auto* const ownerEntity = Game::entityManager->GetEntity(owner);
+		if (!ownerEntity || ((item == LOT_NULL || item == 0) && currency <= 0)) return 0;
+
+		GameMessages::DropClientLoot loot;
+		loot.target = owner;
+		loot.ownerID = owner;
+		loot.sourceID = source;
+		loot.item = item == 0 ? LOT_NULL : item;
+		loot.currency = currency;
+		loot.count = loot.item != LOT_NULL ? 1 : 0;
+		loot.lootID = lootID != LWOOBJID_EMPTY ? lootID : ObjectIDManager::GenerateObjectID();
+		if (usePosition) {
+			loot.bUsePosition = true;
+			loot.spawnPos = spawnPosition;
+			loot.finalPosition = finalPosition;
+		} else {
+			const auto* const sourceEntity = Game::entityManager->GetEntity(source);
+			loot.spawnPos = sourceEntity ? sourceEntity->GetPosition() : ownerEntity->GetPosition();
+			Loot::SetDropPositions(loot, sourceEntity && sourceEntity->IsPlayer(), GeneralUtils::GenerateRandomNumber<float>(0.0f, 6.28318531f));
+		}
+		GameMessages::DeliverLocally(loot);
+		loot.Send(ownerEntity->GetSystemAddress());
+		return 0;
 	}
 
 	int UnknownMethod(lua_State* L) {
@@ -307,6 +360,7 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "GetNetworkVar", &MethodGetNetworkVar },
 		{ "GetLOT", &MethodGetLOT },
 		{ "GetRotation", &MethodGetRotation },
+		{ "DropLoot", &MethodDropLoot },
 		{ nullptr, nullptr },
 	};
 	for (const auto* m = methods; m->name; ++m) {

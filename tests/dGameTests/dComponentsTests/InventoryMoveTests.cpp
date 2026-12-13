@@ -6,6 +6,7 @@
 #include "Entity.h"
 #include "InventoryComponent.h"
 #include "InventoryMessages.h"
+#include "ScriptMessages.h"
 #include "Item.h"
 #include "eItemType.h"
 #include "eReplicaComponentType.h"
@@ -122,4 +123,24 @@ TEST_F(InventoryMoveTests, NoSwapWithAnItemThatDoesNotBelongInTheSource) {
 	EXPECT_EQ(itemsHat->GetInventory()->GetType(), eInventoryType::ITEMS);
 	EXPECT_EQ(model->GetInventory()->GetType(), eInventoryType::VAULT_ITEMS);
 	EXPECT_EQ(hat->GetSlot(), 2u);
+}
+
+// A script's AddItemToInventory puts the items in the LOT's own inventory and says how many it holds now
+TEST_F(InventoryMoveTests, AddItemToInventoryFromAScript) {
+	GameMessages::AddItemToInventory add;
+	add.target = entity->GetObjectID();
+	add.iObjTemplate = HAT;
+	add.itemCount = 2;
+	add.showFlyingLoot = false;
+	EXPECT_TRUE(inventory->MsgAddItemToInventory(add));
+	EXPECT_TRUE(add.wasAdded);
+	EXPECT_EQ(add.itemsTotal, 2);
+	EXPECT_EQ(inventory->GetLotCount(HAT), 2u);
+
+	GameMessages::AddItemToInventory nothing;
+	nothing.iObjTemplate = HAT;
+	nothing.itemCount = 0;
+	EXPECT_TRUE(inventory->MsgAddItemToInventory(nothing));
+	EXPECT_FALSE(nothing.wasAdded);
+	EXPECT_EQ(inventory->GetLotCount(HAT), 2u);
 }

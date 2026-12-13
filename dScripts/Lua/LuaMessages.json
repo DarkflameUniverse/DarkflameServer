@@ -897,6 +897,39 @@
 			}
 		},
 		{
+			"lua": "AddItemToInventory", "struct": "AddItemToInventory", "get": true,
+			"keys": {
+				"iObjTemplate": { "member": "iObjTemplate" },
+				"itemCount": { "member": "itemCount" },
+				"invType": { "member": "invType" },
+				"iSubkey": { "member": "iSubkey", "object": true },
+				"showFlyingLoot": { "member": "showFlyingLoot" },
+				"eLootTypeSource": { "member": "eLootTypeSource" },
+				"bBound": { "member": "bBound" },
+				"bMailItemsIfInvFull": { "member": "bMailItemsIfInvFull" },
+				"wasAdded": { "member": "wasAdded", "out": true },
+				"itemsTotal": { "member": "itemsTotal", "out": true }
+			}
+		},
+		{
+			"lua": "TransferToZone", "struct": "TransferToZone", "send": true, "server": "TransferToZoneFromLua",
+			"keys": {
+				"zoneID": { "member": "zoneID" },
+				"cloneID": { "member": "cloneID" },
+				"ucInstanceType": { "member": "ucInstanceType" },
+				"ucInstanceType": { "member": "ucInstanceType" },
+				"spawnPoint": { "member": "spawnPoint" },
+				"bCheckTransferAllowed": { "member": "bCheckTransferAllowed" }
+			}
+		},
+		{
+			"lua": "RequestActivityEnter", "struct": "RequestActivityEnter", "send": true, "route": "server", "callback": true,
+			"keys": {
+				"bStart": { "member": "bStart" },
+				"userID": { "member": "userID", "object": true }
+			}
+		},
+		{
 			"lua": "StopMoving", "struct": "StopMoving", "send": true,
 			"keys": {}
 		},

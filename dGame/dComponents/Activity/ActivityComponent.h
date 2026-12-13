@@ -29,6 +29,7 @@ namespace GameMessages {
 	struct ActivityTimerModify;
 	struct ChargeActivityCost;
 	struct SetActivityParams;
+	struct RequestActivityEnter;
 	struct UpdateActivityLeaderboard;
 };
 
@@ -348,6 +349,9 @@ private:
 	bool MsgActivityTimerModify(GameMessages::ActivityTimerModify& msg);
 	bool MsgChargeActivityCost(GameMessages::ChargeActivityCost& msg);
 	bool MsgSetActivityParams(GameMessages::SetActivityParams& msg);
+	// A server script's RequestActivityEnter: the user joins the activity, and with bStart it starts (ActivityStart
+	// to every client). A client's is left to the activity's script.
+	bool MsgRequestActivityEnter(GameMessages::NetGameMsgEvent<GameMessages::RequestActivityEnter>& event);
 	// Saves the user's first three activity values as the leaderboard's scores
 	bool MsgUpdateActivityLeaderboard(GameMessages::UpdateActivityLeaderboard& msg);
 

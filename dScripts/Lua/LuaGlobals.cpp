@@ -15,6 +15,7 @@
 #include "EntityInfo.h"
 #include "LuaGlue.h"
 #include "GeneralUtils.h"
+#include "ObjectIDManager.h"
 
 namespace {
 	// Methods are called with ':' on GAMEOBJ or the timer object: argument 1 is that object, and is ignored
@@ -94,6 +95,13 @@ namespace {
 			return 1;
 		}
 		Lua::Object::Push(L, ids.front());
+		return 1;
+	}
+
+	// GAMEOBJ:GenerateSpawnedID(): a fresh object ID for something a script spawns (a drop's lootID), as text
+	int GenerateSpawnedID(lua_State* L) {
+		const auto id = std::to_string(ObjectIDManager::GenerateObjectID());
+		lua_pushlstring(L, id.data(), id.size());
 		return 1;
 	}
 
@@ -206,6 +214,7 @@ void Lua::Globals::Register(lua_State* L) {
 		{ "GetObjectByID", &GetObjectByID },
 		{ "GetZoneControlID", &GetZoneControlID },
 		{ "DeleteObject", &DeleteObject },
+		{ "GenerateSpawnedID", &GenerateSpawnedID },
 		{ nullptr, nullptr },
 	};
 	lua_newtable(L);

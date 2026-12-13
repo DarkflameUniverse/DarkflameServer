@@ -47,6 +47,8 @@ namespace Lua::Glue {
 	void Read(lua_State* L, int32_t table, const char* key, bool& value);
 	void Read(lua_State* L, int32_t table, const char* key, int32_t& value);
 	void Read(lua_State* L, int32_t table, const char* key, uint32_t& value);
+	void Read(lua_State* L, int32_t table, const char* key, uint16_t& value);
+	void Read(lua_State* L, int32_t table, const char* key, uint8_t& value);
 	void Read(lua_State* L, int32_t table, const char* key, int64_t& value);
 	void Read(lua_State* L, int32_t table, const char* key, float& value);
 	void Read(lua_State* L, int32_t table, const char* key, std::string& value);

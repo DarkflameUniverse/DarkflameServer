@@ -10,6 +10,8 @@
 #include "DestroyableComponent.h"
 #include "SkillComponent.h"
 #include "MissionComponent.h"
+#include "CharacterComponent.h"
+#include "ZoneMessages.h"
 #include "MissionMessages.h"
 #include "ActivityMessages.h"
 #include "MovementMessages.h"
@@ -139,6 +141,13 @@ void Lua::Messages::ActivityStartFromLua(GameMessages::ActivityStart& msg) {
 	active.modifyActivityActive = true;
 	active.activityActive = true;
 	entity->HandleMsg(active);
+}
+
+void Lua::Messages::TransferToZoneFromLua(GameMessages::TransferToZone& msg) {
+	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+	auto* const character = entity ? entity->GetComponent<CharacterComponent>() : nullptr;
+	if (!character || msg.zoneID == 0) return;
+	character->SendToZone(msg.zoneID, msg.cloneID);
 }
 
 void Lua::Messages::KillFromLua(GameMessages::Die& msg) {

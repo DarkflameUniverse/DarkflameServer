@@ -16,6 +16,7 @@ namespace GameMessages {
 	struct ResetMissions;
 	struct CancelMission;
 	struct Resurrect;
+	struct TransferToZone;
 	struct ActivityStart;
 	struct RequestActivitySummaryLeaderboardData;
 	template<typename Msg> struct NetGameMsgEvent;
@@ -124,6 +125,10 @@ namespace Lua::Messages {
 	// obj:Resurrect{ bRezImmediately }: a dead object with a destroyable comes back (every client sees it); anything
 	// else only gets the message, as the client would
 	void ResurrectFromLua(GameMessages::Resurrect& msg);
+
+	// player:TransferToZone{ zoneID, cloneID }: the player goes to that zone (the instance, spawn point and position
+	// keys are not read)
+	void TransferToZoneFromLua(GameMessages::TransferToZone& msg);
 
 	// obj:ActivityStart{}: the activity is marked active; then the clients are told (rerouteID: that player's only)
 	void ActivityStartFromLua(GameMessages::ActivityStart& msg);

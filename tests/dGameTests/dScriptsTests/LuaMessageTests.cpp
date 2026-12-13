@@ -1745,3 +1745,89 @@ self:SetVar("one", tostring(one.bPass) .. "," .. one.iPreconditionType .. "," ..
 	EXPECT_TRUE(object->GetVar<bool>(u"passes"));
 	EXPECT_EQ(object->GetVar<std::u16string>(u"one"), u"false,2,6086,3");
 }
+
+// DropLoot: the owner's server side hears the drop (so its pickup is honoured) under the lootID from
+// GAMEOBJ:GenerateSpawnedID, and the owner's own client gets DropClientLoot
+TEST_F(LuaMessageTests, DropLootRegistersAndTellsTheOwner) {
+	std::vector<GameMessages::DropClientLoot> heard;
+	player->RegisterMsg(MessageType::Game::DROP_CLIENT_LOOT, [&heard](GameMessages::GameMsg& msg) {
+		heard.push_back(static_cast<GameMessages::NetGameMsgEvent<GameMessages::DropClientLoot>&>(msg).msg);
+		return true;
+	});
+	auto* const script = Attach("L_DropLoot", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+local id = GAMEOBJ:GenerateSpawnedID()
+self:SetVar("lootID", id)
+self:DropLoot{ owner = player, lootID = id, itemTemplate = 935, sourceObj = self, bUsePosition = true,
+	spawnPosition = { x = 1, y = 2, z = 3 }, finalPosition = { x = 4, y = 2, z = 6 } }
+self:DropLoot{ owner = player, itemTemplate = 0 }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	// A small ID is kept as a number var
+	const std::optional<LWOOBJID> lootID = static_cast<LWOOBJID>(object->GetVar<uint64_t>(u"lootID"));
+	ASSERT_NE(*lootID, LWOOBJID_EMPTY);
+	ASSERT_EQ(heard.size(), 1u);
+	EXPECT_EQ(heard[0].lootID, *lootID);
+	EXPECT_EQ(heard[0].item, 935);
+	EXPECT_EQ(heard[0].count, 1);
+	EXPECT_EQ(heard[0].ownerID, PLAYER);
+	EXPECT_EQ(heard[0].sourceID, OBJECT);
+	ASSERT_EQ(sent.size(), 1u);
+	GameMessages::DropClientLoot expected;
+	expected.target = PLAYER;
+	expected.ownerID = PLAYER;
+	expected.sourceID = OBJECT;
+	expected.item = 935;
+	expected.count = 1;
+	expected.lootID = *lootID;
+	expected.bUsePosition = true;
+	expected.spawnPos = NiPoint3(1.0f, 2.0f, 3.0f);
+	expected.finalPosition = NiPoint3(4.0f, 2.0f, 6.0f);
+	EXPECT_PACKET_EQ(StructPacket(expected), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
+}
+
+// RequestActivityEnter from a script: the activity takes the user, starts with bStart (ActivityStart to every
+// client), and the object's script hears onRequestActivityEnter; AddItemToInventory and TransferToZone read their keys
+TEST_F(LuaMessageTests, RequestActivityEnterAndInventoryZoneRequests) {
+	auto* const activity = object->AddComponent<ScriptedActivityComponent>(-1);
+	std::vector<std::string> heard;
+	player->RegisterMsg(MessageType::Game::ADD_ITEM_TO_INVENTORY, [&heard](GameMessages::GameMsg& msg) {
+		auto& add = static_cast<GameMessages::AddItemToInventory&>(msg);
+		heard.push_back("add " + std::to_string(add.iObjTemplate) + "x" + std::to_string(add.itemCount) + (add.bMailItemsIfInvFull ? " mail" : ""));
+		add.wasAdded = true;
+		add.itemsTotal = 4;
+		return true;
+	});
+	auto* const script = Attach("L_ActivityEnter", R"(
+function onRequestActivityEnter(self, msg)
+	self:SetVar("entered", msg.userID:GetID() .. "," .. tostring(msg.bStart))
+end
+)");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:RequestActivityEnter{ bStart = true, userID = player }
+self:SetVar("exists", self:ActivityUserExists{ userID = player }.bExists)
+local added = player:AddItemToInventory{ iObjTemplate = 6086, itemCount = 2, bMailItemsIfInvFull = true }
+self:SetVar("added", tostring(added.wasAdded) .. "," .. added.itemsTotal)
+self:TransferToZone{ zoneID = 1200 }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"entered"), GeneralUtils::ASCIIToUTF16(std::to_string(PLAYER) + ",true"));
+	EXPECT_TRUE(object->GetVar<bool>(u"exists"));
+	EXPECT_TRUE(activity->IsActivityActive());
+	EXPECT_EQ(heard, std::vector<std::string>{ "add 6086x2 mail" });
+	EXPECT_EQ(object->GetVar<std::u16string>(u"added"), u"true,4");
+	// ActivityStart to everyone; the transfer of a non-player does nothing
+	ASSERT_EQ(sent.size(), 1u);
+	GameMessages::ActivityStart start;
+	start.target = OBJECT;
+	EXPECT_PACKET_EQ(StructPacket(start), PacketTestUtils::FromCapture(sent[0]));
+}

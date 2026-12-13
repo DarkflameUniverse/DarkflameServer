@@ -61,6 +61,7 @@ ActivityComponent::ActivityComponent(Entity* parent, int32_t componentID) : Comp
 	RegisterMsg(&ActivityComponent::MsgActivityTimerModify);
 	RegisterMsg(&ActivityComponent::MsgChargeActivityCost);
 	RegisterMsg(&ActivityComponent::MsgSetActivityParams);
+	RegisterMsg(&ActivityComponent::MsgRequestActivityEnter);
 	RegisterMsg(&ActivityComponent::MsgUpdateActivityLeaderboard);
 }
 
@@ -669,4 +670,20 @@ bool ActivityComponent::MsgUpdateActivityLeaderboard(GameMessages::UpdateActivit
 	if (!m_ActivityPlayers.contains(msg.userID)) return true;
 	LeaderboardManager::SaveScore(msg.userID, GetActivityID(), GetActivityValue(msg.userID, 0), GetActivityValue(msg.userID, 1), GetActivityValue(msg.userID, 2));
 	return true;
+}
+
+bool ActivityComponent::MsgRequestActivityEnter(GameMessages::NetGameMsgEvent<GameMessages::RequestActivityEnter>& event) {
+	if (event.IsFromClient()) return false;
+	GameMessages::AddActivityUser add;
+	add.target = m_Parent->GetObjectID();
+	add.userID = event.msg.userID;
+	MsgAddActivityUser(add);
+	if (event.msg.bStart) {
+		m_ActivityActive = true;
+		GameMessages::ActivityStart start;
+		start.target = m_Parent->GetObjectID();
+		start.Send(UNASSIGNED_SYSTEM_ADDRESS);
+	}
+	// The object's script hears it too (onRequestActivityEnter)
+	return false;
 }

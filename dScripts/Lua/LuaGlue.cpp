@@ -163,6 +163,14 @@ void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, uint32_t& val
 	ReadInteger(L, table, key, value);
 }
 
+void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, uint16_t& value) {
+	ReadInteger(L, table, key, value);
+}
+
+void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, uint8_t& value) {
+	ReadInteger(L, table, key, value);
+}
+
 void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, int64_t& value) {
 	if (!Field(L, table, key)) return;
 	if (lua_isnumber(L, -1)) {

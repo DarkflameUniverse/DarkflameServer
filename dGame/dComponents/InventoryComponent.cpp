@@ -112,6 +112,7 @@ InventoryComponent::InventoryComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&InventoryComponent::MsgUnEquipInventory);
 	RegisterMsg(&InventoryComponent::MsgGetInventoryItemInSlot);
 	RegisterMsg(&InventoryComponent::MsgGetInvItemCount);
+	RegisterMsg(&InventoryComponent::MsgAddItemToInventory);
 	RegisterMsg(&InventoryComponent::MsgRemoveItemFromInventory);
 	RegisterMsg(&InventoryComponent::MsgMoveItemInInventory);
 	RegisterMsg(&InventoryComponent::MsgMoveItemBetweenInventoryTypes);
@@ -2868,5 +2869,19 @@ bool InventoryComponent::MsgGetInventoryItemInSlot(GameMessages::GetInventoryIte
 
 bool InventoryComponent::MsgGetInvItemCount(GameMessages::GetInvItemCount& msg) {
 	msg.itemCount = msg.iObjTemplate == LOT_NULL ? 0 : GetLotCount(msg.iObjTemplate);
+	return true;
+}
+
+bool InventoryComponent::MsgAddItemToInventory(GameMessages::AddItemToInventory& msg) {
+	if (msg.iObjTemplate == LOT_NULL || msg.iObjTemplate == 0 || msg.itemCount <= 0) return true;
+	const auto before = GetLotCount(msg.iObjTemplate);
+	// What doesn't fit: 0 mails it, 2 drops nothing (AddItem's sourceType)
+	const int32_t overflow = msg.bMailItemsIfInvFull ? 0 : 2;
+	AddItem(msg.iObjTemplate, static_cast<uint32_t>(msg.itemCount), static_cast<eLootSourceType>(msg.eLootTypeSource),
+		static_cast<eInventoryType>(msg.invType < 0 ? INVALID : msg.invType), {}, LWOOBJID_EMPTY, msg.showFlyingLoot, false,
+		msg.iSubkey, INVALID, overflow, msg.bBound);
+	const auto after = GetLotCount(msg.iObjTemplate);
+	msg.wasAdded = after > before;
+	msg.itemsTotal = static_cast<int32_t>(after);
 	return true;
 }

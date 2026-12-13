@@ -401,6 +401,21 @@ namespace GameMessages {
 		LWOOBJID approvingID{}; // returned
 	};
 
+	// Puts items in the object's inventory (server only); bMailItemsIfInvFull mails what doesn't fit, else it is lost
+	struct AddItemToInventory : public GameMsg {
+		AddItemToInventory() : GameMsg(MessageType::Game::ADD_ITEM_TO_INVENTORY) {}
+		LOT iObjTemplate{ LOT_NULL };
+		int32_t itemCount{ 1 };
+		int32_t invType{ -1 }; // the item's own inventory
+		LWOOBJID iSubkey{};
+		bool showFlyingLoot{ true };
+		int32_t eLootTypeSource{}; // an eLootSourceType
+		bool bBound{};
+		bool bMailItemsIfInvFull{};
+		bool wasAdded{}; // returned
+		int32_t itemsTotal{}; // returned: how many of the LOT it holds now
+	};
+
 	// The movement AI stops where it is
 	struct StopMoving : public GameMsg {
 		StopMoving() : GameMsg(MessageType::Game::STOP_MOVING) {}

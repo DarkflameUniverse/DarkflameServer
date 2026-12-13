@@ -10,6 +10,7 @@
 #include "ObjectMessages.h"
 #include "ScriptMessages.h"
 #include "SpawnerMessages.h"
+#include "ZoneMessages.h"
 
 // Per message: its table as a callback hears it, and its send from obj:<Name>{...}
 namespace {
@@ -1537,6 +1538,72 @@ namespace {
 		lua_setfield(L, -2, "approvingID");
 		return 1;
 	}
+	int RequestAddItemToInventory(lua_State* L) {
+		GameMessages::AddItemToInventory m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "iObjTemplate", m.iObjTemplate);
+			Lua::Glue::Read(L, 2, "itemCount", m.itemCount);
+			Lua::Glue::Read(L, 2, "invType", m.invType);
+			Lua::Glue::ReadObject(L, 2, "iSubkey", m.iSubkey);
+			Lua::Glue::Read(L, 2, "showFlyingLoot", m.showFlyingLoot);
+			Lua::Glue::Read(L, 2, "eLootTypeSource", m.eLootTypeSource);
+			Lua::Glue::Read(L, 2, "bBound", m.bBound);
+			Lua::Glue::Read(L, 2, "bMailItemsIfInvFull", m.bMailItemsIfInvFull);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 10);
+		Lua::Glue::Push(L, m.iObjTemplate);
+		lua_setfield(L, -2, "iObjTemplate");
+		Lua::Glue::Push(L, m.itemCount);
+		lua_setfield(L, -2, "itemCount");
+		Lua::Glue::Push(L, m.invType);
+		lua_setfield(L, -2, "invType");
+		Lua::Glue::PushObject(L, m.iSubkey);
+		lua_setfield(L, -2, "iSubkey");
+		Lua::Glue::Push(L, m.showFlyingLoot);
+		lua_setfield(L, -2, "showFlyingLoot");
+		Lua::Glue::Push(L, m.eLootTypeSource);
+		lua_setfield(L, -2, "eLootTypeSource");
+		Lua::Glue::Push(L, m.bBound);
+		lua_setfield(L, -2, "bBound");
+		Lua::Glue::Push(L, m.bMailItemsIfInvFull);
+		lua_setfield(L, -2, "bMailItemsIfInvFull");
+		Lua::Glue::Push(L, m.wasAdded);
+		lua_setfield(L, -2, "wasAdded");
+		Lua::Glue::Push(L, m.itemsTotal);
+		lua_setfield(L, -2, "itemsTotal");
+		return 1;
+	}
+	void ReadTransferToZone(lua_State* L, int32_t table, GameMessages::TransferToZone& m) {
+		Lua::Glue::Read(L, table, "zoneID", m.zoneID);
+		Lua::Glue::Read(L, table, "cloneID", m.cloneID);
+		Lua::Glue::Read(L, table, "ucInstanceType", m.ucInstanceType);
+		Lua::Glue::Read(L, table, "spawnPoint", m.spawnPoint);
+		Lua::Glue::Read(L, table, "bCheckTransferAllowed", m.bCheckTransferAllowed);
+	}
+	int SendTransferToZone(lua_State* L) {
+		GameMessages::TransferToZone m;
+		return Lua::Messages::SendFromLua(L, m, &ReadTransferToZone, Lua::Messages::Route::BROADCAST, &Lua::Messages::TransferToZoneFromLua);
+	}
+	void PushRequestActivityEnter(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::RequestActivityEnter>&>(base).msg;
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.bStart);
+		lua_setfield(L, -2, "bStart");
+		Lua::Glue::PushObject(L, m.userID);
+		lua_setfield(L, -2, "userID");
+	}
+	void ReadRequestActivityEnter(lua_State* L, int32_t table, GameMessages::RequestActivityEnter& m) {
+		Lua::Glue::Read(L, table, "bStart", m.bStart);
+		Lua::Glue::ReadObject(L, table, "userID", m.userID);
+	}
+	int SendRequestActivityEnter(lua_State* L) {
+		GameMessages::RequestActivityEnter m;
+		return Lua::Messages::SendFromLua(L, m, &ReadRequestActivityEnter, Lua::Messages::Route::SERVER);
+	}
 	void ReadStopMoving(lua_State* L, int32_t table, GameMessages::StopMoving& m) {
 	}
 	int SendStopMoving(lua_State* L) {
@@ -1639,6 +1706,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::ACTIVITY_TIMER_DONE, "onActivityTimerDone", &PushActivityTimerDone },
 		{ MessageType::Game::FIRE_EVENT, "onFireEvent", &PushFireEvent },
 		{ MessageType::Game::NOTIFY_OBJECT, "onNotifyObject", &PushNotifyObject },
+		{ MessageType::Game::REQUEST_ACTIVITY_ENTER, "onRequestActivityEnter", &PushRequestActivityEnter },
 		{ MessageType::Game::ARRIVED, "onArrived", &PushArrived },
 		{ MessageType::Game::CANCELLED, "onCancelled", &PushCancelled },
 	};
@@ -1760,6 +1828,9 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "ServerSetUserCtrlCompPause", &SendServerSetUserCtrlCompPause },
 		{ "CheckListOfPreconditionsFromLua", &RequestCheckListOfPreconditionsFromLua },
 		{ "CheckPrecondition", &RequestCheckPrecondition },
+		{ "AddItemToInventory", &RequestAddItemToInventory },
+		{ "TransferToZone", &SendTransferToZone },
+		{ "RequestActivityEnter", &SendRequestActivityEnter },
 		{ "StopMoving", &SendStopMoving },
 		{ "ResetMissions", &SendResetMissions },
 		{ "GoTo", &SendGoTo },
