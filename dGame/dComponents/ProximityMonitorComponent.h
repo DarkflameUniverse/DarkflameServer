@@ -19,6 +19,10 @@
   * Utility component for detecting how close entities are to named proximities for this entity. Allows you to store
   * proximity checks for multiple ojects.
   */
+namespace GameMessages {
+	struct GetProximityObjects;
+}
+
 class ProximityMonitorComponent final : public Component {
 public:
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::PROXIMITY_MONITOR;
@@ -78,6 +82,10 @@ private:
 	 * All the proximity sensors for this component, indexed by name
 	 */
 	std::map<std::string, dpEntity*> m_ProximitiesData = {};
+	// ENTERs found this frame, delivered next frame (as the original engine queued them); LEAVEs go at once
+	std::vector<std::pair<LWOOBJID, std::string>> m_PendingEnters;
+
+	bool MsgGetProximityObjects(GameMessages::GetProximityObjects& msg);
 
 	/**
 	 * Default value for the proximity data

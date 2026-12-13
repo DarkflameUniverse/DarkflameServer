@@ -25,6 +25,7 @@
 #include "SimplePhysicsComponent.h"
 #include "DestroyableComponent.h"
 #include "RenderComponent.h"
+#include "ProximityMonitorComponent.h"
 #include "ScriptMessages.h"
 #include "Lua/LuaEngine.h"
 #include "Lua/LuaMessages.h"
@@ -882,4 +883,37 @@ self:SetVar("out", self:BelongsToFaction{ factionID = 7 }.bIsInFaction)
 	Game::entityManager->UpdateEntities(0.0f);
 	EXPECT_EQ(Game::entityManager->GetEntity(OTHER), nullptr);
 	other.release();
+}
+
+// SetProximityRadius{ radius, name } makes a named proximity (a radius of 0 is ignored); GetProximityObjects{ name }
+// lists what is inside; onProximityUpdate hears name, status, objId and the monitor's own objType
+TEST_F(LuaMessageTests, Proximity) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	CDClientDatabase::ExecuteDML("INSERT INTO Objects VALUES (4321, 'thing', 'Enemies', 0);");
+	object->RegisterMsg(&Entity::MsgSetProximityRadius); // Initialize registers it in a zone
+	auto* const script = Attach("L_Prox", R"(
+function onProximityUpdate(self, msg)
+	self:SetVar("heard", msg.name .. "," .. msg.status .. "," .. msg.objId:GetID() .. "," .. msg.objType)
+end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, "self:SetProximityRadius{ radius = 0, name = 'none' }");
+	EXPECT_EQ(object->GetComponent<ProximityMonitorComponent>(), nullptr);
+	Call(*script, R"(
+self:SetProximityRadius{ radius = 5, name = 'near' }
+self:SetVar("count", #self:GetProximityObjects{ name = 'near' }.objects)
+self:SetVar("unknown", #self:GetProximityObjects{ name = 'other' }.objects)
+)");
+	ASSERT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	auto* const monitor = object->GetComponent<ProximityMonitorComponent>();
+	ASSERT_NE(monitor, nullptr);
+	EXPECT_TRUE(monitor->GetProximitiesData().contains("near"));
+	EXPECT_EQ(object->GetVar<uint64_t>(u"count"), 0u);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"unknown"), 0u);
+
+	object->OnCollisionProximity(OTHER, "near", "LEAVE");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16("near,LEAVE," + std::to_string(OTHER) + ",Enemies"));
 }

@@ -1,4 +1,7 @@
 #include "ProximityMonitorComponent.h"
+#include <algorithm>
+#include "CDObjectsTable.h"
+#include "ScriptMessages.h"
 #include "CDClientManager.h"
 #include "CDClientDatabase.h"
 #include "CDProximityMonitorComponentTable.h"
@@ -18,6 +21,7 @@ ProximityMonitorComponent::ProximityMonitorComponent(Entity* parent, const int32
 		SetProximityRadius(radiusLarge, "rocketLarge");
 	}
 	RegisterMsg(&ProximityMonitorComponent::OnGetObjectReportInfo);
+	RegisterMsg(&ProximityMonitorComponent::MsgGetProximityObjects);
 }
 
 // The ProximityMonitorComponent row lists ProximityTypes ids ("7,8": RocketSign and WorldLauncher), not radii. Each
@@ -128,15 +132,30 @@ bool ProximityMonitorComponent::OnGetObjectReportInfo(GameMessages::GetObjectRep
 	return true;
 }
 
+bool ProximityMonitorComponent::MsgGetProximityObjects(GameMessages::GetProximityObjects& msg) {
+	msg.objects.clear();
+	for (const auto id : GetProximityObjects(msg.name)) {
+		if (!msg.objType.empty()) {
+			const auto* const other = Game::entityManager->GetEntity(id);
+			if (!other || CDClientManager::GetTable<CDObjectsTable>()->GetByID(other->GetLOT()).type != msg.objType) continue;
+		}
+		msg.objects.push_back(id);
+	}
+	std::ranges::sort(msg.objects);
+	return true;
+}
+
 void ProximityMonitorComponent::Run(float deltaTime) {
+	// last frame's ENTERs
+	const auto enters = std::move(m_PendingEnters);
+	m_PendingEnters.clear();
+	for (const auto& [id, name] : enters) m_Parent->OnCollisionProximity(id, name, "ENTER");
+
 	for (const auto& prox : m_ProximitiesData) {
 		if (!prox.second) continue;
 
 		prox.second->SetPosition(m_Parent->GetPosition());
-		//Process enter events
-		for (const auto id : prox.second->GetNewObjects()) {
-			m_Parent->OnCollisionProximity(id, prox.first, "ENTER");
-		}
+		for (const auto id : prox.second->GetNewObjects()) m_PendingEnters.emplace_back(id, prox.first);
 
 		//Process exit events
 		for (const auto id : prox.second->GetRemovedObjects()) {

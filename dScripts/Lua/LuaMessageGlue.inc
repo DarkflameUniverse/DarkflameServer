@@ -626,6 +626,48 @@ namespace {
 		lua_setfield(L, -2, "bIsInFaction");
 		return 1;
 	}
+	void ReadSetProximityRadius(lua_State* L, int32_t table, GameMessages::SetProximityRadius& m) {
+		Lua::Glue::Read(L, table, "radius", m.radius);
+		Lua::Glue::Read(L, table, "name", m.name);
+		Lua::Glue::Read(L, table, "collisionGroup", m.collisionGroup);
+	}
+	int SendSetProximityRadius(lua_State* L) {
+		GameMessages::SetProximityRadius m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetProximityRadius, Lua::Messages::Route::BROADCAST);
+	}
+	int RequestGetProximityObjects(lua_State* L) {
+		GameMessages::GetProximityObjects m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "name", m.name);
+			Lua::Glue::Read(L, 2, "objType", m.objType);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 3);
+		Lua::Glue::Push(L, m.name);
+		lua_setfield(L, -2, "name");
+		Lua::Glue::Push(L, m.objType);
+		lua_setfield(L, -2, "objType");
+		Lua::Glue::PushObject(L, m.objects);
+		lua_setfield(L, -2, "objects");
+		return 1;
+	}
+	void PushProximityUpdate(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ProximityUpdate&>(base);
+		lua_createtable(L, 0, 5);
+		Lua::Glue::Push(L, m.name);
+		lua_setfield(L, -2, "name");
+		Lua::Glue::Push(L, m.objType);
+		lua_setfield(L, -2, "objType");
+		Lua::Glue::Push(L, m.status);
+		lua_setfield(L, -2, "status");
+		Lua::Glue::PushObject(L, m.other);
+		lua_setfield(L, -2, "objId");
+		Lua::Glue::PushObject(L, m.ownerId);
+		lua_setfield(L, -2, "ownerId");
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -635,6 +677,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::NOTIFY_SPAWNER_OF_DEATH, "onNotifySpawnerOfDeath", &PushNotifySpawnerOfDeath },
 		{ MessageType::Game::SPAWNED_OBJECT_LOADED, "onSpawnedObjectLoaded", &PushSpawnedObjectLoaded },
 		{ MessageType::Game::OBJECT_LOADED, "onObjectLoaded", &PushObjectLoaded },
+		{ MessageType::Game::PROXIMITY_UPDATE, "onProximityUpdate", &PushProximityUpdate },
 	};
 	return callbacks;
 }
@@ -684,6 +727,8 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "Die", &SendDie },
 		{ "RequestDie", &SendRequestDie },
 		{ "BelongsToFaction", &RequestBelongsToFaction },
+		{ "SetProximityRadius", &SendSetProximityRadius },
+		{ "GetProximityObjects", &RequestGetProximityObjects },
 	};
 	return methods;
 }

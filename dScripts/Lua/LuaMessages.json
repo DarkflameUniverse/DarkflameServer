@@ -338,6 +338,32 @@
 				"factionID": { "member": "factionID" },
 				"bIsInFaction": { "member": "bIsInFaction", "out": true }
 			}
+		},
+		{
+			"lua": "SetProximityRadius", "struct": "SetProximityRadius", "send": true,
+			"keys": {
+				"radius": { "member": "radius" },
+				"name": { "member": "name" },
+				"collisionGroup": { "member": "collisionGroup" }
+			}
+		},
+		{
+			"lua": "GetProximityObjects", "struct": "GetProximityObjects", "get": true,
+			"keys": {
+				"name": { "member": "name" },
+				"objType": { "member": "objType" },
+				"objects": { "member": "objects", "object": true, "out": true }
+			}
+		},
+		{
+			"lua": "ProximityUpdate", "struct": "ProximityUpdate", "callback": true,
+			"keys": {
+				"name": { "member": "name" },
+				"objType": { "member": "objType" },
+				"status": { "member": "status" },
+				"objId": { "member": "other", "object": true },
+				"ownerId": { "member": "ownerId", "object": true }
+			}
 		}
 	]
 }

@@ -513,6 +513,7 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgGetSpawnedObjectSpawnerInfo);
 	RegisterMsg(&Entity::MsgFireEventServerSide);
 	RegisterMsg(&Entity::MsgGetObjectsInGroup);
+	RegisterMsg(&Entity::MsgSetProximityRadius);
 	/**
 	 * Setup groups
 	 */
@@ -985,6 +986,7 @@ void Entity::OnCollisionProximity(LWOOBJID otherEntity, const std::string& proxN
 	proximityUpdate.other = other;
 	proximityUpdate.name = proxName;
 	proximityUpdate.status = status;
+	proximityUpdate.objType = CDClientManager::GetTable<CDObjectsTable>()->GetByID(m_TemplateID).type;
 	HandleMsg(proximityUpdate);
 }
 
@@ -1694,6 +1696,15 @@ void Entity::RegisterMsg(const MessageType::Game msgId, std::function<bool(GameM
 	// After every handler of the same or an earlier order
 	const auto position = std::ranges::find_if(handlers, [order](const MsgHandler& other) { return other.order > order; });
 	handlers.insert(position, MsgHandler{ order, std::move(handler) });
+}
+
+bool Entity::MsgSetProximityRadius(GameMessages::SetProximityRadius& msg) {
+	if (msg.radius <= 0.0f) {
+		LOG("Object %llu (LOT %i) asked for a proximity radius of %f; ignored", m_ObjectID, m_TemplateID, msg.radius);
+		return true;
+	}
+	SetProximityRadius(msg.radius, msg.name, msg.collisionGroup < 0 ? 0 : static_cast<uint32_t>(msg.collisionGroup));
+	return true;
 }
 
 bool Entity::MsgGetObjectsInGroup(GameMessages::GetObjectsInGroup& msg) {

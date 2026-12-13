@@ -54,6 +54,27 @@ namespace GameMessages {
 		std::string name;
 		// "ENTER" or "LEAVE"
 		std::string status;
+		// The monitoring object's own type (its Objects row), not the other object's, as the original engine gave it
+		std::string objType;
+		// Never filled in by the proximity monitor
+		LWOOBJID ownerId{};
+	};
+
+	// Adds a named proximity sphere to the object (its ProximityMonitorComponent; made if it has none). A radius of
+	// 0 or less is ignored. collisionGroup -1 is the default filter.
+	struct SetProximityRadius : public GameMsg {
+		SetProximityRadius() : GameMsg(MessageType::Game::SET_PROXIMITY_RADIUS) {}
+		float radius{};
+		std::string name;
+		int32_t collisionGroup{ -1 };
+	};
+
+	// The objects inside a named proximity, by object ID; objType keeps only objects of that Objects type
+	struct GetProximityObjects : public GameMsg {
+		GetProximityObjects() : GameMsg(MessageType::Game::GET_PROXIMITY_OBJECTS) {}
+		std::string name;
+		std::string objType;
+		std::vector<LWOOBJID> objects; // returned
 	};
 
 	// An object entered the object's phantom physics volume
