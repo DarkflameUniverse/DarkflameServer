@@ -571,7 +571,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   FaceTarget, StopPathing, GetSkills, UpdateMissionTask (complete, kill, exploretask and performact_* reach missions),
   SetName (kept on the server too), RESMGR:LoadObject (+ onChildLoaded), CastSkill, FollowWaypoints, SetTetherPoint,
   GetSkillInfo, and the activity calls (activity users and their values, rewards, and activity timers with
-  onActivityTimerUpdate / onActivityTimerDone).
+  onActivityTimerUpdate / onActivityTimerDone), SetStunned, DisplayChatBubble, TerminateInteraction,
+  DisplayMessageBox, PlayNDAudioEmitter, Play2DAmbientSound (enums such as StateChangeType = "PUSH" by name).
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
