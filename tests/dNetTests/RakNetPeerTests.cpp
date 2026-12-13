@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdint>
 #include <thread>
+#include <vector>
 
 #include "MessageIdentifiers.h"
 #include "RakNetworkFactory.h"
@@ -132,6 +133,30 @@ TEST_F(RakNetPeerTests, ForgedInternalMessageIdsDoNotHangServer) {
 TEST_F(RakNetPeerTests, ForgedAckRangeDoesNotHangServer) {
 	OpenConnection();
 	SendDatagram({ { 0, 0xFFFFFFFF } }, {});
+	std::this_thread::sleep_for(100ms);
+
+	EXPECT_TRUE(ServerStillWorks());
+}
+
+// The attacker and the test client share 127.0.0.1, standing in for a forged source address.
+// A datagram over 512 bytes from an unknown address used to ban its whole IP for 10 seconds, locking out everyone on it.
+TEST_F(RakNetPeerTests, OversizedDatagramFromUnknownAddressDoesNotBanIp) {
+	const std::vector<char> datagram(600, 0);
+	SendRaw(datagram.data(), static_cast<int32_t>(datagram.size()));
+	std::this_thread::sleep_for(100ms);
+
+	EXPECT_TRUE(ServerStillWorks());
+}
+
+// An unverified sender whose first message isn't a connection request used to get its whole IP banned
+TEST_F(RakNetPeerTests, NonsenseFromUnverifiedSenderDoesNotBanIp) {
+	OpenConnection();
+
+	FakePacket nonsense{};
+	nonsense.messageNumber = 0;
+	nonsense.reliability = RELIABLE;
+	nonsense.data = { static_cast<uint8_t>(ID_USER_PACKET_ENUM), 0 };
+	SendDatagram({}, { nonsense });
 	std::this_thread::sleep_for(100ms);
 
 	EXPECT_TRUE(ServerStillWorks());
