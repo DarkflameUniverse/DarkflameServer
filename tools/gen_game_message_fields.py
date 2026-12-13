@@ -237,8 +237,14 @@ def lua_glue():
 			lines.append(f"\t\tlua_createtable(L, 0, {len(keys)});")
 			for key, field in keys.items():
 				push = "PushObject" if field.get("object") else "Push"
-				lines.append(f"\t\tLua::Glue::{push}(L, m.{field['member']});")
-				lines.append(f"\t\tlua_setfield(L, -2, \"{key}\");")
+				# "if": a C++ condition on m; the key is left out of the table unless it holds
+				indent = "\t\t\t" if field.get("if") else "\t\t"
+				if field.get("if"):
+					lines.append(f"\t\tif ({field['if']}) {{")
+				lines.append(f"{indent}Lua::Glue::{push}(L, m.{field['member']});")
+				lines.append(f"{indent}lua_setfield(L, -2, \"{key}\");")
+				if field.get("if"):
+					lines.append("\t\t}")
 			lines.append("\t}")
 			callbacks.append(f"\t\t{{ MessageType::Game::{st['id'] or ''}, \"on{name}\", &Push{name} }},")
 		if msg.get("send"):

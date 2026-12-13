@@ -233,6 +233,7 @@ public:
 
 	// The object's script runs the waypoint actions and sends ContinueWaypoints itself (the Lua AI)
 	void SetScriptRunsWaypointActions(const bool value) { m_ScriptRunsWaypointActions = value; }
+	bool GetScriptRunsWaypointActions() const { return m_ScriptRunsWaypointActions; }
 
 	// What a waypoint's actions wait for before the next one runs
 	float GetWaypointActionDelay() const { return m_ActionDelay; }

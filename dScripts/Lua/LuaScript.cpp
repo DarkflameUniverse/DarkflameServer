@@ -9,6 +9,7 @@
 #include "Entity.h"
 #include "EntityManager.h"
 #include "Game.h"
+#include "MovementAIComponent.h"
 #include "ScriptComponent.h"
 #include "eReplicaComponentType.h"
 #include "LuaEngine.h"
@@ -216,7 +217,14 @@ void LuaScript::AbortCallback(const char* name, const std::string& error) {
 }
 
 void LuaScript::OnStartup(Entity* self) {
-	if (self) CallCallback("onStartup", *self);
+	if (!self) return;
+	CallCallback("onStartup", *self);
+	// The Lua AI's waypoint events (o_WayPointEvents) run a waypoint's actions from onArrived and send
+	// ContinueWaypoints, so the movement AI leaves them to it, unless the script set SuspendLuaMovementAI
+	auto* const movement = self->GetComponent<MovementAIComponent>();
+	if (movement && !m_Disabled) {
+		movement->SetScriptRunsWaypointActions(HasFunction("WayPointEventFunc") && !self->GetVar<bool>(u"Set.SuspendLuaMovementAI"));
+	}
 }
 
 void LuaScript::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
@@ -279,6 +287,8 @@ void LuaScript::SwitchToCpp(Entity& entity, CppScripts::Script& cpp) {
 	}
 	entity.CancelNotificationRequestsBy(this);
 	const bool startupToCome = entity.IsScriptStartupPending();
+	// The C++ script's own startup says who runs waypoint actions
+	if (auto* const movement = entity.GetComponent<MovementAIComponent>()) movement->SetScriptRunsWaypointActions(false);
 	component->SetScript(&cpp);
 	if (!startupToCome) cpp.OnStartup(&entity);
 }

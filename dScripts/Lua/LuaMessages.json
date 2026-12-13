@@ -806,7 +806,11 @@
 		{
 			"lua": "Arrived", "struct": "Arrived", "callback": true,
 			"keys": {
-				"pathType": { "member": "pathType" }
+				"pathType": { "member": "pathType" },
+				"pathName": { "member": "pathName", "if": "m.hasPath" },
+				"wayPoint": { "member": "wayPoint", "if": "m.hasPath" },
+				"isLastPoint": { "member": "isLastPoint", "if": "m.hasPath" },
+				"actions": { "member": "actions", "if": "m.hasPath && !m.actions.empty()" }
 			}
 		},
 		{

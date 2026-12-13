@@ -446,3 +446,34 @@ TEST_F(MovementAIPathTest, GoToArrivesOrIsCancelled) {
 	EXPECT_FALSE(follow.bValidPathFound);
 	EXPECT_TRUE(movement->GetScriptMover().empty());
 }
+
+// Each waypoint of a level path tells the object's scripts Arrived with pathType "Waypoint", the path's name, the
+// 0-based waypoint, whether it is the last one and the waypoint's actions
+TEST_F(MovementAIPathTest, EachWaypointSendsArrivedWithThePath) {
+	auto path = MakePath("ArrivePath", 3, PathBehavior::Once);
+	path.pathWaypoints[1].actions.push_back({ "delay", "1" });
+	AddPath(path);
+	Entity entity(323, info);
+	auto* const movement = Walker(entity);
+	movement->SetScriptRunsWaypointActions(true);
+	std::vector<GameMessages::Arrived> heard;
+	entity.RegisterMsg(MessageType::Game::ARRIVED, [&heard](GameMessages::GameMsg& msg) {
+		heard.push_back(static_cast<GameMessages::Arrived&>(msg));
+		return true;
+	});
+	movement->SetPath("ArrivePath");
+	Walk(*movement, 30.0f);
+	ASSERT_EQ(heard.size(), 2u);
+	movement->ContinueWaypoints();
+	Walk(*movement, 30.0f);
+	ASSERT_EQ(heard.size(), 3u);
+	for (int32_t i = 0; i < 3; i++) {
+		EXPECT_EQ(heard[i].pathType, "Waypoint");
+		EXPECT_TRUE(heard[i].hasPath);
+		EXPECT_EQ(heard[i].pathName, "ArrivePath");
+		EXPECT_EQ(heard[i].wayPoint, i);
+		EXPECT_EQ(heard[i].isLastPoint, i == 2);
+	}
+	EXPECT_TRUE(heard[0].actions.empty());
+	EXPECT_EQ(heard[1].actions, (std::vector<std::pair<std::string, std::string>>{ { "delay", "1" } }));
+}

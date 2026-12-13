@@ -80,6 +80,30 @@ void Lua::Glue::Push(lua_State* L, const std::string& value) {
 	lua_pushlstring(L, value.data(), value.size());
 }
 
+void Lua::Glue::Push(lua_State* L, const std::vector<std::pair<std::string, std::string>>& value) {
+	lua_createtable(L, static_cast<int32_t>(value.size()), 0);
+	int32_t index = 0;
+	for (const auto& [name, text] : value) {
+		lua_createtable(L, 0, 2);
+		Push(L, name);
+		lua_setfield(L, -2, "name");
+		if (!text.empty()) {
+			// Plain decimal text only (no leading space, inf, nan or hex)
+			const char first = text.front();
+			const bool numeric = std::isdigit(static_cast<unsigned char>(first)) || first == '-' || first == '+' || first == '.';
+			const bool notDecimal = text.find_first_of("xXiInN") != std::string::npos;
+			char* end = nullptr;
+			const double number = numeric && !notDecimal ? std::strtod(text.c_str(), &end) : 0.0;
+			if (end == text.c_str() + text.size()) lua_pushnumber(L, static_cast<lua_Number>(number));
+			else if (text == "true") lua_pushboolean(L, 1);
+			else if (text == "false") lua_pushboolean(L, 0);
+			else Push(L, text);
+			lua_setfield(L, -2, "value");
+		}
+		lua_rawseti(L, -2, ++index);
+	}
+}
+
 void Lua::Glue::Push(lua_State* L, const std::u16string& value) {
 	Push(L, GeneralUtils::UTF16ToWTF8(value));
 }

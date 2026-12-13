@@ -14,6 +14,8 @@
 #include "ZoneMessages.h"
 
 #include <string>
+#include <utility>
+#include <vector>
 
 class Entity;
 
@@ -279,10 +281,17 @@ namespace GameMessages {
 		bool bValidPathFound{}; // returned
 	};
 
-	// To the object's scripts: a GoTo or FollowTarget a script gave got there. pathType names the mover.
+	// To the object's scripts: a GoTo or FollowTarget a script gave got there, or the object reached a waypoint of a
+	// level path. pathType names the mover ("GoTo", "FollowTarget", "Waypoint"); the path keys only with a level path.
 	struct Arrived : public GameMsg {
 		Arrived() : GameMsg(MessageType::Game::ARRIVED) {}
 		std::string pathType;
+		bool hasPath{};
+		std::string pathName;
+		int32_t wayPoint{}; // 0-based
+		bool isLastPoint{};
+		// The waypoint's config, name and value as the file has them, in order
+		std::vector<std::pair<std::string, std::string>> actions;
 	};
 
 	// To the object's scripts: a GoTo or FollowTarget a script gave ended before it got there

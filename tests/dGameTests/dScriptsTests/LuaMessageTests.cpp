@@ -15,6 +15,7 @@
 #include "Entity.h"
 #include "EntityManager.h"
 #include "MovementMessages.h"
+#include "MovementAIComponent.h"
 #include "CombatMessages.h"
 #include "MissionMessages.h"
 #include "ObjectMessages.h"
@@ -1464,4 +1465,66 @@ player:Stop2DAmbientSound{ m_NDAudioEventGUID = "{def}" }
 	stop.audioGUID = "{def}";
 	EXPECT_PACKET_EQ(StructPacket(stop), PacketTestUtils::FromCapture(sent[1]));
 	EXPECT_EQ(sent[1].sysAddr, ClientAddress());
+}
+
+// A waypoint's Arrived carries the path keys and the actions, each value converted: numeric text a number,
+// "true" / "false" booleans, other text a string, an empty value no value key; a GoTo's Arrived has pathType only
+TEST_F(LuaMessageTests, ArrivedAtAWaypointCarriesThePathAndActions) {
+	auto* const script = Attach("L_Arrive", R"(
+function onArrived(self, msg)
+	local text = msg.pathType .. "|" .. tostring(msg.pathName) .. "|" .. tostring(msg.wayPoint) .. "|" .. tostring(msg.isLastPoint)
+	if msg.actions then
+		for i = 1, #msg.actions do
+			local a = msg.actions[i]
+			text = text .. "|" .. a.name .. "=" .. type(a.value) .. ":" .. tostring(a.value)
+		end
+	end
+	self:SetVar("arrived", text)
+end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::Arrived arrived;
+	arrived.target = OBJECT;
+	arrived.pathType = "Waypoint";
+	arrived.hasPath = true;
+	arrived.pathName = "NpcPath";
+	arrived.wayPoint = 2;
+	arrived.isLastPoint = true;
+	arrived.actions = { { "delay", "2.5" }, { "on", "true" }, { "off", "false" }, { "emote", "wave" }, { "stop", "" }, { "odd", "nan" } };
+	object->HandleMsg(arrived);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"arrived"),
+		u"Waypoint|NpcPath|2|true|delay=number:2.5|on=boolean:true|off=boolean:false|emote=string:wave|stop=nil:nil|odd=string:nan");
+
+	GameMessages::Arrived goTo;
+	goTo.target = OBJECT;
+	goTo.pathType = "GoTo";
+	goTo.pathName = "ignored";
+	object->HandleMsg(goTo);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"arrived"), u"GoTo|nil|nil|nil");
+}
+
+// A script with the Lua AI's waypoint events runs the waypoint actions itself, unless it suspends its movement AI
+TEST_F(LuaMessageTests, LuaWaypointEventsRunTheWaypointActions) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS WorldConfig (pegravityvalue REAL);");
+	auto* const movement = object->AddComponent<MovementAIComponent>(-1, MovementAIInfo{});
+	auto* const script = Attach("L_WaypointEvents", R"(
+function onArrived(self, msg) end
+function WayPointEventFunc(self, name, value) end
+)");
+	ASSERT_NE(script, nullptr);
+	script->OnStartup(object.get());
+	EXPECT_TRUE(movement->GetScriptRunsWaypointActions());
+
+	object->SetVar<bool>(u"Set.SuspendLuaMovementAI", true);
+	script->OnStartup(object.get());
+	EXPECT_FALSE(movement->GetScriptRunsWaypointActions());
+
+	auto* const plain = Attach("L_PlainArrive", "function onArrived(self, msg) end\n");
+	ASSERT_NE(plain, nullptr);
+	object->SetVar<bool>(u"Set.SuspendLuaMovementAI", false);
+	plain->OnStartup(object.get());
+	EXPECT_FALSE(movement->GetScriptRunsWaypointActions());
 }

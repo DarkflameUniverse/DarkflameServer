@@ -1354,9 +1354,25 @@ namespace {
 	}
 	void PushArrived(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& m = static_cast<const GameMessages::Arrived&>(base);
-		lua_createtable(L, 0, 1);
+		lua_createtable(L, 0, 5);
 		Lua::Glue::Push(L, m.pathType);
 		lua_setfield(L, -2, "pathType");
+		if (m.hasPath) {
+			Lua::Glue::Push(L, m.pathName);
+			lua_setfield(L, -2, "pathName");
+		}
+		if (m.hasPath) {
+			Lua::Glue::Push(L, m.wayPoint);
+			lua_setfield(L, -2, "wayPoint");
+		}
+		if (m.hasPath) {
+			Lua::Glue::Push(L, m.isLastPoint);
+			lua_setfield(L, -2, "isLastPoint");
+		}
+		if (m.hasPath && !m.actions.empty()) {
+			Lua::Glue::Push(L, m.actions);
+			lua_setfield(L, -2, "actions");
+		}
 	}
 	void PushCancelled(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& m = static_cast<const GameMessages::Cancelled&>(base);

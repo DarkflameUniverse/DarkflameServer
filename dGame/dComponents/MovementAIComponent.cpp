@@ -627,6 +627,17 @@ void MovementAIComponent::ArriveAtWaypoint(const uint32_t waypointNum) {
 
 	// Arrived
 	m_Parent->GetScript()->OnWaypointReached(m_Parent, waypointNum);
+	if (path && waypointNum < path->pathWaypoints.size()) {
+		GameMessages::Arrived arrived;
+		arrived.target = m_Parent->GetObjectID();
+		arrived.pathType = "Waypoint";
+		arrived.hasPath = true;
+		arrived.pathName = path->pathName;
+		arrived.wayPoint = static_cast<int32_t>(waypointNum);
+		arrived.isLastPoint = waypointNum + 1 == path->pathWaypoints.size();
+		arrived.actions = path->pathWaypoints[waypointNum].actions;
+		m_Parent->HandleMsg(arrived);
+	}
 	// A callback may add another
 	const auto callbacks = m_WaypointReachedCallbacks;
 	for (const auto& callback : callbacks) callback(waypointNum);

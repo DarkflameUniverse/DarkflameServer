@@ -5,6 +5,7 @@
 #include <limits>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "dCommonVars.h"
@@ -33,6 +34,9 @@ namespace Lua::Glue {
 	void Push(lua_State* L, const std::u16string& value);
 	void Push(lua_State* L, const NiPoint3& value);
 	void Push(lua_State* L, const NiQuaternion& value);
+	// A waypoint's actions: an array of { name = , value = }; numeric text is a number, "true" / "false" booleans, other
+	// text a string, and an empty value nil (no value key)
+	void Push(lua_State* L, const std::vector<std::pair<std::string, std::string>>& value);
 	// Objects: proxies (nil for none)
 	void PushObject(lua_State* L, const Entity* value);
 	void PushObject(lua_State* L, LWOOBJID value);
