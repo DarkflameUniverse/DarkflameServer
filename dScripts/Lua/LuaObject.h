@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "dCommonVars.h"
+#include "LDFFormat.h"
 #include "lua.h"
 #include "lauxlib.h"
 
@@ -30,7 +31,12 @@ namespace Lua::Object {
 
 	// Pushes the value of an object var as GetVar gives it (nil when unset)
 	void PushVar(lua_State* L, const Entity& entity, const std::u16string& name);
+	// GetNetworkVar: the same, from the object's network vars
+	void PushNetworkVar(lua_State* L, const Entity& entity, const std::u16string& name);
+	void PushVarIn(lua_State* L, const LwoNameValue::ValueType& vars, const std::u16string& name);
 
 	// Stores the value at index as an object var, as SetVar does (nil removes it). Raises a Lua error for a nested table.
 	void SetVar(lua_State* L, Entity& entity, const std::u16string& name, int32_t index);
+	// SetNetworkVar: the same typing, into the object's network vars, sent to the clients that have the object
+	void SetNetworkVar(lua_State* L, Entity& entity, const std::u16string& name, int32_t index);
 }

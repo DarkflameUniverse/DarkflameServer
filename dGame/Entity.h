@@ -379,6 +379,8 @@ public:
 
 	// Removes a var (a script's DeleteVar, or SetVar with nil)
 	void RemoveVar(const std::u16string& name) { m_Settings.values.erase(name); }
+	// Removes a network var on the server (clients keep theirs: an update never deletes)
+	void RemoveNetworkVar(const std::u16string& name) { m_NetworkSettings.values.erase(name); }
 
 	void SendNetworkVar(const std::string& data, const SystemAddress& sysAddr);
 

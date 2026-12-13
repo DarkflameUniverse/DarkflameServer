@@ -14,6 +14,7 @@
 #include "MovementMessages.h"
 #include "CombatMessages.h"
 #include "MissionMessages.h"
+#include "ObjectMessages.h"
 #include "Spawner.h"
 #include "SpawnerMessages.h"
 #include "dZoneManager.h"
@@ -827,4 +828,39 @@ TEST_F(LuaMessageTests, DieKillsOnTheServer) {
 	ASSERT_EQ(deaths.size(), 1u);
 	EXPECT_EQ(deaths[0].target, OBJECT);
 	EXPECT_EQ(deaths[0].killType, eKillType::SILENT);
+}
+
+// SetNetworkVar: SetVar's typing, kept apart from the object's own vars, sent to the clients as one
+// ScriptNetworkVarUpdate per call; nil removes it on the server and sends nothing
+TEST_F(LuaMessageTests, NetworkVars) {
+	auto* const script = Attach("L_NetVars", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, "self:SetNetworkVar('count', 5)");
+		Call(*script, "self:SetNetworkVar('list', { 1.5, true })");
+		Call(*script, "self:SetNetworkVar('name', '|5')");
+		Call(*script, "self:SetNetworkVar('count', nil)");
+	});
+	const auto updates = SentGameMessages<GameMessages::ScriptNetworkVarUpdate>(sent);
+	ASSERT_EQ(updates.size(), 3u);
+	const auto text = [](const LDFBaseData& data) { return GeneralUtils::ASCIIToUTF16(data.GetString()); };
+	EXPECT_EQ(updates[0].tableOfVars, text(LDFData<uint64_t>(u"count", 5)));
+	EXPECT_EQ(updates[1].tableOfVars, text(LDFData<double>(u"list.1", 1.5)) + u"\n" + text(LDFData<bool>(u"list.2", true)));
+	EXPECT_EQ(updates[2].tableOfVars, text(LDFData<std::u16string>(u"name", u"5")));
+	GameMessages::ScriptNetworkVarUpdate expected;
+	expected.target = OBJECT;
+	expected.tableOfVars = updates[0].tableOfVars;
+	EXPECT_PACKET_EQ(StructPacket(expected), PacketTestUtils::FromCapture(sent[0]));
+
+	const auto& network = object->GetNetworkSettings().values;
+	EXPECT_FALSE(network.contains(u"count"));
+	EXPECT_TRUE(network.contains(u"list.1"));
+	EXPECT_FALSE(object->HasVar(u"name"));
+	Call(*script, R"(
+self:SetVar("got", self:GetNetworkVar("name") .. "," .. self:GetNetworkVar("list")[1])
+self:SetVar("local", self:GetVar("name") == nil)
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"got"), u"5,1.5");
+	EXPECT_TRUE(object->GetVar<bool>(u"local"));
 }

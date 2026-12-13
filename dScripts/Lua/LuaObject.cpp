@@ -77,6 +77,29 @@ namespace {
 		return 0;
 	}
 
+	// self:SetNetworkVar(name, value): stored with SetVar's typing in the object's network vars (apart from its own
+	// vars) and sent to every client that has the object; late joiners get them with the object
+	int MethodSetNetworkVar(lua_State* L) {
+		CheckProxy(L, 1);
+		auto* const entity = Lua::Object::ToEntity(L, 1);
+		if (!entity) return 0;
+		const auto name = CheckVarName(L, 2);
+		lua_settop(L, 3);
+		Lua::Object::SetNetworkVar(L, *entity, name, 3);
+		return 0;
+	}
+
+	int MethodGetNetworkVar(lua_State* L) {
+		CheckProxy(L, 1);
+		auto* const entity = Lua::Object::ToEntity(L, 1);
+		if (!entity || lua_isnoneornil(L, 2)) {
+			lua_pushnil(L);
+			return 1;
+		}
+		Lua::Object::PushNetworkVar(L, *entity, CheckVarName(L, 2));
+		return 1;
+	}
+
 	int MethodDeleteVar(lua_State* L) {
 		CheckProxy(L, 1);
 		auto* const entity = Lua::Object::ToEntity(L, 1);
@@ -164,8 +187,7 @@ namespace {
 
 	// GetVar of a name with no var of its own but name.<sub> vars (a table SetVar flattened): a new table of them, one
 	// level deep; number-like sub-keys become number keys. nil when there are none.
-	void PushFlattenedTable(lua_State* L, const Entity& entity, const std::u16string& name) {
-		const auto& vars = entity.GetSettings().values;
+	void PushFlattenedTable(lua_State* L, const LwoNameValue::ValueType& vars, const std::u16string& name) {
 		const std::u16string prefix = name + u".";
 		auto it = vars.lower_bound(prefix);
 		if (it == vars.end() || !it->first.starts_with(prefix)) {
@@ -178,29 +200,97 @@ namespace {
 			const auto key = GeneralUtils::UTF16ToWTF8(std::u16string_view(it->first).substr(prefix.size()));
 			if (IsNumberKey(key)) lua_pushnumber(L, static_cast<lua_Number>(std::strtod(key.c_str(), nullptr)));
 			else lua_pushlstring(L, key.data(), key.size());
-			Lua::Object::PushVar(L, entity, it->first);
+			Lua::Object::PushVarIn(L, vars, it->first);
 			lua_settable(L, table);
 		}
 	}
 
-	void SetNumberVar(lua_State* L, Entity& entity, const std::u16string& name, int32_t index) {
+	template<typename Sink>
+	void StoreNumber(lua_State* L, Sink& sink, const std::u16string& name, int32_t index) {
 		// The value as text decides the type: a fraction is a double, a whole number an int64, and a positive whole
 		// number too big for 32 bits is kept as text
 		const std::string text = lua_tostring(L, index);
 		if (text.find_first_of(".,") != std::string::npos) {
 			std::string dotted = text;
 			for (auto& c : dotted) if (c == ',') c = '.';
-			entity.SetVar<double>(name, std::strtod(dotted.c_str(), nullptr));
+			sink.template Set<double>(name, std::strtod(dotted.c_str(), nullptr));
 			return;
 		}
 		const bool digits = !text.empty() && text.find_first_not_of("0123456789", text[0] == '-' ? 1 : 0) == std::string::npos && text != "-";
 		const int64_t value = std::strtoll(text.c_str(), nullptr, 10);
 		if (digits && text[0] != '-' && (text.size() > 10 || value > UINT32_MAX)) {
-			entity.SetVar<std::string>(name, text);
+			sink.template Set<std::string>(name, text);
 			return;
 		}
-		entity.SetVar<uint64_t>(name, static_cast<uint64_t>(value));
+		sink.template Set<uint64_t>(name, static_cast<uint64_t>(value));
 	}
+
+	template<typename Sink>
+	void StoreValue(lua_State* L, Sink& sink, const std::u16string& name, int32_t index) {
+		switch (lua_type(L, index)) {
+		case LUA_TNIL:
+		case LUA_TNONE:
+			sink.Remove(name);
+			return;
+		case LUA_TBOOLEAN:
+			sink.template Set<bool>(name, lua_toboolean(L, index) != 0);
+			return;
+		case LUA_TNUMBER:
+			StoreNumber(L, sink, name, index);
+			return;
+		case LUA_TSTRING: {
+			// a numeric string is stored as the number; a leading "|" forces text and is dropped
+			if (lua_isnumber(L, index)) {
+				StoreNumber(L, sink, name, index);
+				return;
+			}
+			std::string_view text(lua_tostring(L, index), lua_objlen(L, index));
+			if (text.starts_with('|')) text.remove_prefix(1);
+			sink.template Set<std::u16string>(name, GeneralUtils::UTF8ToUTF16(text));
+			return;
+		}
+		case LUA_TTABLE: {
+			// flattened into dotted keys: name.1, name.2 ... or name.key; a table inside it is an error
+			const int32_t table = index > 0 ? index : lua_gettop(L) + index + 1;
+			lua_pushnil(L);
+			while (lua_next(L, table) != 0) {
+				if (lua_type(L, -1) == LUA_TTABLE) luaL_error(L, "storing nested tables is not supported");
+				lua_pushvalue(L, -2);
+				const char* key = lua_tostring(L, -1);
+				const std::u16string fullName = name + u"." + GeneralUtils::UTF8ToUTF16(key ? key : "");
+				lua_pop(L, 1);
+				StoreValue(L, sink, fullName, lua_gettop(L));
+				lua_pop(L, 1);
+			}
+			return;
+		}
+		case LUA_TUSERDATA:
+			if (const auto* const proxy = TestProxy(L, index)) sink.template Set<LWOOBJID>(name, proxy->id);
+			return;
+		default:
+			// functions and other values are ignored
+			return;
+		}
+	}
+
+	// SetVar: the object's own vars
+	struct LocalVars {
+		Entity& entity;
+		template<typename T> void Set(const std::u16string& name, const T& value) { entity.SetVar<T>(name, value); }
+		void Remove(const std::u16string& name) { entity.RemoveVar(name); }
+	};
+
+	// SetNetworkVar: the object's network vars; what is set is collected for one ScriptNetworkVarUpdate
+	struct NetworkVars {
+		Entity& entity;
+		std::string updates;
+		template<typename T> void Set(const std::u16string& name, const T& value) {
+			const auto it = entity.InsertNetworkVar<T>(name, value);
+			if (!updates.empty()) updates += "\n";
+			updates += it->second->GetString();
+		}
+		void Remove(const std::u16string& name) { entity.RemoveNetworkVar(name); }
+	};
 }
 
 void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
@@ -213,6 +303,8 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "GetVar", &MethodGetVar },
 		{ "SetVar", &MethodSetVar },
 		{ "DeleteVar", &MethodDeleteVar },
+		{ "SetNetworkVar", &MethodSetNetworkVar },
+		{ "GetNetworkVar", &MethodGetNetworkVar },
 		{ "GetLOT", &MethodGetLOT },
 		{ "GetRotation", &MethodGetRotation },
 		{ nullptr, nullptr },
@@ -267,10 +359,17 @@ Entity* Lua::Object::ToEntity(lua_State* L, int32_t index) {
 }
 
 void Lua::Object::PushVar(lua_State* L, const Entity& entity, const std::u16string& name) {
-	const auto& vars = entity.GetSettings().values;
+	PushVarIn(L, entity.GetSettings().values, name);
+}
+
+void Lua::Object::PushNetworkVar(lua_State* L, const Entity& entity, const std::u16string& name) {
+	PushVarIn(L, entity.GetNetworkSettings().values, name);
+}
+
+void Lua::Object::PushVarIn(lua_State* L, const LwoNameValue::ValueType& vars, const std::u16string& name) {
 	const auto it = vars.find(name);
 	if (it == vars.end() || !it->second) {
-		PushFlattenedTable(L, entity, name);
+		PushFlattenedTable(L, vars, name);
 		return;
 	}
 	const auto* const data = it->second.get();
@@ -321,48 +420,13 @@ void Lua::Object::PushVar(lua_State* L, const Entity& entity, const std::u16stri
 }
 
 void Lua::Object::SetVar(lua_State* L, Entity& entity, const std::u16string& name, int32_t index) {
-	switch (lua_type(L, index)) {
-	case LUA_TNIL:
-	case LUA_TNONE:
-		entity.RemoveVar(name);
-		return;
-	case LUA_TBOOLEAN:
-		entity.SetVar<bool>(name, lua_toboolean(L, index) != 0);
-		return;
-	case LUA_TNUMBER:
-		SetNumberVar(L, entity, name, index);
-		return;
-	case LUA_TSTRING: {
-		// a numeric string is stored as the number; a leading "|" forces text and is dropped
-		if (lua_isnumber(L, index)) {
-			SetNumberVar(L, entity, name, index);
-			return;
-		}
-		std::string_view text(lua_tostring(L, index), lua_objlen(L, index));
-		if (text.starts_with('|')) text.remove_prefix(1);
-		entity.SetVar<std::u16string>(name, GeneralUtils::UTF8ToUTF16(text));
-		return;
-	}
-	case LUA_TTABLE: {
-		// flattened into dotted keys: name.1, name.2 ... or name.key; a table inside it is an error
-		const int32_t table = index > 0 ? index : lua_gettop(L) + index + 1;
-		lua_pushnil(L);
-		while (lua_next(L, table) != 0) {
-			if (lua_type(L, -1) == LUA_TTABLE) luaL_error(L, "storing nested tables is not supported");
-			lua_pushvalue(L, -2);
-			const char* key = lua_tostring(L, -1);
-			const std::u16string fullName = name + u"." + GeneralUtils::UTF8ToUTF16(key ? key : "");
-			lua_pop(L, 1);
-			SetVar(L, entity, fullName, lua_gettop(L));
-			lua_pop(L, 1);
-		}
-		return;
-	}
-	case LUA_TUSERDATA:
-		if (const auto* const proxy = TestProxy(L, index)) entity.SetVar<LWOOBJID>(name, proxy->id);
-		return;
-	default:
-		// functions and other values are ignored
-		return;
-	}
+	LocalVars vars{ entity };
+	StoreValue(L, vars, name, index);
+}
+
+void Lua::Object::SetNetworkVar(lua_State* L, Entity& entity, const std::u16string& name, int32_t index) {
+	NetworkVars vars{ entity };
+	StoreValue(L, vars, name, index);
+	// clients merge an update into what they have and never delete, so a removal sends nothing
+	if (!vars.updates.empty()) entity.SendNetworkVar(vars.updates, UNASSIGNED_SYSTEM_ADDRESS);
 }
