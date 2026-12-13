@@ -20,6 +20,8 @@
 #include "PossessableComponent.h"
 #include "ScriptComponent.h"
 #include "SimplePhysicsComponent.h"
+#include "DestroyableComponent.h"
+#include "RenderComponent.h"
 #include "ScriptMessages.h"
 #include "Lua/LuaEngine.h"
 #include "Lua/LuaMessages.h"
@@ -751,4 +753,26 @@ end
 	object->HandleMsg(msg);
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"loaded"), GeneralUtils::ASCIIToUTF16(std::to_string(OTHER) + ",12"));
+}
+
+// SetHealth / GetHealth / SetMaxHealth / GetMaxHealth go to the object's DestroyableComponent; GetAnimationTime to
+// its RenderComponent (0 for an animation it doesn't have)
+TEST_F(LuaMessageTests, HealthAndAnimationTime) {
+	auto* const script = Attach("L_Health", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	auto* const destroyable = object->AddComponent<DestroyableComponent>(-1);
+	object->AddComponent<RenderComponent>(-1);
+	Call(*script, R"(
+self:SetMaxHealth{ health = 12 }
+self:SetHealth{ health = 7 }
+self:SetVar("health", self:GetHealth().health)
+self:SetVar("max", self:GetMaxHealth{}.health)
+self:SetVar("time", self:GetAnimationTime{ animationID = "none" }.time)
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(destroyable->GetHealth(), 7);
+	EXPECT_EQ(destroyable->GetMaxHealth(), 12.0f);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"health"), 7u);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"max"), 12u);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"time"), 0u);
 }

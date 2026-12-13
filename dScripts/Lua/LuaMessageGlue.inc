@@ -516,6 +516,62 @@ namespace {
 		GameMessages::ObjectLoaded m;
 		return Lua::Messages::SendFromLua(L, m, &ReadObjectLoaded, Lua::Messages::Route::BROADCAST);
 	}
+	void ReadSetHealth(lua_State* L, int32_t table, GameMessages::SetHealth& m) {
+		Lua::Glue::Read(L, table, "health", m.health);
+	}
+	int SendSetHealth(lua_State* L) {
+		GameMessages::SetHealth m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetHealth, Lua::Messages::Route::BROADCAST);
+	}
+	int RequestGetHealth(lua_State* L) {
+		GameMessages::GetHealth m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.health);
+		lua_setfield(L, -2, "health");
+		return 1;
+	}
+	void ReadSetMaxHealth(lua_State* L, int32_t table, GameMessages::SetMaxHealth& m) {
+		Lua::Glue::Read(L, table, "health", m.health);
+	}
+	int SendSetMaxHealth(lua_State* L) {
+		GameMessages::SetMaxHealth m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetMaxHealth, Lua::Messages::Route::BROADCAST);
+	}
+	int RequestGetMaxHealth(lua_State* L) {
+		GameMessages::GetMaxHealth m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.health);
+		lua_setfield(L, -2, "health");
+		return 1;
+	}
+	int RequestGetAnimationTime(lua_State* L) {
+		GameMessages::GetAnimationTime m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "animationID", m.animationID);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.animationID);
+		lua_setfield(L, -2, "animationID");
+		Lua::Glue::Push(L, m.time);
+		lua_setfield(L, -2, "time");
+		return 1;
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -565,6 +621,11 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "NotifyClientZoneObject", &SendNotifyClientZoneObject },
 		{ "SetName", &SendSetName },
 		{ "ObjectLoaded", &SendObjectLoaded },
+		{ "SetHealth", &SendSetHealth },
+		{ "GetHealth", &RequestGetHealth },
+		{ "SetMaxHealth", &SendSetMaxHealth },
+		{ "GetMaxHealth", &RequestGetMaxHealth },
+		{ "GetAnimationTime", &RequestGetAnimationTime },
 	};
 	return methods;
 }

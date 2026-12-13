@@ -137,6 +137,10 @@ DestroyableComponent::DestroyableComponent(Entity* parent, const int32_t compone
 	RegisterMsg(&DestroyableComponent::OnGetObjectReportInfo);
 	RegisterMsg(&DestroyableComponent::OnSetFaction);
 	RegisterMsg(&DestroyableComponent::OnIsDead);
+	RegisterMsg(&DestroyableComponent::MsgSetHealth);
+	RegisterMsg(&DestroyableComponent::MsgGetHealth);
+	RegisterMsg(&DestroyableComponent::MsgSetMaxHealth);
+	RegisterMsg(&DestroyableComponent::MsgGetMaxHealth);
 	RegisterMsg(&DestroyableComponent::MsgRequestDie);
 	RegisterMsg(&DestroyableComponent::MsgRequestSmashPlayer);
 	RegisterMsg(&DestroyableComponent::MsgRequestResurrect);
@@ -1566,6 +1570,28 @@ bool DestroyableComponent::OnSetFaction(GameMessages::SetFaction& setFaction) {
 
 bool DestroyableComponent::OnIsDead(GameMessages::IsDead& isDead) {
 	isDead.bDead = m_IsDead || (GetHealth() == 0 && GetArmor() == 0);
+	return true;
+}
+
+bool DestroyableComponent::MsgSetHealth(GameMessages::SetHealth& msg) {
+	SetHealth(msg.health);
+	Game::entityManager->SerializeEntity(m_Parent);
+	return true;
+}
+
+bool DestroyableComponent::MsgGetHealth(GameMessages::GetHealth& msg) {
+	msg.health = GetHealth();
+	return true;
+}
+
+bool DestroyableComponent::MsgSetMaxHealth(GameMessages::SetMaxHealth& msg) {
+	SetMaxHealth(msg.health);
+	Game::entityManager->SerializeEntity(m_Parent);
+	return true;
+}
+
+bool DestroyableComponent::MsgGetMaxHealth(GameMessages::GetMaxHealth& msg) {
+	msg.health = GetMaxHealth();
 	return true;
 }
 

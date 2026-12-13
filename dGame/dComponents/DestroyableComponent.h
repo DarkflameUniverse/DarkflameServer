@@ -19,6 +19,10 @@ namespace GameMessages {
 	struct GetObjectReportInfo;
 	struct SetFaction;
 	struct IsDead;
+	struct SetHealth;
+	struct GetHealth;
+	struct SetMaxHealth;
+	struct GetMaxHealth;
 	struct RequestDie;
 	struct RequestSmashPlayer;
 	struct RequestResurrect;
@@ -570,6 +574,10 @@ public:
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 	bool OnSetFaction(GameMessages::SetFaction& setFaction);
 	bool OnIsDead(GameMessages::IsDead& isDead);
+	bool MsgSetHealth(GameMessages::SetHealth& msg);
+	bool MsgGetHealth(GameMessages::GetHealth& msg);
+	bool MsgSetMaxHealth(GameMessages::SetMaxHealth& msg);
+	bool MsgGetMaxHealth(GameMessages::GetMaxHealth& msg);
 
 	// Death and resurrection a client asks for or reports. Each is acted on only for the player that sent it (a
 	// death also for the vehicle that player drives).

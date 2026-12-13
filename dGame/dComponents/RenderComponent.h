@@ -11,6 +11,9 @@
 #include "eReplicaComponentType.h"
 
 struct ObjectLoadState;
+namespace GameMessages {
+	struct GetAnimationTime;
+}
 
 class Entity;
 
@@ -63,6 +66,7 @@ struct Effect {
  */
 class RenderComponent final : public Component {
 public:
+	bool MsgGetAnimationTime(GameMessages::GetAnimationTime& msg);
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::RENDER;
 
 	// The client's allocator for this type (ObjectLoader2::DoObjectComponentLoad calls it in load order)

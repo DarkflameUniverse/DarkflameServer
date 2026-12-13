@@ -20,6 +20,12 @@ std::unordered_map<int32_t, float> RenderComponent::m_DurationCache{};
 
 RenderComponent::RenderComponent(Entity* const parentEntity, const int32_t componentID) : Component{ parentEntity, componentID } {
 	m_LastAnimationName = "";
+	RegisterMsg(&RenderComponent::MsgGetAnimationTime);
+}
+
+bool RenderComponent::MsgGetAnimationTime(GameMessages::GetAnimationTime& msg) {
+	msg.time = GetAnimationTime(m_Parent, msg.animationID);
+	return true;
 }
 
 // The RenderComponent row: its animation groups

@@ -326,6 +326,39 @@ namespace GameMessages {
 		bool bDead{};
 	};
 
+	// The object's health (DestroyableComponent); server only
+	struct SetHealth : public GameMsg {
+		SetHealth() : GameMsg(MessageType::Game::SET_HEALTH) {}
+
+		int32_t health{};
+	};
+
+	struct GetHealth : public GameMsg {
+		GetHealth() : GameMsg(MessageType::Game::GET_HEALTH) {}
+
+		int32_t health{}; // returned
+	};
+
+	struct SetMaxHealth : public GameMsg {
+		SetMaxHealth() : GameMsg(MessageType::Game::SET_MAX_HEALTH) {}
+
+		float health{};
+	};
+
+	struct GetMaxHealth : public GameMsg {
+		GetMaxHealth() : GameMsg(MessageType::Game::GET_MAX_HEALTH) {}
+
+		float health{}; // returned
+	};
+
+	// How long an animation of the object runs, in seconds (RenderComponent; 0 for one it doesn't have)
+	struct GetAnimationTime : public GameMsg {
+		GetAnimationTime() : GameMsg(MessageType::Game::GET_ANIMATION_TIME) {}
+
+		std::u16string animationID{};
+		float time{}; // returned
+	};
+
 	// Local only, as on the client: an object's destroyable sends one per stat (health, armor, imagination) on every
 	// stat update while it isn't smashed; the equipped sets' stat triggers fire from it
 	struct CheckTriggersAndFireIfNeeded : public GameMsg {

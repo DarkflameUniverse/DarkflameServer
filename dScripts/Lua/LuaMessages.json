@@ -274,6 +274,29 @@
 				"objectID": { "member": "objectID", "object": true },
 				"templateID": { "member": "lot" }
 			}
+		},
+		{
+			"lua": "SetHealth", "struct": "SetHealth", "send": true,
+			"keys": { "health": { "member": "health" } }
+		},
+		{
+			"lua": "GetHealth", "struct": "GetHealth", "get": true,
+			"keys": { "health": { "member": "health", "out": true } }
+		},
+		{
+			"lua": "SetMaxHealth", "struct": "SetMaxHealth", "send": true,
+			"keys": { "health": { "member": "health" } }
+		},
+		{
+			"lua": "GetMaxHealth", "struct": "GetMaxHealth", "get": true,
+			"keys": { "health": { "member": "health", "out": true } }
+		},
+		{
+			"lua": "GetAnimationTime", "struct": "GetAnimationTime", "get": true,
+			"keys": {
+				"animationID": { "member": "animationID" },
+				"time": { "member": "time", "out": true }
+			}
 		}
 	]
 }
