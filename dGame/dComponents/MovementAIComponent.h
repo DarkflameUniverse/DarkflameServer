@@ -24,6 +24,7 @@ struct ObjectLoadState;
 
 namespace GameMessages {
 	struct StopPathing;
+	struct FollowWaypoints;
 }
 
 class ControllablePhysicsComponent;
@@ -245,6 +246,10 @@ public:
 
 	// A script's StopPathing: Stop()
 	bool MsgStopPathing(GameMessages::StopPathing& msg);
+
+	// A script's FollowWaypoints: bPaused pauses; bUseNewPath goes on newPathName from newStartingPoint; otherwise a
+	// paused object resumes, and one at the end of its path starts its attached path again
+	bool MsgFollowWaypoints(GameMessages::FollowWaypoints& msg);
 
 	/**
 	 * Stops the current movement and moves the entity to a certain point. Will continue until it's close enough,

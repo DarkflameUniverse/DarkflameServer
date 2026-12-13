@@ -27,6 +27,7 @@ namespace GameMessages {
 	struct RequestServerProjectileImpact;
 	struct CasterDead;
 	struct GetSkills;
+	struct GetSkillInfo;
 	struct SelectSkill;
 	struct PlayEmote;
 }
@@ -96,6 +97,8 @@ public:
 	bool MsgCasterDead(GameMessages::NetGameMsgEvent<GameMessages::CasterDead>& event);
 	// A script's GetSkills: GetClientSkills, ascending by skill ID
 	bool MsgGetSkills(GameMessages::GetSkills& msg);
+	// A script's GetSkillInfo: the skill's SkillBehavior row
+	bool MsgGetSkillInfo(GameMessages::GetSkillInfo& msg);
 
 	// The player picked a skill (only used to fix invisible inventory items on first load), or plays an emote
 	// (shown to everyone, and counted for missions and the scripts near it). Both only for the player that sent them.

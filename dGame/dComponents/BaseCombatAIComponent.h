@@ -18,6 +18,7 @@
 struct ObjectLoadState;
 
 namespace GameMessages {
+	struct SetTetherPoint;
 	struct GetObjectReportInfo;
 	struct CollisionPhantom;
 	struct OffCollisionPhantom;
@@ -306,6 +307,10 @@ public:
 	std::vector<LWOOBJID> GetTargetsInPhantom();
 
 	void SetStartingPosition(const NiPoint3& pos) { m_StartPosition = pos; }
+
+	// A script's SetTetherPoint: the AI's leash point becomes tetherPt; a radius above 0 becomes its hard tether
+	// radius, 0 keeps the radius it has
+	bool MsgSetTetherPoint(GameMessages::SetTetherPoint& msg);
 
 	bool GetOutOfCombat() const { return m_OutOfCombat; }
 

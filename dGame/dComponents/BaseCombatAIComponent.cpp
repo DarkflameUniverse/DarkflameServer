@@ -69,6 +69,7 @@ BaseCombatAIComponent::Radii BaseCombatAIComponent::ResolveConfigRadii(Radii cur
 
 BaseCombatAIComponent::BaseCombatAIComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&BaseCombatAIComponent::MsgGetObjectReportInfo);
+	RegisterMsg(&BaseCombatAIComponent::MsgSetTetherPoint);
 	m_Target = LWOOBJID_EMPTY;
 	m_DirtyStateOrTarget = true;
 	m_State = AiState::spawn;
@@ -1051,4 +1052,10 @@ void BaseCombatAIComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 		ObjectLoadState::AddProximityAndPathfinding(entity);
 		entity.AddComponent<BaseCombatAIComponent>(state.GetComponentID(eReplicaComponentType::BASE_COMBAT_AI));
 	}
+}
+
+bool BaseCombatAIComponent::MsgSetTetherPoint(GameMessages::SetTetherPoint& msg) {
+	m_StartPosition = msg.tetherPt;
+	if (msg.radius > 0.0f) m_HardTetherRadius = msg.radius;
+	return true;
 }

@@ -43,6 +43,21 @@ namespace {
 
 ActivityComponent::ActivityComponent(Entity* parent, int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&ActivityComponent::OnGetObjectReportInfo);
+	RegisterMsg(&ActivityComponent::MsgAddActivityUser);
+	RegisterMsg(&ActivityComponent::MsgRemoveActivityUser);
+	RegisterMsg(&ActivityComponent::MsgActivityUserExists);
+	RegisterMsg(&ActivityComponent::MsgGetActivityUser);
+	RegisterMsg(&ActivityComponent::MsgGetAllActivityUsers);
+	RegisterMsg(&ActivityComponent::MsgSetActivityUserData);
+	RegisterMsg(&ActivityComponent::MsgGetActivityUserData);
+	RegisterMsg(&ActivityComponent::MsgGetActivityID);
+	RegisterMsg(&ActivityComponent::MsgDistributeActivityRewards);
+	RegisterMsg(&ActivityComponent::MsgActivityTimerSet);
+	RegisterMsg(&ActivityComponent::MsgActivityTimerGet);
+	RegisterMsg(&ActivityComponent::MsgActivityTimerStop);
+	RegisterMsg(&ActivityComponent::MsgActivityTimerStopAllTimers);
+	RegisterMsg(&ActivityComponent::MsgActivityTimerReset);
+	RegisterMsg(&ActivityComponent::MsgActivityTimerModify);
 }
 
 /*
@@ -476,3 +491,154 @@ bool ScriptedActivityComponent::MsgMessageBoxRespond(GameMessages::NetGameMsgEve
 	return true;
 }
 
+
+bool ActivityComponent::MsgAddActivityUser(GameMessages::AddActivityUser& msg) {
+	if (msg.userID == LWOOBJID_EMPTY || m_ActivityPlayers.contains(msg.userID)) return true;
+	const auto capacity = m_ActivityInfo.maxTeams * m_ActivityInfo.maxTeamSize;
+	if (capacity > 0 && m_ActivityPlayers.size() >= capacity) return true;
+	AddActivityPlayerData(msg.userID);
+	Game::entityManager->SerializeEntity(m_Parent);
+	return true;
+}
+
+bool ActivityComponent::MsgRemoveActivityUser(GameMessages::RemoveActivityUser& msg) {
+	if (msg.userID != LWOOBJID_EMPTY) {
+		if (m_ActivityPlayers.contains(msg.userID)) RemoveActivityPlayerData(msg.userID);
+	} else {
+		std::erase_if(m_ActivityPlayers, [&msg](const auto& player) {
+			return !msg.bRemoveOnlyInactive || !Game::entityManager->GetEntity(player.first);
+		});
+		m_DirtyActivityInfo = true;
+	}
+	Game::entityManager->SerializeEntity(m_Parent);
+	return true;
+}
+
+bool ActivityComponent::MsgActivityUserExists(GameMessages::ActivityUserExists& msg) {
+	msg.bExists = m_ActivityPlayers.contains(msg.userID) && Game::entityManager->GetEntity(msg.userID) != nullptr;
+	return true;
+}
+
+bool ActivityComponent::MsgGetActivityUser(GameMessages::GetActivityUser& msg) {
+	msg.userID = GetActivityUser();
+	return true;
+}
+
+bool ActivityComponent::MsgGetAllActivityUsers(GameMessages::GetAllActivityUsers& msg) {
+	msg.objects.clear();
+	for (const auto& playerID : m_ActivityPlayers | std::views::keys) {
+		if (playerID != LWOOBJID_EMPTY) msg.objects.push_back(playerID);
+	}
+	return true;
+}
+
+bool ActivityComponent::MsgSetActivityUserData(GameMessages::SetActivityUserData& msg) {
+	if (msg.typeIndex < 0 || msg.typeIndex > 9 || !m_ActivityPlayers.contains(msg.userID)) return true;
+	SetActivityValue(msg.userID, static_cast<uint32_t>(msg.typeIndex), msg.value);
+	return true;
+}
+
+bool ActivityComponent::MsgGetActivityUserData(GameMessages::GetActivityUserData& msg) {
+	const auto it = m_ActivityPlayers.find(msg.userID);
+	if (msg.typeIndex < 0 || msg.typeIndex > 9 || it == m_ActivityPlayers.end()) return true;
+	msg.outValue = it->second[msg.typeIndex];
+	return true;
+}
+
+bool ActivityComponent::MsgGetActivityID(GameMessages::GetActivityID& msg) {
+	msg.activityID = GetActivityID();
+	return true;
+}
+
+bool ActivityComponent::MsgDistributeActivityRewards(GameMessages::DistributeActivityRewards& msg) {
+	auto* const player = Game::entityManager->GetEntity(msg.userID);
+	if (!player) return true;
+	// The rating is the number of players in the user's instance, as the server's own activities rate it
+	const auto rating = static_cast<int32_t>(GetInstance(msg.userID).GetParticipants().size());
+	Loot::GiveActivityLoot(player, m_Parent->GetObjectID(), GetActivityID(), rating);
+	return true;
+}
+
+ActivityComponent::ScriptTimer* ActivityComponent::FindScriptTimer(const std::string& name) {
+	const auto it = std::ranges::find(m_ScriptTimers, name, &ScriptTimer::name);
+	return it == m_ScriptTimers.end() ? nullptr : &*it;
+}
+
+bool ActivityComponent::MsgActivityTimerSet(GameMessages::ActivityTimerSet& msg) {
+	if (FindScriptTimer(msg.name)) {
+		LOG("Object %llu: duplicate activity timer %s", m_Parent->GetObjectID(), msg.name.c_str());
+		return true;
+	}
+	m_ScriptTimers.push_back(ScriptTimer{ msg.name, msg.duration, msg.updateInterval });
+	return true;
+}
+
+bool ActivityComponent::MsgActivityTimerGet(GameMessages::ActivityTimerGet& msg) {
+	const auto* const timer = FindScriptTimer(msg.name);
+	if (!timer) {
+		LOG("Object %llu: no activity timer %s", m_Parent->GetObjectID(), msg.name.c_str());
+		return true;
+	}
+	msg.timeElapsed = timer->elapsed;
+	msg.timeRemaining = timer->duration - timer->elapsed;
+	return true;
+}
+
+bool ActivityComponent::MsgActivityTimerStop(GameMessages::ActivityTimerStop& msg) {
+	std::erase_if(m_ScriptTimers, [&msg](const ScriptTimer& timer) { return timer.name == msg.name; });
+	return true;
+}
+
+bool ActivityComponent::MsgActivityTimerStopAllTimers(GameMessages::ActivityTimerStopAllTimers& msg) {
+	m_ScriptTimers.clear();
+	return true;
+}
+
+bool ActivityComponent::MsgActivityTimerReset(GameMessages::ActivityTimerReset& msg) {
+	if (auto* const timer = FindScriptTimer(msg.name)) {
+		timer->elapsed = 0.0f;
+		timer->sinceUpdate = 0.0f;
+	}
+	return true;
+}
+
+bool ActivityComponent::MsgActivityTimerModify(GameMessages::ActivityTimerModify& msg) {
+	if (auto* const timer = FindScriptTimer(msg.name)) timer->elapsed -= msg.timeToAdd;
+	return true;
+}
+
+void ActivityComponent::Run(const float deltaTime) {
+	if (!m_PendingTimerMessages.empty()) {
+		const auto pending = std::move(m_PendingTimerMessages);
+		m_PendingTimerMessages.clear();
+		for (const auto& message : pending) {
+			if (message.done) {
+				GameMessages::ActivityTimerDone msg;
+				msg.target = m_Parent->GetObjectID();
+				msg.name = message.name;
+				msg.timeElapsed = message.timeElapsed;
+				m_Parent->HandleMsg(msg);
+			} else {
+				GameMessages::ActivityTimerUpdate msg;
+				msg.target = m_Parent->GetObjectID();
+				msg.name = message.name;
+				msg.timeElapsed = message.timeElapsed;
+				msg.timeRemaining = message.timeRemaining;
+				m_Parent->HandleMsg(msg);
+			}
+		}
+	}
+	// Done is checked before update, so the last step of a timer may bring both; they reach the object next Run
+	for (auto& timer : m_ScriptTimers) {
+		timer.elapsed += deltaTime;
+		timer.sinceUpdate += deltaTime;
+		if (timer.duration >= 0.0f && timer.elapsed > timer.duration) {
+			m_PendingTimerMessages.push_back({ true, timer.name, timer.elapsed });
+		}
+		if (timer.updateInterval > 0.0f && timer.sinceUpdate >= timer.updateInterval) {
+			timer.sinceUpdate -= timer.updateInterval;
+			m_PendingTimerMessages.push_back({ false, timer.name, timer.elapsed, timer.duration >= 0.0f ? timer.duration - timer.elapsed : -1.0f });
+		}
+	}
+	std::erase_if(m_ScriptTimers, [](const ScriptTimer& timer) { return timer.duration >= 0.0f && timer.elapsed > timer.duration; });
+}

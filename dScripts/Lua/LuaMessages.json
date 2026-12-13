@@ -398,6 +398,168 @@
 				"fromTeam": { "member": "fromTeam" },
 				"bUpdateTeam": { "member": "bUpdateTeam" }
 			}
+		},
+		{
+			"lua": "ChildLoaded", "struct": "ChildLoaded", "callback": true,
+			"keys": {
+				"childID": { "member": "childID", "object": true },
+				"templateID": { "member": "templateID" }
+			}
+		},
+		{
+			"lua": "CastSkill", "struct": "CastSkillRequest", "send": true, "server": "CastSkillFromLua",
+			"keys": {
+				"skillID": { "member": "skillID" },
+				"optionalTargetID": { "member": "optionalTargetID", "object": true },
+				"optionalOriginatorID": { "member": "optionalOriginatorID", "object": true },
+				"iCastType": { "member": "iCastType" }
+			}
+		},
+		{
+			"lua": "FollowWaypoints", "struct": "FollowWaypoints", "send": true,
+			"keys": {
+				"bPaused": { "member": "bPaused" },
+				"bUseNewPath": { "member": "bUseNewPath" },
+				"newPathName": { "member": "newPathName" },
+				"newStartingPoint": { "member": "newStartingPoint" },
+				"bGoForward": { "member": "bGoForward" }
+			}
+		},
+		{
+			"lua": "SetTetherPoint", "struct": "SetTetherPoint", "send": true,
+			"keys": {
+				"tetherPt": { "member": "tetherPt" },
+				"radius": { "member": "radius" }
+			}
+		},
+		{
+			"lua": "GetSkillInfo", "struct": "GetSkillInfo", "get": true,
+			"keys": {
+				"skillID": { "member": "skillID" },
+				"name": { "member": "name", "out": true },
+				"behaviorID": { "member": "behaviorID", "out": true },
+				"imaginationCost": { "member": "imaginationCost", "out": true },
+				"cooldownGroup": { "member": "cooldownGroup", "out": true },
+				"cooldown": { "member": "cooldown", "out": true }
+			}
+		},
+		{
+			"lua": "AddActivityUser", "struct": "AddActivityUser", "send": true,
+			"keys": {
+				"userID": { "member": "userID", "object": true }
+			}
+		},
+		{
+			"lua": "RemoveActivityUser", "struct": "RemoveActivityUser", "send": true,
+			"keys": {
+				"userID": { "member": "userID", "object": true },
+				"bRemoveOnlyInactive": { "member": "bRemoveOnlyInactive" }
+			}
+		},
+		{
+			"lua": "ActivityUserExists", "struct": "ActivityUserExists", "get": true,
+			"keys": {
+				"userID": { "member": "userID", "object": true },
+				"bExists": { "member": "bExists", "out": true }
+			}
+		},
+		{
+			"lua": "GetActivityUser", "struct": "GetActivityUser", "get": true,
+			"keys": {
+				"userID": { "member": "userID", "object": true, "out": true }
+			}
+		},
+		{
+			"lua": "GetAllActivityUsers", "struct": "GetAllActivityUsers", "get": true,
+			"keys": {
+				"objects": { "member": "objects", "object": true, "out": true }
+			}
+		},
+		{
+			"lua": "SetActivityUserData", "struct": "SetActivityUserData", "send": true,
+			"keys": {
+				"userID": { "member": "userID", "object": true },
+				"typeIndex": { "member": "typeIndex" },
+				"value": { "member": "value" },
+				"controlledID": { "member": "controlledID", "object": true }
+			}
+		},
+		{
+			"lua": "GetActivityUserData", "struct": "GetActivityUserData", "get": true,
+			"keys": {
+				"userID": { "member": "userID", "object": true },
+				"typeIndex": { "member": "typeIndex" },
+				"outValue": { "member": "outValue", "out": true }
+			}
+		},
+		{
+			"lua": "GetActivityID", "struct": "GetActivityID", "get": true,
+			"keys": {
+				"activityID": { "member": "activityID", "out": true }
+			}
+		},
+		{
+			"lua": "DistributeActivityRewards", "struct": "DistributeActivityRewards", "send": true,
+			"keys": {
+				"userID": { "member": "userID", "object": true },
+				"bAutoAddItems": { "member": "bAutoAddItems" },
+				"bAutoAddCurrency": { "member": "bAutoAddCurrency" },
+				"bUseTeam": { "member": "bUseTeam" }
+			}
+		},
+		{
+			"lua": "ActivityTimerSet", "struct": "ActivityTimerSet", "send": true,
+			"keys": {
+				"name": { "member": "name" },
+				"duration": { "member": "duration" },
+				"updateInterval": { "member": "updateInterval" }
+			}
+		},
+		{
+			"lua": "ActivityTimerGet", "struct": "ActivityTimerGet", "get": true,
+			"keys": {
+				"name": { "member": "name" },
+				"timeElapsed": { "member": "timeElapsed", "out": true },
+				"timeRemaining": { "member": "timeRemaining", "out": true }
+			}
+		},
+		{
+			"lua": "ActivityTimerStop", "struct": "ActivityTimerStop", "send": true,
+			"keys": {
+				"name": { "member": "name" }
+			}
+		},
+		{
+			"lua": "ActivityTimerStopAllTimers", "struct": "ActivityTimerStopAllTimers", "send": true,
+			"keys": {}
+		},
+		{
+			"lua": "ActivityTimerReset", "struct": "ActivityTimerReset", "send": true,
+			"keys": {
+				"name": { "member": "name" }
+			}
+		},
+		{
+			"lua": "ActivityTimerModify", "struct": "ActivityTimerModify", "send": true,
+			"keys": {
+				"name": { "member": "name" },
+				"timeToAdd": { "member": "timeToAdd" }
+			}
+		},
+		{
+			"lua": "ActivityTimerUpdate", "struct": "ActivityTimerUpdate", "callback": true,
+			"keys": {
+				"name": { "member": "name" },
+				"timeElapsed": { "member": "timeElapsed" },
+				"timeRemaining": { "member": "timeRemaining" }
+			}
+		},
+		{
+			"lua": "ActivityTimerDone", "struct": "ActivityTimerDone", "callback": true,
+			"keys": {
+				"name": { "member": "name" },
+				"timeElapsed": { "member": "timeElapsed" }
+			}
 		}
 	]
 }

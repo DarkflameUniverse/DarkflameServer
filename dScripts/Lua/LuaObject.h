@@ -39,4 +39,6 @@ namespace Lua::Object {
 	void SetVar(lua_State* L, Entity& entity, const std::u16string& name, int32_t index);
 	// SetNetworkVar: the same typing, into the object's network vars, sent to the clients that have the object
 	void SetNetworkVar(lua_State* L, Entity& entity, const std::u16string& name, int32_t index);
+	// The same typing, into config data (RESMGR:LoadObject's configData)
+	void StoreConfig(lua_State* L, LwoNameValue& config, const std::u16string& name, int32_t index);
 }

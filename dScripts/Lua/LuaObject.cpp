@@ -419,6 +419,19 @@ void Lua::Object::PushVarIn(lua_State* L, const LwoNameValue::ValueType& vars, c
 	}
 }
 
+namespace {
+	struct ConfigData {
+		LwoNameValue& config;
+		template<typename T> void Set(const std::u16string& name, const T& value) { config.Insert(name, value); }
+		void Remove(const std::u16string& name) { config.Erase(name); }
+	};
+}
+
+void Lua::Object::StoreConfig(lua_State* L, LwoNameValue& config, const std::u16string& name, int32_t index) {
+	ConfigData data{ config };
+	StoreValue(L, data, name, index);
+}
+
 void Lua::Object::SetVar(lua_State* L, Entity& entity, const std::u16string& name, int32_t index) {
 	LocalVars vars{ entity };
 	StoreValue(L, vars, name, index);

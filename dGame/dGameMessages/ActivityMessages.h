@@ -262,6 +262,126 @@ namespace GameMessages {
 
 		std::string data{}; // u32 byte count, then the bytes: a u32 eMiniGameUpdate, then its values, little endian
 	};
+
+	// Script requests to the object's activity component (not networked). An object without one leaves the defaults.
+
+	// Adds the user (not 0) to the activity, unless it is full or already has them
+	struct AddActivityUser : public GameMsg {
+		AddActivityUser() : GameMsg(MessageType::Game::ADD_ACTIVITY_USER) {}
+		LWOOBJID userID{};
+	};
+
+	// Removes the user; userID 0 removes everyone (bRemoveOnlyInactive: only users whose object is gone)
+	struct RemoveActivityUser : public GameMsg {
+		RemoveActivityUser() : GameMsg(MessageType::Game::REMOVE_ACTIVITY_USER) {}
+		LWOOBJID userID{};
+		bool bRemoveOnlyInactive{};
+	};
+
+	// Whether the user is in the activity and their object is loaded
+	struct ActivityUserExists : public GameMsg {
+		ActivityUserExists() : GameMsg(MessageType::Game::ACTIVITY_USER_EXISTS) {}
+		LWOOBJID userID{};
+		bool bExists{}; // returned
+	};
+
+	// The activity's user: its first user by object ID
+	struct GetActivityUser : public GameMsg {
+		GetActivityUser() : GameMsg(MessageType::Game::GET_ACTIVITY_USER) {}
+		LWOOBJID userID{}; // returned
+	};
+
+	// Every user, ascending by object ID
+	struct GetAllActivityUsers : public GameMsg {
+		GetAllActivityUsers() : GameMsg(MessageType::Game::GET_ALL_ACTIVITY_USERS) {}
+		std::vector<LWOOBJID> objects; // returned
+	};
+
+	// One of the user's 10 values (typeIndex 0 to 9; others do nothing)
+	struct SetActivityUserData : public GameMsg {
+		SetActivityUserData() : GameMsg(MessageType::Game::SET_ACTIVITY_USER_DATA) {}
+		LWOOBJID userID{};
+		int32_t typeIndex{};
+		float value{};
+		LWOOBJID controlledID{};
+	};
+
+	// One of the user's 10 values; 0 for an unknown user or index
+	struct GetActivityUserData : public GameMsg {
+		GetActivityUserData() : GameMsg(MessageType::Game::GET_ACTIVITY_USER_DATA) {}
+		LWOOBJID userID{};
+		int32_t typeIndex{};
+		float outValue{}; // returned
+	};
+
+	// The activity's ID: its "activityID" config, else its table's; -1 without an activity
+	struct GetActivityID : public GameMsg {
+		GetActivityID() : GameMsg(MessageType::Game::GET_ACTIVITY_ID) {}
+		int32_t activityID{ -1 }; // returned
+	};
+
+	// Gives the user the activity's rewards (its loot for the activity's rating)
+	struct DistributeActivityRewards : public GameMsg {
+		DistributeActivityRewards() : GameMsg(MessageType::Game::DISTRIBUTE_ACTIVITY_REWARDS) {}
+		LWOOBJID userID{};
+		bool bAutoAddItems{};
+		bool bAutoAddCurrency{};
+		bool bUseTeam{};
+	};
+
+	// Starts a named activity timer, in game seconds: duration -1 never ends, updateInterval -1 sends no updates.
+	// A name in use is logged and ignored.
+	struct ActivityTimerSet : public GameMsg {
+		ActivityTimerSet() : GameMsg(MessageType::Game::ACTIVITY_TIMER_SET) {}
+		std::string name;
+		float duration{ -1.0f };
+		float updateInterval{ -1.0f };
+	};
+
+	// A timer's elapsed and remaining time (duration minus elapsed); an unknown name gives 0 and -1
+	struct ActivityTimerGet : public GameMsg {
+		ActivityTimerGet() : GameMsg(MessageType::Game::ACTIVITY_TIMER_GET) {}
+		std::string name;
+		float timeElapsed{}; // returned
+		float timeRemaining{ -1.0f }; // returned
+	};
+
+	struct ActivityTimerStop : public GameMsg {
+		ActivityTimerStop() : GameMsg(MessageType::Game::ACTIVITY_TIMER_STOP) {}
+		std::string name;
+	};
+
+	struct ActivityTimerStopAllTimers : public GameMsg {
+		ActivityTimerStopAllTimers() : GameMsg(MessageType::Game::ACTIVITY_TIMER_STOP_ALL_TIMERS) {}
+	};
+
+	// Restarts the timer from now
+	struct ActivityTimerReset : public GameMsg {
+		ActivityTimerReset() : GameMsg(MessageType::Game::ACTIVITY_TIMER_RESET) {}
+		std::string name;
+	};
+
+	// Moves the timer's start timeToAdd seconds later (it has that much more to run)
+	struct ActivityTimerModify : public GameMsg {
+		ActivityTimerModify() : GameMsg(MessageType::Game::ACTIVITY_TIMER_MODIFY) {}
+		std::string name;
+		float timeToAdd{};
+	};
+
+	// To the activity object, every updateInterval; timeRemaining is -1 for a timer without a duration
+	struct ActivityTimerUpdate : public GameMsg {
+		ActivityTimerUpdate() : GameMsg(MessageType::Game::ACTIVITY_TIMER_UPDATE) {}
+		std::string name;
+		float timeElapsed{};
+		float timeRemaining{ -1.0f };
+	};
+
+	// To the activity object, once the timer's elapsed time passes its duration; the timer is gone by then
+	struct ActivityTimerDone : public GameMsg {
+		ActivityTimerDone() : GameMsg(MessageType::Game::ACTIVITY_TIMER_DONE) {}
+		std::string name;
+		float timeElapsed{};
+	};
 };
 
 #endif // ACTIVITYMESSAGES_H

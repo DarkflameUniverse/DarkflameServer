@@ -587,6 +587,7 @@ RacingPlayerInfo* RacingControlComponent::GetPlayerData(LWOOBJID playerID) {
 }
 
 void RacingControlComponent::Run(float deltaTime) {
+	ActivityComponent::Run(deltaTime);
 	// This method is a mess.
 
 	// Pre-load routine

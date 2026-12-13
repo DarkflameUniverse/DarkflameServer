@@ -8,6 +8,8 @@
 #include "LuaObject.h"
 #include "PossessableComponent.h"
 #include "DestroyableComponent.h"
+#include "SkillComponent.h"
+#include "ScriptMessages.h"
 #include "CombatMessages.h"
 #include "ObjectMessages.h"
 #include "GeneralUtils.h"
@@ -70,6 +72,13 @@ void Lua::Messages::SetNameFromLua(GameMessages::SetName& msg) {
 	if (!entity) return;
 	if (!entity->IsPlayer()) entity->SetVar<std::string>(u"npcName", GeneralUtils::UTF16ToWTF8(msg.name));
 	msg.Send(UNASSIGNED_SYSTEM_ADDRESS);
+}
+
+void Lua::Messages::CastSkillFromLua(GameMessages::CastSkillRequest& msg) {
+	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+	auto* const skill = entity ? entity->GetComponent<SkillComponent>() : nullptr;
+	if (!skill) return;
+	skill->CastSkill(msg.skillID, msg.optionalTargetID, msg.optionalOriginatorID, msg.iCastType);
 }
 
 void Lua::Messages::KillFromLua(GameMessages::Die& msg) {

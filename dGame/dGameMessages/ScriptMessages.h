@@ -113,6 +113,46 @@ namespace GameMessages {
 		bool bUpdateTeam{};
 	};
 
+	// A script's CastSkill: the object casts skillID (at optionalTargetID; optionalOriginatorID casts it as that
+	// object). Handled by Lua::Messages::CastSkillFromLua, never delivered to handlers (CastSkill above is the
+	// notification that a cast happened).
+	struct CastSkillRequest : public GameMsg {
+		CastSkillRequest() : GameMsg(MessageType::Game::CAST_SKILL) {}
+		uint32_t skillID{};
+		LWOOBJID optionalTargetID{};
+		LWOOBJID optionalOriginatorID{};
+		int32_t iCastType{};
+	};
+
+	// Pauses (bPaused) or resumes the object's path, or puts it on newPathName from waypoint newStartingPoint
+	// (bUseNewPath). Not networked.
+	struct FollowWaypoints : public GameMsg {
+		FollowWaypoints() : GameMsg(MessageType::Game::FOLLOW_WAYPOINTS) {}
+		bool bPaused{};
+		bool bUseNewPath{};
+		std::string newPathName;
+		int32_t newStartingPoint{};
+		bool bGoForward{ true };
+	};
+
+	// The point the object's AI is leashed to and how far it may go from it. Not networked.
+	struct SetTetherPoint : public GameMsg {
+		SetTetherPoint() : GameMsg(MessageType::Game::SET_TETHER_POINT) {}
+		NiPoint3 tetherPt{};
+		float radius{};
+	};
+
+	// A skill's SkillBehavior row; an unknown skill leaves everything 0 (cooldown in seconds)
+	struct GetSkillInfo : public GameMsg {
+		GetSkillInfo() : GameMsg(MessageType::Game::GET_SKILL_INFO) {}
+		int32_t skillID{ -1 };
+		std::string name; // returned (the server has no skill names: always empty)
+		int32_t behaviorID{}; // returned
+		int32_t imaginationCost{}; // returned
+		int32_t cooldownGroup{}; // returned
+		float cooldown{}; // returned
+	};
+
 	// The skill IDs the object has, ascending
 	struct GetSkills : public GameMsg {
 		GetSkills() : GameMsg(MessageType::Game::GET_SKILLS) {}

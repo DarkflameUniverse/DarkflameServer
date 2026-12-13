@@ -59,6 +59,7 @@ MovementAIComponent::MovementAIComponent(Entity* parent, const int32_t component
 
 	m_BaseCombatAI = m_Parent->GetComponent<BaseCombatAIComponent>();
 	RegisterMsg(&MovementAIComponent::MsgStopPathing);
+	RegisterMsg(&MovementAIComponent::MsgFollowWaypoints);
 
 	m_BaseSpeed = GetBaseSpeed(m_Parent->GetLOT());
 
@@ -1037,5 +1038,19 @@ void MovementAIComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 
 bool MovementAIComponent::MsgStopPathing(GameMessages::StopPathing& msg) {
 	Stop();
+	return true;
+}
+
+bool MovementAIComponent::MsgFollowWaypoints(GameMessages::FollowWaypoints& msg) {
+	if (msg.bPaused) {
+		Pause();
+	} else if (msg.bUseNewPath) {
+		if (!msg.newPathName.empty()) SetPath(msg.newPathName, static_cast<uint32_t>(std::max(msg.newStartingPoint, 0)));
+	} else if (IsPaused()) {
+		Resume();
+	} else if (AtFinalWaypoint()) {
+		const auto path = m_Parent->GetVarAsString(u"attached_path");
+		if (!path.empty()) SetPath(path, 0);
+	}
 	return true;
 }

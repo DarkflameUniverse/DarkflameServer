@@ -12,6 +12,7 @@ namespace GameMessages {
 	struct NetGameMsg;
 	struct Die;
 	struct SetName;
+	struct CastSkillRequest;
 	template<typename Msg> struct NetGameMsgEvent;
 }
 
@@ -98,4 +99,7 @@ namespace Lua::Messages {
 	// obj:SetName{...}: the object keeps the name on the server (GetName answers with it, and clients that load the
 	// object later get it in its construction) and every client gets SetName
 	void SetNameFromLua(GameMessages::SetName& msg);
+
+	// obj:CastSkill{...}: the object's skill component casts the skill on the server (and tells clients)
+	void CastSkillFromLua(GameMessages::CastSkillRequest& msg);
 }

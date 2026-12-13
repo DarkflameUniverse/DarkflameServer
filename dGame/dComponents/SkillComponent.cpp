@@ -609,6 +609,7 @@ SkillComponent::SkillComponent(Entity* parent, const int32_t componentID) : Comp
 	RegisterMsg(&SkillComponent::MsgRequestServerProjectileImpact);
 	RegisterMsg(&SkillComponent::MsgCasterDead);
 	RegisterMsg(&SkillComponent::MsgGetSkills);
+	RegisterMsg(&SkillComponent::MsgGetSkillInfo);
 	RegisterMsg(&SkillComponent::MsgSelectSkill);
 	RegisterMsg(&SkillComponent::MsgPlayEmote);
 }
@@ -941,5 +942,16 @@ bool SkillComponent::MsgPlayEmote(GameMessages::NetGameMsgEvent<GameMessages::Pl
 bool SkillComponent::MsgGetSkills(GameMessages::GetSkills& msg) {
 	const auto skills = GetClientSkills();
 	msg.skills.assign(skills.begin(), skills.end());
+	return true;
+}
+
+bool SkillComponent::MsgGetSkillInfo(GameMessages::GetSkillInfo& msg) {
+	if (msg.skillID < 0) return true;
+	const auto& skill = CDClientManager::GetTable<CDSkillBehaviorTable>()->GetSkillByID(static_cast<uint32_t>(msg.skillID));
+	if (skill.skillID != static_cast<uint32_t>(msg.skillID)) return true;
+	msg.behaviorID = static_cast<int32_t>(skill.behaviorID);
+	msg.imaginationCost = static_cast<int32_t>(skill.imaginationcost);
+	msg.cooldownGroup = static_cast<int32_t>(skill.cooldowngroup);
+	msg.cooldown = skill.cooldown;
 	return true;
 }

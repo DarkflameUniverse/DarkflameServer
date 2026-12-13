@@ -12,6 +12,21 @@
 
 namespace GameMessages {
 	class GameMsg;
+	struct AddActivityUser;
+	struct RemoveActivityUser;
+	struct ActivityUserExists;
+	struct GetActivityUser;
+	struct GetAllActivityUsers;
+	struct SetActivityUserData;
+	struct GetActivityUserData;
+	struct GetActivityID;
+	struct DistributeActivityRewards;
+	struct ActivityTimerSet;
+	struct ActivityTimerGet;
+	struct ActivityTimerStop;
+	struct ActivityTimerStopAllTimers;
+	struct ActivityTimerReset;
+	struct ActivityTimerModify;
 };
 
 namespace ChatPackets {
@@ -134,6 +149,9 @@ public:
 	void LoadActivityData(const int32_t activityId);
 
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
+
+	// Runs the scripts' activity timers (ActivityTimerSet); a component that overrides Run calls it
+	void Run(float deltaTime) override;
 
 	/**
 	 * Makes some entity join the minigame, if it's a lobbied one, the entity will be placed in the lobby
@@ -304,6 +322,42 @@ protected:
 
 private:
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& msg);
+
+	// A script's activity requests (the original server scripts' activity calls)
+	bool MsgAddActivityUser(GameMessages::AddActivityUser& msg);
+	bool MsgRemoveActivityUser(GameMessages::RemoveActivityUser& msg);
+	bool MsgActivityUserExists(GameMessages::ActivityUserExists& msg);
+	bool MsgGetActivityUser(GameMessages::GetActivityUser& msg);
+	bool MsgGetAllActivityUsers(GameMessages::GetAllActivityUsers& msg);
+	bool MsgSetActivityUserData(GameMessages::SetActivityUserData& msg);
+	bool MsgGetActivityUserData(GameMessages::GetActivityUserData& msg);
+	bool MsgGetActivityID(GameMessages::GetActivityID& msg);
+	bool MsgDistributeActivityRewards(GameMessages::DistributeActivityRewards& msg);
+	bool MsgActivityTimerSet(GameMessages::ActivityTimerSet& msg);
+	bool MsgActivityTimerGet(GameMessages::ActivityTimerGet& msg);
+	bool MsgActivityTimerStop(GameMessages::ActivityTimerStop& msg);
+	bool MsgActivityTimerStopAllTimers(GameMessages::ActivityTimerStopAllTimers& msg);
+	bool MsgActivityTimerReset(GameMessages::ActivityTimerReset& msg);
+	bool MsgActivityTimerModify(GameMessages::ActivityTimerModify& msg);
+
+	// A script's activity timer, in game seconds
+	struct ScriptTimer {
+		std::string name;
+		float duration{ -1.0f };
+		float updateInterval{ -1.0f };
+		float elapsed{};
+		float sinceUpdate{};
+	};
+	std::vector<ScriptTimer> m_ScriptTimers;
+	// What the timers said in the last Run, delivered to the object at the start of the next (a frame later)
+	struct PendingTimerMessage {
+		bool done{};
+		std::string name;
+		float timeElapsed{};
+		float timeRemaining{ -1.0f };
+	};
+	std::vector<PendingTimerMessage> m_PendingTimerMessages;
+	ScriptTimer* FindScriptTimer(const std::string& name);
 	/**
 	 * The database information for this activity
 	 */

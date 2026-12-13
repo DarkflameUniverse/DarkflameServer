@@ -26,6 +26,8 @@
 #include "DestroyableComponent.h"
 #include "RenderComponent.h"
 #include "ProximityMonitorComponent.h"
+#include "ScriptedActivityComponent.h"
+#include "ActivityMessages.h"
 #include "ScriptMessages.h"
 #include "Lua/LuaEngine.h"
 #include "Lua/LuaMessages.h"
@@ -1008,4 +1010,132 @@ self:UpdateMissionTask{ target = self, value = 1, value2 = 2, taskType = "kill" 
 	EXPECT_TRUE(heard.fromTeam);
 	EXPECT_TRUE(heard.bUpdateTeam);
 	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16("kill,1,2," + std::to_string(OBJECT)));
+}
+
+// The activity calls: users (ascending by ID), their 10 values, and the activity's named timers, whose updates
+// and done reach the object's script a frame later
+TEST_F(LuaMessageTests, ActivityUsersAndTimers) {
+	auto* const activity = object->AddComponent<ScriptedActivityComponent>(-1);
+	auto* const script = Attach("L_Activity", R"(
+function onActivityTimerUpdate(self, msg)
+	self:SetVar("update", msg.name .. "," .. msg.timeElapsed .. "," .. msg.timeRemaining)
+end
+function onActivityTimerDone(self, msg)
+	self:SetVar("done", msg.name)
+end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local other = GAMEOBJ:GetObjectByID('1152921504606847074')
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:AddActivityUser{ userID = other }
+self:AddActivityUser{ userID = player }
+local users = self:GetAllActivityUsers().objects
+self:SetVar("users", #users .. ":" .. users[1]:GetID() .. "," .. users[2]:GetID())
+self:SetVar("first", self:GetActivityUser().userID:GetID())
+self:SetActivityUserData{ userID = other, typeIndex = 3, value = 2.5 }
+self:SetActivityUserData{ userID = other, typeIndex = 10, value = 9 }
+self:SetVar("value", self:GetActivityUserData{ userID = other, typeIndex = 3 }.outValue)
+self:SetVar("outside", self:GetActivityUserData{ userID = other, typeIndex = 10 }.outValue)
+self:RemoveActivityUser{ userID = player }
+self:SetVar("playerIn", self:ActivityUserExists{ userID = player }.bExists)
+self:SetVar("otherIn", self:ActivityUserExists{ userID = other }.bExists)
+self:ActivityTimerSet{ name = "t", duration = 1, updateInterval = 0.5 }
+self:ActivityTimerSet{ name = "t", duration = 9 }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"users"), GeneralUtils::ASCIIToUTF16("2:" + std::to_string(PLAYER) + "," + std::to_string(OTHER)));
+	EXPECT_EQ(object->GetVar<std::string>(u"first"), std::to_string(PLAYER)); // an ID as text stays text
+	EXPECT_DOUBLE_EQ(object->GetVar<double>(u"value"), 2.5);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"outside"), 0u);
+	EXPECT_FALSE(object->GetVar<bool>(u"playerIn"));
+	EXPECT_TRUE(object->GetVar<bool>(u"otherIn"));
+
+	activity->Run(0.5f);
+	EXPECT_FALSE(object->HasVar(u"update")); // posted: it arrives a frame later
+	object->Update(0.0f);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"update"), u"t,0.5,0.5");
+	Call(*script, R"(
+local timer = self:ActivityTimerGet{ name = "t" }
+self:SetVar("get", timer.timeElapsed .. "," .. timer.timeRemaining)
+)");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"get"), u"0.5,0.5");
+	activity->Run(0.75f);
+	object->Update(0.0f);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"done"), u"t");
+	Call(*script, R"(
+local timer = self:ActivityTimerGet{ name = "t" }
+self:SetVar("gone", timer.timeElapsed .. "," .. timer.timeRemaining)
+)");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"gone"), u"0,-1");
+}
+
+// RESMGR:LoadObject makes the object at once and returns its ID; configData is typed as SetVar types it; the owner
+// hears ChildLoaded once the object has loaded
+TEST_F(LuaMessageTests, LoadObject) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	auto* const script = Attach("L_Load", R"(
+function onChildLoaded(self, msg)
+	self:SetVar("child", msg.childID:GetID() .. "," .. msg.templateID)
+end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+self:SetVar("made", RESMGR:LoadObject{ objectTemplate = 4321, x = 1, y = 2, z = 3, owner = self,
+	configData = { { "custom", 5 }, { "label", "|7" } } })
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	const auto made = object->GetVar<std::string>(u"made"); // an ID as text stays text
+	ASSERT_FALSE(made.empty());
+	const LWOOBJID childID = std::stoll(made);
+	auto* const child = Game::entityManager->GetEntity(childID);
+	ASSERT_NE(child, nullptr);
+	EXPECT_EQ(child->GetLOT(), 4321);
+	EXPECT_EQ(child->GetDefaultPosition(), NiPoint3(1.0f, 2.0f, 3.0f)); // no physics here to hold it
+	EXPECT_EQ(child->GetVar<uint64_t>(u"custom"), 5u);
+	EXPECT_EQ(child->GetVar<std::u16string>(u"label"), u"7");
+	EXPECT_FALSE(object->HasVar(u"child"));
+	child->Update(0.0f); // its startup is set to run on its next update
+	child->Update(0.0f);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"child"), GeneralUtils::ASCIIToUTF16(made + ",4321"));
+	Game::entityManager->DestroyEntity(child);
+	Game::entityManager->UpdateEntities(0.0f);
+}
+
+// FollowWaypoints, SetTetherPoint and GetSkillInfo carry their keys to the object's handlers
+TEST_F(LuaMessageTests, WaypointsTetherAndSkillInfo) {
+	GameMessages::FollowWaypoints follow;
+	GameMessages::SetTetherPoint tether;
+	object->RegisterMsg(MessageType::Game::FOLLOW_WAYPOINTS, [&follow](GameMessages::GameMsg& msg) {
+		follow = static_cast<GameMessages::FollowWaypoints&>(msg);
+		return true;
+	});
+	object->RegisterMsg(MessageType::Game::SET_TETHER_POINT, [&tether](GameMessages::GameMsg& msg) {
+		tether = static_cast<GameMessages::SetTetherPoint&>(msg);
+		return true;
+	});
+	object->RegisterMsg(MessageType::Game::GET_SKILL_INFO, [](GameMessages::GameMsg& msg) {
+		auto& info = static_cast<GameMessages::GetSkillInfo&>(msg);
+		if (info.skillID == 305) info.cooldown = 1.5f;
+		return true;
+	});
+	auto* const script = Attach("L_Path", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+self:FollowWaypoints{ bUseNewPath = true, newPathName = "loop", newStartingPoint = 2 }
+self:SetTetherPoint{ tetherPt = { x = 4, y = 5, z = 6 }, radius = 12 }
+self:SetVar("cooldown", self:GetSkillInfo{ skillID = 305 }.cooldown)
+self:CastSkill{ skillID = 305 }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(follow.bUseNewPath);
+	EXPECT_FALSE(follow.bPaused);
+	EXPECT_TRUE(follow.bGoForward);
+	EXPECT_EQ(follow.newPathName, "loop");
+	EXPECT_EQ(follow.newStartingPoint, 2);
+	EXPECT_EQ(tether.tetherPt, NiPoint3(4.0f, 5.0f, 6.0f));
+	EXPECT_FLOAT_EQ(tether.radius, 12.0f);
+	EXPECT_DOUBLE_EQ(object->GetVar<double>(u"cooldown"), 1.5);
 }

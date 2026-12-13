@@ -11,6 +11,9 @@
 #include "LuaObject.h"
 #include "LuaScript.h"
 #include "dZoneManager.h"
+#include "EntityInfo.h"
+#include "LuaGlue.h"
+#include "GeneralUtils.h"
 
 namespace {
 	// Methods are called with ':' on GAMEOBJ or the timer object: argument 1 is that object, and is ignored
@@ -93,6 +96,68 @@ namespace {
 		return 1;
 	}
 
+	// RESMGR:LoadObject{ objectTemplate, x, y, z, rw, rx, ry, rz, scale, owner, configData, ... }: makes the object
+	// and returns its ID as text at once. The object is the owner's child: once it has loaded, the owner hears
+	// ChildLoaded{ childID, templateID } (a frame later). configData is { {"key", value}, ... } or { key = value },
+	// typed as SetVar types them.
+	int LoadObject(lua_State* L) {
+		luaL_checktype(L, 2, LUA_TTABLE);
+		if (!Game::entityManager) return 0;
+		EntityInfo info{};
+		Lua::Glue::Read(L, 2, "objectTemplate", info.lot);
+		Lua::Glue::Read(L, 2, "x", info.pos.x);
+		Lua::Glue::Read(L, 2, "y", info.pos.y);
+		Lua::Glue::Read(L, 2, "z", info.pos.z);
+		// A rotation given with any of its parts is taken as given; none is the identity
+		for (const char* key : { "rw", "rx", "ry", "rz" }) {
+			lua_getfield(L, 2, key);
+			const bool given = !lua_isnil(L, -1);
+			lua_pop(L, 1);
+			if (!given) continue;
+			info.rot = NiQuaternion(0.0f, 0.0f, 0.0f, 0.0f);
+			Lua::Glue::Read(L, 2, "rw", info.rot.w);
+			Lua::Glue::Read(L, 2, "rx", info.rot.x);
+			Lua::Glue::Read(L, 2, "ry", info.rot.y);
+			Lua::Glue::Read(L, 2, "rz", info.rot.z);
+			break;
+		}
+		Lua::Glue::Read(L, 2, "scale", info.scale);
+		LWOOBJID owner = LWOOBJID_EMPTY;
+		Lua::Glue::ReadObject(L, 2, "owner", owner);
+		info.spawnerID = owner;
+
+		lua_getfield(L, 2, "configData");
+		if (lua_istable(L, -1)) {
+			const int32_t config = lua_gettop(L);
+			lua_pushnil(L);
+			while (lua_next(L, config) != 0) {
+				if (lua_istable(L, -1)) {
+					// { "key", value }
+					lua_rawgeti(L, -1, 1);
+					const char* key = lua_tostring(L, -1);
+					const std::string name = key ? key : "";
+					lua_pop(L, 1);
+					lua_rawgeti(L, -1, 2);
+					if (!name.empty()) Lua::Object::StoreConfig(L, info.settings, GeneralUtils::UTF8ToUTF16(name), lua_gettop(L));
+					lua_pop(L, 1);
+				} else if (lua_type(L, -2) == LUA_TSTRING) {
+					// key = value
+					const std::string name = lua_tostring(L, -2);
+					Lua::Object::StoreConfig(L, info.settings, GeneralUtils::UTF8ToUTF16(name), lua_gettop(L));
+				}
+				lua_pop(L, 1);
+			}
+		}
+		lua_pop(L, 1);
+
+		auto* const entity = Game::entityManager->CreateEntity(info, nullptr, Game::entityManager->GetEntity(owner));
+		if (!entity) return 0;
+		Game::entityManager->ConstructEntity(entity);
+		const auto id = std::to_string(entity->GetObjectID());
+		lua_pushlstring(L, id.data(), id.size());
+		return 1;
+	}
+
 	void SetFunctions(lua_State* L, const luaL_Reg* functions) {
 		for (; functions->name; ++functions) {
 			lua_pushcfunction(L, functions->func);
@@ -131,4 +196,12 @@ void Lua::Globals::Register(lua_State* L) {
 	lua_newtable(L);
 	SetFunctions(L, level);
 	lua_setglobal(L, "LEVEL");
+
+	const luaL_Reg resMgr[] = {
+		{ "LoadObject", &LoadObject },
+		{ nullptr, nullptr },
+	};
+	lua_newtable(L);
+	SetFunctions(L, resMgr);
+	lua_setglobal(L, "RESMGR");
 }
