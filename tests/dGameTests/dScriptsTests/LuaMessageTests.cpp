@@ -722,3 +722,33 @@ TEST_F(LuaMessageTests, ZoneNotifySetNameAndRotation) {
 	Call(*script, "local r = self:GetRotation() self:SetVar('r', r.x + r.y * 10 + r.z * 100 + r.w * 1000)");
 	EXPECT_DOUBLE_EQ(object->GetVar<double>(u"r"), 555.5);
 }
+
+// obj:ObjectLoaded{ objectID = self, templateID = ... } tells obj's handlers (the zone control object's script hears
+// onObjectLoaded); it is a server message, nothing goes to the clients
+TEST_F(LuaMessageTests, ObjectLoadedReachesTheTarget) {
+	auto* const script = Attach("L_Loaded", R"(
+function onObjectLoaded(self, msg)
+	self:SetVar("loaded", msg.objectID:GetID() .. "," .. msg.templateID)
+end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::ObjectLoaded heard;
+	other->RegisterMsg(MessageType::Game::OBJECT_LOADED, [&heard](GameMessages::GameMsg& msg) {
+		heard = static_cast<GameMessages::ObjectLoaded&>(msg);
+		return true;
+	});
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, "GAMEOBJ:GetObjectByID('1152921504606847074'):ObjectLoaded{ objectID = self, templateID = self:GetLOT().objtemplate }");
+	});
+	EXPECT_TRUE(sent.empty());
+	EXPECT_EQ(heard.objectID, OBJECT);
+	EXPECT_EQ(heard.lot, 4321);
+
+	GameMessages::ObjectLoaded msg;
+	msg.target = OBJECT;
+	msg.objectID = OTHER;
+	msg.lot = 12;
+	object->HandleMsg(msg);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"loaded"), GeneralUtils::ASCIIToUTF16(std::to_string(OTHER) + ",12"));
+}

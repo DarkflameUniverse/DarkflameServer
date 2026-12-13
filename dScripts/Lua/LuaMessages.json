@@ -267,6 +267,13 @@
 		{
 			"lua": "SetName", "struct": "SetName", "send": true,
 			"keys": { "name": { "member": "name" } }
+		},
+		{
+			"lua": "ObjectLoaded", "struct": "ObjectLoaded", "send": true, "callback": true,
+			"keys": {
+				"objectID": { "member": "objectID", "object": true },
+				"templateID": { "member": "lot" }
+			}
 		}
 	]
 }

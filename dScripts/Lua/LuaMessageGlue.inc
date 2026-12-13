@@ -500,6 +500,22 @@ namespace {
 		GameMessages::SetName m;
 		return Lua::Messages::SendFromLua(L, m, &ReadSetName, Lua::Messages::Route::BROADCAST);
 	}
+	void PushObjectLoaded(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ObjectLoaded&>(base);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.objectID);
+		lua_setfield(L, -2, "objectID");
+		Lua::Glue::Push(L, m.lot);
+		lua_setfield(L, -2, "templateID");
+	}
+	void ReadObjectLoaded(lua_State* L, int32_t table, GameMessages::ObjectLoaded& m) {
+		Lua::Glue::ReadObject(L, table, "objectID", m.objectID);
+		Lua::Glue::Read(L, table, "templateID", m.lot);
+	}
+	int SendObjectLoaded(lua_State* L) {
+		GameMessages::ObjectLoaded m;
+		return Lua::Messages::SendFromLua(L, m, &ReadObjectLoaded, Lua::Messages::Route::BROADCAST);
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -508,6 +524,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::COLLISION_PHANTOM, "onCollisionPhantom", &PushCollisionPhantom },
 		{ MessageType::Game::NOTIFY_SPAWNER_OF_DEATH, "onNotifySpawnerOfDeath", &PushNotifySpawnerOfDeath },
 		{ MessageType::Game::SPAWNED_OBJECT_LOADED, "onSpawnedObjectLoaded", &PushSpawnedObjectLoaded },
+		{ MessageType::Game::OBJECT_LOADED, "onObjectLoaded", &PushObjectLoaded },
 	};
 	return callbacks;
 }
@@ -547,6 +564,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "GetMissionState", &RequestGetMissionState },
 		{ "NotifyClientZoneObject", &SendNotifyClientZoneObject },
 		{ "SetName", &SendSetName },
+		{ "ObjectLoaded", &SendObjectLoaded },
 	};
 	return methods;
 }
