@@ -87,6 +87,9 @@ void QuickBuildComponent::LoadConfigData() {
 	// reset_time only without the key); 0 or less: a built one never falls apart on a timer
 	if (m_Parent->HasVar(u"rebuild_reset_time")) SetResetTime(m_Parent->GetVar<float>(u"rebuild_reset_time"));
 
+	// A choice build's pick: its choice build starts it for the player who picked it, so it has no activator
+	m_IsChoiceBuild = m_Parent->GetVar<bool>(u"is_ChoiceBuild");
+
 	// qbStrtBlt: the quickbuild is there built from the start, with no activator until it is open
 	if (m_Parent->GetVar<bool>(u"qbStrtBlt")) {
 		m_State = eQuickBuildState::COMPLETED;
@@ -174,7 +177,9 @@ void QuickBuildComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsIni
 		outBitStream.Write(m_TimerIncomplete);
 
 		if (bIsInitialUpdate) {
-			outBitStream.Write(false); // IsChoiceBuild
+			// A choice build's pick: the flag, then its reset time (seconds), which the client reads only after a true flag
+			outBitStream.Write(m_IsChoiceBuild);
+			if (m_IsChoiceBuild) outBitStream.Write(m_ResetTime);
 			outBitStream.Write(m_ActivatorPosition);
 			outBitStream.Write(m_RepositionPlayer);
 		}
@@ -333,6 +338,7 @@ bool QuickBuildComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
 }
 
 void QuickBuildComponent::SpawnActivator() {
+	if (m_IsChoiceBuild) return;
 	if (!m_SelfActivator || m_ActivatorPosition != NiPoint3Constant::ZERO) {
 		if (!m_Activator) {
 			EntityInfo info;

@@ -52,6 +52,15 @@ public:
 	bool OnRequestUse(GameMessages::RequestUseEvent& event);
 
 	/**
+	 * Starts the quickbuild for a certain entity
+	 * @param user the entity to start the quickbuild
+	 */
+	void StartQuickBuild(Entity* const user);
+
+	// Spawned by a choice build for its player (the level config is_ChoiceBuild): no activator, the build starts at once
+	bool IsChoiceBuild() const noexcept { return m_IsChoiceBuild; }
+
+	/**
 	 * A client let go of the quickbuild: the player it names must be the player that sent it, and must not be
 	 * cancelling a build another player is doing.
 	 */
@@ -417,6 +426,11 @@ private:
 	bool m_RepositionPlayer = true;
 
 	/**
+	 * A choice build's pick (is_ChoiceBuild): sent in the construction, with the reset time after it
+	 */
+	bool m_IsChoiceBuild = false;
+
+	/**
 	 * Currently unused
 	 */
 	int32_t m_SoftTimer = 0;
@@ -451,12 +465,6 @@ private:
 	 * Gives back the items TakeItemCosts took, as live did when a build was cancelled
 	 */
 	void RefundItemCosts();
-
-	/**
-	 * Starts the quickbuild for a certain entity
-	 * @param user the entity to start the quickbuild
-	 */
-	void StartQuickBuild(Entity* const user);
 
 	/**
 	 * Completes the quickbuild for an entity, dropping loot and despawning the activator
