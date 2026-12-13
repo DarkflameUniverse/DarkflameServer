@@ -153,6 +153,79 @@ namespace GameMessages {
 		float cooldown{}; // returned
 	};
 
+	// Script requests that only run on the server (none is networked); an object without the answering component
+	// leaves the defaults
+
+	// Every component of the object takes the rotation; clients see it in the object's updates
+	struct SetRotation : public GameMsg {
+		SetRotation() : GameMsg(MessageType::Game::SET_ROTATION) {}
+		float x{};
+		float y{};
+		float z{};
+		float w{ 1.0f };
+		bool bIgnoreDirtyFlags{};
+		bool bTeleport{};
+	};
+
+	// The movement AI's speed, absolute
+	struct SetPathingSpeed : public GameMsg {
+		SetPathingSpeed() : GameMsg(MessageType::Game::SET_PATHING_SPEED) {}
+		float speed{};
+	};
+
+	// The object takes no damage while immune
+	struct SetImmunity : public GameMsg {
+		SetImmunity() : GameMsg(MessageType::Game::SET_IMMUNITY) {}
+		bool immunity{};
+		bool bDontGhost{};
+	};
+
+	// Whether targetID is the object's enemy (by faction, and only a destroyable target)
+	struct IsEnemy : public GameMsg {
+		IsEnemy() : GameMsg(MessageType::Game::IS_ENEMY) {}
+		LWOOBJID targetID{};
+		bool enemy{}; // returned
+	};
+
+	// Whether the object is a player
+	struct IsCharacter : public GameMsg {
+		IsCharacter() : GameMsg(MessageType::Game::IS_CHARACTER) {}
+		bool isChar{}; // returned
+	};
+
+	// Gives the player the mission, as accepted
+	struct AddMission : public GameMsg {
+		AddMission() : GameMsg(MessageType::Game::ADD_MISSION) {}
+		int32_t missionID{};
+	};
+
+	// The item in the inventory's slot (0-based); empty when none
+	struct GetInventoryItemInSlot : public GameMsg {
+		GetInventoryItemInSlot() : GameMsg(MessageType::Game::GET_INVENTORY_ITEM_IN_SLOT) {}
+		int32_t slot{};
+		int32_t inventoryType{};
+		LWOOBJID itemID{}; // returned
+	};
+
+	// A script's event for the object's scripts (onFireEvent)
+	struct FireEvent : public GameMsg {
+		FireEvent() : GameMsg(MessageType::Game::FIRE_EVENT) {}
+		LWOOBJID senderID{};
+		std::u16string args;
+	};
+
+	// The movement AI goes on from the waypoint that holds it
+	struct ContinueWaypoints : public GameMsg {
+		ContinueWaypoints() : GameMsg(MessageType::Game::CONTINUE_WAYPOINTS) {}
+	};
+
+	// Sends the player to their last zone that was not an instance
+	struct TransferToLastNonInstance : public GameMsg {
+		TransferToLastNonInstance() : GameMsg(MessageType::Game::TRANSFER_TO_LAST_NON_INSTANCE) {}
+		LWOOBJID playerID{};
+		bool bUseLastPosition{ true };
+	};
+
 	// The skill IDs the object has, ascending
 	struct GetSkills : public GameMsg {
 		GetSkills() : GameMsg(MessageType::Game::GET_SKILLS) {}

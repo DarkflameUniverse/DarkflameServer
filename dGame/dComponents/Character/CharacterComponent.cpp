@@ -113,6 +113,7 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 
 	RegisterMsg(&CharacterComponent::OnGetObjectReportInfo);
 	RegisterMsg(&CharacterComponent::MsgPickupCurrency);
+	RegisterMsg(&CharacterComponent::MsgTransferToLastNonInstance);
 	RegisterMsg(&CharacterComponent::MsgSetTooltipFlag);
 	RegisterMsg(&CharacterComponent::MsgSetLastCustomBuild);
 	RegisterMsg(&CharacterComponent::MsgModifyPlayerZoneStatistic);
@@ -1865,4 +1866,15 @@ void CharacterComponent::Run(const float deltaTime) {
 	if (level.timeLimit <= 0) return;
 	m_ActiveSmashChainTime += deltaTime;
 	if (m_ActiveSmashChainTime >= static_cast<float>(level.timeLimit)) ResetSmashChain();
+}
+
+bool CharacterComponent::MsgTransferToLastNonInstance(GameMessages::TransferToLastNonInstance& msg) {
+	const auto* const character = m_Parent->GetCharacter();
+	const auto zone = character ? character->GetLastNonInstanceZoneID() : 0;
+	if (zone == 0) {
+		LOG("Player %llu has no last non-instance zone to go to", m_Parent->GetObjectID());
+		return true;
+	}
+	SendToZone(zone);
+	return true;
 }

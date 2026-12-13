@@ -1631,12 +1631,13 @@ namespace MessageType {
 		GET_IS_ON_RAIL = 1772,
 		GET_ACTIVE_SKILL_LOAD_LEVEL = 1787, // server only: never sent (to a projectile launcher)
 		PLAYER_ADDED_TO_LOCAL_TEAM = 1788, // server only: never sent (to the zone control object)
-		DISTRIBUTE_ACTIVITY_REWARDS = 1789 // server only: never sent; the client has no ID for it, so appended here
+		DISTRIBUTE_ACTIVITY_REWARDS = 1789, // server only: never sent; the client has no ID for it, so appended here
+		ADD_MISSION = 1790 // server only: never sent; the client has no ID for it, so appended here
 	};
 }
 
 template <>
 struct magic_enum::customize::enum_range<MessageType::Game> {
 	static constexpr int min = 0;
-	static constexpr int max = 1789;
+	static constexpr int max = 1790;
 };

@@ -4,6 +4,7 @@
 #include "CombatMessages.h"
 #include "EffectsMessages.h"
 #include "GameMessages.h"
+#include "InventoryMessages.h"
 #include "MissionMessages.h"
 #include "MovementMessages.h"
 #include "ObjectMessages.h"
@@ -1045,6 +1046,153 @@ namespace {
 		GameMessages::Play2DAmbientSound m;
 		return Lua::Messages::SendFromLua(L, m, &ReadPlay2DAmbientSound, Lua::Messages::Route::OWNER);
 	}
+	void ReadSetRotation(lua_State* L, int32_t table, GameMessages::SetRotation& m) {
+		Lua::Glue::Read(L, table, "x", m.x);
+		Lua::Glue::Read(L, table, "y", m.y);
+		Lua::Glue::Read(L, table, "z", m.z);
+		Lua::Glue::Read(L, table, "w", m.w);
+		Lua::Glue::Read(L, table, "bIgnoreDirtyFlags", m.bIgnoreDirtyFlags);
+		Lua::Glue::Read(L, table, "bTeleport", m.bTeleport);
+	}
+	int SendSetRotation(lua_State* L) {
+		GameMessages::SetRotation m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetRotation, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadSetPathingSpeed(lua_State* L, int32_t table, GameMessages::SetPathingSpeed& m) {
+		Lua::Glue::Read(L, table, "speed", m.speed);
+	}
+	int SendSetPathingSpeed(lua_State* L) {
+		GameMessages::SetPathingSpeed m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetPathingSpeed, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadSetImmunity(lua_State* L, int32_t table, GameMessages::SetImmunity& m) {
+		Lua::Glue::Read(L, table, "immunity", m.immunity);
+		Lua::Glue::Read(L, table, "bDontGhost", m.bDontGhost);
+	}
+	int SendSetImmunity(lua_State* L) {
+		GameMessages::SetImmunity m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetImmunity, Lua::Messages::Route::BROADCAST);
+	}
+	int RequestIsEnemy(lua_State* L) {
+		GameMessages::IsEnemy m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::ReadObject(L, 2, "targetID", m.targetID);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.targetID);
+		lua_setfield(L, -2, "targetID");
+		Lua::Glue::Push(L, m.enemy);
+		lua_setfield(L, -2, "enemy");
+		return 1;
+	}
+	int RequestIsCharacter(lua_State* L) {
+		GameMessages::IsCharacter m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.isChar);
+		lua_setfield(L, -2, "isChar");
+		return 1;
+	}
+	void ReadAddMission(lua_State* L, int32_t table, GameMessages::AddMission& m) {
+		Lua::Glue::Read(L, table, "missionID", m.missionID);
+	}
+	int SendAddMission(lua_State* L) {
+		GameMessages::AddMission m;
+		return Lua::Messages::SendFromLua(L, m, &ReadAddMission, Lua::Messages::Route::BROADCAST);
+	}
+	int RequestGetInventoryItemInSlot(lua_State* L) {
+		GameMessages::GetInventoryItemInSlot m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "slot", m.slot);
+			Lua::Glue::Read(L, 2, "inventoryType", m.inventoryType);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 3);
+		Lua::Glue::Push(L, m.slot);
+		lua_setfield(L, -2, "slot");
+		Lua::Glue::Push(L, m.inventoryType);
+		lua_setfield(L, -2, "inventoryType");
+		Lua::Glue::PushObject(L, m.itemID);
+		lua_setfield(L, -2, "itemID");
+		return 1;
+	}
+	void PushFireEvent(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::FireEvent&>(base);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.senderID);
+		lua_setfield(L, -2, "senderID");
+		Lua::Glue::Push(L, m.args);
+		lua_setfield(L, -2, "args");
+	}
+	void ReadFireEvent(lua_State* L, int32_t table, GameMessages::FireEvent& m) {
+		Lua::Glue::ReadObject(L, table, "senderID", m.senderID);
+		Lua::Glue::Read(L, table, "args", m.args);
+	}
+	int SendFireEvent(lua_State* L) {
+		GameMessages::FireEvent m;
+		return Lua::Messages::SendFromLua(L, m, &ReadFireEvent, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadContinueWaypoints(lua_State* L, int32_t table, GameMessages::ContinueWaypoints& m) {
+	}
+	int SendContinueWaypoints(lua_State* L) {
+		GameMessages::ContinueWaypoints m;
+		return Lua::Messages::SendFromLua(L, m, &ReadContinueWaypoints, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadTransferToLastNonInstance(lua_State* L, int32_t table, GameMessages::TransferToLastNonInstance& m) {
+		Lua::Glue::ReadObject(L, table, "playerID", m.playerID);
+		Lua::Glue::Read(L, table, "bUseLastPosition", m.bUseLastPosition);
+	}
+	int SendTransferToLastNonInstance(lua_State* L) {
+		GameMessages::TransferToLastNonInstance m;
+		return Lua::Messages::SendFromLua(L, m, &ReadTransferToLastNonInstance, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadEquipInventory(lua_State* L, int32_t table, GameMessages::EquipInventory& m) {
+		Lua::Glue::ReadObject(L, table, "itemtoequip", m.itemToEquip);
+		Lua::Glue::Read(L, table, "bIgnoreCooldown", m.bIgnoreCooldown);
+	}
+	int SendEquipInventory(lua_State* L) {
+		GameMessages::EquipInventory m;
+		return Lua::Messages::SendFromLua(L, m, &ReadEquipInventory, Lua::Messages::Route::SERVER);
+	}
+	void ReadUnEquipInventory(lua_State* L, int32_t table, GameMessages::UnEquipInventory& m) {
+		Lua::Glue::ReadObject(L, table, "itemtounequip", m.itemToUnequip);
+		Lua::Glue::ReadObject(L, table, "replacementObjectID", m.replacementObjectID);
+		Lua::Glue::Read(L, table, "bEvenIfDead", m.bEvenIfDead);
+		Lua::Glue::Read(L, table, "bIgnoreCooldown", m.bIgnoreCooldown);
+	}
+	int SendUnEquipInventory(lua_State* L) {
+		GameMessages::UnEquipInventory m;
+		return Lua::Messages::SendFromLua(L, m, &ReadUnEquipInventory, Lua::Messages::Route::SERVER);
+	}
+	void ReadRemoveItemFromInventory(lua_State* L, int32_t table, GameMessages::RemoveItemFromInventory& m) {
+		Lua::Glue::Read(L, table, "iObjTemplate", m.iObjTemplate);
+		Lua::Glue::ReadObject(L, table, "iObjID", m.iObjID);
+		Lua::Glue::Read(L, table, "iStackCount", m.iStackCount);
+		Lua::Glue::Read(L, table, "eInvType", m.eInvType);
+		Lua::Glue::ReadObject(L, table, "iSubkey", m.iSubkey);
+		Lua::Glue::Read(L, table, "bDeleteItem", m.bDeleteItem);
+		Lua::Glue::Read(L, table, "bConfirmed", m.bConfirmed);
+		Lua::Glue::Read(L, table, "forceDeletion", m.forceDeletion);
+		Lua::Glue::Read(L, table, "eLootTypeSource", m.eLootTypeSource);
+		Lua::Glue::ReadObject(L, table, "iLootTypeSource", m.iLootTypeSource);
+		Lua::Glue::Read(L, table, "extraInfo", m.extraInfo);
+	}
+	int SendRemoveItemFromInventory(lua_State* L) {
+		GameMessages::RemoveItemFromInventory m;
+		return Lua::Messages::SendFromLua(L, m, &ReadRemoveItemFromInventory, Lua::Messages::Route::SERVER);
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -1059,6 +1207,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::CHILD_LOADED, "onChildLoaded", &PushChildLoaded },
 		{ MessageType::Game::ACTIVITY_TIMER_UPDATE, "onActivityTimerUpdate", &PushActivityTimerUpdate },
 		{ MessageType::Game::ACTIVITY_TIMER_DONE, "onActivityTimerDone", &PushActivityTimerDone },
+		{ MessageType::Game::FIRE_EVENT, "onFireEvent", &PushFireEvent },
 	};
 	return callbacks;
 }
@@ -1140,6 +1289,19 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetStunned", &SendSetStunned },
 		{ "PlayNDAudioEmitter", &SendPlayNDAudioEmitter },
 		{ "Play2DAmbientSound", &SendPlay2DAmbientSound },
+		{ "SetRotation", &SendSetRotation },
+		{ "SetPathingSpeed", &SendSetPathingSpeed },
+		{ "SetImmunity", &SendSetImmunity },
+		{ "IsEnemy", &RequestIsEnemy },
+		{ "IsCharacter", &RequestIsCharacter },
+		{ "AddMission", &SendAddMission },
+		{ "GetInventoryItemInSlot", &RequestGetInventoryItemInSlot },
+		{ "FireEvent", &SendFireEvent },
+		{ "ContinueWaypoints", &SendContinueWaypoints },
+		{ "TransferToLastNonInstance", &SendTransferToLastNonInstance },
+		{ "EquipInventory", &SendEquipInventory },
+		{ "UnEquipInventory", &SendUnEquipInventory },
+		{ "RemoveItemFromInventory", &SendRemoveItemFromInventory },
 	};
 	return methods;
 }

@@ -60,6 +60,8 @@ MovementAIComponent::MovementAIComponent(Entity* parent, const int32_t component
 	m_BaseCombatAI = m_Parent->GetComponent<BaseCombatAIComponent>();
 	RegisterMsg(&MovementAIComponent::MsgStopPathing);
 	RegisterMsg(&MovementAIComponent::MsgFollowWaypoints);
+	RegisterMsg(&MovementAIComponent::MsgSetPathingSpeed);
+	RegisterMsg(&MovementAIComponent::MsgContinueWaypoints);
 
 	m_BaseSpeed = GetBaseSpeed(m_Parent->GetLOT());
 
@@ -1052,5 +1054,15 @@ bool MovementAIComponent::MsgFollowWaypoints(GameMessages::FollowWaypoints& msg)
 		const auto path = m_Parent->GetVarAsString(u"attached_path");
 		if (!path.empty()) SetPath(path, 0);
 	}
+	return true;
+}
+
+bool MovementAIComponent::MsgSetPathingSpeed(GameMessages::SetPathingSpeed& msg) {
+	SetCurrentSpeed(msg.speed);
+	return true;
+}
+
+bool MovementAIComponent::MsgContinueWaypoints(GameMessages::ContinueWaypoints& msg) {
+	ContinueWaypoints();
 	return true;
 }

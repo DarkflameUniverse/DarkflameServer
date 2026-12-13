@@ -1,4 +1,5 @@
 #include "InventoryComponent.h"
+#include "ScriptMessages.h"
 #include "PropertyEditorComponent.h"
 #include "User.h"
 #include "PetControlComponent.h"
@@ -109,6 +110,7 @@ InventoryComponent::InventoryComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&InventoryComponent::OnGetObjectReportInfo);
 	RegisterMsg(&InventoryComponent::MsgEquipInventory);
 	RegisterMsg(&InventoryComponent::MsgUnEquipInventory);
+	RegisterMsg(&InventoryComponent::MsgGetInventoryItemInSlot);
 	RegisterMsg(&InventoryComponent::MsgRemoveItemFromInventory);
 	RegisterMsg(&InventoryComponent::MsgMoveItemInInventory);
 	RegisterMsg(&InventoryComponent::MsgMoveItemBetweenInventoryTypes);
@@ -2853,4 +2855,12 @@ void InventoryComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 	if (inventoryID > 0 || entity.GetCharacter()) {
 		entity.AddComponent<InventoryComponent>(inventoryID);
 	}
+}
+
+bool InventoryComponent::MsgGetInventoryItemInSlot(GameMessages::GetInventoryItemInSlot& msg) {
+	if (msg.slot < 0) return true;
+	const auto* const inventory = GetInventory(static_cast<eInventoryType>(msg.inventoryType));
+	const auto* const item = inventory ? inventory->FindItemBySlot(static_cast<uint32_t>(msg.slot)) : nullptr;
+	if (item) msg.itemID = item->GetId();
+	return true;
 }

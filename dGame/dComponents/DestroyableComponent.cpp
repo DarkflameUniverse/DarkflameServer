@@ -143,6 +143,8 @@ DestroyableComponent::DestroyableComponent(Entity* parent, const int32_t compone
 	RegisterMsg(&DestroyableComponent::MsgSetMaxHealth);
 	RegisterMsg(&DestroyableComponent::MsgGetMaxHealth);
 	RegisterMsg(&DestroyableComponent::MsgRequestDie);
+	RegisterMsg(&DestroyableComponent::MsgSetImmunity);
+	RegisterMsg(&DestroyableComponent::MsgIsEnemy);
 	RegisterMsg(&DestroyableComponent::MsgRequestSmashPlayer);
 	RegisterMsg(&DestroyableComponent::MsgRequestResurrect);
 	RegisterMsg(&DestroyableComponent::MsgResurrect);
@@ -1737,5 +1739,17 @@ bool DestroyableComponent::MsgDropClientLoot(GameMessages::NetGameMsgEvent<GameM
 		if (auto* const characterComponent = m_Parent->GetComponent<CharacterComponent>()) characterComponent->RegisterCoinDrop(dropLootMsg.currency);
 	}
 
+	return true;
+}
+
+bool DestroyableComponent::MsgSetImmunity(GameMessages::SetImmunity& msg) {
+	SetIsImmune(msg.immunity);
+	Game::entityManager->SerializeEntity(m_Parent);
+	return true;
+}
+
+bool DestroyableComponent::MsgIsEnemy(GameMessages::IsEnemy& msg) {
+	const auto* const target = Game::entityManager->GetEntity(msg.targetID);
+	msg.enemy = target && target->GetComponent<DestroyableComponent>() && IsEnemy(target);
 	return true;
 }

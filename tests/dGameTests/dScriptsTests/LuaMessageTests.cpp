@@ -11,6 +11,7 @@
 #include "EffectsMessages.h"
 #include "eStateChangeType.h"
 #include "eTerminateType.h"
+#include "InventoryMessages.h"
 #include "Entity.h"
 #include "EntityManager.h"
 #include "MovementMessages.h"
@@ -1255,4 +1256,99 @@ TEST_F(LuaMessageTests, UnknownEnumNameIsALuaError) {
 		EXPECT_NE(error.find("StateChangeType: unknown value 'SIDEWAYS'"), std::string::npos) << error;
 	});
 	EXPECT_TRUE(sent.empty());
+}
+
+// Server-only requests: SetRotation turns the object, IsCharacter tells players, SetImmunity and IsEnemy go to the
+// destroyable, FireEvent reaches the object's script as onFireEvent
+TEST_F(LuaMessageTests, RotationCharacterImmunityEnemyAndEvents) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	object->AddComponent<SimplePhysicsComponent>(-1);
+	object->RegisterMsg(&Entity::MsgSetRotation);
+	object->RegisterMsg(&Entity::MsgIsCharacter);
+	player->RegisterMsg(&Entity::MsgIsCharacter);
+	auto* const destroyable = object->AddComponent<DestroyableComponent>(-1);
+	destroyable->AddEnemyFaction(7);
+	other->AddComponent<DestroyableComponent>(-1)->AddFactionNoLookup(7);
+	auto* const script = Attach("L_Misc", R"(
+function onFireEvent(self, msg)
+	self:SetVar("event", msg.args .. "," .. msg.senderID:GetID())
+end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+local other = GAMEOBJ:GetObjectByID('1152921504606847074')
+self:SetRotation{ x = 0.5, y = 0.5, z = 0.5, w = 0.5 }
+self:SetVar("meChar", self:IsCharacter().isChar)
+self:SetVar("playerChar", player:IsCharacter().isChar)
+self:SetImmunity{ immunity = true }
+self:SetVar("enemy", self:IsEnemy{ targetID = other }.enemy)
+self:SetVar("notEnemy", self:IsEnemy{ targetID = player }.enemy)
+self:FireEvent{ senderID = other, args = "go" }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetRotation(), NiQuaternion(0.5f, 0.5f, 0.5f, 0.5f));
+	EXPECT_FALSE(object->GetVar<bool>(u"meChar"));
+	EXPECT_TRUE(object->GetVar<bool>(u"playerChar"));
+	EXPECT_TRUE(destroyable->IsImmune());
+	EXPECT_TRUE(object->GetVar<bool>(u"enemy"));
+	EXPECT_FALSE(object->GetVar<bool>(u"notEnemy")); // no destroyable
+	EXPECT_EQ(object->GetVar<std::u16string>(u"event"), GeneralUtils::ASCIIToUTF16("go," + std::to_string(OTHER)));
+}
+
+// AddMission, TransferToLastNonInstance, GetInventoryItemInSlot, SetPathingSpeed and ContinueWaypoints carry their
+// keys to the handlers; EquipInventory, UnEquipInventory and RemoveItemFromInventory reach the inventory as sent
+// within the server (nothing on the wire)
+TEST_F(LuaMessageTests, MissionsTransfersAndInventoryRequests) {
+	std::vector<std::string> heard;
+	const auto hear = [&heard](Entity& entity, const MessageType::Game id, std::function<std::string(GameMessages::GameMsg&)> describe) {
+		entity.RegisterMsg(id, [&heard, describe](GameMessages::GameMsg& msg) { heard.push_back(describe(msg)); return true; });
+	};
+	hear(*player, MessageType::Game::ADD_MISSION, [](auto& msg) { return "add " + std::to_string(static_cast<GameMessages::AddMission&>(msg).missionID); });
+	hear(*player, MessageType::Game::TRANSFER_TO_LAST_NON_INSTANCE, [](auto& msg) {
+		return std::string("transfer ") + (static_cast<GameMessages::TransferToLastNonInstance&>(msg).bUseLastPosition ? "last" : "given");
+	});
+	hear(*player, MessageType::Game::GET_INVENTORY_ITEM_IN_SLOT, [](auto& msg) {
+		auto& slot = static_cast<GameMessages::GetInventoryItemInSlot&>(msg);
+		slot.itemID = OTHER;
+		return "slot " + std::to_string(slot.slot) + "," + std::to_string(slot.inventoryType);
+	});
+	hear(*object, MessageType::Game::SET_PATHING_SPEED, [](auto& msg) { return "speed " + std::to_string(static_cast<int32_t>(static_cast<GameMessages::SetPathingSpeed&>(msg).speed)); });
+	hear(*object, MessageType::Game::CONTINUE_WAYPOINTS, [](auto&) { return std::string("continue"); });
+	hear(*player, MessageType::Game::EQUIP_INVENTORY, [](auto& msg) {
+		return "equip " + std::to_string(static_cast<GameMessages::EquipInventoryEvent&>(msg).msg.itemToEquip);
+	});
+	hear(*player, MessageType::Game::UN_EQUIP_INVENTORY, [](auto& msg) {
+		return "unequip " + std::to_string(static_cast<GameMessages::UnEquipInventoryEvent&>(msg).msg.itemToUnequip);
+	});
+	hear(*player, MessageType::Game::REMOVE_ITEM_FROM_INVENTORY, [](auto& msg) {
+		const auto& remove = static_cast<GameMessages::RemoveItemFromInventoryEvent&>(msg).msg;
+		return "remove " + std::to_string(remove.iObjTemplate) + "," + std::to_string(remove.iStackCount) + "," + std::to_string(remove.eInvType);
+	});
+	auto* const script = Attach("L_Requests", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+local other = GAMEOBJ:GetObjectByID('1152921504606847074')
+player:AddMission{ missionID = 1727 }
+player:TransferToLastNonInstance{ playerID = player }
+self:SetVar("item", player:GetInventoryItemInSlot{ slot = 3, inventoryType = 5 }.itemID:GetID())
+self:SetPathingSpeed{ speed = 10 }
+self:ContinueWaypoints()
+player:EquipInventory{ itemtoequip = other }
+player:UnEquipInventory{ itemtounequip = other }
+player:RemoveItemFromInventory{ iObjTemplate = 6086, iStackCount = 2, eInvType = 2 }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(sent.empty());
+	const std::vector<std::string> expected{
+		"add 1727", "transfer last", "slot 3,5", "speed 10", "continue",
+		"equip " + std::to_string(OTHER), "unequip " + std::to_string(OTHER), "remove 6086,2,2",
+	};
+	EXPECT_EQ(heard, expected);
+	EXPECT_EQ(object->GetVar<std::string>(u"item"), std::to_string(OTHER));
 }

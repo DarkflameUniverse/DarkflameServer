@@ -396,3 +396,14 @@ TEST_F(MovementAIPathTest, FollowWaypointsPausesResumesAndChangesPath) {
 	Walk(*movement, 60.0f);
 	EXPECT_EQ(reached, (std::vector<uint32_t>{ 0, 1, 2 }));
 }
+
+// A script's SetPathingSpeed sets the absolute speed the object walks at
+TEST_F(MovementAIPathTest, SetPathingSpeedIsAbsolute) {
+	Entity entity(321, info);
+	auto* const movement = Walker(entity);
+	GameMessages::SetPathingSpeed msg;
+	msg.target = entity.GetObjectID();
+	msg.speed = 10.0f;
+	EXPECT_TRUE(entity.HandleMsg(msg));
+	EXPECT_FLOAT_EQ(movement->GetCurrentSpeed(), 10.0f);
+}

@@ -27,6 +27,7 @@ namespace GameMessages {
 	struct SetMissionTypeState;
 	struct SetMissionViewed;
 	struct UpdateMissionTask;
+	struct AddMission;
 }
 
 class InventoryComponent;
@@ -232,6 +233,8 @@ private:
 	 * nothing here.
 	 */
 	bool MsgUpdateMissionTask(GameMessages::UpdateMissionTask& msg);
+	// A script's AddMission: the player accepts the mission
+	bool MsgAddMission(GameMessages::AddMission& msg);
 	/**
 	 * All the missions owned by this entity, mapped by mission ID
 	 */

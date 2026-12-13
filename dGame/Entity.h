@@ -40,6 +40,8 @@ namespace GameMessages {
 	struct GetObjectsInGroup;
 	struct SetProximityRadius;
 	struct GetName;
+	struct SetRotation;
+	struct IsCharacter;
 	struct FaceTarget;
 	struct ZoneLoadedInfo;
 };
@@ -227,6 +229,8 @@ public:
 	bool MsgGetObjectsInGroup(GameMessages::GetObjectsInGroup& msg);
 	bool MsgSetProximityRadius(GameMessages::SetProximityRadius& msg);
 	bool MsgGetName(GameMessages::GetName& msg);
+	bool MsgSetRotation(GameMessages::SetRotation& msg);
+	bool MsgIsCharacter(GameMessages::IsCharacter& msg);
 	bool MsgFaceTarget(GameMessages::FaceTarget& msg);
 
 

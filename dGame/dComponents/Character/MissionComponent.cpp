@@ -49,6 +49,7 @@ MissionComponent::MissionComponent(Entity* parent, const int32_t componentID) : 
 	RegisterMsg(&MissionComponent::MsgSetMissionTypeState);
 	RegisterMsg(&MissionComponent::MsgSetMissionViewed);
 	RegisterMsg(&MissionComponent::MsgUpdateMissionTask);
+	RegisterMsg(&MissionComponent::MsgAddMission);
 }
 
 //! Destructor
@@ -893,5 +894,10 @@ bool MissionComponent::MsgUpdateMissionTask(GameMessages::UpdateMissionTask& msg
 			break;
 		}
 	}
+	return true;
+}
+
+bool MissionComponent::MsgAddMission(GameMessages::AddMission& msg) {
+	if (msg.missionID > 0) AcceptMission(static_cast<uint32_t>(msg.missionID));
 	return true;
 }

@@ -16,6 +16,8 @@ class PreconditionExpression;
 struct ObjectLoadState;
 
 namespace GameMessages {
+	struct SetImmunity;
+	struct IsEnemy;
 	struct GetObjectReportInfo;
 	struct SetFaction;
 	struct IsDead;
@@ -365,6 +367,10 @@ public:
 	 * @return whether the provided entity is an enemy of this entity or not
 	 */
 	bool IsEnemy(const Entity* other) const;
+
+	// A script's SetImmunity and IsEnemy (only a destroyable target can be an enemy)
+	bool MsgSetImmunity(GameMessages::SetImmunity& msg);
+	bool MsgIsEnemy(GameMessages::IsEnemy& msg);
 
 	/**
 	 * Returns whether or not the provided entity is a friend of this entity

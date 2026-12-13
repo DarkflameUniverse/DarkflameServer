@@ -515,6 +515,8 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgGetObjectsInGroup);
 	RegisterMsg(&Entity::MsgSetProximityRadius);
 	RegisterMsg(&Entity::MsgGetName);
+	RegisterMsg(&Entity::MsgSetRotation);
+	RegisterMsg(&Entity::MsgIsCharacter);
 	RegisterMsg(&Entity::MsgFaceTarget);
 	/**
 	 * Setup groups
@@ -1719,6 +1721,17 @@ bool Entity::MsgGetName(GameMessages::GetName& msg) {
 	} else {
 		msg.name = GeneralUtils::UTF8ToUTF16(CDClientManager::GetTable<CDObjectsTable>()->GetByID(m_TemplateID).name);
 	}
+	return true;
+}
+
+bool Entity::MsgSetRotation(GameMessages::SetRotation& msg) {
+	SetRotation(NiQuaternion(msg.w, msg.x, msg.y, msg.z));
+	if (Game::entityManager) Game::entityManager->SerializeEntity(this);
+	return true;
+}
+
+bool Entity::MsgIsCharacter(GameMessages::IsCharacter& msg) {
+	msg.isChar = IsPlayer();
 	return true;
 }
 

@@ -613,6 +613,107 @@
 			"keys": {
 				"m_NDAudioEventGUID": { "member": "audioGUID" }
 			}
+		},
+		{
+			"lua": "SetRotation", "struct": "SetRotation", "send": true,
+			"keys": {
+				"x": { "member": "x" },
+				"y": { "member": "y" },
+				"z": { "member": "z" },
+				"w": { "member": "w" },
+				"bIgnoreDirtyFlags": { "member": "bIgnoreDirtyFlags" },
+				"bTeleport": { "member": "bTeleport" }
+			}
+		},
+		{
+			"lua": "SetPathingSpeed", "struct": "SetPathingSpeed", "send": true,
+			"keys": {
+				"speed": { "member": "speed" }
+			}
+		},
+		{
+			"lua": "SetImmunity", "struct": "SetImmunity", "send": true,
+			"keys": {
+				"immunity": { "member": "immunity" },
+				"bDontGhost": { "member": "bDontGhost" }
+			}
+		},
+		{
+			"lua": "IsEnemy", "struct": "IsEnemy", "get": true,
+			"keys": {
+				"targetID": { "member": "targetID", "object": true },
+				"enemy": { "member": "enemy", "out": true }
+			}
+		},
+		{
+			"lua": "IsCharacter", "struct": "IsCharacter", "get": true,
+			"keys": {
+				"isChar": { "member": "isChar", "out": true }
+			}
+		},
+		{
+			"lua": "AddMission", "struct": "AddMission", "send": true,
+			"keys": {
+				"missionID": { "member": "missionID" }
+			}
+		},
+		{
+			"lua": "GetInventoryItemInSlot", "struct": "GetInventoryItemInSlot", "get": true,
+			"keys": {
+				"slot": { "member": "slot" },
+				"inventoryType": { "member": "inventoryType" },
+				"itemID": { "member": "itemID", "object": true, "out": true }
+			}
+		},
+		{
+			"lua": "FireEvent", "struct": "FireEvent", "send": true, "callback": true,
+			"keys": {
+				"senderID": { "member": "senderID", "object": true },
+				"args": { "member": "args" }
+			}
+		},
+		{
+			"lua": "ContinueWaypoints", "struct": "ContinueWaypoints", "send": true,
+			"keys": {}
+		},
+		{
+			"lua": "TransferToLastNonInstance", "struct": "TransferToLastNonInstance", "send": true,
+			"keys": {
+				"playerID": { "member": "playerID", "object": true },
+				"bUseLastPosition": { "member": "bUseLastPosition" }
+			}
+		},
+		{
+			"lua": "EquipInventory", "struct": "EquipInventory", "send": true, "route": "server",
+			"keys": {
+				"itemtoequip": { "member": "itemToEquip", "object": true },
+				"bIgnoreCooldown": { "member": "bIgnoreCooldown" }
+			}
+		},
+		{
+			"lua": "UnEquipInventory", "struct": "UnEquipInventory", "send": true, "route": "server",
+			"keys": {
+				"itemtounequip": { "member": "itemToUnequip", "object": true },
+				"replacementObjectID": { "member": "replacementObjectID", "object": true },
+				"bEvenIfDead": { "member": "bEvenIfDead" },
+				"bIgnoreCooldown": { "member": "bIgnoreCooldown" }
+			}
+		},
+		{
+			"lua": "RemoveItemFromInventory", "struct": "RemoveItemFromInventory", "send": true, "route": "server",
+			"keys": {
+				"iObjTemplate": { "member": "iObjTemplate" },
+				"iObjID": { "member": "iObjID", "object": true },
+				"iStackCount": { "member": "iStackCount" },
+				"eInvType": { "member": "eInvType" },
+				"iSubkey": { "member": "iSubkey", "object": true },
+				"bDeleteItem": { "member": "bDeleteItem" },
+				"bConfirmed": { "member": "bConfirmed" },
+				"forceDeletion": { "member": "forceDeletion" },
+				"eLootTypeSource": { "member": "eLootTypeSource" },
+				"iLootTypeSource": { "member": "iLootTypeSource", "object": true },
+				"extraInfo": { "member": "extraInfo" }
+			}
 		}
 	]
 }
