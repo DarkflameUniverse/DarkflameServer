@@ -20,6 +20,7 @@ namespace GameMessages {
 	struct SetFaction;
 	struct IsDead;
 	struct SetHealth;
+	struct BelongsToFaction;
 	struct GetHealth;
 	struct SetMaxHealth;
 	struct GetMaxHealth;
@@ -575,6 +576,7 @@ public:
 	bool OnSetFaction(GameMessages::SetFaction& setFaction);
 	bool OnIsDead(GameMessages::IsDead& isDead);
 	bool MsgSetHealth(GameMessages::SetHealth& msg);
+	bool MsgBelongsToFaction(GameMessages::BelongsToFaction& msg);
 	bool MsgGetHealth(GameMessages::GetHealth& msg);
 	bool MsgSetMaxHealth(GameMessages::SetMaxHealth& msg);
 	bool MsgGetMaxHealth(GameMessages::GetMaxHealth& msg);

@@ -610,6 +610,22 @@ namespace {
 		GameMessages::RequestDie m;
 		return Lua::Messages::SendFromLua(L, m, &ReadRequestDie, Lua::Messages::Route::SERVER);
 	}
+	int RequestBelongsToFaction(lua_State* L) {
+		GameMessages::BelongsToFaction m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "factionID", m.factionID);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.factionID);
+		lua_setfield(L, -2, "factionID");
+		Lua::Glue::Push(L, m.bIsInFaction);
+		lua_setfield(L, -2, "bIsInFaction");
+		return 1;
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -667,6 +683,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetFlag", &SendSetFlag },
 		{ "Die", &SendDie },
 		{ "RequestDie", &SendRequestDie },
+		{ "BelongsToFaction", &RequestBelongsToFaction },
 	};
 	return methods;
 }

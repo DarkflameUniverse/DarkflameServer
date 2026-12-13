@@ -138,6 +138,7 @@ DestroyableComponent::DestroyableComponent(Entity* parent, const int32_t compone
 	RegisterMsg(&DestroyableComponent::OnSetFaction);
 	RegisterMsg(&DestroyableComponent::OnIsDead);
 	RegisterMsg(&DestroyableComponent::MsgSetHealth);
+	RegisterMsg(&DestroyableComponent::MsgBelongsToFaction);
 	RegisterMsg(&DestroyableComponent::MsgGetHealth);
 	RegisterMsg(&DestroyableComponent::MsgSetMaxHealth);
 	RegisterMsg(&DestroyableComponent::MsgGetMaxHealth);
@@ -1570,6 +1571,11 @@ bool DestroyableComponent::OnSetFaction(GameMessages::SetFaction& setFaction) {
 
 bool DestroyableComponent::OnIsDead(GameMessages::IsDead& isDead) {
 	isDead.bDead = m_IsDead || (GetHealth() == 0 && GetArmor() == 0);
+	return true;
+}
+
+bool DestroyableComponent::MsgBelongsToFaction(GameMessages::BelongsToFaction& msg) {
+	msg.bIsInFaction = HasFaction(msg.factionID);
 	return true;
 }
 

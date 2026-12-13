@@ -864,3 +864,22 @@ self:SetVar("local", self:GetVar("name") == nil)
 	EXPECT_EQ(object->GetVar<std::u16string>(u"got"), u"5,1.5");
 	EXPECT_TRUE(object->GetVar<bool>(u"local"));
 }
+
+// BelongsToFaction{ factionID }.bIsInFaction asks the DestroyableComponent; GAMEOBJ:DeleteObject(obj) removes obj
+TEST_F(LuaMessageTests, FactionAndDeleteObject) {
+	auto* const script = Attach("L_Faction", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	object->AddComponent<DestroyableComponent>(-1)->AddFactionNoLookup(6);
+	Call(*script, R"(
+self:SetVar("in", self:BelongsToFaction{ factionID = 6 }.bIsInFaction)
+self:SetVar("out", self:BelongsToFaction{ factionID = 7 }.bIsInFaction)
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(object->GetVar<bool>(u"in"));
+	EXPECT_FALSE(object->GetVar<bool>(u"out"));
+
+	Call(*script, "GAMEOBJ:DeleteObject(GAMEOBJ:GetObjectByID('1152921504606847074'))");
+	Game::entityManager->UpdateEntities(0.0f);
+	EXPECT_EQ(Game::entityManager->GetEntity(OTHER), nullptr);
+	other.release();
+}

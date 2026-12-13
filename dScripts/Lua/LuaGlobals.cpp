@@ -67,6 +67,13 @@ namespace {
 		return 1;
 	}
 
+	// GAMEOBJ:DeleteObject(obj): the object leaves the world (nothing for one that is gone)
+	int DeleteObject(lua_State* L) {
+		auto* const entity = Lua::Object::ToEntity(L, 2);
+		if (entity && Game::entityManager) Game::entityManager->DestroyEntity(entity);
+		return 0;
+	}
+
 	// LEVEL:GetCurrentZoneID(): the zone's map ID (1200 for Nimbus Station)
 	int GetCurrentZoneID(lua_State* L) {
 		lua_pushnumber(L, Game::zoneManager ? static_cast<lua_Number>(Game::zoneManager->GetZoneID().GetMapID()) : 0);
@@ -109,6 +116,7 @@ void Lua::Globals::Register(lua_State* L) {
 		{ "GetTimer", &GetTimer },
 		{ "GetObjectByID", &GetObjectByID },
 		{ "GetZoneControlID", &GetZoneControlID },
+		{ "DeleteObject", &DeleteObject },
 		{ nullptr, nullptr },
 	};
 	lua_newtable(L);

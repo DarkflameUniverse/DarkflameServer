@@ -326,6 +326,14 @@ namespace GameMessages {
 		bool bDead{};
 	};
 
+	// Whether the object is in a faction (DestroyableComponent); server only
+	struct BelongsToFaction : public GameMsg {
+		BelongsToFaction() : GameMsg(MessageType::Game::BELONGS_TO_FACTION) {}
+
+		int32_t factionID{};
+		bool bIsInFaction{}; // returned
+	};
+
 	// The object's health (DestroyableComponent); server only
 	struct SetHealth : public GameMsg {
 		SetHealth() : GameMsg(MessageType::Game::SET_HEALTH) {}

@@ -331,6 +331,13 @@
 				"lootOwnerID": { "member": "lootOwnerID", "object": true },
 				"deathType": { "member": "deathType" }
 			}
+		},
+		{
+			"lua": "BelongsToFaction", "struct": "BelongsToFaction", "get": true,
+			"keys": {
+				"factionID": { "member": "factionID" },
+				"bIsInFaction": { "member": "bIsInFaction", "out": true }
+			}
 		}
 	]
 }
