@@ -519,6 +519,7 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgIsCharacter);
 	RegisterMsg(&Entity::MsgGetType);
 	RegisterMsg(&Entity::MsgGetVersioningInfo);
+	RegisterMsg(&Entity::MsgGetParentObj);
 	RegisterMsg(&Entity::MsgFaceTarget);
 	/**
 	 * Setup groups
@@ -1746,6 +1747,11 @@ bool Entity::MsgGetVersioningInfo(GameMessages::GetVersioningInfo& msg) {
 	msg.bIsInternal = false;
 	msg.iMajorRelease = 1;
 	msg.iVersionRelease = 10;
+	return true;
+}
+
+bool Entity::MsgGetParentObj(GameMessages::GetParentObj& msg) {
+	msg.objIDParent = m_ParentEntity ? m_ParentEntity->GetObjectID() : LWOOBJID_EMPTY;
 	return true;
 }
 

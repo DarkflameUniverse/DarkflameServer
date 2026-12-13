@@ -11,6 +11,7 @@ struct LwoNameValue;
 namespace GameMessages {
 	struct GetObjectReportInfo;
 	struct GetPosition;
+	struct GetObjectDirectionVectors;
 };
 
 namespace Raknet {
@@ -86,6 +87,7 @@ protected:
 	void SpawnVertices(dpEntity* entity) const;
 
 	bool OnGetPosition(GameMessages::GetPosition& msg);
+	bool MsgGetObjectDirectionVectors(GameMessages::GetObjectDirectionVectors& msg);
 
 	NiPoint3 m_Position;
 

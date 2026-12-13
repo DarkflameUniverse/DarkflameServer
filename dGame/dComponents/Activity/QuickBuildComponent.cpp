@@ -41,6 +41,7 @@ QuickBuildComponent::QuickBuildComponent(Entity* const entity, const int32_t com
 	RegisterMsg(&QuickBuildComponent::OnRequestUse);
 	RegisterMsg(&QuickBuildComponent::MsgRebuildCancel);
 	RegisterMsg(&QuickBuildComponent::MsgSetRebuildState);
+	RegisterMsg(&QuickBuildComponent::MsgGetRebuildState);
 	RegisterMsg(&QuickBuildComponent::MsgPlayerExit);
 	RegisterMsg(&QuickBuildComponent::OnGetObjectReportInfo);
 }
@@ -856,4 +857,9 @@ void QuickBuildComponent::NotifyScriptOfState() {
 	notify.msg.state = m_State;
 	notify.target = m_Parent->GetObjectID();
 	m_Parent->HandleMsg(notify);
+}
+
+bool QuickBuildComponent::MsgGetRebuildState(GameMessages::GetRebuildState& msg) {
+	msg.iState = static_cast<int32_t>(GetState());
+	return true;
 }

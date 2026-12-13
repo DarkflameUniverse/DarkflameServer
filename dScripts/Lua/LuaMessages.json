@@ -816,6 +816,56 @@
 			}
 		},
 		{
+			"lua": "GetParentObj", "struct": "GetParentObj", "get": true,
+			"keys": { "objIDParent": { "member": "objIDParent", "object": true, "out": true } }
+		},
+		{
+			"lua": "GetRebuildState", "struct": "GetRebuildState", "get": true,
+			"keys": { "iState": { "member": "iState", "out": true } }
+		},
+		{
+			"lua": "GetPossessor", "struct": "GetPossessor", "get": true,
+			"keys": {
+				"possessorID": { "member": "possessorID", "object": true, "out": true },
+				"possessionType": { "member": "possessionType", "out": true }
+			}
+		},
+		{
+			"lua": "SetArmor", "struct": "SetArmor", "send": true,
+			"keys": { "armor": { "member": "armor" } }
+		},
+		{
+			"lua": "GetMaxArmor", "struct": "GetMaxArmor", "get": true,
+			"keys": { "armor": { "member": "armor", "out": true } }
+		},
+		{
+			"lua": "SetFaction", "struct": "SetFaction", "send": true,
+			"keys": { "faction": { "member": "factionID" } }
+		},
+		{
+			"lua": "GetObjectDirectionVectors", "struct": "GetObjectDirectionVectors", "get": true,
+			"keys": {
+				"up": { "member": "up", "out": true },
+				"down": { "member": "down", "out": true },
+				"left": { "member": "left", "out": true },
+				"right": { "member": "right", "out": true },
+				"forward": { "member": "forward", "out": true },
+				"backward": { "member": "backward", "out": true }
+			}
+		},
+		{
+			"lua": "Resurrect", "struct": "Resurrect", "send": true, "server": "ResurrectFromLua",
+			"keys": { "bRezImmediately": { "member": "bRezImmediately" } }
+		},
+		{
+			"lua": "ActivityStart", "struct": "ActivityStart", "send": true, "server": "ActivityStartFromLua", "thenSend": true,
+			"keys": {}
+		},
+		{
+			"lua": "ServerSetUserCtrlCompPause", "struct": "ServerSetUserCtrlCompPause", "send": true, "route": "owner",
+			"keys": { "bPaused": { "member": "bPaused" } }
+		},
+		{
 			"lua": "StopMoving", "struct": "StopMoving", "send": true,
 			"keys": {}
 		},

@@ -44,6 +44,7 @@ namespace GameMessages {
 	struct IsCharacter;
 	struct GetType;
 	struct GetVersioningInfo;
+	struct GetParentObj;
 	struct FaceTarget;
 	struct ZoneLoadedInfo;
 };
@@ -236,6 +237,7 @@ public:
 	bool MsgGetType(GameMessages::GetType& msg);
 	// Not an internal build; the release pair of the client the server is made for (1.10)
 	bool MsgGetVersioningInfo(GameMessages::GetVersioningInfo& msg);
+	bool MsgGetParentObj(GameMessages::GetParentObj& msg);
 	bool MsgFaceTarget(GameMessages::FaceTarget& msg);
 
 

@@ -11,6 +11,8 @@
 #include "SkillComponent.h"
 #include "MissionComponent.h"
 #include "MissionMessages.h"
+#include "ActivityMessages.h"
+#include "MovementMessages.h"
 #include "ScriptMessages.h"
 #include "CombatMessages.h"
 #include "ObjectMessages.h"
@@ -116,6 +118,27 @@ void Lua::Messages::RequestLeaderboardFromLua(GameMessages::RequestActivitySumma
 	msg.target = user->GetObjectID();
 	GameMessages::NetGameMsgEvent<GameMessages::RequestActivitySummaryLeaderboardData> event(msg);
 	user->HandleMsg(event);
+}
+
+void Lua::Messages::ResurrectFromLua(GameMessages::Resurrect& msg) {
+	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+	if (!entity) return;
+	auto* const destroyable = entity->GetComponent<DestroyableComponent>();
+	if (destroyable && destroyable->GetIsDead()) {
+		if (!destroyable->GetIsResurrecting()) destroyable->Resurrect();
+		return;
+	}
+	msg.Send(UNASSIGNED_SYSTEM_ADDRESS);
+}
+
+void Lua::Messages::ActivityStartFromLua(GameMessages::ActivityStart& msg) {
+	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+	if (!entity) return;
+	GameMessages::SetActivityParams active;
+	active.target = msg.target;
+	active.modifyActivityActive = true;
+	active.activityActive = true;
+	entity->HandleMsg(active);
 }
 
 void Lua::Messages::KillFromLua(GameMessages::Die& msg) {

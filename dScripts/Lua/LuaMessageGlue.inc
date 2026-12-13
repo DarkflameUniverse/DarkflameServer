@@ -1356,6 +1356,117 @@ namespace {
 		GameMessages::RequestActivitySummaryLeaderboardData m;
 		return Lua::Messages::SendFromLua(L, m, &ReadRequestActivitySummaryLeaderboardData, Lua::Messages::Route::BROADCAST, &Lua::Messages::RequestLeaderboardFromLua);
 	}
+	int RequestGetParentObj(lua_State* L) {
+		GameMessages::GetParentObj m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.objIDParent);
+		lua_setfield(L, -2, "objIDParent");
+		return 1;
+	}
+	int RequestGetRebuildState(lua_State* L) {
+		GameMessages::GetRebuildState m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.iState);
+		lua_setfield(L, -2, "iState");
+		return 1;
+	}
+	int RequestGetPossessor(lua_State* L) {
+		GameMessages::GetPossessor m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.possessorID);
+		lua_setfield(L, -2, "possessorID");
+		Lua::Glue::Push(L, m.possessionType);
+		lua_setfield(L, -2, "possessionType");
+		return 1;
+	}
+	void ReadSetArmor(lua_State* L, int32_t table, GameMessages::SetArmor& m) {
+		Lua::Glue::Read(L, table, "armor", m.armor);
+	}
+	int SendSetArmor(lua_State* L) {
+		GameMessages::SetArmor m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetArmor, Lua::Messages::Route::BROADCAST);
+	}
+	int RequestGetMaxArmor(lua_State* L) {
+		GameMessages::GetMaxArmor m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.armor);
+		lua_setfield(L, -2, "armor");
+		return 1;
+	}
+	void ReadSetFaction(lua_State* L, int32_t table, GameMessages::SetFaction& m) {
+		Lua::Glue::Read(L, table, "faction", m.factionID);
+	}
+	int SendSetFaction(lua_State* L) {
+		GameMessages::SetFaction m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetFaction, Lua::Messages::Route::BROADCAST);
+	}
+	int RequestGetObjectDirectionVectors(lua_State* L) {
+		GameMessages::GetObjectDirectionVectors m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 6);
+		Lua::Glue::Push(L, m.up);
+		lua_setfield(L, -2, "up");
+		Lua::Glue::Push(L, m.down);
+		lua_setfield(L, -2, "down");
+		Lua::Glue::Push(L, m.left);
+		lua_setfield(L, -2, "left");
+		Lua::Glue::Push(L, m.right);
+		lua_setfield(L, -2, "right");
+		Lua::Glue::Push(L, m.forward);
+		lua_setfield(L, -2, "forward");
+		Lua::Glue::Push(L, m.backward);
+		lua_setfield(L, -2, "backward");
+		return 1;
+	}
+	void ReadResurrect(lua_State* L, int32_t table, GameMessages::Resurrect& m) {
+		Lua::Glue::Read(L, table, "bRezImmediately", m.bRezImmediately);
+	}
+	int SendResurrect(lua_State* L) {
+		GameMessages::Resurrect m;
+		return Lua::Messages::SendFromLua(L, m, &ReadResurrect, Lua::Messages::Route::BROADCAST, &Lua::Messages::ResurrectFromLua);
+	}
+	void ReadActivityStart(lua_State* L, int32_t table, GameMessages::ActivityStart& m) {
+	}
+	int SendActivityStart(lua_State* L) {
+		GameMessages::ActivityStart m;
+		return Lua::Messages::SendFromLua(L, m, &ReadActivityStart, Lua::Messages::Route::BROADCAST, &Lua::Messages::ActivityStartFromLua, true);
+	}
+	void ReadServerSetUserCtrlCompPause(lua_State* L, int32_t table, GameMessages::ServerSetUserCtrlCompPause& m) {
+		Lua::Glue::Read(L, table, "bPaused", m.bPaused);
+	}
+	int SendServerSetUserCtrlCompPause(lua_State* L) {
+		GameMessages::ServerSetUserCtrlCompPause m;
+		return Lua::Messages::SendFromLua(L, m, &ReadServerSetUserCtrlCompPause, Lua::Messages::Route::OWNER);
+	}
 	void ReadStopMoving(lua_State* L, int32_t table, GameMessages::StopMoving& m) {
 	}
 	int SendStopMoving(lua_State* L) {
@@ -1567,6 +1678,16 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetActivityParams", &SendSetActivityParams },
 		{ "UpdateActivityLeaderboard", &SendUpdateActivityLeaderboard },
 		{ "RequestActivitySummaryLeaderboardData", &SendRequestActivitySummaryLeaderboardData },
+		{ "GetParentObj", &RequestGetParentObj },
+		{ "GetRebuildState", &RequestGetRebuildState },
+		{ "GetPossessor", &RequestGetPossessor },
+		{ "SetArmor", &SendSetArmor },
+		{ "GetMaxArmor", &RequestGetMaxArmor },
+		{ "SetFaction", &SendSetFaction },
+		{ "GetObjectDirectionVectors", &RequestGetObjectDirectionVectors },
+		{ "Resurrect", &SendResurrect },
+		{ "ActivityStart", &SendActivityStart },
+		{ "ServerSetUserCtrlCompPause", &SendServerSetUserCtrlCompPause },
 		{ "StopMoving", &SendStopMoving },
 		{ "ResetMissions", &SendResetMissions },
 		{ "GoTo", &SendGoTo },

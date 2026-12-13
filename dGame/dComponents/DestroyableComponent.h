@@ -17,6 +17,8 @@ struct ObjectLoadState;
 
 namespace GameMessages {
 	struct SetImagination;
+	struct SetArmor;
+	struct GetMaxArmor;
 	struct SetImmunity;
 	struct IsEnemy;
 	struct GetObjectReportInfo;
@@ -373,6 +375,8 @@ public:
 	bool MsgSetImmunity(GameMessages::SetImmunity& msg);
 	bool MsgIsEnemy(GameMessages::IsEnemy& msg);
 	bool MsgSetImagination(GameMessages::SetImagination& msg);
+	bool MsgSetArmor(GameMessages::SetArmor& msg);
+	bool MsgGetMaxArmor(GameMessages::GetMaxArmor& msg);
 
 	/**
 	 * Returns whether or not the provided entity is a friend of this entity

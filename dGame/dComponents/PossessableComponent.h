@@ -10,6 +10,7 @@
 
 namespace GameMessages {
 	struct ModifyPlayerZoneStatistic;
+	struct GetPossessor;
 	struct SetGhostReferencePosition;
 	struct ToggleGhostReferenceOverride;
 }
@@ -45,6 +46,7 @@ public:
 	 * @return the possessor of this Entity
 	 */
 	LWOOBJID GetPossessor() const { return m_Possessor; };
+	bool MsgGetPossessor(GameMessages::GetPossessor& msg);
 
 	/**
 	 * Sets the animation Flag of the possessable

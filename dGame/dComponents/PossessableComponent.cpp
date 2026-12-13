@@ -1,5 +1,6 @@
 #include "PossessableComponent.h"
 #include "ObjectMessages.h"
+#include "ScriptMessages.h"
 #include "PossessorComponent.h"
 #include "EntityManager.h"
 #include "Inventory.h"
@@ -11,6 +12,7 @@
 
 PossessableComponent::PossessableComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&PossessableComponent::OnRequestUse);
+	RegisterMsg(&PossessableComponent::MsgGetPossessor);
 	RegisterMsg(&PossessableComponent::MsgModifyPlayerZoneStatistic);
 	RegisterMsg(&PossessableComponent::MsgSetGhostReferencePosition);
 	RegisterMsg(&PossessableComponent::MsgToggleGhostReferenceOverride);
@@ -104,4 +106,10 @@ bool PossessableComponent::MsgSetGhostReferencePosition(GameMessages::NetGameMsg
 
 bool PossessableComponent::MsgToggleGhostReferenceOverride(GameMessages::NetGameMsgEvent<GameMessages::ToggleGhostReferenceOverride>& event) {
 	return ForwardToDriver(event);
+}
+
+bool PossessableComponent::MsgGetPossessor(GameMessages::GetPossessor& msg) {
+	msg.possessorID = m_Possessor;
+	msg.possessionType = static_cast<int32_t>(m_PossessionType);
+	return true;
 }

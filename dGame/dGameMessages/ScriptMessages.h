@@ -329,6 +329,46 @@ namespace GameMessages {
 		LWOOBJID userID{};
 	};
 
+	// The object's parent: the object that loaded it (objIDParent, empty for none)
+	struct GetParentObj : public GameMsg {
+		GetParentObj() : GameMsg(MessageType::Game::GET_PARENT_OBJ) {}
+		LWOOBJID objIDParent{}; // returned
+	};
+
+	// A quickbuild's state (eQuickBuildState)
+	struct GetRebuildState : public GameMsg {
+		GetRebuildState() : GameMsg(MessageType::Game::GET_REBUILD_STATE) {}
+		int32_t iState{}; // returned
+	};
+
+	// The object possessing this one (a vehicle's driver, a mount's rider)
+	struct GetPossessor : public GameMsg {
+		GetPossessor() : GameMsg(MessageType::Game::GET_POSSESSOR) {}
+		LWOOBJID possessorID{}; // returned
+		int32_t possessionType{}; // returned, an ePossessionType
+	};
+
+	// The physics answers from the object's rotation: unit vectors along each of its axes
+	struct GetObjectDirectionVectors : public GameMsg {
+		GetObjectDirectionVectors() : GameMsg(MessageType::Game::GET_OBJECT_DIRECTION_VECTORS) {}
+		NiPoint3 up; // returned
+		NiPoint3 down; // returned
+		NiPoint3 left; // returned
+		NiPoint3 right; // returned
+		NiPoint3 forward; // returned
+		NiPoint3 backward; // returned
+	};
+
+	struct SetArmor : public GameMsg {
+		SetArmor() : GameMsg(MessageType::Game::SET_ARMOR) {}
+		int32_t armor{};
+	};
+
+	struct GetMaxArmor : public GameMsg {
+		GetMaxArmor() : GameMsg(MessageType::Game::GET_MAX_ARMOR) {}
+		float armor{}; // returned
+	};
+
 	// The movement AI stops where it is
 	struct StopMoving : public GameMsg {
 		StopMoving() : GameMsg(MessageType::Game::STOP_MOVING) {}

@@ -26,6 +26,8 @@
 #include "CDClientManager.h"
 #include "CDComponentsRegistryTable.h"
 #include "PossessableComponent.h"
+#include "QuickBuildComponent.h"
+#include "eQuickBuildState.h"
 #include "ScriptComponent.h"
 #include "SimplePhysicsComponent.h"
 #include "DestroyableComponent.h"
@@ -1638,4 +1640,83 @@ self:RequestActivitySummaryLeaderboardData{ user = self, target = player, gameID
 		EXPECT_EQ(ids[i], MessageType::Game::SEND_ACTIVITY_SUMMARY_LEADERBOARD_DATA);
 		EXPECT_EQ(sent[i].sysAddr, ClientAddress());
 	}
+}
+
+// GetParentObj, GetRebuildState, GetPossessor, GetMaxArmor and GetObjectDirectionVectors answer from the object's
+// own state; SetArmor and SetFaction change the destroyable
+TEST_F(LuaMessageTests, ObjectGettersAndArmorFaction) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Factions (faction INTEGER, enemyList TEXT);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS WorldConfig (pegravityvalue REAL);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS PossessableComponent (id INTEGER, possessionType INTEGER, depossessOnHit INTEGER, skillSet INTEGER);");
+	EntityInfo childInfo{};
+	childInfo.lot = 4321;
+	Entity child(1152921504606847080, childInfo, nullptr, object.get());
+	child.RegisterMsg(&Entity::MsgGetParentObj);
+	Game::entityManager->_addEntity(&child);
+	object->RegisterMsg(&Entity::MsgGetParentObj);
+	auto* const destroyable = object->AddComponent<DestroyableComponent>(-1);
+	destroyable->SetMaxArmor(40.0f);
+	object->AddComponent<QuickBuildComponent>(-1)->SetState(eQuickBuildState::COMPLETED);
+	object->AddComponent<SimplePhysicsComponent>(-1)->SetRotation(QuatUtils::AxisAngle(NiPoint3(0.0f, 1.0f, 0.0f), glm::half_pi<float>()));
+	auto* const possessable = object->AddComponent<PossessableComponent>(-1);
+	possessable->SetPossessor(PLAYER);
+	auto* const script = Attach("L_Getters", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local child = GAMEOBJ:GetObjectByID('1152921504606847080')
+self:SetVar("parent", child:GetParentObj().objIDParent:GetID())
+self:SetVar("noParent", self:GetParentObj().objIDParent == nil)
+self:SetVar("rebuild", self:GetRebuildState{}.iState)
+self:SetVar("possessor", self:GetPossessor().possessorID:GetID())
+self:SetVar("maxArmor", self:GetMaxArmor{}.armor)
+local dirs = self:GetObjectDirectionVectors()
+self:SetVar("dirs", string.format("%.2f,%.2f|%.2f,%.2f|%.2f", dirs.forward.x, dirs.forward.z, dirs.right.x, dirs.right.z, dirs.left.z + dirs.backward.x + dirs.up.y + dirs.down.y))
+self:SetArmor{ armor = 25 }
+self:SetFaction{ faction = 4 }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::string>(u"parent"), std::to_string(OBJECT));
+	EXPECT_TRUE(object->GetVar<bool>(u"noParent"));
+	EXPECT_EQ(object->GetVar<uint64_t>(u"rebuild"), static_cast<uint64_t>(eQuickBuildState::COMPLETED));
+	EXPECT_EQ(object->GetVar<std::string>(u"possessor"), std::to_string(PLAYER));
+	EXPECT_EQ(object->GetVar<uint64_t>(u"maxArmor"), 40u);
+	// A quarter turn about up: forward is +x, right is -z
+	EXPECT_EQ(object->GetVar<std::u16string>(u"dirs"), u"1.00,0.00|0.00,-1.00|0.00");
+	EXPECT_EQ(destroyable->GetArmor(), 25);
+	EXPECT_EQ(destroyable->GetFactionIDs(), std::vector<int32_t>{ 4 });
+	Game::entityManager->_removeEntity(child.GetObjectID());
+}
+
+// Resurrect brings a dead object back (every client sees Resurrect); ActivityStart marks the activity active and
+// tells the clients; ServerSetUserCtrlCompPause goes to the player's own client only
+TEST_F(LuaMessageTests, ResurrectActivityStartAndUserPause) {
+	auto* const activity = object->AddComponent<ScriptedActivityComponent>(-1);
+	auto* const script = Attach("L_Resurrect", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:Resurrect{ bRezImmediately = true }
+self:ActivityStart{}
+player:ServerSetUserCtrlCompPause{ bPaused = true }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(activity->IsActivityActive());
+	ASSERT_EQ(sent.size(), 3u);
+	GameMessages::Resurrect resurrect;
+	resurrect.target = OBJECT;
+	resurrect.bRezImmediately = true;
+	EXPECT_PACKET_EQ(StructPacket(resurrect), PacketTestUtils::FromCapture(sent[0]));
+	GameMessages::ActivityStart start;
+	start.target = OBJECT;
+	EXPECT_PACKET_EQ(StructPacket(start), PacketTestUtils::FromCapture(sent[1]));
+	GameMessages::ServerSetUserCtrlCompPause pause;
+	pause.target = PLAYER;
+	pause.bPaused = true;
+	EXPECT_PACKET_EQ(StructPacket(pause), PacketTestUtils::FromCapture(sent[2]));
+	EXPECT_EQ(sent[2].sysAddr, ClientAddress());
 }

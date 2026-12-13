@@ -15,6 +15,8 @@ namespace GameMessages {
 	struct CastSkillRequest;
 	struct ResetMissions;
 	struct CancelMission;
+	struct Resurrect;
+	struct ActivityStart;
 	struct RequestActivitySummaryLeaderboardData;
 	template<typename Msg> struct NetGameMsgEvent;
 }
@@ -74,7 +76,7 @@ namespace Lua::Messages {
 
 	// obj:<Name>{...}: fills msg from the table with read and sends it to obj
 	template<typename Msg, typename Reader>
-	int SendFromLua(lua_State* L, Msg& msg, Reader read, Route route = Route::BROADCAST, void (*server)(Msg&) = nullptr) {
+	int SendFromLua(lua_State* L, Msg& msg, Reader read, Route route = Route::BROADCAST, void (*server)(Msg&) = nullptr, bool thenSend = false) {
 		int64_t target = 0;
 		if (!ReadTarget(L, target)) return 0;
 		msg.target = target;
@@ -82,7 +84,9 @@ namespace Lua::Messages {
 		if (table) read(L, table, msg);
 		if (server) {
 			server(msg);
-		} else if constexpr (std::is_base_of_v<GameMessages::NetGameMsg, Msg>) {
+			if (!thenSend) return 0;
+		}
+		if constexpr (std::is_base_of_v<GameMessages::NetGameMsg, Msg>) {
 			if (route == Route::SERVER) {
 				GameMessages::NetGameMsgEvent<Msg> event(msg);
 				SendLocal(event);
@@ -116,4 +120,11 @@ namespace Lua::Messages {
 	// obj:RequestActivitySummaryLeaderboardData{...}: the leaderboard goes to the player it is for, as if that player
 	// had asked: the "user" key (a DLU extension; the stock glue has none), else obj when it is a player, else target
 	void RequestLeaderboardFromLua(GameMessages::RequestActivitySummaryLeaderboardData& msg);
+
+	// obj:Resurrect{ bRezImmediately }: a dead object with a destroyable comes back (every client sees it); anything
+	// else only gets the message, as the client would
+	void ResurrectFromLua(GameMessages::Resurrect& msg);
+
+	// obj:ActivityStart{}: the activity is marked active; then the clients are told (rerouteID: that player's only)
+	void ActivityStartFromLua(GameMessages::ActivityStart& msg);
 }

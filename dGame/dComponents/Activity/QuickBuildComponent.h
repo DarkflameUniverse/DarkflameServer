@@ -17,6 +17,7 @@ struct ObjectLoadState;
 
 namespace GameMessages {
 	struct RebuildCancel;
+	struct GetRebuildState;
 	struct PlayerExit;
 }
 
@@ -62,6 +63,7 @@ public:
 	 * (RebuildNotifyState, no player) and the script hears of it.
 	 */
 	bool MsgSetRebuildState(GameMessages::SetRebuildState& msg);
+	bool MsgGetRebuildState(GameMessages::GetRebuildState& msg);
 
 	/**
 	 * Spawns the activator that can be used to initiate the quickbuild

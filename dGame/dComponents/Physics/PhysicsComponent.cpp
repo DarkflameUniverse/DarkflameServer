@@ -1,3 +1,4 @@
+#include "ScriptMessages.h"
 #include "PhysicsComponent.h"
 
 #include <algorithm>
@@ -55,6 +56,7 @@ PhysicsComponent::PhysicsComponent(Entity* parent, const int32_t componentID) : 
 	m_DirtyPosition = false;
 
 	RegisterMsg(&PhysicsComponent::OnGetPosition);
+	RegisterMsg(&PhysicsComponent::MsgGetObjectDirectionVectors);
 }
 
 // The PhysicsComponent row's collision group
@@ -401,5 +403,15 @@ bool PhysicsComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& 
 
 	info.PushDebug<AMFIntValue>("Collision Group") = m_CollisionGroup;
 
+	return true;
+}
+
+bool PhysicsComponent::MsgGetObjectDirectionVectors(GameMessages::GetObjectDirectionVectors& msg) {
+	msg.forward = QuatUtils::Forward(m_Rotation);
+	msg.up = QuatUtils::Up(m_Rotation);
+	msg.right = QuatUtils::Right(m_Rotation);
+	msg.backward = msg.forward * -1.0f;
+	msg.down = msg.up * -1.0f;
+	msg.left = msg.right * -1.0f;
 	return true;
 }

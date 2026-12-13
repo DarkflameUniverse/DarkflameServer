@@ -257,6 +257,9 @@ def lua_glue():
 			lines.append(f"\t\t{qualified} m;")
 			route = {"broadcast": "BROADCAST", "owner": "OWNER", "server": "SERVER"}[msg.get("route", "broadcast")]
 			server = f", &Lua::Messages::{msg['server']}" if msg.get("server") else ""
+			# "thenSend": after the server function, the message still goes out as its route says
+			if msg.get("thenSend"):
+				server += ", true"
 			lines.append(f"\t\treturn Lua::Messages::SendFromLua(L, m, &Read{name}, Lua::Messages::Route::{route}{server});")
 			lines.append("\t}")
 			methods.append(f"\t\t{{ \"{name}\", &Send{name} }},")
