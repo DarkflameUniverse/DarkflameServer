@@ -10,6 +10,8 @@
 namespace GameMessages {
 	struct GameMsg;
 	struct NetGameMsg;
+	struct Die;
+	template<typename Msg> struct NetGameMsgEvent;
 }
 
 /**
@@ -50,6 +52,9 @@ namespace Lua::Messages {
 		// only the client that owns the target: the player itself, or the possessor of a possessed object; nobody
 		// for an object no client owns
 		OWNER,
+		// nothing on the wire: the server handles it as if sent within the server (SetFlag, RequestDie); what the
+		// handlers do may send other messages
+		SERVER,
 	};
 
 	// Sends a network message as obj:<Name>{...} does: rerouteID (an object) sends it to that player's client only,
@@ -64,14 +69,28 @@ namespace Lua::Messages {
 
 	// obj:<Name>{...}: fills msg from the table with read and sends it to obj
 	template<typename Msg, typename Reader>
-	int SendFromLua(lua_State* L, Msg& msg, Reader read, Route route = Route::BROADCAST) {
+	int SendFromLua(lua_State* L, Msg& msg, Reader read, Route route = Route::BROADCAST, void (*server)(Msg&) = nullptr) {
 		int64_t target = 0;
 		if (!ReadTarget(L, target)) return 0;
 		msg.target = target;
 		const int32_t table = lua_istable(L, 2) ? 2 : 0;
 		if (table) read(L, table, msg);
-		if constexpr (std::is_base_of_v<GameMessages::NetGameMsg, Msg>) SendNetwork(L, table, msg, route);
-		else SendLocal(msg);
+		if (server) {
+			server(msg);
+		} else if constexpr (std::is_base_of_v<GameMessages::NetGameMsg, Msg>) {
+			if (route == Route::SERVER) {
+				GameMessages::NetGameMsgEvent<Msg> event(msg);
+				SendLocal(event);
+			} else {
+				SendNetwork(L, table, msg, route);
+			}
+		} else {
+			SendLocal(msg);
+		}
 		return 0;
 	}
+
+	// obj:Die{...}: the object dies on the server (its destroyable smashes it, with the killer, kill type, death type
+	// and direction), which sends Die to every client in range
+	void KillFromLua(GameMessages::Die& msg);
 }

@@ -245,8 +245,9 @@ def lua_glue():
 			lines.append("\t}")
 			lines.append(f"\tint Send{name}(lua_State* L) {{")
 			lines.append(f"\t\t{qualified} m;")
-			route = {"broadcast": "BROADCAST", "owner": "OWNER"}[msg.get("route", "broadcast")]
-			lines.append(f"\t\treturn Lua::Messages::SendFromLua(L, m, &Read{name}, Lua::Messages::Route::{route});")
+			route = {"broadcast": "BROADCAST", "owner": "OWNER", "server": "SERVER"}[msg.get("route", "broadcast")]
+			server = f", &Lua::Messages::{msg['server']}" if msg.get("server") else ""
+			lines.append(f"\t\treturn Lua::Messages::SendFromLua(L, m, &Read{name}, Lua::Messages::Route::{route}{server});")
 			lines.append("\t}")
 			methods.append(f"\t\t{{ \"{name}\", &Send{name} }},")
 		if msg.get("get"):

@@ -12,6 +12,8 @@
 #include "Entity.h"
 #include "EntityManager.h"
 #include "MovementMessages.h"
+#include "CombatMessages.h"
+#include "MissionMessages.h"
 #include "Spawner.h"
 #include "SpawnerMessages.h"
 #include "dZoneManager.h"
@@ -775,4 +777,54 @@ self:SetVar("time", self:GetAnimationTime{ animationID = "none" }.time)
 	EXPECT_EQ(object->GetVar<uint64_t>(u"health"), 7u);
 	EXPECT_EQ(object->GetVar<uint64_t>(u"max"), 12u);
 	EXPECT_EQ(object->GetVar<uint64_t>(u"time"), 0u);
+}
+
+// SetFlag and RequestDie from a server script stay on the server: the object's handlers get them as sent within the
+// server, nothing goes on the wire
+TEST_F(LuaMessageTests, SetFlagAndRequestDieStayOnTheServer) {
+	auto* const script = Attach("L_ServerOnly", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	GameMessages::SetFlag flag;
+	bool flagFromClient = true;
+	player->RegisterMsg(MessageType::Game::SET_FLAG, [&](GameMessages::GameMsg& msg) {
+		auto& event = static_cast<GameMessages::NetGameMsgEvent<GameMessages::SetFlag>&>(msg);
+		flag = event.msg;
+		flagFromClient = event.IsFromClient();
+		return true;
+	});
+	GameMessages::RequestDie request;
+	object->RegisterMsg(MessageType::Game::REQUEST_DIE, [&](GameMessages::GameMsg& msg) {
+		request = static_cast<GameMessages::NetGameMsgEvent<GameMessages::RequestDie>&>(msg).msg;
+		return true;
+	});
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, "GAMEOBJ:GetObjectByID('1152921504606847072'):SetFlag{ iFlagID = 1234, bFlag = true }");
+		Call(*script, "self:RequestDie{ killerID = GAMEOBJ:GetObjectByID('1152921504606847072'), killType = 1, deathType = 'fall' }");
+	});
+	EXPECT_TRUE(sent.empty());
+	EXPECT_FALSE(flagFromClient);
+	EXPECT_EQ(flag.iFlagID, 1234);
+	EXPECT_TRUE(flag.bFlag);
+	EXPECT_EQ(request.killerID, PLAYER);
+	EXPECT_EQ(request.killType, eKillType::SILENT);
+	EXPECT_EQ(request.deathType, u"fall");
+	EXPECT_FALSE(request.bSpawnLoot);
+}
+
+// Die from a server script kills the object on the server, which sends Die to the clients with the script's keys
+TEST_F(LuaMessageTests, DieKillsOnTheServer) {
+	auto* const script = Attach("L_Die", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	object->AddComponent<DestroyableComponent>(-1);
+	bool died = false;
+	object->AddDieCallback([&died]() { died = true; });
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, "self:Die{ killType = 1, deathType = 'fall' }");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(died);
+	const auto deaths = SentGameMessages<GameMessages::Die>(sent);
+	ASSERT_EQ(deaths.size(), 1u);
+	EXPECT_EQ(deaths[0].target, OBJECT);
+	EXPECT_EQ(deaths[0].killType, eKillType::SILENT);
 }

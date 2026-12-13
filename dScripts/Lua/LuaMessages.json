@@ -6,7 +6,8 @@
 		"in Lua). callback: scripts can define on<lua>(self, msg). send: scripts can call obj:<lua>{...}, which fills the",
 		"struct (target = obj) and sends it: a network message to the clients (rerouteID: only that player's client,",
 		"ignoreID: everyone but that player; otherwise route: broadcast (default) or owner, only the client that owns",
-		"obj: the player, or the possessor of a possessed object), a local one to obj's handlers. get: obj:<lua>{...} is a request: the",
+		"obj: the player, or the possessor of a possessed object; or server, nothing on the wire, obj's handlers take it as",
+		"sent within the server; server names a Lua::Messages function that sends it instead), a local one to obj's handlers. get: obj:<lua>{...} is a request: the",
 		"struct is filled from the table, obj's handlers answer into it, and the call returns its keys as a table",
 		"(out: a key only returned, never read). A member may name a member of a member (rot.x). Keys come from the",
 		"scripts' own use."
@@ -296,6 +297,39 @@
 			"keys": {
 				"animationID": { "member": "animationID" },
 				"time": { "member": "time", "out": true }
+			}
+		},
+		{
+			"lua": "SetFlag", "struct": "SetFlag", "send": true, "route": "server",
+			"keys": {
+				"iFlagID": { "member": "iFlagID" },
+				"bFlag": { "member": "bFlag" }
+			}
+		},
+		{
+			"lua": "Die", "struct": "Die", "send": true, "server": "KillFromLua",
+			"keys": {
+				"killType": { "member": "killType" },
+				"killerID": { "member": "killerID", "object": true },
+				"directionRelative_AngleY": { "member": "directionRelative_AngleY" },
+				"directionRelative_Force": { "member": "directionRelative_Force" },
+				"directionRelative_AngleXZ": { "member": "directionRelative_AngleXZ" },
+				"lootOwnerID": { "member": "lootOwnerID", "object": true },
+				"deathType": { "member": "deathType" },
+				"bClientDeath": { "member": "bClientDeath" },
+				"bSpawnLoot": { "member": "bSpawnLoot" }
+			}
+		},
+		{
+			"lua": "RequestDie", "struct": "RequestDie", "send": true, "route": "server",
+			"keys": {
+				"killType": { "member": "killType" },
+				"killerID": { "member": "killerID", "object": true },
+				"directionRelative_AngleY": { "member": "directionRelative_AngleY" },
+				"directionRelative_Force": { "member": "directionRelative_Force" },
+				"directionRelative_AngleXZ": { "member": "directionRelative_AngleXZ" },
+				"lootOwnerID": { "member": "lootOwnerID", "object": true },
+				"deathType": { "member": "deathType" }
 			}
 		}
 	]

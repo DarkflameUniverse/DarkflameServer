@@ -7,6 +7,8 @@
 #include "LuaGlue.h"
 #include "LuaObject.h"
 #include "PossessableComponent.h"
+#include "DestroyableComponent.h"
+#include "CombatMessages.h"
 
 #include "LuaMessageGlue.inc"
 
@@ -59,4 +61,15 @@ void Lua::Messages::SendLocal(GameMessages::GameMsg& msg) {
 void Lua::Messages::SendGet(GameMessages::GameMsg& msg) {
 	auto* const target = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
 	if (target) target->HandleMsg(msg);
+}
+
+void Lua::Messages::KillFromLua(GameMessages::Die& msg) {
+	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+	if (!entity) return;
+	if (auto* const destroyable = entity->GetComponent<DestroyableComponent>()) {
+		const DeathDirection direction{ msg.directionRelative_AngleXZ, msg.directionRelative_AngleY, msg.directionRelative_Force };
+		destroyable->Smash(msg.killerID, msg.killType, msg.deathType, 0, direction);
+		return;
+	}
+	entity->Kill(Game::entityManager->GetEntity(msg.killerID), msg.killType);
 }
