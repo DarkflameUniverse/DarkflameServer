@@ -77,6 +77,29 @@ namespace GameMessages {
 	};
 	using RequestActivityExitEvent = NetGameMsgEvent<RequestActivityExit>;
 
+	// Server -> client, to one client. bEnable opens the object's activity window for that player (a choice build's
+	// choices: the player is stunned while it is open); false closes it.
+	struct EnableActivity : public NetGameMsg {
+		EnableActivity() : NetGameMsg(MessageType::Game::ENABLE_ACTIVITY) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		bool bEnable{};
+		bool bFail{};
+	};
+
+	// Client -> server. The player picked one of a choice build's selections: index counts from 0 in its selections;
+	// user is the user the choice build last sent (0 when none had reached the client).
+	struct ChoiceBuildSelectionConfirmed : public NetGameMsg {
+		ChoiceBuildSelectionConfirmed() : NetGameMsg(MessageType::Game::CHOICE_BUILD_SELECTION_CONFIRMED) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		uint32_t index{};
+		LWOOBJID user{};
+	};
+	using ChoiceBuildSelectionConfirmedEvent = NetGameMsgEvent<ChoiceBuildSelectionConfirmed>;
+
 	// Server -> client.
 	struct ShowActivityCountdown : public NetGameMsg {
 		ShowActivityCountdown() : NetGameMsg(MessageType::Game::SHOW_ACTIVITY_COUNTDOWN) {}

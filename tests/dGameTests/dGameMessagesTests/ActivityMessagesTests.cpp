@@ -167,3 +167,59 @@ TEST_F(ActivityMessagesTests, RequestActivityExitReadsLikeLegacy) {
 	GameMessages::RequestActivityExit msg;
 	EXPECT_FALSE(msg.Deserialize(truncated));
 }
+
+// A choice build's window: bEnable then bFail, one bit each (ENABLE_ACTIVITY is 399)
+TEST_F(ActivityMessagesTests, EnableActivityBytes) {
+	GameMessages::EnableActivity enable;
+	enable.target = 0x0102030405060708LL;
+	enable.bEnable = true;
+	EXPECT_PACKET_EQ(FromHex("53 05 00 0c 00 00 00 00 08 07 06 05 04 03 02 01 8f 01 80", 146), StructPacket(enable));
+
+	for (const bool bEnable : { false, true }) {
+		for (const bool bFail : { false, true }) {
+			RakNet::BitStream wire;
+			wire.Write(bEnable);
+			wire.Write(bFail);
+			GameMessages::EnableActivity read;
+			ASSERT_TRUE(read.Deserialize(wire));
+			EXPECT_EQ(read.bEnable, bEnable);
+			EXPECT_EQ(read.bFail, bFail);
+			RakNet::BitStream reserialized;
+			read.Serialize(reserialized);
+			EXPECT_PACKET_EQ(FromBitStream(wire), FromBitStream(reserialized));
+		}
+	}
+
+	RakNet::BitStream truncated;
+	truncated.Write(true);
+	GameMessages::EnableActivity msg;
+	EXPECT_FALSE(msg.Deserialize(truncated));
+}
+
+// A choice build's pick: the index (u32), then the user (i64) (CHOICE_BUILD_SELECTION_CONFIRMED is 1018)
+TEST_F(ActivityMessagesTests, ChoiceBuildSelectionConfirmedBytes) {
+	GameMessages::ChoiceBuildSelectionConfirmed confirmed;
+	confirmed.target = 0x0102030405060708LL;
+	confirmed.index = 2;
+	confirmed.user = 0x1000000000000001LL;
+	const auto packet = FromHex("53 05 00 0c 00 00 00 00 08 07 06 05 04 03 02 01 fa 03 02 00 00 00 01 00 00 00 00 00 00 10");
+	EXPECT_PACKET_EQ(packet, StructPacket(confirmed));
+
+	for (const LWOOBJID user : g_Targets) {
+		RakNet::BitStream wire;
+		wire.Write<uint32_t>(3);
+		wire.Write(user);
+		GameMessages::ChoiceBuildSelectionConfirmed read;
+		ASSERT_TRUE(read.Deserialize(wire));
+		EXPECT_EQ(read.index, 3u);
+		EXPECT_EQ(read.user, user);
+		RakNet::BitStream reserialized;
+		read.Serialize(reserialized);
+		EXPECT_PACKET_EQ(FromBitStream(wire), FromBitStream(reserialized));
+	}
+
+	RakNet::BitStream truncated;
+	truncated.Write<uint32_t>(1);
+	GameMessages::ChoiceBuildSelectionConfirmed msg;
+	EXPECT_FALSE(msg.Deserialize(truncated));
+}

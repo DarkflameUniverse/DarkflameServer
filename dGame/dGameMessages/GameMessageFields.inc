@@ -9,6 +9,8 @@ json ToJson(const GameMessages::ActivityPause& m);
 json ToJson(const GameMessages::StartActivityTime& m);
 json ToJson(const GameMessages::RequestActivityEnter& m);
 json ToJson(const GameMessages::RequestActivityExit& m);
+json ToJson(const GameMessages::EnableActivity& m);
+json ToJson(const GameMessages::ChoiceBuildSelectionConfirmed& m);
 json ToJson(const GameMessages::ShowActivityCountdown& m);
 json ToJson(const GameMessages::MatchResponse& m);
 json ToJson(const GameMessages::MatchUpdate& m);
@@ -369,6 +371,18 @@ json ToJson(const GameMessages::RequestActivityExit& m) {
 	json j = json::object();
 	j["bUserCancel"] = ToJson(m.bUserCancel);
 	j["userID"] = ToJson(m.userID);
+	return j;
+}
+json ToJson(const GameMessages::EnableActivity& m) {
+	json j = json::object();
+	j["bEnable"] = ToJson(m.bEnable);
+	j["bFail"] = ToJson(m.bFail);
+	return j;
+}
+json ToJson(const GameMessages::ChoiceBuildSelectionConfirmed& m) {
+	json j = json::object();
+	j["index"] = ToJson(m.index);
+	j["user"] = ToJson(m.user);
 	return j;
 }
 json ToJson(const GameMessages::ShowActivityCountdown& m) {
@@ -2687,6 +2701,8 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::START_ACTIVITY_TIME, eDirection::TO_CLIENT, "StartActivityTime", &ReadWith<GameMessages::StartActivityTime> },
 		{ MessageType::Game::REQUEST_ACTIVITY_ENTER, eDirection::TO_CLIENT, "RequestActivityEnter", &ReadWith<GameMessages::RequestActivityEnter> },
 		{ MessageType::Game::REQUEST_ACTIVITY_EXIT, eDirection::TO_SERVER, "RequestActivityExit", &ReadWith<GameMessages::RequestActivityExit> },
+		{ MessageType::Game::ENABLE_ACTIVITY, eDirection::TO_CLIENT, "EnableActivity", &ReadWith<GameMessages::EnableActivity> },
+		{ MessageType::Game::CHOICE_BUILD_SELECTION_CONFIRMED, eDirection::TO_SERVER, "ChoiceBuildSelectionConfirmed", &ReadWith<GameMessages::ChoiceBuildSelectionConfirmed> },
 		{ MessageType::Game::SHOW_ACTIVITY_COUNTDOWN, eDirection::TO_CLIENT, "ShowActivityCountdown", &ReadWith<GameMessages::ShowActivityCountdown> },
 		{ MessageType::Game::MATCH_RESPONSE, eDirection::TO_CLIENT, "MatchResponse", &ReadWith<GameMessages::MatchResponse> },
 		{ MessageType::Game::MATCH_UPDATE, eDirection::TO_CLIENT, "MatchUpdate", &ReadWith<GameMessages::MatchUpdate> },

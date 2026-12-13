@@ -68,6 +68,7 @@ namespace {
 		{ SHOOTING_GALLERY_FIRE, Receive<ShootingGalleryFire>() },
 		{ PICKUP_ITEM, Receive<PickupItem>() },
 		{ REQUEST_ACTIVITY_EXIT, Receive<RequestActivityExit>() },
+		{ CHOICE_BUILD_SELECTION_CONFIRMED, Receive<ChoiceBuildSelectionConfirmed>() },
 
 		// Racing
 		{ MODULE_ASSEMBLY_QUERY_DATA, Receive<ModuleAssemblyQueryData>() },

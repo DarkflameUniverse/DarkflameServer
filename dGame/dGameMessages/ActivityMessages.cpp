@@ -64,6 +64,28 @@ namespace GameMessages {
 		return true;
 	}
 
+	void EnableActivity::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(bEnable);
+		bitStream.Write(bFail);
+	}
+
+	bool EnableActivity::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(bEnable));
+		VALIDATE_READ(bitStream.Read(bFail));
+		return true;
+	}
+
+	void ChoiceBuildSelectionConfirmed::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(index);
+		bitStream.Write(user);
+	}
+
+	bool ChoiceBuildSelectionConfirmed::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(index));
+		VALIDATE_READ(bitStream.Read(user));
+		return true;
+	}
+
 	void ShowActivityCountdown::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bPlayAdditionalSound);
 		bitStream.Write(bPlayCountdownSound);

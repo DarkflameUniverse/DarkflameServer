@@ -400,6 +400,13 @@
 			}
 		},
 		{
+			"lua": "ChoicebuildComplete", "struct": "ChoicebuildComplete", "callback": true,
+			"keys": {
+				"index": { "member": "index" },
+				"user": { "member": "user", "object": true }
+			}
+		},
+		{
 			"lua": "ChildLoaded", "struct": "ChildLoaded", "callback": true,
 			"keys": {
 				"childID": { "member": "childID", "object": true },

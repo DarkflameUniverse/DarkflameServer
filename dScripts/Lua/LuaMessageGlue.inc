@@ -745,6 +745,14 @@ namespace {
 		GameMessages::UpdateMissionTask m;
 		return Lua::Messages::SendFromLua(L, m, &ReadUpdateMissionTask, Lua::Messages::Route::BROADCAST);
 	}
+	void PushChoicebuildComplete(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ChoicebuildComplete&>(base);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.index);
+		lua_setfield(L, -2, "index");
+		Lua::Glue::PushObject(L, m.user);
+		lua_setfield(L, -2, "user");
+	}
 	void PushChildLoaded(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& m = static_cast<const GameMessages::ChildLoaded&>(base);
 		lua_createtable(L, 0, 2);
@@ -1797,6 +1805,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::OBJECT_LOADED, "onObjectLoaded", &PushObjectLoaded },
 		{ MessageType::Game::PROXIMITY_UPDATE, "onProximityUpdate", &PushProximityUpdate },
 		{ MessageType::Game::UPDATE_MISSION_TASK, "onUpdateMissionTask", &PushUpdateMissionTask },
+		{ MessageType::Game::CHOICEBUILD_COMPLETE, "onChoicebuildComplete", &PushChoicebuildComplete },
 		{ MessageType::Game::CHILD_LOADED, "onChildLoaded", &PushChildLoaded },
 		{ MessageType::Game::ACTIVITY_TIMER_UPDATE, "onActivityTimerUpdate", &PushActivityTimerUpdate },
 		{ MessageType::Game::ACTIVITY_TIMER_DONE, "onActivityTimerDone", &PushActivityTimerDone },

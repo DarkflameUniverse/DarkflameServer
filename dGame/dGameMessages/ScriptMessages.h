@@ -513,6 +513,14 @@ namespace GameMessages {
 		Entity* player{};
 	};
 
+	// A choice build's pick was built (server only, to the choice build's scripts): its index in the selections and the
+	// player who built it
+	struct ChoicebuildComplete : public GameMsg {
+		ChoicebuildComplete() : GameMsg(MessageType::Game::CHOICEBUILD_COMPLETE) {}
+		uint32_t index{};
+		LWOOBJID user{};
+	};
+
 	// A player started building the object's quick build
 	struct RebuildStart : public GameMsg {
 		RebuildStart() : GameMsg(MessageType::Game::REBUILD_START) {}
