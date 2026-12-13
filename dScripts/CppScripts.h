@@ -127,6 +127,13 @@ namespace CppScripts {
 		 */
 		virtual void RegisterMessages(ScriptRegistrar& registrar) {}
 
+		// The script state machine's messages by name ("TimerDone"), as AddMessage lists them: a script that can
+		// hear them registers its handler for each it knows, and logs the rest
+		virtual void RegisterNamedMessages(const std::vector<std::string>& names, ScriptRegistrar& registrar) {}
+
+		// A state's onEnter / onExit: function of the script's global table named table, called with (self)
+		virtual void OnStateFunction(Entity& self, const std::string& table, const char* function) {}
+
 		/**
 		 * Invoked one frame after the script is loaded.
 		 *

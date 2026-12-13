@@ -1831,3 +1831,101 @@ self:TransferToZone{ zoneID = 1200 }
 	start.target = OBJECT;
 	EXPECT_PACKET_EQ(StructPacket(start), PacketTestUtils::FromCapture(sent[0]));
 }
+
+// The script state machine (state.lua's calls): before AddMessage begins it, SetState and messages are refused;
+// SetState runs the old state's onExit (once one was entered) and the new one's onEnter, clearing the sub-state
+// without its onExit; a message goes to the sub-state's table, then the state's, then the global function. A message
+// only a state handles is heard once AddMessage names it.
+TEST_F(LuaMessageTests, StateMachineDispatch) {
+	auto* const script = Attach("L_StateMachine", R"(
+trace = ""
+function note(text) trace = trace .. text .. ";" end
+StateA = {
+	onEnter = function(self) note("enterA") end,
+	onExit = function(self) note("exitA") end,
+	onTimerDone = function(self, msg) note("A:" .. msg.name) end,
+	onNotifyObject = function(self, msg) note("A:notify " .. msg.name) end,
+}
+StateB = {
+	onEnter = function(self) note("enterB") end,
+	onExit = function(self) note("exitB") end,
+}
+SubB1 = {
+	onEnter = function(self) note("enterB1") end,
+	onExit = function(self) note("exitB1") end,
+	onTimerDone = function(self, msg) note("B1:" .. msg.name) end,
+}
+function onTimerDone(self, msg) note("G:" .. msg.name) end
+)");
+	ASSERT_NE(script, nullptr);
+	auto* const scriptComponent = object->GetComponent<ScriptComponent>();
+	const auto timer = [this](const std::string& name) {
+		GameMessages::TimerDone done;
+		done.target = OBJECT;
+		done.name = name;
+		object->HandleMsg(done);
+	};
+	Call(*script, R"(
+self:UseStateMachine{}
+self:AddState{ functionName = "StateA", stateName = "A" }
+self:AddState{ functionName = "StateB", stateName = "B" }
+self:AddSubState{ functionName = "SubB1", subStateName = "B1" }
+self:SetState{ stateName = "A" }
+)");
+	timer("t0");
+	Call(*script, R"(
+self:AddMessage{ messageName = "onTimerDone:onNotifyObject:onTimerDone:onNoSuchThing" }
+self:SetState{ stateName = "A" }
+)");
+	timer("t1");
+	Call(*script, R"(
+self:NotifyObject{ name = "hi" }
+self:SetState{ stateName = "B" }
+self:SetSubState{ subStateName = "B1" }
+)");
+	timer("t2");
+	Call(*script, R"(
+self:SetState{ stateName = "Nope" }
+self:SetSubState{ subStateName = "Nope" }
+self:SetState{ stateName = "B" }
+)");
+	timer("t3");
+	Call(*script, "self:SetVar(\"trace\", trace)\n");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"trace"), u"enterA;A:t1;A:notify hi;exitA;enterB;enterB1;B1:t2;exitB;enterB;G:t3;");
+	ASSERT_NE(scriptComponent->GetStateMachine(), nullptr);
+	EXPECT_TRUE(scriptComponent->GetStateMachine()->begun);
+	EXPECT_EQ(scriptComponent->GetStateMachine()->messages, (std::vector<std::string>{ "NoSuchThing", "NotifyObject", "TimerDone" }));
+}
+
+// BouncePlayer is not sent to clients; PlayCinematic goes to the player's own client; PropertyGetState answers with
+// the zone's property (none here); GAMEOBJ:GetControlledID() is no object on a server
+TEST_F(LuaMessageTests, BounceCinematicPropertyAndControlledID) {
+	auto* const script = Attach("L_Cinematic", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:SetVar("bounced", player:BouncePlayer{ niDestPt = { x = 1, y = 2, z = 3 }, fSpeed = 10, ObjIDBouncer = self }.bounceSuccess)
+player:PlayCinematic{ pathName = "binoc_1", leadIn = 0.5, lockPlayer = false, bSendServerNotify = true }
+local state = self:PropertyGetState{}
+self:SetVar("rented", state.rented)
+self:SetVar("owner", state.ownerID == nil)
+self:SetVar("controlled", GAMEOBJ:GetControlledID():Exists())
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_FALSE(object->GetVar<bool>(u"bounced"));
+	EXPECT_FALSE(object->GetVar<bool>(u"rented"));
+	EXPECT_TRUE(object->GetVar<bool>(u"owner"));
+	EXPECT_FALSE(object->GetVar<bool>(u"controlled"));
+	ASSERT_EQ(sent.size(), 1u);
+	GameMessages::PlayCinematic cinematic;
+	cinematic.target = PLAYER;
+	cinematic.pathName = u"binoc_1";
+	cinematic.leadIn = 0.5f;
+	cinematic.lockPlayer = false;
+	cinematic.bSendServerNotify = true;
+	EXPECT_PACKET_EQ(StructPacket(cinematic), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
+}

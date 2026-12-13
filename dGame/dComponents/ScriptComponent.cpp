@@ -66,6 +66,12 @@ ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID, cons
 	Component::RegisterMsg(&ScriptComponent::MsgCinematicUpdate);
 	Component::RegisterMsg(&ScriptComponent::MsgEmoteReceived);
 	Component::RegisterMsg(&ScriptComponent::MsgUseStateMachine);
+	Component::RegisterMsg(&ScriptComponent::MsgAddState);
+	Component::RegisterMsg(&ScriptComponent::MsgAddSubState);
+	Component::RegisterMsg(&ScriptComponent::MsgAddMessage);
+	Component::RegisterMsg(&ScriptComponent::MsgSetState);
+	Component::RegisterMsg(&ScriptComponent::MsgSetSubState);
+	Component::RegisterMsg(&ScriptComponent::MsgUseStateLogger);
 }
 
 ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
@@ -83,6 +89,12 @@ ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID) : Co
 	Component::RegisterMsg(&ScriptComponent::MsgCinematicUpdate);
 	Component::RegisterMsg(&ScriptComponent::MsgEmoteReceived);
 	Component::RegisterMsg(&ScriptComponent::MsgUseStateMachine);
+	Component::RegisterMsg(&ScriptComponent::MsgAddState);
+	Component::RegisterMsg(&ScriptComponent::MsgAddSubState);
+	Component::RegisterMsg(&ScriptComponent::MsgAddMessage);
+	Component::RegisterMsg(&ScriptComponent::MsgSetState);
+	Component::RegisterMsg(&ScriptComponent::MsgSetSubState);
+	Component::RegisterMsg(&ScriptComponent::MsgUseStateLogger);
 }
 
 // The ScriptComponent row's server and client scripts (a character has neither)
@@ -358,10 +370,131 @@ bool ScriptComponent::MsgEmoteReceived(GameMessages::EmoteReceived& msg) {
 }
 
 bool ScriptComponent::MsgUseStateMachine(GameMessages::UseStateMachine& msg) {
-	if (m_UsesStateMachine) {
+	if (m_StateMachine) {
 		LOG("Attempted to create multiple state machines (object %llu)", m_Parent->GetObjectID());
 		return true;
 	}
-	m_UsesStateMachine = true;
+	m_StateMachine = std::make_unique<StateMachine>();
 	return true;
+}
+
+bool ScriptComponent::MsgAddState(GameMessages::AddState& msg) {
+	if (!m_StateMachine) m_StateMachine = std::make_unique<StateMachine>();
+	auto& machine = *m_StateMachine;
+	if (std::ranges::any_of(machine.states, [&msg](const auto& state) { return state.name == msg.stateName; })) {
+		LOG("Adding state %s more than once (object %llu)", msg.stateName.c_str(), m_Parent->GetObjectID());
+		return true;
+	}
+	machine.states.push_back({ msg.stateName, msg.functionName, {} });
+	machine.lastAdded = static_cast<int32_t>(machine.states.size()) - 1;
+	machine.current = machine.lastAdded;
+	return true;
+}
+
+bool ScriptComponent::MsgAddSubState(GameMessages::AddSubState& msg) {
+	if (!m_StateMachine || m_StateMachine->lastAdded < 0) {
+		LOG("Adding sub-state %s before any state (object %llu)", msg.subStateName.c_str(), m_Parent->GetObjectID());
+		return true;
+	}
+	auto& subStates = m_StateMachine->states[m_StateMachine->lastAdded].subStates;
+	if (std::ranges::any_of(subStates, [&msg](const auto& sub) { return sub.first == msg.subStateName; })) {
+		LOG("Adding sub-state %s more than once (object %llu)", msg.subStateName.c_str(), m_Parent->GetObjectID());
+		return true;
+	}
+	subStates.emplace_back(msg.subStateName, msg.functionName);
+	return true;
+}
+
+bool ScriptComponent::MsgAddMessage(GameMessages::AddMessage& msg) {
+	if (!m_StateMachine) return true;
+	std::vector<std::string> names;
+	for (const auto& entry : GeneralUtils::SplitString(msg.messageName, ':')) {
+		// "onTimerDone" names TimerDone
+		if (entry.size() > 2) names.push_back(entry.substr(2));
+	}
+	std::ranges::sort(names);
+	names.erase(std::unique(names.begin(), names.end()), names.end());
+	if (m_Script) {
+		CppScripts::ScriptRegistrar registrar;
+		m_Script->RegisterNamedMessages(names, registrar);
+		for (const auto& entry : registrar.GetEntries()) {
+			if (FindHandler(entry.msgId)) continue;
+			m_Handlers.push_back(entry);
+			if (entry.msgId == MessageType::Game::REQUEST_USE) AddUseForwarder();
+			else if (!IsOwnerForwarded(entry.msgId)) AddForwarder(entry.msgId);
+		}
+	}
+	m_StateMachine->messages.insert(m_StateMachine->messages.end(), names.begin(), names.end());
+	m_StateMachine->begun = true;
+	return true;
+}
+
+bool ScriptComponent::MsgSetState(GameMessages::SetState& msg) {
+	if (!m_StateMachine || !m_StateMachine->begun) {
+		LOG("SetState -- You must call beginStateMachine to set the initial state (object %llu)", m_Parent->GetObjectID());
+		return true;
+	}
+	auto& machine = *m_StateMachine;
+	const auto it = std::ranges::find_if(machine.states, [&msg](const auto& state) { return state.name == msg.stateName; });
+	if (it == machine.states.end()) {
+		LOG("Attempting to set state to non-existent state named %s (object %llu)", msg.stateName.c_str(), m_Parent->GetObjectID());
+		return true;
+	}
+	if (machine.entered && machine.current >= 0 && m_Script) {
+		const auto old = machine.states[machine.current].functionName;
+		m_Script->OnStateFunction(*m_Parent, old, "onExit");
+	}
+	// The exit may have changed the machine (another SetState): this one still goes on
+	if (!m_StateMachine) return true;
+	machine.current = static_cast<int32_t>(std::distance(machine.states.begin(), it));
+	machine.currentSub = -1;
+	machine.entered = true;
+	if (machine.logging) LOG("***Set State to %s ***", msg.stateName.c_str());
+	if (m_Script) m_Script->OnStateFunction(*m_Parent, machine.states[machine.current].functionName, "onEnter");
+	return true;
+}
+
+bool ScriptComponent::MsgSetSubState(GameMessages::SetSubState& msg) {
+	if (!m_StateMachine || !m_StateMachine->begun) {
+		LOG("SetSubState -- You must call beginStateMachine to set the initial state (object %llu)", m_Parent->GetObjectID());
+		return true;
+	}
+	auto& machine = *m_StateMachine;
+	if (!machine.entered || machine.current < 0) {
+		LOG("Attempting to set a sub-state before any state was ever set (object %llu)", m_Parent->GetObjectID());
+		return true;
+	}
+	const auto& subStates = machine.states[machine.current].subStates;
+	const auto it = std::ranges::find_if(subStates, [&msg](const auto& sub) { return sub.first == msg.subStateName; });
+	if (it == subStates.end()) {
+		LOG("Attempting to set state to non-existent SUB-state named %s (object %llu)", msg.subStateName.c_str(), m_Parent->GetObjectID());
+		return true;
+	}
+	const auto index = static_cast<int32_t>(std::distance(subStates.begin(), it));
+	const auto functionName = it->second;
+	if (machine.currentSub >= 0 && m_Script) {
+		const auto old = subStates[machine.currentSub].second;
+		m_Script->OnStateFunction(*m_Parent, old, "onExit");
+	}
+	machine.currentSub = index;
+	if (machine.logging) LOG("---Set SUB-State to %s ---", msg.subStateName.c_str());
+	if (m_Script) m_Script->OnStateFunction(*m_Parent, functionName, "onEnter");
+	return true;
+}
+
+bool ScriptComponent::MsgUseStateLogger(GameMessages::UseStateLogger& msg) {
+	if (!m_StateMachine) m_StateMachine = std::make_unique<StateMachine>();
+	m_StateMachine->logging = true;
+	LOG("******Begin Logging state machine (object %llu)", m_Parent->GetObjectID());
+	return true;
+}
+
+std::optional<std::pair<std::string, std::string>> ScriptComponent::StateTables() const {
+	if (!m_StateMachine) return std::pair<std::string, std::string>{};
+	const auto& machine = *m_StateMachine;
+	if (!machine.begun || machine.current < 0) return std::nullopt;
+	const auto& state = machine.states[machine.current];
+	std::string sub;
+	if (machine.currentSub >= 0 && machine.currentSub < static_cast<int32_t>(state.subStates.size())) sub = state.subStates[machine.currentSub].second;
+	return std::pair<std::string, std::string>{ sub, state.functionName };
 }

@@ -181,13 +181,49 @@ bool LuaScript::HasFunction(const char* name) const {
 	return isFunction;
 }
 
-bool LuaScript::BeginCallback(const char* name, const Entity& self) {
+bool LuaScript::PushTableFunction(const std::string& table, const char* name) {
+	auto* const L = m_VM->State();
+	if (table.empty()) return false;
+	lua_getglobal(L, table.c_str());
+	if (!lua_istable(L, -1)) {
+		lua_pop(L, 1);
+		return false;
+	}
+	lua_getfield(L, -1, name);
+	if (!lua_isfunction(L, -1)) {
+		lua_pop(L, 2);
+		return false;
+	}
+	lua_remove(L, -2);
+	return true;
+}
+
+bool LuaScript::BeginCallback(const char* name, const Entity& self, const Lookup lookup, const std::string& table) {
 	if (m_Disabled || !m_VM || !m_VM->IsValid()) return false;
 	auto* const L = m_VM->State();
 	m_CallBase = lua_gettop(L);
 	try {
-		lua_getglobal(L, name);
-		if (!lua_isfunction(L, -1)) {
+		bool found = false;
+		if (lookup == Lookup::TABLE) {
+			found = PushTableFunction(table, name);
+		} else {
+			if (lookup == Lookup::MESSAGE) {
+				const auto* const component = const_cast<Entity&>(self).GetComponent<ScriptComponent>();
+				const auto tables = component ? component->StateTables() : std::optional<std::pair<std::string, std::string>>{};
+				if (component && !tables) {
+					LUA_LOG("Call SetState to set the initial state before sending any other messages to the state machine (%s, %s)", m_ScriptName.c_str(), name);
+					return false;
+				}
+				// The current sub-state's table, then the state's
+				if (tables) found = PushTableFunction(tables->first, name) || PushTableFunction(tables->second, name);
+			}
+			if (!found) {
+				lua_getglobal(L, name);
+				found = lua_isfunction(L, -1);
+				if (!found) lua_pop(L, 1);
+			}
+		}
+		if (!found) {
 			lua_settop(L, m_CallBase);
 			return false;
 		}
@@ -242,7 +278,22 @@ bool LuaScript::OnMessage(Entity& self, GameMessages::GameMsg& msg) {
 			callback->push(L, msg);
 			return 1;
 		},
-		0, [](lua_State*) { return true; });
+		0, [](lua_State*) { return true; }, Lookup::MESSAGE);
+}
+
+void LuaScript::RegisterNamedMessages(const std::vector<std::string>& names, CppScripts::ScriptRegistrar& registrar) {
+	for (const auto& name : names) {
+		const auto* const callback = FindByName(name);
+		if (!callback) {
+			LUA_LOG("Attempting to register non-existent message or message that is not Lua compatible %s (%s)", name.c_str(), m_ScriptName.c_str());
+			continue;
+		}
+		registrar.AddThunk(callback->id, &MessageThunk);
+	}
+}
+
+void LuaScript::OnStateFunction(Entity& self, const std::string& table, const char* function) {
+	CallCallback(function, self, [](lua_State*) { return 0; }, 0, [](lua_State*) { return true; }, Lookup::TABLE, table);
 }
 
 void LuaScript::OnNotification(Entity& self, Entity& target, GameMessages::GameMsg& msg) {

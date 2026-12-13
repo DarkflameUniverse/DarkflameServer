@@ -18,6 +18,7 @@
 #include "InventoryMessages.h"
 #include "LuaGlue.h"
 #include "Loot.h"
+#include "PropertyManagementComponent.h"
 #include "ObjectIDManager.h"
 
 namespace {
@@ -188,6 +189,22 @@ namespace {
 		GameMessages::DeliverLocally(loot);
 		loot.Send(ownerEntity->GetSystemAddress());
 		return 0;
+	}
+
+	// obj:PropertyGetState{}: a server-only message to a property plaque: the zone's property { propertyID, ownerID,
+	// rented } (IDs nil when there is none)
+	int MethodPropertyGetState(lua_State* L) {
+		CheckProxy(L, 1);
+		const auto* const property = PropertyManagementComponent::Instance();
+		const auto owner = property ? property->GetOwnerId() : LWOOBJID_EMPTY;
+		lua_createtable(L, 0, 3);
+		Lua::Glue::PushObject(L, property ? property->GetId() : LWOOBJID_EMPTY);
+		lua_setfield(L, -2, "propertyID");
+		Lua::Glue::PushObject(L, owner);
+		lua_setfield(L, -2, "ownerID");
+		lua_pushboolean(L, owner != LWOOBJID_EMPTY);
+		lua_setfield(L, -2, "rented");
+		return 1;
 	}
 
 	int UnknownMethod(lua_State* L) {
@@ -361,6 +378,7 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "GetLOT", &MethodGetLOT },
 		{ "GetRotation", &MethodGetRotation },
 		{ "DropLoot", &MethodDropLoot },
+		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },
 	};
 	for (const auto* m = methods; m->name; ++m) {

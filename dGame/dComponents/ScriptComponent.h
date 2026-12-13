@@ -11,6 +11,9 @@
 #include "GameMessages.h"
 #include <functional>
 #include <map>
+#include <memory>
+#include <optional>
+#include <vector>
 #include <string>
 #include "eReplicaComponentType.h"
 
@@ -18,6 +21,12 @@ struct ObjectLoadState;
 
 namespace GameMessages {
 	struct UseStateMachine;
+	struct AddState;
+	struct AddSubState;
+	struct AddMessage;
+	struct SetState;
+	struct SetSubState;
+	struct UseStateLogger;
 	struct RequestActivityExit;
 	struct MessageBoxRespond;
 	struct ChoiceBoxRespond;
@@ -173,9 +182,38 @@ public:
 	// An emote played at this object (OnEmoteReceived with the object that played it)
 	bool MsgEmoteReceived(GameMessages::EmoteReceived& msg);
 
+	// The script's state machine (state.lua). Once it exists, the script's messages go to the current sub-state's
+	// table, then the current state's, then the global function, the first that has it.
+	struct StateMachine {
+		struct State {
+			std::string name;
+			std::string functionName;
+			std::vector<std::pair<std::string, std::string>> subStates; // name, functionName
+		};
+		std::vector<State> states;
+		int32_t lastAdded{ -1 };
+		int32_t current{ -1 }; // AddState points it at the state it adds, without entering it
+		int32_t currentSub{ -1 };
+		bool entered{}; // a SetState has entered a state
+		bool begun{}; // AddMessage was sent
+		bool logging{};
+		std::vector<std::string> messages; // the names AddMessage registered
+	};
+
 	// The script asks for its state machine: made once, a second ask only logs
 	bool MsgUseStateMachine(GameMessages::UseStateMachine& msg);
-	bool UsesStateMachine() const { return m_UsesStateMachine; }
+	bool UsesStateMachine() const { return m_StateMachine != nullptr; }
+	const StateMachine* GetStateMachine() const { return m_StateMachine.get(); }
+	bool MsgAddState(GameMessages::AddState& msg);
+	bool MsgAddSubState(GameMessages::AddSubState& msg);
+	bool MsgAddMessage(GameMessages::AddMessage& msg);
+	bool MsgSetState(GameMessages::SetState& msg);
+	bool MsgSetSubState(GameMessages::SetSubState& msg);
+	bool MsgUseStateLogger(GameMessages::UseStateLogger& msg);
+
+	// Where a script message goes: the table of the current sub-state, then of the state (empty when there is none);
+	// nullopt when the machine refuses it (not begun, or no state yet)
+	std::optional<std::pair<std::string, std::string>> StateTables() const;
 
 	// A builder equipped or rotated a model on the property: the zone control's script hears of it
 	// (OnZonePropertyModelEquipped, OnZonePropertyModelRotated with the player). A client's message must go to the zone
@@ -215,7 +253,7 @@ private:
 	// The messages this component registered a forwarder for on the object
 	std::vector<MessageType::Game> m_ForwardedIds;
 	bool m_Started = false;
-	bool m_UsesStateMachine = false;
+	std::unique_ptr<StateMachine> m_StateMachine;
 
 	/**
 	 * The script attached to this entity

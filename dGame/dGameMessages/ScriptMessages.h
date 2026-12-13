@@ -313,6 +313,55 @@ namespace GameMessages {
 		UseStateMachine() : GameMsg(MessageType::Game::USE_STATE_MACHINE) {}
 	};
 
+	// The script state machine (state.lua): a state's functions are the fields of the global table functionName
+	struct AddState : public GameMsg {
+		AddState() : GameMsg(MessageType::Game::ADD_STATE) {}
+		std::string functionName;
+		std::string stateName;
+	};
+
+	// A sub-state of the state added last
+	struct AddSubState : public GameMsg {
+		AddSubState() : GameMsg(MessageType::Game::ADD_SUB_STATE) {}
+		std::string functionName;
+		std::string subStateName;
+	};
+
+	// The messages the machine's states handle ("onA:onB:..."); it begins the machine
+	struct AddMessage : public GameMsg {
+		AddMessage() : GameMsg(MessageType::Game::ADD_MESSAGE) {}
+		std::string messageName;
+	};
+
+	struct SetState : public GameMsg {
+		SetState() : GameMsg(MessageType::Game::SET_STATE) {}
+		std::string stateName;
+	};
+
+	struct SetSubState : public GameMsg {
+		SetSubState() : GameMsg(MessageType::Game::SET_SUB_STATE) {}
+		std::string subStateName;
+	};
+
+	// Bounces a player to niDestPt. Not sent to clients: the bounce is the client's own physics, so on the server
+	// it only reaches the target's handlers (bounceSuccess stays false without one)
+	struct BouncePlayer : public GameMsg {
+		BouncePlayer() : GameMsg(MessageType::Game::BOUNCE_PLAYER) {}
+		NiPoint3 niDestPt{};
+		float fSpeed{};
+		bool bUseHighArc{ true };
+		LWOOBJID ObjIDBouncer{};
+		bool disableMovement{};
+		bool bEffectOnlyOnObject{};
+		bool bStickLanding{};
+		bool bounceSuccess{}; // returned
+	};
+
+	// Logs the machine's state changes from then on
+	struct UseStateLogger : public GameMsg {
+		UseStateLogger() : GameMsg(MessageType::Game::USE_STATE_LOGGER) {}
+	};
+
 	// The activity's player limit and active flag, each only when its modify flag is set; activityID when not -1
 	struct SetActivityParams : public GameMsg {
 		SetActivityParams() : GameMsg(MessageType::Game::SET_ACTIVITY_PARAMS) {}

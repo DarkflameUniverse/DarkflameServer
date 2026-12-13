@@ -98,6 +98,13 @@ namespace {
 		return 1;
 	}
 
+	// GAMEOBJ:GetControlledID(): the object the local player controls, which a server doesn't have: a proxy of no
+	// object, so :Exists() is false
+	int GetControlledID(lua_State* L) {
+		Lua::Object::Push(L, LWOOBJID_EMPTY);
+		return 1;
+	}
+
 	// GAMEOBJ:GenerateSpawnedID(): a fresh object ID for something a script spawns (a drop's lootID), as text
 	int GenerateSpawnedID(lua_State* L) {
 		const auto id = std::to_string(ObjectIDManager::GenerateObjectID());
@@ -215,6 +222,7 @@ void Lua::Globals::Register(lua_State* L) {
 		{ "GetZoneControlID", &GetZoneControlID },
 		{ "DeleteObject", &DeleteObject },
 		{ "GenerateSpawnedID", &GenerateSpawnedID },
+		{ "GetControlledID", &GetControlledID },
 		{ nullptr, nullptr },
 	};
 	lua_newtable(L);

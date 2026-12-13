@@ -930,6 +930,61 @@
 			}
 		},
 		{
+			"lua": "AddState", "struct": "AddState", "send": true,
+			"keys": { "functionName": { "member": "functionName" }, "stateName": { "member": "stateName" } }
+		},
+		{
+			"lua": "AddSubState", "struct": "AddSubState", "send": true,
+			"keys": { "functionName": { "member": "functionName" }, "subStateName": { "member": "subStateName" } }
+		},
+		{
+			"lua": "AddMessage", "struct": "AddMessage", "send": true,
+			"keys": { "messageName": { "member": "messageName" } }
+		},
+		{
+			"lua": "SetState", "struct": "SetState", "send": true,
+			"keys": { "stateName": { "member": "stateName" } }
+		},
+		{
+			"lua": "SetSubState", "struct": "SetSubState", "send": true,
+			"keys": { "subStateName": { "member": "subStateName" } }
+		},
+		{
+			"lua": "UseStateLogger", "struct": "UseStateLogger", "send": true,
+			"keys": {}
+		},
+		{
+			"lua": "BouncePlayer", "struct": "BouncePlayer", "get": true,
+			"keys": {
+				"niDestPt": { "member": "niDestPt" },
+				"fSpeed": { "member": "fSpeed" },
+				"bUseHighArc": { "member": "bUseHighArc" },
+				"ObjIDBouncer": { "member": "ObjIDBouncer", "object": true },
+				"disableMovement": { "member": "disableMovement" },
+				"bEffectOnlyOnObject": { "member": "bEffectOnlyOnObject" },
+				"bStickLanding": { "member": "bStickLanding" },
+				"bounceSuccess": { "member": "bounceSuccess", "out": true }
+			}
+		},
+		{
+			"lua": "PlayCinematic", "struct": "PlayCinematic", "send": true, "route": "owner",
+			"keys": {
+				"pathName": { "member": "pathName" },
+				"leadIn": { "member": "leadIn" },
+				"endBehavior": { "member": "endBehavior" },
+				"skipIfSamePath": { "member": "skipIfSamePath" },
+				"lockPlayer": { "member": "lockPlayer" },
+				"leavePlayerLockedWhenFinished": { "member": "leavePlayerLockedWhenFinished" },
+				"hidePlayerDuringCine": { "member": "hidePlayerDuringCine" },
+				"result": { "member": "result" },
+				"startTimeAdvance": { "member": "startTimeAdvance" },
+				"allowGhostUpdates": { "member": "allowGhostUpdates" },
+				"bSendServerNotify": { "member": "bSendServerNotify" },
+				"bCloseMultiInteract": { "member": "bCloseMultiInteract" },
+				"bUseControlledObjectForAudioListener": { "member": "bUseControlledObjectForAudioListener" }
+			}
+		},
+		{
 			"lua": "StopMoving", "struct": "StopMoving", "send": true,
 			"keys": {}
 		},

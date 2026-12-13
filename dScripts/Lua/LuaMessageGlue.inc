@@ -1604,6 +1604,102 @@ namespace {
 		GameMessages::RequestActivityEnter m;
 		return Lua::Messages::SendFromLua(L, m, &ReadRequestActivityEnter, Lua::Messages::Route::SERVER);
 	}
+	void ReadAddState(lua_State* L, int32_t table, GameMessages::AddState& m) {
+		Lua::Glue::Read(L, table, "functionName", m.functionName);
+		Lua::Glue::Read(L, table, "stateName", m.stateName);
+	}
+	int SendAddState(lua_State* L) {
+		GameMessages::AddState m;
+		return Lua::Messages::SendFromLua(L, m, &ReadAddState, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadAddSubState(lua_State* L, int32_t table, GameMessages::AddSubState& m) {
+		Lua::Glue::Read(L, table, "functionName", m.functionName);
+		Lua::Glue::Read(L, table, "subStateName", m.subStateName);
+	}
+	int SendAddSubState(lua_State* L) {
+		GameMessages::AddSubState m;
+		return Lua::Messages::SendFromLua(L, m, &ReadAddSubState, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadAddMessage(lua_State* L, int32_t table, GameMessages::AddMessage& m) {
+		Lua::Glue::Read(L, table, "messageName", m.messageName);
+	}
+	int SendAddMessage(lua_State* L) {
+		GameMessages::AddMessage m;
+		return Lua::Messages::SendFromLua(L, m, &ReadAddMessage, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadSetState(lua_State* L, int32_t table, GameMessages::SetState& m) {
+		Lua::Glue::Read(L, table, "stateName", m.stateName);
+	}
+	int SendSetState(lua_State* L) {
+		GameMessages::SetState m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetState, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadSetSubState(lua_State* L, int32_t table, GameMessages::SetSubState& m) {
+		Lua::Glue::Read(L, table, "subStateName", m.subStateName);
+	}
+	int SendSetSubState(lua_State* L) {
+		GameMessages::SetSubState m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetSubState, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadUseStateLogger(lua_State* L, int32_t table, GameMessages::UseStateLogger& m) {
+	}
+	int SendUseStateLogger(lua_State* L) {
+		GameMessages::UseStateLogger m;
+		return Lua::Messages::SendFromLua(L, m, &ReadUseStateLogger, Lua::Messages::Route::BROADCAST);
+	}
+	int RequestBouncePlayer(lua_State* L) {
+		GameMessages::BouncePlayer m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "niDestPt", m.niDestPt);
+			Lua::Glue::Read(L, 2, "fSpeed", m.fSpeed);
+			Lua::Glue::Read(L, 2, "bUseHighArc", m.bUseHighArc);
+			Lua::Glue::ReadObject(L, 2, "ObjIDBouncer", m.ObjIDBouncer);
+			Lua::Glue::Read(L, 2, "disableMovement", m.disableMovement);
+			Lua::Glue::Read(L, 2, "bEffectOnlyOnObject", m.bEffectOnlyOnObject);
+			Lua::Glue::Read(L, 2, "bStickLanding", m.bStickLanding);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 8);
+		Lua::Glue::Push(L, m.niDestPt);
+		lua_setfield(L, -2, "niDestPt");
+		Lua::Glue::Push(L, m.fSpeed);
+		lua_setfield(L, -2, "fSpeed");
+		Lua::Glue::Push(L, m.bUseHighArc);
+		lua_setfield(L, -2, "bUseHighArc");
+		Lua::Glue::PushObject(L, m.ObjIDBouncer);
+		lua_setfield(L, -2, "ObjIDBouncer");
+		Lua::Glue::Push(L, m.disableMovement);
+		lua_setfield(L, -2, "disableMovement");
+		Lua::Glue::Push(L, m.bEffectOnlyOnObject);
+		lua_setfield(L, -2, "bEffectOnlyOnObject");
+		Lua::Glue::Push(L, m.bStickLanding);
+		lua_setfield(L, -2, "bStickLanding");
+		Lua::Glue::Push(L, m.bounceSuccess);
+		lua_setfield(L, -2, "bounceSuccess");
+		return 1;
+	}
+	void ReadPlayCinematic(lua_State* L, int32_t table, GameMessages::PlayCinematic& m) {
+		Lua::Glue::Read(L, table, "pathName", m.pathName);
+		Lua::Glue::Read(L, table, "leadIn", m.leadIn);
+		Lua::Glue::Read(L, table, "endBehavior", m.endBehavior);
+		Lua::Glue::Read(L, table, "skipIfSamePath", m.skipIfSamePath);
+		Lua::Glue::Read(L, table, "lockPlayer", m.lockPlayer);
+		Lua::Glue::Read(L, table, "leavePlayerLockedWhenFinished", m.leavePlayerLockedWhenFinished);
+		Lua::Glue::Read(L, table, "hidePlayerDuringCine", m.hidePlayerDuringCine);
+		Lua::Glue::Read(L, table, "result", m.result);
+		Lua::Glue::Read(L, table, "startTimeAdvance", m.startTimeAdvance);
+		Lua::Glue::Read(L, table, "allowGhostUpdates", m.allowGhostUpdates);
+		Lua::Glue::Read(L, table, "bSendServerNotify", m.bSendServerNotify);
+		Lua::Glue::Read(L, table, "bCloseMultiInteract", m.bCloseMultiInteract);
+		Lua::Glue::Read(L, table, "bUseControlledObjectForAudioListener", m.bUseControlledObjectForAudioListener);
+	}
+	int SendPlayCinematic(lua_State* L) {
+		GameMessages::PlayCinematic m;
+		return Lua::Messages::SendFromLua(L, m, &ReadPlayCinematic, Lua::Messages::Route::OWNER);
+	}
 	void ReadStopMoving(lua_State* L, int32_t table, GameMessages::StopMoving& m) {
 	}
 	int SendStopMoving(lua_State* L) {
@@ -1831,6 +1927,14 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "AddItemToInventory", &RequestAddItemToInventory },
 		{ "TransferToZone", &SendTransferToZone },
 		{ "RequestActivityEnter", &SendRequestActivityEnter },
+		{ "AddState", &SendAddState },
+		{ "AddSubState", &SendAddSubState },
+		{ "AddMessage", &SendAddMessage },
+		{ "SetState", &SendSetState },
+		{ "SetSubState", &SendSetSubState },
+		{ "UseStateLogger", &SendUseStateLogger },
+		{ "BouncePlayer", &RequestBouncePlayer },
+		{ "PlayCinematic", &SendPlayCinematic },
 		{ "StopMoving", &SendStopMoving },
 		{ "ResetMissions", &SendResetMissions },
 		{ "GoTo", &SendGoTo },

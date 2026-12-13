@@ -56,8 +56,13 @@ public:
 	 * many; readResults (if any) reads the nresults results. False when the script is disabled, doesn't define it, or
 	 * the call failed (which disables the script).
 	 */
+	// Where a callback's function is looked up: the global of its name; a message's, through the object's state
+	// machine when it has one (sub-state table, state table, global); or the field of one global table
+	enum class Lookup : uint8_t { GLOBAL, MESSAGE, TABLE };
+
 	template<typename PushArgs, typename ReadResults>
-	bool CallCallback(const char* name, const Entity& self, PushArgs&& pushArgs, int32_t nresults, ReadResults&& readResults);
+	bool CallCallback(const char* name, const Entity& self, PushArgs&& pushArgs, int32_t nresults, ReadResults&& readResults,
+		Lookup lookup = Lookup::GLOBAL, const std::string& table = {});
 	bool CallCallback(const char* name, const Entity& self) {
 		return CallCallback(name, self, [](lua_State*) { return 0; }, 0, [](lua_State*) { return true; });
 	}
@@ -67,6 +72,12 @@ public:
 
 	// A message the object heard: on<Name>(self, msg) with the message as a table
 	bool OnMessage(Entity& self, GameMessages::GameMsg& msg);
+
+	// The state machine's messages (AddMessage): a handler for each that has a Lua callback
+	void RegisterNamedMessages(const std::vector<std::string>& names, CppScripts::ScriptRegistrar& registrar) override;
+
+	// A state's onEnter / onExit: table.function(self)
+	void OnStateFunction(Entity& self, const std::string& table, const char* function) override;
 
 	// Equivalent to 'function onStartup(self)'
 	void OnStartup(Entity* self) override;
@@ -79,7 +90,9 @@ public:
 
 private:
 	// Pushes name and self for a callback call; false (nothing pushed) when the script can't take it
-	bool BeginCallback(const char* name, const Entity& self);
+	bool BeginCallback(const char* name, const Entity& self, Lookup lookup = Lookup::GLOBAL, const std::string& table = {});
+	// Pushes table[name] when it is a function (true), else leaves the stack as it was
+	bool PushTableFunction(const std::string& table, const char* name);
 	// Runs the call BeginCallback set up, with nargs more arguments; disables the script on failure
 	bool FinishCallback(const char* name, const Entity& self, int32_t nargs, int32_t nresults);
 	void EndCallback(int32_t nresults);
@@ -106,8 +119,15 @@ private:
 };
 
 template<typename PushArgs, typename ReadResults>
-bool LuaScript::CallCallback(const char* name, const Entity& self, PushArgs&& pushArgs, int32_t nresults, ReadResults&& readResults) {
-	if (!BeginCallback(name, self)) return false;
+bool LuaScript::CallCallback(const char* name, const Entity& self, PushArgs&& pushArgs, int32_t nresults, ReadResults&& readResults,
+	const Lookup lookup, const std::string& table) {
+	// A callback can run inside another (a SetState sent from a handler): the outer call's base comes back after
+	struct BaseGuard {
+		int32_t& base;
+		int32_t saved;
+		~BaseGuard() { base = saved; }
+	} guard{ m_CallBase, m_CallBase };
+	if (!BeginCallback(name, self, lookup, table)) return false;
 	int32_t nargs = 0;
 	try {
 		nargs = pushArgs(GetVM()->State());

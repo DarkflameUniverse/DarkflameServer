@@ -582,7 +582,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   UpdateActivityLeaderboard, RequestActivitySummaryLeaderboardData, GetParentObj, GetRebuildState, GetPossessor,
   GetMaxArmor, SetArmor, SetFaction, GetObjectDirectionVectors, Resurrect, ActivityStart, ServerSetUserCtrlCompPause,
   CheckListOfPreconditionsFromLua, CheckPrecondition, DropLoot, GAMEOBJ:GenerateSpawnedID, AddItemToInventory,
-  TransferToZone, RequestActivityEnter (+ onRequestActivityEnter).
+  TransferToZone, RequestActivityEnter (+ onRequestActivityEnter), the script state machine (AddState, AddSubState,
+  AddMessage, SetState, SetSubState, UseStateLogger: messages go to the sub-state, the state, then the global
+  handler), BouncePlayer, PlayCinematic, PropertyGetState, GAMEOBJ:GetControlledID.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
