@@ -9,6 +9,8 @@
 #include "PossessableComponent.h"
 #include "DestroyableComponent.h"
 #include "CombatMessages.h"
+#include "ObjectMessages.h"
+#include "GeneralUtils.h"
 
 #include "LuaMessageGlue.inc"
 
@@ -61,6 +63,13 @@ void Lua::Messages::SendLocal(GameMessages::GameMsg& msg) {
 void Lua::Messages::SendGet(GameMessages::GameMsg& msg) {
 	auto* const target = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
 	if (target) target->HandleMsg(msg);
+}
+
+void Lua::Messages::SetNameFromLua(GameMessages::SetName& msg) {
+	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+	if (!entity) return;
+	if (!entity->IsPlayer()) entity->SetVar<std::string>(u"npcName", GeneralUtils::UTF16ToWTF8(msg.name));
+	msg.Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
 void Lua::Messages::KillFromLua(GameMessages::Die& msg) {

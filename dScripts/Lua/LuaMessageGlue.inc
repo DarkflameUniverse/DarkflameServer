@@ -500,7 +500,7 @@ namespace {
 	}
 	int SendSetName(lua_State* L) {
 		GameMessages::SetName m;
-		return Lua::Messages::SendFromLua(L, m, &ReadSetName, Lua::Messages::Route::BROADCAST);
+		return Lua::Messages::SendFromLua(L, m, &ReadSetName, Lua::Messages::Route::BROADCAST, &Lua::Messages::SetNameFromLua);
 	}
 	void PushObjectLoaded(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& m = static_cast<const GameMessages::ObjectLoaded&>(base);

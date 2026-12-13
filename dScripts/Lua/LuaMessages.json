@@ -266,7 +266,7 @@
 			}
 		},
 		{
-			"lua": "SetName", "struct": "SetName", "send": true,
+			"lua": "SetName", "struct": "SetName", "send": true, "server": "SetNameFromLua",
 			"keys": { "name": { "member": "name" } }
 		},
 		{

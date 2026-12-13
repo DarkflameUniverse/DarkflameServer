@@ -11,6 +11,7 @@ namespace GameMessages {
 	struct GameMsg;
 	struct NetGameMsg;
 	struct Die;
+	struct SetName;
 	template<typename Msg> struct NetGameMsgEvent;
 }
 
@@ -93,4 +94,8 @@ namespace Lua::Messages {
 	// obj:Die{...}: the object dies on the server (its destroyable smashes it, with the killer, kill type, death type
 	// and direction), which sends Die to every client in range
 	void KillFromLua(GameMessages::Die& msg);
+
+	// obj:SetName{...}: the object keeps the name on the server (GetName answers with it, and clients that load the
+	// object later get it in its construction) and every client gets SetName
+	void SetNameFromLua(GameMessages::SetName& msg);
 }

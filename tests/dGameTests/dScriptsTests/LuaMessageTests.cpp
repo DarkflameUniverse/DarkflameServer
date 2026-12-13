@@ -716,6 +716,7 @@ TEST_F(LuaMessageTests, ZoneNotifySetNameAndRotation) {
 		Call(*script, "self:SetName{ name = 'Bob' }");
 	});
 	ASSERT_EQ(sent.size(), 2u);
+	EXPECT_EQ(object->GetVar<std::string>(u"npcName"), "Bob"); // GetName answers with it from now on
 	GameMessages::NotifyClientZoneObject notify;
 	notify.target = OBJECT;
 	notify.name = u"go";
