@@ -55,6 +55,11 @@ class PluginInterface;
 /// Most bytes of incoming split fragments and out of order packets one connection may hold. A peer that goes over is disconnected.
 /// Must stay well under 512MB so the reassembled bit length can't overflow.
 #define MAX_BUFFERED_RECEIVE_BYTES (32 * 1024 * 1024)
+
+/// How far ahead of the oldest missing reliable message number an incoming message may be. A peer that gets further ahead
+/// is disconnected. Each step costs one 8 byte slot in hasReceivedPacketQueue, held for up to 60 seconds, so this caps
+/// that queue at 512KB per connection (up to 1MB allocated). Upstream allowed 1000000 (8MB, up to 16MB allocated).
+#define MAX_RECEIVE_HOLE_COUNT 65536
 // END CUSTOM CODE
 #define RESEND_TREE_ORDER 32
 

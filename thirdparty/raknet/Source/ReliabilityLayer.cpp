@@ -641,12 +641,20 @@ bool ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer( const char *buffe
 			}
 			else // holeCount>=receivedPackets.Size()
 			{
-				if (holeCount > 1000000)
+				// BEGIN CUSTOM CODE
+				// Was 1000000, which let any peer make us hold up to 16MB per connection
+				if (holeCount > MAX_RECEIVE_HOLE_COUNT)
+				// END CUSTOM CODE
 				{
 #if defined(DEBUG_SPLIT_PACKET_PROBLEMS)
 					if (internalPacket->splitPacketCount>0)
 						printf("High hole count %i for split packet with ID %i\n",holeCount, internalPacket->splitPacketId);
 #endif
+
+					// BEGIN CUSTOM CODE
+					// The message was already acknowledged above, so dropping it would silently lose reliable data. Disconnect instead.
+					deadConnection = true;
+					// END CUSTOM CODE
 
 					// Would crash due to out of memory!
 					rakFree(internalPacket->data);
