@@ -4373,10 +4373,10 @@ void ProcessNetworkPacket( const unsigned int binaryAddress, const unsigned shor
 
 		if (length > 512)
 		{
-#if !defined(_XBOX360)
-			// Flood attack?  Unknown systems should never send more than a small amount of data. Do a short ban
-			rakPeer->AddToBanList(systemAddress.ToString(false), 10000);
-#endif
+			// BEGIN CUSTOM CODE
+			// Removed a 10 second ban of the sender's IP. The source address of a UDP datagram can be forged, and IsBanned
+			// runs before connected systems are looked up, so one forged datagram kicked every player on the target IP.
+			// END CUSTOM CODE
 			return;
 		}
 
@@ -4927,12 +4927,10 @@ bool RakPeer::RunUpdateCycle( void )
 					else
 					{
 						CloseConnectionInternal( systemAddress, false, true, 0 );
-#ifdef _DO_PRINTF
-						printf("Temporarily banning %i:%i for sending nonsense data\n", systemAddress.binaryAddress, systemAddress.port);
-#endif
-#if !defined(_XBOX360)
-						AddToBanList(systemAddress.ToString(false), remoteSystem->reliabilityLayer.GetTimeoutTime());
-#endif
+						// BEGIN CUSTOM CODE
+						// Removed a ban of the sender's IP for the connection timeout. An unverified sender's address can be forged,
+						// and the ban covered the whole IP, so it kicked every player on the target IP. Closing the connection is enough.
+						// END CUSTOM CODE
 
 						rakFree(data);
 					}
