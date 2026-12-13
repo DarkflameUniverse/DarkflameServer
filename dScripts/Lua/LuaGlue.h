@@ -11,6 +11,7 @@
 #include "lua.h"
 #include "NiPoint3.h"
 #include "NiQuaternion.h"
+#include "magic_enum.hpp"
 
 class Entity;
 
@@ -51,11 +52,29 @@ namespace Lua::Glue {
 	void ReadObject(lua_State* L, int32_t table, const char* key, LWOOBJID& value);
 	void ReadObject(lua_State* L, int32_t table, const char* key, Entity*& value);
 
-	// An enum goes through its integer
+	// The field's text when it is a string (an enum given by name, "PUSH" or "fromInteraction"); false otherwise
+	bool ReadName(lua_State* L, int32_t table, const char* key, std::string& name);
+	// Whether a name given in a script names the enum value: case and '_' are ignored
+	bool NameMatches(std::string_view given, std::string_view enumName);
+	// Raises the Lua error for an enum name that names no value
+	[[noreturn]] void UnknownName(lua_State* L, const char* key, const std::string& name);
+
+	// An enum goes through its integer, or is given by its name
 	template<typename E> requires std::is_enum_v<E>
 	void Push(lua_State* L, E value) { Push(L, static_cast<int32_t>(value)); }
 	template<typename E> requires std::is_enum_v<E>
 	void Read(lua_State* L, int32_t table, const char* key, E& value) {
+		// An enum only declared (enum class X : T;) has no names here: include its header before the glue
+		static_assert(magic_enum::enum_count<E>() > 0, "the enum's values must be visible to read it by name");
+		std::string name;
+		if (ReadName(L, table, key, name)) {
+			for (const auto& [entry, entryName] : magic_enum::enum_entries<E>()) {
+				if (!NameMatches(name, entryName)) continue;
+				value = entry;
+				return;
+			}
+			UnknownName(L, key, name);
+		}
 		auto number = static_cast<int32_t>(value);
 		Read(L, table, key, number);
 		value = static_cast<E>(number);

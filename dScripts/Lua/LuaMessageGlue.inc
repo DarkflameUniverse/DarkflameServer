@@ -986,6 +986,65 @@ namespace {
 		Lua::Glue::Push(L, m.timeElapsed);
 		lua_setfield(L, -2, "timeElapsed");
 	}
+	void ReadTerminateInteraction(lua_State* L, int32_t table, GameMessages::TerminateInteraction& m) {
+		Lua::Glue::ReadObject(L, table, "ObjIDTerminator", m.terminator);
+		Lua::Glue::Read(L, table, "type", m.type);
+	}
+	int SendTerminateInteraction(lua_State* L) {
+		GameMessages::TerminateInteraction m;
+		return Lua::Messages::SendFromLua(L, m, &ReadTerminateInteraction, Lua::Messages::Route::OWNER);
+	}
+	void ReadDisplayChatBubble(lua_State* L, int32_t table, GameMessages::DisplayChatBubble& m) {
+		Lua::Glue::Read(L, table, "wsText", m.wsText);
+	}
+	int SendDisplayChatBubble(lua_State* L) {
+		GameMessages::DisplayChatBubble m;
+		return Lua::Messages::SendFromLua(L, m, &ReadDisplayChatBubble, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadDisplayMessageBox(lua_State* L, int32_t table, GameMessages::DisplayMessageBox& m) {
+		Lua::Glue::Read(L, table, "bShow", m.bShow);
+		Lua::Glue::ReadObject(L, table, "callbackClient", m.callbackClient);
+		Lua::Glue::Read(L, table, "identifier", m.identifier);
+		Lua::Glue::Read(L, table, "imageID", m.imageID);
+		Lua::Glue::Read(L, table, "text", m.text);
+		Lua::Glue::Read(L, table, "userData", m.userData);
+	}
+	int SendDisplayMessageBox(lua_State* L) {
+		GameMessages::DisplayMessageBox m;
+		return Lua::Messages::SendFromLua(L, m, &ReadDisplayMessageBox, Lua::Messages::Route::OWNER);
+	}
+	void ReadSetStunned(lua_State* L, int32_t table, GameMessages::SetStunned& m) {
+		Lua::Glue::ReadObject(L, table, "Originator", m.Originator);
+		Lua::Glue::Read(L, table, "StateChangeType", m.StateChangeType);
+		Lua::Glue::Read(L, table, "bCantAttack", m.bCantAttack);
+		Lua::Glue::Read(L, table, "bCantEquip", m.bCantEquip);
+		Lua::Glue::Read(L, table, "bCantInteract", m.bCantInteract);
+		Lua::Glue::Read(L, table, "bCantJump", m.bCantJump);
+		Lua::Glue::Read(L, table, "bCantMove", m.bCantMove);
+		Lua::Glue::Read(L, table, "bCantTurn", m.bCantTurn);
+		Lua::Glue::Read(L, table, "bCantUseItem", m.bCantUseItem);
+		Lua::Glue::Read(L, table, "bDontTerminateInteract", m.bDontTerminateInteract);
+		Lua::Glue::Read(L, table, "bIgnoreImmunity", m.bIgnoreImmunity);
+	}
+	int SendSetStunned(lua_State* L) {
+		GameMessages::SetStunned m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetStunned, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadPlayNDAudioEmitter(lua_State* L, int32_t table, GameMessages::PlayNDAudioEmitter& m) {
+		Lua::Glue::Read(L, table, "m_NDAudioEventGUID", m.NDAudioEventGUID);
+		Lua::Glue::Read(L, table, "m_NDAudioMetaEventName", m.NDAudioMetaEventName);
+	}
+	int SendPlayNDAudioEmitter(lua_State* L) {
+		GameMessages::PlayNDAudioEmitter m;
+		return Lua::Messages::SendFromLua(L, m, &ReadPlayNDAudioEmitter, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadPlay2DAmbientSound(lua_State* L, int32_t table, GameMessages::Play2DAmbientSound& m) {
+		Lua::Glue::Read(L, table, "m_NDAudioEventGUID", m.audioGUID);
+	}
+	int SendPlay2DAmbientSound(lua_State* L) {
+		GameMessages::Play2DAmbientSound m;
+		return Lua::Messages::SendFromLua(L, m, &ReadPlay2DAmbientSound, Lua::Messages::Route::OWNER);
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -1075,6 +1134,12 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "ActivityTimerStopAllTimers", &SendActivityTimerStopAllTimers },
 		{ "ActivityTimerReset", &SendActivityTimerReset },
 		{ "ActivityTimerModify", &SendActivityTimerModify },
+		{ "TerminateInteraction", &SendTerminateInteraction },
+		{ "DisplayChatBubble", &SendDisplayChatBubble },
+		{ "DisplayMessageBox", &SendDisplayMessageBox },
+		{ "SetStunned", &SendSetStunned },
+		{ "PlayNDAudioEmitter", &SendPlayNDAudioEmitter },
+		{ "Play2DAmbientSound", &SendPlay2DAmbientSound },
 	};
 	return methods;
 }

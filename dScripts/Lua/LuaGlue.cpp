@@ -1,6 +1,10 @@
 #include "LuaGlue.h"
 
+#include <cctype>
+#include <cstdlib>
 #include <set>
+
+#include "lauxlib.h"
 
 #include "Entity.h"
 #include "GeneralUtils.h"
@@ -200,4 +204,31 @@ void Lua::Glue::ReadObject(lua_State* L, int32_t table, const char* key, Entity*
 	if (!Field(L, table, key)) return;
 	value = Lua::Object::ToEntity(L, -1);
 	lua_pop(L, 1);
+}
+
+bool Lua::Glue::ReadName(lua_State* L, int32_t table, const char* key, std::string& name) {
+	if (!Field(L, table, key)) return false;
+	const bool text = lua_type(L, -1) == LUA_TSTRING;
+	if (text) name.assign(lua_tostring(L, -1), lua_objlen(L, -1));
+	lua_pop(L, 1);
+	return text;
+}
+
+bool Lua::Glue::NameMatches(std::string_view given, std::string_view enumName) {
+	const auto next = [](std::string_view text, size_t& i) -> int {
+		while (i < text.size() && text[i] == '_') i++;
+		return i < text.size() ? std::tolower(static_cast<unsigned char>(text[i++])) : -1;
+	};
+	size_t a = 0, b = 0;
+	while (true) {
+		const int x = next(given, a);
+		const int y = next(enumName, b);
+		if (x != y) return false;
+		if (x == -1) return true;
+	}
+}
+
+void Lua::Glue::UnknownName(lua_State* L, const char* key, const std::string& name) {
+	luaL_error(L, "%s: unknown value '%s'", key, name.c_str());
+	std::abort(); // luaL_error does not return
 }

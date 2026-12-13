@@ -14,6 +14,9 @@
 #include "ObjectMessages.h"
 #include "GeneralUtils.h"
 
+// The enums the glue reads by name (the message headers only declare them)
+#include "eStateChangeType.h"
+
 #include "LuaMessageGlue.inc"
 
 const Lua::Messages::Callback* Lua::Messages::FindCallback(MessageType::Game id) {

@@ -9,6 +9,8 @@
 #include "CharacterComponent.h"
 #include "CppScripts.h"
 #include "EffectsMessages.h"
+#include "eStateChangeType.h"
+#include "eTerminateType.h"
 #include "Entity.h"
 #include "EntityManager.h"
 #include "MovementMessages.h"
@@ -27,6 +29,11 @@
 #include "RenderComponent.h"
 #include "ProximityMonitorComponent.h"
 #include "ScriptedActivityComponent.h"
+#include "SkillComponent.h"
+#include "CDSkillBehaviorTable.h"
+#include "CDBehaviorTemplateTable.h"
+#include "CDBehaviorParameterTable.h"
+#include "CDObjectSkillsTable.h"
 #include "ActivityMessages.h"
 #include "ScriptMessages.h"
 #include "Lua/LuaEngine.h"
@@ -1138,4 +1145,114 @@ self:CastSkill{ skillID = 305 }
 	EXPECT_EQ(tether.tetherPt, NiPoint3(4.0f, 5.0f, 6.0f));
 	EXPECT_FLOAT_EQ(tether.radius, 12.0f);
 	EXPECT_DOUBLE_EQ(object->GetVar<double>(u"cooldown"), 1.5);
+}
+
+// GetSkillInfo reads the skill's SkillBehavior row (an unknown skill leaves 0); CastSkill casts it through the
+// object's skill component
+TEST_F(LuaMessageTests, SkillInfoAndCastSkill) {
+	CDClientDatabase::Connect(":memory:");
+	for (const auto* sql : {
+		"CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);",
+		"CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);",
+		"CREATE TABLE ObjectSkills (objectTemplate INTEGER, skillID INTEGER, castOnType INTEGER, AICombatWeight INTEGER);",
+		"CREATE TABLE SkillBehavior (skillID INTEGER, locStatus INTEGER, behaviorID INTEGER, imaginationcost INTEGER, cooldowngroup INTEGER, cooldown REAL, inNpcEditor INTEGER, skillIcon INTEGER, oomSkillID TEXT, oomBehaviorEffectID INTEGER, castTypeDesc INTEGER, imBonusUI INTEGER, lifeBonusUI INTEGER, armorBonusUI INTEGER, damageUI INTEGER, hideIcon INTEGER, localize INTEGER, gate_version TEXT, cancelType INTEGER);",
+		"CREATE TABLE BehaviorTemplate (behaviorID INTEGER, templateID INTEGER, effectID INTEGER, effectHandle TEXT);",
+		"CREATE TABLE BehaviorParameter (behaviorID INTEGER, parameterID TEXT, value REAL);",
+		"INSERT INTO SkillBehavior (skillID, behaviorID, imaginationcost, cooldowngroup, cooldown, cancelType) VALUES (90701, 900201, 3, 7, 1.5, 0);",
+		"INSERT INTO BehaviorTemplate VALUES (900201, 22, 0, '');",
+		"INSERT INTO BehaviorParameter VALUES (900201, 'armor', 1);",
+		}) {
+		CDClientDatabase::ExecuteDML(sql);
+	}
+	CDClientManager::GetTable<CDObjectSkillsTable>()->LoadValuesFromDatabase();
+	CDClientManager::GetTable<CDSkillBehaviorTable>()->LoadValuesFromDatabase();
+	CDClientManager::GetTable<CDBehaviorTemplateTable>()->LoadValuesFromDatabase();
+	CDClientManager::GetTable<CDBehaviorParameterTable>()->LoadValuesFromDatabase();
+	object->AddComponent<SkillComponent>(-1);
+	std::vector<uint32_t> cast;
+	object->RegisterMsg(MessageType::Game::CAST_SKILL, [&cast](GameMessages::GameMsg& msg) {
+		cast.push_back(static_cast<GameMessages::CastSkill&>(msg).skillID);
+		return true;
+	});
+	auto* const script = Attach("L_Skill", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local info = self:GetSkillInfo{ skillID = 90701 }
+self:SetVar("info", info.behaviorID .. "," .. info.imaginationCost .. "," .. info.cooldownGroup .. "," .. info.cooldown .. "," .. info.name)
+self:SetVar("unknown", self:GetSkillInfo{ skillID = 90799 }.behaviorID)
+self:CastSkill{ skillID = 90701, optionalTargetID = self }
+self:CastSkill{ skillID = 90799 }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"info"), u"900201,3,7,1.5,");
+	EXPECT_EQ(object->GetVar<uint64_t>(u"unknown"), 0u);
+	EXPECT_EQ(cast, std::vector<uint32_t>{ 90701 }); // the unknown skill has no behavior: no cast
+}
+
+// Enums are given by name (case and '_' ignored): SetStunned{ StateChangeType = "PUSH" }, TerminateInteraction{
+// type = 'fromInteraction' }; TerminateInteraction, DisplayMessageBox and Play2DAmbientSound go to the player's own
+// client, DisplayChatBubble, SetStunned and PlayNDAudioEmitter to everyone
+TEST_F(LuaMessageTests, StunsBubblesBoxesAndSounds) {
+	auto* const script = Attach("L_Stun", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:SetStunned{ StateChangeType = "PUSH", bCantMove = true, bCantTurn = true }
+self:DisplayChatBubble{ wsText = "hi" }
+player:TerminateInteraction{ type = 'fromInteraction', ObjIDTerminator = self }
+player:DisplayMessageBox{ bShow = true, imageID = 2, callbackClient = self, text = "go?", identifier = "box" }
+self:PlayNDAudioEmitter{ m_NDAudioEventGUID = "{abc}" }
+player:Play2DAmbientSound{ m_NDAudioEventGUID = "{def}" }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(sent.size(), 6u);
+
+	GameMessages::SetStunned stun;
+	stun.target = OBJECT;
+	stun.StateChangeType = eStateChangeType::PUSH;
+	stun.bCantMove = true;
+	stun.bCantTurn = true;
+	EXPECT_PACKET_EQ(StructPacket(stun), PacketTestUtils::FromCapture(sent[0]));
+	GameMessages::DisplayChatBubble bubble;
+	bubble.target = OBJECT;
+	bubble.wsText = u"hi";
+	EXPECT_PACKET_EQ(StructPacket(bubble), PacketTestUtils::FromCapture(sent[1]));
+	GameMessages::TerminateInteraction terminate(PLAYER, eTerminateType::FROM_INTERACTION, OBJECT);
+	EXPECT_PACKET_EQ(StructPacket(terminate), PacketTestUtils::FromCapture(sent[2]));
+	EXPECT_EQ(sent[2].sysAddr, ClientAddress());
+	GameMessages::DisplayMessageBox box;
+	box.target = PLAYER;
+	box.bShow = true;
+	box.imageID = 2;
+	box.callbackClient = OBJECT;
+	box.text = u"go?";
+	box.identifier = u"box";
+	EXPECT_PACKET_EQ(StructPacket(box), PacketTestUtils::FromCapture(sent[3]));
+	EXPECT_EQ(sent[3].sysAddr, ClientAddress());
+	GameMessages::PlayNDAudioEmitter emitter;
+	emitter.target = OBJECT;
+	emitter.NDAudioEventGUID = "{abc}";
+	EXPECT_PACKET_EQ(StructPacket(emitter), PacketTestUtils::FromCapture(sent[4]));
+	GameMessages::Play2DAmbientSound ambient;
+	ambient.target = PLAYER;
+	ambient.audioGUID = "{def}";
+	EXPECT_PACKET_EQ(StructPacket(ambient), PacketTestUtils::FromCapture(sent[5]));
+	EXPECT_EQ(sent[5].sysAddr, ClientAddress());
+}
+
+// An enum name that names no value is a Lua error, as the original glue raised it
+TEST_F(LuaMessageTests, UnknownEnumNameIsALuaError) {
+	auto* const script = Attach("L_BadEnum", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		auto* const vm = script->GetVM();
+		std::string error;
+		ASSERT_TRUE(vm->Load("local self = ...\nself:SetStunned{ StateChangeType = 'SIDEWAYS' }", "call", error));
+		Lua::Object::Push(vm->State(), object.get());
+		EXPECT_FALSE(vm->Call(1, 0, error));
+		EXPECT_NE(error.find("StateChangeType: unknown value 'SIDEWAYS'"), std::string::npos) << error;
+	});
+	EXPECT_TRUE(sent.empty());
 }

@@ -560,6 +560,59 @@
 				"name": { "member": "name" },
 				"timeElapsed": { "member": "timeElapsed" }
 			}
+		},
+		{
+			"lua": "TerminateInteraction", "struct": "TerminateInteraction", "send": true, "route": "owner",
+			"keys": {
+				"ObjIDTerminator": { "member": "terminator", "object": true },
+				"type": { "member": "type" }
+			}
+		},
+		{
+			"lua": "DisplayChatBubble", "struct": "DisplayChatBubble", "send": true,
+			"keys": {
+				"wsText": { "member": "wsText" }
+			}
+		},
+		{
+			"lua": "DisplayMessageBox", "struct": "DisplayMessageBox", "send": true, "route": "owner",
+			"keys": {
+				"bShow": { "member": "bShow" },
+				"callbackClient": { "member": "callbackClient", "object": true },
+				"identifier": { "member": "identifier" },
+				"imageID": { "member": "imageID" },
+				"text": { "member": "text" },
+				"userData": { "member": "userData" }
+			}
+		},
+		{
+			"lua": "SetStunned", "struct": "SetStunned", "send": true,
+			"keys": {
+				"Originator": { "member": "Originator", "object": true },
+				"StateChangeType": { "member": "StateChangeType" },
+				"bCantAttack": { "member": "bCantAttack" },
+				"bCantEquip": { "member": "bCantEquip" },
+				"bCantInteract": { "member": "bCantInteract" },
+				"bCantJump": { "member": "bCantJump" },
+				"bCantMove": { "member": "bCantMove" },
+				"bCantTurn": { "member": "bCantTurn" },
+				"bCantUseItem": { "member": "bCantUseItem" },
+				"bDontTerminateInteract": { "member": "bDontTerminateInteract" },
+				"bIgnoreImmunity": { "member": "bIgnoreImmunity" }
+			}
+		},
+		{
+			"lua": "PlayNDAudioEmitter", "struct": "PlayNDAudioEmitter", "send": true,
+			"keys": {
+				"m_NDAudioEventGUID": { "member": "NDAudioEventGUID" },
+				"m_NDAudioMetaEventName": { "member": "NDAudioMetaEventName" }
+			}
+		},
+		{
+			"lua": "Play2DAmbientSound", "struct": "Play2DAmbientSound", "send": true, "route": "owner",
+			"keys": {
+				"m_NDAudioEventGUID": { "member": "audioGUID" }
+			}
 		}
 	]
 }
