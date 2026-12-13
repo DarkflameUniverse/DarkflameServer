@@ -363,8 +363,9 @@ bool SkillComponent::CastSkill(const uint32_t skillId, LWOOBJID target, const LW
 
 	// if it's not in the cache look it up and cache it
 	if (pair == m_skillBehaviorCache.end()) {
-		auto skillTable = CDClientManager::GetTable<CDSkillBehaviorTable>();
-		behaviorId = skillTable->GetSkillByID(skillId).behaviorID;
+		// A skill with no SkillBehavior row has no behavior (the table answers an empty row for it)
+		const auto& skill = CDClientManager::GetTable<CDSkillBehaviorTable>()->GetSkillByID(skillId);
+		behaviorId = skill.skillID == skillId ? skill.behaviorID : -1;
 		m_skillBehaviorCache.insert_or_assign(skillId, behaviorId);
 	} else {
 		behaviorId = pair->second;

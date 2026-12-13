@@ -281,6 +281,23 @@ protected:
 	}
 };
 
+// A script's SetTetherPoint moves the leash point; a radius above 0 becomes the hard tether radius, 0 keeps it
+TEST_F(PhantomTargetsTests, SetTetherPointMovesTheLeash) {
+	const auto radius = combat->GetHardTetherRadius();
+	GameMessages::SetTetherPoint msg;
+	msg.target = OBJECT;
+	msg.tetherPt = NiPoint3(4.0f, 5.0f, 6.0f);
+	msg.radius = 0.0f;
+	EXPECT_TRUE(object->HandleMsg(msg));
+	EXPECT_EQ(combat->GetStartPosition(), NiPoint3(4.0f, 5.0f, 6.0f));
+	EXPECT_FLOAT_EQ(combat->GetHardTetherRadius(), radius);
+	msg.tetherPt = NiPoint3(1.0f, 0.0f, 0.0f);
+	msg.radius = 12.0f;
+	EXPECT_TRUE(object->HandleMsg(msg));
+	EXPECT_EQ(combat->GetStartPosition(), NiPoint3(1.0f, 0.0f, 0.0f));
+	EXPECT_FLOAT_EQ(combat->GetHardTetherRadius(), 12.0f);
+}
+
 TEST_F(PhantomTargetsTests, OnlyEnemiesAreTargets) {
 	object->OnCollisionPhantom(OTHER);
 	object->OnCollisionPhantom(OTHER);

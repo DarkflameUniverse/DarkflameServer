@@ -11,6 +11,7 @@
 #include "SimplePhysicsComponent.h"
 #include "Zone.h"
 #include "ZoneFile.h"
+#include "ScriptMessages.h"
 
 #include <vector>
 
@@ -357,4 +358,41 @@ TEST_F(MovementAIPathTest, MovementAIAndPathfindingSerializeNothing) {
 		pathfinding->Serialize(pathfindingBits, construction);
 		EXPECT_EQ(pathfindingBits.GetNumberOfBitsUsed(), 0u);
 	}
+}
+
+// A script's FollowWaypoints: bPaused pauses, a plain one resumes, bUseNewPath puts the object on the named path
+// from newStartingPoint, and one at the end of its path starts its attached path again
+TEST_F(MovementAIPathTest, FollowWaypointsPausesResumesAndChangesPath) {
+	AddPath(MakePath("FollowA", 4, PathBehavior::Once));
+	AddPath(MakePath("FollowB", 3, PathBehavior::Once));
+	Entity entity(320, info);
+	entity.SetVar<std::u16string>(u"attached_path", u"FollowB");
+	auto* const movement = Walker(entity);
+	const auto follow = [&](const bool paused, const bool newPath = false, const std::string& name = "", const int32_t start = 0) {
+		GameMessages::FollowWaypoints msg;
+		msg.target = entity.GetObjectID();
+		msg.bPaused = paused;
+		msg.bUseNewPath = newPath;
+		msg.newPathName = name;
+		msg.newStartingPoint = start;
+		EXPECT_TRUE(entity.HandleMsg(msg));
+	};
+
+	follow(false, true, "FollowA", 2);
+	Walk(*movement, 1.0f);
+	follow(true);
+	EXPECT_TRUE(movement->IsPaused());
+	const auto x = entity.GetPosition().x;
+	Walk(*movement, 5.0f);
+	EXPECT_NEAR(entity.GetPosition().x, x, 0.01f); // paused: it stays
+	follow(false);
+	EXPECT_FALSE(movement->IsPaused());
+	Walk(*movement, 30.0f);
+	EXPECT_EQ(reached, (std::vector<uint32_t>{ 2, 3 }));
+	ASSERT_TRUE(movement->AtFinalWaypoint());
+
+	reached.clear();
+	follow(false); // at the end: the attached path again, from its start
+	Walk(*movement, 60.0f);
+	EXPECT_EQ(reached, (std::vector<uint32_t>{ 0, 1, 2 }));
 }
