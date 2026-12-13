@@ -1,5 +1,6 @@
 set(DNETTESTS_SOURCES
 	"RakNetBitStreamTests.cpp"
+	"RakNetDataBlockEncryptorTests.cpp"
 	"RakNetPeerTests.cpp"
 	"RakNetReliabilityLayerTests.cpp"
 	"RakNetSystemAddressTests.cpp"
