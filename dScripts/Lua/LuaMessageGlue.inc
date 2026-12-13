@@ -1302,6 +1302,60 @@ namespace {
 		lua_setfield(L, -2, "bSucceeded");
 		return 1;
 	}
+	int RequestGetVersioningInfo(lua_State* L) {
+		GameMessages::GetVersioningInfo m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 3);
+		Lua::Glue::Push(L, m.bIsInternal);
+		lua_setfield(L, -2, "bIsInternal");
+		Lua::Glue::Push(L, m.iMajorRelease);
+		lua_setfield(L, -2, "iMajorRelease");
+		Lua::Glue::Push(L, m.iVersionRelease);
+		lua_setfield(L, -2, "iVersionRelease");
+		return 1;
+	}
+	void ReadUseStateMachine(lua_State* L, int32_t table, GameMessages::UseStateMachine& m) {
+	}
+	int SendUseStateMachine(lua_State* L) {
+		GameMessages::UseStateMachine m;
+		return Lua::Messages::SendFromLua(L, m, &ReadUseStateMachine, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadSetActivityParams(lua_State* L, int32_t table, GameMessages::SetActivityParams& m) {
+		Lua::Glue::Read(L, table, "modifyMaxUsers", m.modifyMaxUsers);
+		Lua::Glue::Read(L, table, "maxUsers", m.maxUsers);
+		Lua::Glue::Read(L, table, "modifyActivityActive", m.modifyActivityActive);
+		Lua::Glue::Read(L, table, "activityActive", m.activityActive);
+		Lua::Glue::Read(L, table, "activityID", m.activityID);
+	}
+	int SendSetActivityParams(lua_State* L) {
+		GameMessages::SetActivityParams m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetActivityParams, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadUpdateActivityLeaderboard(lua_State* L, int32_t table, GameMessages::UpdateActivityLeaderboard& m) {
+		Lua::Glue::ReadObject(L, table, "userID", m.userID);
+	}
+	int SendUpdateActivityLeaderboard(lua_State* L) {
+		GameMessages::UpdateActivityLeaderboard m;
+		return Lua::Messages::SendFromLua(L, m, &ReadUpdateActivityLeaderboard, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadRequestActivitySummaryLeaderboardData(lua_State* L, int32_t table, GameMessages::RequestActivitySummaryLeaderboardData& m) {
+		Lua::Glue::Read(L, table, "queryType", m.queryType);
+		Lua::Glue::Read(L, table, "weekly", m.weekly);
+		Lua::Glue::ReadObject(L, table, "target", m.targetID);
+		Lua::Glue::Read(L, table, "gameID", m.gameID);
+		Lua::Glue::Read(L, table, "resultsStart", m.resultsStart);
+		Lua::Glue::Read(L, table, "resultsEnd", m.resultsEnd);
+		Lua::Glue::ReadObject(L, table, "user", m.scriptUser);
+	}
+	int SendRequestActivitySummaryLeaderboardData(lua_State* L) {
+		GameMessages::RequestActivitySummaryLeaderboardData m;
+		return Lua::Messages::SendFromLua(L, m, &ReadRequestActivitySummaryLeaderboardData, Lua::Messages::Route::BROADCAST, &Lua::Messages::RequestLeaderboardFromLua);
+	}
 	void ReadStopMoving(lua_State* L, int32_t table, GameMessages::StopMoving& m) {
 	}
 	int SendStopMoving(lua_State* L) {
@@ -1508,6 +1562,11 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetImagination", &SendSetImagination },
 		{ "GetHasMission", &RequestGetHasMission },
 		{ "ChargeActivityCost", &RequestChargeActivityCost },
+		{ "GetVersioningInfo", &RequestGetVersioningInfo },
+		{ "UseStateMachine", &SendUseStateMachine },
+		{ "SetActivityParams", &SendSetActivityParams },
+		{ "UpdateActivityLeaderboard", &SendUpdateActivityLeaderboard },
+		{ "RequestActivitySummaryLeaderboardData", &SendRequestActivitySummaryLeaderboardData },
 		{ "StopMoving", &SendStopMoving },
 		{ "ResetMissions", &SendResetMissions },
 		{ "GoTo", &SendGoTo },

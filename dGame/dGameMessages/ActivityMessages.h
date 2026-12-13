@@ -135,6 +135,8 @@ namespace GameMessages {
 		int32_t resultsStart{ 0 }; // optional
 		LWOOBJID targetID{}; // "target" in the client; renamed so it doesn't hide NetGameMsg::target
 		bool weekly{};
+		// Not on the wire: the player a server script asks for (its "user" key)
+		LWOOBJID scriptUser{};
 	};
 	using RequestActivitySummaryLeaderboardDataEvent = NetGameMsgEvent<RequestActivitySummaryLeaderboardData>;
 

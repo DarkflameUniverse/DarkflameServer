@@ -300,6 +300,35 @@ namespace GameMessages {
 		std::string pathType;
 	};
 
+	// Which build the object runs in: bIsInternal only on an internal build, and the build's release pair
+	struct GetVersioningInfo : public GameMsg {
+		GetVersioningInfo() : GameMsg(MessageType::Game::GET_VERSIONING_INFO) {}
+		bool bIsInternal{}; // returned
+		int32_t iMajorRelease{}; // returned
+		int32_t iVersionRelease{}; // returned
+	};
+
+	// The object's script component makes its state machine (once)
+	struct UseStateMachine : public GameMsg {
+		UseStateMachine() : GameMsg(MessageType::Game::USE_STATE_MACHINE) {}
+	};
+
+	// The activity's player limit and active flag, each only when its modify flag is set; activityID when not -1
+	struct SetActivityParams : public GameMsg {
+		SetActivityParams() : GameMsg(MessageType::Game::SET_ACTIVITY_PARAMS) {}
+		bool modifyMaxUsers{};
+		int32_t maxUsers{};
+		bool modifyActivityActive{};
+		bool activityActive{};
+		int32_t activityID{ -1 };
+	};
+
+	// The activity saves the user's activity values to its leaderboard
+	struct UpdateActivityLeaderboard : public GameMsg {
+		UpdateActivityLeaderboard() : GameMsg(MessageType::Game::UPDATE_ACTIVITY_LEADERBOARD) {}
+		LWOOBJID userID{};
+	};
+
 	// The movement AI stops where it is
 	struct StopMoving : public GameMsg {
 		StopMoving() : GameMsg(MessageType::Game::STOP_MOVING) {}

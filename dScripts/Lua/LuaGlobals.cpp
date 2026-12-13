@@ -11,6 +11,7 @@
 #include "LuaObject.h"
 #include "LuaScript.h"
 #include "dZoneManager.h"
+#include "Zone.h"
 #include "EntityInfo.h"
 #include "LuaGlue.h"
 #include "GeneralUtils.h"
@@ -93,6 +94,29 @@ namespace {
 			return 1;
 		}
 		Lua::Object::Push(L, ids.front());
+		return 1;
+	}
+
+	// LEVEL:GetPathWaypoints(pathName): the level path's waypoints in order, 1-based, each { pos = {x,y,z},
+	// rot = {x,y,z,w} }. For a path the level doesn't have it gives back the name it was asked for, as the live game did
+	int GetPathWaypoints(lua_State* L) {
+		const char* name = luaL_checkstring(L, 2);
+		const auto* const zone = Game::zoneManager ? Game::zoneManager->GetZone() : nullptr;
+		const auto* const path = zone ? zone->GetPath(name) : nullptr;
+		if (!path) {
+			lua_pushvalue(L, 2);
+			return 1;
+		}
+		lua_createtable(L, static_cast<int32_t>(path->pathWaypoints.size()), 0);
+		int32_t index = 0;
+		for (const auto& waypoint : path->pathWaypoints) {
+			lua_createtable(L, 0, 2);
+			Lua::Glue::Push(L, waypoint.position);
+			lua_setfield(L, -2, "pos");
+			Lua::Glue::Push(L, waypoint.rotation);
+			lua_setfield(L, -2, "rot");
+			lua_rawseti(L, -2, ++index);
+		}
 		return 1;
 	}
 
@@ -191,6 +215,7 @@ void Lua::Globals::Register(lua_State* L) {
 	const luaL_Reg level[] = {
 		{ "GetSpawnerByName", &GetSpawnerByName },
 		{ "GetCurrentZoneID", &GetCurrentZoneID },
+		{ "GetPathWaypoints", &GetPathWaypoints },
 		{ nullptr, nullptr },
 	};
 	lua_newtable(L);

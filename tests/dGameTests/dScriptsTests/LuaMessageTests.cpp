@@ -22,6 +22,7 @@
 #include "Spawner.h"
 #include "SpawnerMessages.h"
 #include "dZoneManager.h"
+#include "Zone.h"
 #include "CDClientManager.h"
 #include "CDComponentsRegistryTable.h"
 #include "PossessableComponent.h"
@@ -31,6 +32,7 @@
 #include "RenderComponent.h"
 #include "ProximityMonitorComponent.h"
 #include "ScriptedActivityComponent.h"
+#include "GameDatabase/TestSQL/TestSQLDatabase.h"
 #include "SkillComponent.h"
 #include "CDSkillBehaviorTable.h"
 #include "CDBehaviorTemplateTable.h"
@@ -1527,4 +1529,113 @@ function WayPointEventFunc(self, name, value) end
 	object->SetVar<bool>(u"Set.SuspendLuaMovementAI", false);
 	plain->OnStartup(object.get());
 	EXPECT_FALSE(movement->GetScriptRunsWaypointActions());
+}
+
+// LEVEL:GetPathWaypoints(name): 1-based waypoints of the level path, each { pos, rot }; an unknown path gives back
+// its name
+TEST_F(LuaMessageTests, GetPathWaypointsListsThePath) {
+	ASSERT_NE(Game::zoneManager->GetZone(), nullptr);
+	Path path{};
+	path.pathName = "LuaWaypoints";
+	path.pathType = PathType::Movement;
+	for (int32_t i = 0; i < 3; i++) {
+		auto& waypoint = path.pathWaypoints.emplace_back();
+		waypoint.position = NiPoint3(static_cast<float>(i), 2.0f, -3.0f);
+		waypoint.rotation = NiQuaternion(0.5f, 0.5f, 0.5f, 0.5f);
+	}
+	path.waypointCount = 3;
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+	auto* const script = Attach("L_PathWaypoints", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local wps = LEVEL:GetPathWaypoints("LuaWaypoints")
+self:SetVar("count", #wps)
+self:SetVar("third", wps[3].pos.x .. "," .. wps[3].pos.y .. "," .. wps[3].pos.z .. "," .. wps[3].rot.w)
+self:SetVar("missing", LEVEL:GetPathWaypoints("NoSuchPath") == "NoSuchPath")
+)");
+	EXPECT_EQ(object->GetVar<uint64_t>(u"count"), 3u);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"third"), u"2,2,-3,0.5");
+	EXPECT_TRUE(object->GetVar<bool>(u"missing"));
+}
+
+// GetVersioningInfo: not an internal build, release 1.10; UseStateMachine makes the script component's state
+// machine once
+TEST_F(LuaMessageTests, VersioningInfoAndStateMachine) {
+	object->RegisterMsg(&Entity::MsgGetVersioningInfo);
+	auto* const script = Attach("L_Versioning", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	auto* const scriptComponent = object->GetComponent<ScriptComponent>();
+	ASSERT_NE(scriptComponent, nullptr);
+	EXPECT_FALSE(scriptComponent->UsesStateMachine());
+	Call(*script, R"(
+local info = self:GetVersioningInfo()
+self:SetVar("internal", info.bIsInternal)
+self:SetVar("release", info.iMajorRelease .. "/" .. info.iVersionRelease)
+self:UseStateMachine{}
+self:UseStateMachine()
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_FALSE(object->GetVar<bool>(u"internal"));
+	EXPECT_EQ(object->GetVar<std::u16string>(u"release"), u"1/10");
+	EXPECT_TRUE(scriptComponent->UsesStateMachine());
+}
+
+// SetActivityParams sets the player limit and the active flag only with their modify flags; UpdateActivityLeaderboard
+// saves the user's first three activity values
+TEST_F(LuaMessageTests, ActivityParamsAndLeaderboardUpdate) {
+	auto* const activity = object->AddComponent<ScriptedActivityComponent>(-1);
+	auto* const script = Attach("L_ActivityParams", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	auto& saved = static_cast<TestSQLDatabase*>(Database::Get())->m_SavedScores;
+	saved.clear();
+	Call(*script, R"(
+self:SetActivityParams{ maxUsers = 5, activityActive = true }
+)");
+	EXPECT_EQ(activity->GetMaxUsers(), -1);
+	EXPECT_FALSE(activity->IsActivityActive());
+	Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+local other = GAMEOBJ:GetObjectByID('1152921504606847074')
+self:SetActivityParams{ modifyMaxUsers = true, maxUsers = 1, modifyActivityActive = true, activityActive = true }
+self:AddActivityUser{ userID = player }
+self:AddActivityUser{ userID = other }
+self:SetActivityUserData{ userID = player, typeIndex = 0, value = 12 }
+self:SetActivityUserData{ userID = player, typeIndex = 2, value = 3 }
+self:UpdateActivityLeaderboard{ userID = player }
+self:UpdateActivityLeaderboard{ userID = other }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(activity->GetMaxUsers(), 1);
+	EXPECT_TRUE(activity->IsActivityActive());
+	// The limit of 1 kept the other out: only the player's score is saved
+	ASSERT_EQ(saved.size(), 1u);
+	EXPECT_EQ(saved[0].player, PLAYER);
+	EXPECT_EQ(saved[0].activity, static_cast<uint32_t>(activity->GetActivityID()));
+	EXPECT_FLOAT_EQ(saved[0].score.primaryScore, 12.0f);
+	EXPECT_FLOAT_EQ(saved[0].score.secondaryScore, 0.0f);
+	EXPECT_FLOAT_EQ(saved[0].score.tertiaryScore, 3.0f);
+}
+
+// RequestActivitySummaryLeaderboardData from a script: the leaderboard goes to the "user" player, else to the
+// object it is sent to when that is a player, else to target; nothing when none is a player
+TEST_F(LuaMessageTests, ScriptLeaderboardRequestGoesToThePlayer) {
+	auto* const script = Attach("L_Leaderboard", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:RequestActivitySummaryLeaderboardData{ user = player, target = self, queryType = 7, gameID = 5 }
+player:RequestActivitySummaryLeaderboardData{ target = self, queryType = 1, gameID = 5 }
+self:RequestActivitySummaryLeaderboardData{ target = player, gameID = 5 }
+self:RequestActivitySummaryLeaderboardData{ gameID = 5 }
+self:RequestActivitySummaryLeaderboardData{ user = self, target = player, gameID = 5 }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	const auto ids = GameMessageTestUtils::SentGameMessageIds(sent);
+	ASSERT_EQ(ids.size(), 3u);
+	for (uint32_t i = 0; i < sent.size(); i++) {
+		EXPECT_EQ(ids[i], MessageType::Game::SEND_ACTIVITY_SUMMARY_LEADERBOARD_DATA);
+		EXPECT_EQ(sent[i].sysAddr, ClientAddress());
+	}
 }

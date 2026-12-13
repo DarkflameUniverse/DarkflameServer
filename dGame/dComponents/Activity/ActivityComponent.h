@@ -28,6 +28,8 @@ namespace GameMessages {
 	struct ActivityTimerReset;
 	struct ActivityTimerModify;
 	struct ChargeActivityCost;
+	struct SetActivityParams;
+	struct UpdateActivityLeaderboard;
 };
 
 namespace ChatPackets {
@@ -200,6 +202,10 @@ public:
 	 */
 	int GetActivityID() { return m_ActivityInfo.ActivityID; }
 
+	// SetActivityParams: a set player limit (-1: the activity's teams decide) and the active flag
+	int32_t GetMaxUsers() const { return m_MaxUsers; }
+	bool IsActivityActive() const { return m_ActivityActive; }
+
 	// Whether or not team loot should be dropped on death for this activity
 	// if true, and a player is supposed to get loot, they are skipped
 	bool GetNoTeamLootOnDeath() const { return m_ActivityInfo.noTeamLootOnDeath; }
@@ -341,6 +347,10 @@ private:
 	bool MsgActivityTimerReset(GameMessages::ActivityTimerReset& msg);
 	bool MsgActivityTimerModify(GameMessages::ActivityTimerModify& msg);
 	bool MsgChargeActivityCost(GameMessages::ChargeActivityCost& msg);
+	bool MsgSetActivityParams(GameMessages::SetActivityParams& msg);
+	// Saves the user's first three activity values as the leaderboard's scores
+	bool MsgUpdateActivityLeaderboard(GameMessages::UpdateActivityLeaderboard& msg);
+
 
 	// A script's activity timer, in game seconds
 	struct ScriptTimer {
@@ -379,6 +389,10 @@ private:
 	 * The activity id
 	 */
 	int32_t m_ActivityID;
+
+	// SetActivityParams
+	int32_t m_MaxUsers{ -1 };
+	bool m_ActivityActive{};
 
 	/**
 	 * If the Activity info is dirty

@@ -17,6 +17,7 @@
 struct ObjectLoadState;
 
 namespace GameMessages {
+	struct UseStateMachine;
 	struct RequestActivityExit;
 	struct MessageBoxRespond;
 	struct ChoiceBoxRespond;
@@ -172,6 +173,10 @@ public:
 	// An emote played at this object (OnEmoteReceived with the object that played it)
 	bool MsgEmoteReceived(GameMessages::EmoteReceived& msg);
 
+	// The script asks for its state machine: made once, a second ask only logs
+	bool MsgUseStateMachine(GameMessages::UseStateMachine& msg);
+	bool UsesStateMachine() const { return m_UsesStateMachine; }
+
 	// A builder equipped or rotated a model on the property: the zone control's script hears of it
 	// (OnZonePropertyModelEquipped, OnZonePropertyModelRotated with the player). A client's message must go to the zone
 	// control and name the player that sent it, and that player must be able to build on the property.
@@ -210,6 +215,7 @@ private:
 	// The messages this component registered a forwarder for on the object
 	std::vector<MessageType::Game> m_ForwardedIds;
 	bool m_Started = false;
+	bool m_UsesStateMachine = false;
 
 	/**
 	 * The script attached to this entity

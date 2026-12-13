@@ -100,6 +100,24 @@ void Lua::Messages::CancelMissionFromLua(GameMessages::CancelMission& msg) {
 	msg.Send(entity->GetSystemAddress());
 }
 
+void Lua::Messages::RequestLeaderboardFromLua(GameMessages::RequestActivitySummaryLeaderboardData& msg) {
+	if (!Game::entityManager) return;
+	Entity* user = nullptr;
+	for (const auto id : { msg.scriptUser, msg.target, msg.targetID }) {
+		auto* const entity = id != LWOOBJID_EMPTY ? Game::entityManager->GetEntity(id) : nullptr;
+		if (entity && entity->IsPlayer()) {
+			user = entity;
+			break;
+		}
+		// A user that is named is the one asked for, player or not
+		if (id == msg.scriptUser && id != LWOOBJID_EMPTY) return;
+	}
+	if (!user) return;
+	msg.target = user->GetObjectID();
+	GameMessages::NetGameMsgEvent<GameMessages::RequestActivitySummaryLeaderboardData> event(msg);
+	user->HandleMsg(event);
+}
+
 void Lua::Messages::KillFromLua(GameMessages::Die& msg) {
 	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
 	if (!entity) return;

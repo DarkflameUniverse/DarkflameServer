@@ -60,6 +60,8 @@ ActivityComponent::ActivityComponent(Entity* parent, int32_t componentID) : Comp
 	RegisterMsg(&ActivityComponent::MsgActivityTimerReset);
 	RegisterMsg(&ActivityComponent::MsgActivityTimerModify);
 	RegisterMsg(&ActivityComponent::MsgChargeActivityCost);
+	RegisterMsg(&ActivityComponent::MsgSetActivityParams);
+	RegisterMsg(&ActivityComponent::MsgUpdateActivityLeaderboard);
 }
 
 /*
@@ -496,8 +498,8 @@ bool ScriptedActivityComponent::MsgMessageBoxRespond(GameMessages::NetGameMsgEve
 
 bool ActivityComponent::MsgAddActivityUser(GameMessages::AddActivityUser& msg) {
 	if (msg.userID == LWOOBJID_EMPTY || m_ActivityPlayers.contains(msg.userID)) return true;
-	const auto capacity = m_ActivityInfo.maxTeams * m_ActivityInfo.maxTeamSize;
-	if (capacity > 0 && m_ActivityPlayers.size() >= capacity) return true;
+	const auto capacity = m_MaxUsers >= 0 ? static_cast<uint32_t>(m_MaxUsers) : m_ActivityInfo.maxTeams * m_ActivityInfo.maxTeamSize;
+	if ((capacity > 0 || m_MaxUsers == 0) && m_ActivityPlayers.size() >= capacity) return true;
 	AddActivityPlayerData(msg.userID);
 	Game::entityManager->SerializeEntity(m_Parent);
 	return true;
@@ -648,5 +650,23 @@ void ActivityComponent::Run(const float deltaTime) {
 bool ActivityComponent::MsgChargeActivityCost(GameMessages::ChargeActivityCost& msg) {
 	auto* const user = Game::entityManager->GetEntity(msg.user);
 	msg.bSucceeded = user && TakeCost(user);
+	return true;
+}
+
+bool ActivityComponent::MsgSetActivityParams(GameMessages::SetActivityParams& msg) {
+	if (msg.modifyMaxUsers) m_MaxUsers = std::max(msg.maxUsers, 0);
+	if (msg.modifyActivityActive) m_ActivityActive = msg.activityActive;
+	if (msg.activityID != -1) {
+		m_ActivityID = msg.activityID;
+		LoadActivityData(m_ActivityID);
+		m_DirtyActivityInfo = true;
+		Game::entityManager->SerializeEntity(m_Parent);
+	}
+	return true;
+}
+
+bool ActivityComponent::MsgUpdateActivityLeaderboard(GameMessages::UpdateActivityLeaderboard& msg) {
+	if (!m_ActivityPlayers.contains(msg.userID)) return true;
+	LeaderboardManager::SaveScore(msg.userID, GetActivityID(), GetActivityValue(msg.userID, 0), GetActivityValue(msg.userID, 1), GetActivityValue(msg.userID, 2));
 	return true;
 }

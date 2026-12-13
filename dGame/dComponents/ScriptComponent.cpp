@@ -65,6 +65,7 @@ ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID, cons
 	Component::RegisterMsg(&ScriptComponent::MsgActivityStateChangeRequest);
 	Component::RegisterMsg(&ScriptComponent::MsgCinematicUpdate);
 	Component::RegisterMsg(&ScriptComponent::MsgEmoteReceived);
+	Component::RegisterMsg(&ScriptComponent::MsgUseStateMachine);
 }
 
 ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
@@ -81,6 +82,7 @@ ScriptComponent::ScriptComponent(Entity* parent, const int32_t componentID) : Co
 	Component::RegisterMsg(&ScriptComponent::MsgActivityStateChangeRequest);
 	Component::RegisterMsg(&ScriptComponent::MsgCinematicUpdate);
 	Component::RegisterMsg(&ScriptComponent::MsgEmoteReceived);
+	Component::RegisterMsg(&ScriptComponent::MsgUseStateMachine);
 }
 
 // The ScriptComponent row's server and client scripts (a character has neither)
@@ -352,5 +354,14 @@ bool ScriptComponent::MsgCinematicUpdate(GameMessages::NetGameMsgEvent<GameMessa
 
 bool ScriptComponent::MsgEmoteReceived(GameMessages::EmoteReceived& msg) {
 	CallScript(msg);
+	return true;
+}
+
+bool ScriptComponent::MsgUseStateMachine(GameMessages::UseStateMachine& msg) {
+	if (m_UsesStateMachine) {
+		LOG("Attempted to create multiple state machines (object %llu)", m_Parent->GetObjectID());
+		return true;
+	}
+	m_UsesStateMachine = true;
 	return true;
 }

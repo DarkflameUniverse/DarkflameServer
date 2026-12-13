@@ -15,6 +15,7 @@ namespace GameMessages {
 	struct CastSkillRequest;
 	struct ResetMissions;
 	struct CancelMission;
+	struct RequestActivitySummaryLeaderboardData;
 	template<typename Msg> struct NetGameMsgEvent;
 }
 
@@ -111,4 +112,8 @@ namespace Lua::Messages {
 	// player:CancelMission{ missionID, resetCompleted }: the player's mission is dropped on the server (with its
 	// completion, as the client forgets it whatever resetCompleted says) and their client gets CancelMission
 	void CancelMissionFromLua(GameMessages::CancelMission& msg);
+
+	// obj:RequestActivitySummaryLeaderboardData{...}: the leaderboard goes to the player it is for, as if that player
+	// had asked: the "user" key (a DLU extension; the stock glue has none), else obj when it is a player, else target
+	void RequestLeaderboardFromLua(GameMessages::RequestActivitySummaryLeaderboardData& msg);
 }

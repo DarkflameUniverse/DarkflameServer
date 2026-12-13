@@ -518,6 +518,7 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgSetRotation);
 	RegisterMsg(&Entity::MsgIsCharacter);
 	RegisterMsg(&Entity::MsgGetType);
+	RegisterMsg(&Entity::MsgGetVersioningInfo);
 	RegisterMsg(&Entity::MsgFaceTarget);
 	/**
 	 * Setup groups
@@ -1738,6 +1739,13 @@ bool Entity::MsgIsCharacter(GameMessages::IsCharacter& msg) {
 
 bool Entity::MsgGetType(GameMessages::GetType& msg) {
 	msg.objType = CDClientManager::GetTable<CDObjectsTable>()->GetByID(m_TemplateID).type;
+	return true;
+}
+
+bool Entity::MsgGetVersioningInfo(GameMessages::GetVersioningInfo& msg) {
+	msg.bIsInternal = false;
+	msg.iMajorRelease = 1;
+	msg.iVersionRelease = 10;
 	return true;
 }
 

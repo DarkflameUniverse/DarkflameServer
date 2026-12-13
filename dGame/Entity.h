@@ -43,6 +43,7 @@ namespace GameMessages {
 	struct SetRotation;
 	struct IsCharacter;
 	struct GetType;
+	struct GetVersioningInfo;
 	struct FaceTarget;
 	struct ZoneLoadedInfo;
 };
@@ -233,6 +234,8 @@ public:
 	bool MsgSetRotation(GameMessages::SetRotation& msg);
 	bool MsgIsCharacter(GameMessages::IsCharacter& msg);
 	bool MsgGetType(GameMessages::GetType& msg);
+	// Not an internal build; the release pair of the client the server is made for (1.10)
+	bool MsgGetVersioningInfo(GameMessages::GetVersioningInfo& msg);
 	bool MsgFaceTarget(GameMessages::FaceTarget& msg);
 
 

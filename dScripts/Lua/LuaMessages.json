@@ -775,6 +775,47 @@
 			}
 		},
 		{
+			"lua": "GetVersioningInfo", "struct": "GetVersioningInfo", "get": true,
+			"keys": {
+				"bIsInternal": { "member": "bIsInternal", "out": true },
+				"iMajorRelease": { "member": "iMajorRelease", "out": true },
+				"iVersionRelease": { "member": "iVersionRelease", "out": true }
+			}
+		},
+		{
+			"lua": "UseStateMachine", "struct": "UseStateMachine", "send": true,
+			"keys": {}
+		},
+		{
+			"lua": "SetActivityParams", "struct": "SetActivityParams", "send": true,
+			"keys": {
+				"modifyMaxUsers": { "member": "modifyMaxUsers" },
+				"maxUsers": { "member": "maxUsers" },
+				"modifyActivityActive": { "member": "modifyActivityActive" },
+				"activityActive": { "member": "activityActive" },
+				"activityID": { "member": "activityID" }
+			}
+		},
+		{
+			"lua": "UpdateActivityLeaderboard", "struct": "UpdateActivityLeaderboard", "send": true,
+			"keys": {
+				"userID": { "member": "userID", "object": true }
+			}
+		},
+		{
+			"lua": "RequestActivitySummaryLeaderboardData", "struct": "RequestActivitySummaryLeaderboardData", "send": true,
+			"server": "RequestLeaderboardFromLua",
+			"keys": {
+				"queryType": { "member": "queryType" },
+				"weekly": { "member": "weekly" },
+				"target": { "member": "targetID", "object": true },
+				"gameID": { "member": "gameID" },
+				"resultsStart": { "member": "resultsStart" },
+				"resultsEnd": { "member": "resultsEnd" },
+				"user": { "member": "scriptUser", "object": true }
+			}
+		},
+		{
 			"lua": "StopMoving", "struct": "StopMoving", "send": true,
 			"keys": {}
 		},

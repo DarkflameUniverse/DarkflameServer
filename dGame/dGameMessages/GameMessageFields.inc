@@ -405,6 +405,7 @@ json ToJson(const GameMessages::RequestActivitySummaryLeaderboardData& m) {
 	j["resultsStart"] = ToJson(m.resultsStart);
 	j["targetID"] = ToJson(m.targetID);
 	j["weekly"] = ToJson(m.weekly);
+	j["scriptUser"] = ToJson(m.scriptUser);
 	return j;
 }
 json ToJson(const GameMessages::SendActivitySummaryLeaderboardData& m) {
