@@ -714,6 +714,113 @@
 				"iLootTypeSource": { "member": "iLootTypeSource", "object": true },
 				"extraInfo": { "member": "extraInfo" }
 			}
+		},
+		{
+			"lua": "NotifyObject", "struct": "NotifyObject", "send": true, "callback": true, "route": "server",
+			"keys": {
+				"name": { "member": "name" },
+				"ObjIDSender": { "member": "objIDSender", "object": true },
+				"param1": { "member": "param1" },
+				"param2": { "member": "param2" }
+			}
+		},
+		{
+			"lua": "FireEventClientSide", "struct": "FireEventClientSide", "send": true,
+			"keys": {
+				"args": { "member": "args" },
+				"senderID": { "member": "senderID", "object": true },
+				"object": { "member": "object", "object": true },
+				"param1": { "member": "param1" },
+				"param2": { "member": "param2" }
+			}
+		},
+		{
+			"lua": "Stop2DAmbientSound", "struct": "Stop2DAmbientSound", "send": true, "route": "owner",
+			"keys": {
+				"m_NDAudioEventGUID": { "member": "audioGUID" },
+				"force": { "member": "force" }
+			}
+		},
+		{
+			"lua": "GetType", "struct": "GetType", "get": true,
+			"keys": {
+				"objType": { "member": "objType", "out": true }
+			}
+		},
+		{
+			"lua": "GetInvItemCount", "struct": "GetInvItemCount", "get": true,
+			"keys": {
+				"iObjTemplate": { "member": "iObjTemplate" },
+				"itemCount": { "member": "itemCount", "out": true }
+			}
+		},
+		{
+			"lua": "SetImagination", "struct": "SetImagination", "send": true,
+			"keys": {
+				"imagination": { "member": "imagination" }
+			}
+		},
+		{
+			"lua": "GetHasMission", "struct": "GetHasMission", "get": true,
+			"keys": {
+				"iMissionID": { "member": "iMissionID" },
+				"bHasMission": { "member": "bHasMission", "out": true }
+			}
+		},
+		{
+			"lua": "ChargeActivityCost", "struct": "ChargeActivityCost", "get": true,
+			"keys": {
+				"user": { "member": "user", "object": true },
+				"bSucceeded": { "member": "bSucceeded", "out": true }
+			}
+		},
+		{
+			"lua": "StopMoving", "struct": "StopMoving", "send": true,
+			"keys": {}
+		},
+		{
+			"lua": "ResetMissions", "struct": "ResetMissions", "send": true, "server": "ResetMissionsFromLua",
+			"keys": {
+				"missionID": { "member": "missionID" }
+			}
+		},
+		{
+			"lua": "GoTo", "struct": "GoTo", "send": true,
+			"keys": {
+				"target": { "member": "targetPos" },
+				"speed": { "member": "speed" },
+				"stopDistance": { "member": "stopDistance" }
+			}
+		},
+		{
+			"lua": "FollowTarget", "struct": "FollowTarget", "get": true,
+			"keys": {
+				"targetID": { "member": "targetID", "object": true },
+				"radius": { "member": "radius" },
+				"speed": { "member": "speed" },
+				"keepFollowing": { "member": "keepFollowing" },
+				"bRequireValidPath": { "member": "bRequireValidPath" },
+				"bValidPathFound": { "member": "bValidPathFound", "out": true }
+			}
+		},
+		{
+			"lua": "Arrived", "struct": "Arrived", "callback": true,
+			"keys": {
+				"pathType": { "member": "pathType" }
+			}
+		},
+		{
+			"lua": "Cancelled", "struct": "Cancelled", "callback": true,
+			"keys": {
+				"pathType": { "member": "pathType" }
+			}
+		},
+		{
+			"lua": "CancelMission", "struct": "CancelMission", "send": true, "server": "CancelMissionFromLua",
+			"keys": {
+				"missionID": { "member": "missionID" },
+				"resetCompleted": { "member": "resetCompleted" }
+			}
 		}
 	]
 }

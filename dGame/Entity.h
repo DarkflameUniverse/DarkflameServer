@@ -42,6 +42,7 @@ namespace GameMessages {
 	struct GetName;
 	struct SetRotation;
 	struct IsCharacter;
+	struct GetType;
 	struct FaceTarget;
 	struct ZoneLoadedInfo;
 };
@@ -231,6 +232,7 @@ public:
 	bool MsgGetName(GameMessages::GetName& msg);
 	bool MsgSetRotation(GameMessages::SetRotation& msg);
 	bool MsgIsCharacter(GameMessages::IsCharacter& msg);
+	bool MsgGetType(GameMessages::GetType& msg);
 	bool MsgFaceTarget(GameMessages::FaceTarget& msg);
 
 

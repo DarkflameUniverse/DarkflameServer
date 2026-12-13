@@ -8,6 +8,7 @@
 #include "ChatPackets.h"
 #include "GameMessages.h"
 #include "ActivityMessages.h"
+#include "ScriptMessages.h"
 #include "CDClientManager.h"
 #include "MissionComponent.h"
 #include "Character.h"
@@ -58,6 +59,7 @@ ActivityComponent::ActivityComponent(Entity* parent, int32_t componentID) : Comp
 	RegisterMsg(&ActivityComponent::MsgActivityTimerStopAllTimers);
 	RegisterMsg(&ActivityComponent::MsgActivityTimerReset);
 	RegisterMsg(&ActivityComponent::MsgActivityTimerModify);
+	RegisterMsg(&ActivityComponent::MsgChargeActivityCost);
 }
 
 /*
@@ -641,4 +643,10 @@ void ActivityComponent::Run(const float deltaTime) {
 		}
 	}
 	std::erase_if(m_ScriptTimers, [](const ScriptTimer& timer) { return timer.duration >= 0.0f && timer.elapsed > timer.duration; });
+}
+
+bool ActivityComponent::MsgChargeActivityCost(GameMessages::ChargeActivityCost& msg) {
+	auto* const user = Game::entityManager->GetEntity(msg.user);
+	msg.bSucceeded = user && TakeCost(user);
+	return true;
 }

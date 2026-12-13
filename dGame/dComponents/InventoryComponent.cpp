@@ -111,6 +111,7 @@ InventoryComponent::InventoryComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&InventoryComponent::MsgEquipInventory);
 	RegisterMsg(&InventoryComponent::MsgUnEquipInventory);
 	RegisterMsg(&InventoryComponent::MsgGetInventoryItemInSlot);
+	RegisterMsg(&InventoryComponent::MsgGetInvItemCount);
 	RegisterMsg(&InventoryComponent::MsgRemoveItemFromInventory);
 	RegisterMsg(&InventoryComponent::MsgMoveItemInInventory);
 	RegisterMsg(&InventoryComponent::MsgMoveItemBetweenInventoryTypes);
@@ -2862,5 +2863,10 @@ bool InventoryComponent::MsgGetInventoryItemInSlot(GameMessages::GetInventoryIte
 	const auto* const inventory = GetInventory(static_cast<eInventoryType>(msg.inventoryType));
 	const auto* const item = inventory ? inventory->FindItemBySlot(static_cast<uint32_t>(msg.slot)) : nullptr;
 	if (item) msg.itemID = item->GetId();
+	return true;
+}
+
+bool InventoryComponent::MsgGetInvItemCount(GameMessages::GetInvItemCount& msg) {
+	msg.itemCount = msg.iObjTemplate == LOT_NULL ? 0 : GetLotCount(msg.iObjTemplate);
 	return true;
 }

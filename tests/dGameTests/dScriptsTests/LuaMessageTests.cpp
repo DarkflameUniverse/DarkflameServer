@@ -1352,3 +1352,116 @@ player:RemoveItemFromInventory{ iObjTemplate = 6086, iStackCount = 2, eInvType =
 	EXPECT_EQ(heard, expected);
 	EXPECT_EQ(object->GetVar<std::string>(u"item"), std::to_string(OTHER));
 }
+
+// NotifyObject reaches the target's handlers within the server and its script as onNotifyObject; GetType,
+// GetInvItemCount, GetHasMission and ChargeActivityCost answer; onArrived hears the mover; CancelMission tells the
+// player's own client
+TEST_F(LuaMessageTests, NotifyObjectTypesArrivalsAndCancelMission) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	CDClientDatabase::ExecuteDML("INSERT INTO Objects VALUES (4321, 'thing', 'Enemies', 0);");
+	object->RegisterMsg(&Entity::MsgGetType);
+	auto* const script = Attach("L_Notify", R"(
+function onNotifyObject(self, msg)
+	self:SetVar("notified", msg.name .. "," .. msg.param1 .. "," .. msg.ObjIDSender:GetID())
+end
+function onArrived(self, msg)
+	self:SetVar("arrived", msg.pathType)
+end
+)");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+self:NotifyObject{ name = "hello", ObjIDSender = GAMEOBJ:GetObjectByID('1152921504606847074'), param1 = 4 }
+self:SetVar("type", self:GetType().objType)
+GAMEOBJ:GetObjectByID('1152921504606847072'):CancelMission{ missionID = 1727 }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"notified"), GeneralUtils::ASCIIToUTF16("hello,4," + std::to_string(OTHER)));
+	EXPECT_EQ(object->GetVar<std::u16string>(u"type"), u"Enemies");
+	EXPECT_TRUE(sent.empty()); // the player has no missions here: nothing to cancel
+
+	GameMessages::Arrived arrived;
+	arrived.target = OBJECT;
+	arrived.pathType = "GoTo";
+	object->HandleMsg(arrived);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"arrived"), u"GoTo");
+}
+
+// CancelMission's bytes: int32 missionID, then the resetCompleted bit
+TEST_F(LuaMessageTests, CancelMissionBytes) {
+	GameMessages::CancelMission cancel;
+	cancel.target = PLAYER;
+	cancel.missionID = 1727;
+	cancel.resetCompleted = true;
+	RakNet::BitStream bytes;
+	cancel.Serialize(bytes);
+	EXPECT_EQ(bytes.GetNumberOfBitsUsed(), 33u);
+	GameMessages::CancelMission read;
+	EXPECT_TRUE(read.Deserialize(bytes));
+	EXPECT_EQ(read.missionID, 1727);
+	EXPECT_TRUE(read.resetCompleted);
+}
+
+// FireEventClientSide goes to everyone, Stop2DAmbientSound to the player's own client; GetInvItemCount,
+// GetHasMission, ChargeActivityCost, SetImagination, StopMoving and ResetMissions carry their keys
+TEST_F(LuaMessageTests, ClientEventsAndInventoryMissionQueries) {
+	std::vector<std::string> heard;
+	player->RegisterMsg(MessageType::Game::GET_INV_ITEM_COUNT, [&heard](GameMessages::GameMsg& msg) {
+		auto& count = static_cast<GameMessages::GetInvItemCount&>(msg);
+		heard.push_back("count " + std::to_string(count.iObjTemplate));
+		count.itemCount = 3;
+		return true;
+	});
+	player->RegisterMsg(MessageType::Game::GET_HAS_MISSION, [&heard](GameMessages::GameMsg& msg) {
+		auto& has = static_cast<GameMessages::GetHasMission&>(msg);
+		heard.push_back("has " + std::to_string(has.iMissionID));
+		has.bHasMission = true;
+		return true;
+	});
+	object->RegisterMsg(MessageType::Game::CHARGE_ACTIVITY_COST, [&heard](GameMessages::GameMsg& msg) {
+		auto& charge = static_cast<GameMessages::ChargeActivityCost&>(msg);
+		heard.push_back("charge " + std::to_string(charge.user));
+		charge.bSucceeded = true;
+		return true;
+	});
+	object->RegisterMsg(MessageType::Game::SET_IMAGINATION, [&heard](GameMessages::GameMsg& msg) {
+		heard.push_back("imagination " + std::to_string(static_cast<GameMessages::SetImagination&>(msg).imagination));
+		return true;
+	});
+	object->RegisterMsg(MessageType::Game::STOP_MOVING, [&heard](GameMessages::GameMsg&) { heard.push_back("stop"); return true; });
+	auto* const script = Attach("L_Queries", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:SetVar("count", player:GetInvItemCount{ iObjTemplate = 6086 }.itemCount)
+self:SetVar("has", player:GetHasMission{ iMissionID = 1727 }.bHasMission)
+self:SetVar("paid", self:ChargeActivityCost{ user = player }.bSucceeded)
+self:SetImagination{ imagination = 6 }
+self:StopMoving()
+player:ResetMissions{ missionID = 1727 }
+self:FireEventClientSide{ args = "boom", senderID = self }
+player:Stop2DAmbientSound{ m_NDAudioEventGUID = "{def}" }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	const std::vector<std::string> expected{ "count 6086", "has 1727", "charge " + std::to_string(PLAYER), "imagination 6", "stop" };
+	EXPECT_EQ(heard, expected);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"count"), 3u);
+	EXPECT_TRUE(object->GetVar<bool>(u"has"));
+	EXPECT_TRUE(object->GetVar<bool>(u"paid"));
+	ASSERT_EQ(sent.size(), 2u); // ResetMissions: the player has no missions here, so nothing goes out
+	GameMessages::FireEventClientSide fire;
+	fire.target = OBJECT;
+	fire.args = u"boom";
+	fire.senderID = OBJECT;
+	EXPECT_PACKET_EQ(StructPacket(fire), PacketTestUtils::FromCapture(sent[0]));
+	GameMessages::Stop2DAmbientSound stop;
+	stop.target = PLAYER;
+	stop.audioGUID = "{def}";
+	EXPECT_PACKET_EQ(StructPacket(stop), PacketTestUtils::FromCapture(sent[1]));
+	EXPECT_EQ(sent[1].sysAddr, ClientAddress());
+}

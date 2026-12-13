@@ -27,6 +27,7 @@ namespace GameMessages {
 	struct ActivityTimerStopAllTimers;
 	struct ActivityTimerReset;
 	struct ActivityTimerModify;
+	struct ChargeActivityCost;
 };
 
 namespace ChatPackets {
@@ -339,6 +340,7 @@ private:
 	bool MsgActivityTimerStopAllTimers(GameMessages::ActivityTimerStopAllTimers& msg);
 	bool MsgActivityTimerReset(GameMessages::ActivityTimerReset& msg);
 	bool MsgActivityTimerModify(GameMessages::ActivityTimerModify& msg);
+	bool MsgChargeActivityCost(GameMessages::ChargeActivityCost& msg);
 
 	// A script's activity timer, in game seconds
 	struct ScriptTimer {

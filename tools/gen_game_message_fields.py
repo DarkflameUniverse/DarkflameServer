@@ -229,7 +229,11 @@ def lua_glue():
 		qualified = f"GameMessages::{short}"
 		if msg.get("callback"):
 			lines.append(f"\tvoid Push{name}(lua_State* L, const GameMessages::GameMsg& base) {{")
-			lines.append(f"\t\tconst auto& m = static_cast<const {qualified}&>(base);")
+			if st["base"] == "NetGameMsg":
+				# A wire message reaches handlers wrapped in its NetGameMsgEvent
+				lines.append(f"\t\tconst auto& m = static_cast<const GameMessages::NetGameMsgEvent<{qualified}>&>(base).msg;")
+			else:
+				lines.append(f"\t\tconst auto& m = static_cast<const {qualified}&>(base);")
 			lines.append(f"\t\tlua_createtable(L, 0, {len(keys)});")
 			for key, field in keys.items():
 				push = "PushObject" if field.get("object") else "Push"

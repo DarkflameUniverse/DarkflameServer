@@ -67,6 +67,17 @@ namespace GameMessages {
 		int32_t missionID{ -1 }; // optional
 	};
 
+	// Server -> client, to the owner: the client cancels the mission if it is active and always forgets that it
+	// completed it (it ignores resetCompleted)
+	struct CancelMission : public NetGameMsg {
+		CancelMission() : NetGameMsg(MessageType::Game::CANCEL_MISSION) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		int32_t missionID{};
+		bool resetCompleted{};
+	};
+
 	// Client -> server.
 	struct MissionDialogueOK : public NetGameMsg {
 		MissionDialogueOK() : NetGameMsg(MessageType::Game::MISSION_DIALOGUE_OK) {}

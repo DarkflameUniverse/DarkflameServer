@@ -517,6 +517,7 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgGetName);
 	RegisterMsg(&Entity::MsgSetRotation);
 	RegisterMsg(&Entity::MsgIsCharacter);
+	RegisterMsg(&Entity::MsgGetType);
 	RegisterMsg(&Entity::MsgFaceTarget);
 	/**
 	 * Setup groups
@@ -1732,6 +1733,11 @@ bool Entity::MsgSetRotation(GameMessages::SetRotation& msg) {
 
 bool Entity::MsgIsCharacter(GameMessages::IsCharacter& msg) {
 	msg.isChar = IsPlayer();
+	return true;
+}
+
+bool Entity::MsgGetType(GameMessages::GetType& msg) {
+	msg.objType = CDClientManager::GetTable<CDObjectsTable>()->GetByID(m_TemplateID).type;
 	return true;
 }
 

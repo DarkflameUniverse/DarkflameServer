@@ -133,6 +133,7 @@ json ToJson(const GameMessages::RespondToMission& m);
 json ToJson(const GameMessages::NotifyMission& m);
 json ToJson(const GameMessages::NotifyMissionTask& m);
 json ToJson(const GameMessages::ResetMissions& m);
+json ToJson(const GameMessages::CancelMission& m);
 json ToJson(const GameMessages::MissionDialogueOK& m);
 json ToJson(const GameMessages::MissionDialogueCancelled& m);
 json ToJson(const GameMessages::RequestLinkedMission& m);
@@ -1349,6 +1350,12 @@ json ToJson(const GameMessages::NotifyMissionTask& m) {
 json ToJson(const GameMessages::ResetMissions& m) {
 	json j = json::object();
 	j["missionID"] = ToJson(m.missionID);
+	return j;
+}
+json ToJson(const GameMessages::CancelMission& m) {
+	json j = json::object();
+	j["missionID"] = ToJson(m.missionID);
+	j["resetCompleted"] = ToJson(m.resetCompleted);
 	return j;
 }
 json ToJson(const GameMessages::MissionDialogueOK& m) {
@@ -2795,6 +2802,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::NOTIFY_MISSION, eDirection::TO_CLIENT, "NotifyMission", &ReadWith<GameMessages::NotifyMission> },
 		{ MessageType::Game::NOTIFY_MISSION_TASK, eDirection::TO_CLIENT, "NotifyMissionTask", &ReadWith<GameMessages::NotifyMissionTask> },
 		{ MessageType::Game::RESET_MISSIONS, eDirection::TO_CLIENT, "ResetMissions", &ReadWith<GameMessages::ResetMissions> },
+		{ MessageType::Game::CANCEL_MISSION, eDirection::TO_CLIENT, "CancelMission", &ReadWith<GameMessages::CancelMission> },
 		{ MessageType::Game::MISSION_DIALOGUE_OK, eDirection::TO_SERVER, "MissionDialogueOK", &ReadWith<GameMessages::MissionDialogueOK> },
 		{ MessageType::Game::MISSION_DIALOGUE_CANCELLED, eDirection::TO_SERVER, "MissionDialogueCancelled", &ReadWith<GameMessages::MissionDialogueCancelled> },
 		{ MessageType::Game::REQUEST_LINKED_MISSION, eDirection::TO_SERVER, "RequestLinkedMission", &ReadWith<GameMessages::RequestLinkedMission> },

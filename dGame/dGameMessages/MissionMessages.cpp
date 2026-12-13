@@ -86,6 +86,17 @@ namespace GameMessages {
 		return true;
 	}
 
+	void CancelMission::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(missionID);
+		bitStream.Write(resetCompleted);
+	}
+
+	bool CancelMission::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(missionID));
+		VALIDATE_READ(bitStream.Read(resetCompleted));
+		return true;
+	}
+
 	void MissionDialogueOK::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bIsComplete);
 		bitStream.Write(iMissionState);

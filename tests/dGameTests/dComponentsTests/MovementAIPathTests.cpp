@@ -407,3 +407,42 @@ TEST_F(MovementAIPathTest, SetPathingSpeedIsAbsolute) {
 	EXPECT_TRUE(entity.HandleMsg(msg));
 	EXPECT_FLOAT_EQ(movement->GetCurrentSpeed(), 10.0f);
 }
+
+// A script's GoTo walks to the point and its scripts hear Arrived{ pathType = "GoTo" }; an order that ends it first
+// (StopMoving) brings Cancelled instead, once; a FollowTarget of nothing finds no path
+TEST_F(MovementAIPathTest, GoToArrivesOrIsCancelled) {
+	Entity entity(322, info);
+	auto* const movement = Walker(entity);
+	std::vector<std::string> heard;
+	entity.RegisterMsg(MessageType::Game::ARRIVED, [&heard](GameMessages::GameMsg& msg) {
+		heard.push_back("arrived " + static_cast<GameMessages::Arrived&>(msg).pathType);
+		return true;
+	});
+	entity.RegisterMsg(MessageType::Game::CANCELLED, [&heard](GameMessages::GameMsg& msg) {
+		heard.push_back("cancelled " + static_cast<GameMessages::Cancelled&>(msg).pathType);
+		return true;
+	});
+	GameMessages::GoTo goTo;
+	goTo.targetPos = NiPoint3(20.0f, 0.0f, 0.0f);
+	goTo.stopDistance = 0.0f;
+	EXPECT_TRUE(entity.HandleMsg(goTo));
+	Walk(*movement, 30.0f);
+	EXPECT_NEAR(entity.GetPosition().x, 20.0f, 0.01f);
+	EXPECT_EQ(heard, std::vector<std::string>{ "arrived GoTo" });
+
+	heard.clear();
+	goTo.targetPos = NiPoint3(60.0f, 0.0f, 0.0f);
+	EXPECT_TRUE(entity.HandleMsg(goTo));
+	Walk(*movement, 0.5f);
+	GameMessages::StopMoving stop;
+	EXPECT_TRUE(entity.HandleMsg(stop));
+	EXPECT_TRUE(entity.HandleMsg(stop));
+	Walk(*movement, 5.0f);
+	EXPECT_EQ(heard, std::vector<std::string>{ "cancelled GoTo" });
+
+	GameMessages::FollowTarget follow;
+	follow.targetID = 999;
+	EXPECT_TRUE(entity.HandleMsg(follow));
+	EXPECT_FALSE(follow.bValidPathFound);
+	EXPECT_TRUE(movement->GetScriptMover().empty());
+}

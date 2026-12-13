@@ -13,6 +13,8 @@ namespace GameMessages {
 	struct Die;
 	struct SetName;
 	struct CastSkillRequest;
+	struct ResetMissions;
+	struct CancelMission;
 	template<typename Msg> struct NetGameMsgEvent;
 }
 
@@ -102,4 +104,11 @@ namespace Lua::Messages {
 
 	// obj:CastSkill{...}: the object's skill component casts the skill on the server (and tells clients)
 	void CastSkillFromLua(GameMessages::CastSkillRequest& msg);
+
+	// obj:ResetMissions{ missionID }: the player's mission is reset on the server, which tells their client
+	void ResetMissionsFromLua(GameMessages::ResetMissions& msg);
+
+	// player:CancelMission{ missionID, resetCompleted }: the player's mission is dropped on the server (with its
+	// completion, as the client forgets it whatever resetCompleted says) and their client gets CancelMission
+	void CancelMissionFromLua(GameMessages::CancelMission& msg);
 }

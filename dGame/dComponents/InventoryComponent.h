@@ -35,6 +35,7 @@ typedef std::map<std::string, EquippedItem> EquipmentMap;
 enum class eItemType : int32_t;
 
 namespace GameMessages {
+	struct GetInvItemCount;
 	struct GetInventoryItemInSlot;
 	struct GetObjectReportInfo;
 	struct EquipInventory;
@@ -530,6 +531,8 @@ public:
 	bool MsgRemoveItemFromInventory(GameMessages::NetGameMsgEvent<GameMessages::RemoveItemFromInventory>& event);
 	// A script's GetInventoryItemInSlot: the item in that slot of that inventory
 	bool MsgGetInventoryItemInSlot(GameMessages::GetInventoryItemInSlot& msg);
+	// A script's GetInvItemCount: GetLotCount
+	bool MsgGetInvItemCount(GameMessages::GetInvItemCount& msg);
 	bool MsgMoveItemInInventory(GameMessages::NetGameMsgEvent<GameMessages::MoveItemInInventory>& event);
 	bool MsgMoveItemBetweenInventoryTypes(GameMessages::NetGameMsgEvent<GameMessages::MoveItemBetweenInventoryTypes>& event);
 	bool MsgRequestMoveItemBetweenInventoryTypes(GameMessages::NetGameMsgEvent<GameMessages::RequestMoveItemBetweenInventoryTypes>& event);

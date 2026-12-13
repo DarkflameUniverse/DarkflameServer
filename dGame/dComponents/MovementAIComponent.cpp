@@ -62,6 +62,9 @@ MovementAIComponent::MovementAIComponent(Entity* parent, const int32_t component
 	RegisterMsg(&MovementAIComponent::MsgFollowWaypoints);
 	RegisterMsg(&MovementAIComponent::MsgSetPathingSpeed);
 	RegisterMsg(&MovementAIComponent::MsgContinueWaypoints);
+	RegisterMsg(&MovementAIComponent::MsgStopMoving);
+	RegisterMsg(&MovementAIComponent::MsgGoTo);
+	RegisterMsg(&MovementAIComponent::MsgFollowTarget);
 
 	m_BaseSpeed = GetBaseSpeed(m_Parent->GetLOT());
 
@@ -213,6 +216,11 @@ void MovementAIComponent::Run(const float deltaTime) {
 	if (m_FollowedTarget != LWOOBJID_EMPTY && m_FollowRadius > 0.0f && AtFinalWaypoint()) {
 		if (m_KeepFollowing) ResumeFollow();
 		else m_FollowedTarget = LWOOBJID_EMPTY;
+	}
+
+	// A script's GoTo is done once it stands; its FollowTarget once the follow has ended
+	if (!m_ScriptMover.empty() && AtFinalWaypoint() && (m_ScriptMover == "GoTo" || m_FollowedTarget == LWOOBJID_EMPTY || !m_KeepFollowing)) {
+		EndScriptMover(true);
 	}
 
 	// Are we done?
@@ -1039,11 +1047,13 @@ void MovementAIComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 }
 
 bool MovementAIComponent::MsgStopPathing(GameMessages::StopPathing& msg) {
+	EndScriptMover(false);
 	Stop();
 	return true;
 }
 
 bool MovementAIComponent::MsgFollowWaypoints(GameMessages::FollowWaypoints& msg) {
+	EndScriptMover(false);
 	if (msg.bPaused) {
 		Pause();
 	} else if (msg.bUseNewPath) {
@@ -1064,5 +1074,47 @@ bool MovementAIComponent::MsgSetPathingSpeed(GameMessages::SetPathingSpeed& msg)
 
 bool MovementAIComponent::MsgContinueWaypoints(GameMessages::ContinueWaypoints& msg) {
 	ContinueWaypoints();
+	return true;
+}
+
+bool MovementAIComponent::MsgStopMoving(GameMessages::StopMoving& msg) {
+	EndScriptMover(false);
+	Stop();
+	return true;
+}
+
+void MovementAIComponent::EndScriptMover(const bool arrived) {
+	if (m_ScriptMover.empty()) return;
+	const auto pathType = std::move(m_ScriptMover);
+	m_ScriptMover.clear();
+	if (pathType == "GoTo") SetHaltDistance(0.0f);
+	if (arrived) {
+		GameMessages::Arrived msg;
+		msg.target = m_Parent->GetObjectID();
+		msg.pathType = pathType;
+		m_Parent->HandleMsg(msg);
+	} else {
+		GameMessages::Cancelled msg;
+		msg.target = m_Parent->GetObjectID();
+		msg.pathType = pathType;
+		m_Parent->HandleMsg(msg);
+	}
+}
+
+bool MovementAIComponent::MsgGoTo(GameMessages::GoTo& msg) {
+	EndScriptMover(false);
+	FollowTarget(LWOOBJID_EMPTY);
+	m_ScriptMover = "GoTo";
+	SetHaltDistance(std::max(msg.stopDistance, 0.0f));
+	SetMaxSpeed(msg.speed);
+	SetDestination(msg.targetPos);
+	return true;
+}
+
+bool MovementAIComponent::MsgFollowTarget(GameMessages::FollowTarget& msg) {
+	EndScriptMover(false);
+	FollowTarget(msg.targetID, msg.radius, msg.speed, msg.keepFollowing);
+	msg.bValidPathFound = m_FollowedTarget != LWOOBJID_EMPTY;
+	if (msg.bValidPathFound) m_ScriptMover = "FollowTarget";
 	return true;
 }

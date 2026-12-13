@@ -9,6 +9,8 @@
 #include "PossessableComponent.h"
 #include "DestroyableComponent.h"
 #include "SkillComponent.h"
+#include "MissionComponent.h"
+#include "MissionMessages.h"
 #include "ScriptMessages.h"
 #include "CombatMessages.h"
 #include "ObjectMessages.h"
@@ -82,6 +84,20 @@ void Lua::Messages::CastSkillFromLua(GameMessages::CastSkillRequest& msg) {
 	auto* const skill = entity ? entity->GetComponent<SkillComponent>() : nullptr;
 	if (!skill) return;
 	skill->CastSkill(msg.skillID, msg.optionalTargetID, msg.optionalOriginatorID, msg.iCastType);
+}
+
+void Lua::Messages::ResetMissionsFromLua(GameMessages::ResetMissions& msg) {
+	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+	auto* const missions = entity ? entity->GetComponent<MissionComponent>() : nullptr;
+	if (missions && msg.missionID > 0) missions->ResetMission(msg.missionID);
+}
+
+void Lua::Messages::CancelMissionFromLua(GameMessages::CancelMission& msg) {
+	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+	auto* const missions = entity ? entity->GetComponent<MissionComponent>() : nullptr;
+	if (!missions || msg.missionID <= 0) return;
+	missions->RemoveMission(static_cast<uint32_t>(msg.missionID));
+	msg.Send(entity->GetSystemAddress());
 }
 
 void Lua::Messages::KillFromLua(GameMessages::Die& msg) {

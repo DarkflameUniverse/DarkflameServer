@@ -1193,6 +1193,185 @@ namespace {
 		GameMessages::RemoveItemFromInventory m;
 		return Lua::Messages::SendFromLua(L, m, &ReadRemoveItemFromInventory, Lua::Messages::Route::SERVER);
 	}
+	void PushNotifyObject(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::NotifyObject>&>(base).msg;
+		lua_createtable(L, 0, 4);
+		Lua::Glue::Push(L, m.name);
+		lua_setfield(L, -2, "name");
+		Lua::Glue::PushObject(L, m.objIDSender);
+		lua_setfield(L, -2, "ObjIDSender");
+		Lua::Glue::Push(L, m.param1);
+		lua_setfield(L, -2, "param1");
+		Lua::Glue::Push(L, m.param2);
+		lua_setfield(L, -2, "param2");
+	}
+	void ReadNotifyObject(lua_State* L, int32_t table, GameMessages::NotifyObject& m) {
+		Lua::Glue::Read(L, table, "name", m.name);
+		Lua::Glue::ReadObject(L, table, "ObjIDSender", m.objIDSender);
+		Lua::Glue::Read(L, table, "param1", m.param1);
+		Lua::Glue::Read(L, table, "param2", m.param2);
+	}
+	int SendNotifyObject(lua_State* L) {
+		GameMessages::NotifyObject m;
+		return Lua::Messages::SendFromLua(L, m, &ReadNotifyObject, Lua::Messages::Route::SERVER);
+	}
+	void ReadFireEventClientSide(lua_State* L, int32_t table, GameMessages::FireEventClientSide& m) {
+		Lua::Glue::Read(L, table, "args", m.args);
+		Lua::Glue::ReadObject(L, table, "senderID", m.senderID);
+		Lua::Glue::ReadObject(L, table, "object", m.object);
+		Lua::Glue::Read(L, table, "param1", m.param1);
+		Lua::Glue::Read(L, table, "param2", m.param2);
+	}
+	int SendFireEventClientSide(lua_State* L) {
+		GameMessages::FireEventClientSide m;
+		return Lua::Messages::SendFromLua(L, m, &ReadFireEventClientSide, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadStop2DAmbientSound(lua_State* L, int32_t table, GameMessages::Stop2DAmbientSound& m) {
+		Lua::Glue::Read(L, table, "m_NDAudioEventGUID", m.audioGUID);
+		Lua::Glue::Read(L, table, "force", m.force);
+	}
+	int SendStop2DAmbientSound(lua_State* L) {
+		GameMessages::Stop2DAmbientSound m;
+		return Lua::Messages::SendFromLua(L, m, &ReadStop2DAmbientSound, Lua::Messages::Route::OWNER);
+	}
+	int RequestGetType(lua_State* L) {
+		GameMessages::GetType m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.objType);
+		lua_setfield(L, -2, "objType");
+		return 1;
+	}
+	int RequestGetInvItemCount(lua_State* L) {
+		GameMessages::GetInvItemCount m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "iObjTemplate", m.iObjTemplate);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.iObjTemplate);
+		lua_setfield(L, -2, "iObjTemplate");
+		Lua::Glue::Push(L, m.itemCount);
+		lua_setfield(L, -2, "itemCount");
+		return 1;
+	}
+	void ReadSetImagination(lua_State* L, int32_t table, GameMessages::SetImagination& m) {
+		Lua::Glue::Read(L, table, "imagination", m.imagination);
+	}
+	int SendSetImagination(lua_State* L) {
+		GameMessages::SetImagination m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetImagination, Lua::Messages::Route::BROADCAST);
+	}
+	int RequestGetHasMission(lua_State* L) {
+		GameMessages::GetHasMission m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "iMissionID", m.iMissionID);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.iMissionID);
+		lua_setfield(L, -2, "iMissionID");
+		Lua::Glue::Push(L, m.bHasMission);
+		lua_setfield(L, -2, "bHasMission");
+		return 1;
+	}
+	int RequestChargeActivityCost(lua_State* L) {
+		GameMessages::ChargeActivityCost m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::ReadObject(L, 2, "user", m.user);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.user);
+		lua_setfield(L, -2, "user");
+		Lua::Glue::Push(L, m.bSucceeded);
+		lua_setfield(L, -2, "bSucceeded");
+		return 1;
+	}
+	void ReadStopMoving(lua_State* L, int32_t table, GameMessages::StopMoving& m) {
+	}
+	int SendStopMoving(lua_State* L) {
+		GameMessages::StopMoving m;
+		return Lua::Messages::SendFromLua(L, m, &ReadStopMoving, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadResetMissions(lua_State* L, int32_t table, GameMessages::ResetMissions& m) {
+		Lua::Glue::Read(L, table, "missionID", m.missionID);
+	}
+	int SendResetMissions(lua_State* L) {
+		GameMessages::ResetMissions m;
+		return Lua::Messages::SendFromLua(L, m, &ReadResetMissions, Lua::Messages::Route::BROADCAST, &Lua::Messages::ResetMissionsFromLua);
+	}
+	void ReadGoTo(lua_State* L, int32_t table, GameMessages::GoTo& m) {
+		Lua::Glue::Read(L, table, "target", m.targetPos);
+		Lua::Glue::Read(L, table, "speed", m.speed);
+		Lua::Glue::Read(L, table, "stopDistance", m.stopDistance);
+	}
+	int SendGoTo(lua_State* L) {
+		GameMessages::GoTo m;
+		return Lua::Messages::SendFromLua(L, m, &ReadGoTo, Lua::Messages::Route::BROADCAST);
+	}
+	int RequestFollowTarget(lua_State* L) {
+		GameMessages::FollowTarget m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::ReadObject(L, 2, "targetID", m.targetID);
+			Lua::Glue::Read(L, 2, "radius", m.radius);
+			Lua::Glue::Read(L, 2, "speed", m.speed);
+			Lua::Glue::Read(L, 2, "keepFollowing", m.keepFollowing);
+			Lua::Glue::Read(L, 2, "bRequireValidPath", m.bRequireValidPath);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 6);
+		Lua::Glue::PushObject(L, m.targetID);
+		lua_setfield(L, -2, "targetID");
+		Lua::Glue::Push(L, m.radius);
+		lua_setfield(L, -2, "radius");
+		Lua::Glue::Push(L, m.speed);
+		lua_setfield(L, -2, "speed");
+		Lua::Glue::Push(L, m.keepFollowing);
+		lua_setfield(L, -2, "keepFollowing");
+		Lua::Glue::Push(L, m.bRequireValidPath);
+		lua_setfield(L, -2, "bRequireValidPath");
+		Lua::Glue::Push(L, m.bValidPathFound);
+		lua_setfield(L, -2, "bValidPathFound");
+		return 1;
+	}
+	void PushArrived(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::Arrived&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.pathType);
+		lua_setfield(L, -2, "pathType");
+	}
+	void PushCancelled(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::Cancelled&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.pathType);
+		lua_setfield(L, -2, "pathType");
+	}
+	void ReadCancelMission(lua_State* L, int32_t table, GameMessages::CancelMission& m) {
+		Lua::Glue::Read(L, table, "missionID", m.missionID);
+		Lua::Glue::Read(L, table, "resetCompleted", m.resetCompleted);
+	}
+	int SendCancelMission(lua_State* L) {
+		GameMessages::CancelMission m;
+		return Lua::Messages::SendFromLua(L, m, &ReadCancelMission, Lua::Messages::Route::BROADCAST, &Lua::Messages::CancelMissionFromLua);
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -1208,6 +1387,9 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::ACTIVITY_TIMER_UPDATE, "onActivityTimerUpdate", &PushActivityTimerUpdate },
 		{ MessageType::Game::ACTIVITY_TIMER_DONE, "onActivityTimerDone", &PushActivityTimerDone },
 		{ MessageType::Game::FIRE_EVENT, "onFireEvent", &PushFireEvent },
+		{ MessageType::Game::NOTIFY_OBJECT, "onNotifyObject", &PushNotifyObject },
+		{ MessageType::Game::ARRIVED, "onArrived", &PushArrived },
+		{ MessageType::Game::CANCELLED, "onCancelled", &PushCancelled },
 	};
 	return callbacks;
 }
@@ -1302,6 +1484,19 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "EquipInventory", &SendEquipInventory },
 		{ "UnEquipInventory", &SendUnEquipInventory },
 		{ "RemoveItemFromInventory", &SendRemoveItemFromInventory },
+		{ "NotifyObject", &SendNotifyObject },
+		{ "FireEventClientSide", &SendFireEventClientSide },
+		{ "Stop2DAmbientSound", &SendStop2DAmbientSound },
+		{ "GetType", &RequestGetType },
+		{ "GetInvItemCount", &RequestGetInvItemCount },
+		{ "SetImagination", &SendSetImagination },
+		{ "GetHasMission", &RequestGetHasMission },
+		{ "ChargeActivityCost", &RequestChargeActivityCost },
+		{ "StopMoving", &SendStopMoving },
+		{ "ResetMissions", &SendResetMissions },
+		{ "GoTo", &SendGoTo },
+		{ "FollowTarget", &RequestFollowTarget },
+		{ "CancelMission", &SendCancelMission },
 	};
 	return methods;
 }

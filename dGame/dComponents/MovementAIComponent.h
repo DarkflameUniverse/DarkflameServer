@@ -27,6 +27,9 @@ namespace GameMessages {
 	struct FollowWaypoints;
 	struct SetPathingSpeed;
 	struct ContinueWaypoints;
+	struct StopMoving;
+	struct GoTo;
+	struct FollowTarget;
 }
 
 class ControllablePhysicsComponent;
@@ -256,6 +259,13 @@ public:
 	bool MsgSetPathingSpeed(GameMessages::SetPathingSpeed& msg);
 	// A script's ContinueWaypoints: ContinueWaypoints()
 	bool MsgContinueWaypoints(GameMessages::ContinueWaypoints& msg);
+	// A script's StopMoving: Stop()
+	bool MsgStopMoving(GameMessages::StopMoving& msg);
+	// A script's GoTo and FollowTarget; their Arrived or Cancelled go to the object's scripts
+	bool MsgGoTo(GameMessages::GoTo& msg);
+	bool MsgFollowTarget(GameMessages::FollowTarget& msg);
+	// The GoTo or FollowTarget a script gave ("" for none)
+	const std::string& GetScriptMover() const { return m_ScriptMover; }
 
 	/**
 	 * Stops the current movement and moves the entity to a certain point. Will continue until it's close enough,
@@ -490,6 +500,10 @@ private:
 	std::vector<std::function<void(uint32_t)>> m_WaypointReachedCallbacks;
 
 	LWOOBJID m_FollowedTarget{ LWOOBJID_EMPTY };
+	// The GoTo or FollowTarget a script gave, by its pathType ("" for none); the next order cancels it
+	std::string m_ScriptMover;
+	// Tells the object's scripts the script's mover arrived (or was cancelled), and forgets it
+	void EndScriptMover(bool arrived);
 	float m_FollowRadius{ 0.0f };
 	float m_FollowSpeed{ 1.0f };
 	bool m_KeepFollowing{ true };

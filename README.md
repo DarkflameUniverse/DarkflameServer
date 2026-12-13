@@ -575,7 +575,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   DisplayMessageBox, PlayNDAudioEmitter, Play2DAmbientSound (enums such as StateChangeType = "PUSH" by name),
   SetRotation, IsCharacter, SetPathingSpeed, ContinueWaypoints, SetImmunity, IsEnemy, GetInventoryItemInSlot,
   FireEvent (+ onFireEvent), EquipInventory, UnEquipInventory, RemoveItemFromInventory, AddMission,
-  TransferToLastNonInstance.
+  TransferToLastNonInstance, GoTo and FollowTarget (+ onArrived / onCancelled), CancelMission, NotifyObject
+  (+ onNotifyObject), FireEventClientSide, Stop2DAmbientSound, GetType, GetInvItemCount, SetImagination,
+  GetHasMission, ChargeActivityCost, StopMoving, ResetMissions.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and

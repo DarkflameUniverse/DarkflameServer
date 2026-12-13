@@ -226,6 +226,76 @@ namespace GameMessages {
 		bool bUseLastPosition{ true };
 	};
 
+	// The object's Objects-table type ("Enemies", "NPC", ...)
+	struct GetType : public GameMsg {
+		GetType() : GameMsg(MessageType::Game::GET_TYPE) {}
+		std::string objType; // returned
+	};
+
+	// How many of iObjTemplate the player has (every inventory)
+	struct GetInvItemCount : public GameMsg {
+		GetInvItemCount() : GameMsg(MessageType::Game::GET_INV_ITEM_COUNT) {}
+		LOT iObjTemplate{ LOT_NULL };
+		uint32_t itemCount{}; // returned
+	};
+
+	// The object's imagination
+	struct SetImagination : public GameMsg {
+		SetImagination() : GameMsg(MessageType::Game::SET_IMAGINATION) {}
+		int32_t imagination{};
+	};
+
+	// Whether the player has the mission (in any state)
+	struct GetHasMission : public GameMsg {
+		GetHasMission() : GameMsg(MessageType::Game::GET_HAS_MISSION) {}
+		int32_t iMissionID{};
+		bool bHasMission{}; // returned
+	};
+
+	// Takes the activity's cost from user; bSucceeded when they could pay
+	struct ChargeActivityCost : public GameMsg {
+		ChargeActivityCost() : GameMsg(MessageType::Game::CHARGE_ACTIVITY_COST) {}
+		LWOOBJID user{};
+		bool bSucceeded{}; // returned
+	};
+
+	// A script's GoTo: the movement AI walks to target at speed (a fraction of its maximum) and stops within
+	// stopDistance; Arrived{ pathType = "GoTo" } when it gets there, Cancelled when another order ends it first
+	struct GoTo : public GameMsg {
+		GoTo() : GameMsg(MessageType::Game::GO_TO) {}
+		NiPoint3 targetPos{}; // the "target" key
+		float speed{ 1.0f };
+		float stopDistance{ 2.0f };
+	};
+
+	// A script's FollowTarget: the movement AI walks after targetID (see MovementAIComponent::FollowTarget)
+	struct FollowTarget : public GameMsg {
+		FollowTarget() : GameMsg(MessageType::Game::FOLLOW_TARGET) {}
+		LWOOBJID targetID{};
+		float radius{ 1.0f };
+		float speed{ 1.0f };
+		bool keepFollowing{};
+		bool bRequireValidPath{};
+		bool bValidPathFound{}; // returned
+	};
+
+	// To the object's scripts: a GoTo or FollowTarget a script gave got there. pathType names the mover.
+	struct Arrived : public GameMsg {
+		Arrived() : GameMsg(MessageType::Game::ARRIVED) {}
+		std::string pathType;
+	};
+
+	// To the object's scripts: a GoTo or FollowTarget a script gave ended before it got there
+	struct Cancelled : public GameMsg {
+		Cancelled() : GameMsg(MessageType::Game::CANCELLED) {}
+		std::string pathType;
+	};
+
+	// The movement AI stops where it is
+	struct StopMoving : public GameMsg {
+		StopMoving() : GameMsg(MessageType::Game::STOP_MOVING) {}
+	};
+
 	// The skill IDs the object has, ascending
 	struct GetSkills : public GameMsg {
 		GetSkills() : GameMsg(MessageType::Game::GET_SKILLS) {}
