@@ -253,6 +253,13 @@ bool BitStream::Read( BitStream &bitStream )
 // Read an array or casted stream
 bool BitStream::Read( char* output, const unsigned int numberOfBytes )
 {
+	// BEGIN CUSTOM CODE
+	// numberOfBytes << 3 and readOffset + that can both wrap for huge counts and pass the checks below, so check without
+	// adding first. This also keeps numberOfBytes * 8 in the unaligned path from wrapping.
+	if ( readOffset > numberOfBitsUsed || numberOfBytes > ( numberOfBitsUsed - readOffset ) >> 3 )
+		return false;
+	// END CUSTOM CODE
+
 	// Optimization:
 	if ((readOffset & 7) == 0)
 	{
@@ -356,6 +363,13 @@ bool BitStream::ReadAlignedBytes( unsigned char* output, const unsigned int numb
 		
 	// Byte align
 	AlignReadToByteBoundary();
+
+	// BEGIN CUSTOM CODE
+	// numberOfBytesToRead << 3 and readOffset + that can both wrap for huge counts and pass the check below, so check
+	// without adding first. Aligning can also move readOffset past the end of the stream.
+	if ( readOffset > numberOfBitsUsed || numberOfBytesToRead > ( numberOfBitsUsed - readOffset ) >> 3 )
+		return false;
+	// END CUSTOM CODE
 
 	if ( readOffset + ( numberOfBytesToRead << 3 ) > numberOfBitsUsed )
 		return false;
@@ -544,6 +558,12 @@ bool BitStream::ReadBits( unsigned char *output, BitSize_t numberOfBitsToRead, c
 	if (numberOfBitsToRead<=0)
 	  return false;
 	
+	// BEGIN CUSTOM CODE
+	// readOffset + numberOfBitsToRead can wrap for huge counts and pass the check below, so check without adding first
+	if ( readOffset > numberOfBitsUsed || numberOfBitsToRead > numberOfBitsUsed - readOffset )
+		return false;
+	// END CUSTOM CODE
+
 	if ( readOffset + numberOfBitsToRead > numberOfBitsUsed )
 		return false;
 		
