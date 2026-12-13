@@ -514,6 +514,8 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgFireEventServerSide);
 	RegisterMsg(&Entity::MsgGetObjectsInGroup);
 	RegisterMsg(&Entity::MsgSetProximityRadius);
+	RegisterMsg(&Entity::MsgGetName);
+	RegisterMsg(&Entity::MsgFaceTarget);
 	/**
 	 * Setup groups
 	 */
@@ -1704,6 +1706,33 @@ bool Entity::MsgSetProximityRadius(GameMessages::SetProximityRadius& msg) {
 		return true;
 	}
 	SetProximityRadius(msg.radius, msg.name, msg.collisionGroup < 0 ? 0 : static_cast<uint32_t>(msg.collisionGroup));
+	return true;
+}
+
+bool Entity::MsgGetName(GameMessages::GetName& msg) {
+	if (IsPlayer() && m_Character) {
+		msg.name = GeneralUtils::UTF8ToUTF16(m_Character->GetName());
+	} else if (HasVar(u"npcName")) {
+		msg.name = GeneralUtils::UTF8ToUTF16(GetVar<std::string>(u"npcName"));
+	} else if (HasVar(u"name")) {
+		msg.name = GeneralUtils::UTF8ToUTF16(GetVarAsString(u"name"));
+	} else {
+		msg.name = GeneralUtils::UTF8ToUTF16(CDClientManager::GetTable<CDObjectsTable>()->GetByID(m_TemplateID).name);
+	}
+	return true;
+}
+
+bool Entity::MsgFaceTarget(GameMessages::FaceTarget& msg) {
+	auto point = msg.location;
+	if (msg.faceTarget != LWOOBJID_EMPTY) {
+		const auto* const target = Game::entityManager ? Game::entityManager->GetEntity(msg.faceTarget) : nullptr;
+		if (!target) return true;
+		point = target->GetPosition();
+	}
+	auto rotation = QuatUtils::LookAt(GetPosition(), point);
+	if (msg.degreesOff != 0.0f) rotation = QuatUtils::AxisAngle(NiPoint3Constant::UNIT_Y, msg.degreesOff * QuatUtils::PI_OVER_180) * rotation;
+	SetRotation(rotation);
+	if (Game::entityManager) Game::entityManager->SerializeEntity(this);
 	return true;
 }
 

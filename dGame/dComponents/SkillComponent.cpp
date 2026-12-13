@@ -608,6 +608,7 @@ SkillComponent::SkillComponent(Entity* parent, const int32_t componentID) : Comp
 	RegisterMsg(&SkillComponent::MsgSyncSkill);
 	RegisterMsg(&SkillComponent::MsgRequestServerProjectileImpact);
 	RegisterMsg(&SkillComponent::MsgCasterDead);
+	RegisterMsg(&SkillComponent::MsgGetSkills);
 	RegisterMsg(&SkillComponent::MsgSelectSkill);
 	RegisterMsg(&SkillComponent::MsgPlayEmote);
 }
@@ -934,5 +935,11 @@ bool SkillComponent::MsgPlayEmote(GameMessages::NetGameMsgEvent<GameMessages::Pl
 			missionComponent->Progress(eMissionTaskType::EMOTE, emoteID, scripted->GetObjectID());
 		}
 	}
+	return true;
+}
+
+bool SkillComponent::MsgGetSkills(GameMessages::GetSkills& msg) {
+	const auto skills = GetClientSkills();
+	msg.skills.assign(skills.begin(), skills.end());
 	return true;
 }

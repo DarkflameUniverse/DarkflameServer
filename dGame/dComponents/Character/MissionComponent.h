@@ -26,6 +26,7 @@ namespace GameMessages {
 	struct RespondToMission;
 	struct SetMissionTypeState;
 	struct SetMissionViewed;
+	struct UpdateMissionTask;
 }
 
 class InventoryComponent;
@@ -222,6 +223,15 @@ private:
 	bool MsgRespondToMission(GameMessages::NetGameMsgEvent<GameMessages::RespondToMission>& event);
 	bool MsgSetMissionTypeState(GameMessages::NetGameMsgEvent<GameMessages::SetMissionTypeState>& event);
 	bool MsgSetMissionViewed(GameMessages::NetGameMsgEvent<GameMessages::SetMissionViewed>& event);
+
+	/**
+	 * A script's UpdateMissionTask, by taskType:
+	 * "complete": completes mission value; "kill": smash progress (count value, at least 1) for target's LOT;
+	 * "exploretask": explore progress for wsValue; "performact_<name>": perform-activity progress of value for the
+	 * activity value2, with <taskType> as the task's target group. Other task types (a zone script's own events) do
+	 * nothing here.
+	 */
+	bool MsgUpdateMissionTask(GameMessages::UpdateMissionTask& msg);
 	/**
 	 * All the missions owned by this entity, mapped by mission ID
 	 */

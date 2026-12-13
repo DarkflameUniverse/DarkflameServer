@@ -222,6 +222,7 @@ namespace MessageType {
 		RESPOND_TO_MISSION = 249,
 		GET_MISSION_STATE = 250,
 		GET_MISSION_COMPLETE_TIMESTAMP = 251,
+		UPDATE_MISSION_TASK = 253, // server only: never sent; pinned at 253 (the likely original), do not move
 		NOTIFY_MISSION = 254,
 		NOTIFY_MISSION_TASK = 255,
 		ARE_GFX_LOADED = 257,

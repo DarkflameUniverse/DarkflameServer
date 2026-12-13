@@ -77,6 +77,48 @@ namespace GameMessages {
 		std::vector<LWOOBJID> objects; // returned
 	};
 
+	// The object's name: a player's character name, the name the object was given (its "npcName", which SetName
+	// replaces, or its "name" config), else the name of its LOT
+	struct GetName : public GameMsg {
+		GetName() : GameMsg(MessageType::Game::GET_NAME) {}
+		std::u16string name; // returned
+	};
+
+	// Stops the object's pathing on the server (its MovementAIComponent); not networked, clients follow its movement
+	struct StopPathing : public GameMsg {
+		StopPathing() : GameMsg(MessageType::Game::STOP_PATHING) {}
+	};
+
+	// Turns the object toward faceTarget, or toward location when there is none, on the server; not networked,
+	// clients see the rotation in the object's updates. degreesOff turns it that many more degrees about its up axis.
+	struct FaceTarget : public GameMsg {
+		FaceTarget() : GameMsg(MessageType::Game::FACE_TARGET) {}
+		LWOOBJID faceTarget{};
+		NiPoint3 location{};
+		float degreesOff{};
+		bool keepFacingTarget{};
+		bool bInstant{};
+	};
+
+	// A script's mission progress for the target object. A player's MissionComponent acts on it (by taskType, see
+	// MissionComponent::MsgUpdateMissionTask); other objects' scripts hear it as onUpdateMissionTask and may pass it on.
+	struct UpdateMissionTask : public GameMsg {
+		UpdateMissionTask() : GameMsg(MessageType::Game::UPDATE_MISSION_TASK) {}
+		LWOOBJID taskTarget{}; // the "target" key: what the progress is about (the object killed, the activity, ...)
+		float value{};
+		int64_t value2{};
+		std::u16string taskType;
+		std::u16string wsValue;
+		bool fromTeam{};
+		bool bUpdateTeam{};
+	};
+
+	// The skill IDs the object has, ascending
+	struct GetSkills : public GameMsg {
+		GetSkills() : GameMsg(MessageType::Game::GET_SKILLS) {}
+		std::vector<uint32_t> skills; // returned
+	};
+
 	// An object entered the object's phantom physics volume
 	struct CollisionPhantom : public GameMsg {
 		CollisionPhantom() : GameMsg(MessageType::Game::COLLISION_PHANTOM) {}

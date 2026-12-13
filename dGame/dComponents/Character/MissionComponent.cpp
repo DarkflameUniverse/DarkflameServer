@@ -28,6 +28,10 @@
 #include "StringifiedEnum.h"
 #include "CppScripts.h"
 #include "EntityManager.h"
+#include "eReplicaComponentType.h"
+#include "GeneralUtils.h"
+#include "ScriptedActivityComponent.h"
+#include "ScriptMessages.h"
 #include "ReceivedMsg.h"
 
  // MARK: Mission Component
@@ -44,6 +48,7 @@ MissionComponent::MissionComponent(Entity* parent, const int32_t componentID) : 
 	RegisterMsg(&MissionComponent::MsgRespondToMission);
 	RegisterMsg(&MissionComponent::MsgSetMissionTypeState);
 	RegisterMsg(&MissionComponent::MsgSetMissionViewed);
+	RegisterMsg(&MissionComponent::MsgUpdateMissionTask);
 }
 
 //! Destructor
@@ -865,5 +870,28 @@ bool MissionComponent::MsgSetMissionTypeState(GameMessages::NetGameMsgEvent<Game
 bool MissionComponent::MsgSetMissionViewed(GameMessages::NetGameMsgEvent<GameMessages::SetMissionViewed>& event) {
 	if (!event.SenderIsTarget(m_Parent)) return false;
 	SetMissionViewed(event.msg.missionID, event.msg.viewed);
+	return true;
+}
+
+bool MissionComponent::MsgUpdateMissionTask(GameMessages::UpdateMissionTask& msg) {
+	const auto taskType = GeneralUtils::UTF16ToWTF8(msg.taskType);
+	if (taskType == "complete") {
+		if (msg.value > 0.0f) CompleteMission(static_cast<uint32_t>(msg.value));
+	} else if (taskType == "kill") {
+		const auto* const killed = Game::entityManager->GetEntity(msg.taskTarget);
+		if (!killed) return true;
+		const auto count = msg.value >= 1.0f ? static_cast<int32_t>(msg.value) : 1;
+		Progress(eMissionTaskType::SMASH, killed->GetLOT(), msg.taskTarget, "", count);
+	} else if (taskType == "exploretask") {
+		Progress(eMissionTaskType::EXPLORE, 0, LWOOBJID_EMPTY, GeneralUtils::UTF16ToWTF8(msg.wsValue));
+	} else if (taskType.starts_with("performact_")) {
+		// The task checks the activity through an object that runs it
+		for (auto* const entity : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPTED_ACTIVITY)) {
+			auto* const activity = entity->GetComponent<ScriptedActivityComponent>();
+			if (!activity || activity->GetActivityID() != msg.value2) continue;
+			Progress(eMissionTaskType::PERFORM_ACTIVITY, static_cast<int32_t>(msg.value), entity->GetObjectID(), taskType);
+			break;
+		}
+	}
 	return true;
 }

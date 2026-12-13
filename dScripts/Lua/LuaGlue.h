@@ -25,6 +25,8 @@ namespace Lua::Glue {
 	void Push(lua_State* L, bool value);
 	void Push(lua_State* L, int32_t value);
 	void Push(lua_State* L, uint32_t value);
+	void Push(lua_State* L, int64_t value);
+	void Push(lua_State* L, const std::vector<uint32_t>& value);
 	void Push(lua_State* L, float value);
 	void Push(lua_State* L, const std::string& value);
 	void Push(lua_State* L, const std::u16string& value);
@@ -40,6 +42,7 @@ namespace Lua::Glue {
 	void Read(lua_State* L, int32_t table, const char* key, bool& value);
 	void Read(lua_State* L, int32_t table, const char* key, int32_t& value);
 	void Read(lua_State* L, int32_t table, const char* key, uint32_t& value);
+	void Read(lua_State* L, int32_t table, const char* key, int64_t& value);
 	void Read(lua_State* L, int32_t table, const char* key, float& value);
 	void Read(lua_State* L, int32_t table, const char* key, std::string& value);
 	void Read(lua_State* L, int32_t table, const char* key, std::u16string& value);

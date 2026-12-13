@@ -917,3 +917,94 @@ self:SetVar("unknown", #self:GetProximityObjects{ name = 'other' }.objects)
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16("near,LEAVE," + std::to_string(OTHER) + ",Enemies"));
 }
+
+// GetName: the object's given name (npcName) if it has one, else its LOT's Objects name
+TEST_F(LuaMessageTests, GetName) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	CDClientDatabase::ExecuteDML("INSERT INTO Objects VALUES (4321, 'thing', 'Enemies', 0);");
+	object->RegisterMsg(&Entity::MsgGetName);
+	other->RegisterMsg(&Entity::MsgGetName);
+	other->SetVar<std::string>(u"npcName", "Bob");
+	auto* const script = Attach("L_Name", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+self:SetVar("mine", self:GetName().name)
+self:SetVar("theirs", GAMEOBJ:GetObjectByID('1152921504606847074'):GetName().name)
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"mine"), u"thing");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"theirs"), u"Bob");
+}
+
+// FaceTarget turns the object toward target, or toward location, plus degreesOff about its up axis
+TEST_F(LuaMessageTests, FaceTarget) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	object->AddComponent<SimplePhysicsComponent>(-1);
+	other->AddComponent<SimplePhysicsComponent>(-1)->SetPosition(NiPoint3(10.0f, 0.0f, 0.0f));
+	object->RegisterMsg(&Entity::MsgFaceTarget);
+	auto* const script = Attach("L_Face", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto expectRotation = [&](const NiQuaternion& expected) {
+		const auto& rotation = object->GetRotation();
+		EXPECT_NEAR(std::abs(glm::dot(rotation, expected)), 1.0f, 1e-4f);
+	};
+	Call(*script, "self:FaceTarget{ target = GAMEOBJ:GetObjectByID('1152921504606847074') }");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	expectRotation(QuatUtils::LookAt(NiPoint3Constant::ZERO, NiPoint3(10.0f, 0.0f, 0.0f)));
+	Call(*script, "self:FaceTarget{ location = { x = -5, y = 0, z = 0 }, degreesOff = 90 }");
+	expectRotation(QuatUtils::AxisAngle(NiPoint3Constant::UNIT_Y, 90.0f * QuatUtils::PI_OVER_180) * QuatUtils::LookAt(NiPoint3Constant::ZERO, NiPoint3(-5.0f, 0.0f, 0.0f)));
+}
+
+// StopPathing reaches the object's handlers; GetSkills gives the skill IDs as a list
+TEST_F(LuaMessageTests, StopPathingAndGetSkills) {
+	int32_t stops = 0;
+	object->RegisterMsg(MessageType::Game::STOP_PATHING, [&stops](GameMessages::GameMsg&) { stops++; return true; });
+	object->RegisterMsg(MessageType::Game::GET_SKILLS, [](GameMessages::GameMsg& msg) {
+		static_cast<GameMessages::GetSkills&>(msg).skills = { 1u, 3u, 7u };
+		return true;
+	});
+	auto* const script = Attach("L_Skills", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+self:StopPathing()
+local skills = self:GetSkills().skills
+self:SetVar("skills", #skills .. ":" .. skills[1] .. "," .. skills[2] .. "," .. skills[3])
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(stops, 1);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"skills"), u"3:1,3,7");
+}
+
+// UpdateMissionTask goes to the target object's handlers with every key; a script there hears it
+TEST_F(LuaMessageTests, UpdateMissionTask) {
+	GameMessages::UpdateMissionTask heard;
+	other->RegisterMsg(MessageType::Game::UPDATE_MISSION_TASK, [&heard](GameMessages::GameMsg& msg) {
+		heard = static_cast<GameMessages::UpdateMissionTask&>(msg);
+		return true;
+	});
+	auto* const script = Attach("L_Task", R"(
+function onUpdateMissionTask(self, msg)
+	self:SetVar("heard", msg.taskType .. "," .. msg.value .. "," .. msg.value2 .. "," .. msg.target:GetID())
+end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+GAMEOBJ:GetObjectByID('1152921504606847074'):UpdateMissionTask{ target = self, value = 2.5, value2 = 4096,
+	taskType = "performact_time", wsValue = "poi", fromTeam = true, bUpdateTeam = true }
+self:UpdateMissionTask{ target = self, value = 1, value2 = 2, taskType = "kill" }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(heard.target, OTHER);
+	EXPECT_EQ(heard.taskTarget, OBJECT);
+	EXPECT_FLOAT_EQ(heard.value, 2.5f);
+	EXPECT_EQ(heard.value2, 4096); // Lua numbers are floats here: exact to 2^24
+	EXPECT_EQ(heard.taskType, u"performact_time");
+	EXPECT_EQ(heard.wsValue, u"poi");
+	EXPECT_TRUE(heard.fromTeam);
+	EXPECT_TRUE(heard.bUpdateTeam);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16("kill,1,2," + std::to_string(OBJECT)));
+}

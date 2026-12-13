@@ -32,6 +32,7 @@
 #include "ObjectLoadState.h"
 #include "DestroyableComponent.h"
 #include "ProximityMonitorComponent.h"
+#include "ScriptMessages.h"
 #include "EffectsMessages.h"
 #include "eKillType.h"
 #include "EntityInfo.h"
@@ -57,6 +58,7 @@ MovementAIComponent::MovementAIComponent(Entity* parent, const int32_t component
 	m_AtFinalWaypoint = true;
 
 	m_BaseCombatAI = m_Parent->GetComponent<BaseCombatAIComponent>();
+	RegisterMsg(&MovementAIComponent::MsgStopPathing);
 
 	m_BaseSpeed = GetBaseSpeed(m_Parent->GetLOT());
 
@@ -1031,4 +1033,9 @@ void MovementAIComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 		// ApplyMovementAiIfNeeded: a scripted object or one with an attached path has one (id 0: no row)
 		entity.AddComponent<MovementAIComponent>(0, MovementAIInfo{});
 	}
+}
+
+bool MovementAIComponent::MsgStopPathing(GameMessages::StopPathing& msg) {
+	Stop();
+	return true;
 }

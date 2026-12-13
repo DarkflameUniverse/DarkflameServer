@@ -566,7 +566,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   the script API Lua scripts asked for that the server doesn't have yet. Added from the ranked missing list:
   GAMEOBJ:GetZoneControlID, LEVEL:GetCurrentZoneID, PlayAnimation, StopFXEffect, NotifyClientObject, IsDead, GetFlag,
   GetMissionState, GetLOT, NotifyClientZoneObject, SetName, GetRotation, ObjectLoaded, SetHealth, GetHealth,
-  SetMaxHealth, GetMaxHealth, GetAnimationTime, SetFlag, Die, RequestDie (server-side), SetNetworkVar, GetNetworkVar.
+  SetMaxHealth, GetMaxHealth, GetAnimationTime, SetFlag, Die, RequestDie (server-side), SetNetworkVar, GetNetworkVar,
+  BelongsToFaction, GAMEOBJ:DeleteObject, SetProximityRadius, GetProximityObjects, onProximityUpdate, GetName,
+  FaceTarget, StopPathing, GetSkills, UpdateMissionTask (complete, kill, exploretask and performact_* reach missions).
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and

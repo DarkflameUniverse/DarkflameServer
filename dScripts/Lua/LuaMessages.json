@@ -364,6 +364,40 @@
 				"objId": { "member": "other", "object": true },
 				"ownerId": { "member": "ownerId", "object": true }
 			}
+		},
+		{
+			"lua": "GetName", "struct": "GetName", "get": true,
+			"keys": { "name": { "member": "name", "out": true } }
+		},
+		{
+			"lua": "StopPathing", "struct": "StopPathing", "send": true,
+			"keys": {}
+		},
+		{
+			"lua": "FaceTarget", "struct": "FaceTarget", "send": true,
+			"keys": {
+				"target": { "member": "faceTarget", "object": true },
+				"location": { "member": "location" },
+				"degreesOff": { "member": "degreesOff" },
+				"keepFacingTarget": { "member": "keepFacingTarget" },
+				"bInstant": { "member": "bInstant" }
+			}
+		},
+		{
+			"lua": "GetSkills", "struct": "GetSkills", "get": true,
+			"keys": { "skills": { "member": "skills", "out": true } }
+		},
+		{
+			"lua": "UpdateMissionTask", "struct": "UpdateMissionTask", "send": true, "callback": true,
+			"keys": {
+				"target": { "member": "taskTarget", "object": true },
+				"value": { "member": "value" },
+				"value2": { "member": "value2" },
+				"taskType": { "member": "taskType" },
+				"wsValue": { "member": "wsValue" },
+				"fromTeam": { "member": "fromTeam" },
+				"bUpdateTeam": { "member": "bUpdateTeam" }
+			}
 		}
 	]
 }

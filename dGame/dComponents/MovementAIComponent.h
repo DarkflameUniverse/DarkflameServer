@@ -22,6 +22,10 @@
 
 struct ObjectLoadState;
 
+namespace GameMessages {
+	struct StopPathing;
+}
+
 class ControllablePhysicsComponent;
 class BaseCombatAIComponent;
 
@@ -238,6 +242,9 @@ public:
 	 * Renders the entity stationary
 	 */
 	void Stop();
+
+	// A script's StopPathing: Stop()
+	bool MsgStopPathing(GameMessages::StopPathing& msg);
 
 	/**
 	 * Stops the current movement and moves the entity to a certain point. Will continue until it's close enough,

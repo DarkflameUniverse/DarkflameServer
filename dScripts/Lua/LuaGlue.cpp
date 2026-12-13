@@ -55,6 +55,19 @@ void Lua::Glue::Push(lua_State* L, uint32_t value) {
 	lua_pushnumber(L, static_cast<lua_Number>(value));
 }
 
+void Lua::Glue::Push(lua_State* L, int64_t value) {
+	lua_pushnumber(L, static_cast<lua_Number>(value));
+}
+
+void Lua::Glue::Push(lua_State* L, const std::vector<uint32_t>& value) {
+	lua_createtable(L, static_cast<int32_t>(value.size()), 0);
+	int32_t index = 1;
+	for (const auto number : value) {
+		lua_pushnumber(L, static_cast<lua_Number>(number));
+		lua_rawseti(L, -2, index++);
+	}
+}
+
 void Lua::Glue::Push(lua_State* L, float value) {
 	lua_pushnumber(L, static_cast<lua_Number>(value));
 }
@@ -120,6 +133,20 @@ void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, int32_t& valu
 
 void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, uint32_t& value) {
 	ReadInteger(L, table, key, value);
+}
+
+void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, int64_t& value) {
+	if (!Field(L, table, key)) return;
+	if (lua_isnumber(L, -1)) {
+		// A Lua number holds integers exactly up to 2^53; 2^63 itself is out of range
+		const double number = lua_tonumber(L, -1);
+		if (!std::isnan(number) && number >= -9223372036854775808.0 && number < 9223372036854775808.0 && number == std::floor(number)) {
+			value = static_cast<int64_t>(number);
+		} else {
+			LogBadNumber(key);
+		}
+	}
+	lua_pop(L, 1);
 }
 
 void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, float& value) {

@@ -39,6 +39,8 @@ namespace GameMessages {
 	struct GetSpawnedObjectSpawnerInfo;
 	struct GetObjectsInGroup;
 	struct SetProximityRadius;
+	struct GetName;
+	struct FaceTarget;
 	struct ZoneLoadedInfo;
 };
 
@@ -224,6 +226,8 @@ public:
 	// A script's GetObjectsInGroup: the world's objects in the group, in ID order (ignoreSpawners: no spawner objects)
 	bool MsgGetObjectsInGroup(GameMessages::GetObjectsInGroup& msg);
 	bool MsgSetProximityRadius(GameMessages::SetProximityRadius& msg);
+	bool MsgGetName(GameMessages::GetName& msg);
+	bool MsgFaceTarget(GameMessages::FaceTarget& msg);
 
 
 	// This is expceted to never return nullptr, an assert checks this.

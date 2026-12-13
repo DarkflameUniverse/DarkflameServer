@@ -668,6 +668,80 @@ namespace {
 		Lua::Glue::PushObject(L, m.ownerId);
 		lua_setfield(L, -2, "ownerId");
 	}
+	int RequestGetName(lua_State* L) {
+		GameMessages::GetName m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.name);
+		lua_setfield(L, -2, "name");
+		return 1;
+	}
+	void ReadStopPathing(lua_State* L, int32_t table, GameMessages::StopPathing& m) {
+	}
+	int SendStopPathing(lua_State* L) {
+		GameMessages::StopPathing m;
+		return Lua::Messages::SendFromLua(L, m, &ReadStopPathing, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadFaceTarget(lua_State* L, int32_t table, GameMessages::FaceTarget& m) {
+		Lua::Glue::ReadObject(L, table, "target", m.faceTarget);
+		Lua::Glue::Read(L, table, "location", m.location);
+		Lua::Glue::Read(L, table, "degreesOff", m.degreesOff);
+		Lua::Glue::Read(L, table, "keepFacingTarget", m.keepFacingTarget);
+		Lua::Glue::Read(L, table, "bInstant", m.bInstant);
+	}
+	int SendFaceTarget(lua_State* L) {
+		GameMessages::FaceTarget m;
+		return Lua::Messages::SendFromLua(L, m, &ReadFaceTarget, Lua::Messages::Route::BROADCAST);
+	}
+	int RequestGetSkills(lua_State* L) {
+		GameMessages::GetSkills m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.skills);
+		lua_setfield(L, -2, "skills");
+		return 1;
+	}
+	void PushUpdateMissionTask(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::UpdateMissionTask&>(base);
+		lua_createtable(L, 0, 7);
+		Lua::Glue::PushObject(L, m.taskTarget);
+		lua_setfield(L, -2, "target");
+		Lua::Glue::Push(L, m.value);
+		lua_setfield(L, -2, "value");
+		Lua::Glue::Push(L, m.value2);
+		lua_setfield(L, -2, "value2");
+		Lua::Glue::Push(L, m.taskType);
+		lua_setfield(L, -2, "taskType");
+		Lua::Glue::Push(L, m.wsValue);
+		lua_setfield(L, -2, "wsValue");
+		Lua::Glue::Push(L, m.fromTeam);
+		lua_setfield(L, -2, "fromTeam");
+		Lua::Glue::Push(L, m.bUpdateTeam);
+		lua_setfield(L, -2, "bUpdateTeam");
+	}
+	void ReadUpdateMissionTask(lua_State* L, int32_t table, GameMessages::UpdateMissionTask& m) {
+		Lua::Glue::ReadObject(L, table, "target", m.taskTarget);
+		Lua::Glue::Read(L, table, "value", m.value);
+		Lua::Glue::Read(L, table, "value2", m.value2);
+		Lua::Glue::Read(L, table, "taskType", m.taskType);
+		Lua::Glue::Read(L, table, "wsValue", m.wsValue);
+		Lua::Glue::Read(L, table, "fromTeam", m.fromTeam);
+		Lua::Glue::Read(L, table, "bUpdateTeam", m.bUpdateTeam);
+	}
+	int SendUpdateMissionTask(lua_State* L) {
+		GameMessages::UpdateMissionTask m;
+		return Lua::Messages::SendFromLua(L, m, &ReadUpdateMissionTask, Lua::Messages::Route::BROADCAST);
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -678,6 +752,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::SPAWNED_OBJECT_LOADED, "onSpawnedObjectLoaded", &PushSpawnedObjectLoaded },
 		{ MessageType::Game::OBJECT_LOADED, "onObjectLoaded", &PushObjectLoaded },
 		{ MessageType::Game::PROXIMITY_UPDATE, "onProximityUpdate", &PushProximityUpdate },
+		{ MessageType::Game::UPDATE_MISSION_TASK, "onUpdateMissionTask", &PushUpdateMissionTask },
 	};
 	return callbacks;
 }
@@ -729,6 +804,11 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "BelongsToFaction", &RequestBelongsToFaction },
 		{ "SetProximityRadius", &SendSetProximityRadius },
 		{ "GetProximityObjects", &RequestGetProximityObjects },
+		{ "GetName", &RequestGetName },
+		{ "StopPathing", &SendStopPathing },
+		{ "FaceTarget", &SendFaceTarget },
+		{ "GetSkills", &RequestGetSkills },
+		{ "UpdateMissionTask", &SendUpdateMissionTask },
 	};
 	return methods;
 }
