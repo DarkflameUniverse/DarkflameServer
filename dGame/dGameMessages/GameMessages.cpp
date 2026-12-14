@@ -6621,7 +6621,8 @@ namespace GameMessages {
 		}
 
 		if (interactedObject->GetLOT() == 9524) {
-			entity.GetCharacter()->SetBuildMode(true);
+			auto* const character = entity.GetCharacter();
+			if (character) character->SetBuildMode(true);
 		}
 
 		if (bIsMultiInteractUse) {
