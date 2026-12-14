@@ -29,6 +29,7 @@
 #include "CDClientManager.h"
 #include "CDComponentsRegistryTable.h"
 #include "PossessableComponent.h"
+#include "PossessorComponent.h"
 #include "QuickBuildComponent.h"
 #include "eQuickBuildState.h"
 #include "ScriptComponent.h"
@@ -3542,4 +3543,22 @@ function onZonePropertyModelRemoved(self, msg) note(self, "removed " .. msg.play
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	const std::string p = std::to_string(PLAYER);
 	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16("begin;up " + p + ";removed " + p + ";end;"));
+}
+
+// GetPossessedObject answers with what the player rides; PossessObject on what they already ride changes nothing
+TEST_F(LuaMessageTests, GetPossessedObjectAndPossessObject) {
+	auto* const possessor = player->AddComponent<PossessorComponent>(-1);
+	auto* const script = Attach("L_Possess", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(self:SetVar("none", GAMEOBJ:GetObjectByID('1152921504606847072'):GetPossessedObject().possessedObject == nil))");
+	possessor->SetPossessable(OTHER);
+	Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:SetVar("rides", "r " .. player:GetPossessedObject().possessedObject:GetID())
+player:PossessObject{ objToPossess = GAMEOBJ:GetObjectByID('1152921504606847074') }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(object->GetVar<bool>(u"none"));
+	EXPECT_EQ(object->GetVar<std::u16string>(u"rides"), GeneralUtils::ASCIIToUTF16("r " + std::to_string(OTHER)));
+	EXPECT_EQ(possessor->GetPossessable(), OTHER);
 }

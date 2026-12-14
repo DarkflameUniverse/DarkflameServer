@@ -32,6 +32,7 @@
 #include "HolidayEvents.h"
 #include "CharacterComponent.h"
 #include "ModelComponent.h"
+#include "PossessorComponent.h"
 #include "Inventory.h"
 #include "eInventoryType.h"
 #include "DestroyableComponent.h"
@@ -657,6 +658,30 @@ namespace {
 		return 0;
 	}
 
+	// player:GetPossessedObject(): possessedObject, what the player rides (nil when nothing)
+	int MethodGetPossessedObject(lua_State* L) {
+		CheckProxy(L, 1);
+		const auto* const entity = Lua::Object::ToEntity(L, 1);
+		const auto* const possessor = entity ? entity->GetComponent<PossessorComponent>() : nullptr;
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, possessor ? possessor->GetPossessable() : LWOOBJID_EMPTY);
+		lua_setfield(L, -2, "possessedObject");
+		return 1;
+	}
+
+	// player:PossessObject{ objToPossess }: the player mounts it, unless they already ride it (bImmediate not read)
+	int MethodPossessObject(lua_State* L) {
+		CheckProxy(L, 1);
+		auto* const entity = Lua::Object::ToEntity(L, 1);
+		auto* const possessor = entity ? entity->GetComponent<PossessorComponent>() : nullptr;
+		if (!possessor || !lua_istable(L, 2)) return 0;
+		Entity* mount = nullptr;
+		Lua::Glue::ReadObject(L, 2, "objToPossess", mount);
+		if (!mount || possessor->GetPossessable() == mount->GetObjectID()) return 0;
+		possessor->Mount(mount);
+		return 0;
+	}
+
 	int MethodPropertyGetState(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const property = PropertyManagementComponent::Instance();
@@ -862,6 +887,8 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "ChatMessageForZone", &MethodChatMessageForZone },
 		{ "IsObjectSmashable", &MethodIsObjectSmashable },
 		{ "ClearInventory", &MethodClearInventory },
+		{ "GetPossessedObject", &MethodGetPossessedObject },
+		{ "PossessObject", &MethodPossessObject },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },
