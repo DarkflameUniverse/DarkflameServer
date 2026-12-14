@@ -266,30 +266,36 @@ void PhantomPhysicsComponent::SetVolumeEffect(std::vector<std::string> args) {
 		arg.erase(arg.find_last_not_of(' ') + 1);
 	}
 
-	SetPhysicsEffectActive(true);
-	ePhysicsEffectType effectType = ePhysicsEffectType::PUSH;
-	if (!args.empty()) {
-		std::transform(args.at(0).begin(), args.at(0).end(), args.at(0).begin(), ::tolower);
-		if (args.at(0) == "push") effectType = ePhysicsEffectType::PUSH;
-		else if (args.at(0) == "attract") effectType = ePhysicsEffectType::ATTRACT;
-		else if (args.at(0) == "repulse") effectType = ePhysicsEffectType::REPULSE;
-		else if (args.at(0) == "gravity") effectType = ePhysicsEffectType::GRAVITY_SCALE;
-		else if (args.at(0) == "friction") effectType = ePhysicsEffectType::FRICTION;
-	}
-
-	SetEffectType(effectType);
-	if (args.size() > 1) SetDirectionalMultiplier(GeneralUtils::TryParse(args.at(1), 0.0f));
-	if (args.size() > 4) {
-		// Live sent the direction with the amount as its length ("Push,50,0.91,-0.34,-0.22" as 45.68, -17.07, -11.04)
-		// and none when it was zero ("Repulse,150,0,0,0,true,25,100")
-		const NiPoint3 direction = GeneralUtils::TryParse(args.at(2), args.at(3), args.at(4), NiPoint3Constant::ZERO);
-		if (direction != NiPoint3Constant::ZERO) SetDirection(direction.Unitize());
-	}
+	const auto effectType = args.empty() ? ePhysicsEffectType::PUSH : EffectTypeFromName(args.at(0));
+	const float amount = args.size() > 1 ? GeneralUtils::TryParse(args.at(1), 0.0f) : GetDirectionalMultiplier();
+	// Live sent the direction with the amount as its length ("Push,50,0.91,-0.34,-0.22" as 45.68, -17.07, -11.04)
+	// and none when it was zero ("Repulse,150,0,0,0,true,25,100")
+	const NiPoint3 direction = args.size() > 4 ? GeneralUtils::TryParse(args.at(2), args.at(3), args.at(4), NiPoint3Constant::ZERO) : NiPoint3Constant::ZERO;
 	// Live sent the distances for "true" only: volumes with "1,20,50" went out without them
-	if (args.size() > 7 && args.at(5) == "true") {
-		SetMin(GeneralUtils::TryParse(args.at(6), 0.0f));
-		SetMax(GeneralUtils::TryParse(args.at(7), 0.0f));
+	const bool distanceBased = args.size() > 7 && args.at(5) == "true";
+	SetVolumeEffect(effectType, amount, direction, true, distanceBased,
+		distanceBased ? GeneralUtils::TryParse(args.at(6), 0.0f) : 0.0f, distanceBased ? GeneralUtils::TryParse(args.at(7), 0.0f) : 0.0f);
+}
+
+void PhantomPhysicsComponent::SetVolumeEffect(const ePhysicsEffectType type, const float amount, const NiPoint3& direction,
+	const bool activate, const bool distanceBased, const float minDistance, const float maxDistance) {
+	SetPhysicsEffectActive(activate);
+	SetEffectType(type);
+	SetDirectionalMultiplier(amount);
+	if (direction != NiPoint3Constant::ZERO) SetDirection(direction.Unitize());
+	if (distanceBased) {
+		SetMin(minDistance);
+		SetMax(maxDistance);
 	}
+}
+
+ePhysicsEffectType PhantomPhysicsComponent::EffectTypeFromName(std::string name) {
+	std::transform(name.begin(), name.end(), name.begin(), ::tolower);
+	if (name == "attract") return ePhysicsEffectType::ATTRACT;
+	if (name == "repulse") return ePhysicsEffectType::REPULSE;
+	if (name == "gravity" || name == "gravity_scale") return ePhysicsEffectType::GRAVITY_SCALE;
+	if (name == "friction") return ePhysicsEffectType::FRICTION;
+	return ePhysicsEffectType::PUSH;
 }
 
 void PhantomPhysicsComponent::SetPosition(const NiPoint3& pos) {

@@ -135,6 +135,16 @@ public:
 	 */
 	void SetVolumeEffect(std::vector<std::string> args);
 
+	/**
+	 * SetPhysicsVolumeEffect: the effect, its amount and direction (a zero direction keeps the old one), on now or
+	 * not, and the distances it scales between when distanceBased
+	 */
+	void SetVolumeEffect(ePhysicsEffectType type, float amount, const NiPoint3& direction, bool activate,
+		bool distanceBased, float minDistance, float maxDistance);
+
+	// An effect type by name, any case: push, attract, repulse, gravity (or gravity_scale), friction; else push
+	static ePhysicsEffectType EffectTypeFromName(std::string name);
+
 private:
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 

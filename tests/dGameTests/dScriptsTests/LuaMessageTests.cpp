@@ -40,6 +40,7 @@
 #include "PhantomPhysicsComponent.h"
 #include "InventoryComponent.h"
 #include "Item.h"
+#include "ePhysicsEffectType.h"
 #include "TriggerComponent.h"
 #include "eCyclingMode.h"
 #include "TeamsComponent.h"
@@ -2969,4 +2970,23 @@ self:ToggleTrigger{ enable = false }
 	EXPECT_FALSE(trigger->GetTrigger()->enabled);
 	Call(*script, R"(self:ToggleTrigger{ enable = true })");
 	EXPECT_TRUE(trigger->GetTrigger()->enabled);
+}
+
+// SetPhysicsVolumeEffect: the phantom's effect, amount and direction, on now
+TEST_F(LuaMessageTests, SetPhysicsVolumeEffectFromAScript) {
+	// A made volume (as the physics bounds test), so no physics row is read
+	object->SetVar<bool>(u"create_physics", true);
+	object->SetVar<int32_t>(u"primitiveModelType", 1);
+	object->SetVar<float>(u"primitiveModelValueX", 4.0f);
+	object->SetVar<float>(u"primitiveModelValueY", 4.0f);
+	object->SetVar<float>(u"primitiveModelValueZ", 4.0f);
+	auto* const phantom = object->AddComponent<PhantomPhysicsComponent>(-1);
+	auto* const script = Attach("L_ForceVolume", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(self:SetPhysicsVolumeEffect{ EffectType = 'REPULSE', amount = 50, direction = { x = 0, y = 2, z = 0 }, DistanceBasedEffect = false })");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(phantom->GetEffectType(), ePhysicsEffectType::REPULSE);
+	EXPECT_EQ(phantom->GetDirectionalMultiplier(), 50.0f);
+	EXPECT_EQ(phantom->GetDirection(), NiPoint3(0.0f, 50.0f, 0.0f)); // the unit direction times the amount, as live sent it
+	EXPECT_TRUE(phantom->GetPhysicsEffectActive());
 }

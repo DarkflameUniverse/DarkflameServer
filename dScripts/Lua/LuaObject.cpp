@@ -18,6 +18,8 @@
 #include "InventoryMessages.h"
 #include "InventoryComponent.h"
 #include "RacingControlComponent.h"
+#include "PhantomPhysicsComponent.h"
+#include "ePhysicsEffectType.h"
 #include "EffectsMessages.h"
 #include "Amf3.h"
 #include "eReplicaComponentType.h"
@@ -364,6 +366,36 @@ namespace {
 		return 0;
 	}
 
+	// SetPhysicsVolumeEffect{ EffectType, amount, direction, activateNow, DistanceBasedEffect, MinDistance, MaxDistance }:
+	// the phantom's effect, sent to the clients with its next serialization
+	int MethodSetPhysicsVolumeEffect(lua_State* L) {
+		CheckProxy(L, 1);
+		luaL_checktype(L, 2, LUA_TTABLE);
+		auto* const entity = Lua::Object::ToEntity(L, 1);
+		auto* const phantom = entity ? entity->GetComponent<PhantomPhysicsComponent>() : nullptr;
+		if (!phantom) return 0;
+		ePhysicsEffectType type = ePhysicsEffectType::PUSH;
+		lua_getfield(L, 2, "EffectType");
+		if (lua_type(L, -1) == LUA_TSTRING) type = PhantomPhysicsComponent::EffectTypeFromName(lua_tostring(L, -1));
+		else if (lua_type(L, -1) == LUA_TNUMBER) type = static_cast<ePhysicsEffectType>(static_cast<uint32_t>(lua_tonumber(L, -1)));
+		lua_pop(L, 1);
+		float amount = 0.0f;
+		NiPoint3 direction = NiPoint3Constant::ZERO;
+		bool activate = true;
+		bool distanceBased = false;
+		float minDistance = 1.0f;
+		float maxDistance = 20.0f;
+		Lua::Glue::Read(L, 2, "amount", amount);
+		Lua::Glue::Read(L, 2, "direction", direction);
+		Lua::Glue::Read(L, 2, "activateNow", activate);
+		Lua::Glue::Read(L, 2, "DistanceBasedEffect", distanceBased);
+		Lua::Glue::Read(L, 2, "MinDistance", minDistance);
+		Lua::Glue::Read(L, 2, "MaxDistance", maxDistance);
+		phantom->SetVolumeEffect(type, amount, direction, activate, distanceBased, minDistance, maxDistance);
+		Game::entityManager->SerializeEntity(entity);
+		return 0;
+	}
+
 	int MethodPropertyGetState(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const property = PropertyManagementComponent::Instance();
@@ -554,6 +586,7 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "UnEquipItem", &MethodUnEquipItem },
 		{ "VehicleGetCurrentLap", &MethodVehicleGetCurrentLap },
 		{ "UIMessageServerToSingleClient", &MethodUIMessageServerToSingleClient },
+		{ "SetPhysicsVolumeEffect", &MethodSetPhysicsVolumeEffect },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },
