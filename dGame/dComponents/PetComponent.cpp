@@ -64,6 +64,7 @@ PetComponent::PetComponent(Entity* parentEntity, const int32_t componentID) : Co
 	RegisterMsg(&PetComponent::MsgGetPetAbilityObject);
 	RegisterMsg(&PetComponent::MsgNotifyPet);
 	RegisterMsg(&PetComponent::MsgGetIsPet);
+	RegisterMsg(&PetComponent::MsgIsPetWild);
 	RegisterMsg(&PetComponent::MsgGetPetHasState);
 	m_Interaction = LWOOBJID_EMPTY;
 	m_Owner = LWOOBJID_EMPTY;
@@ -1558,5 +1559,10 @@ bool PetComponent::MsgNotifyPet(GameMessages::NetGameMsgEvent<GameMessages::Noti
 	notify.ObjIDSource = event.msg.ObjIDSource;
 	notify.iPetNotificationType = event.msg.iPetNotificationType;
 	notify.Send(UNASSIGNED_SYSTEM_ADDRESS);
+	return true;
+}
+
+bool PetComponent::MsgIsPetWild(GameMessages::IsPetWild& msg) {
+	msg.bIsPetWild = m_Owner == LWOOBJID_EMPTY;
 	return true;
 }

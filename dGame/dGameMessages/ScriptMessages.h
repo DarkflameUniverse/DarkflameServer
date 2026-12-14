@@ -594,6 +594,12 @@ namespace GameMessages {
 		bool bHasAbilityObj{}; // returned
 	};
 
+	// Sent to a pet: whether nobody owns it
+	struct IsPetWild : public GameMsg {
+		IsPetWild() : GameMsg(MessageType::Game::IS_PET_WILD) {}
+		bool bIsPetWild{}; // returned
+	};
+
 	struct GetIsPet : public GameMsg {
 		GetIsPet() : GameMsg(MessageType::Game::GET_IS_PET) {}
 		bool bIsPet{}; // returned

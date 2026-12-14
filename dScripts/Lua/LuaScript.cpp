@@ -1,4 +1,5 @@
 #include "LuaScript.h"
+#include "QuickBuildComponent.h"
 
 #include <fstream>
 #include <set>
@@ -250,6 +251,23 @@ void LuaScript::EndCallback(int32_t nresults) {
 void LuaScript::AbortCallback(const char* name, const std::string& error) {
 	lua_settop(m_VM->State(), m_CallBase);
 	Disable(name, error);
+}
+
+void LuaScript::OnQuickBuildComplete(Entity* self, Entity* target) {
+	if (!self) return;
+	const auto* const quickBuild = self->GetComponent<QuickBuildComponent>();
+	CallCallback("onRebuildComplete", *self, [&](lua_State* L) {
+		lua_createtable(L, 0, 3);
+		Lua::Object::Push(L, self);
+		lua_setfield(L, -2, "rebuildID");
+		if (target) {
+			Lua::Object::Push(L, target);
+			lua_setfield(L, -2, "userID");
+		}
+		lua_pushnumber(L, quickBuild ? quickBuild->GetCompleteTime() : 0.0f);
+		lua_setfield(L, -2, "fDuration");
+		return 1;
+	}, 0, [](lua_State*) { return true; });
 }
 
 void LuaScript::OnStartup(Entity* self) {

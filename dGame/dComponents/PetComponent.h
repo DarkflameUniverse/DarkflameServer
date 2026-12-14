@@ -18,6 +18,7 @@ namespace GameMessages {
 	struct GetPetAbilityObject;
 	struct NotifyPet;
 	struct GetIsPet;
+	struct IsPetWild;
 	struct GetPetHasState;
 }
 
@@ -94,6 +95,7 @@ public:
 
 	// A pet; wild when nobody owns it
 	bool MsgGetIsPet(GameMessages::GetIsPet& msg);
+	bool MsgIsPetWild(GameMessages::IsPetWild& msg);
 
 	// State N is bit N - 1 of the status
 	bool MsgGetPetHasState(GameMessages::GetPetHasState& msg);

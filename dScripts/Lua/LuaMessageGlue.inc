@@ -2509,6 +2509,19 @@ namespace {
 		lua_setfield(L, -2, "outActivityRating");
 		return 1;
 	}
+	int RequestIsPetWild(lua_State* L) {
+		GameMessages::IsPetWild m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.bIsPetWild);
+		lua_setfield(L, -2, "bIsPetWild");
+		return 1;
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -2719,6 +2732,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetCurrency", &SendSetCurrency },
 		{ "CheckUseRequirements", &RequestCheckUseRequirements },
 		{ "DoCalculateActivityRating", &RequestDoCalculateActivityRating },
+		{ "IsPetWild", &RequestIsPetWild },
 	};
 	return methods;
 }

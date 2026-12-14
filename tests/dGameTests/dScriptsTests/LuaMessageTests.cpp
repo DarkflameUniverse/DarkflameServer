@@ -2078,6 +2078,7 @@ local player = GAMEOBJ:GetObjectByID('1152921504606847072')
 local isPet = self:GetIsPet()
 self:SetVar("isPet", tostring(isPet.bIsPet) .. "," .. tostring(isPet.bIsWild) .. "," .. tostring(isPet.OwnerID == nil))
 self:SetVar("playerIsPet", player:GetIsPet().bIsPet)
+self:SetVar("wild", self:IsPetWild().bIsPetWild)
 self:SetVar("states", tostring(self:GetPetHasState{ iStateType = 6 }.bHasState) .. "," .. tostring(self:GetPetHasState{ iStateType = 5 }.bHasState))
 self:SetVar("ability", self:GetPetAbilityObject{}.bHasAbilityObj)
 self:SetVar("petID", player:GetPetID().objID:GetID())
@@ -2087,6 +2088,7 @@ self:NotifyPet{ ObjIDSource = player, ObjToNotifyPetAbout = self, iPetNotificati
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"isPet"), u"true,true,true");
 	EXPECT_FALSE(object->GetVar<bool>(u"playerIsPet"));
+	EXPECT_TRUE(object->GetVar<bool>(u"wild"));
 	EXPECT_EQ(object->GetVar<std::u16string>(u"states"), u"true,false");
 	EXPECT_FALSE(object->GetVar<bool>(u"ability"));
 	EXPECT_EQ(object->GetVar<std::string>(u"petID"), std::to_string(OBJECT));
@@ -2470,4 +2472,16 @@ end
 	EXPECT_EQ(rating.outActivityRating, 42);
 	Call(*script, R"(self:SetVar("asked", self:DoCalculateActivityRating{ fValue1 = 5, outActivityRating = 1 }.outActivityRating))");
 	EXPECT_EQ(object->GetVar<uint64_t>(u"asked"), 6u);
+}
+
+// A finished quick build calls the script's onRebuildComplete with the builder
+TEST_F(LuaMessageTests, RebuildCompleteReachesTheScript) {
+	auto* const script = Attach("L_RebuildComplete", R"(
+function onRebuildComplete(self, msg)
+	self:SetVar("built", msg.userID:GetID() .. "," .. msg.rebuildID:GetID() .. "," .. msg.fDuration)
+end
+)");
+	ASSERT_NE(script, nullptr);
+	script->OnQuickBuildComplete(object.get(), player.get());
+	EXPECT_EQ(object->GetVar<std::u16string>(u"built"), GeneralUtils::ASCIIToUTF16(std::to_string(PLAYER) + "," + std::to_string(OBJECT) + ",0"));
 }

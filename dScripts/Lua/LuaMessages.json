@@ -1412,6 +1412,10 @@
 				"fValue5": { "member": "fValue5" },
 				"outActivityRating": { "member": "outActivityRating" }
 			}
+		},
+		{
+			"lua": "IsPetWild", "struct": "IsPetWild", "get": true,
+			"keys": { "bIsPetWild": { "member": "bIsPetWild", "out": true } }
 		}
 	]
 }

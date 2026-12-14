@@ -82,6 +82,10 @@ public:
 	// Equivalent to 'function onStartup(self)'
 	void OnStartup(Entity* self) override;
 
+	// onRebuildComplete(self, { rebuildID, userID, fDuration }): a server-only message with no network ID, so the
+	// quick build's script hook calls it
+	void OnQuickBuildComplete(Entity* self, Entity* target) override;
+
 	// A message an object this one asked about heard: notify<Name>(self, target, msg)
 	void OnNotification(Entity& self, Entity& target, GameMessages::GameMsg& msg) override;
 
