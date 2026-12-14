@@ -568,6 +568,19 @@ namespace GameMessages {
 		int32_t PreconditionContext{ -1 };
 	};
 
+	// Asked of the activity's object when it rewards a player: the rating the rewards are for (the activity's
+	// script works it out; fValue1-5 are the player's first activity values)
+	struct DoCalculateActivityRating : public GameMsg {
+		DoCalculateActivityRating() : GameMsg(MessageType::Game::DO_CALCULATE_ACTIVITY_RATING) {}
+		LWOOBJID userID{};
+		float fValue1{};
+		float fValue2{};
+		float fValue3{};
+		float fValue4{};
+		float fValue5{};
+		int32_t outActivityRating{}; // answered
+	};
+
 	// Sent to a player: the pet that is out for them
 	struct GetPetID : public GameMsg {
 		GetPetID() : GameMsg(MessageType::Game::GET_PET_ID) {}

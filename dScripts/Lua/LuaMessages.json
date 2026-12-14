@@ -1400,6 +1400,18 @@
 				"bShowTooltip": { "member": "bShowTooltip" },
 				"PreconditionContext": { "member": "PreconditionContext" }
 			}
+		},
+		{
+			"lua": "DoCalculateActivityRating", "struct": "DoCalculateActivityRating", "get": true, "callback": true,
+			"keys": {
+				"userID": { "member": "userID", "object": true },
+				"fValue1": { "member": "fValue1" },
+				"fValue2": { "member": "fValue2" },
+				"fValue3": { "member": "fValue3" },
+				"fValue4": { "member": "fValue4" },
+				"fValue5": { "member": "fValue5" },
+				"outActivityRating": { "member": "outActivityRating" }
+			}
 		}
 	]
 }

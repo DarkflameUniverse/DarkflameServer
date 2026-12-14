@@ -2451,3 +2451,23 @@ function onUse(self, msg) self:SetVar("used", (self:GetVar("used") or 0) + 1) en
 	Call(*script, R"(self:SetVar("direct", tostring(self:CheckUseRequirements{ objIDUser = self }.bCanUse)))");
 	EXPECT_EQ(object->GetVar<std::u16string>(u"direct"), u"true");
 }
+
+// DoCalculateActivityRating: the activity's script answers the rating (it starts as the instance's player count)
+TEST_F(LuaMessageTests, ScriptCalculatesTheActivityRating) {
+	auto* const script = Attach("L_Rating", R"(
+function onDoCalculateActivityRating(self, msg)
+	msg.outActivityRating = msg.fValue1 + msg.outActivityRating
+	return msg
+end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::DoCalculateActivityRating rating;
+	rating.target = OBJECT;
+	rating.userID = PLAYER;
+	rating.fValue1 = 40.0f;
+	rating.outActivityRating = 2;
+	object->HandleMsg(rating);
+	EXPECT_EQ(rating.outActivityRating, 42);
+	Call(*script, R"(self:SetVar("asked", self:DoCalculateActivityRating{ fValue1 = 5, outActivityRating = 1 }.outActivityRating))");
+	EXPECT_EQ(object->GetVar<uint64_t>(u"asked"), 6u);
+}

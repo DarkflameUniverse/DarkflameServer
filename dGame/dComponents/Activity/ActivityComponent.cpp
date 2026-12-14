@@ -558,9 +558,19 @@ bool ActivityComponent::MsgGetActivityID(GameMessages::GetActivityID& msg) {
 bool ActivityComponent::MsgDistributeActivityRewards(GameMessages::DistributeActivityRewards& msg) {
 	auto* const player = Game::entityManager->GetEntity(msg.userID);
 	if (!player) return true;
-	// The rating is the number of players in the user's instance, as the server's own activities rate it
-	const auto rating = static_cast<int32_t>(GetInstance(msg.userID).GetParticipants().size());
-	Loot::GiveActivityLoot(player, m_Parent->GetObjectID(), GetActivityID(), rating);
+	// The rating is the number of players in the user's instance, as the server's own activities rate it, unless
+	// the activity's script works it out (onDoCalculateActivityRating)
+	GameMessages::DoCalculateActivityRating rating;
+	rating.target = m_Parent->GetObjectID();
+	rating.userID = msg.userID;
+	rating.fValue1 = GetActivityValue(msg.userID, 0);
+	rating.fValue2 = GetActivityValue(msg.userID, 1);
+	rating.fValue3 = GetActivityValue(msg.userID, 2);
+	rating.fValue4 = GetActivityValue(msg.userID, 3);
+	rating.fValue5 = GetActivityValue(msg.userID, 4);
+	rating.outActivityRating = static_cast<int32_t>(GetInstance(msg.userID).GetParticipants().size());
+	m_Parent->HandleMsg(rating);
+	Loot::GiveActivityLoot(player, m_Parent->GetObjectID(), GetActivityID(), rating.outActivityRating);
 	return true;
 }
 

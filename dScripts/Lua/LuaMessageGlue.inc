@@ -2449,6 +2449,66 @@ namespace {
 		lua_setfield(L, -2, "PreconditionContext");
 		return 1;
 	}
+	void PushDoCalculateActivityRating(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::DoCalculateActivityRating&>(base);
+		lua_createtable(L, 0, 7);
+		Lua::Glue::PushObject(L, m.userID);
+		lua_setfield(L, -2, "userID");
+		Lua::Glue::Push(L, m.fValue1);
+		lua_setfield(L, -2, "fValue1");
+		Lua::Glue::Push(L, m.fValue2);
+		lua_setfield(L, -2, "fValue2");
+		Lua::Glue::Push(L, m.fValue3);
+		lua_setfield(L, -2, "fValue3");
+		Lua::Glue::Push(L, m.fValue4);
+		lua_setfield(L, -2, "fValue4");
+		Lua::Glue::Push(L, m.fValue5);
+		lua_setfield(L, -2, "fValue5");
+		Lua::Glue::Push(L, m.outActivityRating);
+		lua_setfield(L, -2, "outActivityRating");
+	}
+	void AnswerDoCalculateActivityRating(lua_State* L, int32_t table, GameMessages::GameMsg& base) {
+		auto& m = static_cast<GameMessages::DoCalculateActivityRating&>(base);
+		Lua::Glue::ReadObject(L, table, "userID", m.userID);
+		Lua::Glue::Read(L, table, "fValue1", m.fValue1);
+		Lua::Glue::Read(L, table, "fValue2", m.fValue2);
+		Lua::Glue::Read(L, table, "fValue3", m.fValue3);
+		Lua::Glue::Read(L, table, "fValue4", m.fValue4);
+		Lua::Glue::Read(L, table, "fValue5", m.fValue5);
+		Lua::Glue::Read(L, table, "outActivityRating", m.outActivityRating);
+	}
+	int RequestDoCalculateActivityRating(lua_State* L) {
+		GameMessages::DoCalculateActivityRating m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::ReadObject(L, 2, "userID", m.userID);
+			Lua::Glue::Read(L, 2, "fValue1", m.fValue1);
+			Lua::Glue::Read(L, 2, "fValue2", m.fValue2);
+			Lua::Glue::Read(L, 2, "fValue3", m.fValue3);
+			Lua::Glue::Read(L, 2, "fValue4", m.fValue4);
+			Lua::Glue::Read(L, 2, "fValue5", m.fValue5);
+			Lua::Glue::Read(L, 2, "outActivityRating", m.outActivityRating);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 7);
+		Lua::Glue::PushObject(L, m.userID);
+		lua_setfield(L, -2, "userID");
+		Lua::Glue::Push(L, m.fValue1);
+		lua_setfield(L, -2, "fValue1");
+		Lua::Glue::Push(L, m.fValue2);
+		lua_setfield(L, -2, "fValue2");
+		Lua::Glue::Push(L, m.fValue3);
+		lua_setfield(L, -2, "fValue3");
+		Lua::Glue::Push(L, m.fValue4);
+		lua_setfield(L, -2, "fValue4");
+		Lua::Glue::Push(L, m.fValue5);
+		lua_setfield(L, -2, "fValue5");
+		Lua::Glue::Push(L, m.outActivityRating);
+		lua_setfield(L, -2, "outActivityRating");
+		return 1;
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -2489,6 +2549,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::PLAYER_READY, "onPlayerReady", &PushPlayerReady },
 		{ MessageType::Game::ZONE_LOADED_INFO, "onZoneLoadedInfo", &PushZoneLoadedInfo },
 		{ MessageType::Game::CHECK_USE_REQUIREMENTS, "onCheckUseRequirements", &PushCheckUseRequirements, &AnswerCheckUseRequirements },
+		{ MessageType::Game::DO_CALCULATE_ACTIVITY_RATING, "onDoCalculateActivityRating", &PushDoCalculateActivityRating, &AnswerDoCalculateActivityRating },
 	};
 	return callbacks;
 }
@@ -2657,6 +2718,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "PreloadAnimation", &SendPreloadAnimation },
 		{ "SetCurrency", &SendSetCurrency },
 		{ "CheckUseRequirements", &RequestCheckUseRequirements },
+		{ "DoCalculateActivityRating", &RequestDoCalculateActivityRating },
 	};
 	return methods;
 }
