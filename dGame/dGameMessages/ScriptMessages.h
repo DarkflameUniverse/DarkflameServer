@@ -71,6 +71,18 @@ namespace GameMessages {
 		int32_t collisionGroup{ -1 };
 	};
 
+	// Whether the object rides a rail
+	struct GetIsOnRail : public GameMsg {
+		GetIsOnRail() : GameMsg(MessageType::Game::GET_IS_ON_RAIL) {}
+		bool bIsOnRail{}; // returned
+	};
+
+	// The loot matrix the object drops from
+	struct GetCurrentLootMatrix : public GameMsg {
+		GetCurrentLootMatrix() : GameMsg(MessageType::Game::GET_CURRENT_LOOT_MATRIX) {}
+		int32_t iMatrix{}; // returned
+	};
+
 	// Removes the named proximity
 	struct UnsetProximityRadius : public GameMsg {
 		UnsetProximityRadius() : GameMsg(MessageType::Game::UNSET_PROXIMITY_RADIUS) {}

@@ -9,6 +9,7 @@
 struct ObjectLoadState;
 
 namespace GameMessages {
+	struct GetIsOnRail;
 	struct VehicleNotifyHitImaginationServer;
 	struct VehicleNotifyHitWeaponPowerupServer;
 	struct VehicleSetWheelLockState;
@@ -130,6 +131,7 @@ private:
 	static constexpr uint32_t WEAPON_POWERUP_CAST_ON_TYPE = 6;
 
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
+	bool MsgGetIsOnRail(GameMessages::GetIsOnRail& msg);
 
 	NiPoint3 m_Velocity;
 	NiPoint3 m_AngularVelocity;

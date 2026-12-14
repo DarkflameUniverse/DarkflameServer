@@ -912,6 +912,18 @@ namespace {
 		lua_setfield(L, -2, "objects");
 		return 1;
 	}
+	void PushSetActivityUserData(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::SetActivityUserData&>(base);
+		lua_createtable(L, 0, 4);
+		Lua::Glue::PushObject(L, m.userID);
+		lua_setfield(L, -2, "userID");
+		Lua::Glue::Push(L, m.typeIndex);
+		lua_setfield(L, -2, "typeIndex");
+		Lua::Glue::Push(L, m.value);
+		lua_setfield(L, -2, "value");
+		Lua::Glue::PushObject(L, m.controlledID);
+		lua_setfield(L, -2, "controlledID");
+	}
 	void ReadSetActivityUserData(lua_State* L, int32_t table, GameMessages::SetActivityUserData& m) {
 		Lua::Glue::ReadObject(L, table, "userID", m.userID);
 		Lua::Glue::Read(L, table, "typeIndex", m.typeIndex);
@@ -2068,6 +2080,32 @@ namespace {
 		lua_setfield(L, -2, "OwnerID");
 		return 1;
 	}
+	int RequestGetIsOnRail(lua_State* L) {
+		GameMessages::GetIsOnRail m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.bIsOnRail);
+		lua_setfield(L, -2, "bIsOnRail");
+		return 1;
+	}
+	int RequestGetCurrentLootMatrix(lua_State* L) {
+		GameMessages::GetCurrentLootMatrix m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.iMatrix);
+		lua_setfield(L, -2, "iMatrix");
+		return 1;
+	}
 	int RequestUnsetProximityRadius(lua_State* L) {
 		GameMessages::UnsetProximityRadius m;
 		int64_t target = 0;
@@ -3156,6 +3194,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::CHILD_LOADED, "onChildLoaded", &PushChildLoaded },
 		{ MessageType::Game::EMOTE_RECEIVED, "onEmoteReceived", &PushEmoteReceived },
 		{ MessageType::Game::CAST_SKILL, "onCastSkill", &PushCastSkill },
+		{ MessageType::Game::SET_ACTIVITY_USER_DATA, "onSetActivityUserData", &PushSetActivityUserData },
 		{ MessageType::Game::ACTIVITY_TIMER_UPDATE, "onActivityTimerUpdate", &PushActivityTimerUpdate },
 		{ MessageType::Game::ACTIVITY_TIMER_DONE, "onActivityTimerDone", &PushActivityTimerDone },
 		{ MessageType::Game::FIRE_EVENT, "onFireEvent", &PushFireEvent },
@@ -3341,6 +3380,8 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "GetPetID", &RequestGetPetID },
 		{ "GetPetAbilityObject", &RequestGetPetAbilityObject },
 		{ "GetIsPet", &RequestGetIsPet },
+		{ "GetIsOnRail", &RequestGetIsOnRail },
+		{ "GetCurrentLootMatrix", &RequestGetCurrentLootMatrix },
 		{ "UnsetProximityRadius", &RequestUnsetProximityRadius },
 		{ "ClearProximityRadius", &RequestClearProximityRadius },
 		{ "TeamIsOnWorldMember", &RequestTeamIsOnWorldMember },

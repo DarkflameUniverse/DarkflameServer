@@ -23,6 +23,7 @@ class Entity;
 class dpEntity;
 enum class eStateChangeType : uint32_t;
 namespace GameMessages {
+	struct GetIsOnRail;
 	struct SetStunned;
 	struct ActivateBubbleBuff;
 	struct DeactivateBubbleBuff;
@@ -358,6 +359,7 @@ private:
 
 
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
+	bool MsgGetIsOnRail(GameMessages::GetIsOnRail& msg);
 	/**
 	 * The entity that owns this component
 	 */

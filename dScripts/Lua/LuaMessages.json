@@ -491,7 +491,7 @@
 			}
 		},
 		{
-			"lua": "SetActivityUserData", "struct": "SetActivityUserData", "send": true,
+			"lua": "SetActivityUserData", "struct": "SetActivityUserData", "send": true, "callback": true,
 			"keys": {
 				"userID": { "member": "userID", "object": true },
 				"typeIndex": { "member": "typeIndex" },
@@ -1133,6 +1133,14 @@
 				"bIsWild": { "member": "bIsWild", "out": true },
 				"OwnerID": { "member": "OwnerID", "object": true, "out": true }
 			}
+		},
+		{
+			"lua": "GetIsOnRail", "struct": "GetIsOnRail", "get": true,
+			"keys": { "bIsOnRail": { "member": "bIsOnRail", "out": true } }
+		},
+		{
+			"lua": "GetCurrentLootMatrix", "struct": "GetCurrentLootMatrix", "get": true,
+			"keys": { "iMatrix": { "member": "iMatrix", "out": true } }
 		},
 		{
 			"lua": "UnsetProximityRadius", "struct": "UnsetProximityRadius", "get": true,

@@ -1,4 +1,5 @@
 #include "HavokVehiclePhysicsComponent.h"
+#include "ScriptMessages.h"
 #include "EntityManager.h"
 #include "Amf3.h"
 #include "Entity.h"
@@ -18,6 +19,7 @@
 
 HavokVehiclePhysicsComponent::HavokVehiclePhysicsComponent(Entity* parent, const int32_t componentID) : PhysicsComponent(parent, componentID) {
 	RegisterMsg(&HavokVehiclePhysicsComponent::OnGetObjectReportInfo);
+	RegisterMsg(&HavokVehiclePhysicsComponent::MsgGetIsOnRail);
 	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleNotifyHitImaginationServer);
 	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleNotifyHitWeaponPowerupServer);
 	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleSetWheelLockState);
@@ -282,5 +284,10 @@ bool HavokVehiclePhysicsComponent::MsgVehicleNotifyServerAddPassiveBoostAction(G
 }
 
 bool HavokVehiclePhysicsComponent::MsgVehicleNotifyServerRemovePassiveBoostAction(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyServerRemovePassiveBoostAction>&) {
+	return true;
+}
+
+bool HavokVehiclePhysicsComponent::MsgGetIsOnRail(GameMessages::GetIsOnRail& msg) {
+	msg.bIsOnRail = GetIsOnRail();
 	return true;
 }

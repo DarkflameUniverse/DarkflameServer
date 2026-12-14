@@ -1,4 +1,5 @@
 #include "ControllablePhysicsComponent.h"
+#include "ScriptMessages.h"
 #include "CombatMessages.h"
 #include "Entity.h"
 #include "BitStream.h"
@@ -31,6 +32,7 @@
 
 ControllablePhysicsComponent::ControllablePhysicsComponent(Entity* entity, const int32_t componentID) : PhysicsComponent(entity, componentID) {
 	RegisterMsg(&ControllablePhysicsComponent::OnGetObjectReportInfo);
+	RegisterMsg(&ControllablePhysicsComponent::MsgGetIsOnRail);
 	RegisterMsg(&ControllablePhysicsComponent::MsgActivateBubbleBuff);
 	RegisterMsg(&ControllablePhysicsComponent::MsgDeactivateBubbleBuff);
 
@@ -645,5 +647,10 @@ bool ControllablePhysicsComponent::MsgDeactivateBubbleBuff(GameMessages::NetGame
 	GameMessages::DeactivateBubbleBuffFromServer deactivate;
 	deactivate.target = m_Parent->GetObjectID();
 	deactivate.Send(m_Parent->GetSystemAddress());
+	return true;
+}
+
+bool ControllablePhysicsComponent::MsgGetIsOnRail(GameMessages::GetIsOnRail& msg) {
+	msg.bIsOnRail = GetIsOnRail();
 	return true;
 }

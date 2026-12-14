@@ -3160,3 +3160,33 @@ player:UpdatePlayerStatistic{ updateID = 22 }
 	EXPECT_EQ(heard, (std::vector<std::string>{ "cancel " + std::to_string(PLAYER) + " early", "state 2" }));
 	EXPECT_NE(character->StatisticsToString(), before);
 }
+
+// GetIsOnRail asks the controllable physics; GetCurrentLootMatrix the destroyable; onSetActivityUserData hears a
+// user's value being set
+TEST_F(LuaMessageTests, OnRailLootMatrixAndActivityUserData) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Factions (faction INTEGER, enemyList TEXT);");
+	auto* const physics = other->AddComponent<ControllablePhysicsComponent>(-1);
+	physics->SetIsOnRail(true);
+	object->AddComponent<DestroyableComponent>(-1)->SetLootMatrixID(1234);
+	auto* const script = Attach("L_RailLoot", R"(
+function onSetActivityUserData(self, msg) self:SetVar("data", msg.typeIndex .. "," .. msg.value .. "," .. msg.userID:GetID()) end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+self:SetVar("rail", GAMEOBJ:GetObjectByID('1152921504606847074'):GetIsOnRail{}.bIsOnRail)
+self:SetVar("matrix", self:GetCurrentLootMatrix{}.iMatrix)
+)");
+	GameMessages::SetActivityUserData data;
+	data.target = OBJECT;
+	data.userID = PLAYER;
+	data.typeIndex = 2;
+	data.value = 7.0f;
+	object->HandleMsg(data);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(object->GetVar<bool>(u"rail"));
+	EXPECT_EQ(object->GetVar<uint64_t>(u"matrix"), 1234u);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"data"), GeneralUtils::ASCIIToUTF16("2,7," + std::to_string(PLAYER)));
+}
