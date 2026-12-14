@@ -23,6 +23,7 @@
 RailActivatorComponent::RailActivatorComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&RailActivatorComponent::OnRequestUse);
 	RegisterMsg(&RailActivatorComponent::MsgRequestRailActivatorState);
+	RegisterMsg(&RailActivatorComponent::MsgGetRailInfo);
 	RegisterMsg(&RailActivatorComponent::MsgPlayerRailArrivedNotification);
 }
 
@@ -252,4 +253,11 @@ void RailActivatorComponent::OnCancelRailMovement(Entity* originator) {
 			originator->GetObjectID()), m_EntitiesOnRail.end());
 		SetRiderOnRail(*originator, false);
 	}
+}
+
+bool RailActivatorComponent::MsgGetRailInfo(GameMessages::GetRailInfo& msg) {
+	msg.pathName = m_Path;
+	msg.pathStart = m_PathStart;
+	msg.pathGoForward = m_PathDirection;
+	return true;
 }

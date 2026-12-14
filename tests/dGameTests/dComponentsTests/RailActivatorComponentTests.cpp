@@ -298,3 +298,18 @@ TEST_F(RailMessagesReceivedTests, TheRailStunIsLives) {
 	EXPECT_TRUE(immunity.bImmuneToStunAttack && immunity.bImmuneToStunEquip && immunity.bImmuneToStunInteract && immunity.bImmuneToStunJump
 		&& immunity.bImmuneToStunMove && immunity.bImmuneToStunTurn && immunity.bImmuneToStunUseItem);
 }
+
+// GetRailInfo: the rail the activator starts players on, from its level config
+TEST_F(RailActivatorComponentTests, GetRailInfoAnswersTheRail) {
+	entity->SetVar<std::u16string>(u"rail_path", u"NJ_Rail_02");
+	entity->SetVar<uint32_t>(u"rail_path_start", 3);
+	entity->SetVar<bool>(u"rail_path_direction", false);
+	auto* const rail = entity->AddComponent<RailActivatorComponent>(COMPONENT_ID);
+	rail->LoadConfigData();
+	GameMessages::GetRailInfo info;
+	info.target = entity->GetObjectID();
+	EXPECT_TRUE(entity->HandleMsg(info));
+	EXPECT_EQ(info.pathName, u"NJ_Rail_02");
+	EXPECT_EQ(info.pathStart, 3u);
+	EXPECT_FALSE(info.pathGoForward);
+}

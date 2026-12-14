@@ -9,6 +9,7 @@
 
 namespace GameMessages {
 	struct RequestRailActivatorState;
+	struct GetRailInfo;
 	struct PlayerRailArrivedNotification;
 	template<typename Msg> struct NetGameMsgEvent;
 }
@@ -50,6 +51,7 @@ public:
 	// A client's rail activator asks for its state when it is added to the world; live answered NotifyRailActivatorStateChange
 	// to that client. Any player may ask (the answer is only the state), and only the client that asked is told.
 	bool MsgRequestRailActivatorState(GameMessages::NetGameMsgEvent<GameMessages::RequestRailActivatorState>& event);
+	bool MsgGetRailInfo(GameMessages::GetRailInfo& msg);
 
 	// The client of a rider tells the activator that started their rail that it arrived (the activator asked to be told,
 	// LWOPlayerForcedMovementComponent::msgArrived). Only from a rider that is on this activator's rail now: the activator's

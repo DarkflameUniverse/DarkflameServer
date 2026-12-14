@@ -158,6 +158,21 @@ namespace GameMessages {
 		NiQuaternion rot{ QuatUtils::IDENTITY };
 	};
 
+	// Asked of a rail activator: the rail it starts players on (its level config's rail_path, rail_path_start and
+	// rail_path_direction). The camera fields are not filled.
+	struct GetRailInfo : public GameMsg {
+		GetRailInfo() : GameMsg(MessageType::Game::GET_RAIL_INFO) {}
+		std::u16string pathName{}; // returned
+		uint32_t pathStart{}; // returned
+		bool pathGoForward{ true }; // returned
+		bool usesRailCam{}; // returned
+		bool camFacesTarget{}; // returned
+		bool snapPlayerToCam{}; // returned
+		std::u16string wsCamPath{}; // returned
+		float camLeadIn{}; // returned
+		float camLeadOut{}; // returned
+	};
+
 	// Server -> client, to one client (UNASSIGNED broadcasts).
 	struct SetRailMovement : public NetGameMsg {
 		SetRailMovement() : NetGameMsg(MessageType::Game::SET_RAIL_MOVEMENT) {}

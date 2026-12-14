@@ -680,6 +680,20 @@
 			}
 		},
 		{
+			"lua": "GetRailInfo", "struct": "GetRailInfo", "get": true,
+			"keys": {
+				"pathName": { "member": "pathName", "out": true },
+				"pathStart": { "member": "pathStart", "out": true },
+				"pathGoForward": { "member": "pathGoForward", "out": true },
+				"usesRailCam": { "member": "usesRailCam", "out": true },
+				"camFacesTarget": { "member": "camFacesTarget", "out": true },
+				"snapPlayerToCam": { "member": "snapPlayerToCam", "out": true },
+				"wsCamPath": { "member": "wsCamPath", "out": true },
+				"camLeadIn": { "member": "camLeadIn", "out": true },
+				"camLeadOut": { "member": "camLeadOut", "out": true }
+			}
+		},
+		{
 			"lua": "SetRailMovement", "struct": "SetRailMovement", "send": true, "route": "owner",
 			"keys": {
 				"pathName": { "member": "pathName" },

@@ -1173,6 +1173,35 @@ namespace {
 		GameMessages::DisplayZoneSummary m;
 		return Lua::Messages::SendFromLua(L, m, &ReadDisplayZoneSummary, Lua::Messages::Route::OWNER);
 	}
+	int RequestGetRailInfo(lua_State* L) {
+		GameMessages::GetRailInfo m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 9);
+		Lua::Glue::Push(L, m.pathName);
+		lua_setfield(L, -2, "pathName");
+		Lua::Glue::Push(L, m.pathStart);
+		lua_setfield(L, -2, "pathStart");
+		Lua::Glue::Push(L, m.pathGoForward);
+		lua_setfield(L, -2, "pathGoForward");
+		Lua::Glue::Push(L, m.usesRailCam);
+		lua_setfield(L, -2, "usesRailCam");
+		Lua::Glue::Push(L, m.camFacesTarget);
+		lua_setfield(L, -2, "camFacesTarget");
+		Lua::Glue::Push(L, m.snapPlayerToCam);
+		lua_setfield(L, -2, "snapPlayerToCam");
+		Lua::Glue::Push(L, m.wsCamPath);
+		lua_setfield(L, -2, "wsCamPath");
+		Lua::Glue::Push(L, m.camLeadIn);
+		lua_setfield(L, -2, "camLeadIn");
+		Lua::Glue::Push(L, m.camLeadOut);
+		lua_setfield(L, -2, "camLeadOut");
+		return 1;
+	}
 	void ReadSetRailMovement(lua_State* L, int32_t table, GameMessages::SetRailMovement& m) {
 		Lua::Glue::Read(L, table, "pathName", m.pathName);
 		Lua::Glue::Read(L, table, "pathStart", m.pathStart);
@@ -3593,6 +3622,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SpawnModelBricks", &SendSpawnModelBricks },
 		{ "NotifyClientShootingGalleryScore", &SendNotifyClientShootingGalleryScore },
 		{ "DisplayZoneSummary", &SendDisplayZoneSummary },
+		{ "GetRailInfo", &RequestGetRailInfo },
 		{ "SetRailMovement", &SendSetRailMovement },
 		{ "DisplayMessageBox", &SendDisplayMessageBox },
 		{ "SetStunned", &SendSetStunned },
