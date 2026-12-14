@@ -2577,3 +2577,26 @@ self:DropItems{ owner = player, itemTemplate = 6086, iAmount = 0 }
 	ASSERT_EQ(sent.size(), 2u);
 	for (const auto& packet : sent) EXPECT_EQ(packet.sysAddr, ClientAddress());
 }
+
+// ActivityStateChangeRequest and NotifyPetTamingMinigame reach their on<Name> with the client's key names
+TEST_F(LuaMessageTests, ActivityStateAndTamingHandlers) {
+	auto* const script = Attach("L_StateTaming", R"(
+local function note(self, text) self:SetVar("heard", (self:GetVar("heard") or "") .. text .. ";") end
+function onActivityStateChangeRequest(self, msg) note(self, "state " .. msg.wsStringValue .. " " .. msg.iNumValue1 .. " " .. msg.iNumValue2) end
+function onNotifyPetTamingMinigame(self, msg) note(self, "taming " .. msg.notifyType .. " " .. msg.PlayerTamingID:GetID()) end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::NetGameMsgEvent<GameMessages::ActivityStateChangeRequest> state;
+	state.target = OBJECT;
+	state.msg.stringValue = u"go";
+	state.msg.value1 = 2;
+	state.msg.value2 = 3;
+	object->HandleMsg(state);
+	GameMessages::NetGameMsgEvent<GameMessages::NotifyPetTamingMinigame> taming;
+	taming.target = OBJECT;
+	taming.msg.notifyType = static_cast<ePetTamingNotifyType>(1);
+	taming.msg.PlayerTamingID = PLAYER;
+	object->HandleMsg(taming);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16("state go 2 3;taming 1 " + std::to_string(PLAYER) + ";"));
+}

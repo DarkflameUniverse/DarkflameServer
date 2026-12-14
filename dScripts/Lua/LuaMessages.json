@@ -1475,6 +1475,27 @@
 				"lotID": { "member": "lotID", "out": true },
 				"objectID": { "member": "objectID", "object": true, "out": true }
 			}
+		},
+		{
+			"lua": "ActivityStateChangeRequest", "struct": "ActivityStateChangeRequest", "callback": true,
+			"keys": {
+				"wsStringValue": { "member": "stringValue" },
+				"iNumValue1": { "member": "value1" },
+				"iNumValue2": { "member": "value2" },
+				"i64ObjID": { "member": "objectID", "object": true }
+			}
+		},
+		{
+			"lua": "NotifyPetTamingMinigame", "struct": "NotifyPetTamingMinigame", "callback": true,
+			"keys": {
+				"notifyType": { "member": "notifyType" },
+				"PlayerTamingID": { "member": "PlayerTamingID", "object": true },
+				"PetID": { "member": "PetID", "object": true },
+				"bForceTeleport": { "member": "bForceTeleport" },
+				"telePos": { "member": "telePos" },
+				"teleRot": { "member": "teleRot" },
+				"petsDestPos": { "member": "petsDestPos" }
+			}
 		}
 	]
 }

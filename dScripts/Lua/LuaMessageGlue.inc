@@ -2617,6 +2617,36 @@ namespace {
 		lua_setfield(L, -2, "objectID");
 		return 1;
 	}
+	void PushActivityStateChangeRequest(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::ActivityStateChangeRequest>&>(base).msg;
+		lua_createtable(L, 0, 4);
+		Lua::Glue::Push(L, m.stringValue);
+		lua_setfield(L, -2, "wsStringValue");
+		Lua::Glue::Push(L, m.value1);
+		lua_setfield(L, -2, "iNumValue1");
+		Lua::Glue::Push(L, m.value2);
+		lua_setfield(L, -2, "iNumValue2");
+		Lua::Glue::PushObject(L, m.objectID);
+		lua_setfield(L, -2, "i64ObjID");
+	}
+	void PushNotifyPetTamingMinigame(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::NotifyPetTamingMinigame>&>(base).msg;
+		lua_createtable(L, 0, 7);
+		Lua::Glue::Push(L, m.notifyType);
+		lua_setfield(L, -2, "notifyType");
+		Lua::Glue::PushObject(L, m.PlayerTamingID);
+		lua_setfield(L, -2, "PlayerTamingID");
+		Lua::Glue::PushObject(L, m.PetID);
+		lua_setfield(L, -2, "PetID");
+		Lua::Glue::Push(L, m.bForceTeleport);
+		lua_setfield(L, -2, "bForceTeleport");
+		Lua::Glue::Push(L, m.telePos);
+		lua_setfield(L, -2, "telePos");
+		Lua::Glue::Push(L, m.teleRot);
+		lua_setfield(L, -2, "teleRot");
+		Lua::Glue::Push(L, m.petsDestPos);
+		lua_setfield(L, -2, "petsDestPos");
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -2663,6 +2693,8 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::HAS_BEEN_COLLECTED, "onHasBeenCollected", &PushHasBeenCollected },
 		{ MessageType::Game::PLATFORM_AT_LAST_WAYPOINT, "onPlatformAtLastWaypoint", &PushPlatformAtLastWaypoint },
 		{ MessageType::Game::ZONE_PROPERTY_MODEL_PLACED, "onZonePropertyModelPlaced", &PushZonePropertyModelPlaced },
+		{ MessageType::Game::ACTIVITY_STATE_CHANGE_REQUEST, "onActivityStateChangeRequest", &PushActivityStateChangeRequest },
+		{ MessageType::Game::NOTIFY_PET_TAMING_MINIGAME, "onNotifyPetTamingMinigame", &PushNotifyPetTamingMinigame },
 	};
 	return callbacks;
 }
