@@ -71,6 +71,38 @@ namespace GameMessages {
 		int32_t collisionGroup{ -1 };
 	};
 
+	// Removes the named proximity
+	struct UnsetProximityRadius : public GameMsg {
+		UnsetProximityRadius() : GameMsg(MessageType::Game::UNSET_PROXIMITY_RADIUS) {}
+		std::string name;
+	};
+
+	// Removes every proximity
+	struct ClearProximityRadius : public GameMsg {
+		ClearProximityRadius() : GameMsg(MessageType::Game::CLEAR_PROXIMITY_RADIUS) {}
+	};
+
+	// Whether i64PlayerID is on the player's team and in this world
+	struct TeamIsOnWorldMember : public GameMsg {
+		TeamIsOnWorldMember() : GameMsg(MessageType::Game::TEAM_IS_ON_WORLD_MEMBER) {}
+		LWOOBJID i64PlayerID{};
+		bool bResult{}; // returned
+	};
+
+	// The player's game master level (0 and not a GM for anyone else)
+	struct GetGMLevel : public GameMsg {
+		GetGMLevel() : GameMsg(MessageType::Game::GET_GM_LEVEL) {}
+		bool bIsGM{}; // returned
+		uint8_t ucGMLevel{}; // returned
+	};
+
+	// Adds a faction to the object (bAddFaction false is not handled: no original server script sends it)
+	struct ModifyFaction : public GameMsg {
+		ModifyFaction() : GameMsg(MessageType::Game::MODIFY_FACTION) {}
+		int32_t factionID{};
+		bool bAddFaction{};
+	};
+
 	// The objects inside a named proximity, by object ID; objType keeps only objects of that Objects type
 	struct GetProximityObjects : public GameMsg {
 		GetProximityObjects() : GameMsg(MessageType::Game::GET_PROXIMITY_OBJECTS) {}

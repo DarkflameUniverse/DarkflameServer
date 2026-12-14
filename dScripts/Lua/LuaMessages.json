@@ -1135,6 +1135,26 @@
 			}
 		},
 		{
+			"lua": "UnsetProximityRadius", "struct": "UnsetProximityRadius", "get": true,
+			"keys": { "name": { "member": "name" } }
+		},
+		{
+			"lua": "ClearProximityRadius", "struct": "ClearProximityRadius", "get": true,
+			"keys": {}
+		},
+		{
+			"lua": "TeamIsOnWorldMember", "struct": "TeamIsOnWorldMember", "get": true,
+			"keys": { "i64PlayerID": { "member": "i64PlayerID", "object": true }, "bResult": { "member": "bResult", "out": true } }
+		},
+		{
+			"lua": "GetGMLevel", "struct": "GetGMLevel", "get": true,
+			"keys": { "bIsGM": { "member": "bIsGM", "out": true }, "ucGMLevel": { "member": "ucGMLevel", "out": true } }
+		},
+		{
+			"lua": "ModifyFaction", "struct": "ModifyFaction", "get": true,
+			"keys": { "factionID": { "member": "factionID" }, "bAddFaction": { "member": "bAddFaction" } }
+		},
+		{
 			"lua": "SetPreconditions", "struct": "SetPreconditions", "get": true,
 			"keys": { "Preconditions": { "member": "Preconditions" } }
 		},

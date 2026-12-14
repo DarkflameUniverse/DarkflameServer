@@ -3082,3 +3082,52 @@ function onCinematicUpdate(self, msg) note(self, "cine " .. msg.event .. " " .. 
 	const auto id = std::to_string(PLAYER);
 	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16("box 1 " + id + ";choice zone_1100 " + id + ";cine ENDED Cam1;"));
 }
+
+// UnsetProximityRadius and ClearProximityRadius take proximities off; TeamIsOnWorldMember asks the player's team;
+// GetGMLevel is 0 for an object that is no player; ModifyFaction adds a faction; RemoveFromAllThreatLists takes the
+// object off every combat AI's threats
+TEST_F(LuaMessageTests, ProximitiesTeamGMFactionAndThreatLists) {
+	CDClientDatabase::Connect(":memory:");
+	for (const auto* const table : {
+		"ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER)",
+		"Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL)",
+		"Factions (faction INTEGER, enemyList TEXT)",
+		"BaseCombatAIComponent (id INTEGER, aggroRadius REAL, tetherSpeed REAL, pursuitSpeed REAL, softTetherRadius REAL, hardTetherRadius REAL, minRoundLength REAL, maxRoundLength REAL, combatRoundLength REAL)",
+		"ObjectSkills (objectTemplate INTEGER, skillID INTEGER, castOnType INTEGER, AICombatWeight INTEGER)",
+		"SkillBehavior (skillID INTEGER, behaviorID INTEGER)",
+		}) {
+		CDClientDatabase::ExecuteDML(std::string("CREATE TABLE IF NOT EXISTS ") + table + ";");
+	}
+	object->RegisterMsg(&Entity::MsgGetGMLevel);
+	object->SetProximityRadius(5.0f, "damage", 0);
+	object->SetProximityRadius(8.0f, "aggro", 0);
+	auto* const proximity = object->GetComponent<ProximityMonitorComponent>();
+	ASSERT_NE(proximity, nullptr);
+	ASSERT_EQ(proximity->GetProximitiesData().size(), 2u);
+	player->AddComponent<TeamsComponent>(-1);
+	TeamsComponent::OnTeamUpdate(6, 0, { PLAYER, OTHER });
+	auto* const destroyable = object->AddComponent<DestroyableComponent>(-1);
+	auto* const combat = other->AddComponent<BaseCombatAIComponent>(-1);
+	combat->SetThreat(PLAYER, 50.0f);
+	auto* const script = Attach("L_Prox", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:UnsetProximityRadius{ name = "damage" }
+self:SetVar("afterUnset", 1)
+self:SetVar("team", tostring(player:TeamIsOnWorldMember{ i64PlayerID = GAMEOBJ:GetObjectByID('1152921504606847074') }.bResult) .. "," .. tostring(player:TeamIsOnWorldMember{ i64PlayerID = self }.bResult))
+local gm = self:GetGMLevel{}
+self:SetVar("gm", tostring(gm.bIsGM) .. "," .. gm.ucGMLevel)
+self:ModifyFaction{ factionID = 9, bAddFaction = true }
+player:RemoveFromAllThreatLists()
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(proximity->GetProximitiesData().size(), 1u);
+	EXPECT_TRUE(proximity->GetProximitiesData().contains("aggro"));
+	EXPECT_EQ(object->GetVar<std::u16string>(u"team"), GeneralUtils::ASCIIToUTF16(std::string(player->GetComponent<TeamsComponent>()->IsOnWorldMember(OTHER) ? "true" : "false") + ",false"));
+	EXPECT_EQ(object->GetVar<std::u16string>(u"gm"), u"false,0");
+	EXPECT_EQ(destroyable->GetFactionIDs(), std::vector<int32_t>{ 9 });
+	EXPECT_EQ(combat->GetThreat(PLAYER), 0.0f);
+	Call(*script, R"(self:ClearProximityRadius{})");
+	EXPECT_TRUE(proximity->GetProximitiesData().empty());
+}

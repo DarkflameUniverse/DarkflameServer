@@ -22,6 +22,8 @@ ProximityMonitorComponent::ProximityMonitorComponent(Entity* parent, const int32
 	}
 	RegisterMsg(&ProximityMonitorComponent::OnGetObjectReportInfo);
 	RegisterMsg(&ProximityMonitorComponent::MsgGetProximityObjects);
+	RegisterMsg(&ProximityMonitorComponent::MsgUnsetProximityRadius);
+	RegisterMsg(&ProximityMonitorComponent::MsgClearProximityRadius);
 }
 
 // The ProximityMonitorComponent row lists ProximityTypes ids ("7,8": RocketSign and WorldLauncher), not radii. Each
@@ -82,6 +84,16 @@ void ProximityMonitorComponent::UnsetProximityRadius(const std::string& name) {
 	if (iter == m_ProximitiesData.end()) return;
 	if (iter->second) dpWorld::RemoveEntity(iter->second);
 	m_ProximitiesData.erase(iter);
+}
+
+bool ProximityMonitorComponent::MsgUnsetProximityRadius(GameMessages::UnsetProximityRadius& msg) {
+	UnsetProximityRadius(msg.name);
+	return true;
+}
+
+bool ProximityMonitorComponent::MsgClearProximityRadius(GameMessages::ClearProximityRadius& msg) {
+	while (!m_ProximitiesData.empty()) UnsetProximityRadius(m_ProximitiesData.begin()->first);
+	return true;
 }
 
 const std::unordered_set<LWOOBJID>& ProximityMonitorComponent::GetProximityObjects(const std::string& name) const {

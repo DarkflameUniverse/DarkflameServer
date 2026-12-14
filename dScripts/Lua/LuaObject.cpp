@@ -19,6 +19,7 @@
 #include "InventoryComponent.h"
 #include "RacingControlComponent.h"
 #include "PhantomPhysicsComponent.h"
+#include "BaseCombatAIComponent.h"
 #include "ePhysicsEffectType.h"
 #include "EffectsMessages.h"
 #include "Amf3.h"
@@ -396,6 +397,13 @@ namespace {
 		return 0;
 	}
 
+	// object:RemoveFromAllThreatLists(): no combat AI keeps a threat from the object
+	int MethodRemoveFromAllThreatLists(lua_State* L) {
+		const auto* const proxy = CheckProxy(L, 1);
+		BaseCombatAIComponent::RemoveFromAllThreatLists(proxy->id);
+		return 0;
+	}
+
 	int MethodPropertyGetState(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const property = PropertyManagementComponent::Instance();
@@ -587,6 +595,7 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "VehicleGetCurrentLap", &MethodVehicleGetCurrentLap },
 		{ "UIMessageServerToSingleClient", &MethodUIMessageServerToSingleClient },
 		{ "SetPhysicsVolumeEffect", &MethodSetPhysicsVolumeEffect },
+		{ "RemoveFromAllThreatLists", &MethodRemoveFromAllThreatLists },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },

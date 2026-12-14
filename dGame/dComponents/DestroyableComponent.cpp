@@ -151,6 +151,7 @@ DestroyableComponent::DestroyableComponent(Entity* parent, const int32_t compone
 	RegisterMsg(&DestroyableComponent::MsgGetMaxImagination);
 	RegisterMsg(&DestroyableComponent::MsgGetImagination);
 	RegisterMsg(&DestroyableComponent::MsgGetFaction);
+	RegisterMsg(&DestroyableComponent::MsgModifyFaction);
 	RegisterMsg(&DestroyableComponent::MsgGetArmor);
 	RegisterMsg(&DestroyableComponent::MsgRequestSmashPlayer);
 	RegisterMsg(&DestroyableComponent::MsgRequestResurrect);
@@ -1781,6 +1782,13 @@ bool DestroyableComponent::MsgGetMaxArmor(GameMessages::GetMaxArmor& msg) {
 bool DestroyableComponent::MsgGetFaction(GameMessages::GetFaction& msg) {
 	msg.faction = m_FactionIDs.empty() ? 0 : m_FactionIDs.front();
 	msg.factionList.assign(m_FactionIDs.begin(), m_FactionIDs.end());
+	return true;
+}
+
+bool DestroyableComponent::MsgModifyFaction(GameMessages::ModifyFaction& msg) {
+	if (!msg.bAddFaction) return false;
+	AddFaction(msg.factionID);
+	Game::entityManager->SerializeEntity(m_Parent);
 	return true;
 }
 

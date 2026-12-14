@@ -77,6 +77,7 @@ namespace {
 
 TeamsComponent::TeamsComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&TeamsComponent::MsgTeamGetSize);
+	RegisterMsg(&TeamsComponent::MsgTeamIsOnWorldMember);
 	const auto playerID = m_Parent->GetObjectID();
 	for (auto* const entity : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::TEAMS)) {
 		const auto* const teammate = entity->GetComponent<TeamsComponent>();
@@ -166,6 +167,11 @@ std::vector<LWOOBJID> TeamsComponent::GetOnWorldMembers() const {
 
 uint32_t TeamsComponent::GetSize(const bool onWorldOnly) const {
 	return static_cast<uint32_t>(onWorldOnly ? GetOnWorldMembers().size() : m_Members.size());
+}
+
+bool TeamsComponent::MsgTeamIsOnWorldMember(GameMessages::TeamIsOnWorldMember& msg) {
+	msg.bResult = IsOnWorldMember(msg.i64PlayerID);
+	return true;
 }
 
 bool TeamsComponent::MsgTeamGetSize(GameMessages::TeamGetSize& msg) {

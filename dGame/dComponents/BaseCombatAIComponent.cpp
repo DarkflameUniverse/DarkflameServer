@@ -714,6 +714,14 @@ void BaseCombatAIComponent::SetThreat(LWOOBJID offender, float threat) {
 	m_DirtyThreat = true;
 }
 
+void BaseCombatAIComponent::RemoveFromAllThreatLists(const LWOOBJID offender) {
+	if (!Game::entityManager) return;
+	for (auto* const entity : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::BASE_COMBAT_AI)) {
+		auto* const combat = entity->GetComponent<BaseCombatAIComponent>();
+		if (combat && combat->m_ThreatEntries.contains(offender)) combat->SetThreat(offender, 0.0f);
+	}
+}
+
 const NiPoint3& BaseCombatAIComponent::GetStartPosition() const {
 	return m_StartPosition;
 }

@@ -21,6 +21,8 @@
   */
 namespace GameMessages {
 	struct GetProximityObjects;
+	struct UnsetProximityRadius;
+	struct ClearProximityRadius;
 }
 
 class ProximityMonitorComponent final : public Component {
@@ -86,6 +88,8 @@ private:
 	std::vector<std::pair<LWOOBJID, std::string>> m_PendingEnters;
 
 	bool MsgGetProximityObjects(GameMessages::GetProximityObjects& msg);
+	bool MsgUnsetProximityRadius(GameMessages::UnsetProximityRadius& msg);
+	bool MsgClearProximityRadius(GameMessages::ClearProximityRadius& msg);
 
 	/**
 	 * Default value for the proximity data

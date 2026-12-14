@@ -529,6 +529,7 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgHasComponentType);
 	RegisterMsg(&Entity::MsgCreatePositionString);
 	RegisterMsg(&Entity::MsgGetCurrentSpeed);
+	RegisterMsg(&Entity::MsgGetGMLevel);
 	RegisterMsg(&Entity::MsgGetLinearVelocity);
 	RegisterMsg(&Entity::MsgRemoveObjectFromGroup);
 	RegisterMsg(&Entity::MsgFaceTarget);
@@ -1991,6 +1992,13 @@ bool Entity::MsgGetItemOwner(GameMessages::GetItemOwner& msg) {
 
 bool Entity::MsgGetInteractionDistance(GameMessages::GetInteractionDistance& msg) {
 	msg.fDistance = GetInteractionDistance();
+	return true;
+}
+
+bool Entity::MsgGetGMLevel(GameMessages::GetGMLevel& msg) {
+	const auto level = IsPlayer() ? GetGMLevel() : eGameMasterLevel::CIVILIAN;
+	msg.ucGMLevel = static_cast<uint8_t>(level);
+	msg.bIsGM = level > eGameMasterLevel::CIVILIAN;
 	return true;
 }
 

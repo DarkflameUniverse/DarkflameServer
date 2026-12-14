@@ -12,6 +12,7 @@ struct CDActivities;
 
 namespace GameMessages {
 	struct TeamGetSize;
+	struct TeamIsOnWorldMember;
 }
 
 /**
@@ -119,6 +120,7 @@ public:
 	uint32_t GetSize(bool onWorldOnly) const;
 
 	bool MsgTeamGetSize(GameMessages::TeamGetSize& msg);
+	bool MsgTeamIsOnWorldMember(GameMessages::TeamIsOnWorldMember& msg);
 
 	/**
 	 * The members who share this player's loot, as the client's TeamGetLootMembers: the members in this world, a member

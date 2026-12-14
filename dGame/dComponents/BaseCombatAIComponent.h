@@ -168,6 +168,9 @@ public:
 	 */
 	void SetThreat(LWOOBJID offender, float threat);
 
+	// Every combat AI in the world forgets its threat from offender (RemoveFromAllThreatLists)
+	static void RemoveFromAllThreatLists(LWOOBJID offender);
+
 	/**
 	 * Gets the position where the entity spawned
 	 * @return the position where the entity spawned

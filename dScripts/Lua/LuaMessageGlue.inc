@@ -2068,6 +2068,79 @@ namespace {
 		lua_setfield(L, -2, "OwnerID");
 		return 1;
 	}
+	int RequestUnsetProximityRadius(lua_State* L) {
+		GameMessages::UnsetProximityRadius m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "name", m.name);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.name);
+		lua_setfield(L, -2, "name");
+		return 1;
+	}
+	int RequestClearProximityRadius(lua_State* L) {
+		GameMessages::ClearProximityRadius m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 0);
+		return 1;
+	}
+	int RequestTeamIsOnWorldMember(lua_State* L) {
+		GameMessages::TeamIsOnWorldMember m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::ReadObject(L, 2, "i64PlayerID", m.i64PlayerID);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.i64PlayerID);
+		lua_setfield(L, -2, "i64PlayerID");
+		Lua::Glue::Push(L, m.bResult);
+		lua_setfield(L, -2, "bResult");
+		return 1;
+	}
+	int RequestGetGMLevel(lua_State* L) {
+		GameMessages::GetGMLevel m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.bIsGM);
+		lua_setfield(L, -2, "bIsGM");
+		Lua::Glue::Push(L, m.ucGMLevel);
+		lua_setfield(L, -2, "ucGMLevel");
+		return 1;
+	}
+	int RequestModifyFaction(lua_State* L) {
+		GameMessages::ModifyFaction m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "factionID", m.factionID);
+			Lua::Glue::Read(L, 2, "bAddFaction", m.bAddFaction);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.factionID);
+		lua_setfield(L, -2, "factionID");
+		Lua::Glue::Push(L, m.bAddFaction);
+		lua_setfield(L, -2, "bAddFaction");
+		return 1;
+	}
 	int RequestSetPreconditions(lua_State* L) {
 		GameMessages::SetPreconditions m;
 		int64_t target = 0;
@@ -3238,6 +3311,11 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "GetPetID", &RequestGetPetID },
 		{ "GetPetAbilityObject", &RequestGetPetAbilityObject },
 		{ "GetIsPet", &RequestGetIsPet },
+		{ "UnsetProximityRadius", &RequestUnsetProximityRadius },
+		{ "ClearProximityRadius", &RequestClearProximityRadius },
+		{ "TeamIsOnWorldMember", &RequestTeamIsOnWorldMember },
+		{ "GetGMLevel", &RequestGetGMLevel },
+		{ "ModifyFaction", &RequestModifyFaction },
 		{ "SetPreconditions", &RequestSetPreconditions },
 		{ "AddThreatRating", &RequestAddThreatRating },
 		{ "AddPetState", &RequestAddPetState },
