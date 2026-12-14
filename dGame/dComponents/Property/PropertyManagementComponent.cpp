@@ -202,7 +202,7 @@ void PropertyManagementComponent::SetOwner(Entity* value) {
 }
 
 std::vector<NiPoint3> PropertyManagementComponent::GetPaths() const {
-	const auto zoneId = Game::zoneManager->GetZone()->GetWorldID();
+	const auto zoneId = Game::zoneManager->GetZoneID().GetMapID();
 
 	auto query = CDClientDatabase::CreatePreppedStmt(
 		"SELECT path FROM PropertyTemplate WHERE mapID = ?;");
@@ -232,7 +232,7 @@ std::vector<NiPoint3> PropertyManagementComponent::GetPaths() const {
 
 bool PropertyManagementComponent::IsInsidePlot(const NiPoint3& position) const {
 	// The same path and height DownloadPropertyData gives the client
-	const auto zoneId = Game::zoneManager->GetZone()->GetWorldID();
+	const auto zoneId = Game::zoneManager->GetZoneID().GetMapID();
 	const auto propertyTemplate = CDClientManager::GetTable<CDPropertyTemplateTable>()->GetByMapID(zoneId);
 	return PropertyBounds::IsPositionInside(position, GetPaths(), propertyTemplate.maxBuildHeight);
 }
