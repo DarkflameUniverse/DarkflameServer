@@ -247,7 +247,10 @@ def lua_glue():
 				source = "e" if field.get("event") else "m"
 				value = f"{source}.{field['member']}"
 				# "name": an enum the script compares by name ("ENDED"), not by number
-				if field.get("name"):
+				if field.get("name") == "upper":
+					# "upper": the enum's name in capitals ("AGGRO"), as the client's own enum names read
+					value = f"UpperName(magic_enum::enum_name({value}))"
+				elif field.get("name"):
 					value = f"std::string(magic_enum::enum_name({value}))"
 				lines.append(f"{indent}Lua::Glue::{push}(L, {value});")
 				lines.append(f"{indent}lua_setfield(L, -2, \"{key}\");")

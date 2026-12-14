@@ -16,6 +16,8 @@
 #include "Entity.h"
 #include "EntityManager.h"
 #include "MovementMessages.h"
+#include "RacingMessages.h"
+#include "CDCurrencyTableTable.h"
 #include "MovementAIComponent.h"
 #include "CombatMessages.h"
 #include "MissionMessages.h"
@@ -3321,3 +3323,117 @@ function onModularBuildExit(self, msg) self:SetVar("exit", msg.playerID:GetID() 
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"exit"), GeneralUtils::ASCIIToUTF16(std::to_string(PLAYER) + ",true,3,6417"));
 }
+
+// SetAngularVelocity reaches the physics; EmotePlayed and OrientToAngle go to every client, VehicleLockInput to the
+// driver's own
+TEST_F(LuaMessageTests, AngularVelocityEmoteOrientAndVehicleLock) {
+	auto* const physics = object->AddComponent<SimplePhysicsComponent>(-1);
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS PossessableComponent (id INTEGER, possessionType INTEGER, depossessOnHit INTEGER, skillSet INTEGER);");
+	other->AddComponent<PossessableComponent>(-1)->SetPossessor(PLAYER);
+	auto* const script = Attach("L_SpinEmote", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:SetAngularVelocity{ angVelocity = { x = 0, y = 2, z = 0 }, bIgnoreDirtyFlags = false }
+self:EmotePlayed{ emoteID = 356, targetID = player }
+player:OrientToAngle{ fAngle = -0.8, bRelativeToCurrent = true }
+GAMEOBJ:GetObjectByID('1152921504606847074'):VehicleLockInput{ bLockWheels = true }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(physics->GetAngularVelocity(), NiPoint3(0, 2, 0));
+	ASSERT_EQ(sent.size(), 3u);
+	GameMessages::EmotePlayed emote;
+	emote.target = OBJECT;
+	emote.emoteID = 356;
+	emote.targetID = PLAYER;
+	EXPECT_PACKET_EQ(StructPacket(emote), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
+	GameMessages::OrientToAngle orient;
+	orient.target = PLAYER;
+	orient.fAngle = -0.8f;
+	orient.bRelativeToCurrent = true;
+	EXPECT_PACKET_EQ(StructPacket(orient), PacketTestUtils::FromCapture(sent[1]));
+	GameMessages::VehicleLockInput lock;
+	lock.target = OTHER;
+	lock.bLockWheels = true;
+	EXPECT_PACKET_EQ(StructPacket(lock), PacketTestUtils::FromCapture(sent[2]));
+	EXPECT_EQ(sent[2].sysAddr, ClientAddress());
+}
+
+// Smash from a server script smashes the object on the server (it dies; with a killerID its loot drops for the
+// killer, which needs a zone, so none here)
+TEST_F(LuaMessageTests, SmashKillsOnTheServer) {
+	auto* const script = Attach("L_Smash", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	object->AddComponent<DestroyableComponent>(-1);
+	bool died = false;
+	object->AddDieCallback([&died]() { died = true; });
+	Call(*script, "self:Smash{}");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(died);
+}
+
+// onNotifyCombatAIStateChange hears the states by their names in capitals; onPlayerRailArrivedNotification hears the
+// waypoint and path
+TEST_F(LuaMessageTests, CombatStateAndRailArrivedReachTheScript) {
+	auto* const script = Attach("L_StateRail", R"(
+function onNotifyCombatAIStateChange(self, msg) self:SetVar("state", msg.currentState .. "," .. msg.previousState) end
+function onPlayerRailArrivedNotification(self, msg) self:SetVar("rail", msg.pathName .. "," .. msg.waypointNumber) end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::NotifyCombatAIStateChange state;
+	state.target = OBJECT;
+	state.newState = AiState::aggro;
+	state.prevState = AiState::idle;
+	object->HandleMsg(state);
+	GameMessages::NetGameMsgEvent<GameMessages::PlayerRailArrivedNotification> rail;
+	rail.target = OBJECT;
+	rail.msg.pathName = u"IceRail";
+	rail.msg.waypointNumber = 4;
+	ScriptComponent::Forward(*object, rail);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"state"), u"AGGRO,IDLE");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"rail"), u"IceRail,4");
+}
+
+// RollCurrency rolls the CurrencyTable row; GetLocationsVisited lists the maps; ModifyImagination stays in range;
+// DropCurrency without an owner drops nothing
+TEST_F(LuaMessageTests, CurrencyLocationsAndImagination) {
+	auto& currency = CDClientManager::GetEntriesMutable<CDCurrencyTableTable>();
+	currency.push_back(CDCurrencyTable{ .currencyIndex = 132, .npcminlevel = 1, .minvalue = 7, .maxvalue = 7, .id = 0 });
+	auto* const characterComponent = player->GetComponent<CharacterComponent>();
+	characterComponent->AddVisitedLevel(LWOZONEID(1900, 0, 0));
+	characterComponent->AddVisitedLevel(LWOZONEID(1100, 0, 0));
+	auto* const destroyable = player->AddComponent<DestroyableComponent>(-1);
+	destroyable->SetMaxImagination(10.0f);
+	destroyable->SetImagination(4);
+	auto* const script = Attach("L_CoinsVisits", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:SetVar("coins", self:RollCurrency{ iTable = 132, iLevel = 1 }.iCurrency)
+self:SetVar("none", self:RollCurrency{ iTable = 999, iLevel = 1 }.iCurrency)
+local maps = player:GetLocationsVisited().locations
+self:SetVar("maps", "maps " .. table.concat(maps, ","))
+player:ModifyImagination{ amount = 20 }
+self:SetVar("high", player:GetImagination().imagination)
+player:ModifyImagination{ amount = -30 }
+self:DropCurrency{ iAmount = 5 }
+)");
+	});
+	currency.pop_back();
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<uint64_t>(u"coins"), 7u);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"none"), 0u);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"maps"), u"maps 1100,1900");
+	EXPECT_EQ(object->GetVar<uint64_t>(u"high"), 10u);
+	EXPECT_EQ(destroyable->GetImagination(), 0);
+	EXPECT_TRUE(SentGameMessages<GameMessages::DropClientLoot>(sent).empty());
+}
+

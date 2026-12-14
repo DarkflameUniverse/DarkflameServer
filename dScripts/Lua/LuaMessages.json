@@ -1637,6 +1637,60 @@
 			}
 		},
 		{
+			"lua": "SetAngularVelocity", "struct": "SetAngularVelocity", "send": true,
+			"keys": {
+				"angVelocity": { "member": "angVelocity" },
+				"bIgnoreDirtyFlags": { "member": "bIgnoreDirtyFlags" },
+				"bForceFlagDirty": { "member": "bForceFlagDirty" }
+			}
+		},
+		{
+			"lua": "EmotePlayed", "struct": "EmotePlayed", "send": true,
+			"keys": {
+				"emoteID": { "member": "emoteID" },
+				"targetID": { "member": "targetID", "object": true }
+			}
+		},
+		{
+			"lua": "OrientToAngle", "struct": "OrientToAngle", "send": true,
+			"keys": {
+				"fAngle": { "member": "fAngle" },
+				"bRelativeToCurrent": { "member": "bRelativeToCurrent" }
+			}
+		},
+		{
+			"lua": "VehicleLockInput", "struct": "VehicleLockInput", "send": true, "route": "owner",
+			"keys": {
+				"bLockWheels": { "member": "bLockWheels" },
+				"fLockedX": { "member": "fLockedX" },
+				"fLockedY": { "member": "fLockedY" },
+				"bLockedPowerslide": { "member": "bLockedPowerslide" }
+			}
+		},
+		{
+			"lua": "Smash", "struct": "Smash", "send": true, "server": "SmashFromLua",
+			"keys": {
+				"killerID": { "member": "killerID", "object": true },
+				"ghostOpacity": { "member": "ghostOpacity" },
+				"force": { "member": "force" },
+				"bIgnoreObjectVisibility": { "member": "bIgnoreObjectVisibility" }
+			}
+		},
+		{
+			"lua": "NotifyCombatAIStateChange", "struct": "NotifyCombatAIStateChange", "callback": true,
+			"keys": {
+				"currentState": { "member": "newState", "name": "upper" },
+				"previousState": { "member": "prevState", "name": "upper" }
+			}
+		},
+		{
+			"lua": "PlayerRailArrivedNotification", "struct": "PlayerRailArrivedNotification", "callback": true,
+			"keys": {
+				"waypointNumber": { "member": "waypointNumber" },
+				"pathName": { "member": "pathName" }
+			}
+		},
+		{
 			"lua": "Help", "struct": "Help", "send": true, "route": "owner",
 			"keys": { "iHelpID": { "member": "helpId" } }
 		},

@@ -26,6 +26,16 @@
 
 // The enums the glue reads by name (the message headers only declare them)
 #include "eStateChangeType.h"
+#include "BaseCombatAIComponent.h"
+
+namespace {
+	// An enum name in capitals, for keys flagged "name": "upper"
+	[[maybe_unused]] std::string UpperName(const std::string_view name) {
+		std::string upper(name);
+		for (auto& c : upper) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+		return upper;
+	}
+}
 
 #include "LuaMessageGlue.inc"
 
@@ -152,6 +162,11 @@ void Lua::Messages::TransferToZoneFromLua(GameMessages::TransferToZone& msg) {
 	auto* const character = entity ? entity->GetComponent<CharacterComponent>() : nullptr;
 	if (!character || msg.zoneID == 0) return;
 	character->SendToZone(msg.zoneID, msg.cloneID);
+}
+
+void Lua::Messages::SmashFromLua(GameMessages::Smash& msg) {
+	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+	if (entity) entity->Smash(msg.killerID, eKillType::VIOLENT);
 }
 
 void Lua::Messages::KillFromLua(GameMessages::Die& msg) {

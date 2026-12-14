@@ -30,6 +30,8 @@
 #include "ObjectIDManager.h"
 #include "QuickBuildComponent.h"
 #include "HolidayEvents.h"
+#include "CharacterComponent.h"
+#include "DestroyableComponent.h"
 #include "GameMessages.h"
 
 namespace {
@@ -504,6 +506,75 @@ namespace {
 		return 0;
 	}
 
+	// RollCurrency{ iTable, iLevel }: iCurrency, a roll of that CurrencyTable index's coin range at that level (0 when
+	// it has no row)
+	int MethodRollCurrency(lua_State* L) {
+		CheckProxy(L, 1);
+		int32_t table = 0;
+		int32_t level = 0;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "iTable", table);
+			Lua::Glue::Read(L, 2, "iLevel", level);
+		}
+		const auto [minCoins, maxCoins] = Loot::GetCurrencyRange(static_cast<uint32_t>(table), static_cast<uint32_t>(level));
+		const uint32_t coins = maxCoins > minCoins ? GeneralUtils::GenerateRandomNumber<uint32_t>(minCoins, maxCoins) : minCoins;
+		lua_createtable(L, 0, 1);
+		lua_pushnumber(L, coins);
+		lua_setfield(L, -2, "iCurrency");
+		return 1;
+	}
+
+	// DropCurrency{ owner, iAmount }: iAmount coins drop out of the object for the owner (and their team), as loot
+	// does
+	int MethodDropCurrency(lua_State* L) {
+		const auto* const proxy = CheckProxy(L, 1);
+		luaL_checktype(L, 2, LUA_TTABLE);
+		if (!Game::entityManager) return 0;
+		LWOOBJID owner = LWOOBJID_EMPTY;
+		int32_t amount = 1;
+		Lua::Glue::ReadObject(L, 2, "owner", owner);
+		Lua::Glue::Read(L, 2, "iAmount", amount);
+		auto* const ownerEntity = Game::entityManager->GetEntity(owner);
+		if (!ownerEntity || amount <= 0) return 0;
+		Loot::DropLoot(ownerEntity, proxy->id, 0, static_cast<uint32_t>(amount), static_cast<uint32_t>(amount));
+		return 0;
+	}
+
+	// player:GetLocationsVisited(): locations, the map IDs the character has been to; ownedProperties is left empty
+	int MethodGetLocationsVisited(lua_State* L) {
+		CheckProxy(L, 1);
+		const auto* const entity = Lua::Object::ToEntity(L, 1);
+		const auto* const character = entity ? entity->GetComponent<CharacterComponent>() : nullptr;
+		lua_createtable(L, 0, 2);
+		lua_newtable(L);
+		if (character) {
+			std::set<LWOMAPID> maps;
+			for (const auto& zone : character->GetVisitedLevels()) maps.insert(zone.GetMapID());
+			int32_t i = 1;
+			for (const auto map : maps) {
+				lua_pushnumber(L, map);
+				lua_rawseti(L, -2, i++);
+			}
+		}
+		lua_setfield(L, -2, "locations");
+		lua_newtable(L);
+		lua_setfield(L, -2, "ownedProperties");
+		return 1;
+	}
+
+	// ModifyImagination{ amount }: the object's imagination changes by amount, kept between 0 and its maximum
+	int MethodModifyImagination(lua_State* L) {
+		CheckProxy(L, 1);
+		auto* const entity = Lua::Object::ToEntity(L, 1);
+		auto* const destroyable = entity ? entity->GetComponent<DestroyableComponent>() : nullptr;
+		if (!destroyable || !lua_istable(L, 2)) return 0;
+		int32_t amount = 0;
+		Lua::Glue::Read(L, 2, "amount", amount);
+		destroyable->Imagine(amount);
+		Game::entityManager->SerializeEntity(entity);
+		return 0;
+	}
+
 	int MethodPropertyGetState(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const property = PropertyManagementComponent::Instance();
@@ -701,6 +772,10 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "ConfigureRacingControl", &MethodConfigureRacingControl },
 		{ "RotateObject", &MethodRotateObject },
 		{ "SetParentObj", &MethodSetParentObj },
+		{ "RollCurrency", &MethodRollCurrency },
+		{ "DropCurrency", &MethodDropCurrency },
+		{ "GetLocationsVisited", &MethodGetLocationsVisited },
+		{ "ModifyImagination", &MethodModifyImagination },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },

@@ -11,6 +11,7 @@
 #include "PetMessages.h"
 #include "PlayerMessages.h"
 #include "QuickBuildMessages.h"
+#include "RacingMessages.h"
 #include "ScriptMessages.h"
 #include "SpawnerMessages.h"
 #include "ZoneMessages.h"
@@ -3052,6 +3053,69 @@ namespace {
 		GameMessages::CommandPet m;
 		return Lua::Messages::SendFromLua(L, m, &ReadCommandPet, Lua::Messages::Route::SERVER);
 	}
+	void ReadSetAngularVelocity(lua_State* L, int32_t table, GameMessages::SetAngularVelocity& m) {
+		Lua::Glue::Read(L, table, "angVelocity", m.angVelocity);
+		Lua::Glue::Read(L, table, "bIgnoreDirtyFlags", m.bIgnoreDirtyFlags);
+		Lua::Glue::Read(L, table, "bForceFlagDirty", m.bForceFlagDirty);
+	}
+	int SendSetAngularVelocity(lua_State* L) {
+		GameMessages::SetAngularVelocity m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetAngularVelocity, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadEmotePlayed(lua_State* L, int32_t table, GameMessages::EmotePlayed& m) {
+		Lua::Glue::Read(L, table, "emoteID", m.emoteID);
+		Lua::Glue::ReadObject(L, table, "targetID", m.targetID);
+	}
+	int SendEmotePlayed(lua_State* L) {
+		GameMessages::EmotePlayed m;
+		return Lua::Messages::SendFromLua(L, m, &ReadEmotePlayed, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadOrientToAngle(lua_State* L, int32_t table, GameMessages::OrientToAngle& m) {
+		Lua::Glue::Read(L, table, "fAngle", m.fAngle);
+		Lua::Glue::Read(L, table, "bRelativeToCurrent", m.bRelativeToCurrent);
+	}
+	int SendOrientToAngle(lua_State* L) {
+		GameMessages::OrientToAngle m;
+		return Lua::Messages::SendFromLua(L, m, &ReadOrientToAngle, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadVehicleLockInput(lua_State* L, int32_t table, GameMessages::VehicleLockInput& m) {
+		Lua::Glue::Read(L, table, "bLockWheels", m.bLockWheels);
+		Lua::Glue::Read(L, table, "fLockedX", m.fLockedX);
+		Lua::Glue::Read(L, table, "fLockedY", m.fLockedY);
+		Lua::Glue::Read(L, table, "bLockedPowerslide", m.bLockedPowerslide);
+	}
+	int SendVehicleLockInput(lua_State* L) {
+		GameMessages::VehicleLockInput m;
+		return Lua::Messages::SendFromLua(L, m, &ReadVehicleLockInput, Lua::Messages::Route::OWNER);
+	}
+	void ReadSmash(lua_State* L, int32_t table, GameMessages::Smash& m) {
+		Lua::Glue::ReadObject(L, table, "killerID", m.killerID);
+		Lua::Glue::Read(L, table, "ghostOpacity", m.ghostOpacity);
+		Lua::Glue::Read(L, table, "force", m.force);
+		Lua::Glue::Read(L, table, "bIgnoreObjectVisibility", m.bIgnoreObjectVisibility);
+	}
+	int SendSmash(lua_State* L) {
+		GameMessages::Smash m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSmash, Lua::Messages::Route::BROADCAST, &Lua::Messages::SmashFromLua);
+	}
+	void PushNotifyCombatAIStateChange(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::NotifyCombatAIStateChange&>(base);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, UpperName(magic_enum::enum_name(m.newState)));
+		lua_setfield(L, -2, "currentState");
+		Lua::Glue::Push(L, UpperName(magic_enum::enum_name(m.prevState)));
+		lua_setfield(L, -2, "previousState");
+	}
+	void PushPlayerRailArrivedNotification(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::PlayerRailArrivedNotification>&>(base);
+		const auto& m = e.msg;
+		(void)e;
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.waypointNumber);
+		lua_setfield(L, -2, "waypointNumber");
+		Lua::Glue::Push(L, m.pathName);
+		lua_setfield(L, -2, "pathName");
+	}
 	void ReadHelp(lua_State* L, int32_t table, GameMessages::Help& m) {
 		Lua::Glue::Read(L, table, "iHelpID", m.helpId);
 	}
@@ -3254,6 +3318,8 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::HAS_BEEN_COLLECTED, "onHasBeenCollected", &PushHasBeenCollected },
 		{ MessageType::Game::PLATFORM_AT_LAST_WAYPOINT, "onPlatformAtLastWaypoint", &PushPlatformAtLastWaypoint },
 		{ MessageType::Game::ZONE_PROPERTY_MODEL_PLACED, "onZonePropertyModelPlaced", &PushZonePropertyModelPlaced },
+		{ MessageType::Game::NOTIFY_COMBAT_AI_STATE_CHANGE, "onNotifyCombatAIStateChange", &PushNotifyCombatAIStateChange },
+		{ MessageType::Game::PLAYER_RAIL_ARRIVED_NOTIFICATION, "onPlayerRailArrivedNotification", &PushPlayerRailArrivedNotification },
 		{ MessageType::Game::ACTIVITY_STATE_CHANGE_REQUEST, "onActivityStateChangeRequest", &PushActivityStateChangeRequest },
 		{ MessageType::Game::NOTIFY_PET_TAMING_MINIGAME, "onNotifyPetTamingMinigame", &PushNotifyPetTamingMinigame },
 	};
@@ -3459,6 +3525,11 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "UpdatePlayerStatistic", &SendUpdatePlayerStatistic },
 		{ "SetRebuildState", &RequestSetRebuildState },
 		{ "CommandPet", &SendCommandPet },
+		{ "SetAngularVelocity", &SendSetAngularVelocity },
+		{ "EmotePlayed", &SendEmotePlayed },
+		{ "OrientToAngle", &SendOrientToAngle },
+		{ "VehicleLockInput", &SendVehicleLockInput },
+		{ "Smash", &SendSmash },
 		{ "Help", &SendHelp },
 		{ "LockNodeRotation", &SendLockNodeRotation },
 		{ "PlayerSetCameraCyclingMode", &SendPlayerSetCameraCyclingMode },

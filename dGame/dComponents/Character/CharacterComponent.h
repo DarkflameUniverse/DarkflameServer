@@ -512,6 +512,8 @@ public:
 
 	/* Saves the provided zoneID as a visited level. Ignores InstanceID */
 	void AddVisitedLevel(const LWOZONEID zoneID);
+	// The levels the character has been to (map and clone, instance 0)
+	const std::set<LWOZONEID>& GetVisitedLevels() const { return m_VisitedLevels; }
 	/* Updates the VisitedLevels (vl) node of the charxml */
 	void UpdateVisitedLevelsXml(tinyxml2::XMLElement& doc);
 	/* Reads the VisitedLevels (vl) node of the charxml */
