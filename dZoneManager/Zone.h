@@ -63,8 +63,9 @@ public:
 	void SetSpawnPos(const NiPoint3& pos) { m_Spawnpoint = pos; }
 	void SetSpawnRot(const NiQuaternion& rot) { m_SpawnpointRotation = rot; }
 
-	// Zone files before Beta have no spawn point: the scene files before version 42 keep it in their lighting, which the
-	// client uses unless it is the origin with no rotation. The first scene that has one gives it; true if it did
+	// Scene files before version 42 keep a spawn point in their lighting (zone files before Beta have none of their own).
+	// As the client, each one read replaces the zone's, the zone file's too, unless it is the origin with no rotation:
+	// the scenes load in scene ID then layer order, so the last such scene gives it. True if it did
 	bool UseLevelSpawnpoint(const LevelLighting& lighting);
 	// True once the spawn point came from a scene file's lighting
 	bool HasLevelSpawnpoint() const { return m_SpawnpointFromLevel; }
