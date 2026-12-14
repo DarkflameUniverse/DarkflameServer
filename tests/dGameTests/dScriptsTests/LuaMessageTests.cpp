@@ -68,6 +68,7 @@
 #include "BaseCombatAIComponent.h"
 #include "QuickBuildMessages.h"
 #include "ZoneMessages.h"
+#include "BuildingMessages.h"
 #include "Lua/LuaEngine.h"
 #include "Lua/LuaMessages.h"
 #include "Lua/LuaMissing.h"
@@ -3774,4 +3775,53 @@ player:CompleteMission{ missionID = 0 }
 	ASSERT_NE(mission, nullptr);
 	EXPECT_TRUE(mission->IsComplete());
 	CDClientManager::GetEntriesMutable<CDMissionsTable>().clear();
+}
+
+// The shooting gallery's sends: SetModelToBuild and SpawnModelBricks go to every client,
+// NotifyClientShootingGalleryScore with rerouteID to that player's only
+TEST_F(LuaMessageTests, ShootingGallerySendsReachTheClients) {
+	auto* const script = Attach("L_SgSends", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+local other = GAMEOBJ:GetObjectByID('1152921504606847074')
+other:SetModelToBuild{ templateID = 6297 }
+other:SpawnModelBricks{ amount = 0.5, pos = { x = 1, y = 2, z = 3 } }
+self:NotifyClientShootingGalleryScore{ rerouteID = player, target = other, targetPos = { x = 4, y = 5, z = 6 }, score = 250 }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(sent.size(), 3u);
+	GameMessages::SetModelToBuild model;
+	model.target = OTHER;
+	model.modelLot = 6297;
+	EXPECT_PACKET_EQ(StructPacket(model), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
+	GameMessages::SpawnModelBricks bricks;
+	bricks.target = OTHER;
+	bricks.amount = 0.5f;
+	bricks.position = NiPoint3(1, 2, 3);
+	EXPECT_PACKET_EQ(StructPacket(bricks), PacketTestUtils::FromCapture(sent[1]));
+	GameMessages::NotifyClientShootingGalleryScore score;
+	score.target = OBJECT;
+	score.targetID = OTHER;
+	score.targetPos = NiPoint3(4, 5, 6);
+	score.score = 250;
+	EXPECT_PACKET_EQ(StructPacket(score), PacketTestUtils::FromCapture(sent[2]));
+	EXPECT_EQ(sent[2].sysAddr, ClientAddress());
+}
+
+// ActivityNotify reaches the script with its name/value list as a table (shot_done: the projectile's LOT)
+TEST_F(LuaMessageTests, ActivityNotifyCarriesItsValues) {
+	auto* const script = Attach("L_ActivityNotify", R"(
+function onActivityNotify(self, msg) self:SetVar("shot", "s " .. msg.notification["shot_done"]) end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::ActivityNotify notify;
+	notify.target = OBJECT;
+	notify.notification.Insert<int32_t>(u"shot_done", 6297);
+	object->OnActivityNotify(notify);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"shot"), u"s 6297");
 }

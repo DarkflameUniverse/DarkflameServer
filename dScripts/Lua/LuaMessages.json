@@ -602,6 +602,34 @@
 			}
 		},
 		{
+			"lua": "ActivityNotify", "struct": "ActivityNotify", "callback": true,
+			"keys": {
+				"notification": { "member": "notification" }
+			}
+		},
+		{
+			"lua": "SetModelToBuild", "struct": "SetModelToBuild", "send": true,
+			"keys": {
+				"templateID": { "member": "modelLot" }
+			}
+		},
+		{
+			"lua": "SpawnModelBricks", "struct": "SpawnModelBricks", "send": true,
+			"keys": {
+				"amount": { "member": "amount" },
+				"pos": { "member": "position" }
+			}
+		},
+		{
+			"lua": "NotifyClientShootingGalleryScore", "struct": "NotifyClientShootingGalleryScore", "send": true,
+			"keys": {
+				"target": { "member": "targetID", "object": true },
+				"score": { "member": "score" },
+				"addTime": { "member": "addTime" },
+				"targetPos": { "member": "targetPos" }
+			}
+		},
+		{
 			"lua": "DisplayZoneSummary", "struct": "DisplayZoneSummary", "send": true, "route": "owner",
 			"keys": {
 				"sender": { "member": "sender", "object": true },

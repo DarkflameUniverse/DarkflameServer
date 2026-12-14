@@ -22,6 +22,7 @@
 #include "CombatMessages.h"
 #include "ObjectMessages.h"
 #include "PetMessages.h"
+#include "BuildingMessages.h"
 #include "GeneralUtils.h"
 
 // The enums the glue reads by name (the message headers only declare them)

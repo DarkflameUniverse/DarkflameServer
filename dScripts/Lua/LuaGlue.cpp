@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include <cstdlib>
+#include <ranges>
 #include <set>
 
 #include "lauxlib.h"
@@ -10,6 +11,7 @@
 #include "GeneralUtils.h"
 #include "LuaLog.h"
 #include "LuaObject.h"
+#include "LDFFormat.h"
 
 namespace {
 	// Pushes table[key]; false (nothing left pushed) when it is nil
@@ -78,6 +80,16 @@ void Lua::Glue::Push(lua_State* L, float value) {
 
 void Lua::Glue::Push(lua_State* L, const std::string& value) {
 	lua_pushlstring(L, value.data(), value.size());
+}
+
+void Lua::Glue::Push(lua_State* L, const LwoNameValue& value) {
+	lua_createtable(L, 0, static_cast<int32_t>(value.values.size()));
+	for (const auto& name : value.values | std::views::keys) {
+		const auto text = GeneralUtils::UTF16ToWTF8(name);
+		lua_pushlstring(L, text.data(), text.size());
+		Lua::Object::PushVarIn(L, value.values, name);
+		lua_settable(L, -3);
+	}
 }
 
 void Lua::Glue::Push(lua_State* L, const std::vector<std::pair<std::string, std::string>>& value) {
