@@ -203,3 +203,63 @@ TEST_F(ClientZoneFilesTests, PublishChecksTakeEveryClientFile) {
 	}
 	if (checked == 0) GTEST_SKIP() << "No client zone files under " << ClientsDir();
 }
+
+// The Headspace maps, in the first client on disk that has them: each zone reads with its property path "homespace",
+// its scene has the zone's spawn point (old maps keep it in the level's lighting) and a spawner of the property
+// plaque (3315) for the property "homespace", near the spawn
+TEST_F(ClientZoneFilesTests, HeadspaceMapsHaveASpawnAndAPlaque) {
+	const std::map<uint32_t, std::string> headspaces = {
+		{ 334, "test/head spcae/01/headspace_01.luz" }, { 358, "test/head space/03/headspace_03.luz" },
+		{ 359, "test/head space/04/headspace_04.luz" }, { 345, "test/head space/05/headspace_05.luz" },
+		{ 361, "test/head space/06/headspace_06.luz" }, { 362, "test/head space/07/headspace_07.luz" },
+		{ 363, "test/head space/08/headspace_08.luz" }, { 364, "test/head space/09/headspace_09.luz" },
+		{ 365, "test/head space/10/headspace_10.luz" },
+	};
+	std::filesystem::path maps;
+	std::error_code error;
+	for (const auto& client : std::filesystem::directory_iterator(ClientsDir(), error)) {
+		if (std::filesystem::is_regular_file(client.path() / "res" / "maps" / headspaces.begin()->second, error)) {
+			maps = client.path() / "res" / "maps";
+			break;
+		}
+	}
+	if (maps.empty()) GTEST_SKIP() << "No client with the Headspace maps under " << ClientsDir();
+
+	for (const auto& [mapId, luz] : headspaces) {
+		SCOPED_TRACE(luz);
+		std::istringstream stream(Contents(maps / luz));
+		ZoneFile zone;
+		zone.Read(stream);
+		ASSERT_FALSE(stream.fail());
+		EXPECT_EQ(zone.worldID, mapId);
+		// luz v36: no spawn point of its own
+		EXPECT_EQ(zone.fileFormatVersion, ZoneFile::FileFormatVersion::Alpha);
+
+		const auto path = std::ranges::find_if(zone.paths, [](const Path& p) { return p.pathName == "homespace"; });
+		ASSERT_NE(path, zone.paths.end());
+		EXPECT_EQ(path->pathType, PathType::Property);
+		EXPECT_EQ(path->property.pathType, PropertyPathType::GenetatedRectangle);
+
+		ASSERT_EQ(zone.scenes.size(), 1u);
+		const auto lvl = FindFile((maps / luz).parent_path(), zone.scenes[0].filename);
+		ASSERT_TRUE(lvl.has_value());
+		std::istringstream levelStream(Contents(*lvl));
+		LevelFile level;
+		level.Read(levelStream);
+		EXPECT_EQ(level.version, 39u);
+		ASSERT_TRUE(level.lighting.hasSpawnPoint);
+		EXPECT_NE(level.lighting.spawnPosition, NiPoint3Constant::ZERO);
+
+		const auto plaque = std::ranges::find_if(level.objects, [](const SceneObject& object) {
+			const auto spawns = object.settings.find(u"spawntemplate");
+			return spawns != object.settings.end() && spawns->second->GetValueAsString() == "3315";
+		});
+		ASSERT_NE(plaque, level.objects.end());
+		EXPECT_EQ(plaque->lot, 176); // a spawner
+		const auto property = plaque->settings.find(u"propertyName");
+		ASSERT_NE(property, plaque->settings.end());
+		EXPECT_EQ(property->second->GetValueAsString(), "homespace");
+		// the spawn is 13 to 28 units from the plaque on every map
+		EXPECT_LT(NiPoint3::Distance(plaque->position, level.lighting.spawnPosition), 30.0f);
+	}
+}
