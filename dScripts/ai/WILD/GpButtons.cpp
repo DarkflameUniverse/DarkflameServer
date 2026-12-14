@@ -2,7 +2,9 @@
 
 #include "Entity.h"
 #include "EntityManager.h"
+#include "ObjectMessages.h"
 #include "SkillComponent.h"
+#include "eTerminateType.h"
 
 #include <array>
 
@@ -11,6 +13,7 @@ void GpPlace::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
 }
 
 void GpPlace::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	if (event.user) GpUse::End(*event.user, *self);
 	constexpr std::array<const char*, 7> groups = { "GP_Pad", "GP_Bounce", "GP_Climb", "GP_Misc", "GP_Trap", "GP_Blocker", "GP_ALL" };
 	for (const auto* const group : groups) {
 		const auto controls = Game::entityManager->GetEntitiesInGroup(group);
@@ -25,6 +28,7 @@ void GpReset::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
 }
 
 void GpReset::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	if (event.user) GpUse::End(*event.user, *self);
 	constexpr std::array<LOT, 7> controlLots = { 5899, 5900, 5901, 5925, 5926, 5927, 5855 };
 	for (auto* const control : Game::entityManager->GetEntitiesInGroup("GP_Control")) {
 		if (std::ranges::find(controlLots, control->GetLOT()) != controlLots.end()) control->NotifyObject(self, "reset");
@@ -51,5 +55,19 @@ void GpPlay::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
 }
 
 void GpPlay::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
-	if (event.user) GpSpeed::AllowCast(*event.user, *self, GpSpeed::PLAY_SKILL);
+	if (!event.user) return;
+	GpSpeed::AllowCast(*event.user, *self, GpSpeed::PLAY_SKILL);
+	GpUse::End(*event.user, *self);
+}
+
+void GpUse::End(const Entity& user, const Entity& self) {
+	GameMessages::TerminateInteraction(user.GetObjectID(), eTerminateType::FROM_INTERACTION, self.GetObjectID()).Send(user.GetSystemAddress());
+}
+
+void GpEndUse::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&GpEndUse::OnUse>();
+}
+
+void GpEndUse::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	if (event.user) GpUse::End(*event.user, *self);
 }

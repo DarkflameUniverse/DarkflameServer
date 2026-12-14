@@ -861,6 +861,7 @@ namespace {
 		{"scripts\\ai\\WILD\\L_GP_trash_01.lua", []() {return new GpPlace("Trashed");}},
 		{"scripts\\ai\\WILD\\L_GP_reset.lua", []() {return new GpReset();}},
 		{"scripts\\ai\\WILD\\L_GP_level.lua", []() {return new GpLevel();}},
+		{"scripts\\ai\\WILD\\L_GP_cancel.lua", []() {return new GpEndUse();}},
 		{"scripts\\ai\\WILD\\L_WILD_NINJA_BRICKS.lua", []() {return new WildNinjaBricks();}},
 		{"scripts\\ai\\WILD\\L_WILD_MEDUSA.lua", []() {return new WildMedusa();}},
 		{"scripts\\ai\\WILD\\L_WILD_snake_01.lua", []() {return new WildSnake();}},
@@ -914,7 +915,6 @@ namespace {
 		"scripts\\zone\\LUPs\\DeepFreeze Intro\\WBL_Enemy_Beaver.lua", // Really old alpha script
 		"scripts\\ai\\GENERAL\\L_NPC_GENERIC_WANDER_SMALL.lua", // Really old alpha script
 		"scripts\\zone\\LUPs\\Moonbase Intro\\WBL_Enemy_Grabbler.lua", // Really old alpha script, only sets wander variables
-		"scripts\\ai\\WILD\\L_GP_cancel.lua", // The platformer prototype's cancel button: an empty script
 		"scripts\\02_server\\Map\\General\\L_PROPERTY_PLAGUE.lua", // The Earth property's (2050) plaque spawner names it, but no client has the script
 		"scripts\\ai\\NP\\L_NPC_NP_OLD_MAN_SHERLAND.lua", // This NPC doesn't even exist in modern crux, the only place this is used...
 	};
@@ -964,9 +964,12 @@ CppScripts::Script* CppScripts::GetCppScript(const std::string& scriptName) {
 CppScripts::Script* CppScripts::GetClientScriptServerPart(const std::string& clientScriptName) {
 	// One instance each, shared by every object with that client script
 	static GpPlay gpPlay;
+	static GpEndUse gpEndUse;
 	static const std::map<std::string, CppScripts::Script*> serverParts = {
 		{ "scripts\\client\\ai\\WILD\\L_GP_play_client.lua", &gpPlay },
 		{ "scripts\\client\\ai\\WILD\\L_GP_play_02_client.lua", &gpPlay },
+		{ "scripts\\client\\ai\\WILD\\L_GP_stop-play_client.lua", &gpEndUse },
+		{ "scripts\\client\\ai\\WILD\\L_GP_stop-play_client_02.lua", &gpEndUse },
 	};
 	const auto it = serverParts.find(clientScriptName);
 	return it != serverParts.end() ? it->second : nullptr;
