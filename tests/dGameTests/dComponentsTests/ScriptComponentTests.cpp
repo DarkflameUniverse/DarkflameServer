@@ -15,6 +15,8 @@ namespace {
 	const std::string cannonScript = "scripts\\ai\\MINIGAME\\SG_GF\\SERVER\\SG_CANNON.lua";
 	const std::string targetScript = "scripts/ai/ACT/SG_TARGET.lua";
 	const std::string emptyScript = "scripts\\empty.lua";
+	const std::string playClientScript = "scripts\\client\\ai\\WILD\\L_GP_play_client.lua";
+	const std::string otherClientScript = "scripts\\client\\ai\\WILD\\L_GP_cancel_client.lua";
 }
 
 class ScriptComponentTests : public GameDependenciesTest {
@@ -27,6 +29,8 @@ protected:
 		scripts[90001] = { 90001, cannonScript, "" };
 		scripts[90002] = { 90002, emptyScript, "" };
 		scripts[90003] = { 90003, "", "" };
+		scripts[90004] = { 90004, "", playClientScript };
+		scripts[90005] = { 90005, "", otherClientScript };
 		entity = std::make_unique<Entity>(1, info);
 	}
 
@@ -36,6 +40,8 @@ protected:
 		scripts.erase(90001);
 		scripts.erase(90002);
 		scripts.erase(90003);
+		scripts.erase(90004);
+		scripts.erase(90005);
 		TearDownDependencies();
 	}
 
@@ -93,6 +99,22 @@ TEST_F(ScriptComponentTests, CustomScriptWinsOverTheEmptyScript) {
 TEST_F(ScriptComponentTests, CustomScriptWithoutARowScript) {
 	entity->SetVar<std::string>(u"custom_script_server", targetScript);
 	EXPECT_EQ(Load(90003), CppScripts::GetScript(entity.get(), targetScript));
+}
+
+// A client-only script with a server part runs it on the server; another client-only script runs none
+TEST_F(ScriptComponentTests, ClientOnlyScriptWithAServerPart) {
+	auto* const serverPart = CppScripts::GetClientScriptServerPart(playClientScript);
+	ASSERT_NE(serverPart, nullptr);
+	EXPECT_EQ(CppScripts::GetClientScriptServerPart("scripts\\client\\ai\\WILD\\L_GP_play_02_client.lua"), serverPart);
+	EXPECT_EQ(Load(90004), serverPart);
+	EXPECT_EQ(CppScripts::GetClientScriptServerPart(otherClientScript), nullptr);
+	EXPECT_EQ(Load(90005), CppScripts::GetInvalidScript());
+}
+
+// A custom server script still wins over a client-only script's server part
+TEST_F(ScriptComponentTests, CustomScriptWinsOverAServerPart) {
+	entity->SetVar<std::string>(u"custom_script_server", targetScript);
+	EXPECT_EQ(Load(90004), CppScripts::GetScript(entity.get(), targetScript));
 }
 
 // Not ported: the object runs no script (the row's is lost until the custom one is ported)

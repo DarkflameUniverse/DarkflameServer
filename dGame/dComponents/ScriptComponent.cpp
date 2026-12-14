@@ -135,6 +135,13 @@ void ScriptComponent::LoadConfigData() {
 
 	m_Client = client && m_ScriptName.empty();
 	SetScript(m_ScriptName);
+	// A client-only script whose use the server still answers
+	if (m_ScriptName.empty()) {
+		if (auto* const serverPart = CppScripts::GetClientScriptServerPart(m_ClientScriptName)) {
+			m_Script = serverPart;
+			if (m_Started) RegisterScriptMessages();
+		}
+	}
 
 	// Sent only when the client makes a script component too: its registry script (not one with id 0), or a custom
 	// script key, even an empty one, in the config the client has (ObjectLoader2::AddCustomScriptComponent, LOT 176

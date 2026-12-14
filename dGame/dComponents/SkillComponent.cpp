@@ -683,6 +683,16 @@ int32_t SkillComponent::GetTimesCanCast(const uint32_t skillID) const {
 	return it == m_TemporarySkills.end() ? -1 : it->second.timesCanCast;
 }
 
+void SkillComponent::AllowScriptCast(const uint32_t skillID, std::set<LWOOBJID> targets) {
+	if (targets.empty()) return;
+	m_ScriptCasts.insert_or_assign(skillID, std::move(targets));
+}
+
+bool SkillComponent::IsScriptCastAllowed(const uint32_t skillID, const LWOOBJID target) const {
+	const auto it = m_ScriptCasts.find(skillID);
+	return it != m_ScriptCasts.end() && it->second.contains(target);
+}
+
 bool SkillComponent::IsClientSkill(const uint32_t skillID, const LWOOBJID itemID) const {
 	if (GetClientSkills().contains(skillID) || m_TemporarySkills.contains(skillID)) return true;
 	if (itemID == LWOOBJID_EMPTY) return false;
@@ -778,10 +788,14 @@ bool SkillComponent::MsgStartSkill(GameMessages::NetGameMsgEvent<GameMessages::S
 	auto& cast = event.msg;
 	if (cast.skillID == 1561 || cast.skillID == 1562 || cast.skillID == 1541) return true;
 
-	// A client only starts the skills its object has: its own, its equipped items', or the use skill of the item
-	// the cast names. Any other is not cast, and neither are the syncs for its handle.
+	// A client only starts the skills its object has: its own, its equipped items', the use skill of the item the
+	// cast names, or a script cast a use allowed (which this start uses up). Any other is not cast, and neither are
+	// the syncs for its handle.
 	if (event.IsFromClient()) {
-		if (!IsClientSkill(cast.skillID, cast.consumableItemID)) {
+		const bool ownSkill = IsClientSkill(cast.skillID, cast.consumableItemID);
+		if (!ownSkill && IsScriptCastAllowed(cast.skillID, cast.optionalTargetID)) {
+			m_ScriptCasts.erase(cast.skillID);
+		} else if (!ownSkill) {
 			if (m_SkippedClientHandles.size() >= SKIPPED_CLIENT_HANDLES_KEPT) m_SkippedClientHandles.clear();
 			m_SkippedClientHandles.insert(cast.uiSkillHandle);
 			uint32_t heldBack = 0;

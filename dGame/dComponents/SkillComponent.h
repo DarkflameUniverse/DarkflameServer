@@ -200,6 +200,17 @@ public:
 	// Whether the object has this temporary skill
 	bool HasTemporarySkill(uint32_t skillID) const { return m_TemporarySkills.contains(skillID); }
 
+	/**
+	 * Lets the client start skillID once, at one of targets (StartSkill's optionalTargetID): a skill a client script
+	 * adds and casts itself (its AddSkill stays on the client, so the server never hears of it), allowed by the
+	 * server's handling of the use that makes the script cast it. The client is told nothing. A new allowance of the
+	 * skill replaces the one it had.
+	 */
+	void AllowScriptCast(uint32_t skillID, std::set<LWOOBJID> targets);
+
+	// Whether the client may start skillID at target once (AllowScriptCast)
+	bool IsScriptCastAllowed(uint32_t skillID, LWOOBJID target) const;
+
 	// Whether a client's start with this skill handle was not cast (its skill was not IsClientSkill); its syncs are
 	// dropped too
 	bool IsSkippedClientHandle(uint32_t skillUid) const { return m_SkippedClientHandles.contains(skillUid); }
@@ -367,6 +378,9 @@ private:
 	};
 	// The temporary skills (AddTemporarySkill) by skill ID
 	std::map<uint32_t, TemporarySkill> m_TemporarySkills;
+
+	// The script casts a client may start once (AllowScriptCast): skill ID -> the targets it may name
+	std::map<uint32_t, std::set<LWOOBJID>> m_ScriptCasts;
 
 	// The skill handles of a client's starts that were not cast (see IsClientSkill), so their syncs are dropped too
 	std::set<uint32_t> m_SkippedClientHandles;

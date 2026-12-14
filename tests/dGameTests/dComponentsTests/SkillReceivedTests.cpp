@@ -157,6 +157,47 @@ TEST_F(SkillReceivedTests, StartSkillOfASkillTheObjectDoesNotHaveIsNotCast) {
 	EXPECT_FALSE(skills->IsSkippedClientHandle(5));
 }
 
+// A script cast a use allowed: the client may start it once, at one of the targets it names; the client is told nothing
+TEST_F(SkillReceivedTests, AllowedScriptCastStartsOnceAtItsTarget) {
+	constexpr LWOOBJID BUTTON = 0x1000000000000030LL;
+	auto start = Start(5);
+	start.skillID = OTHER_SKILL_ID;
+	start.optionalTargetID = BUTTON;
+
+	const auto told = Capture([&] { skills->AllowScriptCast(OTHER_SKILL_ID, { BUTTON }); });
+	EXPECT_TRUE(told.empty());
+	EXPECT_TRUE(skills->IsScriptCastAllowed(OTHER_SKILL_ID, BUTTON));
+	EXPECT_FALSE(skills->IsScriptCastAllowed(OTHER_SKILL_ID, NPC));
+	EXPECT_FALSE(skills->IsScriptCastAllowed(SKILL_ID, BUTTON));
+
+	// At another target it is not cast, and the allowance stays
+	auto elsewhere = start;
+	elsewhere.uiSkillHandle = 4;
+	elsewhere.optionalTargetID = NPC;
+	ASSERT_TRUE(Deliver(elsewhere, *player, player.get()));
+	EXPECT_TRUE(skills->IsSkippedClientHandle(4));
+	EXPECT_TRUE(skills->IsScriptCastAllowed(OTHER_SKILL_ID, BUTTON));
+
+	const auto sent = Capture([&] { ASSERT_TRUE(Deliver(start, *player, player.get())); });
+	EXPECT_TRUE(skills->IsSkillPending(5));
+	EXPECT_FALSE(skills->IsSkippedClientHandle(5));
+	EXPECT_EQ(SentGameMessages<GameMessages::EchoStartSkill>(sent).size(), 1u);
+	EXPECT_FALSE(skills->IsScriptCastAllowed(OTHER_SKILL_ID, BUTTON));
+
+	// Used up: the next start is not cast
+	start.uiSkillHandle = 6;
+	ASSERT_TRUE(Deliver(start, *player, player.get()));
+	EXPECT_TRUE(skills->IsSkippedClientHandle(6));
+
+	// A new allowance replaces the one the skill had; none without a target
+	skills->AllowScriptCast(OTHER_SKILL_ID, { BUTTON });
+	skills->AllowScriptCast(OTHER_SKILL_ID, { NPC });
+	EXPECT_FALSE(skills->IsScriptCastAllowed(OTHER_SKILL_ID, BUTTON));
+	EXPECT_TRUE(skills->IsScriptCastAllowed(OTHER_SKILL_ID, NPC));
+	skills->AllowScriptCast(SKILL_ID, {});
+	EXPECT_FALSE(skills->IsScriptCastAllowed(SKILL_ID, NPC));
+}
+
 // The server's own starts are not limited to the list
 TEST_F(SkillReceivedTests, AServerStartOfAnySkillIsCast) {
 	GameMessages::Received<GameMessages::StartSkill> start;

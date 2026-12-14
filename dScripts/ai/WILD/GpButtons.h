@@ -2,6 +2,8 @@
 #include "CppScripts.h"
 #include "ScriptMessages.h"
 
+#include <array>
+
 /**
  * The modular platformer prototype's place piece (L_GP_place_01, notify Selected) and trash (L_GP_trash_01, notify
  * Trashed): using one tells the first object of each control group, so the active control moves its next piece here.
@@ -18,6 +20,31 @@ private:
 
 // L_GP_reset: tells every control to clear its pieces
 class GpReset : public CppScripts::Script {
+public:
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnUse(Entity* self, GameMessages::RequestUseEvent& event);
+};
+
+/**
+ * The speed skills the prototype's client scripts add and cast on the player themselves: the setup speed after a
+ * control's use (66, L_GP_control-console_client and the pillars'), the play speed after play's (170, L_GP_play_client)
+ * and the normal speed back from stop and reset (174, L_GP_stop-play_client, L_GP_reset_client). The server lets the
+ * player start each one as the use that makes the script cast it is handled.
+ */
+namespace GpSpeed {
+	constexpr uint32_t SETUP_SKILL = 66;
+	constexpr uint32_t PLAY_SKILL = 170;
+	constexpr uint32_t NORMAL_SKILL = 174;
+	// The stop buttons and reset, whose scripts cast the normal speed at once on their use, before the server hears of it
+	constexpr std::array<LOT, 3> NORMAL_SPEED_BUTTONS = { 5879, 5936, 5951 };
+
+	// user used self, whose client script casts skillID at self a moment later: the user may start it, and then the
+	// normal speed at a stop button or reset
+	void AllowCast(Entity& user, const Entity& self, uint32_t skillID);
+}
+
+// L_GP_play_client and L_GP_play_02_client (play buttons with no server script): the play speed
+class GpPlay : public CppScripts::Script {
 public:
 	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
 	void OnUse(Entity* self, GameMessages::RequestUseEvent& event);
