@@ -100,16 +100,8 @@ void dpEntity::SetPosition(const NiPoint3& newPos) {
 	//Update the grid if needed:
 	if (m_Grid) m_Grid->Move(this, newPos.x, newPos.z);
 
-	//If we're a box, we need to first undo the previous position, otherwise things get screwy:
-	if (m_CollisionShape->GetShapeType() == dpShapeType::Box) {
-		auto box = static_cast<dpShapeBox*>(m_CollisionShape);
-
-		if (m_Position != NiPoint3()) {
-			box->SetPosition(NiPoint3(-m_Position.x, -m_Position.y, -m_Position.z));
-		}
-
-		box->SetPosition(newPos);
-	}
+	// A box moves to the new position (its corners and bounds follow)
+	if (m_CollisionShape->GetShapeType() == dpShapeType::Box) static_cast<dpShapeBox*>(m_CollisionShape)->SetPosition(newPos);
 
 	m_Position = newPos;
 }

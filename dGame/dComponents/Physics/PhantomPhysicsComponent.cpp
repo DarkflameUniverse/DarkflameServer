@@ -91,11 +91,17 @@ void PhantomPhysicsComponent::LoadConfigData() {
 	}
 
 	if (!m_dpEntity) {
+		// A known asset's shape moves the position it is given to the shape's centre: that is for the volume only, the
+		// object stays where it is
+		const auto placed = m_Position;
 		m_dpEntity = CreatePhysicsEntity(ComponentType);
+		const auto shift = m_Position - placed;
+		m_Position = placed;
 		if (!m_dpEntity) return;
+		m_ShapeOffset = { shift.DotProduct(QuatUtils::Right(m_Rotation)), shift.DotProduct(QuatUtils::Up(m_Rotation)), shift.DotProduct(QuatUtils::Forward(m_Rotation)) };
 		m_dpEntity->SetScale(m_Scale);
 		m_dpEntity->SetRotation(m_Rotation);
-		m_dpEntity->SetPosition(m_Position);
+		m_dpEntity->SetPosition(ShapePosition());
 		dpWorld::AddEntity(m_dpEntity);
 	}
 }
@@ -298,14 +304,21 @@ ePhysicsEffectType PhantomPhysicsComponent::EffectTypeFromName(std::string name)
 	return ePhysicsEffectType::PUSH;
 }
 
+NiPoint3 PhantomPhysicsComponent::ShapePosition() const {
+	return m_Position + QuatUtils::Right(m_Rotation) * m_ShapeOffset.x + QuatUtils::Up(m_Rotation) * m_ShapeOffset.y
+		+ QuatUtils::Forward(m_Rotation) * m_ShapeOffset.z;
+}
+
 void PhantomPhysicsComponent::SetPosition(const NiPoint3& pos) {
 	PhysicsComponent::SetPosition(pos);
-	if (m_dpEntity) m_dpEntity->SetPosition(pos);
+	if (m_dpEntity) m_dpEntity->SetPosition(ShapePosition());
 }
 
 void PhantomPhysicsComponent::SetRotation(const NiQuaternion& rot) {
 	PhysicsComponent::SetRotation(rot);
-	if (m_dpEntity) m_dpEntity->SetRotation(rot);
+	if (!m_dpEntity) return;
+	m_dpEntity->SetRotation(rot);
+	m_dpEntity->SetPosition(ShapePosition());
 }
 
 bool PhantomPhysicsComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {

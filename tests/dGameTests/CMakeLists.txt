@@ -32,6 +32,7 @@ set(DGAMETEST_SOURCES
 	"SaveLocationTests.cpp"
 	"NjSpinnerTests.cpp"
 	"LuaAITests.cpp"
+	"BoxShapeTests.cpp"
 	"CollisionFilterTests.cpp"
 	"MovementBlockerTests.cpp"
 	"ItemSetPassiveAbilityTests.cpp"

@@ -78,21 +78,8 @@ void dpShapeBox::SetScale(float scale) {
 }
 
 void dpShapeBox::SetRotation(const NiQuaternion& rotation) {
-	if (m_HasBeenRotated) return; //Boxes cannot be rotated more than once.
-	m_HasBeenRotated = true;
 	m_Orientation = rotation;
-
-	m_TopMinLeft = m_TopMinLeft.RotateByQuaternion(rotation);
-	m_TopMaxLeft = m_TopMaxLeft.RotateByQuaternion(rotation);
-	m_TopMinRight = m_TopMinRight.RotateByQuaternion(rotation);
-	m_TopMaxRight = m_TopMaxRight.RotateByQuaternion(rotation);
-
-	m_BottomMinLeft = m_BottomMinLeft.RotateByQuaternion(rotation);
-	m_BottomMinRight = m_BottomMinRight.RotateByQuaternion(rotation);
-	m_BottomMaxLeft = m_BottomMaxLeft.RotateByQuaternion(rotation);
-	m_BottomMaxRight = m_BottomMaxRight.RotateByQuaternion(rotation);
-
-	InsertVertices();
+	InitVertices();
 }
 
 bool dpShapeBox::IsVertInBox(const NiPoint3& vert) {
@@ -141,53 +128,38 @@ std::optional<float> dpShapeBox::SegmentEntry(const NiPoint3& a, const NiPoint3&
 }
 
 void dpShapeBox::InitVertices() {
-	//The four top verts
-	m_TopMinLeft = NiPoint3(GetMinWidth(), GetTop(), GetMinDepth());
-	m_TopMaxLeft = NiPoint3(GetMinWidth(), GetTop(), GetMaxDepth());
+	// The corners around the middle of the bottom face, turned by the orientation, at the origin
+	const auto corner = [this](const float x, const float y, const float z) {
+		return NiPoint3(x, y, z).RotateByQuaternion(m_Orientation) + m_Origin;
+	};
+	const float top = m_Height * 2.0f;
+	m_TopMinLeft = corner(-m_Width, top, -m_Depth);
+	m_TopMaxLeft = corner(-m_Width, top, m_Depth);
+	m_TopMinRight = corner(m_Width, top, -m_Depth);
+	m_TopMaxRight = corner(m_Width, top, m_Depth);
 
-	m_TopMinRight = NiPoint3(GetMaxWidth(), GetTop(), GetMinDepth());
-	m_TopMaxRight = NiPoint3(GetMaxWidth(), GetTop(), GetMaxDepth());
-
-	//The four bottom verts
-	m_BottomMinLeft = NiPoint3(GetMinWidth(), GetBottom(), GetMinDepth());
-	m_BottomMaxLeft = NiPoint3(GetMinWidth(), GetBottom(), GetMaxDepth());
-
-	m_BottomMinRight = NiPoint3(GetMaxWidth(), GetBottom(), GetMinDepth());
-	m_BottomMaxRight = NiPoint3(GetMaxWidth(), GetBottom(), GetMaxDepth());
+	m_BottomMinLeft = corner(-m_Width, 0.0f, -m_Depth);
+	m_BottomMaxLeft = corner(-m_Width, 0.0f, m_Depth);
+	m_BottomMinRight = corner(m_Width, 0.0f, -m_Depth);
+	m_BottomMaxRight = corner(m_Width, 0.0f, m_Depth);
 
 	InsertVertices();
+
+	m_MinX = m_MinY = m_MinZ = 9999.0f;
+	m_MaxX = m_MaxY = m_MaxZ = -9999.0f;
+	for (const auto& vert : m_Vertices) {
+		m_MinX = std::min(m_MinX, vert.x);
+		m_MinY = std::min(m_MinY, vert.y);
+		m_MinZ = std::min(m_MinZ, vert.z);
+		m_MaxX = std::max(m_MaxX, vert.x);
+		m_MaxY = std::max(m_MaxY, vert.y);
+		m_MaxZ = std::max(m_MaxZ, vert.z);
+	}
 }
 
 void dpShapeBox::SetPosition(const NiPoint3& position) {
-	if (isTransformed) return;
-	isTransformed = true;
 	m_Origin = position;
-
-	for (auto& vert : m_Vertices) {
-		vert.x += position.x;
-		vert.y += position.y;
-		vert.z += position.z;
-	}
-
-	m_TopMinLeft = m_Vertices[0];
-	m_TopMaxLeft = m_Vertices[1];
-	m_TopMinRight = m_Vertices[2];
-	m_TopMaxRight = m_Vertices[3];
-
-	m_BottomMinLeft = m_Vertices[4];
-	m_BottomMaxLeft = m_Vertices[5];
-	m_BottomMinRight = m_Vertices[6];
-	m_BottomMaxRight = m_Vertices[7];
-
-	for (auto& vert : m_Vertices) {
-		if (m_MinX >= vert.x) m_MinX = vert.x;
-		if (m_MinY >= vert.y) m_MinY = vert.y;
-		if (m_MinZ >= vert.z) m_MinZ = vert.z;
-
-		if (m_MaxX <= vert.x) m_MaxX = vert.x;
-		if (m_MaxY <= vert.y) m_MaxY = vert.y;
-		if (m_MaxZ <= vert.z) m_MaxZ = vert.z;
-	}
+	InitVertices();
 }
 
 void dpShapeBox::InsertVertices() {
