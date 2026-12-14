@@ -305,6 +305,7 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   multi-interact fields) and each one it drops without another note.
   The bouncer pad, fan and vine volumes are their assets' boxes, standing out in front of the piece, and a box volume
   now follows every move and turn of its object, so pieces placed on the wall bounce.
+  Every use of its controls and buttons ends with TerminateInteraction, so the same one can be used again.
 * **Ninjago property zones (2026-12-10):** the four Ninjago properties (2050 earth, 2051 ice, 2052 lightning, 2053
   fire), whose zone, property template, entrance and launcher rows are in the client, have ghosting off like the other
   property zones, and the earth plaque's L_PROPERTY_PLAGUE, a script no client has, runs nothing. The maps and the
