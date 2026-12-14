@@ -18,6 +18,8 @@
 #include "InventoryMessages.h"
 #include "InventoryComponent.h"
 #include "RacingControlComponent.h"
+#include "EffectsMessages.h"
+#include "Amf3.h"
 #include "eReplicaComponentType.h"
 #include "LuaGlue.h"
 #include "Loot.h"
@@ -314,6 +316,54 @@ namespace {
 		return 1;
 	}
 
+	// One UI argument: a string, a bool, a number (a double) or an object (its ID as text, as the server's own UI
+	// messages send IDs); anything else is left out
+	void InsertUIArg(lua_State* L, AMFArrayValue& args, const std::string& name, const int32_t index) {
+		switch (lua_type(L, index)) {
+		case LUA_TSTRING: args.Insert(name, std::string(lua_tostring(L, index))); break;
+		case LUA_TBOOLEAN: args.Insert(name, lua_toboolean(L, index) != 0); break;
+		case LUA_TNUMBER: args.Insert(name, static_cast<double>(lua_tonumber(L, index))); break;
+		case LUA_TUSERDATA:
+			if (const auto* const object = TestProxy(L, index)) args.Insert(name, std::to_string(object->id));
+			break;
+		default: break;
+		}
+	}
+
+	// player:UIMessageServerToSingleClient{ strMessageName, args = { { name, value }, ... } } to that player's own
+	// client
+	int MethodUIMessageServerToSingleClient(lua_State* L) {
+		CheckProxy(L, 1);
+		luaL_checktype(L, 2, LUA_TTABLE);
+		const auto* const entity = Lua::Object::ToEntity(L, 1);
+		if (!entity || entity->GetSystemAddress() == UNASSIGNED_SYSTEM_ADDRESS) return 0;
+		GameMessages::UIMessageServerToSingleClient ui;
+		ui.target = entity->GetObjectID();
+		Lua::Glue::Read(L, 2, "strMessageName", ui.strMessageName);
+		lua_getfield(L, 2, "args");
+		if (lua_istable(L, -1)) {
+			const int32_t list = lua_gettop(L);
+			lua_pushnil(L);
+			while (lua_next(L, list) != 0) {
+				if (lua_istable(L, -1)) {
+					lua_rawgeti(L, -1, 1);
+					const char* const key = lua_tostring(L, -1);
+					const std::string name = key ? key : "";
+					lua_pop(L, 1);
+					lua_rawgeti(L, -1, 2);
+					if (!name.empty()) InsertUIArg(L, ui.args, name, lua_gettop(L));
+					lua_pop(L, 1);
+				} else if (lua_type(L, -2) == LUA_TSTRING) {
+					InsertUIArg(L, ui.args, lua_tostring(L, -2), lua_gettop(L));
+				}
+				lua_pop(L, 1);
+			}
+		}
+		lua_pop(L, 1);
+		ui.SendToClient(entity->GetSystemAddress());
+		return 0;
+	}
+
 	int MethodPropertyGetState(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const property = PropertyManagementComponent::Instance();
@@ -503,6 +553,7 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "GetStoredConfigData", &MethodGetStoredConfigData },
 		{ "UnEquipItem", &MethodUnEquipItem },
 		{ "VehicleGetCurrentLap", &MethodVehicleGetCurrentLap },
+		{ "UIMessageServerToSingleClient", &MethodUIMessageServerToSingleClient },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },

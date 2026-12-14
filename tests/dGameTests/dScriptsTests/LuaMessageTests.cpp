@@ -2887,3 +2887,25 @@ function onEmoteReceived(self, msg) self:SetVar("emote", msg.emoteID .. "," .. m
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"emote"), GeneralUtils::ASCIIToUTF16("356," + std::to_string(PLAYER)));
 }
+
+// UIMessageServerToSingleClient goes to the player's own client with its { name, value } args
+TEST_F(LuaMessageTests, UIMessageServerToSingleClientFromAScript) {
+	auto* const script = Attach("L_UIMsg", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+player:UIMessageServerToSingleClient{ strMessageName = "pushGameState", args = { { "state", "bank" }, { "visible", false }, { "who", self } } }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(sent.size(), 1u);
+	GameMessages::UIMessageServerToSingleClient ui;
+	ui.target = PLAYER;
+	ui.strMessageName = "pushGameState";
+	ui.args.Insert("state", std::string("bank"));
+	ui.args.Insert("visible", false);
+	ui.args.Insert("who", std::to_string(OBJECT));
+	EXPECT_PACKET_EQ(StructPacket(ui), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
+}
