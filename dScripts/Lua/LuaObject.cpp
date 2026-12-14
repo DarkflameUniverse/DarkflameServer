@@ -404,6 +404,19 @@ namespace {
 		return 0;
 	}
 
+	// SetPhysicsVolumeEffectStatus{ bActive }: the phantom's effect on or off, sent with its next serialization
+	int MethodSetPhysicsVolumeEffectStatus(lua_State* L) {
+		CheckProxy(L, 1);
+		auto* const entity = Lua::Object::ToEntity(L, 1);
+		auto* const phantom = entity ? entity->GetComponent<PhantomPhysicsComponent>() : nullptr;
+		if (!phantom) return 0;
+		bool active = false;
+		if (lua_istable(L, 2)) Lua::Glue::Read(L, 2, "bActive", active);
+		phantom->SetPhysicsEffectActive(active);
+		Game::entityManager->SerializeEntity(entity);
+		return 0;
+	}
+
 	int MethodPropertyGetState(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const property = PropertyManagementComponent::Instance();
@@ -596,6 +609,7 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "UIMessageServerToSingleClient", &MethodUIMessageServerToSingleClient },
 		{ "SetPhysicsVolumeEffect", &MethodSetPhysicsVolumeEffect },
 		{ "RemoveFromAllThreatLists", &MethodRemoveFromAllThreatLists },
+		{ "SetPhysicsVolumeEffectStatus", &MethodSetPhysicsVolumeEffectStatus },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },

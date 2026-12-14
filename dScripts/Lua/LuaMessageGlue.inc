@@ -3041,6 +3041,20 @@ namespace {
 		GameMessages::CommandPet m;
 		return Lua::Messages::SendFromLua(L, m, &ReadCommandPet, Lua::Messages::Route::SERVER);
 	}
+	void ReadHelp(lua_State* L, int32_t table, GameMessages::Help& m) {
+		Lua::Glue::Read(L, table, "iHelpID", m.helpId);
+	}
+	int SendHelp(lua_State* L) {
+		GameMessages::Help m;
+		return Lua::Messages::SendFromLua(L, m, &ReadHelp, Lua::Messages::Route::OWNER);
+	}
+	void ReadLockNodeRotation(lua_State* L, int32_t table, GameMessages::LockNodeRotation& m) {
+		Lua::Glue::Read(L, table, "nodeName", m.nodeName);
+	}
+	int SendLockNodeRotation(lua_State* L) {
+		GameMessages::LockNodeRotation m;
+		return Lua::Messages::SendFromLua(L, m, &ReadLockNodeRotation, Lua::Messages::Route::BROADCAST);
+	}
 	void ReadPlayerSetCameraCyclingMode(lua_State* L, int32_t table, GameMessages::PlayerSetCameraCyclingMode& m) {
 		Lua::Glue::Read(L, table, "bAllowCyclingWhileDeadOnly", m.bAllowCyclingWhileDeadOnly);
 		Lua::Glue::Read(L, table, "cyclingMode", m.cyclingMode);
@@ -3433,6 +3447,8 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "UpdatePlayerStatistic", &SendUpdatePlayerStatistic },
 		{ "SetRebuildState", &RequestSetRebuildState },
 		{ "CommandPet", &SendCommandPet },
+		{ "Help", &SendHelp },
+		{ "LockNodeRotation", &SendLockNodeRotation },
 		{ "PlayerSetCameraCyclingMode", &SendPlayerSetCameraCyclingMode },
 		{ "BouncerTriggered", &SendBouncerTriggered },
 		{ "StartRailMovement", &SendStartRailMovement },

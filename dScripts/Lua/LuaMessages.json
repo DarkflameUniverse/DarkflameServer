@@ -1637,6 +1637,14 @@
 			}
 		},
 		{
+			"lua": "Help", "struct": "Help", "send": true, "route": "owner",
+			"keys": { "iHelpID": { "member": "helpId" } }
+		},
+		{
+			"lua": "LockNodeRotation", "struct": "LockNodeRotation", "send": true,
+			"keys": { "nodeName": { "member": "nodeName" } }
+		},
+		{
 			"lua": "PlayerSetCameraCyclingMode", "struct": "PlayerSetCameraCyclingMode", "send": true, "route": "owner",
 			"keys": {
 				"bAllowCyclingWhileDeadOnly": { "member": "bAllowCyclingWhileDeadOnly" },

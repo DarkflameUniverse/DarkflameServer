@@ -3190,3 +3190,38 @@ self:SetVar("matrix", self:GetCurrentLootMatrix{}.iMatrix)
 	EXPECT_EQ(object->GetVar<uint64_t>(u"matrix"), 1234u);
 	EXPECT_EQ(object->GetVar<std::u16string>(u"data"), GeneralUtils::ASCIIToUTF16("2,7," + std::to_string(PLAYER)));
 }
+
+// Help (for the object) goes to the player's own client (rerouted there), LockNodeRotation to every client; SetPhysicsVolumeEffectStatus
+// turns the phantom's effect off and on
+TEST_F(LuaMessageTests, HelpLockNodeAndVolumeEffectStatus) {
+	object->SetVar<bool>(u"create_physics", true);
+	object->SetVar<int32_t>(u"primitiveModelType", 1);
+	object->SetVar<float>(u"primitiveModelValueX", 4.0f);
+	object->SetVar<float>(u"primitiveModelValueY", 4.0f);
+	object->SetVar<float>(u"primitiveModelValueZ", 4.0f);
+	auto* const phantom = object->AddComponent<PhantomPhysicsComponent>(-1);
+	phantom->SetPhysicsEffectActive(true);
+	auto* const script = Attach("L_Help", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:Help{ rerouteID = player, iHelpID = 0 }
+self:LockNodeRotation{ nodeName = "base" }
+self:SetPhysicsVolumeEffectStatus{ bActive = false }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_FALSE(phantom->GetPhysicsEffectActive());
+	ASSERT_GE(sent.size(), 2u);
+	GameMessages::Help help;
+	help.target = OBJECT;
+	EXPECT_PACKET_EQ(StructPacket(help), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
+	GameMessages::LockNodeRotation lock;
+	lock.target = OBJECT;
+	lock.nodeName = "base";
+	EXPECT_PACKET_EQ(StructPacket(lock), PacketTestUtils::FromCapture(sent[1]));
+	EXPECT_EQ(sent[1].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
+}
+
