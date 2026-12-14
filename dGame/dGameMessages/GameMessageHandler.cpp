@@ -414,7 +414,7 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 	} break;
 
 	case MessageType::Game::REQUEST_SMASH_PLAYER:
-		entity->Smash(entity->GetObjectID());
+		if (entity->IsPlayer()) entity->Smash(entity->GetObjectID());
 		break;
 
 	case MessageType::Game::MOVE_ITEM_BETWEEN_INVENTORY_TYPES:

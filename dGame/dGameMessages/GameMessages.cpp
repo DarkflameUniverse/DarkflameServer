@@ -4219,6 +4219,17 @@ void GameMessages::HandleRequestDie(RakNet::BitStream& inStream, Entity* entity,
 		inStream.Read(lootOwnerID);
 	}
 
+	auto* const sender = PlayerManager::GetPlayer(sysAddr);
+	if (!sender) return;
+
+	// Only the sender's own player, or something the sender possesses such as their vehicle, may be killed by this message.
+	const auto* const targetPossessable = entity->GetComponent<PossessableComponent>();
+	const bool isSendersOwn = entity == sender || (targetPossessable && targetPossessable->GetPossessor() == sender->GetObjectID());
+	if (!isSendersOwn) {
+		LOG("Player %llu requested the death of entity %llu (LOT %i) which they do not control. Ignoring.", sender->GetObjectID(), entity->GetObjectID(), entity->GetLOT());
+		return;
+	}
+
 	auto* zoneController = Game::zoneManager->GetZoneControlObject();
 
 	auto* racingControlComponent = zoneController->GetComponent<RacingControlComponent>();
@@ -4242,7 +4253,8 @@ void GameMessages::HandleRequestDie(RakNet::BitStream& inStream, Entity* entity,
 
 		if (!destroyableComponent) return;
 
-		destroyableComponent->Smash(killerID, killType, deathType);
+		// The killer ID comes from the client, so it is not used. Otherwise a client could give kill credit and loot to anyone.
+		destroyableComponent->Smash(entity->GetObjectID(), killType, deathType);
 	}
 }
 
