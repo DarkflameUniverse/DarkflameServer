@@ -3856,6 +3856,9 @@ function onActivityNotify(self, msg) self:SetVar("shot", "s " .. msg.notificatio
 // PhysicsComponentReady: simple physics says no phantom, phantom physics says phantom (an object with both hears
 // both)
 TEST_F(LuaMessageTests, PhysicsComponentReadyReachesTheScript) {
+	// A phantom volume looks its LOT up in the registry when it is made
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
 	auto* const simple = object->AddComponent<SimplePhysicsComponent>(-1);
 	auto* const phantom = object->AddComponent<PhantomPhysicsComponent>(-1);
 	auto* const script = Attach("L_PhysicsReady", R"(
