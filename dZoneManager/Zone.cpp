@@ -274,7 +274,7 @@ bool Zone::LoadSceneMap() {
 }
 
 bool Zone::UseLevelSpawnpoint(const LevelLighting& lighting) {
-	if (m_FileFormatVersion >= FileFormatVersion::Beta || m_SpawnpointFromLevel || !lighting.hasSpawnPoint) return false;
+	if (!lighting.hasSpawnPoint) return false;
 	if (lighting.spawnPosition == NiPoint3Constant::ZERO && lighting.spawnRotation == QuatUtils::IDENTITY) return false;
 	m_Spawnpoint = lighting.spawnPosition;
 	m_SpawnpointRotation = lighting.spawnRotation;

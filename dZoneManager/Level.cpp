@@ -47,7 +47,7 @@ Level::Level(Zone* parentZone, const std::string& filepath, int32_t sceneID) {
 		static_cast<LevelFile::ChunkHeader&>(header) = chunkHeader;
 		m_ChunkHeaders.insert(std::make_pair(id, header));
 	}
-	// An older zone's spawn point is in its scene files; a player start marker in the objects still moves it
+	// An older scene file's spawn point replaces the zone's; a player start marker in its objects still moves it
 	if (m_ParentZone && m_ParentZone->UseLevelSpawnpoint(levelFile.lighting)) {
 		const auto& spawn = m_ParentZone->GetSpawnPos();
 		LOG("Zone %i spawns at %f %f %f, from %s", m_ParentZone->GetZoneID().GetMapID(), spawn.x, spawn.y, spawn.z, filepath.c_str());
