@@ -632,8 +632,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   RollCurrency, DropCurrency, GetLocationsVisited, ModifyImagination, GetCollisionGroup, GetParallelPosition and
   ChatMessageForZone. Fifth wave: scripts hear RebuildCancel; new calls IsObjectSmashable and ClearInventory;
   SetParentObj{ bSetToSelf } also takes the object out of its spawning parent's children.
-  Sixth wave (started): property scripts hear ZonePropertyEditBegin, ZonePropertyEditEnd,
+  Sixth wave: property scripts hear ZonePropertyEditBegin, ZonePropertyEditEnd,
   ZonePropertyModelPickedUp and ZonePropertyModelRemoved; new calls GetPossessedObject and PossessObject.
+  SetParentObj moves the object to its new parent (the old one hears ChildDetached, the new one ChildLoaded).
+  CompleteActivity runs the completion events for one user, or for every user in the activity:
+  DoCompleteActivityEvents, the rating, the saved leaderboard score, then ActivityLeaderboardUpdated.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
