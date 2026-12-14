@@ -265,8 +265,8 @@ namespace {
 
 	// obj:PropertyGetState{}: a server-only message to a property plaque: the zone's property { propertyID, ownerID,
 	// rented } (IDs nil when there is none)
-	// GetStoredConfigData{ optionalKey }: configData is a table of the object's config, by name; with optionalKey only
-	// that one (an empty table when the object has none of that name)
+	// GetStoredConfigData{ optionalKey }: configData is a table of the object's stored config (its creation config,
+	// not its SetVar vars), by name; with optionalKey only that one (an empty table when the object has none of it)
 	int MethodGetStoredConfigData(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const entity = Lua::Object::ToEntity(L, 1);
@@ -275,7 +275,7 @@ namespace {
 		lua_createtable(L, 0, 1);
 		lua_newtable(L);
 		if (entity) {
-			const auto& vars = entity->GetSettings().values;
+			const auto& vars = entity->GetStoredConfig().values;
 			if (!key.empty()) {
 				const auto name = GeneralUtils::UTF8ToUTF16(key);
 				if (vars.contains(name)) {

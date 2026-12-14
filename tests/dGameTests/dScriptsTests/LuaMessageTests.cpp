@@ -2715,20 +2715,37 @@ self:RemovePetState{ iStateType = 9 }
 	EXPECT_EQ(pet->GetStatus(), 1u << 9);
 }
 
-// GetStoredConfigData: every config value by name, or with optionalKey only that one
+// GetStoredConfigData: every stored config value by name, or with optionalKey only that one. SetVar values are
+// the object's vars, not its stored config.
 TEST_F(LuaMessageTests, GetStoredConfigDataFromAScript) {
-	object->SetVar<std::u16string>(u"spawner_name", u"Dirt");
-	object->SetVar<int32_t>(u"Leg", 3);
+	LwoNameValue config;
+	config.Insert<std::u16string>(u"spawner_name", u"Dirt");
+	config.Insert<int32_t>(u"Leg", 3);
+	object->SetStoredConfigData(config);
+	object->SetVar<int32_t>(u"Arm", 5);
 	auto* const script = Attach("L_Config", "x = 1\n");
 	ASSERT_NE(script, nullptr);
 	Call(*script, R"(
 local all = self:GetStoredConfigData().configData
 local leg = self:GetStoredConfigData{ optionalKey = "Leg" }.configData
 local none = self:GetStoredConfigData{ optionalKey = "missing" }.configData
-self:SetVar("config", all.spawner_name .. "," .. all.Leg .. "," .. leg.Leg .. "," .. tostring(leg.spawner_name) .. "," .. tostring(next(none)))
+local arm = self:GetStoredConfigData{ optionalKey = "Arm" }.configData
+self:SetVar("config", all.spawner_name .. "," .. all.Leg .. "," .. leg.Leg .. "," .. tostring(leg.spawner_name) .. "," .. tostring(next(none)) .. "," .. tostring(all.Arm) .. "," .. tostring(arm.Arm))
 )");
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
-	EXPECT_EQ(object->GetVar<std::u16string>(u"config"), u"Dirt,3,3,nil,nil");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"config"), u"Dirt,3,3,nil,nil,nil,nil");
+}
+
+// An object's stored config starts as the config it is created with; later vars don't change it
+TEST_F(LuaMessageTests, StoredConfigIsTheCreationConfig) {
+	EntityInfo info{};
+	info.lot = 4321;
+	info.settings.Insert<std::u16string>(u"spawner_name", u"Clouds");
+	Entity entity(1152921504606847083, info);
+	entity.SetVar<std::u16string>(u"spawner_name", u"changed");
+	ASSERT_TRUE(entity.GetStoredConfig().values.contains(u"spawner_name"));
+	EXPECT_EQ(entity.GetStoredConfig().values.at(u"spawner_name")->GetValueAsString(), "Clouds");
+	EXPECT_EQ(entity.GetVar<std::u16string>(u"spawner_name"), u"changed");
 }
 
 // item:UnEquipItem: the item's owner (any object with the item in its inventory) gets UnEquipInventory for it

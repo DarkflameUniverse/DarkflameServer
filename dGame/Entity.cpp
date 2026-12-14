@@ -191,6 +191,7 @@ Entity::Entity(const LWOOBJID& objectID, const EntityInfo& info, User* parentUse
 	m_IsParentChildDirty = true;
 
 	m_Settings = info.settings;
+	m_StoredConfig = info.settings;
 	m_NetworkSettings = info.networkSettings;
 	m_DefaultPosition = info.pos;
 	m_DefaultRotation = info.rot;
@@ -1269,6 +1270,12 @@ void Entity::RemoveChild(Entity* child) {
 void Entity::RemoveParent() {
 	this->m_ParentEntity = nullptr;
 	m_IsParentChildDirty = true;
+}
+
+void Entity::SetStoredConfigData(const LwoNameValue& config) {
+	for (const auto& [name, value] : config.values) {
+		if (value) m_StoredConfig.values.insert_or_assign(name, value->Copy());
+	}
 }
 
 void Entity::SetParentObj(Entity* parent) {

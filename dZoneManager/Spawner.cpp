@@ -105,6 +105,10 @@ Entity* Spawner::Spawn(const std::vector<SpawnerNode*>& freeNodes, const bool fo
 		m_EntityInfo.pos = spawnNode->position;
 		m_EntityInfo.rot = spawnNode->rotation;
 		m_EntityInfo.settings = spawnNode->config;
+		// Spawned objects carry their spawner's name in their config (scripts read spawner_name off them)
+		if (!m_Info.name.empty() && !m_EntityInfo.settings.values.contains(u"spawner_name")) {
+			m_EntityInfo.settings.Insert<std::u16string>(u"spawner_name", GeneralUtils::UTF8ToUTF16(m_Info.name));
+		}
 		m_EntityInfo.id = 0;
 		m_EntityInfo.spawner = this;
 

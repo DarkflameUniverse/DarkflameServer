@@ -137,6 +137,11 @@ public:
 
 	const LwoNameValue& GetSettings() const { return m_Settings; }
 
+	// The object's stored config (a script's GetStoredConfigData): the config it was created with, plus what
+	// SetStoredConfigData merges in later. The object's vars start as a copy of it; SetVar doesn't change it.
+	const LwoNameValue& GetStoredConfig() const { return m_StoredConfig; }
+	void SetStoredConfigData(const LwoNameValue& config);
+
 	const LwoNameValue& GetNetworkSettings() const { return m_NetworkSettings; }
 
 	bool GetIsDead() const;
@@ -545,6 +550,7 @@ private:
 	LOT m_TemplateID;
 
 	LwoNameValue m_Settings;
+	LwoNameValue m_StoredConfig;
 	LwoNameValue m_NetworkSettings;
 
 	NiPoint3 m_DefaultPosition;
