@@ -20,6 +20,8 @@ namespace GameMessages {
 	struct GetIsPet;
 	struct IsPetWild;
 	struct GetPetHasState;
+	struct AddPetState;
+	struct RemovePetState;
 }
 
 /**
@@ -99,6 +101,8 @@ public:
 
 	// State N is bit N - 1 of the status
 	bool MsgGetPetHasState(GameMessages::GetPetHasState& msg);
+	bool MsgAddPetState(GameMessages::AddPetState& msg);
+	bool MsgRemovePetState(GameMessages::RemovePetState& msg);
 
 	// How far from a wild pet a player may be to have it play an emote
 	static constexpr float EMOTE_RANGE = 20.0f;

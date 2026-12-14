@@ -66,6 +66,8 @@ PetComponent::PetComponent(Entity* parentEntity, const int32_t componentID) : Co
 	RegisterMsg(&PetComponent::MsgGetIsPet);
 	RegisterMsg(&PetComponent::MsgIsPetWild);
 	RegisterMsg(&PetComponent::MsgGetPetHasState);
+	RegisterMsg(&PetComponent::MsgAddPetState);
+	RegisterMsg(&PetComponent::MsgRemovePetState);
 	m_Interaction = LWOOBJID_EMPTY;
 	m_Owner = LWOOBJID_EMPTY;
 	m_ModerationStatus = 0;
@@ -1546,6 +1548,20 @@ bool PetComponent::MsgGetIsPet(GameMessages::GetIsPet& msg) {
 
 bool PetComponent::MsgGetPetHasState(GameMessages::GetPetHasState& msg) {
 	msg.bHasState = msg.iStateType >= 1 && msg.iStateType <= 32 && (m_Status & (1u << (msg.iStateType - 1))) != 0;
+	return true;
+}
+
+bool PetComponent::MsgAddPetState(GameMessages::AddPetState& msg) {
+	if (msg.iStateType < 1 || msg.iStateType > 32) return false;
+	SetStatus(m_Status | (1u << (msg.iStateType - 1)));
+	Game::entityManager->SerializeEntity(m_Parent);
+	return true;
+}
+
+bool PetComponent::MsgRemovePetState(GameMessages::RemovePetState& msg) {
+	if (msg.iStateType < 1 || msg.iStateType > 32) return false;
+	SetStatus(m_Status & ~(1u << (msg.iStateType - 1)));
+	Game::entityManager->SerializeEntity(m_Parent);
 	return true;
 }
 

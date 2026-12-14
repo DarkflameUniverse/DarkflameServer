@@ -1115,6 +1115,14 @@
 			}
 		},
 		{
+			"lua": "AddPetState", "struct": "AddPetState", "get": true,
+			"keys": { "iStateType": { "member": "iStateType" } }
+		},
+		{
+			"lua": "RemovePetState", "struct": "RemovePetState", "get": true,
+			"keys": { "iStateType": { "member": "iStateType" } }
+		},
+		{
 			"lua": "GetPetHasState", "struct": "GetPetHasState", "get": true,
 			"keys": {
 				"iStateType": { "member": "iStateType" },

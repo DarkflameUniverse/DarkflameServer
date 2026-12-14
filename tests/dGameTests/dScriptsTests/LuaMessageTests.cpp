@@ -2681,3 +2681,18 @@ self:CancelSkillCast()
 	cancel.target = OBJECT;
 	EXPECT_PACKET_EQ(StructPacket(cancel), PacketTestUtils::FromCapture(sent[3]));
 }
+
+// AddPetState sets the pet's state bit iStateType (1 is the lowest), RemovePetState clears it
+TEST_F(LuaMessageTests, AddAndRemovePetState) {
+	auto* const pet = object->AddComponent<PetComponent>(-1);
+	pet->SetStatus(0);
+	auto* const script = Attach("L_PetState", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+self:AddPetState{ iStateType = 10 }
+self:AddPetState{ iStateType = 9 }
+self:RemovePetState{ iStateType = 9 }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(pet->GetStatus(), 1u << 9);
+}

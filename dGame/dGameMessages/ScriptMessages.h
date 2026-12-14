@@ -652,6 +652,17 @@ namespace GameMessages {
 	};
 
 	// Sent to a pet: whether it is in a state (state N is bit N - 1 of its status)
+	// Sets or clears one of the pet's state bits (iStateType 1 is the lowest bit)
+	struct AddPetState : public GameMsg {
+		AddPetState() : GameMsg(MessageType::Game::ADD_PET_STATE) {}
+		int32_t iStateType{};
+	};
+
+	struct RemovePetState : public GameMsg {
+		RemovePetState() : GameMsg(MessageType::Game::REMOVE_PET_STATE) {}
+		int32_t iStateType{};
+	};
+
 	struct GetPetHasState : public GameMsg {
 		GetPetHasState() : GameMsg(MessageType::Game::GET_PET_HAS_STATE) {}
 		int32_t iStateType{};

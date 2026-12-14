@@ -2003,6 +2003,34 @@ namespace {
 		lua_setfield(L, -2, "OwnerID");
 		return 1;
 	}
+	int RequestAddPetState(lua_State* L) {
+		GameMessages::AddPetState m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "iStateType", m.iStateType);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.iStateType);
+		lua_setfield(L, -2, "iStateType");
+		return 1;
+	}
+	int RequestRemovePetState(lua_State* L) {
+		GameMessages::RemovePetState m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "iStateType", m.iStateType);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.iStateType);
+		lua_setfield(L, -2, "iStateType");
+		return 1;
+	}
 	int RequestGetPetHasState(lua_State* L) {
 		GameMessages::GetPetHasState m;
 		int64_t target = 0;
@@ -2916,6 +2944,8 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "GetPetID", &RequestGetPetID },
 		{ "GetPetAbilityObject", &RequestGetPetAbilityObject },
 		{ "GetIsPet", &RequestGetIsPet },
+		{ "AddPetState", &RequestAddPetState },
+		{ "RemovePetState", &RequestRemovePetState },
 		{ "GetPetHasState", &RequestGetPetHasState },
 		{ "PlayEmbeddedEffectOnAllClientsNearObject", &SendPlayEmbeddedEffectOnAllClientsNearObject },
 		{ "DisplayTooltip", &SendDisplayTooltip },
