@@ -714,6 +714,7 @@ static_assert(static_cast<int64_t>(MessageType::Game::REQUEST_GUILD_DATA) == 593
 static_assert(static_cast<int64_t>(MessageType::Game::POPULATE_GUILD_DATA) == 594);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_CACHED_GUILD_DATA) == 595);
 static_assert(static_cast<int64_t>(MessageType::Game::GUILD_RENDER_NAME) == 596);
+static_assert(static_cast<int64_t>(MessageType::Game::COMPLETE_MISSION) == 599);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_IS_SUPPORTED) == 600);
 static_assert(static_cast<int64_t>(MessageType::Game::CHARACTER_SUPPORT_CHANGED) == 601);
 static_assert(static_cast<int64_t>(MessageType::Game::ACTIVITY_PAUSE) == 602);
@@ -906,6 +907,7 @@ static_assert(static_cast<int64_t>(MessageType::Game::ADD_ACTIVITY_USER) == 798)
 static_assert(static_cast<int64_t>(MessageType::Game::REMOVE_ACTIVITY_USER) == 799);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_NUM_ACTIVITY_USERS) == 800);
 static_assert(static_cast<int64_t>(MessageType::Game::ACTIVITY_USER_EXISTS) == 801);
+static_assert(static_cast<int64_t>(MessageType::Game::COMPLETE_ACTIVITY) == 803);
 static_assert(static_cast<int64_t>(MessageType::Game::DO_COMPLETE_ACTIVITY_EVENTS) == 805);
 static_assert(static_cast<int64_t>(MessageType::Game::SET_ACTIVITY_PARAMS) == 806);
 static_assert(static_cast<int64_t>(MessageType::Game::SET_ACTIVITY_USER_DATA) == 807);
@@ -1057,7 +1059,9 @@ static_assert(static_cast<int64_t>(MessageType::Game::MINI_GAME_GET_TEAM_PLAYERS
 static_assert(static_cast<int64_t>(MessageType::Game::MINI_GAME_UPDATE_CLIENT) == 976);
 static_assert(static_cast<int64_t>(MessageType::Game::MINI_GAME_GET_TEAM) == 977);
 static_assert(static_cast<int64_t>(MessageType::Game::MINI_GAME_GET_PARAMETERS) == 978);
+static_assert(static_cast<int64_t>(MessageType::Game::OBJECT_ACTIVATED) == 979);
 static_assert(static_cast<int64_t>(MessageType::Game::OBJECT_ACTIVATED_CLIENT) == 980);
+static_assert(static_cast<int64_t>(MessageType::Game::OBJECT_DEACTIVATED) == 981);
 static_assert(static_cast<int64_t>(MessageType::Game::IS_RESURRECTING) == 983);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_ITEM_OWNER) == 984);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_STORED_CONFIG_DATA) == 985);
