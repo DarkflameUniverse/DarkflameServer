@@ -1177,6 +1177,10 @@
 			}
 		},
 		{
+			"lua": "GetInteractionDistance", "struct": "GetInteractionDistance", "get": true,
+			"keys": { "fDistance": { "member": "fDistance", "out": true } }
+		},
+		{
 			"lua": "GetItemOwner", "struct": "GetItemOwner", "get": true,
 			"keys": { "ownerID": { "member": "ownerID", "object": true, "out": true } }
 		},

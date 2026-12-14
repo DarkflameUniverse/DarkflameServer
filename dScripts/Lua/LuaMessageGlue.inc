@@ -2079,6 +2079,19 @@ namespace {
 		GameMessages::GoToWaypoint m;
 		return Lua::Messages::SendFromLua(L, m, &ReadGoToWaypoint, Lua::Messages::Route::SERVER);
 	}
+	int RequestGetInteractionDistance(lua_State* L) {
+		GameMessages::GetInteractionDistance m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.fDistance);
+		lua_setfield(L, -2, "fDistance");
+		return 1;
+	}
 	int RequestGetItemOwner(lua_State* L) {
 		GameMessages::GetItemOwner m;
 		int64_t target = 0;
@@ -2882,6 +2895,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "ShowActivityCountdown", &SendShowActivityCountdown },
 		{ "SetStatusImmunity", &SendSetStatusImmunity },
 		{ "GoToWaypoint", &SendGoToWaypoint },
+		{ "GetInteractionDistance", &RequestGetInteractionDistance },
 		{ "GetItemOwner", &RequestGetItemOwner },
 		{ "RequestActivityExit", &SendRequestActivityExit },
 		{ "GetFaction", &RequestGetFaction },

@@ -2635,3 +2635,14 @@ player:SetPlayerAllowedRespawn{ dontPromptForRespawn = true }
 	EXPECT_PACKET_EQ(StructPacket(respawn), PacketTestUtils::FromCapture(sent[2]));
 	EXPECT_EQ(sent[2].sysAddr, ClientAddress());
 }
+
+// GetInteractionDistance: the object's use distance (16 when its Objects row and config set none)
+TEST_F(LuaMessageTests, GetInteractionDistanceFromAScript) {
+	object->RegisterMsg(&Entity::MsgGetInteractionDistance);
+	auto* const script = Attach("L_Reach", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(self:SetVar("reach", self:GetInteractionDistance{}.fDistance))");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(object->GetInteractionDistance(), 16.0f);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"reach"), 16u);
+}

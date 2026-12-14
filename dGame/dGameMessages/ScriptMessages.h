@@ -511,6 +511,12 @@ namespace GameMessages {
 		bool bStopAtWaypoint{ true };
 	};
 
+	// How close a player must be to use the object
+	struct GetInteractionDistance : public GameMsg {
+		GetInteractionDistance() : GameMsg(MessageType::Game::GET_INTERACTION_DISTANCE) {}
+		float fDistance{}; // returned
+	};
+
 	// The player that owns the item object; the object itself when nobody does
 	struct GetItemOwner : public GameMsg {
 		GetItemOwner() : GameMsg(MessageType::Game::GET_ITEM_OWNER) {}

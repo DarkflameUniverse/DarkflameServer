@@ -525,6 +525,7 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgCheckPrecondition);
 	RegisterMsg(&Entity::MsgAddObjectToGroup);
 	RegisterMsg(&Entity::MsgGetItemOwner);
+	RegisterMsg(&Entity::MsgGetInteractionDistance);
 	RegisterMsg(&Entity::MsgGetLinearVelocity);
 	RegisterMsg(&Entity::MsgRemoveObjectFromGroup);
 	RegisterMsg(&Entity::MsgFaceTarget);
@@ -1982,6 +1983,11 @@ bool Entity::MsgRemoveObjectFromGroup(GameMessages::RemoveObjectFromGroup& msg) 
 
 bool Entity::MsgGetItemOwner(GameMessages::GetItemOwner& msg) {
 	msg.ownerID = GetOwner()->GetObjectID();
+	return true;
+}
+
+bool Entity::MsgGetInteractionDistance(GameMessages::GetInteractionDistance& msg) {
+	msg.fDistance = GetInteractionDistance();
 	return true;
 }
 

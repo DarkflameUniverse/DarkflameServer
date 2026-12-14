@@ -49,6 +49,7 @@ namespace GameMessages {
 	struct CheckPrecondition;
 	struct AddObjectToGroup;
 	struct GetItemOwner;
+	struct GetInteractionDistance;
 	struct GetLinearVelocity;
 	struct RemoveObjectFromGroup;
 	struct FaceTarget;
@@ -251,6 +252,7 @@ public:
 	bool MsgAddObjectToGroup(GameMessages::AddObjectToGroup& msg);
 	// The owner (GetOwner: the owner override's owner, else the object itself)
 	bool MsgGetItemOwner(GameMessages::GetItemOwner& msg);
+	bool MsgGetInteractionDistance(GameMessages::GetInteractionDistance& msg);
 	bool MsgGetLinearVelocity(GameMessages::GetLinearVelocity& msg);
 	bool MsgRemoveObjectFromGroup(GameMessages::RemoveObjectFromGroup& msg);
 	bool MsgFaceTarget(GameMessages::FaceTarget& msg);
