@@ -19,6 +19,7 @@ class dpEntity;
   */
 class RigidbodyPhantomPhysicsComponent : public PhysicsComponent {
 public:
+	void OnPhysicsReady() override { SendPhysicsComponentReady(true); }
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::RIGID_BODY_PHANTOM_PHYSICS;
 
 	RigidbodyPhantomPhysicsComponent(Entity* parent, const int32_t componentID);

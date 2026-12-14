@@ -1085,6 +1085,12 @@ namespace {
 		GameMessages::DisplayChatBubble m;
 		return Lua::Messages::SendFromLua(L, m, &ReadDisplayChatBubble, Lua::Messages::Route::BROADCAST);
 	}
+	void PushPhysicsComponentReady(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::PhysicsComponentReady&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.bPhantomPhysics);
+		lua_setfield(L, -2, "bPhantomPhysics");
+	}
 	void PushActivityNotify(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& m = static_cast<const GameMessages::ActivityNotify&>(base);
 		lua_createtable(L, 0, 1);
@@ -3415,6 +3421,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::SET_ACTIVITY_USER_DATA, "onSetActivityUserData", &PushSetActivityUserData },
 		{ MessageType::Game::ACTIVITY_TIMER_UPDATE, "onActivityTimerUpdate", &PushActivityTimerUpdate },
 		{ MessageType::Game::ACTIVITY_TIMER_DONE, "onActivityTimerDone", &PushActivityTimerDone },
+		{ MessageType::Game::PHYSICS_COMPONENT_READY, "onPhysicsComponentReady", &PushPhysicsComponentReady },
 		{ MessageType::Game::ACTIVITY_NOTIFY, "onActivityNotify", &PushActivityNotify },
 		{ MessageType::Game::FIRE_EVENT, "onFireEvent", &PushFireEvent },
 		{ MessageType::Game::NOTIFY_OBJECT, "onNotifyObject", &PushNotifyObject },

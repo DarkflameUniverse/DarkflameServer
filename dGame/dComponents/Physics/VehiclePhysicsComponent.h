@@ -10,6 +10,7 @@
  */
 class VehiclePhysicsComponent final : public PhysicsComponent {
 public:
+	void OnPhysicsReady() override { SendPhysicsComponentReady(false); }
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::VEHICLE_PHYSICS;
 
 	VehiclePhysicsComponent(Entity* parent, const int32_t componentID) : PhysicsComponent(parent, componentID) {

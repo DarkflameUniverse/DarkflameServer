@@ -489,6 +489,11 @@ void Entity::ScheduleScriptStartup() {
 	AddCallbackTimer(0, [this]() {
 		m_ScriptStartupPending = false;
 		this->GetScript()->OnStartup(this);
+		// A copy: a script reacting to it may add components
+		const auto components = this->m_ComponentOrder;
+		for (auto* const component : components) {
+			if (auto* const physics = dynamic_cast<PhysicsComponent*>(component)) physics->OnPhysicsReady();
+		}
 		if (this->m_ParentEntity) {
 			GameMessages::ChildLoaded childLoaded;
 			childLoaded.childID = this->m_ObjectID;

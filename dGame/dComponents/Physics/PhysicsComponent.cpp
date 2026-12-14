@@ -431,3 +431,10 @@ bool PhysicsComponent::MsgGetObjectDirectionVectors(GameMessages::GetObjectDirec
 	msg.left = msg.right * -1.0f;
 	return true;
 }
+
+void PhysicsComponent::SendPhysicsComponentReady(const bool phantom) const {
+	GameMessages::PhysicsComponentReady ready;
+	ready.target = m_Parent->GetObjectID();
+	ready.bPhantomPhysics = phantom;
+	m_Parent->HandleMsg(ready);
+}

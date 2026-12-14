@@ -602,6 +602,12 @@
 			}
 		},
 		{
+			"lua": "PhysicsComponentReady", "struct": "PhysicsComponentReady", "callback": true,
+			"keys": {
+				"bPhantomPhysics": { "member": "bPhantomPhysics" }
+			}
+		},
+		{
 			"lua": "ActivityNotify", "struct": "ActivityNotify", "callback": true,
 			"keys": {
 				"notification": { "member": "notification" }

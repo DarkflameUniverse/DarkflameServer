@@ -697,6 +697,12 @@ namespace GameMessages {
 		int32_t outActivityRating{}; // answered
 	};
 
+	// Told to the object by a physics component once its body exists (after the script's startup); phantoms say so
+	struct PhysicsComponentReady : public GameMsg {
+		PhysicsComponentReady() : GameMsg(MessageType::Game::PHYSICS_COMPONENT_READY) {}
+		bool bPhantomPhysics{};
+	};
+
 	// Told to the activity's object when a user completes the activity (CompleteActivity), before its rating and
 	// leaderboard: fValue1-5 are the user's first activity values
 	struct DoCompleteActivityEvents : public GameMsg {

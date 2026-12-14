@@ -38,6 +38,12 @@ public:
 	virtual void SetPosition(const NiPoint3& pos) { if (m_Position == pos) return; m_Position = pos; m_DirtyPosition = true; }
 
 	const NiQuaternion& GetRotation() const { return m_Rotation; }
+
+	// The object's script has started and the body exists: the object hears PhysicsComponentReady from the
+	// components that send it (simple, vehicle and the phantoms, which say bPhantomPhysics)
+	virtual void OnPhysicsReady() {}
+	// Tells the object PhysicsComponentReady{ bPhantomPhysics }
+	void SendPhysicsComponentReady(bool phantom) const;
 	virtual void SetRotation(const NiQuaternion& rot) { if (m_Rotation == rot) return; m_Rotation = rot; m_DirtyPosition = true; }
 
 	// As the client's SetPosition and SetRotation with bIgnoreDirtyFlags: moved without being serialized for it

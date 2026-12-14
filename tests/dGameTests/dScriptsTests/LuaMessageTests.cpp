@@ -3842,3 +3842,20 @@ function onActivityNotify(self, msg) self:SetVar("shot", "s " .. msg.notificatio
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"shot"), u"s 6297");
 }
+
+// PhysicsComponentReady: simple physics says no phantom, phantom physics says phantom (an object with both hears
+// both)
+TEST_F(LuaMessageTests, PhysicsComponentReadyReachesTheScript) {
+	auto* const simple = object->AddComponent<SimplePhysicsComponent>(-1);
+	auto* const phantom = object->AddComponent<PhantomPhysicsComponent>(-1);
+	auto* const script = Attach("L_PhysicsReady", R"(
+ready = ""
+function onPhysicsComponentReady(self, msg) ready = ready .. tostring(msg.bPhantomPhysics) .. " " end
+)");
+	ASSERT_NE(script, nullptr);
+	simple->OnPhysicsReady();
+	phantom->OnPhysicsReady();
+	Call(*script, R"(self:SetVar("ready", "r " .. ready))");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"ready"), u"r false true ");
+}

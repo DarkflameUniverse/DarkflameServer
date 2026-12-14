@@ -35,6 +35,7 @@ namespace GameMessages {
  */
 class SimplePhysicsComponent : public PhysicsComponent {
 public:
+	void OnPhysicsReady() override { SendPhysicsComponentReady(false); }
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::SIMPLE_PHYSICS;
 
 	// The client's allocator for this type (ObjectLoader2::DoObjectComponentLoad calls it in load order)

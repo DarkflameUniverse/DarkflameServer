@@ -31,6 +31,7 @@ enum class eReplicaComponentType : uint32_t;
  */
 class PhantomPhysicsComponent final : public PhysicsComponent {
 public:
+	void OnPhysicsReady() override { SendPhysicsComponentReady(true); }
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::PHANTOM_PHYSICS;
 
 	// The client's allocator for this type (ObjectLoader2::DoObjectComponentLoad calls it in load order)
