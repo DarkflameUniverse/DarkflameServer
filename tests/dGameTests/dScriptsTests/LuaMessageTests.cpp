@@ -49,6 +49,7 @@
 #include "CDObjectSkillsTable.h"
 #include "ActivityMessages.h"
 #include "ScriptMessages.h"
+#include "BaseCombatAIComponent.h"
 #include "QuickBuildMessages.h"
 #include "ZoneMessages.h"
 #include "Lua/LuaEngine.h"
@@ -2279,4 +2280,63 @@ function onHitOrHealResult(self, msg) note(self, "result " .. msg.attacker:GetID
 		";box 1 ok data;off " + x + ";dialogue 173 true " + std::to_string(static_cast<int32_t>(eMissionState::READY_TO_COMPLETE)) + " " + p +
 		";hit " + x + ";result " + x + " 3;";
 	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16(expected));
+}
+
+// GetFaction (the first and the list), GetArmor, GetCurrency, GetLinearVelocity; SetPosition moves the object;
+// EnableCombatAIComponent and ClearThreatList reach the combat AI; Knockback goes to every client; RebuildReset is
+// a method that does nothing without a quick build
+TEST_F(LuaMessageTests, FactionArmorCurrencyPositionAndCombatAI) {
+	CDClientDatabase::Connect(":memory:");
+	for (const auto* const table : {
+		"ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER)",
+		"Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL)",
+		"Factions (faction INTEGER, enemyList TEXT)",
+		"BaseCombatAIComponent (id INTEGER, aggroRadius REAL, tetherSpeed REAL, pursuitSpeed REAL, softTetherRadius REAL, hardTetherRadius REAL, minRoundLength REAL, maxRoundLength REAL, combatRoundLength REAL)",
+		"ObjectSkills (objectTemplate INTEGER, skillID INTEGER, castOnType INTEGER, AICombatWeight INTEGER)",
+		"SkillBehavior (skillID INTEGER, behaviorID INTEGER)",
+		}) {
+		CDClientDatabase::ExecuteDML(std::string("CREATE TABLE IF NOT EXISTS ") + table + ";");
+	}
+	auto* const destroyable = object->AddComponent<DestroyableComponent>(-1);
+	destroyable->SetFaction(4, true);
+	destroyable->AddFaction(7, true);
+	destroyable->SetMaxArmor(10.0f);
+	destroyable->SetArmor(6);
+	auto* const combat = object->AddComponent<BaseCombatAIComponent>(-1);
+	object->AddComponent<SimplePhysicsComponent>(-1);
+	player->GetComponent<CharacterComponent>()->SetCoins(1234, eLootSourceType::NONE);
+	object->RegisterMsg(&Entity::MsgGetLinearVelocity);
+	auto* const script = Attach("L_Faction", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+local faction = self:GetFaction()
+self:SetVar("faction", faction.faction .. "," .. #faction.factionList .. "," .. faction.factionList[2])
+self:SetVar("armor", self:GetArmor().armor)
+self:SetVar("coins", player:GetCurrency{}.currency)
+self:SetVar("velocity", self:GetLinearVelocity().linVelocity.x)
+self:SetVar("noFaction", GAMEOBJ:GetObjectByID('1152921504606847074'):GetFaction().faction)
+self:SetPosition{ pos = { x = 1, y = 2, z = 3 }, bSetVarOnly = true }
+self:EnableCombatAIComponent{ bEnable = false }
+self:ClearThreatList()
+self:Knockback{ vector = { x = 0, y = 30, z = 5 }, Caster = self }
+self:RebuildReset{ bFail = true }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"faction"), u"4,2,7");
+	EXPECT_EQ(object->GetVar<uint64_t>(u"armor"), 6u);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"coins"), 1234u);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"velocity"), 0u);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"noFaction"), 0u);
+	EXPECT_EQ(object->GetPosition(), NiPoint3(1.0f, 2.0f, 3.0f));
+	EXPECT_TRUE(combat->GetDistabled());
+	ASSERT_EQ(sent.size(), 1u);
+	GameMessages::Knockback knockback;
+	knockback.target = OBJECT;
+	knockback.vector = NiPoint3(0.0f, 30.0f, 5.0f);
+	knockback.Caster = OBJECT;
+	EXPECT_PACKET_EQ(StructPacket(knockback), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
 }

@@ -525,6 +525,7 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgCheckPrecondition);
 	RegisterMsg(&Entity::MsgAddObjectToGroup);
 	RegisterMsg(&Entity::MsgGetItemOwner);
+	RegisterMsg(&Entity::MsgGetLinearVelocity);
 	RegisterMsg(&Entity::MsgRemoveObjectFromGroup);
 	RegisterMsg(&Entity::MsgFaceTarget);
 	/**
@@ -1981,5 +1982,10 @@ bool Entity::MsgRemoveObjectFromGroup(GameMessages::RemoveObjectFromGroup& msg) 
 
 bool Entity::MsgGetItemOwner(GameMessages::GetItemOwner& msg) {
 	msg.ownerID = GetOwner()->GetObjectID();
+	return true;
+}
+
+bool Entity::MsgGetLinearVelocity(GameMessages::GetLinearVelocity& msg) {
+	msg.linVelocity = GetVelocity();
 	return true;
 }

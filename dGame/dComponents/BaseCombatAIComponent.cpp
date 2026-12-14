@@ -70,6 +70,8 @@ BaseCombatAIComponent::Radii BaseCombatAIComponent::ResolveConfigRadii(Radii cur
 BaseCombatAIComponent::BaseCombatAIComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&BaseCombatAIComponent::MsgGetObjectReportInfo);
 	RegisterMsg(&BaseCombatAIComponent::MsgSetTetherPoint);
+	RegisterMsg(&BaseCombatAIComponent::MsgEnableCombatAIComponent);
+	RegisterMsg(&BaseCombatAIComponent::MsgClearThreatList);
 	m_Target = LWOOBJID_EMPTY;
 	m_DirtyStateOrTarget = true;
 	m_State = AiState::spawn;
@@ -1057,5 +1059,15 @@ void BaseCombatAIComponent::Allocator(Entity& entity, ObjectLoadState& state) {
 bool BaseCombatAIComponent::MsgSetTetherPoint(GameMessages::SetTetherPoint& msg) {
 	m_StartPosition = msg.tetherPt;
 	if (msg.radius > 0.0f) m_HardTetherRadius = msg.radius;
+	return true;
+}
+
+bool BaseCombatAIComponent::MsgEnableCombatAIComponent(GameMessages::EnableCombatAIComponent& msg) {
+	SetDisabled(!msg.bEnable);
+	return true;
+}
+
+bool BaseCombatAIComponent::MsgClearThreatList(GameMessages::ClearThreatList& msg) {
+	ClearThreat();
 	return true;
 }

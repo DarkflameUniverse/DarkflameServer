@@ -19,6 +19,7 @@ namespace GameMessages {
 	struct TransferToZone;
 	struct NotifyPet;
 	struct SetStatusImmunity;
+	struct SetPosition;
 	struct ActivityStart;
 	struct RequestActivitySummaryLeaderboardData;
 	template<typename Msg> struct NetGameMsgEvent;
@@ -143,4 +144,7 @@ namespace Lua::Messages {
 	// obj:SetStatusImmunity{ StateChangeType, bImmuneTo... }: obj's destroyable pushes or pops those immunities (its
 	// owner's client is told); nothing for an object without one
 	void SetStatusImmunityFromLua(GameMessages::SetStatusImmunity& msg);
+
+	// obj:SetPosition{ pos }: obj moves there (its physics too); every client is told unless bSetVarOnly
+	void SetPositionFromLua(GameMessages::SetPosition& msg);
 }

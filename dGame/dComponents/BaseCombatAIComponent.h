@@ -19,6 +19,8 @@ struct ObjectLoadState;
 
 namespace GameMessages {
 	struct SetTetherPoint;
+	struct EnableCombatAIComponent;
+	struct ClearThreatList;
 	struct GetObjectReportInfo;
 	struct CollisionPhantom;
 	struct OffCollisionPhantom;
@@ -311,6 +313,9 @@ public:
 	// A script's SetTetherPoint: the AI's leash point becomes tetherPt; a radius above 0 becomes its hard tether
 	// radius, 0 keeps the radius it has
 	bool MsgSetTetherPoint(GameMessages::SetTetherPoint& msg);
+	// A script switches the AI on or off
+	bool MsgEnableCombatAIComponent(GameMessages::EnableCombatAIComponent& msg);
+	bool MsgClearThreatList(GameMessages::ClearThreatList& msg);
 
 	bool GetOutOfCombat() const { return m_OutOfCombat; }
 

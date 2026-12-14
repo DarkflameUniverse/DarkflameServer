@@ -1247,6 +1247,53 @@
 				"attacker": { "member": "attacker", "object": true },
 				"damage": { "member": "damage" }
 			}
+		},
+		{
+			"lua": "GetFaction", "struct": "GetFaction", "get": true,
+			"keys": {
+				"faction": { "member": "faction", "out": true },
+				"factionList": { "member": "factionList", "out": true }
+			}
+		},
+		{
+			"lua": "SetPosition", "struct": "SetPosition", "send": true, "server": "SetPositionFromLua",
+			"keys": {
+				"pos": { "member": "pos" },
+				"bIgnoreDirtyFlags": { "member": "bIgnoreDirtyFlags" },
+				"bSetVarOnly": { "member": "bSetVarOnly" },
+				"bTeleport": { "member": "bTeleport" }
+			}
+		},
+		{
+			"lua": "GetLinearVelocity", "struct": "GetLinearVelocity", "get": true,
+			"keys": {
+				"linVelocity": { "member": "linVelocity", "out": true },
+				"bFromHavokDirectly": { "member": "bFromHavokDirectly" }
+			}
+		},
+		{
+			"lua": "GetArmor", "struct": "GetArmor", "get": true,
+			"keys": { "armor": { "member": "armor", "out": true } }
+		},
+		{
+			"lua": "GetCurrency", "struct": "GetCurrency", "get": true,
+			"keys": { "currency": { "member": "currency", "out": true } }
+		},
+		{
+			"lua": "EnableCombatAIComponent", "struct": "EnableCombatAIComponent", "send": true, "route": "server",
+			"keys": { "bEnable": { "member": "bEnable" } }
+		},
+		{
+			"lua": "ClearThreatList", "struct": "ClearThreatList", "send": true, "route": "server"
+		},
+		{
+			"lua": "Knockback", "struct": "Knockback", "send": true,
+			"keys": {
+				"vector": { "member": "vector" },
+				"iKnockBackTimeMS": { "member": "iKnockBackTimeMS" },
+				"Caster": { "member": "Caster", "object": true },
+				"Originator": { "member": "Originator", "object": true }
+			}
 		}
 	]
 }

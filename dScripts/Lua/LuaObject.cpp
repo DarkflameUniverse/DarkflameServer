@@ -20,6 +20,7 @@
 #include "Loot.h"
 #include "PropertyManagementComponent.h"
 #include "ObjectIDManager.h"
+#include "QuickBuildComponent.h"
 
 namespace {
 	const char* const PROXY_TYPE = "dlu.object";
@@ -146,6 +147,18 @@ namespace {
 	// a server-only message. The owner's server side remembers the drop under lootID (a fresh one when none is given)
 	// so its pickup is honoured, and the owner's client gets DropClientLoot. Without bUsePosition the loot comes out
 	// of sourceObj (obj when not given) and lands a little way off.
+	// obj:RebuildReset{ bFail }: obj's quick build goes back to its start (a message with no network ID, so a fixed
+	// method); nothing for an object without one
+	int MethodRebuildReset(lua_State* L) {
+		const auto* const proxy = CheckProxy(L, 1);
+		bool fail = false;
+		if (lua_istable(L, 2)) Lua::Glue::Read(L, 2, "bFail", fail);
+		auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(proxy->id) : nullptr;
+		auto* const quickBuild = entity ? entity->GetComponent<QuickBuildComponent>() : nullptr;
+		if (quickBuild) quickBuild->ResetQuickBuild(fail);
+		return 0;
+	}
+
 	int MethodDropLoot(lua_State* L) {
 		const auto* const proxy = CheckProxy(L, 1);
 		luaL_checktype(L, 2, LUA_TTABLE);
@@ -378,6 +391,7 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "GetLOT", &MethodGetLOT },
 		{ "GetRotation", &MethodGetRotation },
 		{ "DropLoot", &MethodDropLoot },
+		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },
 	};

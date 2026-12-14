@@ -30,6 +30,7 @@ class Item;
 
 namespace GameMessages {
 	struct TransferToLastNonInstance;
+	struct GetCurrency;
 	struct Die;
 	struct GetObjectReportInfo;
 	struct SetCurrency;
@@ -522,6 +523,9 @@ private:
 	// A client picked up dropped coins: they are added to the player's coins when they were dropped for it (only
 	// handled when the player that sent it is the target)
 	bool MsgPickupCurrency(GameMessages::NetGameMsgEvent<GameMessages::PickupCurrency>& event);
+
+	// The player's coins
+	bool MsgGetCurrency(GameMessages::GetCurrency& msg);
 	// A script's TransferToLastNonInstance: the player goes to their last zone that was not an instance (as the
 	// race and Castle Defense exits send them)
 	bool MsgTransferToLastNonInstance(GameMessages::TransferToLastNonInstance& msg);

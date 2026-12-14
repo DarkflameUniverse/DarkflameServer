@@ -113,6 +113,7 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 
 	RegisterMsg(&CharacterComponent::OnGetObjectReportInfo);
 	RegisterMsg(&CharacterComponent::MsgPickupCurrency);
+	RegisterMsg(&CharacterComponent::MsgGetCurrency);
 	RegisterMsg(&CharacterComponent::MsgTransferToLastNonInstance);
 	RegisterMsg(&CharacterComponent::MsgSetTooltipFlag);
 	RegisterMsg(&CharacterComponent::MsgSetLastCustomBuild);
@@ -1876,5 +1877,10 @@ bool CharacterComponent::MsgTransferToLastNonInstance(GameMessages::TransferToLa
 		return true;
 	}
 	SendToZone(zone);
+	return true;
+}
+
+bool CharacterComponent::MsgGetCurrency(GameMessages::GetCurrency& msg) {
+	msg.currency = GetCoins();
 	return true;
 }

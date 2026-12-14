@@ -511,6 +511,50 @@ namespace GameMessages {
 		LWOOBJID ownerID{}; // returned
 	};
 
+	// The object's factions: faction is the first (0 without any)
+	struct GetFaction : public GameMsg {
+		GetFaction() : GameMsg(MessageType::Game::GET_FACTION) {}
+		int32_t faction{}; // returned
+		std::vector<uint32_t> factionList; // returned
+	};
+
+	// The object is moved (every client sees it unless bSetVarOnly)
+	struct SetPosition : public GameMsg {
+		SetPosition() : GameMsg(MessageType::Game::SET_POSITION) {}
+		NiPoint3 pos{};
+		bool bIgnoreDirtyFlags{};
+		bool bSetVarOnly{};
+		bool bTeleport{};
+	};
+
+	struct GetLinearVelocity : public GameMsg {
+		GetLinearVelocity() : GameMsg(MessageType::Game::GET_LINEAR_VELOCITY) {}
+		NiPoint3 linVelocity{}; // returned
+		bool bFromHavokDirectly{};
+	};
+
+	struct GetArmor : public GameMsg {
+		GetArmor() : GameMsg(MessageType::Game::GET_ARMOR) {}
+		int32_t armor{}; // returned
+	};
+
+	// A player's coins
+	struct GetCurrency : public GameMsg {
+		GetCurrency() : GameMsg(MessageType::Game::GET_CURRENCY) {}
+		int64_t currency{}; // returned
+	};
+
+	// The combat AI is switched on or off
+	struct EnableCombatAIComponent : public GameMsg {
+		EnableCombatAIComponent() : GameMsg(MessageType::Game::ENABLE_COMBAT_AI_COMPONENT) {}
+		bool bEnable{};
+	};
+
+	// The combat AI forgets every threat
+	struct ClearThreatList : public GameMsg {
+		ClearThreatList() : GameMsg(MessageType::Game::CLEAR_THREAT_LIST) {}
+	};
+
 	// Sent to a player: the pet that is out for them
 	struct GetPetID : public GameMsg {
 		GetPetID() : GameMsg(MessageType::Game::GET_PET_ID) {}

@@ -178,3 +178,10 @@ void Lua::Messages::SetStatusImmunityFromLua(GameMessages::SetStatusImmunity& ms
 		msg.bImmuneToInterrupt, msg.bImmuneToSpeed, msg.bImmuneToImaginationGain, msg.bImmuneToImaginationLoss,
 		msg.bImmuneToQuickbuildInterrupt, msg.bImmuneToPullToPoint);
 }
+
+void Lua::Messages::SetPositionFromLua(GameMessages::SetPosition& msg) {
+	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+	if (!entity) return;
+	entity->SetPosition(msg.pos);
+	if (!msg.bSetVarOnly) Game::entityManager->SerializeEntity(entity);
+}

@@ -2182,6 +2182,96 @@ namespace {
 		Lua::Glue::Push(L, m.damage);
 		lua_setfield(L, -2, "damage");
 	}
+	int RequestGetFaction(lua_State* L) {
+		GameMessages::GetFaction m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.faction);
+		lua_setfield(L, -2, "faction");
+		Lua::Glue::Push(L, m.factionList);
+		lua_setfield(L, -2, "factionList");
+		return 1;
+	}
+	void ReadSetPosition(lua_State* L, int32_t table, GameMessages::SetPosition& m) {
+		Lua::Glue::Read(L, table, "pos", m.pos);
+		Lua::Glue::Read(L, table, "bIgnoreDirtyFlags", m.bIgnoreDirtyFlags);
+		Lua::Glue::Read(L, table, "bSetVarOnly", m.bSetVarOnly);
+		Lua::Glue::Read(L, table, "bTeleport", m.bTeleport);
+	}
+	int SendSetPosition(lua_State* L) {
+		GameMessages::SetPosition m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetPosition, Lua::Messages::Route::BROADCAST, &Lua::Messages::SetPositionFromLua);
+	}
+	int RequestGetLinearVelocity(lua_State* L) {
+		GameMessages::GetLinearVelocity m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "bFromHavokDirectly", m.bFromHavokDirectly);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.linVelocity);
+		lua_setfield(L, -2, "linVelocity");
+		Lua::Glue::Push(L, m.bFromHavokDirectly);
+		lua_setfield(L, -2, "bFromHavokDirectly");
+		return 1;
+	}
+	int RequestGetArmor(lua_State* L) {
+		GameMessages::GetArmor m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.armor);
+		lua_setfield(L, -2, "armor");
+		return 1;
+	}
+	int RequestGetCurrency(lua_State* L) {
+		GameMessages::GetCurrency m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.currency);
+		lua_setfield(L, -2, "currency");
+		return 1;
+	}
+	void ReadEnableCombatAIComponent(lua_State* L, int32_t table, GameMessages::EnableCombatAIComponent& m) {
+		Lua::Glue::Read(L, table, "bEnable", m.bEnable);
+	}
+	int SendEnableCombatAIComponent(lua_State* L) {
+		GameMessages::EnableCombatAIComponent m;
+		return Lua::Messages::SendFromLua(L, m, &ReadEnableCombatAIComponent, Lua::Messages::Route::SERVER);
+	}
+	void ReadClearThreatList(lua_State* L, int32_t table, GameMessages::ClearThreatList& m) {
+	}
+	int SendClearThreatList(lua_State* L) {
+		GameMessages::ClearThreatList m;
+		return Lua::Messages::SendFromLua(L, m, &ReadClearThreatList, Lua::Messages::Route::SERVER);
+	}
+	void ReadKnockback(lua_State* L, int32_t table, GameMessages::Knockback& m) {
+		Lua::Glue::Read(L, table, "vector", m.vector);
+		Lua::Glue::Read(L, table, "iKnockBackTimeMS", m.iKnockBackTimeMS);
+		Lua::Glue::ReadObject(L, table, "Caster", m.Caster);
+		Lua::Glue::ReadObject(L, table, "Originator", m.Originator);
+	}
+	int SendKnockback(lua_State* L) {
+		GameMessages::Knockback m;
+		return Lua::Messages::SendFromLua(L, m, &ReadKnockback, Lua::Messages::Route::BROADCAST);
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -2367,6 +2457,14 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "GoToWaypoint", &SendGoToWaypoint },
 		{ "GetItemOwner", &RequestGetItemOwner },
 		{ "RequestActivityExit", &SendRequestActivityExit },
+		{ "GetFaction", &RequestGetFaction },
+		{ "SetPosition", &SendSetPosition },
+		{ "GetLinearVelocity", &RequestGetLinearVelocity },
+		{ "GetArmor", &RequestGetArmor },
+		{ "GetCurrency", &RequestGetCurrency },
+		{ "EnableCombatAIComponent", &SendEnableCombatAIComponent },
+		{ "ClearThreatList", &SendClearThreatList },
+		{ "Knockback", &SendKnockback },
 	};
 	return methods;
 }
