@@ -322,6 +322,26 @@ void LuaScript::OnObjectDeactivated(Entity* self, Entity* deactivator) {
 	}, 0, [](lua_State*) { return true; });
 }
 
+void LuaScript::OnModularBuildExit(Entity* self, Entity* player, const bool bCompleted, const std::vector<LOT> modules) {
+	if (!self) return;
+	CallCallback("onModularBuildExit", *self, [player, bCompleted, &modules](lua_State* L) {
+		lua_createtable(L, 0, 3);
+		if (player) {
+			Lua::Object::Push(L, player);
+			lua_setfield(L, -2, "playerID");
+		}
+		lua_pushboolean(L, bCompleted);
+		lua_setfield(L, -2, "bCompleted");
+		lua_createtable(L, static_cast<int32_t>(modules.size()), 0);
+		for (uint32_t i = 0; i < modules.size(); i++) {
+			lua_pushnumber(L, modules[i]);
+			lua_rawseti(L, -2, static_cast<int32_t>(i + 1));
+		}
+		lua_setfield(L, -2, "vLOTsUsed");
+		return 1;
+	}, 0, [](lua_State*) { return true; });
+}
+
 void LuaScript::OnStartup(Entity* self) {
 	if (!self) return;
 	CallCallback("onStartup", *self);

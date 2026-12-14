@@ -3311,3 +3311,13 @@ function onObjectDeactivated(self, msg) self:SetVar("off", "by " .. msg.deactiva
 	EXPECT_EQ(object->GetVar<std::u16string>(u"off"), GeneralUtils::ASCIIToUTF16("by " + std::to_string(OTHER)));
 }
 
+// onModularBuildExit hears the player, whether they finished and the modules used, from the modular build's hook
+TEST_F(LuaMessageTests, ModularBuildExitReachesTheScript) {
+	auto* const script = Attach("L_ModularExit", R"(
+function onModularBuildExit(self, msg) self:SetVar("exit", msg.playerID:GetID() .. "," .. tostring(msg.bCompleted) .. "," .. #msg.vLOTsUsed .. "," .. msg.vLOTsUsed[2]) end
+)");
+	ASSERT_NE(script, nullptr);
+	script->OnModularBuildExit(object.get(), player.get(), true, { 6416, 6417, 6418 });
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"exit"), GeneralUtils::ASCIIToUTF16(std::to_string(PLAYER) + ",true,3,6417"));
+}

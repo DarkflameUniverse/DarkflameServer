@@ -96,6 +96,9 @@ public:
 	void OnObjectActivated(Entity* self, Entity* activator, int32_t componentID) override;
 	void OnObjectDeactivated(Entity* self, Entity* deactivator) override;
 
+	// onModularBuildExit(self, { playerID, bCompleted, vLOTsUsed }): a server-only message with no network ID, so the
+	// modular build's script hook calls it
+	void OnModularBuildExit(Entity* self, Entity* player, bool bCompleted, std::vector<LOT> modules) override;
 
 	// A message an object this one asked about heard: notify<Name>(self, target, msg)
 	void OnNotification(Entity& self, Entity& target, GameMessages::GameMsg& msg) override;
