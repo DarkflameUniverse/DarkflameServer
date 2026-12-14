@@ -148,6 +148,7 @@ DestroyableComponent::DestroyableComponent(Entity* parent, const int32_t compone
 	RegisterMsg(&DestroyableComponent::MsgSetImagination);
 	RegisterMsg(&DestroyableComponent::MsgSetArmor);
 	RegisterMsg(&DestroyableComponent::MsgGetMaxArmor);
+	RegisterMsg(&DestroyableComponent::MsgGetMaxImagination);
 	RegisterMsg(&DestroyableComponent::MsgRequestSmashPlayer);
 	RegisterMsg(&DestroyableComponent::MsgRequestResurrect);
 	RegisterMsg(&DestroyableComponent::MsgResurrect);
@@ -1771,5 +1772,10 @@ bool DestroyableComponent::MsgSetArmor(GameMessages::SetArmor& msg) {
 
 bool DestroyableComponent::MsgGetMaxArmor(GameMessages::GetMaxArmor& msg) {
 	msg.armor = GetMaxArmor();
+	return true;
+}
+
+bool DestroyableComponent::MsgGetMaxImagination(GameMessages::GetMaxImagination& msg) {
+	msg.imagination = static_cast<int32_t>(GetMaxImagination());
 	return true;
 }

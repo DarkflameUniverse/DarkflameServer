@@ -246,7 +246,17 @@ def lua_glue():
 				if field.get("if"):
 					lines.append("\t\t}")
 			lines.append("\t}")
-			callbacks.append(f"\t\t{{ MessageType::Game::{st['id'] or ''}, \"on{name}\", &Push{name} }},")
+			answer = ""
+			if msg.get("get") and st["base"] != "NetGameMsg":
+				# A request the script answers: the table its callback returns fills the message
+				lines.append(f"\tvoid Answer{name}(lua_State* L, int32_t table, GameMessages::GameMsg& base) {{")
+				lines.append(f"\t\tauto& m = static_cast<{qualified}&>(base);")
+				for key, field in keys.items():
+					read = "ReadObject" if field.get("object") else "Read"
+					lines.append(f"\t\tLua::Glue::{read}(L, table, \"{key}\", m.{field['member']});")
+				lines.append("\t}")
+				answer = f", &Answer{name}"
+			callbacks.append(f"\t\t{{ MessageType::Game::{st['id'] or ''}, \"on{name}\", &Push{name}{answer} }},")
 		if msg.get("send"):
 			lines.append(f"\tvoid Read{name}(lua_State* L, int32_t table, {qualified}& m) {{")
 			for key, field in keys.items():

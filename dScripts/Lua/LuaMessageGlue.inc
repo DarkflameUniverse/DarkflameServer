@@ -8,6 +8,7 @@
 #include "MissionMessages.h"
 #include "MovementMessages.h"
 #include "ObjectMessages.h"
+#include "PetMessages.h"
 #include "ScriptMessages.h"
 #include "SpawnerMessages.h"
 #include "ZoneMessages.h"
@@ -1794,6 +1795,228 @@ namespace {
 		GameMessages::CancelMission m;
 		return Lua::Messages::SendFromLua(L, m, &ReadCancelMission, Lua::Messages::Route::BROADCAST, &Lua::Messages::CancelMissionFromLua);
 	}
+	void ReadAddObjectToGroup(lua_State* L, int32_t table, GameMessages::AddObjectToGroup& m) {
+		Lua::Glue::Read(L, table, "group", m.group);
+	}
+	int SendAddObjectToGroup(lua_State* L) {
+		GameMessages::AddObjectToGroup m;
+		return Lua::Messages::SendFromLua(L, m, &ReadAddObjectToGroup, Lua::Messages::Route::SERVER);
+	}
+	void ReadRemoveObjectFromGroup(lua_State* L, int32_t table, GameMessages::RemoveObjectFromGroup& m) {
+		Lua::Glue::Read(L, table, "group", m.group);
+	}
+	int SendRemoveObjectFromGroup(lua_State* L) {
+		GameMessages::RemoveObjectFromGroup m;
+		return Lua::Messages::SendFromLua(L, m, &ReadRemoveObjectFromGroup, Lua::Messages::Route::SERVER);
+	}
+	int RequestGetObjectsInPhysicsBounds(lua_State* L) {
+		GameMessages::GetObjectsInPhysicsBounds m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.objects);
+		lua_setfield(L, -2, "objects");
+		return 1;
+	}
+	int RequestAddNewItemToInventory(lua_State* L) {
+		GameMessages::AddItemToInventory m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "iObjTemplate", m.iObjTemplate);
+			Lua::Glue::Read(L, 2, "itemCount", m.itemCount);
+			Lua::Glue::Read(L, 2, "invType", m.invType);
+			Lua::Glue::ReadObject(L, 2, "iSubkey", m.iSubkey);
+			Lua::Glue::Read(L, 2, "showFlyingLoot", m.showFlyingLoot);
+			Lua::Glue::Read(L, 2, "eLootTypeSource", m.eLootTypeSource);
+			Lua::Glue::Read(L, 2, "bBound", m.bBound);
+			Lua::Glue::Read(L, 2, "bMailItemsIfInvFull", m.bMailItemsIfInvFull);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 11);
+		Lua::Glue::Push(L, m.iObjTemplate);
+		lua_setfield(L, -2, "iObjTemplate");
+		Lua::Glue::Push(L, m.itemCount);
+		lua_setfield(L, -2, "itemCount");
+		Lua::Glue::Push(L, m.invType);
+		lua_setfield(L, -2, "invType");
+		Lua::Glue::PushObject(L, m.iSubkey);
+		lua_setfield(L, -2, "iSubkey");
+		Lua::Glue::Push(L, m.showFlyingLoot);
+		lua_setfield(L, -2, "showFlyingLoot");
+		Lua::Glue::Push(L, m.eLootTypeSource);
+		lua_setfield(L, -2, "eLootTypeSource");
+		Lua::Glue::Push(L, m.bBound);
+		lua_setfield(L, -2, "bBound");
+		Lua::Glue::Push(L, m.bMailItemsIfInvFull);
+		lua_setfield(L, -2, "bMailItemsIfInvFull");
+		Lua::Glue::Push(L, m.wasAdded);
+		lua_setfield(L, -2, "wasAdded");
+		Lua::Glue::Push(L, m.itemsTotal);
+		lua_setfield(L, -2, "itemsTotal");
+		Lua::Glue::PushObject(L, m.newObjID);
+		lua_setfield(L, -2, "newObjID");
+		return 1;
+	}
+	int RequestGetMaxImagination(lua_State* L) {
+		GameMessages::GetMaxImagination m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.imagination);
+		lua_setfield(L, -2, "imagination");
+		return 1;
+	}
+	void PushGetActivityPoints(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::GetActivityPoints&>(base);
+		lua_createtable(L, 0, 3);
+		Lua::Glue::Push(L, m.points);
+		lua_setfield(L, -2, "points");
+		Lua::Glue::Push(L, m.addTime);
+		lua_setfield(L, -2, "addTime");
+		Lua::Glue::Push(L, m.optionalModifier);
+		lua_setfield(L, -2, "optionalModifier");
+	}
+	void AnswerGetActivityPoints(lua_State* L, int32_t table, GameMessages::GameMsg& base) {
+		auto& m = static_cast<GameMessages::GetActivityPoints&>(base);
+		Lua::Glue::Read(L, table, "points", m.points);
+		Lua::Glue::Read(L, table, "addTime", m.addTime);
+		Lua::Glue::Read(L, table, "optionalModifier", m.optionalModifier);
+	}
+	int RequestGetActivityPoints(lua_State* L) {
+		GameMessages::GetActivityPoints m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "points", m.points);
+			Lua::Glue::Read(L, 2, "addTime", m.addTime);
+			Lua::Glue::Read(L, 2, "optionalModifier", m.optionalModifier);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 3);
+		Lua::Glue::Push(L, m.points);
+		lua_setfield(L, -2, "points");
+		Lua::Glue::Push(L, m.addTime);
+		lua_setfield(L, -2, "addTime");
+		Lua::Glue::Push(L, m.optionalModifier);
+		lua_setfield(L, -2, "optionalModifier");
+		return 1;
+	}
+	void ReadNotifyPet(lua_State* L, int32_t table, GameMessages::NotifyPet& m) {
+		Lua::Glue::Read(L, table, "iPetNotificationType", m.iPetNotificationType);
+		Lua::Glue::ReadObject(L, table, "ObjIDSource", m.ObjIDSource);
+		Lua::Glue::ReadObject(L, table, "ObjToNotifyPetAbout", m.ObjToNotifyPetAbout);
+	}
+	int SendNotifyPet(lua_State* L) {
+		GameMessages::NotifyPet m;
+		return Lua::Messages::SendFromLua(L, m, &ReadNotifyPet, Lua::Messages::Route::BROADCAST, &Lua::Messages::NotifyPetFromLua);
+	}
+	int RequestGetPetID(lua_State* L) {
+		GameMessages::GetPetID m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.objID);
+		lua_setfield(L, -2, "objID");
+		return 1;
+	}
+	int RequestGetPetAbilityObject(lua_State* L) {
+		GameMessages::GetPetAbilityObject m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.ObjIDAbilityObj);
+		lua_setfield(L, -2, "ObjIDAbilityObj");
+		Lua::Glue::Push(L, m.bHasAbilityObj);
+		lua_setfield(L, -2, "bHasAbilityObj");
+		return 1;
+	}
+	int RequestGetIsPet(lua_State* L) {
+		GameMessages::GetIsPet m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 3);
+		Lua::Glue::Push(L, m.bIsPet);
+		lua_setfield(L, -2, "bIsPet");
+		Lua::Glue::Push(L, m.bIsWild);
+		lua_setfield(L, -2, "bIsWild");
+		Lua::Glue::PushObject(L, m.OwnerID);
+		lua_setfield(L, -2, "OwnerID");
+		return 1;
+	}
+	int RequestGetPetHasState(lua_State* L) {
+		GameMessages::GetPetHasState m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "iStateType", m.iStateType);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.iStateType);
+		lua_setfield(L, -2, "iStateType");
+		Lua::Glue::Push(L, m.bHasState);
+		lua_setfield(L, -2, "bHasState");
+		return 1;
+	}
+	void ReadPlayEmbeddedEffectOnAllClientsNearObject(lua_State* L, int32_t table, GameMessages::PlayEmbeddedEffectOnAllClientsNearObject& m) {
+		Lua::Glue::Read(L, table, "radius", m.radius);
+		Lua::Glue::ReadObject(L, table, "fromObjectID", m.fromObjectID);
+		Lua::Glue::Read(L, table, "effectName", m.effectName);
+	}
+	int SendPlayEmbeddedEffectOnAllClientsNearObject(lua_State* L) {
+		GameMessages::PlayEmbeddedEffectOnAllClientsNearObject m;
+		return Lua::Messages::SendFromLua(L, m, &ReadPlayEmbeddedEffectOnAllClientsNearObject, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadDisplayTooltip(lua_State* L, int32_t table, GameMessages::DisplayTooltip& m) {
+		Lua::Glue::Read(L, table, "bShow", m.show);
+		Lua::Glue::Read(L, table, "bTranslate", m.translate);
+		Lua::Glue::Read(L, table, "NoRevive", m.noRevive);
+		Lua::Glue::Read(L, table, "NoRepeat", m.noRepeat);
+		Lua::Glue::Read(L, table, "DoOrDie", m.doOrDie);
+		Lua::Glue::Read(L, table, "strText", m.text);
+		Lua::Glue::Read(L, table, "strImageName", m.imageName);
+		Lua::Glue::Read(L, table, "id", m.id);
+		Lua::Glue::Read(L, table, "iTime", m.time);
+		Lua::Glue::Read(L, table, "bIsPropertyTooltip", m.isPropertyTooltip);
+	}
+	int SendDisplayTooltip(lua_State* L) {
+		GameMessages::DisplayTooltip m;
+		return Lua::Messages::SendFromLua(L, m, &ReadDisplayTooltip, Lua::Messages::Route::OWNER);
+	}
+	void ReadShowActivityCountdown(lua_State* L, int32_t table, GameMessages::ShowActivityCountdown& m) {
+		Lua::Glue::Read(L, table, "bPlayCountdownSound", m.bPlayCountdownSound);
+		Lua::Glue::Read(L, table, "bPlayAdditionalSound", m.bPlayAdditionalSound);
+		Lua::Glue::Read(L, table, "sndName", m.sndName);
+		Lua::Glue::Read(L, table, "stateToPlaySoundOn", m.stateToPlaySoundOn);
+	}
+	int SendShowActivityCountdown(lua_State* L) {
+		GameMessages::ShowActivityCountdown m;
+		return Lua::Messages::SendFromLua(L, m, &ReadShowActivityCountdown, Lua::Messages::Route::OWNER);
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -1814,6 +2037,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::REQUEST_ACTIVITY_ENTER, "onRequestActivityEnter", &PushRequestActivityEnter },
 		{ MessageType::Game::ARRIVED, "onArrived", &PushArrived },
 		{ MessageType::Game::CANCELLED, "onCancelled", &PushCancelled },
+		{ MessageType::Game::GET_ACTIVITY_POINTS, "onGetActivityPoints", &PushGetActivityPoints, &AnswerGetActivityPoints },
 	};
 	return callbacks;
 }
@@ -1949,6 +2173,20 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "GoTo", &SendGoTo },
 		{ "FollowTarget", &RequestFollowTarget },
 		{ "CancelMission", &SendCancelMission },
+		{ "AddObjectToGroup", &SendAddObjectToGroup },
+		{ "RemoveObjectFromGroup", &SendRemoveObjectFromGroup },
+		{ "GetObjectsInPhysicsBounds", &RequestGetObjectsInPhysicsBounds },
+		{ "AddNewItemToInventory", &RequestAddNewItemToInventory },
+		{ "GetMaxImagination", &RequestGetMaxImagination },
+		{ "GetActivityPoints", &RequestGetActivityPoints },
+		{ "NotifyPet", &SendNotifyPet },
+		{ "GetPetID", &RequestGetPetID },
+		{ "GetPetAbilityObject", &RequestGetPetAbilityObject },
+		{ "GetIsPet", &RequestGetIsPet },
+		{ "GetPetHasState", &RequestGetPetHasState },
+		{ "PlayEmbeddedEffectOnAllClientsNearObject", &SendPlayEmbeddedEffectOnAllClientsNearObject },
+		{ "DisplayTooltip", &SendDisplayTooltip },
+		{ "ShowActivityCountdown", &SendShowActivityCountdown },
 	};
 	return methods;
 }

@@ -59,6 +59,28 @@ namespace GameMessages {
 		std::vector<Brick> bricks{}; // u32 count, then designerID and materialID per brick
 	};
 
+	// Client -> server; a server script sends it to have the pet told (ClientNotifyPet). ObjToNotifyPetAbout: the
+	// object the pet is pointed at, if any.
+	struct NotifyPet : public NetGameMsg {
+		NotifyPet() : NetGameMsg(MessageType::Game::NOTIFY_PET) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		LWOOBJID ObjIDSource{};
+		LWOOBJID ObjToNotifyPetAbout{};
+		int32_t iPetNotificationType{};
+	};
+
+	// Server -> client, broadcast.
+	struct ClientNotifyPet : public NetGameMsg {
+		ClientNotifyPet() : NetGameMsg(MessageType::Game::CLIENT_NOTIFY_PET) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		LWOOBJID ObjIDSource{};
+		int32_t iPetNotificationType{};
+	};
+
 	// Client -> server.
 	struct PetTamingTryBuild : public NetGameMsg {
 		PetTamingTryBuild() : NetGameMsg(MessageType::Game::PET_TAMING_TRY_BUILD) {}

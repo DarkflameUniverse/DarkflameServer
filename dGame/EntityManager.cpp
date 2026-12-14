@@ -246,6 +246,8 @@ void EntityManager::DeleteEntities() {
 }
 
 void EntityManager::UpdateEntities(const float deltaTime) {
+	m_GameTime += deltaTime;
+	m_FrameDelta = deltaTime;
 	{
 		Profiler::Scope profile("Entity updates");
 		for (auto* entity : m_Entities | std::views::values) {

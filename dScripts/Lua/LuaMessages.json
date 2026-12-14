@@ -1042,6 +1042,112 @@
 				"missionID": { "member": "missionID" },
 				"resetCompleted": { "member": "resetCompleted" }
 			}
+		},
+		{
+			"lua": "AddObjectToGroup", "struct": "AddObjectToGroup", "send": true, "route": "server",
+			"keys": { "group": { "member": "group" } }
+		},
+		{
+			"lua": "RemoveObjectFromGroup", "struct": "RemoveObjectFromGroup", "send": true, "route": "server",
+			"keys": { "group": { "member": "group" } }
+		},
+		{
+			"lua": "GetObjectsInPhysicsBounds", "struct": "GetObjectsInPhysicsBounds", "get": true,
+			"keys": { "objects": { "member": "objects", "object": true, "out": true } }
+		},
+		{
+			"lua": "AddNewItemToInventory", "struct": "AddItemToInventory", "get": true,
+			"keys": {
+				"iObjTemplate": { "member": "iObjTemplate" },
+				"itemCount": { "member": "itemCount" },
+				"invType": { "member": "invType" },
+				"iSubkey": { "member": "iSubkey", "object": true },
+				"showFlyingLoot": { "member": "showFlyingLoot" },
+				"eLootTypeSource": { "member": "eLootTypeSource" },
+				"bBound": { "member": "bBound" },
+				"bMailItemsIfInvFull": { "member": "bMailItemsIfInvFull" },
+				"wasAdded": { "member": "wasAdded", "out": true },
+				"itemsTotal": { "member": "itemsTotal", "out": true },
+				"newObjID": { "member": "newObjID", "object": true, "out": true }
+			}
+		},
+		{
+			"lua": "GetMaxImagination", "struct": "GetMaxImagination", "get": true,
+			"keys": { "imagination": { "member": "imagination", "out": true } }
+		},
+		{
+			"lua": "GetActivityPoints", "struct": "GetActivityPoints", "get": true, "callback": true,
+			"keys": {
+				"points": { "member": "points" },
+				"addTime": { "member": "addTime" },
+				"optionalModifier": { "member": "optionalModifier" }
+			}
+		},
+		{
+			"lua": "NotifyPet", "struct": "NotifyPet", "send": true, "server": "NotifyPetFromLua",
+			"keys": {
+				"iPetNotificationType": { "member": "iPetNotificationType" },
+				"ObjIDSource": { "member": "ObjIDSource", "object": true },
+				"ObjToNotifyPetAbout": { "member": "ObjToNotifyPetAbout", "object": true }
+			}
+		},
+		{
+			"lua": "GetPetID", "struct": "GetPetID", "get": true,
+			"keys": { "objID": { "member": "objID", "object": true, "out": true } }
+		},
+		{
+			"lua": "GetPetAbilityObject", "struct": "GetPetAbilityObject", "get": true,
+			"keys": {
+				"ObjIDAbilityObj": { "member": "ObjIDAbilityObj", "object": true, "out": true },
+				"bHasAbilityObj": { "member": "bHasAbilityObj", "out": true }
+			}
+		},
+		{
+			"lua": "GetIsPet", "struct": "GetIsPet", "get": true,
+			"keys": {
+				"bIsPet": { "member": "bIsPet", "out": true },
+				"bIsWild": { "member": "bIsWild", "out": true },
+				"OwnerID": { "member": "OwnerID", "object": true, "out": true }
+			}
+		},
+		{
+			"lua": "GetPetHasState", "struct": "GetPetHasState", "get": true,
+			"keys": {
+				"iStateType": { "member": "iStateType" },
+				"bHasState": { "member": "bHasState", "out": true }
+			}
+		},
+		{
+			"lua": "PlayEmbeddedEffectOnAllClientsNearObject", "struct": "PlayEmbeddedEffectOnAllClientsNearObject", "send": true,
+			"keys": {
+				"radius": { "member": "radius" },
+				"fromObjectID": { "member": "fromObjectID", "object": true },
+				"effectName": { "member": "effectName" }
+			}
+		},
+		{
+			"lua": "DisplayTooltip", "struct": "DisplayTooltip", "send": true, "route": "owner",
+			"keys": {
+				"bShow": { "member": "show" },
+				"bTranslate": { "member": "translate" },
+				"NoRevive": { "member": "noRevive" },
+				"NoRepeat": { "member": "noRepeat" },
+				"DoOrDie": { "member": "doOrDie" },
+				"strText": { "member": "text" },
+				"strImageName": { "member": "imageName" },
+				"id": { "member": "id" },
+				"iTime": { "member": "time" },
+				"bIsPropertyTooltip": { "member": "isPropertyTooltip" }
+			}
+		},
+		{
+			"lua": "ShowActivityCountdown", "struct": "ShowActivityCountdown", "send": true, "route": "owner",
+			"keys": {
+				"bPlayCountdownSound": { "member": "bPlayCountdownSound" },
+				"bPlayAdditionalSound": { "member": "bPlayAdditionalSound" },
+				"sndName": { "member": "sndName" },
+				"stateToPlaySoundOn": { "member": "stateToPlaySoundOn" }
+			}
 		}
 	]
 }

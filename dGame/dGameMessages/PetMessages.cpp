@@ -49,6 +49,30 @@ namespace GameMessages {
 		return true;
 	}
 
+	void NotifyPet::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(ObjIDSource);
+		bitStream.Write(ObjToNotifyPetAbout);
+		bitStream.Write(iPetNotificationType);
+	}
+
+	bool NotifyPet::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(ObjIDSource));
+		VALIDATE_READ(bitStream.Read(ObjToNotifyPetAbout));
+		VALIDATE_READ(bitStream.Read(iPetNotificationType));
+		return true;
+	}
+
+	void ClientNotifyPet::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(ObjIDSource);
+		bitStream.Write(iPetNotificationType);
+	}
+
+	bool ClientNotifyPet::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(ObjIDSource));
+		VALIDATE_READ(bitStream.Read(iPetNotificationType));
+		return true;
+	}
+
 	void ClientExitTamingMinigame::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bVoluntaryExit);
 	}

@@ -34,6 +34,13 @@
 #include "RenderComponent.h"
 #include "ProximityMonitorComponent.h"
 #include "ScriptedActivityComponent.h"
+#include "PetComponent.h"
+#include "PetControlComponent.h"
+#include "PetMessages.h"
+#include "PhantomPhysicsComponent.h"
+#include "InventoryComponent.h"
+#include "dpEntity.h"
+#include "dpWorld.h"
 #include "GameDatabase/TestSQL/TestSQLDatabase.h"
 #include "SkillComponent.h"
 #include "CDSkillBehaviorTable.h"
@@ -1928,4 +1935,201 @@ self:SetVar("controlled", GAMEOBJ:GetControlledID():Exists())
 	cinematic.bSendServerNotify = true;
 	EXPECT_PACKET_EQ(StructPacket(cinematic), PacketTestUtils::FromCapture(sent[0]));
 	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
+}
+
+// AddObjectToGroup joins a group once, by its whole name (no ';' split); RemoveObjectFromGroup leaves it; an empty
+// name does nothing
+TEST_F(LuaMessageTests, GroupsFromLua) {
+	object->RegisterMsg(&Entity::MsgAddObjectToGroup);
+	object->RegisterMsg(&Entity::MsgRemoveObjectFromGroup);
+	auto* const script = Attach("L_Groups", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+self:AddObjectToGroup{ group = "Team1" }
+self:AddObjectToGroup{ group = "a;b" }
+self:AddObjectToGroup{ group = "Team1" }
+self:AddObjectToGroup{ group = "" }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetGroups(), (std::vector<std::string>{ "Team1", "a;b" }));
+	Call(*script, R"(
+self:RemoveObjectFromGroup{ group = "Team1" }
+self:RemoveObjectFromGroup{ group = "NotIn" }
+)");
+	EXPECT_EQ(object->GetGroups(), std::vector<std::string>{ "a;b" });
+}
+
+// GetWaypointPos: 1-based position, nil outside the path; GetCinematicInfo: the camera path's time added up, the name
+// back for an unknown path; GetSystemTime: the game clock in ms and the frame delta
+TEST_F(LuaMessageTests, WaypointPosCinematicInfoAndSystemTime) {
+	ASSERT_NE(Game::zoneManager->GetZone(), nullptr);
+	Path path{};
+	path.pathName = "LuaCam";
+	path.pathType = PathType::Camera;
+	for (int32_t i = 0; i < 3; i++) {
+		auto& waypoint = path.pathWaypoints.emplace_back();
+		waypoint.position = NiPoint3(static_cast<float>(i), 5.0f, 6.0f);
+		waypoint.camera.time = 1.5f;
+	}
+	path.waypointCount = 3;
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+	Game::entityManager->UpdateEntities(0.25f);
+	const auto clock = Game::entityManager->GetGameTime();
+	auto* const script = Attach("L_WaypointPos", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local pos = GAMEOBJ:GetWaypointPos("LuaCam", 2)
+self:SetVar("pos", pos.x .. "," .. pos.y .. "," .. pos.z)
+self:SetVar("past", GAMEOBJ:GetWaypointPos("LuaCam", 4) == nil and GAMEOBJ:GetWaypointPos("LuaCam", 0) == nil)
+self:SetVar("unknown", GAMEOBJ:GetWaypointPos("NoSuchPath", 1) == nil)
+self:SetVar("time", LEVEL:GetCinematicInfo("LuaCam"))
+self:SetVar("noCam", LEVEL:GetCinematicInfo("NoSuchCam") == "NoSuchCam")
+local ms, delta = GAMEOBJ:GetSystemTime()
+self:SetVar("clock", ms .. "|" .. delta)
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"pos"), u"1,5,6");
+	EXPECT_TRUE(object->GetVar<bool>(u"past"));
+	EXPECT_TRUE(object->GetVar<bool>(u"unknown"));
+	EXPECT_EQ(object->GetVar<double>(u"time"), 4.5);
+	EXPECT_TRUE(object->GetVar<bool>(u"noCam"));
+	const auto text = GeneralUtils::UTF16ToWTF8(object->GetVar<std::u16string>(u"clock"));
+	EXPECT_EQ(text.substr(text.find('|')), "|0.25");
+	EXPECT_NEAR(std::stod(text.substr(0, text.find('|'))), clock * 1000.0, 0.01);
+}
+
+// GetObjectsInPhysicsBounds: the objects inside the phantom in ascending ID order (gone ones left out), none without
+// a phantom; GetMaxImagination: an integer
+TEST_F(LuaMessageTests, PhysicsBoundsAndMaxImagination) {
+	auto* const script = Attach("L_Bounds", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(self:SetVar("none", #self:GetObjectsInPhysicsBounds().objects))");
+	EXPECT_EQ(object->GetVar<uint64_t>(u"none"), 0u);
+
+	object->SetVar<bool>(u"create_physics", true);
+	object->SetVar<int32_t>(u"primitiveModelType", 1);
+	object->SetVar<float>(u"primitiveModelValueX", 4.0f);
+	object->SetVar<float>(u"primitiveModelValueY", 4.0f);
+	object->SetVar<float>(u"primitiveModelValueZ", 4.0f);
+	auto* const phantom = object->AddComponent<PhantomPhysicsComponent>(-1);
+	phantom->LoadConfigData();
+	ASSERT_NE(phantom->GetdpEntity(), nullptr);
+	dpWorld::AddEntity(phantom->GetdpEntity());
+	dpEntity otherBody(OTHER, 1.0f);
+	dpEntity playerBody(PLAYER, 1.0f);
+	dpEntity goneBody(0x1000000000000099LL, 1.0f);
+	phantom->GetdpEntity()->CheckCollision(&otherBody);
+	phantom->GetdpEntity()->CheckCollision(&goneBody);
+	phantom->GetdpEntity()->CheckCollision(&playerBody);
+	ASSERT_EQ(phantom->GetdpEntity()->GetCurrentlyCollidingObjects().size(), 3u);
+	object->AddComponent<DestroyableComponent>(-1)->SetMaxImagination(12.75f);
+	Call(*script, R"(
+local objects = self:GetObjectsInPhysicsBounds().objects
+self:SetVar("inside", #objects .. "," .. objects[1]:GetID() .. "," .. objects[2]:GetID())
+self:SetVar("maxImagination", self:GetMaxImagination{}.imagination)
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"inside"), GeneralUtils::ASCIIToUTF16("2," + std::to_string(PLAYER) + "," + std::to_string(OTHER)));
+	EXPECT_EQ(object->GetVar<uint64_t>(u"maxImagination"), 12u);
+}
+
+// A request the script answers: onGetActivityPoints fills the msg and returns it, and the asker gets its keys
+TEST_F(LuaMessageTests, ScriptAnswersGetActivityPoints) {
+	auto* const script = Attach("L_Points", R"(
+function onGetActivityPoints(self, msg)
+	msg.points = 25 + msg.optionalModifier
+	msg.addTime = 3
+	return msg
+end
+)");
+	ASSERT_NE(script, nullptr);
+	auto* const component = object->GetComponent<ScriptComponent>();
+	ASSERT_TRUE(component->HandlesMessage(MessageType::Game::GET_ACTIVITY_POINTS));
+	GameMessages::GetActivityPoints points;
+	points.target = OBJECT;
+	points.optionalModifier = 0.5f;
+	object->HandleMsg(points);
+	EXPECT_EQ(points.points, 25.5f);
+	EXPECT_EQ(points.addTime, 3.0f);
+	Call(*script, R"(
+local answer = self:GetActivityPoints{ optionalModifier = 1 }
+self:SetVar("points", answer.points .. "," .. answer.addTime)
+)");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"points"), u"26,3");
+}
+
+// Pets: a wild pet's state bits and ability object; the player's pet that is out; NotifyPet tells every client
+// ClientNotifyPet from the object it is sent to
+TEST_F(LuaMessageTests, PetQueriesAndNotifyPet) {
+	auto* const pet = object->AddComponent<PetComponent>(-1);
+	pet->SetStatus(PetComponent::PET_STATE_AT_ABILITY_OBJECT);
+	auto* const control = player->AddComponent<PetControlComponent>(-1);
+	control->SetActivePet(OBJECT);
+	auto* const script = Attach("L_Pets", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+local isPet = self:GetIsPet()
+self:SetVar("isPet", tostring(isPet.bIsPet) .. "," .. tostring(isPet.bIsWild) .. "," .. tostring(isPet.OwnerID == nil))
+self:SetVar("playerIsPet", player:GetIsPet().bIsPet)
+self:SetVar("states", tostring(self:GetPetHasState{ iStateType = 6 }.bHasState) .. "," .. tostring(self:GetPetHasState{ iStateType = 5 }.bHasState))
+self:SetVar("ability", self:GetPetAbilityObject{}.bHasAbilityObj)
+self:SetVar("petID", player:GetPetID().objID:GetID())
+self:NotifyPet{ ObjIDSource = player, ObjToNotifyPetAbout = self, iPetNotificationType = 12 }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"isPet"), u"true,true,true");
+	EXPECT_FALSE(object->GetVar<bool>(u"playerIsPet"));
+	EXPECT_EQ(object->GetVar<std::u16string>(u"states"), u"true,false");
+	EXPECT_FALSE(object->GetVar<bool>(u"ability"));
+	EXPECT_EQ(object->GetVar<std::string>(u"petID"), std::to_string(OBJECT));
+	ASSERT_EQ(sent.size(), 1u);
+	GameMessages::ClientNotifyPet notify;
+	notify.target = OBJECT;
+	notify.ObjIDSource = PLAYER;
+	notify.iPetNotificationType = 12;
+	EXPECT_PACKET_EQ(StructPacket(notify), PacketTestUtils::FromCapture(sent[0]));
+}
+
+// DisplayTooltip and ShowActivityCountdown go to the player's own client, PlayEmbeddedEffectOnAllClientsNearObject to
+// every client
+TEST_F(LuaMessageTests, TooltipCountdownAndEmbeddedEffect) {
+	auto* const script = Attach("L_Tooltip", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+player:DisplayTooltip{ bShow = true, NoRevive = true, strText = "Wait", id = "PropTut", iTime = 3000, strImageName = "img" }
+player:ShowActivityCountdown{ bPlayCountdownSound = true, sndName = "beep", stateToPlaySoundOn = 2 }
+self:PlayEmbeddedEffectOnAllClientsNearObject{ radius = 20, fromObjectID = self, effectName = "cast" }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(sent.size(), 3u);
+	GameMessages::DisplayTooltip tooltip;
+	tooltip.target = PLAYER;
+	tooltip.show = true;
+	tooltip.noRevive = true;
+	tooltip.text = u"Wait";
+	tooltip.id = u"PropTut";
+	tooltip.time = 3000;
+	tooltip.imageName = u"img";
+	EXPECT_PACKET_EQ(StructPacket(tooltip), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
+	GameMessages::ShowActivityCountdown countdown;
+	countdown.target = PLAYER;
+	countdown.bPlayCountdownSound = true;
+	countdown.sndName = u"beep";
+	countdown.stateToPlaySoundOn = 2;
+	EXPECT_PACKET_EQ(StructPacket(countdown), PacketTestUtils::FromCapture(sent[1]));
+	EXPECT_EQ(sent[1].sysAddr, ClientAddress());
+	GameMessages::PlayEmbeddedEffectOnAllClientsNearObject effect;
+	effect.target = OBJECT;
+	effect.radius = 20.0f;
+	effect.fromObjectID = OBJECT;
+	effect.effectName = u"cast";
+	EXPECT_PACKET_EQ(StructPacket(effect), PacketTestUtils::FromCapture(sent[2]));
+	EXPECT_EQ(sent[2].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
 }

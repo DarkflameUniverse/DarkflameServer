@@ -13,6 +13,7 @@ class Item;
 
 namespace GameMessages {
 	struct DespawnPet;
+	struct GetPetID;
 }
 
 namespace tinyxml2 {
@@ -35,6 +36,9 @@ public:
 	// The player sends their pet away (bDeletePet: for good, else back to the inventory). Only a client's own player's
 	// pet that is out is affected.
 	bool MsgDespawnPet(GameMessages::NetGameMsgEvent<GameMessages::DespawnPet>& event);
+
+	// The pet that is out for the player, LWOOBJID_EMPTY when none is
+	bool MsgGetPetID(GameMessages::GetPetID& msg);
 
 	// <pet a> and each pet's <p id l t n m>. A save without <pet> has no pets.
 	void LoadFromSaveData(const tinyxml2::XMLDocument& doc) override;

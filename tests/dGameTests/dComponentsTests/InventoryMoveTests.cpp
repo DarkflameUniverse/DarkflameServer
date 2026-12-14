@@ -136,6 +136,10 @@ TEST_F(InventoryMoveTests, AddItemToInventoryFromAScript) {
 	EXPECT_TRUE(add.wasAdded);
 	EXPECT_EQ(add.itemsTotal, 2);
 	EXPECT_EQ(inventory->GetLotCount(HAT), 2u);
+	// The item that holds the LOT (AddNewItemToInventory's newObjID)
+	const auto* const hat = inventory->FindItemByLot(HAT);
+	ASSERT_NE(hat, nullptr);
+	EXPECT_EQ(add.newObjID, hat->GetId());
 
 	GameMessages::AddItemToInventory nothing;
 	nothing.iObjTemplate = HAT;

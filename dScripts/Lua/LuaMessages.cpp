@@ -18,6 +18,7 @@
 #include "ScriptMessages.h"
 #include "CombatMessages.h"
 #include "ObjectMessages.h"
+#include "PetMessages.h"
 #include "GeneralUtils.h"
 
 // The enums the glue reads by name (the message headers only declare them)
@@ -159,4 +160,12 @@ void Lua::Messages::KillFromLua(GameMessages::Die& msg) {
 		return;
 	}
 	entity->Kill(Game::entityManager->GetEntity(msg.killerID), msg.killType);
+}
+
+void Lua::Messages::NotifyPetFromLua(GameMessages::NotifyPet& msg) {
+	GameMessages::ClientNotifyPet notify;
+	notify.target = msg.target;
+	notify.ObjIDSource = msg.ObjIDSource;
+	notify.iPetNotificationType = msg.iPetNotificationType;
+	notify.Send(UNASSIGNED_SYSTEM_ADDRESS);
 }

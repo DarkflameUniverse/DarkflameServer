@@ -17,6 +17,7 @@ namespace GameMessages {
 	struct CancelMission;
 	struct Resurrect;
 	struct TransferToZone;
+	struct NotifyPet;
 	struct ActivityStart;
 	struct RequestActivitySummaryLeaderboardData;
 	template<typename Msg> struct NetGameMsgEvent;
@@ -35,6 +36,8 @@ namespace Lua::Messages {
 		const char* function;
 		// Pushes the message as a table
 		void (*push)(lua_State* L, const GameMessages::GameMsg& msg);
+		// A request the script answers (get and callback): reads the table the callback returns back into the message
+		void (*answer)(lua_State* L, int32_t table, GameMessages::GameMsg& msg) = nullptr;
 	};
 
 	struct Method {
@@ -132,4 +135,7 @@ namespace Lua::Messages {
 
 	// obj:ActivityStart{}: the activity is marked active; then the clients are told (rerouteID: that player's only)
 	void ActivityStartFromLua(GameMessages::ActivityStart& msg);
+
+	// obj:NotifyPet{ iPetNotificationType, ObjIDSource, ObjToNotifyPetAbout }: every client gets ClientNotifyPet from obj
+	void NotifyPetFromLua(GameMessages::NotifyPet& msg);
 }

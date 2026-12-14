@@ -273,12 +273,16 @@ void LuaScript::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
 bool LuaScript::OnMessage(Entity& self, GameMessages::GameMsg& msg) {
 	const auto* const callback = Lua::Messages::FindCallback(msg.msgId);
 	if (!callback) return false;
+	// A request the script answers: the table it returns (the msg it was given, as the scripts do) fills the message
 	return CallCallback(callback->function, self,
 		[&](lua_State* L) {
 			callback->push(L, msg);
 			return 1;
 		},
-		0, [](lua_State*) { return true; }, Lookup::MESSAGE);
+		callback->answer ? 1 : 0, [&](lua_State* L) {
+			if (callback->answer && lua_istable(L, -1)) callback->answer(L, lua_gettop(L), msg);
+			return true;
+		}, Lookup::MESSAGE);
 }
 
 void LuaScript::RegisterNamedMessages(const std::vector<std::string>& names, CppScripts::ScriptRegistrar& registrar) {

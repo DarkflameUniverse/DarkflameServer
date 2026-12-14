@@ -4,6 +4,7 @@
 #include "GameMessages.h"
 #include "PetComponent.h"
 #include "PetMessages.h"
+#include "ScriptMessages.h"
 #include "Database.h"
 #include "EntityManager.h"
 #include "EntityInfo.h"
@@ -18,6 +19,7 @@
 
 PetControlComponent::PetControlComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&PetControlComponent::MsgDespawnPet);
+	RegisterMsg(&PetControlComponent::MsgGetPetID);
 }
 
 bool PetControlComponent::MsgDespawnPet(GameMessages::NetGameMsgEvent<GameMessages::DespawnPet>& event) {
@@ -181,4 +183,10 @@ void PetControlComponent::SpawnPet(Item* item) {
 	if (petComponent) petComponent->Activate(item);
 
 	Game::entityManager->ConstructEntity(pet);
+}
+
+bool PetControlComponent::MsgGetPetID(GameMessages::GetPetID& msg) {
+	const auto* const pet = GetActivePet();
+	msg.objID = pet ? pet->GetParent()->GetObjectID() : LWOOBJID_EMPTY;
+	return true;
 }

@@ -25,6 +25,10 @@ public:
 	void Initialize();
 
 	void UpdateEntities(float deltaTime);
+
+	// The game clock: seconds of entity updates since the zone started, and the last update's delta in seconds
+	double GetGameTime() const { return m_GameTime; }
+	float GetFrameDelta() const { return m_FrameDelta; }
 	Entity* CreateEntity(EntityInfo info, User* user = nullptr, Entity* parentEntity = nullptr, bool controller = false, LWOOBJID explicitId = LWOOBJID_EMPTY);
 	void DestroyEntity(const LWOOBJID& objectID);
 	void DestroyEntity(Entity* entity);
@@ -105,6 +109,9 @@ private:
 
 	uint16_t m_NetworkIdCounter;
 	uint64_t m_SerializationCounter = 0;
+
+	double m_GameTime = 0.0;
+	float m_FrameDelta = 0.0f;
 
 	float m_GhostDistanceMinSqaured = 100 * 100;
 	float m_GhostDistanceMaxSquared = 150 * 150;

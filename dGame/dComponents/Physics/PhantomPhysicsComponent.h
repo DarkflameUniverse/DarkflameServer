@@ -16,6 +16,10 @@ struct ObjectLoadState;
 
 class Entity;
 class dpEntity;
+
+namespace GameMessages {
+	struct GetObjectsInPhysicsBounds;
+}
 enum class ePhysicsEffectType : uint32_t ;
 enum class eReplicaComponentType : uint32_t;
 
@@ -133,6 +137,9 @@ public:
 
 private:
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
+
+	// The objects inside the volume now, in ascending object ID order
+	bool MsgGetObjectsInPhysicsBounds(GameMessages::GetObjectsInPhysicsBounds& msg);
 
 	/**
 	 * A scale to apply to the size of the physics object

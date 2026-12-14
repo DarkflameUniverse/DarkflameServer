@@ -463,6 +463,65 @@ namespace GameMessages {
 		bool bMailItemsIfInvFull{};
 		bool wasAdded{}; // returned
 		int32_t itemsTotal{}; // returned: how many of the LOT it holds now
+		LWOOBJID newObjID{}; // returned: the item that holds the LOT now (AddNewItemToInventory)
+	};
+
+	// The object joins a group (at the end of its join order) unless it is in it already; the name is used whole
+	struct AddObjectToGroup : public GameMsg {
+		AddObjectToGroup() : GameMsg(MessageType::Game::ADD_OBJECT_TO_GROUP) {}
+		std::string group;
+	};
+
+	// The object leaves a group; nothing when it isn't in it
+	struct RemoveObjectFromGroup : public GameMsg {
+		RemoveObjectFromGroup() : GameMsg(MessageType::Game::REMOVE_OBJECT_FROM_GROUP) {}
+		std::string group;
+	};
+
+	// The objects inside the object's phantom volume, in ascending object ID order; none without a phantom
+	struct GetObjectsInPhysicsBounds : public GameMsg {
+		GetObjectsInPhysicsBounds() : GameMsg(MessageType::Game::GET_OBJECTS_IN_PHYSICS_BOUNDS) {}
+		std::vector<LWOOBJID> objects; // returned
+	};
+
+	struct GetMaxImagination : public GameMsg {
+		GetMaxImagination() : GameMsg(MessageType::Game::GET_MAX_IMAGINATION) {}
+		int32_t imagination{}; // returned: the maximum, truncated
+	};
+
+	// What an object is worth in an activity; its script answers
+	struct GetActivityPoints : public GameMsg {
+		GetActivityPoints() : GameMsg(MessageType::Game::GET_ACTIVITY_POINTS) {}
+		float points{}; // returned
+		float addTime{}; // returned: extra time the object awards
+		float optionalModifier{};
+	};
+
+	// Sent to a player: the pet that is out for them
+	struct GetPetID : public GameMsg {
+		GetPetID() : GameMsg(MessageType::Game::GET_PET_ID) {}
+		LWOOBJID objID{}; // returned
+	};
+
+	// Sent to a pet: the object it is using its ability on
+	struct GetPetAbilityObject : public GameMsg {
+		GetPetAbilityObject() : GameMsg(MessageType::Game::GET_PET_ABILITY_OBJECT) {}
+		LWOOBJID ObjIDAbilityObj{}; // returned
+		bool bHasAbilityObj{}; // returned
+	};
+
+	struct GetIsPet : public GameMsg {
+		GetIsPet() : GameMsg(MessageType::Game::GET_IS_PET) {}
+		bool bIsPet{}; // returned
+		bool bIsWild{}; // returned: a pet nobody owns
+		LWOOBJID OwnerID{}; // returned
+	};
+
+	// Sent to a pet: whether it is in a state (state N is bit N - 1 of its status)
+	struct GetPetHasState : public GameMsg {
+		GetPetHasState() : GameMsg(MessageType::Game::GET_PET_HAS_STATE) {}
+		int32_t iStateType{};
+		bool bHasState{}; // returned
 	};
 
 	// The movement AI stops where it is

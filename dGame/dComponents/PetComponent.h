@@ -15,6 +15,9 @@ struct ObjectLoadState;
 namespace GameMessages {
 	struct PlayEmote;
 	struct CommandPet;
+	struct GetPetAbilityObject;
+	struct GetIsPet;
+	struct GetPetHasState;
 }
 
 /**
@@ -80,6 +83,15 @@ public:
 	// heard; a wild pet has no owner to command and takes none of them (the client also sends its taming start this
 	// way, which is started by using the pet).
 	bool MsgCommandPet(GameMessages::NetGameMsgEvent<GameMessages::CommandPet>& event);
+
+	// The object the pet uses its ability on, if any
+	bool MsgGetPetAbilityObject(GameMessages::GetPetAbilityObject& msg);
+
+	// A pet; wild when nobody owns it
+	bool MsgGetIsPet(GameMessages::GetIsPet& msg);
+
+	// State N is bit N - 1 of the status
+	bool MsgGetPetHasState(GameMessages::GetPetHasState& msg);
 
 	// How far from a wild pet a player may be to have it play an emote
 	static constexpr float EMOTE_RANGE = 20.0f;

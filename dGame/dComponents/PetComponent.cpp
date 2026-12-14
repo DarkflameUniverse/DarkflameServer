@@ -3,6 +3,7 @@
 #include "DashboardNotify.h"
 #include "GameMessages.h"
 #include "PetMessages.h"
+#include "ScriptMessages.h"
 #include "PlayerMessages.h"
 #include "InventoryMessages.h"
 #include "EffectsMessages.h"
@@ -60,6 +61,9 @@ PetComponent::PetComponent(Entity* parentEntity, const int32_t componentID) : Co
 	RegisterMsg(&PetComponent::OnRequestUse);
 	RegisterMsg(&PetComponent::MsgPlayEmote);
 	RegisterMsg(&PetComponent::MsgCommandPet);
+	RegisterMsg(&PetComponent::MsgGetPetAbilityObject);
+	RegisterMsg(&PetComponent::MsgGetIsPet);
+	RegisterMsg(&PetComponent::MsgGetPetHasState);
 	m_Interaction = LWOOBJID_EMPTY;
 	m_Owner = LWOOBJID_EMPTY;
 	m_ModerationStatus = 0;
@@ -1523,4 +1527,22 @@ void PetComponent::NotifyScriptOfTaming(Entity* const tamer, const ePetTamingNot
 	notify.target = m_Parent->GetObjectID();
 	notify.sender = tamer;
 	m_Parent->HandleMsg(notify);
+}
+
+bool PetComponent::MsgGetPetAbilityObject(GameMessages::GetPetAbilityObject& msg) {
+	msg.ObjIDAbilityObj = m_AbilityObject;
+	msg.bHasAbilityObj = m_AbilityObject != LWOOBJID_EMPTY;
+	return true;
+}
+
+bool PetComponent::MsgGetIsPet(GameMessages::GetIsPet& msg) {
+	msg.bIsPet = true;
+	msg.OwnerID = m_Owner;
+	msg.bIsWild = m_Owner == LWOOBJID_EMPTY;
+	return true;
+}
+
+bool PetComponent::MsgGetPetHasState(GameMessages::GetPetHasState& msg) {
+	msg.bHasState = msg.iStateType >= 1 && msg.iStateType <= 32 && (m_Status & (1u << (msg.iStateType - 1))) != 0;
+	return true;
 }

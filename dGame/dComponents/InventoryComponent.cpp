@@ -2883,5 +2883,7 @@ bool InventoryComponent::MsgAddItemToInventory(GameMessages::AddItemToInventory&
 	const auto after = GetLotCount(msg.iObjTemplate);
 	msg.wasAdded = after > before;
 	msg.itemsTotal = static_cast<int32_t>(after);
+	const auto* const item = FindItemByLot(msg.iObjTemplate);
+	msg.newObjID = item ? item->GetId() : LWOOBJID_EMPTY;
 	return true;
 }

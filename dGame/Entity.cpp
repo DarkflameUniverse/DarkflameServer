@@ -523,6 +523,8 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgGetParentObj);
 	RegisterMsg(&Entity::MsgCheckListOfPreconditionsFromLua);
 	RegisterMsg(&Entity::MsgCheckPrecondition);
+	RegisterMsg(&Entity::MsgAddObjectToGroup);
+	RegisterMsg(&Entity::MsgRemoveObjectFromGroup);
 	RegisterMsg(&Entity::MsgFaceTarget);
 	/**
 	 * Setup groups
@@ -1964,4 +1966,14 @@ void Entity::NotifyPlayerRailArrived(const std::u16string& pathName, const int32
 		auto* const subscriber = Game::entityManager->GetEntity(subscriberID);
 		if (subscriber) it->second->NotifyPlayerRailArrived(subscriber, this, pathName, waypointNumber);
 	}
+}
+
+bool Entity::MsgAddObjectToGroup(GameMessages::AddObjectToGroup& msg) {
+	if (!msg.group.empty()) AddToGroup(msg.group);
+	return true;
+}
+
+bool Entity::MsgRemoveObjectFromGroup(GameMessages::RemoveObjectFromGroup& msg) {
+	if (!msg.group.empty()) RemoveFromGroup(msg.group);
+	return true;
 }

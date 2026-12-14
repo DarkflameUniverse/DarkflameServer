@@ -16,6 +16,7 @@
 #include "ControllablePhysicsComponent.h"
 #include "GameMessages.h"
 #include "MovementMessages.h"
+#include "ScriptMessages.h"
 #include "ePhysicsEffectType.h"
 
 #include "CDClientManager.h"
@@ -33,6 +34,7 @@
 
 PhantomPhysicsComponent::PhantomPhysicsComponent(Entity* parent, const int32_t componentID) : PhysicsComponent(parent, componentID) {
 	RegisterMsg(&PhantomPhysicsComponent::OnGetObjectReportInfo);
+	RegisterMsg(&PhantomPhysicsComponent::MsgGetObjectsInPhysicsBounds);
 
 	m_Position = m_Parent->GetDefaultPosition();
 	m_Rotation = m_Parent->GetDefaultRotation();
@@ -337,4 +339,14 @@ void PhantomPhysicsComponent::Allocator(Entity& entity, ObjectLoadState& state) 
 	} else if (phantomPhysicsComponentID > 0 && !entity.HasComponent(eReplicaComponentType::PHANTOM_PHYSICS)) {
 		entity.AddComponent<PhantomPhysicsComponent>(phantomPhysicsComponentID)->SetPhysicsEffectActive(false);
 	}
+}
+
+bool PhantomPhysicsComponent::MsgGetObjectsInPhysicsBounds(GameMessages::GetObjectsInPhysicsBounds& msg) {
+	msg.objects.clear();
+	if (!m_dpEntity) return true;
+	for (const auto id : m_dpEntity->GetCurrentlyCollidingObjects()) {
+		if (Game::entityManager->GetEntity(id)) msg.objects.push_back(id);
+	}
+	std::ranges::sort(msg.objects);
+	return true;
 }

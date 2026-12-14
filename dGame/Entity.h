@@ -47,6 +47,8 @@ namespace GameMessages {
 	struct GetParentObj;
 	struct CheckListOfPreconditionsFromLua;
 	struct CheckPrecondition;
+	struct AddObjectToGroup;
+	struct RemoveObjectFromGroup;
 	struct FaceTarget;
 	struct ZoneLoadedInfo;
 };
@@ -243,6 +245,9 @@ public:
 	// Preconditions checked on this object (a script's; DLU has no precondition component of its own)
 	bool MsgCheckListOfPreconditionsFromLua(GameMessages::CheckListOfPreconditionsFromLua& msg);
 	bool MsgCheckPrecondition(GameMessages::CheckPrecondition& msg);
+	// A script puts the object in a group or takes it out; an empty name does nothing
+	bool MsgAddObjectToGroup(GameMessages::AddObjectToGroup& msg);
+	bool MsgRemoveObjectFromGroup(GameMessages::RemoveObjectFromGroup& msg);
 	bool MsgFaceTarget(GameMessages::FaceTarget& msg);
 
 

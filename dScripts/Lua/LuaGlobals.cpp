@@ -112,6 +112,44 @@ namespace {
 		return 1;
 	}
 
+	// GAMEOBJ:GetWaypointPos(pathName, index): the position {x,y,z} of the level path's waypoint, 1-based; nil for an
+	// unknown path or an index outside it
+	int GetWaypointPos(lua_State* L) {
+		const char* name = luaL_checkstring(L, 2);
+		const auto index = static_cast<int64_t>(luaL_checknumber(L, 3));
+		const auto* const zone = Game::zoneManager ? Game::zoneManager->GetZone() : nullptr;
+		const auto* const path = zone && *name ? zone->GetPath(name) : nullptr;
+		if (!path || index < 1 || index > static_cast<int64_t>(path->pathWaypoints.size())) {
+			lua_pushnil(L);
+			return 1;
+		}
+		Lua::Glue::Push(L, path->pathWaypoints[index - 1].position);
+		return 1;
+	}
+
+	// LEVEL:GetCinematicInfo(pathName): the camera path's total time in seconds (each waypoint's time added up). For a
+	// path the level doesn't have it gives back the name, as GetPathWaypoints does
+	int GetCinematicInfo(lua_State* L) {
+		const char* name = luaL_checkstring(L, 2);
+		const auto* const zone = Game::zoneManager ? Game::zoneManager->GetZone() : nullptr;
+		const auto* const path = zone ? zone->GetPath(name) : nullptr;
+		if (!path) {
+			lua_pushvalue(L, 2);
+			return 1;
+		}
+		lua_Number total = 0;
+		for (const auto& waypoint : path->pathWaypoints) total += waypoint.camera.time;
+		lua_pushnumber(L, total);
+		return 1;
+	}
+
+	// GAMEOBJ:GetSystemTime(): the game clock in milliseconds (not wall-clock time) and the last frame's delta in seconds
+	int GetSystemTime(lua_State* L) {
+		lua_pushnumber(L, Game::entityManager ? Game::entityManager->GetGameTime() * 1000.0 : 0.0);
+		lua_pushnumber(L, Game::entityManager ? Game::entityManager->GetFrameDelta() : 0.0f);
+		return 2;
+	}
+
 	// LEVEL:GetPathWaypoints(pathName): the level path's waypoints in order, 1-based, each { pos = {x,y,z},
 	// rot = {x,y,z,w} }. For a path the level doesn't have it gives back the name it was asked for, as the live game did
 	int GetPathWaypoints(lua_State* L) {
@@ -223,6 +261,8 @@ void Lua::Globals::Register(lua_State* L) {
 		{ "DeleteObject", &DeleteObject },
 		{ "GenerateSpawnedID", &GenerateSpawnedID },
 		{ "GetControlledID", &GetControlledID },
+		{ "GetWaypointPos", &GetWaypointPos },
+		{ "GetSystemTime", &GetSystemTime },
 		{ nullptr, nullptr },
 	};
 	lua_newtable(L);
@@ -233,6 +273,7 @@ void Lua::Globals::Register(lua_State* L) {
 		{ "GetSpawnerByName", &GetSpawnerByName },
 		{ "GetCurrentZoneID", &GetCurrentZoneID },
 		{ "GetPathWaypoints", &GetPathWaypoints },
+		{ "GetCinematicInfo", &GetCinematicInfo },
 		{ nullptr, nullptr },
 	};
 	lua_newtable(L);

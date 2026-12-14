@@ -188,6 +188,8 @@ json ToJson(const GameMessages::ClientExitTamingMinigame& m);
 json ToJson(const GameMessages::StartServerPetMinigameTimer& m);
 json ToJson(const GameMessages::NotifyTamingModelLoadedOnServer& m);
 json ToJson(const GameMessages::NotifyPetTamingPuzzleSelected& m);
+json ToJson(const GameMessages::NotifyPet& m);
+json ToJson(const GameMessages::ClientNotifyPet& m);
 json ToJson(const GameMessages::PetTamingTryBuild& m);
 json ToJson(const GameMessages::PetTamingTryBuildResult& m);
 json ToJson(const GameMessages::NotifyTamingBuildSuccess& m);
@@ -1725,6 +1727,19 @@ json ToJson(const GameMessages::NotifyPetTamingPuzzleSelected& m) {
 	j["bricks"] = ToJson(m.bricks);
 	return j;
 }
+json ToJson(const GameMessages::NotifyPet& m) {
+	json j = json::object();
+	j["ObjIDSource"] = ToJson(m.ObjIDSource);
+	j["ObjToNotifyPetAbout"] = ToJson(m.ObjToNotifyPetAbout);
+	j["iPetNotificationType"] = ToJson(m.iPetNotificationType);
+	return j;
+}
+json ToJson(const GameMessages::ClientNotifyPet& m) {
+	json j = json::object();
+	j["ObjIDSource"] = ToJson(m.ObjIDSource);
+	j["iPetNotificationType"] = ToJson(m.iPetNotificationType);
+	return j;
+}
 json ToJson(const GameMessages::PetTamingTryBuild& m) {
 	json j = json::object();
 	j["bricks"] = ToJson(m.bricks);
@@ -2878,6 +2893,8 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::START_SERVER_PET_MINIGAME_TIMER, eDirection::TO_SERVER, "StartServerPetMinigameTimer", &ReadWith<GameMessages::StartServerPetMinigameTimer> },
 		{ MessageType::Game::NOTIFY_TAMING_MODEL_LOADED_ON_SERVER, eDirection::TO_CLIENT, "NotifyTamingModelLoadedOnServer", &ReadWith<GameMessages::NotifyTamingModelLoadedOnServer> },
 		{ MessageType::Game::NOTIFY_TAMING_PUZZLE_SELECTED, eDirection::TO_CLIENT, "NotifyPetTamingPuzzleSelected", &ReadWith<GameMessages::NotifyPetTamingPuzzleSelected> },
+		{ MessageType::Game::NOTIFY_PET, eDirection::TO_CLIENT, "NotifyPet", &ReadWith<GameMessages::NotifyPet> },
+		{ MessageType::Game::CLIENT_NOTIFY_PET, eDirection::TO_CLIENT, "ClientNotifyPet", &ReadWith<GameMessages::ClientNotifyPet> },
 		{ MessageType::Game::PET_TAMING_TRY_BUILD, eDirection::TO_SERVER, "PetTamingTryBuild", &ReadWith<GameMessages::PetTamingTryBuild> },
 		{ MessageType::Game::PET_TAMING_TRY_BUILD_RESULT, eDirection::TO_CLIENT, "PetTamingTryBuildResult", &ReadWith<GameMessages::PetTamingTryBuildResult> },
 		{ MessageType::Game::NOTIFY_TAMING_BUILD_SUCCESS, eDirection::TO_SERVER, "NotifyTamingBuildSuccess", &ReadWith<GameMessages::NotifyTamingBuildSuccess> },
