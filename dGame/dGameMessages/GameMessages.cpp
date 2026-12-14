@@ -5261,6 +5261,13 @@ void GameMessages::HandleMissionDialogOK(RakNet::BitStream& inStream, Entity* en
 	if (iMissionState == eMissionState::AVAILABLE || iMissionState == eMissionState::COMPLETE_AVAILABLE) {
 		missionComponent->AcceptMission(missionID);
 	} else if (iMissionState == eMissionState::READY_TO_COMPLETE || iMissionState == eMissionState::COMPLETE_READY_TO_COMPLETE) {
+		// CompleteMission force completes every task, so only allow it once the server agrees all tasks are done.
+		const auto* const mission = missionComponent->GetMission(missionID);
+		if (!mission || !mission->IsReadyToComplete()) {
+			LOG("Player %llu tried to complete mission %i which is not ready to complete. Ignoring.", player->GetObjectID(), missionID);
+			return;
+		}
+
 		missionComponent->CompleteMission(missionID);
 	}
 
