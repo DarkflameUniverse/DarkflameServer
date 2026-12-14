@@ -2242,6 +2242,7 @@ void GameMessages::HandleSetBuildMode(RakNet::BitStream& inStream, Entity* entit
 	int32_t distanceType = -1;
 	bool modePaused{};
 	int modeValue = 1;
+	// PlayerID is unused because its sent by the client, but we'll log the ID anyways if it mismatches.
 	LWOOBJID playerId{};
 	NiPoint3 startPosition = NiPoint3Constant::ZERO;
 
@@ -2266,13 +2267,23 @@ void GameMessages::HandleSetBuildMode(RakNet::BitStream& inStream, Entity* entit
 	if (hasStartPosition)
 		inStream.Read(startPosition);
 
-	auto* player = Game::entityManager->GetEntity(playerId);
+	auto* player = PlayerManager::GetPlayer(sysAddr);
+	auto* character = player ? player->GetCharacter() : nullptr;
+	if (!character) {
+		LOG("Failed to find character for player (%llu)", playerId);
+		return;
+	}
+	
+	if (playerId != character->GetObjectID()) {
+		LOG("Player ID mismatch: packet (%llu) vs sysAddr (%llu)", playerId, character->GetObjectID());
+		playerId = character->GetObjectID();
+	}
 
 	if (startPosition == NiPoint3Constant::ZERO) {
 		startPosition = player->GetPosition();
 	}
 
-	player->GetCharacter()->SetBuildMode(start);
+	character->SetBuildMode(start);
 
 	LOG("Sending build mode confirm (%i): (%d) (%i) (%d) (%i) (%llu)", entity->GetLOT(), start, distanceType, modePaused, modeValue, playerId);
 
