@@ -2339,6 +2339,56 @@ namespace {
 		GameMessages::SetCurrency m;
 		return Lua::Messages::SendFromLua(L, m, &ReadSetCurrency, Lua::Messages::Route::BROADCAST, &Lua::Messages::SetCurrencyFromLua);
 	}
+	void PushPlayerDied(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::PlayerDied&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.player);
+		lua_setfield(L, -2, "playerID");
+	}
+	void PushPlayerExit(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::PlayerExit&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.player);
+		lua_setfield(L, -2, "playerID");
+	}
+	void PushRebuildStart(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::RebuildStart&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.user);
+		lua_setfield(L, -2, "userID");
+	}
+	void PushSkillEventFired(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::SkillEventFired&>(base);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.message);
+		lua_setfield(L, -2, "wsHandle");
+		Lua::Glue::PushObject(L, m.caster);
+		lua_setfield(L, -2, "casterID");
+	}
+	void PushShootingGalleryFire(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::ShootingGalleryFire>&>(base).msg;
+		lua_createtable(L, 0, 5);
+		Lua::Glue::Push(L, m.targetPos);
+		lua_setfield(L, -2, "targetPos");
+		Lua::Glue::Push(L, m.rotation.x);
+		lua_setfield(L, -2, "x");
+		Lua::Glue::Push(L, m.rotation.y);
+		lua_setfield(L, -2, "y");
+		Lua::Glue::Push(L, m.rotation.z);
+		lua_setfield(L, -2, "z");
+		Lua::Glue::Push(L, m.rotation.w);
+		lua_setfield(L, -2, "w");
+	}
+	void PushPlayerReady(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::PlayerReady>&>(base).msg;
+		lua_createtable(L, 0, 0);
+	}
+	void PushZoneLoadedInfo(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ZoneLoadedInfo&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.maxPlayersSoft);
+		lua_setfield(L, -2, "maxPlayersSoft");
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -2371,6 +2421,13 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::MISSION_DIALOGUE_OK, "onMissionDialogueOK", &PushMissionDialogueOK },
 		{ MessageType::Game::ON_HIT, "onOnHit", &PushOnHit },
 		{ MessageType::Game::HIT_OR_HEAL_RESULT, "onHitOrHealResult", &PushHitOrHealResult },
+		{ MessageType::Game::PLAYER_DIED, "onPlayerDied", &PushPlayerDied },
+		{ MessageType::Game::PLAYER_EXIT, "onPlayerExit", &PushPlayerExit },
+		{ MessageType::Game::REBUILD_START, "onRebuildStart", &PushRebuildStart },
+		{ MessageType::Game::SKILL_EVENT_FIRED, "onSkillEventFired", &PushSkillEventFired },
+		{ MessageType::Game::SHOOTING_GALLERY_FIRE, "onShootingGalleryFire", &PushShootingGalleryFire },
+		{ MessageType::Game::PLAYER_READY, "onPlayerReady", &PushPlayerReady },
+		{ MessageType::Game::ZONE_LOADED_INFO, "onZoneLoadedInfo", &PushZoneLoadedInfo },
 	};
 	return callbacks;
 }

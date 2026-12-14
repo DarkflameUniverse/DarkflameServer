@@ -1352,6 +1352,42 @@
 				"currency": { "member": "currency" },
 				"sourceType": { "member": "sourceType" }
 			}
+		},
+		{
+			"lua": "PlayerDied", "struct": "PlayerDied", "callback": true,
+			"keys": { "playerID": { "member": "player", "object": true } }
+		},
+		{
+			"lua": "PlayerExit", "struct": "PlayerExit", "callback": true,
+			"keys": { "playerID": { "member": "player", "object": true } }
+		},
+		{
+			"lua": "RebuildStart", "struct": "RebuildStart", "callback": true,
+			"keys": { "userID": { "member": "user", "object": true } }
+		},
+		{
+			"lua": "SkillEventFired", "struct": "SkillEventFired", "callback": true,
+			"keys": {
+				"wsHandle": { "member": "message" },
+				"casterID": { "member": "caster", "object": true }
+			}
+		},
+		{
+			"lua": "ShootingGalleryFire", "struct": "ShootingGalleryFire", "callback": true,
+			"keys": {
+				"targetPos": { "member": "targetPos" },
+				"x": { "member": "rotation.x" },
+				"y": { "member": "rotation.y" },
+				"z": { "member": "rotation.z" },
+				"w": { "member": "rotation.w" }
+			}
+		},
+		{
+			"lua": "PlayerReady", "struct": "PlayerReady", "callback": true
+		},
+		{
+			"lua": "ZoneLoadedInfo", "struct": "ZoneLoadedInfo", "callback": true,
+			"keys": { "maxPlayersSoft": { "member": "maxPlayersSoft" } }
 		}
 	]
 }

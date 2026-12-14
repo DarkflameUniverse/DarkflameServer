@@ -2380,3 +2380,46 @@ self:PreloadAnimation{ animationID = "wave1", respondObjID = self }
 	Call(*script, R"(GAMEOBJ:GetObjectByID('1152921504606847072'):SetCurrency{ currency = 4321 })");
 	EXPECT_EQ(player->GetComponent<CharacterComponent>()->GetCoins(), 4321);
 }
+
+// PlayerDied, PlayerExit, RebuildStart, SkillEventFired, ShootingGalleryFire, PlayerReady and ZoneLoadedInfo reach
+// their on<Name>
+TEST_F(LuaMessageTests, ZoneAndActivityHandlersHearTheirMessages) {
+	auto* const script = Attach("L_ZoneHandlers", R"(
+local function note(self, text) self:SetVar("heard", (self:GetVar("heard") or "") .. text .. ";") end
+function onPlayerDied(self, msg) note(self, "died " .. msg.playerID:GetID()) end
+function onPlayerExit(self, msg) note(self, "exit " .. msg.playerID:GetID()) end
+function onRebuildStart(self, msg) note(self, "start " .. msg.userID:GetID()) end
+function onSkillEventFired(self, msg) note(self, "skill " .. msg.wsHandle .. " " .. msg.casterID:GetID()) end
+function onShootingGalleryFire(self, msg) note(self, "shoot " .. msg.targetPos.x .. " " .. msg.w) end
+function onPlayerReady(self, msg) note(self, "ready") end
+function onZoneLoadedInfo(self, msg) note(self, "zone " .. msg.maxPlayersSoft) end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::PlayerDied died;
+	died.player = player.get();
+	object->HandleMsg(died);
+	GameMessages::PlayerExit exit;
+	exit.player = player.get();
+	object->HandleMsg(exit);
+	GameMessages::RebuildStart start;
+	start.user = player.get();
+	object->HandleMsg(start);
+	GameMessages::SkillEventFired skill;
+	skill.caster = other.get();
+	skill.message = "boom";
+	object->HandleMsg(skill);
+	GameMessages::NetGameMsgEvent<GameMessages::ShootingGalleryFire> shoot;
+	shoot.target = OBJECT;
+	shoot.msg.targetPos = NiPoint3(5.0f, 0.0f, 0.0f);
+	ScriptComponent::Forward(*object, shoot);
+	GameMessages::NetGameMsgEvent<GameMessages::PlayerReady> ready;
+	ready.target = OBJECT;
+	ScriptComponent::Forward(*object, ready);
+	GameMessages::ZoneLoadedInfo zone;
+	zone.maxPlayersSoft = 4;
+	object->HandleMsg(zone);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	const std::string p = std::to_string(PLAYER);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16(
+		"died " + p + ";exit " + p + ";start " + p + ";skill boom " + std::to_string(OTHER) + ";shoot 5 1;ready;zone 4;"));
+}
