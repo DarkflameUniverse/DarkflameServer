@@ -1553,6 +1553,14 @@
 			"keys": { "playerID": { "member": "player", "object": true } }
 		},
 		{
+			"lua": "ZonePropertyModelPickedUp", "struct": "ZonePropertyModelPickedUp", "callback": true,
+			"keys": { "playerID": { "member": "player", "object": true } }
+		},
+		{
+			"lua": "ZonePropertyModelRemoved", "struct": "ZonePropertyModelRemoved", "callback": true,
+			"keys": { "playerID": { "member": "player", "object": true } }
+		},
+		{
 			"lua": "GetInventorySize", "struct": "GetInventorySize", "get": true,
 			"keys": {
 				"inventoryType": { "member": "inventoryType" },

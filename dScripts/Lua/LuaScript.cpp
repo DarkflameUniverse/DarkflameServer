@@ -292,6 +292,14 @@ void LuaScript::OnZonePropertyRented(Entity* self, Entity* renter) {
 	if (self) CallCallback("onZonePropertyRented", *self, PushOneObject("playerID", renter), 0, [](lua_State*) { return true; });
 }
 
+void LuaScript::OnZonePropertyEditBegin(Entity* self) {
+	if (self) CallCallback("onZonePropertyEditBegin", *self, [](lua_State* L) { lua_newtable(L); return 1; }, 0, [](lua_State*) { return true; });
+}
+
+void LuaScript::OnZonePropertyEditEnd(Entity* self) {
+	if (self) CallCallback("onZonePropertyEditEnd", *self, [](lua_State* L) { lua_newtable(L); return 1; }, 0, [](lua_State*) { return true; });
+}
+
 void LuaScript::OnObjectActivated(Entity* self, Entity* activator, const int32_t componentID) {
 	if (!self) return;
 	CallCallback("onObjectActivated", *self, [self, activator, componentID](lua_State* L) {

@@ -2937,6 +2937,18 @@ namespace {
 		Lua::Glue::PushObject(L, m.player);
 		lua_setfield(L, -2, "playerID");
 	}
+	void PushZonePropertyModelPickedUp(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ZonePropertyModelPickedUp&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.player);
+		lua_setfield(L, -2, "playerID");
+	}
+	void PushZonePropertyModelRemoved(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ZonePropertyModelRemoved&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.player);
+		lua_setfield(L, -2, "playerID");
+	}
 	int RequestGetInventorySize(lua_State* L) {
 		GameMessages::GetInventorySize m;
 		int64_t target = 0;
@@ -3341,6 +3353,8 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::HAS_BEEN_COLLECTED, "onHasBeenCollected", &PushHasBeenCollected },
 		{ MessageType::Game::PLATFORM_AT_LAST_WAYPOINT, "onPlatformAtLastWaypoint", &PushPlatformAtLastWaypoint },
 		{ MessageType::Game::ZONE_PROPERTY_MODEL_PLACED, "onZonePropertyModelPlaced", &PushZonePropertyModelPlaced },
+		{ MessageType::Game::ZONE_PROPERTY_MODEL_PICKED_UP, "onZonePropertyModelPickedUp", &PushZonePropertyModelPickedUp },
+		{ MessageType::Game::ZONE_PROPERTY_MODEL_REMOVED, "onZonePropertyModelRemoved", &PushZonePropertyModelRemoved },
 		{ MessageType::Game::REBUILD_CANCEL, "onRebuildCancel", &PushRebuildCancel },
 		{ MessageType::Game::NOTIFY_COMBAT_AI_STATE_CHANGE, "onNotifyCombatAIStateChange", &PushNotifyCombatAIStateChange },
 		{ MessageType::Game::PLAYER_RAIL_ARRIVED_NOTIFICATION, "onPlayerRailArrivedNotification", &PushPlayerRailArrivedNotification },

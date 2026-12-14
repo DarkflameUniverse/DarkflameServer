@@ -90,6 +90,10 @@ public:
 	void OnPlayerResurrected(Entity* self, Entity* player) override;
 	void OnZonePropertyRented(Entity* self, Entity* renter) override;
 
+	// onZonePropertyEditBegin(self, {}) and onZonePropertyEditEnd(self, {}): called from their C++ hooks
+	void OnZonePropertyEditBegin(Entity* self) override;
+	void OnZonePropertyEditEnd(Entity* self) override;
+
 	// onObjectActivated(self, { activatorID, objectActivatedID, componentID }) and onObjectDeactivated(self,
 	// { deactivatorID, objectActivatedID }): a server-only message with no network ID, so the switch's script hook calls
 	// them

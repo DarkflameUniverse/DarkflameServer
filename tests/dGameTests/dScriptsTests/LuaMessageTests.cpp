@@ -3524,3 +3524,22 @@ GAMEOBJ:GetObjectByID('1152921504606847074'):ClearInventory{ which = "brick" }
 	EXPECT_TRUE(object->GetVar<bool>(u"smashable"));
 	EXPECT_EQ(inventory->FindItemById(ITEM), nullptr);
 }
+
+// The property zone hooks: edit begin and end from their C++ hooks, model picked up and removed with the player
+TEST_F(LuaMessageTests, PropertyEditAndModelHooksReachTheScript) {
+	auto* const script = Attach("L_PropertyHooks", R"(
+local function note(self, text) self:SetVar("heard", (self:GetVar("heard") or "") .. text .. ";") end
+function onZonePropertyEditBegin(self, msg) note(self, "begin") end
+function onZonePropertyEditEnd(self, msg) note(self, "end") end
+function onZonePropertyModelPickedUp(self, msg) note(self, "up " .. msg.playerID:GetID()) end
+function onZonePropertyModelRemoved(self, msg) note(self, "removed " .. msg.playerID:GetID()) end
+)");
+	ASSERT_NE(script, nullptr);
+	script->OnZonePropertyEditBegin(object.get());
+	object->OnZonePropertyModelPickedUp(player.get());
+	object->OnZonePropertyModelRemoved(player.get());
+	script->OnZonePropertyEditEnd(object.get());
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	const std::string p = std::to_string(PLAYER);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16("begin;up " + p + ";removed " + p + ";end;"));
+}
