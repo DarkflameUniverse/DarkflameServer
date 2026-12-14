@@ -11,6 +11,10 @@
 #include "ScriptComponent.h"
 #include "ScriptMessages.h"
 #include "SkillComponent.h"
+#include "ObjectMessages.h"
+#include "eTerminateType.h"
+#include "PacketTestUtils.h"
+#include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "ai/WILD/GpPiece.h"
 #include "ai/WILD/GpControl.h"
 #include "ai/WILD/GpButtons.h"
@@ -578,4 +582,37 @@ TEST_F(GpButtonScriptsTest, UseByAnObjectWithoutSkills) {
 	auto* const user = Make(1, nullptr);
 	Use(*play, *user);
 	EXPECT_EQ(user->GetComponent<SkillComponent>(), nullptr);
+}
+
+// Every use of a control or button ends there (TerminateInteraction from the interaction, the button ending it), so the
+// same one can be used again: controls, place pieces, trash, reset, cancel, play and stop
+TEST_F(GpButtonScriptsTest, EveryUseEnds) {
+	const auto server = [](const char* script) { return CppScripts::GetScript(nullptr, script); };
+	const auto client = [](const char* script) { return CppScripts::GetClientScriptServerPart(script); };
+	const std::pair<LOT, CppScripts::Script*> buttons[] = {
+		{ 5855, server("scripts\\ai\\WILD\\L_GP_control-console.lua") },
+		{ 5899, server("scripts\\ai\\WILD\\L_GP_control-platforms.lua") },
+		{ 5853, server("scripts\\ai\\WILD\\L_GP_place_01.lua") },
+		{ 5940, server("scripts\\ai\\WILD\\L_GP_trash_01.lua") },
+		{ 5951, server("scripts\\ai\\WILD\\L_GP_reset.lua") },
+		{ 5856, server("scripts\\ai\\WILD\\L_GP_cancel.lua") },
+		{ 5878, client("scripts\\client\\ai\\WILD\\L_GP_play_client.lua") },
+		{ 5933, client("scripts\\client\\ai\\WILD\\L_GP_play_02_client.lua") },
+		{ 5879, client("scripts\\client\\ai\\WILD\\L_GP_stop-play_client.lua") },
+		{ 5936, client("scripts\\client\\ai\\WILD\\L_GP_stop-play_client_02.lua") },
+	};
+	for (const auto& [lot, script] : buttons) {
+		SCOPED_TRACE(lot);
+		ASSERT_NE(script, nullptr);
+		ASSERT_NE(script, CppScripts::GetInvalidScript());
+		auto* const button = Make(lot, script);
+		script->OnStartup(button);
+		auto* const player = MakePlayer(NiPoint3Constant::ZERO);
+		const auto sent = PacketTestUtils::Capture([&] { Use(*button, *player); });
+		const auto ends = GameMessageTestUtils::SentGameMessages<GameMessages::TerminateInteraction>(sent);
+		ASSERT_EQ(ends.size(), 1u);
+		EXPECT_EQ(ends[0].target, player->GetObjectID());
+		EXPECT_EQ(ends[0].type, eTerminateType::FROM_INTERACTION);
+		EXPECT_EQ(ends[0].terminator, button->GetObjectID());
+	}
 }

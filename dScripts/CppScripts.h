@@ -269,7 +269,8 @@ namespace CppScripts {
 	Script* GetCppScript(const std::string& scriptName);
 
 	// The server part of a client-only script (its ScriptComponent row has no server script) whose use the server still
-	// answers: the prototype's play buttons let the player start the speed their client script casts. nullptr for any other.
+	// answers: the prototype's play buttons let the player start the speed their client script casts, and its play and stop
+	// buttons end the use. nullptr for any other.
 	Script* GetClientScriptServerPart(const std::string& clientScriptName);
 
 	// Get the invalid script.  Would be a static variable of the namespace, but that would be

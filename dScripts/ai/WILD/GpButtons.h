@@ -43,6 +43,24 @@ namespace GpSpeed {
 	void AllowCast(Entity& user, const Entity& self, uint32_t skillID);
 }
 
+/**
+ * Every use of the prototype's controls and buttons ends there: the client keeps the used object as the player's
+ * interaction until it is told the use is over, and skips another use of the same object until then. The place
+ * pieces, trash, reset, controls and buttons are used again and again.
+ */
+namespace GpUse {
+	// Tells the user's client its use of self is over (TerminateInteraction from the interaction, self ending it)
+	void End(const Entity& user, const Entity& self);
+}
+
+// The cancel button (L_GP_cancel, an empty script) and the stop buttons (L_GP_stop-play_client and _02, client only):
+// the use only ends
+class GpEndUse : public CppScripts::Script {
+public:
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnUse(Entity* self, GameMessages::RequestUseEvent& event);
+};
+
 // L_GP_play_client and L_GP_play_02_client (play buttons with no server script): the play speed
 class GpPlay : public CppScripts::Script {
 public:

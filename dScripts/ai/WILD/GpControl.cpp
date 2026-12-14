@@ -20,7 +20,10 @@ void GpControl::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
 
 void GpControl::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
 	// The client script casts the setup speed at the control a second later
-	if (event.user) GpSpeed::AllowCast(*event.user, *self, GpSpeed::SETUP_SKILL);
+	if (event.user) {
+		GpSpeed::AllowCast(*event.user, *self, GpSpeed::SETUP_SKILL);
+		GpUse::End(*event.user, *self);
+	}
 	self->SetVar<int32_t>(PLACE_INDEX, 1);
 	self->SetVar<int32_t>(LOAD_INDEX, 1);
 	DeleteSpawns(self);
