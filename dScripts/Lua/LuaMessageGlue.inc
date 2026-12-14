@@ -2763,6 +2763,14 @@ namespace {
 		GameMessages::RemoveBuff m;
 		return Lua::Messages::SendFromLua(L, m, &ReadRemoveBuff, Lua::Messages::Route::BROADCAST, &Lua::Messages::RemoveBuffFromLua);
 	}
+	void ReadPlayerSetCameraCyclingMode(lua_State* L, int32_t table, GameMessages::PlayerSetCameraCyclingMode& m) {
+		Lua::Glue::Read(L, table, "bAllowCyclingWhileDeadOnly", m.bAllowCyclingWhileDeadOnly);
+		Lua::Glue::Read(L, table, "cyclingMode", m.cyclingMode);
+	}
+	int SendPlayerSetCameraCyclingMode(lua_State* L) {
+		GameMessages::PlayerSetCameraCyclingMode m;
+		return Lua::Messages::SendFromLua(L, m, &ReadPlayerSetCameraCyclingMode, Lua::Messages::Route::OWNER);
+	}
 	void ReadBouncerTriggered(lua_State* L, int32_t table, GameMessages::BouncerTriggered& m) {
 		Lua::Glue::ReadObject(L, table, "triggerObj", m.triggerObj);
 	}
@@ -3124,6 +3132,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "EndCinematic", &SendEndCinematic },
 		{ "StopNDAudioEmitter", &SendStopNDAudioEmitter },
 		{ "RemoveBuff", &SendRemoveBuff },
+		{ "PlayerSetCameraCyclingMode", &SendPlayerSetCameraCyclingMode },
 		{ "BouncerTriggered", &SendBouncerTriggered },
 		{ "StartRailMovement", &SendStartRailMovement },
 		{ "StartActivityTime", &SendStartActivityTime },

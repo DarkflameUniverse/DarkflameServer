@@ -1540,6 +1540,13 @@
 			}
 		},
 		{
+			"lua": "PlayerSetCameraCyclingMode", "struct": "PlayerSetCameraCyclingMode", "send": true, "route": "owner",
+			"keys": {
+				"bAllowCyclingWhileDeadOnly": { "member": "bAllowCyclingWhileDeadOnly" },
+				"cyclingMode": { "member": "cyclingMode" }
+			}
+		},
+		{
 			"lua": "BouncerTriggered", "struct": "BouncerTriggered", "send": true,
 			"keys": { "triggerObj": { "member": "triggerObj", "object": true } }
 		},

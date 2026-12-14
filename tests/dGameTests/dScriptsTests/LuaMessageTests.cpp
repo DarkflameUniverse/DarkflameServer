@@ -40,6 +40,7 @@
 #include "PhantomPhysicsComponent.h"
 #include "InventoryComponent.h"
 #include "Item.h"
+#include "eCyclingMode.h"
 #include "TeamsComponent.h"
 #include "BuffComponent.h"
 #include "eItemType.h"
@@ -2924,4 +2925,26 @@ TEST_F(LuaMessageTests, BouncerTriggeredFromAScript) {
 	fired.triggerObj = PLAYER;
 	EXPECT_PACKET_EQ(StructPacket(fired), PacketTestUtils::FromCapture(sent[0]));
 	EXPECT_EQ(sent[0].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
+}
+
+// PlayerSetCameraCyclingMode goes to the player's own client; the mode by name or number, the default when nil
+TEST_F(LuaMessageTests, PlayerSetCameraCyclingModeFromAScript) {
+	auto* const script = Attach("L_Cycling", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+player:PlayerSetCameraCyclingMode{ cyclingMode = ALLOW_CYCLE_TEAMMATES, bAllowCyclingWhileDeadOnly = true }
+player:PlayerSetCameraCyclingMode{ cyclingMode = "DISALLOW_CYCLING", bAllowCyclingWhileDeadOnly = false }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(sent.size(), 2u);
+	GameMessages::PlayerSetCameraCyclingMode cycling;
+	cycling.target = PLAYER;
+	EXPECT_PACKET_EQ(StructPacket(cycling), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
+	cycling.cyclingMode = eCyclingMode::DISALLOW_CYCLING;
+	cycling.bAllowCyclingWhileDeadOnly = false;
+	EXPECT_PACKET_EQ(StructPacket(cycling), PacketTestUtils::FromCapture(sent[1]));
 }
