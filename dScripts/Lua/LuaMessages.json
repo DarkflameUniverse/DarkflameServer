@@ -1469,6 +1469,18 @@
 			"keys": { "bPaused": { "member": "bPaused" } }
 		},
 		{
+			"lua": "ActivityStop", "struct": "ActivityStop", "send": true,
+			"keys": { "bExit": { "member": "bExit" }, "bUserCancel": { "member": "bUserCancel" } }
+		},
+		{
+			"lua": "ActivityPause", "struct": "ActivityPause", "send": true,
+			"keys": { "bPause": { "member": "bPause" } }
+		},
+		{
+			"lua": "SetPlayerAllowedRespawn", "struct": "SetPlayerAllowedRespawn", "send": true, "route": "owner",
+			"keys": { "dontPromptForRespawn": { "member": "dontPromptForRespawn" } }
+		},
+		{
 			"lua": "GetEquippedItemInfo", "struct": "GetEquippedItemInfo", "get": true,
 			"keys": {
 				"slot": { "member": "slot" },

@@ -2599,6 +2599,28 @@ namespace {
 		GameMessages::SetUserCtrlCompPause m;
 		return Lua::Messages::SendFromLua(L, m, &ReadSetUserCtrlCompPause, Lua::Messages::Route::OWNER);
 	}
+	void ReadActivityStop(lua_State* L, int32_t table, GameMessages::ActivityStop& m) {
+		Lua::Glue::Read(L, table, "bExit", m.bExit);
+		Lua::Glue::Read(L, table, "bUserCancel", m.bUserCancel);
+	}
+	int SendActivityStop(lua_State* L) {
+		GameMessages::ActivityStop m;
+		return Lua::Messages::SendFromLua(L, m, &ReadActivityStop, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadActivityPause(lua_State* L, int32_t table, GameMessages::ActivityPause& m) {
+		Lua::Glue::Read(L, table, "bPause", m.bPause);
+	}
+	int SendActivityPause(lua_State* L) {
+		GameMessages::ActivityPause m;
+		return Lua::Messages::SendFromLua(L, m, &ReadActivityPause, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadSetPlayerAllowedRespawn(lua_State* L, int32_t table, GameMessages::SetPlayerAllowedRespawn& m) {
+		Lua::Glue::Read(L, table, "dontPromptForRespawn", m.dontPromptForRespawn);
+	}
+	int SendSetPlayerAllowedRespawn(lua_State* L) {
+		GameMessages::SetPlayerAllowedRespawn m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetPlayerAllowedRespawn, Lua::Messages::Route::OWNER);
+	}
 	int RequestGetEquippedItemInfo(lua_State* L) {
 		GameMessages::GetEquippedItemInfo m;
 		int64_t target = 0;
@@ -2870,6 +2892,9 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetCurrentPath", &SendSetCurrentPath },
 		{ "SetGravityScale", &SendSetGravityScale },
 		{ "SetUserCtrlCompPause", &SendSetUserCtrlCompPause },
+		{ "ActivityStop", &SendActivityStop },
+		{ "ActivityPause", &SendActivityPause },
+		{ "SetPlayerAllowedRespawn", &SendSetPlayerAllowedRespawn },
 		{ "GetEquippedItemInfo", &RequestGetEquippedItemInfo },
 	};
 	return methods;

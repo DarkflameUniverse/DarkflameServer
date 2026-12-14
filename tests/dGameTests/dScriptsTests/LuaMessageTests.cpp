@@ -2600,3 +2600,34 @@ function onNotifyPetTamingMinigame(self, msg) note(self, "taming " .. msg.notify
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16("state go 2 3;taming 1 " + std::to_string(PLAYER) + ";"));
 }
+
+// ActivityStop and ActivityPause go to every client; SetPlayerAllowedRespawn to the player's own client only
+TEST_F(LuaMessageTests, ActivityStopPauseAndAllowedRespawn) {
+	auto* const script = Attach("L_StopPause", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:ActivityStop{ bExit = true, bUserCancel = true }
+self:ActivityPause{ bPause = true }
+player:SetPlayerAllowedRespawn{ dontPromptForRespawn = true }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(sent.size(), 3u);
+	GameMessages::ActivityStop stop;
+	stop.target = OBJECT;
+	stop.bExit = true;
+	stop.bUserCancel = true;
+	EXPECT_PACKET_EQ(StructPacket(stop), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
+	GameMessages::ActivityPause pause;
+	pause.target = OBJECT;
+	pause.bPause = true;
+	EXPECT_PACKET_EQ(StructPacket(pause), PacketTestUtils::FromCapture(sent[1]));
+	GameMessages::SetPlayerAllowedRespawn respawn;
+	respawn.target = PLAYER;
+	respawn.dontPromptForRespawn = true;
+	EXPECT_PACKET_EQ(StructPacket(respawn), PacketTestUtils::FromCapture(sent[2]));
+	EXPECT_EQ(sent[2].sysAddr, ClientAddress());
+}
