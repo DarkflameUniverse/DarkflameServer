@@ -1072,6 +1072,10 @@
 			}
 		},
 		{
+			"lua": "GetImagination", "struct": "GetImagination", "get": true,
+			"keys": { "imagination": { "member": "imagination", "out": true } }
+		},
+		{
 			"lua": "GetMaxImagination", "struct": "GetMaxImagination", "get": true,
 			"keys": { "imagination": { "member": "imagination", "out": true } }
 		},

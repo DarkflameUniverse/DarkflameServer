@@ -1887,6 +1887,19 @@ namespace {
 		lua_setfield(L, -2, "newObjID");
 		return 1;
 	}
+	int RequestGetImagination(lua_State* L) {
+		GameMessages::GetImagination m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.imagination);
+		lua_setfield(L, -2, "imagination");
+		return 1;
+	}
 	int RequestGetMaxImagination(lua_State* L) {
 		GameMessages::GetMaxImagination m;
 		int64_t target = 0;
@@ -2856,6 +2869,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "RemoveObjectFromGroup", &SendRemoveObjectFromGroup },
 		{ "GetObjectsInPhysicsBounds", &RequestGetObjectsInPhysicsBounds },
 		{ "AddNewItemToInventory", &RequestAddNewItemToInventory },
+		{ "GetImagination", &RequestGetImagination },
 		{ "GetMaxImagination", &RequestGetMaxImagination },
 		{ "GetActivityPoints", &RequestGetActivityPoints },
 		{ "NotifyPet", &SendNotifyPet },

@@ -484,6 +484,12 @@ namespace GameMessages {
 		std::vector<LWOOBJID> objects; // returned
 	};
 
+	// An object's imagination now
+	struct GetImagination : public GameMsg {
+		GetImagination() : GameMsg(MessageType::Game::GET_IMAGINATION) {}
+		int32_t imagination{}; // returned
+	};
+
 	struct GetMaxImagination : public GameMsg {
 		GetMaxImagination() : GameMsg(MessageType::Game::GET_MAX_IMAGINATION) {}
 		int32_t imagination{}; // returned: the maximum, truncated

@@ -2004,7 +2004,7 @@ self:SetVar("clock", ms .. "|" .. delta)
 }
 
 // GetObjectsInPhysicsBounds: the objects inside the phantom in ascending ID order (gone ones left out), none without
-// a phantom; GetMaxImagination: an integer
+// a phantom; GetMaxImagination: an integer; GetImagination: the current imagination
 TEST_F(LuaMessageTests, PhysicsBoundsAndMaxImagination) {
 	auto* const script = Attach("L_Bounds", "x = 1\n");
 	ASSERT_NE(script, nullptr);
@@ -2027,15 +2027,19 @@ TEST_F(LuaMessageTests, PhysicsBoundsAndMaxImagination) {
 	phantom->GetdpEntity()->CheckCollision(&goneBody);
 	phantom->GetdpEntity()->CheckCollision(&playerBody);
 	ASSERT_EQ(phantom->GetdpEntity()->GetCurrentlyCollidingObjects().size(), 3u);
-	object->AddComponent<DestroyableComponent>(-1)->SetMaxImagination(12.75f);
+	auto* const destroyable = object->AddComponent<DestroyableComponent>(-1);
+	destroyable->SetMaxImagination(12.75f);
+	destroyable->SetImagination(7);
 	Call(*script, R"(
 local objects = self:GetObjectsInPhysicsBounds().objects
 self:SetVar("inside", #objects .. "," .. objects[1]:GetID() .. "," .. objects[2]:GetID())
 self:SetVar("maxImagination", self:GetMaxImagination{}.imagination)
+self:SetVar("imagination", self:GetImagination{}.imagination)
 )");
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"inside"), GeneralUtils::ASCIIToUTF16("2," + std::to_string(PLAYER) + "," + std::to_string(OTHER)));
 	EXPECT_EQ(object->GetVar<uint64_t>(u"maxImagination"), 12u);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"imagination"), 7u);
 }
 
 // A request the script answers: onGetActivityPoints fills the msg and returns it, and the asker gets its keys

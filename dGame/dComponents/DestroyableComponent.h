@@ -20,6 +20,7 @@ namespace GameMessages {
 	struct SetArmor;
 	struct GetMaxArmor;
 	struct GetMaxImagination;
+	struct GetImagination;
 	struct GetFaction;
 	struct GetArmor;
 	struct SetImmunity;
@@ -381,6 +382,7 @@ public:
 	bool MsgSetArmor(GameMessages::SetArmor& msg);
 	bool MsgGetMaxArmor(GameMessages::GetMaxArmor& msg);
 	bool MsgGetMaxImagination(GameMessages::GetMaxImagination& msg);
+	bool MsgGetImagination(GameMessages::GetImagination& msg);
 	bool MsgGetFaction(GameMessages::GetFaction& msg);
 	bool MsgGetArmor(GameMessages::GetArmor& msg);
 
