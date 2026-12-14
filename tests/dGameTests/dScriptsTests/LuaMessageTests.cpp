@@ -3728,3 +3728,19 @@ player:SetRailMovement{ pathName = "NJ_Rail_01", pathStart = 2, pathGoForward = 
 	EXPECT_PACKET_EQ(StructPacket(rail), PacketTestUtils::FromCapture(sent[1]));
 	EXPECT_EQ(sent[1].sysAddr, ClientAddress());
 }
+
+// GetNumActivityUsers: how many users the activity has
+TEST_F(LuaMessageTests, GetNumActivityUsersCountsTheUsers) {
+	object->AddComponent<ScriptedActivityComponent>(-1);
+	auto* const script = Attach("L_NumActivityUsers", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+self:SetVar("before", "n " .. self:GetNumActivityUsers().numUsers)
+self:AddActivityUser{ userID = GAMEOBJ:GetObjectByID('1152921504606847072') }
+self:AddActivityUser{ userID = GAMEOBJ:GetObjectByID('1152921504606847074') }
+self:SetVar("after", "n " .. self:GetNumActivityUsers().numUsers)
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"before"), u"n 0");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"after"), u"n 2");
+}

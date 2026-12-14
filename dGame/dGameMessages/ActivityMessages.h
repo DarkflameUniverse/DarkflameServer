@@ -322,6 +322,12 @@ namespace GameMessages {
 		std::vector<LWOOBJID> objects; // returned
 	};
 
+	// How many users the activity has
+	struct GetNumActivityUsers : public GameMsg {
+		GetNumActivityUsers() : GameMsg(MessageType::Game::GET_NUM_ACTIVITY_USERS) {}
+		uint32_t numUsers{}; // returned
+	};
+
 	// One of the user's 10 values (typeIndex 0 to 9; others do nothing)
 	struct SetActivityUserData : public GameMsg {
 		SetActivityUserData() : GameMsg(MessageType::Game::SET_ACTIVITY_USER_DATA) {}

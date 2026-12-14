@@ -906,6 +906,19 @@ namespace {
 		lua_setfield(L, -2, "userID");
 		return 1;
 	}
+	int RequestGetNumActivityUsers(lua_State* L) {
+		GameMessages::GetNumActivityUsers m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.numUsers);
+		lua_setfield(L, -2, "numUsers");
+		return 1;
+	}
 	int RequestGetAllActivityUsers(lua_State* L) {
 		GameMessages::GetAllActivityUsers m;
 		int64_t target = 0;
@@ -3475,6 +3488,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "RemoveActivityUser", &SendRemoveActivityUser },
 		{ "ActivityUserExists", &RequestActivityUserExists },
 		{ "GetActivityUser", &RequestGetActivityUser },
+		{ "GetNumActivityUsers", &RequestGetNumActivityUsers },
 		{ "GetAllActivityUsers", &RequestGetAllActivityUsers },
 		{ "SetActivityUserData", &SendSetActivityUserData },
 		{ "GetActivityUserData", &RequestGetActivityUserData },

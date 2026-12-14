@@ -491,6 +491,12 @@
 			}
 		},
 		{
+			"lua": "GetNumActivityUsers", "struct": "GetNumActivityUsers", "get": true,
+			"keys": {
+				"numUsers": { "member": "numUsers", "out": true }
+			}
+		},
+		{
 			"lua": "GetAllActivityUsers", "struct": "GetAllActivityUsers", "get": true,
 			"keys": {
 				"objects": { "member": "objects", "object": true, "out": true }

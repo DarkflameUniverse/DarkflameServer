@@ -17,6 +17,7 @@ namespace GameMessages {
 	struct ActivityUserExists;
 	struct GetActivityUser;
 	struct GetAllActivityUsers;
+	struct GetNumActivityUsers;
 	struct SetActivityUserData;
 	struct GetActivityUserData;
 	struct GetActivityID;
@@ -345,6 +346,7 @@ private:
 	bool MsgActivityUserExists(GameMessages::ActivityUserExists& msg);
 	bool MsgGetActivityUser(GameMessages::GetActivityUser& msg);
 	bool MsgGetAllActivityUsers(GameMessages::GetAllActivityUsers& msg);
+	bool MsgGetNumActivityUsers(GameMessages::GetNumActivityUsers& msg);
 	bool MsgSetActivityUserData(GameMessages::SetActivityUserData& msg);
 	bool MsgGetActivityUserData(GameMessages::GetActivityUserData& msg);
 	bool MsgGetActivityID(GameMessages::GetActivityID& msg);
