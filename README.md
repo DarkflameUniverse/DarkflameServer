@@ -638,6 +638,12 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   CompleteActivity runs the completion events for one user, or for every user in the activity:
   DoCompleteActivityEvents, the rating, the saved leaderboard score, then ActivityLeaderboardUpdated. One pass is
   one play: a script's own leaderboard save inside it keeps the better score without counting a second play.
+  Seventh wave: switches tell their object ObjectActivated / ObjectDeactivated as messages, so scripts that ask
+  with SendLuaNotificationRequest hear them; GetStoredConfigData reads the stored config (not SetVar vars) and
+  spawned objects carry spawner_name; physics components send PhysicsComponentReady after the script starts;
+  RacingPlayerEvent counts smashed objects for the driver; scripts hear ActivityNotify; new calls
+  DisplayZoneSummary, SetRailMovement, GetRailInfo, GetNumActivityUsers, CompleteMission,
+  TeamNotifyUpdateMissionTask, SetModelToBuild, SpawnModelBricks and NotifyClientShootingGalleryScore.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
