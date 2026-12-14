@@ -119,6 +119,36 @@ namespace {
 	bool g_ChatDisabled = false;
 	bool g_ChatConnected = false;
 	bool g_WorldShutdownSequenceComplete = false;
+
+	/**
+	 * Checks whether a client is allowed to route a chat message to the chat server.
+	 * Messages are rejected by default. Only messages a client sends on its own behalf are allowed.
+	 * @param chatMessageID The chat message the client wants routed
+	 * @return true if the message may be routed
+	 */
+	[[nodiscard]] bool IsRoutableChatMessage(const MessageType::Chat chatMessageID) {
+		switch (chatMessageID) {
+		case MessageType::Chat::GENERAL_CHAT_MESSAGE:
+		case MessageType::Chat::PRIVATE_CHAT_MESSAGE:
+		case MessageType::Chat::ADD_FRIEND_REQUEST:
+		case MessageType::Chat::ADD_FRIEND_RESPONSE:
+		case MessageType::Chat::REMOVE_FRIEND:
+		case MessageType::Chat::GET_FRIENDS_LIST:
+		case MessageType::Chat::ADD_IGNORE:
+		case MessageType::Chat::REMOVE_IGNORE:
+		case MessageType::Chat::GET_IGNORE_LIST:
+		case MessageType::Chat::TEAM_INVITE:
+		case MessageType::Chat::TEAM_INVITE_RESPONSE:
+		case MessageType::Chat::TEAM_KICK:
+		case MessageType::Chat::TEAM_LEAVE:
+		case MessageType::Chat::TEAM_SET_LOOT:
+		case MessageType::Chat::TEAM_SET_LEADER:
+		case MessageType::Chat::TEAM_GET_STATUS:
+			return true;
+		default:
+			return false;
+		}
+	}
 }; // namespace anonymous
 
 void WorldShutdownSequence();
@@ -1315,16 +1345,33 @@ void HandlePacket(Packet* packet) {
 			return;
 		}
 
+		if (packet->length < 23) {
+			LOG("Tried to route a packet with a length < 23, so likely a false packet.");
+			return;
+		}
+
 		CBITSTREAM;
 
 		BitStreamUtils::WriteHeader(bitStream, ServiceType::CHAT, packet->data[14]);
 
 		//We need to insert the player's objectID so the chat server can find who originated this request:
-		LWOOBJID objectID = 0;
+		LWOOBJID objectID = LWOOBJID_EMPTY;
 		auto user = UserManager::Instance()->GetUser(packet->systemAddress);
 		if (user) {
 			const auto* const lastChar = user->GetLastUsedChar();
 			if (lastChar) objectID = lastChar->GetObjectID();
+		}
+
+		if (objectID == LWOOBJID_EMPTY) {
+			LOG("Unable to find objectID for routing packet %i", packet->data[14]);
+			break;
+		}
+
+		const auto chatMessageID = static_cast<MessageType::Chat>(packet->data[14]);
+		if (!IsRoutableChatMessage(chatMessageID)) {
+			LOG("ERROR: Player %llu at (%s) tried to route chat message %u (%s), which is not allowed to be routed.",
+				objectID, packet->systemAddress.ToString(), GeneralUtils::ToUnderlying(chatMessageID), StringifiedEnum::ToString(chatMessageID).data());
+			break;
 		}
 
 		bitStream.Write(objectID);
