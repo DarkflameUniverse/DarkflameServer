@@ -2653,6 +2653,35 @@ namespace {
 		GameMessages::SetUserCtrlCompPause m;
 		return Lua::Messages::SendFromLua(L, m, &ReadSetUserCtrlCompPause, Lua::Messages::Route::OWNER);
 	}
+	void ReadEndCinematic(lua_State* L, int32_t table, GameMessages::EndCinematic& m) {
+		Lua::Glue::Read(L, table, "leadOut", m.leadOut);
+		Lua::Glue::Read(L, table, "leavePlayerLocked", m.leavePlayerLocked);
+		Lua::Glue::Read(L, table, "pathName", m.pathName);
+	}
+	int SendEndCinematic(lua_State* L) {
+		GameMessages::EndCinematic m;
+		return Lua::Messages::SendFromLua(L, m, &ReadEndCinematic, Lua::Messages::Route::OWNER);
+	}
+	void ReadStopNDAudioEmitter(lua_State* L, int32_t table, GameMessages::StopNDAudioEmitter& m) {
+		Lua::Glue::Read(L, table, "m_NDAudioEmitterID", m.NDAudioEmitterID);
+		Lua::Glue::Read(L, table, "m_NDAudioEventGUID", m.NDAudioEventGUID);
+		Lua::Glue::Read(L, table, "m_NDAudioMetaEventName", m.NDAudioMetaEventName);
+		Lua::Glue::Read(L, table, "m_AllowNativeFadeOut", m.allowNativeFadeOut);
+	}
+	int SendStopNDAudioEmitter(lua_State* L) {
+		GameMessages::StopNDAudioEmitter m;
+		return Lua::Messages::SendFromLua(L, m, &ReadStopNDAudioEmitter, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadRemoveBuff(lua_State* L, int32_t table, GameMessages::RemoveBuff& m) {
+		Lua::Glue::Read(L, table, "uiBuffID", m.uiBuffID);
+		Lua::Glue::Read(L, table, "bRemoveImmunity", m.bRemoveImmunity);
+		Lua::Glue::Read(L, table, "bFromUnEquip", m.bFromUnEquip);
+		Lua::Glue::Read(L, table, "bFromRemoveBehavior", m.bFromRemoveBehavior);
+	}
+	int SendRemoveBuff(lua_State* L) {
+		GameMessages::RemoveBuff m;
+		return Lua::Messages::SendFromLua(L, m, &ReadRemoveBuff, Lua::Messages::Route::BROADCAST, &Lua::Messages::RemoveBuffFromLua);
+	}
 	void ReadStartActivityTime(lua_State* L, int32_t table, GameMessages::StartActivityTime& m) {
 		Lua::Glue::Read(L, table, "startTime", m.startTime);
 	}
@@ -2977,6 +3006,9 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetCurrentPath", &SendSetCurrentPath },
 		{ "SetGravityScale", &SendSetGravityScale },
 		{ "SetUserCtrlCompPause", &SendSetUserCtrlCompPause },
+		{ "EndCinematic", &SendEndCinematic },
+		{ "StopNDAudioEmitter", &SendStopNDAudioEmitter },
+		{ "RemoveBuff", &SendRemoveBuff },
 		{ "StartActivityTime", &SendStartActivityTime },
 		{ "SetActiveProjectileSkill", &SendSetActiveProjectileSkill },
 		{ "SetSmashableParams", &SendSetSmashableParams },

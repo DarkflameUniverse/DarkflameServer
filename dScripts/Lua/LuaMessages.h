@@ -22,6 +22,7 @@ namespace GameMessages {
 	struct SetPosition;
 	struct SetStunImmunity;
 	struct SetCurrency;
+	struct RemoveBuff;
 	struct SetLinearVelocity;
 	struct ActivityStart;
 	struct RequestActivitySummaryLeaderboardData;
@@ -157,6 +158,8 @@ namespace Lua::Messages {
 
 	// player:SetCurrency{ currency, sourceType }: the player's coins become currency (their client is told)
 	void SetCurrencyFromLua(GameMessages::SetCurrency& msg);
+	// RemoveBuff: the object's buffs count the buff down and tell the clients
+	void RemoveBuffFromLua(GameMessages::RemoveBuff& msg);
 
 	// obj:SetLinearVelocity{ linVelocity }: obj's physics takes the velocity (every client is told)
 	void SetLinearVelocityFromLua(GameMessages::SetLinearVelocity& msg);

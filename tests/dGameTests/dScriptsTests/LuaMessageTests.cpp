@@ -40,6 +40,7 @@
 #include "PhantomPhysicsComponent.h"
 #include "InventoryComponent.h"
 #include "Item.h"
+#include "BuffComponent.h"
 #include "eItemType.h"
 #include "CDItemComponentTable.h"
 #include "dpEntity.h"
@@ -2742,4 +2743,42 @@ TEST_F(LuaMessageTests, UnEquipItemReachesTheOwner) {
 	Call(*script, R"(GAMEOBJ:GetObjectByID(')" + std::to_string(ITEM) + R"('):UnEquipItem{ bImmediate = true })");
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(heard, std::vector<LWOOBJID>{ ITEM });
+}
+
+// EndCinematic goes to the player's own client, StopNDAudioEmitter to every client; RemoveBuff takes the buff off
+// the object and tells every client
+TEST_F(LuaMessageTests, EndCinematicStopAudioAndRemoveBuff) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS BuffParameters (BuffID INTEGER, ParameterName TEXT, NumberValue REAL, StringValue TEXT, EffectID INTEGER);");
+	auto* const buffs = object->AddComponent<BuffComponent>(-1);
+	buffs->ApplyBuff(60, 0.0f, OBJECT);
+	ASSERT_TRUE(buffs->HasBuff(60));
+	auto* const script = Attach("L_EndCine", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+player:EndCinematic{ pathName = "TeleCam" }
+self:StopNDAudioEmitter{ m_NDAudioEventGUID = "{abc}" }
+self:RemoveBuff{ uiBuffID = 60 }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_FALSE(buffs->HasBuff(60));
+	ASSERT_EQ(sent.size(), 3u);
+	GameMessages::EndCinematic end;
+	end.target = PLAYER;
+	end.pathName = u"TeleCam";
+	EXPECT_PACKET_EQ(StructPacket(end), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
+	GameMessages::StopNDAudioEmitter stop;
+	stop.target = OBJECT;
+	stop.NDAudioEventGUID = "{abc}";
+	EXPECT_PACKET_EQ(StructPacket(stop), PacketTestUtils::FromCapture(sent[1]));
+	EXPECT_EQ(sent[1].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
+	GameMessages::RemoveBuff remove;
+	remove.target = OBJECT;
+	remove.uiBuffID = 60;
+	EXPECT_PACKET_EQ(StructPacket(remove), PacketTestUtils::FromCapture(sent[2]));
+	EXPECT_EQ(sent[2].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
 }

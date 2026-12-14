@@ -1485,6 +1485,32 @@
 			"keys": { "bPaused": { "member": "bPaused" } }
 		},
 		{
+			"lua": "EndCinematic", "struct": "EndCinematic", "send": true, "route": "owner",
+			"keys": {
+				"leadOut": { "member": "leadOut" },
+				"leavePlayerLocked": { "member": "leavePlayerLocked" },
+				"pathName": { "member": "pathName" }
+			}
+		},
+		{
+			"lua": "StopNDAudioEmitter", "struct": "StopNDAudioEmitter", "send": true,
+			"keys": {
+				"m_NDAudioEmitterID": { "member": "NDAudioEmitterID" },
+				"m_NDAudioEventGUID": { "member": "NDAudioEventGUID" },
+				"m_NDAudioMetaEventName": { "member": "NDAudioMetaEventName" },
+				"m_AllowNativeFadeOut": { "member": "allowNativeFadeOut" }
+			}
+		},
+		{
+			"lua": "RemoveBuff", "struct": "RemoveBuff", "send": true, "server": "RemoveBuffFromLua",
+			"keys": {
+				"uiBuffID": { "member": "uiBuffID" },
+				"bRemoveImmunity": { "member": "bRemoveImmunity" },
+				"bFromUnEquip": { "member": "bFromUnEquip" },
+				"bFromRemoveBehavior": { "member": "bFromRemoveBehavior" }
+			}
+		},
+		{
 			"lua": "StartActivityTime", "struct": "StartActivityTime", "send": true,
 			"keys": { "startTime": { "member": "startTime" } }
 		},

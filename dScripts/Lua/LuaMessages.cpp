@@ -12,6 +12,7 @@
 #include "MissionComponent.h"
 #include "CharacterComponent.h"
 #include "ControllablePhysicsComponent.h"
+#include "BuffComponent.h"
 #include "PlayerMessages.h"
 #include "ZoneMessages.h"
 #include "MissionMessages.h"
@@ -194,6 +195,13 @@ void Lua::Messages::SetStunImmunityFromLua(GameMessages::SetStunImmunity& msg) {
 	if (!physics) return;
 	physics->SetStunImmunity(msg.StateChangeType, msg.Caster, msg.bImmuneToStunAttack, msg.bImmuneToStunEquip,
 		msg.bImmuneToStunInteract, msg.bImmuneToStunJump, msg.bImmuneToStunMove, msg.bImmuneToStunTurn, msg.bImmuneToStunUseItem);
+}
+
+void Lua::Messages::RemoveBuffFromLua(GameMessages::RemoveBuff& msg) {
+	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+	auto* const buffs = entity ? entity->GetComponent<BuffComponent>() : nullptr;
+	if (!buffs) return;
+	buffs->RemoveBuff(static_cast<int32_t>(msg.uiBuffID), msg.bFromUnEquip, msg.bRemoveImmunity, false, msg.bFromRemoveBehavior);
 }
 
 void Lua::Messages::SetCurrencyFromLua(GameMessages::SetCurrency& msg) {
