@@ -5053,14 +5053,16 @@ void GameMessages::HandleFireEventServerSide(RakNet::BitStream& inStream, Entity
 
 		LOG("Player %llu has requested zone transfer to (%i, %i).", sender->GetObjectID(), static_cast<int>(mapId), static_cast<int>(cloneId));
 
-		auto* character = player->GetCharacter();
-
 		if (mapId <= 0) {
 			return;
 		}
 
-		ZoneInstanceManager::Instance()->RequestZoneTransfer(Game::server, mapId, cloneId, false, [=](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
-			LOG("Transferring %s to Zone %i (Instance %i | Clone %i | Mythran Shift: %s) with IP %s and Port %i", character->GetName().c_str(), zoneID, zoneInstance, zoneClone, mythranShift == true ? "true" : "false", serverIP.c_str(), serverPort);
+		const auto playerID = player->GetObjectID();
+		ZoneInstanceManager::Instance()->RequestZoneTransfer(Game::server, mapId, cloneId, false, [playerID, sysAddr](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
+			// The player may have been freed by a disconnect while waiting on master, so look them up again.
+			auto* const player = PlayerManager::GetPlayer(playerID);
+			auto* const character = player ? player->GetCharacter() : nullptr;
+			LOG("Transferring %s to Zone %i (Instance %i | Clone %i | Mythran Shift: %s) with IP %s and Port %i", character ? character->GetName().c_str() : sysAddr.ToString(), zoneID, zoneInstance, zoneClone, mythranShift == true ? "true" : "false", serverIP.c_str(), serverPort);
 
 			if (character) {
 				auto* characterComponent = player->GetComponent<CharacterComponent>();

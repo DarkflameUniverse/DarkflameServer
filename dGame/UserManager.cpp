@@ -561,8 +561,19 @@ void UserManager::LoginCharacter(const SystemAddress& sysAddr, LWOOBJID playerID
 		uint32_t zoneID = character->GetZoneID();
 		if (zoneID == LWOZONEID_INVALID) zoneID = 1000; //Send char to VE
 
-		ZoneInstanceManager::Instance()->RequestZoneTransfer(Game::server, zoneID, character->GetZoneClone(), false, [=](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
-			LOG("Transferring %s to Zone %i (Instance %i | Clone %i | Mythran Shift: %s) with IP %s and Port %i", character->GetName().c_str(), zoneID, zoneInstance, zoneClone, mythranShift == true ? "true" : "false", serverIP.c_str(), serverPort);
+		const LWOOBJID charID = character->GetID();
+		const std::string charName = character->GetName();
+		ZoneInstanceManager::Instance()->RequestZoneTransfer(Game::server, zoneID, character->GetZoneClone(), false, [charID, charName, sysAddr](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
+			LOG("Transferring %s to Zone %i (Instance %i | Clone %i | Mythran Shift: %s) with IP %s and Port %i", charName.c_str(), zoneID, zoneInstance, zoneClone, mythranShift == true ? "true" : "false", serverIP.c_str(), serverPort);
+			// The character may have been freed by a character list request or a disconnect while waiting on master, so look it up again.
+			Character* character = nullptr;
+			auto* const user = UserManager::Instance()->GetUser(sysAddr);
+			if (user) {
+				const auto& characters = user->GetCharacters();
+				const auto it = std::ranges::find_if(characters, [charID](const Character* const c) { return c && c->GetID() == charID; });
+				if (it != characters.end()) character = *it;
+			}
+
 			if (character) {
 				auto* entity = Game::entityManager->GetEntity(character->GetObjectID());
 				if (entity) {
