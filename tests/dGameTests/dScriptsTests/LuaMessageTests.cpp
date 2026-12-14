@@ -2523,3 +2523,39 @@ function onZonePropertyRented(self, msg) note(self, "rented " .. msg.playerID:Ge
 	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16(
 		"wp 3;child " + std::to_string(OTHER) + ";collected " + p + ";last;placed " + p + ";rez " + p + ";rented " + p + ";"));
 }
+
+// SetLinearVelocity sets the physics' velocity; SetCurrentPath reaches the object's handlers; SetGravityScale goes to
+// every client and SetUserCtrlCompPause to the player's own
+TEST_F(LuaMessageTests, VelocityPathGravityAndUserPause) {
+	object->AddComponent<SimplePhysicsComponent>(-1);
+	std::string path;
+	object->RegisterMsg(MessageType::Game::SET_CURRENT_PATH, [&path](GameMessages::GameMsg& msg) {
+		auto& set = static_cast<GameMessages::SetCurrentPath&>(msg);
+		path = set.pathName + "," + std::to_string(set.startPoint);
+		return true;
+	});
+	auto* const script = Attach("L_Velocity", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:SetLinearVelocity{ linVelocity = { x = 1, y = 2, z = 3 } }
+self:SetCurrentPath{ pathName = "Loop", startPoint = 2 }
+self:SetGravityScale{ scale = 0.5 }
+player:SetUserCtrlCompPause{ bPaused = true }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVelocity(), NiPoint3(1.0f, 2.0f, 3.0f));
+	EXPECT_EQ(path, "Loop,2");
+	ASSERT_EQ(sent.size(), 2u);
+	GameMessages::SetGravityScale gravity;
+	gravity.target = OBJECT;
+	gravity.scale = 0.5f;
+	EXPECT_PACKET_EQ(StructPacket(gravity), PacketTestUtils::FromCapture(sent[0]));
+	GameMessages::SetUserCtrlCompPause pause;
+	pause.target = PLAYER;
+	pause.bPaused = true;
+	EXPECT_PACKET_EQ(StructPacket(pause), PacketTestUtils::FromCapture(sent[1]));
+	EXPECT_EQ(sent[1].sysAddr, ClientAddress());
+}

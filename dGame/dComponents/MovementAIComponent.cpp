@@ -61,6 +61,7 @@ MovementAIComponent::MovementAIComponent(Entity* parent, const int32_t component
 	RegisterMsg(&MovementAIComponent::MsgStopPathing);
 	RegisterMsg(&MovementAIComponent::MsgFollowWaypoints);
 	RegisterMsg(&MovementAIComponent::MsgSetPathingSpeed);
+	RegisterMsg(&MovementAIComponent::MsgSetCurrentPath);
 	RegisterMsg(&MovementAIComponent::MsgContinueWaypoints);
 	RegisterMsg(&MovementAIComponent::MsgStopMoving);
 	RegisterMsg(&MovementAIComponent::MsgGoTo);
@@ -1127,5 +1128,11 @@ bool MovementAIComponent::MsgFollowTarget(GameMessages::FollowTarget& msg) {
 	FollowTarget(msg.targetID, msg.radius, msg.speed, msg.keepFollowing);
 	msg.bValidPathFound = m_FollowedTarget != LWOOBJID_EMPTY;
 	if (msg.bValidPathFound) m_ScriptMover = "FollowTarget";
+	return true;
+}
+
+bool MovementAIComponent::MsgSetCurrentPath(GameMessages::SetCurrentPath& msg) {
+	if (msg.pathName.empty()) return true;
+	SetPath(msg.pathName, msg.startPoint < 0 ? 0 : static_cast<uint32_t>(msg.startPoint));
 	return true;
 }

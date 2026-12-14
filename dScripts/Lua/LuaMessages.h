@@ -22,6 +22,7 @@ namespace GameMessages {
 	struct SetPosition;
 	struct SetStunImmunity;
 	struct SetCurrency;
+	struct SetLinearVelocity;
 	struct ActivityStart;
 	struct RequestActivitySummaryLeaderboardData;
 	template<typename Msg> struct NetGameMsgEvent;
@@ -156,4 +157,7 @@ namespace Lua::Messages {
 
 	// player:SetCurrency{ currency, sourceType }: the player's coins become currency (their client is told)
 	void SetCurrencyFromLua(GameMessages::SetCurrency& msg);
+
+	// obj:SetLinearVelocity{ linVelocity }: obj's physics takes the velocity (every client is told)
+	void SetLinearVelocityFromLua(GameMessages::SetLinearVelocity& msg);
 }

@@ -145,6 +145,7 @@ json ToJson(const GameMessages::HasBeenCollected& m);
 json ToJson(const GameMessages::SetMissionTypeState& m);
 json ToJson(const GameMessages::SetMissionViewed& m);
 json ToJson(const GameMessages::NotifyLevelRewards& m);
+json ToJson(const GameMessages::SetUserCtrlCompPause& m);
 json ToJson(const GameMessages::ServerSetUserCtrlCompPause& m);
 json ToJson(const GameMessages::Teleport& m);
 json ToJson(const GameMessages::StartPathing& m);
@@ -1433,6 +1434,11 @@ json ToJson(const GameMessages::NotifyLevelRewards& m) {
 	json j = json::object();
 	j["level"] = ToJson(m.level);
 	j["sendingRewards"] = ToJson(m.sendingRewards);
+	return j;
+}
+json ToJson(const GameMessages::SetUserCtrlCompPause& m) {
+	json j = json::object();
+	j["bPaused"] = ToJson(m.bPaused);
 	return j;
 }
 json ToJson(const GameMessages::ServerSetUserCtrlCompPause& m) {
@@ -2850,6 +2856,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::SET_MISSION_TYPE_STATE, eDirection::TO_SERVER, "SetMissionTypeState", &ReadWith<GameMessages::SetMissionTypeState> },
 		{ MessageType::Game::SET_MISSION_VIEWED, eDirection::TO_SERVER, "SetMissionViewed", &ReadWith<GameMessages::SetMissionViewed> },
 		{ MessageType::Game::NOTIFY_LEVEL_REWARDS, eDirection::TO_CLIENT, "NotifyLevelRewards", &ReadWith<GameMessages::NotifyLevelRewards> },
+		{ MessageType::Game::SET_USER_CTRL_COMP_PAUSE, eDirection::TO_CLIENT, "SetUserCtrlCompPause", &ReadWith<GameMessages::SetUserCtrlCompPause> },
 		{ MessageType::Game::SERVER_SET_USER_CTRL_COMP_PAUSE, eDirection::TO_CLIENT, "ServerSetUserCtrlCompPause", &ReadWith<GameMessages::ServerSetUserCtrlCompPause> },
 		{ MessageType::Game::TELEPORT, eDirection::TO_CLIENT, "Teleport", &ReadWith<GameMessages::Teleport> },
 		{ MessageType::Game::START_PATHING, eDirection::TO_CLIENT, "StartPathing", &ReadWith<GameMessages::StartPathing> },

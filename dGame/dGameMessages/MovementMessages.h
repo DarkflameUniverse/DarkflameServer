@@ -18,6 +18,15 @@ enum class eCameraTargetCyclingMode : int32_t {
 // ghosting reference points, the camera and the control scheme.
 // Fields are listed in wire order; names follow the client (legouniverse.exe 1.10.64) where known.
 namespace GameMessages {
+	// Server -> client, to the player's own client: the client-side pause of the player's movement input
+	struct SetUserCtrlCompPause : public NetGameMsg {
+		SetUserCtrlCompPause() : NetGameMsg(MessageType::Game::SET_USER_CTRL_COMP_PAUSE) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		bool bPaused{};
+	};
+
 	// Server -> client, to the player's own client: freezes or frees the player's movement input
 	struct ServerSetUserCtrlCompPause : public NetGameMsg {
 		ServerSetUserCtrlCompPause() : NetGameMsg(MessageType::Game::SERVER_SET_USER_CTRL_COMP_PAUSE) {}

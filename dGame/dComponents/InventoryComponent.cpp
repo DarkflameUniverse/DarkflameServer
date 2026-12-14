@@ -113,6 +113,7 @@ InventoryComponent::InventoryComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&InventoryComponent::MsgGetInventoryItemInSlot);
 	RegisterMsg(&InventoryComponent::MsgGetInvItemCount);
 	RegisterMsg(&InventoryComponent::MsgAddItemToInventory);
+	RegisterMsg(&InventoryComponent::MsgGetInventorySize);
 	RegisterMsg(&InventoryComponent::MsgRemoveItemFromInventory);
 	RegisterMsg(&InventoryComponent::MsgMoveItemInInventory);
 	RegisterMsg(&InventoryComponent::MsgMoveItemBetweenInventoryTypes);
@@ -2885,5 +2886,13 @@ bool InventoryComponent::MsgAddItemToInventory(GameMessages::AddItemToInventory&
 	msg.itemsTotal = static_cast<int32_t>(after);
 	const auto* const item = FindItemByLot(msg.iObjTemplate);
 	msg.newObjID = item ? item->GetId() : LWOOBJID_EMPTY;
+	return true;
+}
+
+bool InventoryComponent::MsgGetInventorySize(GameMessages::GetInventorySize& msg) {
+	// Asking doesn't make the inventory: one the object hasn't got yet has its default size
+	const auto type = static_cast<eInventoryType>(msg.inventoryType);
+	const auto it = m_Inventories.find(type);
+	msg.size = it != m_Inventories.end() ? it->second->GetSize() : GetDefaultInventorySize(type);
 	return true;
 }

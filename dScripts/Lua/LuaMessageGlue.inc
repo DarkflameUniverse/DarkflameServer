@@ -2550,6 +2550,55 @@ namespace {
 		Lua::Glue::PushObject(L, m.player);
 		lua_setfield(L, -2, "playerID");
 	}
+	int RequestGetInventorySize(lua_State* L) {
+		GameMessages::GetInventorySize m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "inventoryType", m.inventoryType);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.inventoryType);
+		lua_setfield(L, -2, "inventoryType");
+		Lua::Glue::Push(L, m.size);
+		lua_setfield(L, -2, "size");
+		return 1;
+	}
+	void ReadSetLinearVelocity(lua_State* L, int32_t table, GameMessages::SetLinearVelocity& m) {
+		Lua::Glue::Read(L, table, "linVelocity", m.linVelocity);
+		Lua::Glue::Read(L, table, "bIgnoreDirtyFlags", m.bIgnoreDirtyFlags);
+		Lua::Glue::Read(L, table, "bForceFlagDirty", m.bForceFlagDirty);
+		Lua::Glue::Read(L, table, "bCompareAgainstHavokVelocity", m.bCompareAgainstHavokVelocity);
+	}
+	int SendSetLinearVelocity(lua_State* L) {
+		GameMessages::SetLinearVelocity m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetLinearVelocity, Lua::Messages::Route::BROADCAST, &Lua::Messages::SetLinearVelocityFromLua);
+	}
+	void ReadSetCurrentPath(lua_State* L, int32_t table, GameMessages::SetCurrentPath& m) {
+		Lua::Glue::Read(L, table, "pathName", m.pathName);
+		Lua::Glue::Read(L, table, "startPoint", m.startPoint);
+		Lua::Glue::Read(L, table, "bReverse", m.bReverse);
+	}
+	int SendSetCurrentPath(lua_State* L) {
+		GameMessages::SetCurrentPath m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetCurrentPath, Lua::Messages::Route::SERVER);
+	}
+	void ReadSetGravityScale(lua_State* L, int32_t table, GameMessages::SetGravityScale& m) {
+		Lua::Glue::Read(L, table, "scale", m.scale);
+	}
+	int SendSetGravityScale(lua_State* L) {
+		GameMessages::SetGravityScale m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetGravityScale, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadSetUserCtrlCompPause(lua_State* L, int32_t table, GameMessages::SetUserCtrlCompPause& m) {
+		Lua::Glue::Read(L, table, "bPaused", m.bPaused);
+	}
+	int SendSetUserCtrlCompPause(lua_State* L) {
+		GameMessages::SetUserCtrlCompPause m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetUserCtrlCompPause, Lua::Messages::Route::OWNER);
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -2766,6 +2815,11 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "CheckUseRequirements", &RequestCheckUseRequirements },
 		{ "DoCalculateActivityRating", &RequestDoCalculateActivityRating },
 		{ "IsPetWild", &RequestIsPetWild },
+		{ "GetInventorySize", &RequestGetInventorySize },
+		{ "SetLinearVelocity", &SendSetLinearVelocity },
+		{ "SetCurrentPath", &SendSetCurrentPath },
+		{ "SetGravityScale", &SendSetGravityScale },
+		{ "SetUserCtrlCompPause", &SendSetUserCtrlCompPause },
 	};
 	return methods;
 }

@@ -1435,6 +1435,38 @@
 		{
 			"lua": "ZonePropertyModelPlaced", "struct": "ZonePropertyModelPlaced", "callback": true,
 			"keys": { "playerID": { "member": "player", "object": true } }
+		},
+		{
+			"lua": "GetInventorySize", "struct": "GetInventorySize", "get": true,
+			"keys": {
+				"inventoryType": { "member": "inventoryType" },
+				"size": { "member": "size", "out": true }
+			}
+		},
+		{
+			"lua": "SetLinearVelocity", "struct": "SetLinearVelocity", "send": true, "server": "SetLinearVelocityFromLua",
+			"keys": {
+				"linVelocity": { "member": "linVelocity" },
+				"bIgnoreDirtyFlags": { "member": "bIgnoreDirtyFlags" },
+				"bForceFlagDirty": { "member": "bForceFlagDirty" },
+				"bCompareAgainstHavokVelocity": { "member": "bCompareAgainstHavokVelocity" }
+			}
+		},
+		{
+			"lua": "SetCurrentPath", "struct": "SetCurrentPath", "send": true, "route": "server",
+			"keys": {
+				"pathName": { "member": "pathName" },
+				"startPoint": { "member": "startPoint" },
+				"bReverse": { "member": "bReverse" }
+			}
+		},
+		{
+			"lua": "SetGravityScale", "struct": "SetGravityScale", "send": true,
+			"keys": { "scale": { "member": "scale" } }
+		},
+		{
+			"lua": "SetUserCtrlCompPause", "struct": "SetUserCtrlCompPause", "send": true, "route": "owner",
+			"keys": { "bPaused": { "member": "bPaused" } }
 		}
 	]
 }

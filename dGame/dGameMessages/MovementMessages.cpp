@@ -352,6 +352,15 @@ namespace GameMessages {
 		return true;
 	}
 
+	void SetUserCtrlCompPause::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(bPaused);
+	}
+
+	bool SetUserCtrlCompPause::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(bPaused));
+		return true;
+	}
+
 	void ServerSetUserCtrlCompPause::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bPaused);
 	}

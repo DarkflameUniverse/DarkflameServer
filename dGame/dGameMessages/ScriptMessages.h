@@ -581,6 +581,30 @@ namespace GameMessages {
 		int32_t outActivityRating{}; // answered
 	};
 
+	// The size of one of the object's inventories
+	struct GetInventorySize : public GameMsg {
+		GetInventorySize() : GameMsg(MessageType::Game::GET_INVENTORY_SIZE) {}
+		int32_t inventoryType{};
+		uint32_t size{}; // returned
+	};
+
+	// The object's velocity is set (every client sees it)
+	struct SetLinearVelocity : public GameMsg {
+		SetLinearVelocity() : GameMsg(MessageType::Game::SET_LINEAR_VELOCITY) {}
+		NiPoint3 linVelocity{};
+		bool bIgnoreDirtyFlags{};
+		bool bForceFlagDirty{};
+		bool bCompareAgainstHavokVelocity{};
+	};
+
+	// The movement AI follows another level path from startPoint (the first when -1)
+	struct SetCurrentPath : public GameMsg {
+		SetCurrentPath() : GameMsg(MessageType::Game::SET_CURRENT_PATH) {}
+		std::string pathName;
+		int32_t startPoint{ -1 };
+		bool bReverse{};
+	};
+
 	// Sent to a player: the pet that is out for them
 	struct GetPetID : public GameMsg {
 		GetPetID() : GameMsg(MessageType::Game::GET_PET_ID) {}

@@ -202,3 +202,10 @@ void Lua::Messages::SetCurrencyFromLua(GameMessages::SetCurrency& msg) {
 	if (!character || msg.currency < 0) return;
 	character->SetCoins(msg.currency, msg.sourceType);
 }
+
+void Lua::Messages::SetLinearVelocityFromLua(GameMessages::SetLinearVelocity& msg) {
+	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+	if (!entity) return;
+	entity->SetVelocity(msg.linVelocity);
+	Game::entityManager->SerializeEntity(entity);
+}

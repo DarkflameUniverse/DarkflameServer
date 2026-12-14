@@ -37,6 +37,7 @@ enum class eItemType : int32_t;
 namespace GameMessages {
 	struct GetInvItemCount;
 	struct AddItemToInventory;
+	struct GetInventorySize;
 	struct GetInventoryItemInSlot;
 	struct GetObjectReportInfo;
 	struct EquipInventory;
@@ -535,6 +536,7 @@ public:
 	// A script's GetInvItemCount: GetLotCount
 	bool MsgGetInvItemCount(GameMessages::GetInvItemCount& msg);
 	bool MsgAddItemToInventory(GameMessages::AddItemToInventory& msg);
+	bool MsgGetInventorySize(GameMessages::GetInventorySize& msg);
 	bool MsgMoveItemInInventory(GameMessages::NetGameMsgEvent<GameMessages::MoveItemInInventory>& event);
 	bool MsgMoveItemBetweenInventoryTypes(GameMessages::NetGameMsgEvent<GameMessages::MoveItemBetweenInventoryTypes>& event);
 	bool MsgRequestMoveItemBetweenInventoryTypes(GameMessages::NetGameMsgEvent<GameMessages::RequestMoveItemBetweenInventoryTypes>& event);

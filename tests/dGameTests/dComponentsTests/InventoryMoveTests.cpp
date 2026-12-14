@@ -148,3 +148,16 @@ TEST_F(InventoryMoveTests, AddItemToInventoryFromAScript) {
 	EXPECT_FALSE(nothing.wasAdded);
 	EXPECT_EQ(inventory->GetLotCount(HAT), 2u);
 }
+
+// GetInventorySize: the size of one of the inventories; asking doesn't make one
+TEST_F(InventoryMoveTests, GetInventorySizeFromAScript) {
+	GameMessages::GetInventorySize size;
+	size.inventoryType = static_cast<int32_t>(eInventoryType::ITEMS);
+	EXPECT_TRUE(inventory->MsgGetInventorySize(size));
+	EXPECT_EQ(size.size, inventory->GetInventory(eInventoryType::ITEMS)->GetSize());
+	const auto before = inventory->GetInventories().size();
+	size.inventoryType = static_cast<int32_t>(eInventoryType::VAULT_ITEMS);
+	inventory->MsgGetInventorySize(size);
+	EXPECT_EQ(size.size, InventoryComponent::GetDefaultInventorySize(eInventoryType::VAULT_ITEMS));
+	EXPECT_EQ(inventory->GetInventories().size(), before);
+}

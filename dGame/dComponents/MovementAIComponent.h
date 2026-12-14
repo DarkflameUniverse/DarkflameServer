@@ -26,6 +26,7 @@ namespace GameMessages {
 	struct StopPathing;
 	struct FollowWaypoints;
 	struct SetPathingSpeed;
+	struct SetCurrentPath;
 	struct ContinueWaypoints;
 	struct StopMoving;
 	struct GoTo;
@@ -258,6 +259,9 @@ public:
 	bool MsgFollowWaypoints(GameMessages::FollowWaypoints& msg);
 	// A script's SetPathingSpeed: the speed it walks at, absolute
 	bool MsgSetPathingSpeed(GameMessages::SetPathingSpeed& msg);
+
+	// A script puts the AI on another level path (bReverse is not read)
+	bool MsgSetCurrentPath(GameMessages::SetCurrentPath& msg);
 	// A script's ContinueWaypoints: ContinueWaypoints()
 	bool MsgContinueWaypoints(GameMessages::ContinueWaypoints& msg);
 	// A script's StopMoving: Stop()
