@@ -2872,3 +2872,18 @@ player:StartRailMovement{ pathName = "Grind_rail_1", pathStart = 2, pathGoForwar
 	EXPECT_PACKET_EQ(StructPacket(rail), PacketTestUtils::FromCapture(sent[0]));
 	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
 }
+
+// onEmoteReceived hears who played which emote at the object
+TEST_F(LuaMessageTests, EmoteReceivedReachesTheScript) {
+	auto* const script = Attach("L_Emote", R"(
+function onEmoteReceived(self, msg) self:SetVar("emote", msg.emoteID .. "," .. msg.senderID:GetID()) end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::EmoteReceived emote;
+	emote.target = OBJECT;
+	emote.senderID = PLAYER;
+	emote.emoteID = 356;
+	object->HandleMsg(emote);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"emote"), GeneralUtils::ASCIIToUTF16("356," + std::to_string(PLAYER)));
+}

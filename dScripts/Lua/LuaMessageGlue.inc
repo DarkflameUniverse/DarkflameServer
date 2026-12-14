@@ -796,6 +796,14 @@ namespace {
 		GameMessages::CastSkillRequest m;
 		return Lua::Messages::SendFromLua(L, m, &ReadCastSkill, Lua::Messages::Route::BROADCAST, &Lua::Messages::CastSkillFromLua);
 	}
+	void PushEmoteReceived(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::EmoteReceived&>(base);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.senderID);
+		lua_setfield(L, -2, "senderID");
+		Lua::Glue::Push(L, m.emoteID);
+		lua_setfield(L, -2, "emoteID");
+	}
 	void PushCastSkill(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& m = static_cast<const GameMessages::CastSkill&>(base);
 		lua_createtable(L, 0, 1);
@@ -2887,6 +2895,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::UPDATE_MISSION_TASK, "onUpdateMissionTask", &PushUpdateMissionTask },
 		{ MessageType::Game::CHOICEBUILD_COMPLETE, "onChoicebuildComplete", &PushChoicebuildComplete },
 		{ MessageType::Game::CHILD_LOADED, "onChildLoaded", &PushChildLoaded },
+		{ MessageType::Game::EMOTE_RECEIVED, "onEmoteReceived", &PushEmoteReceived },
 		{ MessageType::Game::CAST_SKILL, "onCastSkill", &PushCastSkill },
 		{ MessageType::Game::ACTIVITY_TIMER_UPDATE, "onActivityTimerUpdate", &PushActivityTimerUpdate },
 		{ MessageType::Game::ACTIVITY_TIMER_DONE, "onActivityTimerDone", &PushActivityTimerDone },

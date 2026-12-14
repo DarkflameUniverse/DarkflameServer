@@ -423,6 +423,10 @@
 			}
 		},
 		{
+			"lua": "EmoteReceived", "struct": "EmoteReceived", "callback": true,
+			"keys": { "senderID": { "member": "senderID", "object": true }, "emoteID": { "member": "emoteID" } }
+		},
+		{
 			"lua": "CastSkill", "struct": "CastSkill", "callback": true,
 			"keys": { "skillID": { "member": "skillID" } }
 		},
