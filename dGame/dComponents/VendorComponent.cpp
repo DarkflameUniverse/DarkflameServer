@@ -156,10 +156,16 @@ void VendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 	int itemCompID = compRegistryTable->GetByIDAndType(lot, eReplicaComponentType::ITEM);
 	CDItemComponent itemComp = itemComponentTable->GetItemComponentByID(itemCompID);
 
+	if (count == 0) {
+		GameMessages::SendVendorTransactionResult(buyer, buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
+		return;
+	}
+
+	// Costs are multiplied by a client provided count, so they are calculated in 64 bits to avoid wrapping to a small (or free) cost.
 	// Extra currency that needs to be deducted in case of crafting
 	auto craftingCurrencies = CDItemComponentTable::ParseCraftingCurrencies(itemComp);
 	for (const auto& [crafintCurrencyLOT, crafintCurrencyCount]: craftingCurrencies) {
-		if (inventoryComponent->GetLotCount(crafintCurrencyLOT) < (crafintCurrencyCount * count)) {
+		if (inventoryComponent->GetLotCount(crafintCurrencyLOT) < (static_cast<uint64_t>(crafintCurrencyCount) * count)) {
 			GameMessages::SendVendorTransactionResult(buyer, buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
 			return;
 		}
@@ -167,7 +173,8 @@ void VendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 
 	bool success = true;
 	for (const auto& [crafintCurrencyLOT, crafintCurrencyCount]: craftingCurrencies) {
-		success = inventoryComponent->RemoveItem(crafintCurrencyLOT, crafintCurrencyCount * count, eInventoryType::ALL);
+		// Fits in 32 bits since it is no more than the lot count checked above.
+		success = inventoryComponent->RemoveItem(crafintCurrencyLOT, static_cast<uint32_t>(static_cast<uint64_t>(crafintCurrencyCount) * count), eInventoryType::ALL);
 		if (!success) break;
 	}
 
@@ -177,24 +184,26 @@ void VendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 	}
 
 	float buyScalar = GetBuyScalar();
-	const auto coinCost = static_cast<uint32_t>(std::floor((itemComp.baseValue * buyScalar) * count));
+	const double coinCost = std::floor(static_cast<double>(itemComp.baseValue * buyScalar) * count);
 
 	Character* character = buyer->GetCharacter();
-	if (!character || character->GetCoins() < coinCost) {
+	if (!character || coinCost < 0.0 || static_cast<double>(character->GetCoins()) < coinCost) {
 		GameMessages::SendVendorTransactionResult(buyer, buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
 		return;
 	}
 
 	if (Inventory::IsValidItem(itemComp.currencyLOT)) {
-		const uint32_t altCurrencyCost = std::floor(itemComp.altCurrencyCost * buyScalar) * count;
+		const uint64_t altCurrencyCost = static_cast<uint64_t>(std::floor(itemComp.altCurrencyCost * buyScalar)) * count;
 		if (inventoryComponent->GetLotCount(itemComp.currencyLOT) < altCurrencyCost) {
 			GameMessages::SendVendorTransactionResult(buyer, buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
 			return;
 		}
-		inventoryComponent->RemoveItem(itemComp.currencyLOT, altCurrencyCost, eInventoryType::ALL);
+		// Fits in 32 bits since it is no more than the lot count checked above.
+		inventoryComponent->RemoveItem(itemComp.currencyLOT, static_cast<uint32_t>(altCurrencyCost), eInventoryType::ALL);
 	}
 
-	character->SetCoins(character->GetCoins() - (coinCost), eLootSourceType::VENDOR);
+	// Safe to convert since the cost is no more than the coins the character has.
+	character->SetCoins(character->GetCoins() - static_cast<int64_t>(coinCost), eLootSourceType::VENDOR);
 	inventoryComponent->AddItem(lot, count, eLootSourceType::VENDOR);
 	GameMessages::SendVendorTransactionResult(buyer, buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_SUCCESS);
 }
