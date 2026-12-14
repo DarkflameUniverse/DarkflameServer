@@ -242,7 +242,7 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 	}
 
 	case MessageType::Game::MISSION_DIALOGUE_OK: {
-		GameMessages::HandleMissionDialogOK(inStream, entity);
+		GameMessages::HandleMissionDialogOK(inStream, entity, sysAddr);
 		break;
 	}
 

@@ -644,7 +644,7 @@ namespace GameMessages {
 	void HandleModularBuildConvertModel(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr);
 	void HandleSetFlag(RakNet::BitStream& inStream, Entity* entity);
 	void HandleRespondToMission(RakNet::BitStream& inStream, Entity* entity);
-	void HandleMissionDialogOK(RakNet::BitStream& inStream, Entity* entity);
+	void HandleMissionDialogOK(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr);
 	void HandleRequestLinkedMission(RakNet::BitStream& inStream, Entity* entity);
 	void HandleHasBeenCollected(RakNet::BitStream& inStream, Entity* entity);
 	void HandleNotifyServerLevelProcessingComplete(RakNet::BitStream& inStream, Entity* entity);

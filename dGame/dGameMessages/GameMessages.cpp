@@ -5229,18 +5229,25 @@ void GameMessages::HandleRespondToMission(RakNet::BitStream& inStream, Entity* e
 	offerer->GetScript()->OnRespondToMission(offerer, missionID, Game::entityManager->GetEntity(playerID), reward);
 }
 
-void GameMessages::HandleMissionDialogOK(RakNet::BitStream& inStream, Entity* entity) {
+void GameMessages::HandleMissionDialogOK(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
 	bool bIsComplete{};
 	eMissionState iMissionState{};
 	int missionID{};
 	LWOOBJID responder{};
-	Entity* player = nullptr;
 
 	inStream.Read(bIsComplete);
 	inStream.Read(iMissionState);
 	inStream.Read(missionID);
 	inStream.Read(responder);
-	player = Game::entityManager->GetEntity(responder);
+
+	// Only the sender's own player may respond to a mission dialog.
+	auto* const player = PlayerManager::GetPlayer(sysAddr);
+	if (!player) return;
+
+	if (responder != player->GetObjectID()) {
+		LOG("Player %llu sent a mission dialog response as %llu. Ignoring.", player->GetObjectID(), responder);
+		return;
+	}
 
 	if (entity) entity->GetScript()->OnMissionDialogueOK(entity, player, missionID, iMissionState);
 
