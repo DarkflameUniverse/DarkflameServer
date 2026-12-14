@@ -1205,6 +1205,14 @@
 			}
 		},
 		{
+			"lua": "GetCurrentSpeed", "struct": "GetCurrentSpeed", "get": true,
+			"keys": { "fSpeed": { "member": "fSpeed", "out": true } }
+		},
+		{
+			"lua": "ToggleTrigger", "struct": "ToggleTrigger", "get": true,
+			"keys": { "enable": { "member": "enable" } }
+		},
+		{
 			"lua": "CreatePositionString", "struct": "CreatePositionString", "get": true,
 			"keys": {
 				"x": { "member": "x" },

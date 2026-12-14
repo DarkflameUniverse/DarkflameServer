@@ -528,6 +528,7 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgGetInteractionDistance);
 	RegisterMsg(&Entity::MsgHasComponentType);
 	RegisterMsg(&Entity::MsgCreatePositionString);
+	RegisterMsg(&Entity::MsgGetCurrentSpeed);
 	RegisterMsg(&Entity::MsgGetLinearVelocity);
 	RegisterMsg(&Entity::MsgRemoveObjectFromGroup);
 	RegisterMsg(&Entity::MsgFaceTarget);
@@ -1990,6 +1991,11 @@ bool Entity::MsgGetItemOwner(GameMessages::GetItemOwner& msg) {
 
 bool Entity::MsgGetInteractionDistance(GameMessages::GetInteractionDistance& msg) {
 	msg.fDistance = GetInteractionDistance();
+	return true;
+}
+
+bool Entity::MsgGetCurrentSpeed(GameMessages::GetCurrentSpeed& msg) {
+	msg.fSpeed = GetVelocity().Length();
 	return true;
 }
 

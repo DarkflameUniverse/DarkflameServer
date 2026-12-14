@@ -12,6 +12,7 @@ namespace GameMessages {
 	struct TimerDone;
 	struct RequestUseEvent;
 	struct FireEventServerSide;
+	struct ToggleTrigger;
 }
 
 class TriggerComponent final : public Component {
@@ -39,6 +40,7 @@ public:
 
 	// The zone summary was dismissed (it names no player in every live message; one it names must be the player that sent it)
 	bool MsgZoneSummaryDismissed(GameMessages::NetGameMsgEvent<GameMessages::ZoneSummaryDismissed>& event);
+	bool MsgToggleTrigger(GameMessages::ToggleTrigger& msg);
 
 
 private:

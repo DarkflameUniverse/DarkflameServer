@@ -531,6 +531,18 @@ namespace GameMessages {
 		bool bStopAtWaypoint{ true };
 	};
 
+	// How fast the object moves (its velocity's length)
+	struct GetCurrentSpeed : public GameMsg {
+		GetCurrentSpeed() : GameMsg(MessageType::Game::GET_CURRENT_SPEED) {}
+		float fSpeed{}; // returned
+	};
+
+	// Turns the object's trigger on or off
+	struct ToggleTrigger : public GameMsg {
+		ToggleTrigger() : GameMsg(MessageType::Game::TOGGLE_TRIGGER) {}
+		bool enable{};
+	};
+
 	// x, y and z as config text: the three numbers split by 0x1F, as rebuild_activators reads them
 	struct CreatePositionString : public GameMsg {
 		CreatePositionString() : GameMsg(MessageType::Game::CREATE_POSITION_STRING) {}

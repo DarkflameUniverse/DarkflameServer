@@ -2166,6 +2166,33 @@ namespace {
 		GameMessages::GoToWaypoint m;
 		return Lua::Messages::SendFromLua(L, m, &ReadGoToWaypoint, Lua::Messages::Route::SERVER);
 	}
+	int RequestGetCurrentSpeed(lua_State* L) {
+		GameMessages::GetCurrentSpeed m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.fSpeed);
+		lua_setfield(L, -2, "fSpeed");
+		return 1;
+	}
+	int RequestToggleTrigger(lua_State* L) {
+		GameMessages::ToggleTrigger m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "enable", m.enable);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.enable);
+		lua_setfield(L, -2, "enable");
+		return 1;
+	}
 	int RequestCreatePositionString(lua_State* L) {
 		GameMessages::CreatePositionString m;
 		int64_t target = 0;
@@ -3103,6 +3130,8 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "ShowActivityCountdown", &SendShowActivityCountdown },
 		{ "SetStatusImmunity", &SendSetStatusImmunity },
 		{ "GoToWaypoint", &SendGoToWaypoint },
+		{ "GetCurrentSpeed", &RequestGetCurrentSpeed },
+		{ "ToggleTrigger", &RequestToggleTrigger },
 		{ "CreatePositionString", &RequestCreatePositionString },
 		{ "GetInteractionDistance", &RequestGetInteractionDistance },
 		{ "GetItemOwner", &RequestGetItemOwner },

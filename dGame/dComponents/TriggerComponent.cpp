@@ -35,6 +35,7 @@ TriggerComponent::TriggerComponent(Entity* parent, const int32_t componentID, co
 	m_Parent = parent;
 	m_Trigger = nullptr;
 	RegisterMsg(&TriggerComponent::MsgZoneSummaryDismissed);
+	RegisterMsg(&TriggerComponent::MsgToggleTrigger);
 
 	std::vector<std::string> tokens = GeneralUtils::SplitString(triggerInfo, ':');
 
@@ -572,3 +573,8 @@ bool TriggerComponent::MsgZoneSummaryDismissed(GameMessages::NetGameMsgEvent<Gam
 	return true;
 }
 
+bool TriggerComponent::MsgToggleTrigger(GameMessages::ToggleTrigger& msg) {
+	if (!m_Trigger) return false;
+	SetTriggerEnabled(msg.enable);
+	return true;
+}

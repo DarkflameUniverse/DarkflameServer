@@ -40,6 +40,7 @@
 #include "PhantomPhysicsComponent.h"
 #include "InventoryComponent.h"
 #include "Item.h"
+#include "TriggerComponent.h"
 #include "eCyclingMode.h"
 #include "TeamsComponent.h"
 #include "BuffComponent.h"
@@ -2947,4 +2948,25 @@ player:PlayerSetCameraCyclingMode{ cyclingMode = "DISALLOW_CYCLING", bAllowCycli
 	cycling.cyclingMode = eCyclingMode::DISALLOW_CYCLING;
 	cycling.bAllowCyclingWhileDeadOnly = false;
 	EXPECT_PACKET_EQ(StructPacket(cycling), PacketTestUtils::FromCapture(sent[1]));
+}
+
+// GetCurrentSpeed: the length of the object's velocity; ToggleTrigger turns its trigger off and on
+TEST_F(LuaMessageTests, CurrentSpeedAndToggleTrigger) {
+	object->RegisterMsg(&Entity::MsgGetCurrentSpeed);
+	object->AddComponent<SimplePhysicsComponent>(-1);
+	object->SetVelocity(NiPoint3(3.0f, 0.0f, 4.0f));
+	auto* const trigger = object->AddComponent<TriggerComponent>(-1, "0:0");
+	ASSERT_NE(trigger->GetTrigger(), nullptr);
+	trigger->SetTriggerEnabled(true);
+	auto* const script = Attach("L_SpeedTrigger", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+self:SetVar("speed", self:GetCurrentSpeed{}.fSpeed)
+self:ToggleTrigger{ enable = false }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<uint64_t>(u"speed"), 5u);
+	EXPECT_FALSE(trigger->GetTrigger()->enabled);
+	Call(*script, R"(self:ToggleTrigger{ enable = true })");
+	EXPECT_TRUE(trigger->GetTrigger()->enabled);
 }
