@@ -352,9 +352,40 @@ bool PropertyManagementComponent::Claim(const LWOOBJID playerId) {
 	Database::Get()->InsertNewProperty(info, templateId, worldId);
 	DashboardNotify::Changed("properties", propertyId);
 
+	RemoveHeadspaceVendor();
 	auto* zoneControlObject = Game::zoneManager->GetZoneControlObject();
 	if (zoneControlObject) zoneControlObject->GetScript()->OnZonePropertyRented(zoneControlObject, entity);
 	return true;
+}
+
+void PropertyManagementComponent::Startup() {
+	ShowHeadspaceVendor();
+}
+
+void PropertyManagementComponent::ShowHeadspaceVendor() {
+	if (owner != LWOOBJID_EMPTY || headspaceVendor != LWOOBJID_EMPTY || templateId == 0) return;
+	const auto propertyTemplate = CDClientManager::GetTable<CDPropertyTemplateTable>()->GetByMapID(Game::zoneManager->GetZoneID().GetMapID());
+	if (!PropertyTemplateRules::IsHeadspace(propertyTemplate.type)) return;
+	if (!Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::PROPERTY_VENDOR).empty()) return;
+
+	EntityInfo info{};
+	info.lot = HeadspaceVendorLot;
+	info.pos = m_Parent->GetPosition();
+	info.rot = m_Parent->GetRotation();
+	info.spawnerID = m_Parent->GetObjectID();
+	info.settings.Insert<std::u16string>(u"groupID", u"PropertyVendor;");
+	info.settings.Insert<std::u16string>(u"propertyName", m_Parent->GetVar<std::u16string>(u"propertyName"));
+	auto* const vendor = Game::entityManager->CreateEntity(info, nullptr, m_Parent);
+	if (!vendor) return;
+	headspaceVendor = vendor->GetObjectID();
+	Game::entityManager->ConstructEntity(vendor);
+	LOG("Headspace %u: plaque vendor %llu put up for renting", Game::zoneManager->GetZoneID().GetMapID(), headspaceVendor);
+}
+
+void PropertyManagementComponent::RemoveHeadspaceVendor() {
+	if (headspaceVendor == LWOOBJID_EMPTY) return;
+	Game::entityManager->DestroyEntity(Game::entityManager->GetEntity(headspaceVendor));
+	headspaceVendor = LWOOBJID_EMPTY;
 }
 
 LWOMAPID PropertyManagementComponent::GetReturnZone() const {
