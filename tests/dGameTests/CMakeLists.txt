@@ -56,6 +56,7 @@ set(DGAMETEST_SOURCES
 	"GameSpellingsTests.cpp"
 	"TacArcTests.cpp"
 	"CDFdbTests.cpp"
+	"CDPropertyTemplateTableTests.cpp"
 	"CDClientReloadTests.cpp"
 	"CDFdbBenchmark.cpp"
 )

@@ -12,6 +12,10 @@ struct CDPropertyTemplate {
 	float zoneY = 406.0f;
 	float zoneZ = 178.0f;
 	float maxBuildHeight = 128.0f;
+	// The property's type (0 premiere, 1 prize, 2 LUP, 3 Headspace) and its size code (how its build area is given:
+	// 0 the boundary path, 1 the entire zone, 2 a generated rectangle), as the level's property path has them
+	uint32_t type = 0;
+	uint32_t sizecode = 0;
 };
 
 class CDPropertyTemplateTable : public CDTable<CDPropertyTemplateTable, std::vector<CDPropertyTemplate>> {

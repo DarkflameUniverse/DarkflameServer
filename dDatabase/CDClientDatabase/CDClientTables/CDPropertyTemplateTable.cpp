@@ -29,7 +29,9 @@ void CDPropertyTemplateTable::LoadValuesFromDatabase() {
 				tableData.getFloatField("zoneX", 548.0f),
 				tableData.getFloatField("zoneY", 406.0f),
 				tableData.getFloatField("zoneZ", 178.0f),
-				tableData.getFloatField("maxBuildHeight", 128.0f)
+				tableData.getFloatField("maxBuildHeight", 128.0f),
+				static_cast<uint32_t>(tableData.getIntField("type", 0)),
+				static_cast<uint32_t>(tableData.getIntField("sizecode", 0))
 		};
 
 		entries.push_back(entry);
