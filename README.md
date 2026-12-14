@@ -310,6 +310,14 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   fire), whose zone, property template, entrance and launcher rows are in the client, have ghosting off like the other
   property zones, and the earth plaque's L_PROPERTY_PLAGUE, a script no client has, runs nothing. The maps and the
   monastery launchers are not in the client, so a server only has these zones with the maps installed.
+* **Headspace properties (2026-12-14):** a property whose PropertyTemplate row has type 3 (Headspace, a personal
+  property) is built on as a whole: its property data carries size code 1 (entire zone), where the client checks no
+  build bounds, and the server places models anywhere there too. Other properties now send their template's type and
+  size code (0 for every stock property, as before; DownloadPropertyData's zoneCode is renamed sizeCode). A Headspace
+  has no zone script, so while nobody owns it its plaque puts up the plaque vendor (9628) where it stands, in the
+  PropertyVendor group, and takes it down when it is rented; the normal claim, rent and build flow then works. The
+  plot's path and build height the server checks are now the loaded map's, not the zone file's world ID. The maps and
+  their template rows are not in the client, so a server only has these zones with them installed.
 * **Castle Defense prototype (2026-12-11):** the zone control and wall scripts of the client's cut Castle Defense test
   (zone 51, zone control LOT 14231, walls LOTs 17002-17011) are ported as the original scripts do them: two teams
   build castle walls, each built wall scores its team a point a second, the first to 3960 wins, and everyone is asked
