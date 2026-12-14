@@ -21,6 +21,7 @@ namespace GameMessages {
 	struct SetTetherPoint;
 	struct EnableCombatAIComponent;
 	struct ClearThreatList;
+	struct AddThreatRating;
 	struct GetObjectReportInfo;
 	struct CollisionPhantom;
 	struct OffCollisionPhantom;
@@ -316,6 +317,7 @@ public:
 	// A script switches the AI on or off
 	bool MsgEnableCombatAIComponent(GameMessages::EnableCombatAIComponent& msg);
 	bool MsgClearThreatList(GameMessages::ClearThreatList& msg);
+	bool MsgAddThreatRating(GameMessages::AddThreatRating& msg);
 
 	bool GetOutOfCombat() const { return m_OutOfCombat; }
 

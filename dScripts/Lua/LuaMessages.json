@@ -1135,6 +1135,17 @@
 			}
 		},
 		{
+			"lua": "SetPreconditions", "struct": "SetPreconditions", "get": true,
+			"keys": { "Preconditions": { "member": "Preconditions" } }
+		},
+		{
+			"lua": "AddThreatRating", "struct": "AddThreatRating", "get": true,
+			"keys": {
+				"newThreatObjID": { "member": "newThreatObjID", "object": true },
+				"ThreatToAdd": { "member": "ThreatToAdd" }
+			}
+		},
+		{
 			"lua": "AddPetState", "struct": "AddPetState", "get": true,
 			"keys": { "iStateType": { "member": "iStateType" } }
 		},

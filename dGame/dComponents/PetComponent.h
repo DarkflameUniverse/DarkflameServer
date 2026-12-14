@@ -22,6 +22,7 @@ namespace GameMessages {
 	struct GetPetHasState;
 	struct AddPetState;
 	struct RemovePetState;
+	struct SetPreconditions;
 }
 
 /**
@@ -101,6 +102,7 @@ public:
 
 	// State N is bit N - 1 of the status
 	bool MsgGetPetHasState(GameMessages::GetPetHasState& msg);
+	bool MsgSetPreconditions(GameMessages::SetPreconditions& msg);
 	bool MsgAddPetState(GameMessages::AddPetState& msg);
 	bool MsgRemovePetState(GameMessages::RemovePetState& msg);
 
@@ -246,6 +248,9 @@ public:
 	 * @param conditions the preconditions to set
 	 */
 	void SetPreconditions(const std::string& conditions);
+
+	// Whether taming the pet has preconditions
+	bool HasPreconditions() const { return m_Preconditions.has_value(); }
 
 	/**
 	 * Returns the entity that this component belongs to

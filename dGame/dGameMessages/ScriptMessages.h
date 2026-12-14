@@ -603,6 +603,19 @@ namespace GameMessages {
 		bool bEnable{};
 	};
 
+	// The combat AI adds ThreatToAdd to newThreatObjID's threat
+	struct AddThreatRating : public GameMsg {
+		AddThreatRating() : GameMsg(MessageType::Game::ADD_THREAT_RATING) {}
+		LWOOBJID newThreatObjID{};
+		int32_t ThreatToAdd{ 90 };
+	};
+
+	// The pet's taming preconditions (a precondition expression)
+	struct SetPreconditions : public GameMsg {
+		SetPreconditions() : GameMsg(MessageType::Game::SET_PRECONDITIONS) {}
+		std::string Preconditions;
+	};
+
 	// The combat AI forgets every threat
 	struct ClearThreatList : public GameMsg {
 		ClearThreatList() : GameMsg(MessageType::Game::CLEAR_THREAT_LIST) {}

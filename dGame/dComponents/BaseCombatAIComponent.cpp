@@ -72,6 +72,7 @@ BaseCombatAIComponent::BaseCombatAIComponent(Entity* parent, const int32_t compo
 	RegisterMsg(&BaseCombatAIComponent::MsgSetTetherPoint);
 	RegisterMsg(&BaseCombatAIComponent::MsgEnableCombatAIComponent);
 	RegisterMsg(&BaseCombatAIComponent::MsgClearThreatList);
+	RegisterMsg(&BaseCombatAIComponent::MsgAddThreatRating);
 	m_Target = LWOOBJID_EMPTY;
 	m_DirtyStateOrTarget = true;
 	m_State = AiState::spawn;
@@ -1064,6 +1065,12 @@ bool BaseCombatAIComponent::MsgSetTetherPoint(GameMessages::SetTetherPoint& msg)
 
 bool BaseCombatAIComponent::MsgEnableCombatAIComponent(GameMessages::EnableCombatAIComponent& msg) {
 	SetDisabled(!msg.bEnable);
+	return true;
+}
+
+bool BaseCombatAIComponent::MsgAddThreatRating(GameMessages::AddThreatRating& msg) {
+	if (msg.newThreatObjID == LWOOBJID_EMPTY) return false;
+	SetThreat(msg.newThreatObjID, GetThreat(msg.newThreatObjID) + static_cast<float>(msg.ThreatToAdd));
 	return true;
 }
 

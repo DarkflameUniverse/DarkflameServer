@@ -2062,6 +2062,37 @@ namespace {
 		lua_setfield(L, -2, "OwnerID");
 		return 1;
 	}
+	int RequestSetPreconditions(lua_State* L) {
+		GameMessages::SetPreconditions m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "Preconditions", m.Preconditions);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.Preconditions);
+		lua_setfield(L, -2, "Preconditions");
+		return 1;
+	}
+	int RequestAddThreatRating(lua_State* L) {
+		GameMessages::AddThreatRating m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::ReadObject(L, 2, "newThreatObjID", m.newThreatObjID);
+			Lua::Glue::Read(L, 2, "ThreatToAdd", m.ThreatToAdd);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.newThreatObjID);
+		lua_setfield(L, -2, "newThreatObjID");
+		Lua::Glue::Push(L, m.ThreatToAdd);
+		lua_setfield(L, -2, "ThreatToAdd");
+		return 1;
+	}
 	int RequestAddPetState(lua_State* L) {
 		GameMessages::AddPetState m;
 		int64_t target = 0;
@@ -3122,6 +3153,8 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "GetPetID", &RequestGetPetID },
 		{ "GetPetAbilityObject", &RequestGetPetAbilityObject },
 		{ "GetIsPet", &RequestGetIsPet },
+		{ "SetPreconditions", &RequestSetPreconditions },
+		{ "AddThreatRating", &RequestAddThreatRating },
 		{ "AddPetState", &RequestAddPetState },
 		{ "RemovePetState", &RequestRemovePetState },
 		{ "GetPetHasState", &RequestGetPetHasState },

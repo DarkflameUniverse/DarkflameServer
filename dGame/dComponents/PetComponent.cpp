@@ -66,6 +66,7 @@ PetComponent::PetComponent(Entity* parentEntity, const int32_t componentID) : Co
 	RegisterMsg(&PetComponent::MsgGetIsPet);
 	RegisterMsg(&PetComponent::MsgIsPetWild);
 	RegisterMsg(&PetComponent::MsgGetPetHasState);
+	RegisterMsg(&PetComponent::MsgSetPreconditions);
 	RegisterMsg(&PetComponent::MsgAddPetState);
 	RegisterMsg(&PetComponent::MsgRemovePetState);
 	m_Interaction = LWOOBJID_EMPTY;
@@ -1548,6 +1549,11 @@ bool PetComponent::MsgGetIsPet(GameMessages::GetIsPet& msg) {
 
 bool PetComponent::MsgGetPetHasState(GameMessages::GetPetHasState& msg) {
 	msg.bHasState = msg.iStateType >= 1 && msg.iStateType <= 32 && (m_Status & (1u << (msg.iStateType - 1))) != 0;
+	return true;
+}
+
+bool PetComponent::MsgSetPreconditions(GameMessages::SetPreconditions& msg) {
+	SetPreconditions(msg.Preconditions);
 	return true;
 }
 

@@ -2990,3 +2990,32 @@ TEST_F(LuaMessageTests, SetPhysicsVolumeEffectFromAScript) {
 	EXPECT_EQ(phantom->GetDirection(), NiPoint3(0.0f, 50.0f, 0.0f)); // the unit direction times the amount, as live sent it
 	EXPECT_TRUE(phantom->GetPhysicsEffectActive());
 }
+
+// AddThreatRating adds to the combat AI's threat (90 by default); SetPreconditions gives a pet taming preconditions
+TEST_F(LuaMessageTests, AddThreatRatingAndPetPreconditions) {
+	CDClientDatabase::Connect(":memory:");
+	for (const auto* const table : {
+		"ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER)",
+		"Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL)",
+		"BaseCombatAIComponent (id INTEGER, aggroRadius REAL, tetherSpeed REAL, pursuitSpeed REAL, softTetherRadius REAL, hardTetherRadius REAL, minRoundLength REAL, maxRoundLength REAL, combatRoundLength REAL)",
+		"ObjectSkills (objectTemplate INTEGER, skillID INTEGER, castOnType INTEGER, AICombatWeight INTEGER)",
+		"SkillBehavior (skillID INTEGER, behaviorID INTEGER)",
+		"Preconditions (id INTEGER, type INTEGER, targetLOT TEXT, targetCount INTEGER, validContexts INTEGER)",
+		}) {
+		CDClientDatabase::ExecuteDML(std::string("CREATE TABLE IF NOT EXISTS ") + table + ";");
+	}
+	auto* const combat = object->AddComponent<BaseCombatAIComponent>(-1);
+	auto* const pet = other->AddComponent<PetComponent>(-1);
+	ASSERT_FALSE(pet->HasPreconditions());
+	auto* const script = Attach("L_Threat", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:AddThreatRating{ newThreatObjID = player, ThreatToAdd = 100 }
+self:AddThreatRating{ newThreatObjID = player }
+GAMEOBJ:GetObjectByID('1152921504606847074'):SetPreconditions{ Preconditions = "358" }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(combat->GetThreat(PLAYER), 190.0f);
+	EXPECT_TRUE(pet->HasPreconditions());
+}
