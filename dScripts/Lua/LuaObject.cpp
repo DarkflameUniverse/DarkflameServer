@@ -475,6 +475,35 @@ namespace {
 		return 0;
 	}
 
+	// RotateObject{ rotation }: turns the object by those angles (radians about x, y and z) from where it faces now, sent
+	// with its next serialization
+	int MethodRotateObject(lua_State* L) {
+		CheckProxy(L, 1);
+		auto* const entity = Lua::Object::ToEntity(L, 1);
+		if (!entity || !lua_istable(L, 2)) return 0;
+		NiPoint3 turn = NiPoint3Constant::ZERO;
+		Lua::Glue::Read(L, 2, "rotation", turn);
+		entity->SetRotation(QuatUtils::FromEuler(QuatUtils::Euler(entity->GetRotation()) + turn));
+		Game::entityManager->SerializeEntity(entity);
+		return 0;
+	}
+
+	// SetParentObj{ objIDParent, bSetToSelf }: who the object works for (what it kills counts for its parent); with
+	// bSetToSelf, or no parent, it works for itself again
+	int MethodSetParentObj(lua_State* L) {
+		CheckProxy(L, 1);
+		auto* const entity = Lua::Object::ToEntity(L, 1);
+		if (!entity) return 0;
+		LWOOBJID parent = LWOOBJID_EMPTY;
+		bool toSelf = false;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::ReadObject(L, 2, "objIDParent", parent);
+			Lua::Glue::Read(L, 2, "bSetToSelf", toSelf);
+		}
+		entity->SetOwnerOverride(toSelf || parent == entity->GetObjectID() ? LWOOBJID_EMPTY : parent);
+		return 0;
+	}
+
 	int MethodPropertyGetState(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const property = PropertyManagementComponent::Instance();
@@ -670,6 +699,8 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "SetPhysicsVolumeEffectStatus", &MethodSetPhysicsVolumeEffectStatus },
 		{ "GetHolidayEvent", &MethodGetHolidayEvent },
 		{ "ConfigureRacingControl", &MethodConfigureRacingControl },
+		{ "RotateObject", &MethodRotateObject },
+		{ "SetParentObj", &MethodSetParentObj },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },

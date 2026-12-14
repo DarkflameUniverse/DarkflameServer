@@ -1485,7 +1485,7 @@
 			}
 		},
 		{
-			"lua": "ShootingGalleryFire", "struct": "ShootingGalleryFire", "callback": true,
+			"lua": "ShootingGalleryFire", "struct": "ShootingGalleryFire", "callback": true, "send": true, "route": "server",
 			"keys": {
 				"targetPos": { "member": "targetPos" },
 				"x": { "member": "rotation.x" },

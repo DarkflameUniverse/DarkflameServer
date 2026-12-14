@@ -2737,6 +2737,17 @@ namespace {
 		Lua::Glue::Push(L, m.rotation.w);
 		lua_setfield(L, -2, "w");
 	}
+	void ReadShootingGalleryFire(lua_State* L, int32_t table, GameMessages::ShootingGalleryFire& m) {
+		Lua::Glue::Read(L, table, "targetPos", m.targetPos);
+		Lua::Glue::Read(L, table, "x", m.rotation.x);
+		Lua::Glue::Read(L, table, "y", m.rotation.y);
+		Lua::Glue::Read(L, table, "z", m.rotation.z);
+		Lua::Glue::Read(L, table, "w", m.rotation.w);
+	}
+	int SendShootingGalleryFire(lua_State* L) {
+		GameMessages::ShootingGalleryFire m;
+		return Lua::Messages::SendFromLua(L, m, &ReadShootingGalleryFire, Lua::Messages::Route::SERVER);
+	}
 	void PushPlayerReady(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::PlayerReady>&>(base);
 		const auto& m = e.msg;
@@ -3431,6 +3442,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "ChangeIdleFlags", &SendChangeIdleFlags },
 		{ "PreloadAnimation", &SendPreloadAnimation },
 		{ "SetCurrency", &SendSetCurrency },
+		{ "ShootingGalleryFire", &SendShootingGalleryFire },
 		{ "CheckUseRequirements", &RequestCheckUseRequirements },
 		{ "DoCalculateActivityRating", &RequestDoCalculateActivityRating },
 		{ "IsPetWild", &RequestIsPetWild },

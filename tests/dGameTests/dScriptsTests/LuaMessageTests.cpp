@@ -3262,3 +3262,37 @@ TEST_F(LuaMessageTests, ConfigureRacingControlSendsTypedSettings) {
 	EXPECT_TRUE(sawFloat);
 }
 
+// RotateObject turns the object from where it faces; SetParentObj makes another object its owner, bSetToSelf undoes it
+TEST_F(LuaMessageTests, RotateObjectAndSetParentObj) {
+	object->AddComponent<SimplePhysicsComponent>(-1);
+	object->SetRotation(QuatUtils::IDENTITY);
+	auto* const script = Attach("L_RotateParent", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+self:RotateObject{ rotation = { x = 0, y = math.rad(90), z = 0 } }
+self:SetParentObj{ objIDParent = GAMEOBJ:GetObjectByID('1152921504606847074') }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_NEAR(QuatUtils::Euler(object->GetRotation()).y, 1.5708f, 1e-3f);
+	EXPECT_EQ(object->GetOwner(), other.get());
+	Call(*script, "self:SetParentObj{ bSetToSelf = true }");
+	EXPECT_EQ(object->GetOwner(), object.get());
+}
+
+// ShootingGalleryFire from a script reaches the target's handlers as a server message
+TEST_F(LuaMessageTests, ShootingGalleryFireFromAScript) {
+	bool fromServer = false;
+	NiPoint3 target{};
+	other->RegisterMsg(MessageType::Game::SHOOTING_GALLERY_FIRE, [&](GameMessages::GameMsg& msg) {
+		auto& event = static_cast<GameMessages::ShootingGalleryFireEvent&>(msg);
+		fromServer = !event.IsFromClient();
+		target = event.msg.targetPos;
+		return true;
+	});
+	auto* const script = Attach("L_SgFire", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(GAMEOBJ:GetObjectByID('1152921504606847074'):ShootingGalleryFire{ targetPos = { x = 1, y = 2, z = 3 } })");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(fromServer);
+	EXPECT_EQ(target, NiPoint3(1, 2, 3));
+}
