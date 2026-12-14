@@ -3437,3 +3437,25 @@ self:DropCurrency{ iAmount = 5 }
 	EXPECT_TRUE(SentGameMessages<GameMessages::DropClientLoot>(sent).empty());
 }
 
+// GetCollisionGroup answers with the physics' group; GetParallelPosition moves the offset into the reference's frame;
+// ChatMessageForZone with no behavior models does nothing
+TEST_F(LuaMessageTests, CollisionGroupParallelPositionAndZoneChat) {
+	other->AddComponent<SimplePhysicsComponent>(-1)->SetCollisionGroup(12);
+	object->AddComponent<SimplePhysicsComponent>(-1);
+	object->SetPosition(NiPoint3(10, 0, 10));
+	object->SetRotation(QuatUtils::FromEuler(NiPoint3(0, 1.5707963f, 0)));
+	auto* const script = Attach("L_GroupParallel", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+self:SetVar("group", GAMEOBJ:GetObjectByID('1152921504606847074'):GetCollisionGroup().colGroup)
+local pos = self:GetParallelPosition{ referenceObject = self, offset = { x = 0, y = 1, z = 2 } }.newPosition
+self:SetVar("pos", string.format("pos %.2f,%.2f,%.2f", pos.x, pos.y, pos.z))
+self:ChatMessageForZone{ strMessage = "s3kratK1ttN", senderID = 0 }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<uint64_t>(u"group"), 12u);
+	const auto forward = QuatUtils::Forward(object->GetRotation());
+	char expected[64];
+	std::snprintf(expected, sizeof(expected), "pos %.2f,%.2f,%.2f", 10 + forward.x * 2, 1 + forward.y * 2, 10 + forward.z * 2);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"pos"), GeneralUtils::ASCIIToUTF16(expected));
+}

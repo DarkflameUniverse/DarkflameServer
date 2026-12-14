@@ -58,6 +58,7 @@ PhysicsComponent::PhysicsComponent(Entity* parent, const int32_t componentID) : 
 	RegisterMsg(&PhysicsComponent::OnGetPosition);
 	RegisterMsg(&PhysicsComponent::MsgGetObjectDirectionVectors);
 	RegisterMsg(&PhysicsComponent::MsgGetForwardVector);
+	RegisterMsg(&PhysicsComponent::MsgGetCollisionGroup);
 }
 
 // The PhysicsComponent row's collision group
@@ -409,6 +410,11 @@ bool PhysicsComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& 
 
 bool PhysicsComponent::MsgGetForwardVector(GameMessages::GetForwardVector& msg) {
 	msg.niForwardVector = QuatUtils::Forward(m_Rotation);
+	return true;
+}
+
+bool PhysicsComponent::MsgGetCollisionGroup(GameMessages::GetCollisionGroup& msg) {
+	msg.colGroup = m_CollisionGroup;
 	return true;
 }
 

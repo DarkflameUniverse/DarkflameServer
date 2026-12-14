@@ -447,6 +447,12 @@ namespace GameMessages {
 		NiPoint3 niForwardVector{}; // returned
 	};
 
+	// The physics answers with its collision group
+	struct GetCollisionGroup : public GameMsg {
+		GetCollisionGroup() : GameMsg(MessageType::Game::GET_COLLISION_GROUP) {}
+		int32_t colGroup{}; // returned
+	};
+
 	// Whether the object has a component of type iComponent
 	struct HasComponentType : public GameMsg {
 		HasComponentType() : GameMsg(MessageType::Game::HAS_COMPONENT_TYPE) {}

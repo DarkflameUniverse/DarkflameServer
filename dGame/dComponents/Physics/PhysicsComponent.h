@@ -13,6 +13,7 @@ namespace GameMessages {
 	struct GetPosition;
 	struct GetObjectDirectionVectors;
 	struct GetForwardVector;
+	struct GetCollisionGroup;
 };
 
 namespace Raknet {
@@ -90,6 +91,7 @@ protected:
 	bool OnGetPosition(GameMessages::GetPosition& msg);
 	bool MsgGetObjectDirectionVectors(GameMessages::GetObjectDirectionVectors& msg);
 	bool MsgGetForwardVector(GameMessages::GetForwardVector& msg);
+	bool MsgGetCollisionGroup(GameMessages::GetCollisionGroup& msg);
 
 	NiPoint3 m_Position;
 

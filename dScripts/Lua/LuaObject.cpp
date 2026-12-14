@@ -31,6 +31,7 @@
 #include "QuickBuildComponent.h"
 #include "HolidayEvents.h"
 #include "CharacterComponent.h"
+#include "ModelComponent.h"
 #include "DestroyableComponent.h"
 #include "GameMessages.h"
 
@@ -575,6 +576,45 @@ namespace {
 		return 0;
 	}
 
+	// GetParallelPosition{ referenceObject, offset }: newPosition, the reference object's position (the object's own
+	// when not given) moved by offset in its frame: x to its right, y up, z forward
+	int MethodGetParallelPosition(lua_State* L) {
+		CheckProxy(L, 1);
+		const Entity* reference = Lua::Object::ToEntity(L, 1);
+		NiPoint3 offset = NiPoint3Constant::ZERO;
+		if (lua_istable(L, 2)) {
+			Entity* given = nullptr;
+			Lua::Glue::ReadObject(L, 2, "referenceObject", given);
+			if (given) reference = given;
+			Lua::Glue::Read(L, 2, "offset", offset);
+		}
+		NiPoint3 position = NiPoint3Constant::ZERO;
+		if (reference) {
+			const auto rotation = reference->GetRotation();
+			position = reference->GetPosition() + NiPoint3(QuatUtils::Right(rotation)) * offset.x + NiPoint3(QuatUtils::Up(rotation)) * offset.y +
+				NiPoint3(QuatUtils::Forward(rotation)) * offset.z;
+		}
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, position);
+		lua_setfield(L, -2, "newPosition");
+		return 1;
+	}
+
+	// ChatMessageForZone{ strMessage, senderID }: every behavior model in the world hears it as chat (what their
+	// "on chat message" blocks wait for)
+	int MethodChatMessageForZone(lua_State* L) {
+		CheckProxy(L, 1);
+		if (!Game::entityManager || !lua_istable(L, 2)) return 0;
+		std::string message;
+		LWOOBJID sender = LWOOBJID_EMPTY;
+		Lua::Glue::Read(L, 2, "strMessage", message);
+		Lua::Glue::ReadObject(L, 2, "senderID", sender);
+		for (auto* const model : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::MODEL)) {
+			if (auto* const modelComponent = model->GetComponent<ModelComponent>()) modelComponent->OnChatMessageReceived(message, sender);
+		}
+		return 0;
+	}
+
 	int MethodPropertyGetState(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const property = PropertyManagementComponent::Instance();
@@ -776,6 +816,8 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "DropCurrency", &MethodDropCurrency },
 		{ "GetLocationsVisited", &MethodGetLocationsVisited },
 		{ "ModifyImagination", &MethodModifyImagination },
+		{ "GetParallelPosition", &MethodGetParallelPosition },
+		{ "ChatMessageForZone", &MethodChatMessageForZone },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },

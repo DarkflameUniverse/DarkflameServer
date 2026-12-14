@@ -1489,6 +1489,19 @@ namespace {
 		GameMessages::SetFaction m;
 		return Lua::Messages::SendFromLua(L, m, &ReadSetFaction, Lua::Messages::Route::BROADCAST);
 	}
+	int RequestGetCollisionGroup(lua_State* L) {
+		GameMessages::GetCollisionGroup m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.colGroup);
+		lua_setfield(L, -2, "colGroup");
+		return 1;
+	}
 	int RequestGetForwardVector(lua_State* L) {
 		GameMessages::GetForwardVector m;
 		int64_t target = 0;
@@ -3435,6 +3448,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetArmor", &SendSetArmor },
 		{ "GetMaxArmor", &RequestGetMaxArmor },
 		{ "SetFaction", &SendSetFaction },
+		{ "GetCollisionGroup", &RequestGetCollisionGroup },
 		{ "GetForwardVector", &RequestGetForwardVector },
 		{ "HasComponentType", &RequestHasComponentType },
 		{ "TeamGetSize", &RequestTeamGetSize },

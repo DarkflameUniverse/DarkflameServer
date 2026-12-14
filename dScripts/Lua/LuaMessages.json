@@ -858,6 +858,10 @@
 			"keys": { "faction": { "member": "factionID" } }
 		},
 		{
+			"lua": "GetCollisionGroup", "struct": "GetCollisionGroup", "get": true,
+			"keys": { "colGroup": { "member": "colGroup", "out": true } }
+		},
+		{
 			"lua": "GetForwardVector", "struct": "GetForwardVector", "get": true,
 			"keys": { "niForwardVector": { "member": "niForwardVector", "out": true } }
 		},
