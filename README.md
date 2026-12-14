@@ -627,7 +627,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   SetParentObj and ShootingGalleryFire. Fourth wave: scripts hear NotifyCombatAIStateChange and
   PlayerRailArrivedNotification; new calls SetAngularVelocity, EmotePlayed, OrientToAngle, VehicleLockInput, Smash,
   RollCurrency, DropCurrency, GetLocationsVisited, ModifyImagination, GetCollisionGroup, GetParallelPosition and
-  ChatMessageForZone.
+  ChatMessageForZone. Fifth wave: scripts hear RebuildCancel; new calls IsObjectSmashable and ClearInventory;
+  SetParentObj{ bSetToSelf } also takes the object out of its spawning parent's children.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
