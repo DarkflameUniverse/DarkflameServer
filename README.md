@@ -297,7 +297,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   (scripts\ai\WILD\L_GP_*.lua, LOTs 5850-5951) are ported as the original scripts do them: the console and six
   category controls load their piece sets one piece at a time, the place pieces and trash move the next piece, reset
   clears them, and the bouncers, fans and crate push players. The test map is not in the client, so a server only has
-  the prototype with its map installed.
+  the prototype with its map installed. Its client scripts add and cast their own speed skills (66 setup, 170 play,
+  174 normal), which the server never hears of: using a control or play lets the player start that speed once at it,
+  and the normal speed at a stop button or reset. The play buttons have only a client script, so an object whose
+  ScriptComponent row has no server script runs a server part when one is ported for its client script.
 * **Ninjago property zones (2026-12-10):** the four Ninjago properties (2050 earth, 2051 ice, 2052 lightning, 2053
   fire), whose zone, property template, entrance and launcher rows are in the client, have ghosting off like the other
   property zones, and the earth plaque's L_PROPERTY_PLAGUE, a script no client has, runs nothing. The maps and the
