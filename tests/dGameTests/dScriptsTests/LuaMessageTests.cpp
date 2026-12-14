@@ -2825,3 +2825,17 @@ TEST_F(LuaMessageTests, CreatePositionStringReadsBackAsThePosition) {
 	EXPECT_EQ(pos->y, -2.0f);
 	EXPECT_EQ(pos->z, 300.25f);
 }
+
+// onCastSkill hears the skill the object cast
+TEST_F(LuaMessageTests, CastSkillReachesTheScript) {
+	auto* const script = Attach("L_CastHeard", R"(
+function onCastSkill(self, msg) self:SetVar("cast", msg.skillID) end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::CastSkill cast;
+	cast.target = OBJECT;
+	cast.skillID = 1234;
+	object->HandleMsg(cast);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<uint64_t>(u"cast"), 1234u);
+}

@@ -796,6 +796,12 @@ namespace {
 		GameMessages::CastSkillRequest m;
 		return Lua::Messages::SendFromLua(L, m, &ReadCastSkill, Lua::Messages::Route::BROADCAST, &Lua::Messages::CastSkillFromLua);
 	}
+	void PushCastSkill(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::CastSkill&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.skillID);
+		lua_setfield(L, -2, "skillID");
+	}
 	void ReadFollowWaypoints(lua_State* L, int32_t table, GameMessages::FollowWaypoints& m) {
 		Lua::Glue::Read(L, table, "bPaused", m.bPaused);
 		Lua::Glue::Read(L, table, "bUseNewPath", m.bUseNewPath);
@@ -2860,6 +2866,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::UPDATE_MISSION_TASK, "onUpdateMissionTask", &PushUpdateMissionTask },
 		{ MessageType::Game::CHOICEBUILD_COMPLETE, "onChoicebuildComplete", &PushChoicebuildComplete },
 		{ MessageType::Game::CHILD_LOADED, "onChildLoaded", &PushChildLoaded },
+		{ MessageType::Game::CAST_SKILL, "onCastSkill", &PushCastSkill },
 		{ MessageType::Game::ACTIVITY_TIMER_UPDATE, "onActivityTimerUpdate", &PushActivityTimerUpdate },
 		{ MessageType::Game::ACTIVITY_TIMER_DONE, "onActivityTimerDone", &PushActivityTimerDone },
 		{ MessageType::Game::FIRE_EVENT, "onFireEvent", &PushFireEvent },

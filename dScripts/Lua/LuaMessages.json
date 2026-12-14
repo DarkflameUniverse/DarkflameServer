@@ -423,6 +423,10 @@
 			}
 		},
 		{
+			"lua": "CastSkill", "struct": "CastSkill", "callback": true,
+			"keys": { "skillID": { "member": "skillID" } }
+		},
+		{
 			"lua": "FollowWaypoints", "struct": "FollowWaypoints", "send": true,
 			"keys": {
 				"bPaused": { "member": "bPaused" },
