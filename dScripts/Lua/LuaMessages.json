@@ -1285,7 +1285,27 @@
 			"keys": {
 				"iButton": { "member": "iButton" },
 				"identifier": { "member": "identifier" },
-				"userData": { "member": "userData" }
+				"userData": { "member": "userData" },
+				"sender": { "member": "sender", "object": true, "event": true }
+			}
+		},
+		{
+			"lua": "ChoiceBoxRespond", "struct": "ChoiceBoxRespond", "callback": true,
+			"keys": {
+				"iButton": { "member": "iButton" },
+				"identifier": { "member": "identifier" },
+				"buttonIdentifier": { "member": "buttonIdentifier" },
+				"sender": { "member": "sender", "object": true, "event": true }
+			}
+		},
+		{
+			"lua": "CinematicUpdate", "struct": "CinematicUpdate", "callback": true,
+			"keys": {
+				"pathName": { "member": "pathName" },
+				"event": { "member": "event", "name": true },
+				"waypoint": { "member": "waypoint" },
+				"pathTime": { "member": "pathTime" },
+				"overallTime": { "member": "overallTime" }
 			}
 		},
 		{

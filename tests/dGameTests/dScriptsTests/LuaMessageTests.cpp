@@ -40,6 +40,7 @@
 #include "PhantomPhysicsComponent.h"
 #include "InventoryComponent.h"
 #include "Item.h"
+#include "eCinematicEvent.h"
 #include "eControlScheme.h"
 #include "ePhysicsEffectType.h"
 #include "TriggerComponent.h"
@@ -3049,4 +3050,35 @@ self:CommandPet{ iPetCommandType = 6, ObjIDSource = player }
 	EXPECT_PACKET_EQ(StructPacket(scheme), PacketTestUtils::FromCapture(sent[0]));
 	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
 	EXPECT_EQ(heard, "6," + std::to_string(PLAYER));
+}
+
+// MessageBoxRespond and ChoiceBoxRespond carry the player that answered as sender; onCinematicUpdate gets the event by
+// name
+TEST_F(LuaMessageTests, BoxAnswersAndCinematicUpdate) {
+	auto* const script = Attach("L_Boxes", R"(
+local function note(self, text) self:SetVar("heard", (self:GetVar("heard") or "") .. text .. ";") end
+function onMessageBoxRespond(self, msg) note(self, "box " .. msg.iButton .. " " .. msg.sender:GetID()) end
+function onChoiceBoxRespond(self, msg) note(self, "choice " .. msg.buttonIdentifier .. " " .. msg.sender:GetID()) end
+function onCinematicUpdate(self, msg) note(self, "cine " .. msg.event .. " " .. msg.pathName) end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond> box;
+	box.target = OBJECT;
+	box.sender = player.get();
+	box.msg.iButton = 1;
+	object->HandleMsg(box);
+	GameMessages::NetGameMsgEvent<GameMessages::ChoiceBoxRespond> choice;
+	choice.target = OBJECT;
+	choice.sender = player.get();
+	choice.sysAddr = ClientAddress(); // a choice box only takes a client's answer
+	choice.msg.buttonIdentifier = u"zone_1100";
+	object->HandleMsg(choice);
+	GameMessages::NetGameMsgEvent<GameMessages::CinematicUpdate> cine;
+	cine.target = OBJECT;
+	cine.msg.event = eCinematicEvent::ENDED;
+	cine.msg.pathName = u"Cam1";
+	object->HandleMsg(cine);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	const auto id = std::to_string(PLAYER);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16("box 1 " + id + ";choice zone_1100 " + id + ";cine ENDED Cam1;"));
 }

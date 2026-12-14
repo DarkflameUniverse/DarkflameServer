@@ -589,7 +589,9 @@ namespace {
 		return Lua::Messages::SendFromLua(L, m, &ReadSetFlag, Lua::Messages::Route::SERVER);
 	}
 	void PushDie(lua_State* L, const GameMessages::GameMsg& base) {
-		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::Die>&>(base).msg;
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::Die>&>(base);
+		const auto& m = e.msg;
+		(void)e;
 		lua_createtable(L, 0, 9);
 		Lua::Glue::Push(L, m.killType);
 		lua_setfield(L, -2, "killType");
@@ -1242,7 +1244,9 @@ namespace {
 		return Lua::Messages::SendFromLua(L, m, &ReadRemoveItemFromInventory, Lua::Messages::Route::SERVER);
 	}
 	void PushNotifyObject(lua_State* L, const GameMessages::GameMsg& base) {
-		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::NotifyObject>&>(base).msg;
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::NotifyObject>&>(base);
+		const auto& m = e.msg;
+		(void)e;
 		lua_createtable(L, 0, 4);
 		Lua::Glue::Push(L, m.name);
 		lua_setfield(L, -2, "name");
@@ -1681,7 +1685,9 @@ namespace {
 		return Lua::Messages::SendFromLua(L, m, &ReadTransferToZone, Lua::Messages::Route::BROADCAST, &Lua::Messages::TransferToZoneFromLua);
 	}
 	void PushRequestActivityEnter(lua_State* L, const GameMessages::GameMsg& base) {
-		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::RequestActivityEnter>&>(base).msg;
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::RequestActivityEnter>&>(base);
+		const auto& m = e.msg;
+		(void)e;
 		lua_createtable(L, 0, 2);
 		Lua::Glue::Push(L, m.bStart);
 		lua_setfield(L, -2, "bStart");
@@ -2273,7 +2279,9 @@ namespace {
 		return 1;
 	}
 	void PushRequestActivityExit(lua_State* L, const GameMessages::GameMsg& base) {
-		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::RequestActivityExit>&>(base).msg;
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::RequestActivityExit>&>(base);
+		const auto& m = e.msg;
+		(void)e;
 		lua_createtable(L, 0, 2);
 		Lua::Glue::Push(L, m.bUserCancel);
 		lua_setfield(L, -2, "bUserCancel");
@@ -2289,7 +2297,9 @@ namespace {
 		return Lua::Messages::SendFromLua(L, m, &ReadRequestActivityExit, Lua::Messages::Route::SERVER);
 	}
 	void PushUse(lua_State* L, const GameMessages::GameMsg& base) {
-		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::RequestUse>&>(base).msg;
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::RequestUse>&>(base);
+		const auto& m = e.msg;
+		(void)e;
 		lua_createtable(L, 0, 6);
 		Lua::Glue::PushObject(L, m.target);
 		lua_setfield(L, -2, "user");
@@ -2305,7 +2315,9 @@ namespace {
 		lua_setfield(L, -2, "multiInteractType");
 	}
 	void PushRebuildNotifyState(lua_State* L, const GameMessages::GameMsg& base) {
-		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::RebuildNotifyState>&>(base).msg;
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::RebuildNotifyState>&>(base);
+		const auto& m = e.msg;
+		(void)e;
 		lua_createtable(L, 0, 3);
 		Lua::Glue::Push(L, m.state);
 		lua_setfield(L, -2, "iState");
@@ -2315,13 +2327,17 @@ namespace {
 		lua_setfield(L, -2, "player");
 	}
 	void PushPlayerLoaded(lua_State* L, const GameMessages::GameMsg& base) {
-		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::PlayerLoaded>&>(base).msg;
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::PlayerLoaded>&>(base);
+		const auto& m = e.msg;
+		(void)e;
 		lua_createtable(L, 0, 1);
 		Lua::Glue::PushObject(L, m.playerID);
 		lua_setfield(L, -2, "playerID");
 	}
 	void PushFireEventServerSide(lua_State* L, const GameMessages::GameMsg& base) {
-		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::FireEventServerSide>&>(base).msg;
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::FireEventServerSide>&>(base);
+		const auto& m = e.msg;
+		(void)e;
 		lua_createtable(L, 0, 5);
 		Lua::Glue::PushObject(L, m.senderID);
 		lua_setfield(L, -2, "senderID");
@@ -2335,14 +2351,48 @@ namespace {
 		lua_setfield(L, -2, "param3");
 	}
 	void PushMessageBoxRespond(lua_State* L, const GameMessages::GameMsg& base) {
-		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>&>(base).msg;
-		lua_createtable(L, 0, 3);
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>&>(base);
+		const auto& m = e.msg;
+		(void)e;
+		lua_createtable(L, 0, 4);
 		Lua::Glue::Push(L, m.iButton);
 		lua_setfield(L, -2, "iButton");
 		Lua::Glue::Push(L, m.identifier);
 		lua_setfield(L, -2, "identifier");
 		Lua::Glue::Push(L, m.userData);
 		lua_setfield(L, -2, "userData");
+		Lua::Glue::PushObject(L, e.sender);
+		lua_setfield(L, -2, "sender");
+	}
+	void PushChoiceBoxRespond(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::ChoiceBoxRespond>&>(base);
+		const auto& m = e.msg;
+		(void)e;
+		lua_createtable(L, 0, 4);
+		Lua::Glue::Push(L, m.iButton);
+		lua_setfield(L, -2, "iButton");
+		Lua::Glue::Push(L, m.identifier);
+		lua_setfield(L, -2, "identifier");
+		Lua::Glue::Push(L, m.buttonIdentifier);
+		lua_setfield(L, -2, "buttonIdentifier");
+		Lua::Glue::PushObject(L, e.sender);
+		lua_setfield(L, -2, "sender");
+	}
+	void PushCinematicUpdate(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::CinematicUpdate>&>(base);
+		const auto& m = e.msg;
+		(void)e;
+		lua_createtable(L, 0, 5);
+		Lua::Glue::Push(L, m.pathName);
+		lua_setfield(L, -2, "pathName");
+		Lua::Glue::Push(L, std::string(magic_enum::enum_name(m.event)));
+		lua_setfield(L, -2, "event");
+		Lua::Glue::Push(L, m.waypoint);
+		lua_setfield(L, -2, "waypoint");
+		Lua::Glue::Push(L, m.pathTime);
+		lua_setfield(L, -2, "pathTime");
+		Lua::Glue::Push(L, m.overallTime);
+		lua_setfield(L, -2, "overallTime");
 	}
 	void PushOffCollisionPhantom(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& m = static_cast<const GameMessages::OffCollisionPhantom&>(base);
@@ -2351,7 +2401,9 @@ namespace {
 		lua_setfield(L, -2, "objectID");
 	}
 	void PushMissionDialogueOK(lua_State* L, const GameMessages::GameMsg& base) {
-		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::MissionDialogueOK>&>(base).msg;
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::MissionDialogueOK>&>(base);
+		const auto& m = e.msg;
+		(void)e;
 		lua_createtable(L, 0, 4);
 		Lua::Glue::PushObject(L, m.responder);
 		lua_setfield(L, -2, "responder");
@@ -2559,7 +2611,9 @@ namespace {
 		lua_setfield(L, -2, "casterID");
 	}
 	void PushShootingGalleryFire(lua_State* L, const GameMessages::GameMsg& base) {
-		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::ShootingGalleryFire>&>(base).msg;
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::ShootingGalleryFire>&>(base);
+		const auto& m = e.msg;
+		(void)e;
 		lua_createtable(L, 0, 5);
 		Lua::Glue::Push(L, m.targetPos);
 		lua_setfield(L, -2, "targetPos");
@@ -2573,7 +2627,9 @@ namespace {
 		lua_setfield(L, -2, "w");
 	}
 	void PushPlayerReady(lua_State* L, const GameMessages::GameMsg& base) {
-		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::PlayerReady>&>(base).msg;
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::PlayerReady>&>(base);
+		const auto& m = e.msg;
+		(void)e;
 		lua_createtable(L, 0, 0);
 	}
 	void PushZoneLoadedInfo(lua_State* L, const GameMessages::GameMsg& base) {
@@ -2728,7 +2784,9 @@ namespace {
 		lua_setfield(L, -2, "childID");
 	}
 	void PushHasBeenCollected(lua_State* L, const GameMessages::GameMsg& base) {
-		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::HasBeenCollected>&>(base).msg;
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::HasBeenCollected>&>(base);
+		const auto& m = e.msg;
+		(void)e;
 		lua_createtable(L, 0, 1);
 		Lua::Glue::PushObject(L, m.playerID);
 		lua_setfield(L, -2, "playerID");
@@ -2946,7 +3004,9 @@ namespace {
 		return 1;
 	}
 	void PushActivityStateChangeRequest(lua_State* L, const GameMessages::GameMsg& base) {
-		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::ActivityStateChangeRequest>&>(base).msg;
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::ActivityStateChangeRequest>&>(base);
+		const auto& m = e.msg;
+		(void)e;
 		lua_createtable(L, 0, 4);
 		Lua::Glue::Push(L, m.stringValue);
 		lua_setfield(L, -2, "wsStringValue");
@@ -2958,7 +3018,9 @@ namespace {
 		lua_setfield(L, -2, "i64ObjID");
 	}
 	void PushNotifyPetTamingMinigame(lua_State* L, const GameMessages::GameMsg& base) {
-		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::NotifyPetTamingMinigame>&>(base).msg;
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::NotifyPetTamingMinigame>&>(base);
+		const auto& m = e.msg;
+		(void)e;
 		lua_createtable(L, 0, 7);
 		Lua::Glue::Push(L, m.notifyType);
 		lua_setfield(L, -2, "notifyType");
@@ -3005,6 +3067,8 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::PLAYER_LOADED, "onPlayerLoaded", &PushPlayerLoaded },
 		{ MessageType::Game::FIRE_EVENT_SERVER_SIDE, "onFireEventServerSide", &PushFireEventServerSide },
 		{ MessageType::Game::MESSAGE_BOX_RESPOND, "onMessageBoxRespond", &PushMessageBoxRespond },
+		{ MessageType::Game::CHOICE_BOX_RESPOND, "onChoiceBoxRespond", &PushChoiceBoxRespond },
+		{ MessageType::Game::CINEMATIC_UPDATE, "onCinematicUpdate", &PushCinematicUpdate },
 		{ MessageType::Game::OFF_COLLISION_PHANTOM, "onOffCollisionPhantom", &PushOffCollisionPhantom },
 		{ MessageType::Game::MISSION_DIALOGUE_OK, "onMissionDialogueOK", &PushMissionDialogueOK },
 		{ MessageType::Game::ON_HIT, "onOnHit", &PushOnHit },

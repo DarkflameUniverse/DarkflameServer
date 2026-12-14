@@ -224,14 +224,16 @@ def lua_glue():
 		members = all_members(st) + ["target"]
 		keys = msg.get("keys", {})
 		for key, field in keys.items():
-			if field["member"].split(".")[0] not in members:
+			if not field.get("event") and field["member"].split(".")[0] not in members:
 				raise SystemExit(f"LuaMessages.json: {name}.{key}: GameMessages::{short} has no member {field['member']}")
 		qualified = f"GameMessages::{short}"
 		if msg.get("callback"):
 			lines.append(f"\tvoid Push{name}(lua_State* L, const GameMessages::GameMsg& base) {{")
 			if st["base"] == "NetGameMsg":
 				# A wire message reaches handlers wrapped in its NetGameMsgEvent
-				lines.append(f"\t\tconst auto& m = static_cast<const GameMessages::NetGameMsgEvent<{qualified}>&>(base).msg;")
+				lines.append(f"\t\tconst auto& e = static_cast<const GameMessages::NetGameMsgEvent<{qualified}>&>(base);")
+				lines.append("\t\tconst auto& m = e.msg;")
+				lines.append("\t\t(void)e;")
 			else:
 				lines.append(f"\t\tconst auto& m = static_cast<const {qualified}&>(base);")
 			lines.append(f"\t\tlua_createtable(L, 0, {len(keys)});")
@@ -241,7 +243,13 @@ def lua_glue():
 				indent = "\t\t\t" if field.get("if") else "\t\t"
 				if field.get("if"):
 					lines.append(f"\t\tif ({field['if']}) {{")
-				lines.append(f"{indent}Lua::Glue::{push}(L, m.{field['member']});")
+				# "event": the key is the event's (the wire message's NetGameMsgEvent, e.g. its sender), not the message's
+				source = "e" if field.get("event") else "m"
+				value = f"{source}.{field['member']}"
+				# "name": an enum the script compares by name ("ENDED"), not by number
+				if field.get("name"):
+					value = f"std::string(magic_enum::enum_name({value}))"
+				lines.append(f"{indent}Lua::Glue::{push}(L, {value});")
 				lines.append(f"{indent}lua_setfield(L, -2, \"{key}\");")
 				if field.get("if"):
 					lines.append("\t\t}")
