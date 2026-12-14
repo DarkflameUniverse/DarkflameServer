@@ -106,6 +106,7 @@
 
 #include "CDComponentsRegistryTable.h"
 #include "CDObjectsTable.h"
+#include "CDLevelProgressionLookupTable.h"
 #include "eItemType.h"
 #include "Lxfml.h"
 #include "Sd0.h"
@@ -5317,8 +5318,16 @@ void GameMessages::HandleNotifyServerLevelProcessingComplete(RakNet::BitStream& 
 	auto* character = entity->GetComponent<CharacterComponent>();
 	if (!character) return;
 
+	// The client sends this when it thinks it has leveled up, so only level up if the server agrees the uscore is high enough.
+	const auto nextLevel = levelComp->GetLevel() + 1;
+	const auto nextLevelInfo = CDClientManager::GetTable<CDLevelProgressionLookupTable>()->Query([nextLevel](const CDLevelProgressionLookup& entry) { return entry.id == nextLevel; });
+	if (nextLevelInfo.empty() || character->GetUScore() < nextLevelInfo.front().requiredUScore) {
+		LOG("Player %llu requested level up to %i without enough uscore (%lld). Ignoring.", entity->GetObjectID(), nextLevel, character->GetUScore());
+		return;
+	}
+
 	//Update our character's level in memory:
-	levelComp->SetLevel(levelComp->GetLevel() + 1);
+	levelComp->SetLevel(nextLevel);
 
 	levelComp->HandleLevelUp();
 
