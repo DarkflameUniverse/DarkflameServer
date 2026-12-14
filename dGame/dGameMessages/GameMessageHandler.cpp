@@ -121,6 +121,7 @@ namespace {
 		{ START_SERVER_PET_MINIGAME_TIMER, Receive<StartServerPetMinigameTimer>() },
 		{ CLIENT_EXIT_TAMING_MINIGAME, Receive<ClientExitTamingMinigame>() },
 		{ COMMAND_PET, Receive<CommandPet>() },
+		{ NOTIFY_PET, Receive<NotifyPet>() },
 		{ DESPAWN_PET, Receive<DespawnPet>() },
 
 		// Property

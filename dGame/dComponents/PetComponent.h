@@ -16,6 +16,7 @@ namespace GameMessages {
 	struct PlayEmote;
 	struct CommandPet;
 	struct GetPetAbilityObject;
+	struct NotifyPet;
 	struct GetIsPet;
 	struct GetPetHasState;
 }
@@ -83,6 +84,10 @@ public:
 	// heard; a wild pet has no owner to command and takes none of them (the client also sends its taming start this
 	// way, which is started by using the pet).
 	bool MsgCommandPet(GameMessages::NetGameMsgEvent<GameMessages::CommandPet>& event);
+
+	// The pet is told something (a client's or a script's NotifyPet): every client gets ClientNotifyPet from the pet.
+	// From a client only the owner's counts, and any client's for a wild pet.
+	bool MsgNotifyPet(GameMessages::NetGameMsgEvent<GameMessages::NotifyPet>& event);
 
 	// The object the pet uses its ability on, if any
 	bool MsgGetPetAbilityObject(GameMessages::GetPetAbilityObject& msg);

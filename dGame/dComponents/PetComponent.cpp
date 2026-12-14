@@ -62,6 +62,7 @@ PetComponent::PetComponent(Entity* parentEntity, const int32_t componentID) : Co
 	RegisterMsg(&PetComponent::MsgPlayEmote);
 	RegisterMsg(&PetComponent::MsgCommandPet);
 	RegisterMsg(&PetComponent::MsgGetPetAbilityObject);
+	RegisterMsg(&PetComponent::MsgNotifyPet);
 	RegisterMsg(&PetComponent::MsgGetIsPet);
 	RegisterMsg(&PetComponent::MsgGetPetHasState);
 	m_Interaction = LWOOBJID_EMPTY;
@@ -1544,5 +1545,18 @@ bool PetComponent::MsgGetIsPet(GameMessages::GetIsPet& msg) {
 
 bool PetComponent::MsgGetPetHasState(GameMessages::GetPetHasState& msg) {
 	msg.bHasState = msg.iStateType >= 1 && msg.iStateType <= 32 && (m_Status & (1u << (msg.iStateType - 1))) != 0;
+	return true;
+}
+
+bool PetComponent::MsgNotifyPet(GameMessages::NetGameMsgEvent<GameMessages::NotifyPet>& event) {
+	if (event.IsFromClient()) {
+		if (!event.sender) return false;
+		if (m_Owner != LWOOBJID_EMPTY && event.sender->GetObjectID() != m_Owner) return false;
+	}
+	GameMessages::ClientNotifyPet notify;
+	notify.target = m_Parent->GetObjectID();
+	notify.ObjIDSource = event.msg.ObjIDSource;
+	notify.iPetNotificationType = event.msg.iPetNotificationType;
+	notify.Send(UNASSIGNED_SYSTEM_ADDRESS);
 	return true;
 }
