@@ -608,7 +608,13 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   GetArmor, SetPosition, GetLinearVelocity, GetCurrency, SetCurrency, EnableCombatAIComponent, ClearThreatList,
   Knockback, RebuildReset, SetStunImmunity, StartCelebrationEffect, StartPathing, ChangeIdleFlags, PreloadAnimation,
   IsPetWild, GetInventorySize, SetLinearVelocity, SetCurrentPath, SetGravityScale, SetUserCtrlCompPause, DropItems,
-  GetEquippedItemInfo, ActivityStop, ActivityPause and SetPlayerAllowedRespawn.
+  GetEquippedItemInfo, ActivityStop, ActivityPause and SetPlayerAllowedRespawn. Then GetImagination,
+  GetInteractionDistance, StartActivityTime, SetActiveProjectileSkill, SetSmashableParams, CancelSkillCast,
+  AddPetState, RemovePetState, GetStoredConfigData, UnEquipItem, EndCinematic, StopNDAudioEmitter, RemoveBuff,
+  GetForwardVector, HasComponentType, TeamGetSize, CreatePositionString, VehicleGetCurrentLap, StartRailMovement,
+  UIMessageServerToSingleClient, BouncerTriggered, PlayerSetCameraCyclingMode, GetCurrentSpeed, ToggleTrigger,
+  SetPhysicsVolumeEffect, SetPreconditions, AddThreatRating, SetPlayerControlScheme and CommandPet; scripts hear
+  CastSkill and EmoteReceived. 81% of the original server scripts now find every message they use.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
