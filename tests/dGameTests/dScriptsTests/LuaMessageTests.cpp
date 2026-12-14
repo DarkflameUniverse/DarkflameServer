@@ -40,6 +40,7 @@
 #include "PhantomPhysicsComponent.h"
 #include "InventoryComponent.h"
 #include "Item.h"
+#include "eControlScheme.h"
 #include "ePhysicsEffectType.h"
 #include "TriggerComponent.h"
 #include "eCyclingMode.h"
@@ -3018,4 +3019,34 @@ GAMEOBJ:GetObjectByID('1152921504606847074'):SetPreconditions{ Preconditions = "
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(combat->GetThreat(PLAYER), 190.0f);
 	EXPECT_TRUE(pet->HasPreconditions());
+}
+
+// SetPlayerControlScheme goes to the player's own client (the client's default of no cinematic delay when left
+// out); CommandPet reaches the pet within the server
+TEST_F(LuaMessageTests, ControlSchemeAndCommandPet) {
+	std::string heard;
+	object->RegisterMsg(MessageType::Game::COMMAND_PET, [&heard](GameMessages::GameMsg& msg) {
+		const auto& command = static_cast<GameMessages::NetGameMsgEvent<GameMessages::CommandPet>&>(msg).msg;
+		heard = std::to_string(command.iPetCommandType) + "," + std::to_string(command.ObjIDSource);
+		return true;
+	});
+	auto* const script = Attach("L_Scheme", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+player:SetPlayerControlScheme{ iScheme = 3, bSwitchCam = true }
+self:CommandPet{ iPetCommandType = 6, ObjIDSource = player }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(sent.size(), 1u);
+	GameMessages::SetPlayerControlScheme scheme;
+	scheme.target = PLAYER;
+	scheme.iScheme = static_cast<eControlScheme>(3);
+	scheme.bSwitchCam = true;
+	scheme.bDelayCamSwitchIfInCinematic = false;
+	EXPECT_PACKET_EQ(StructPacket(scheme), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
+	EXPECT_EQ(heard, "6," + std::to_string(PLAYER));
 }

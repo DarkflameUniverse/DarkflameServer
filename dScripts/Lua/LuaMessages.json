@@ -1559,6 +1559,24 @@
 			}
 		},
 		{
+			"lua": "SetPlayerControlScheme", "struct": "SetPlayerControlScheme", "send": true, "route": "owner",
+			"keys": {
+				"iScheme": { "member": "iScheme" },
+				"bSwitchCam": { "member": "bSwitchCam" },
+				"bDelayCamSwitchIfInCinematic": { "member": "bDelayCamSwitchIfInCinematic", "default": "false" }
+			}
+		},
+		{
+			"lua": "CommandPet", "struct": "CommandPet", "send": true, "route": "server",
+			"keys": {
+				"iPetCommandType": { "member": "iPetCommandType" },
+				"iTypeID": { "member": "iTypeID" },
+				"ObjIDSource": { "member": "ObjIDSource", "object": true },
+				"GenericPosInfo": { "member": "GenericPosInfo" },
+				"overrideObey": { "member": "overrideObey" }
+			}
+		},
+		{
 			"lua": "PlayerSetCameraCyclingMode", "struct": "PlayerSetCameraCyclingMode", "send": true, "route": "owner",
 			"keys": {
 				"bAllowCyclingWhileDeadOnly": { "member": "bAllowCyclingWhileDeadOnly" },

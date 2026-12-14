@@ -2821,6 +2821,27 @@ namespace {
 		GameMessages::RemoveBuff m;
 		return Lua::Messages::SendFromLua(L, m, &ReadRemoveBuff, Lua::Messages::Route::BROADCAST, &Lua::Messages::RemoveBuffFromLua);
 	}
+	void ReadSetPlayerControlScheme(lua_State* L, int32_t table, GameMessages::SetPlayerControlScheme& m) {
+		m.bDelayCamSwitchIfInCinematic = false;
+		Lua::Glue::Read(L, table, "iScheme", m.iScheme);
+		Lua::Glue::Read(L, table, "bSwitchCam", m.bSwitchCam);
+		Lua::Glue::Read(L, table, "bDelayCamSwitchIfInCinematic", m.bDelayCamSwitchIfInCinematic);
+	}
+	int SendSetPlayerControlScheme(lua_State* L) {
+		GameMessages::SetPlayerControlScheme m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetPlayerControlScheme, Lua::Messages::Route::OWNER);
+	}
+	void ReadCommandPet(lua_State* L, int32_t table, GameMessages::CommandPet& m) {
+		Lua::Glue::Read(L, table, "iPetCommandType", m.iPetCommandType);
+		Lua::Glue::Read(L, table, "iTypeID", m.iTypeID);
+		Lua::Glue::ReadObject(L, table, "ObjIDSource", m.ObjIDSource);
+		Lua::Glue::Read(L, table, "GenericPosInfo", m.GenericPosInfo);
+		Lua::Glue::Read(L, table, "overrideObey", m.overrideObey);
+	}
+	int SendCommandPet(lua_State* L) {
+		GameMessages::CommandPet m;
+		return Lua::Messages::SendFromLua(L, m, &ReadCommandPet, Lua::Messages::Route::SERVER);
+	}
 	void ReadPlayerSetCameraCyclingMode(lua_State* L, int32_t table, GameMessages::PlayerSetCameraCyclingMode& m) {
 		Lua::Glue::Read(L, table, "bAllowCyclingWhileDeadOnly", m.bAllowCyclingWhileDeadOnly);
 		Lua::Glue::Read(L, table, "cyclingMode", m.cyclingMode);
@@ -3194,6 +3215,8 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "EndCinematic", &SendEndCinematic },
 		{ "StopNDAudioEmitter", &SendStopNDAudioEmitter },
 		{ "RemoveBuff", &SendRemoveBuff },
+		{ "SetPlayerControlScheme", &SendSetPlayerControlScheme },
+		{ "CommandPet", &SendCommandPet },
 		{ "PlayerSetCameraCyclingMode", &SendPlayerSetCameraCyclingMode },
 		{ "BouncerTriggered", &SendBouncerTriggered },
 		{ "StartRailMovement", &SendStartRailMovement },

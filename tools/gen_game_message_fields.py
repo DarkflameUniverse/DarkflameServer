@@ -259,6 +259,11 @@ def lua_glue():
 			callbacks.append(f"\t\t{{ MessageType::Game::{st['id'] or ''}, \"on{name}\", &Push{name}{answer} }},")
 		if msg.get("send"):
 			lines.append(f"\tvoid Read{name}(lua_State* L, int32_t table, {qualified}& m) {{")
+			# "default": a C++ value the key takes when the script leaves it out (the client's default, where the
+			# struct's own differs)
+			for key, field in keys.items():
+				if "default" in field:
+					lines.append(f"\t\tm.{field['member']} = {field['default']};")
 			for key, field in keys.items():
 				read = "ReadObject" if field.get("object") else "Read"
 				lines.append(f"\t\tLua::Glue::{read}(L, table, \"{key}\", m.{field['member']});")
