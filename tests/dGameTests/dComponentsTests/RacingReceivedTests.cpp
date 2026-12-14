@@ -459,3 +459,12 @@ TEST_F(RacingReceivedTests, ARacerLeavesForTheRacesWorldOrWhereTheyCameFrom) {
 	// This test world has no zone 310 and the racer has no last world: Nimbus Station
 	EXPECT_EQ(race->ExitZone(*racer), 1200u);
 }
+
+// VehicleGetCurrentLap: the lap the racer or their car is on, from 1; 0 for someone not racing
+TEST_F(RacingReceivedTests, CurrentLapCountsFromOne) {
+	EXPECT_EQ(race->GetCurrentLap(RACER), 1u);
+	EXPECT_EQ(race->GetCurrentLap(CAR), 1u);
+	race->GetPlayerData(RACER)->lap = 2;
+	EXPECT_EQ(race->GetCurrentLap(RACER), 3u);
+	EXPECT_EQ(race->GetCurrentLap(BYSTANDER), 0u);
+}

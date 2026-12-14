@@ -282,6 +282,9 @@ public:
 	 */
 	RacingPlayerInfo* GetPlayerData(LWOOBJID playerID);
 
+	// The lap a racer (the player or their car) is on, counting from 1 (VehicleGetCurrentLap); 0 when not racing here
+	uint32_t GetCurrentLap(LWOOBJID racerID) const;
+
 	/**
 	 * Where a racer goes when they leave the race: the race's own world; when this server does not have it (a test
 	 * race such as the gate rush maps), the player's last world that was not an instance (where they joined the race

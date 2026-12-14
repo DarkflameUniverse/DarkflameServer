@@ -2839,3 +2839,12 @@ function onCastSkill(self, msg) self:SetVar("cast", msg.skillID) end
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<uint64_t>(u"cast"), 1234u);
 }
+
+// VehicleGetCurrentLap outside a race: lap 0
+TEST_F(LuaMessageTests, VehicleGetCurrentLapOutsideARace) {
+	auto* const script = Attach("L_Lap", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(self:SetVar("lap", GAMEOBJ:GetObjectByID('1152921504606847072'):VehicleGetCurrentLap{}.uiCurLap))");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<uint64_t>(u"lap"), 0u);
+}

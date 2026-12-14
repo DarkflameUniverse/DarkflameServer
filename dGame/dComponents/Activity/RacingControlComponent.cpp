@@ -586,6 +586,13 @@ RacingPlayerInfo* RacingControlComponent::GetPlayerData(LWOOBJID playerID) {
 	return nullptr;
 }
 
+uint32_t RacingControlComponent::GetCurrentLap(const LWOOBJID racerID) const {
+	for (const auto& player : m_RacingPlayers) {
+		if (player.playerID == racerID || (player.vehicleID != LWOOBJID_EMPTY && player.vehicleID == racerID)) return player.lap + 1;
+	}
+	return 0;
+}
+
 void RacingControlComponent::Run(float deltaTime) {
 	ActivityComponent::Run(deltaTime);
 	// This method is a mess.

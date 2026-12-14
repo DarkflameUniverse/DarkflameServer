@@ -17,6 +17,7 @@
 #include "LuaVM.h"
 #include "InventoryMessages.h"
 #include "InventoryComponent.h"
+#include "RacingControlComponent.h"
 #include "eReplicaComponentType.h"
 #include "LuaGlue.h"
 #include "Loot.h"
@@ -296,6 +297,23 @@ namespace {
 		return 0;
 	}
 
+	// racer:VehicleGetCurrentLap(): uiCurLap is the lap the player (or their car) is on in this world's race, from 1;
+	// 0 when they are not racing
+	int MethodVehicleGetCurrentLap(lua_State* L) {
+		const auto* const proxy = CheckProxy(L, 1);
+		uint32_t lap = 0;
+		if (Game::entityManager) {
+			for (auto* const entity : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RACING_CONTROL)) {
+				const auto* const race = entity->GetComponent<RacingControlComponent>();
+				if (race && (lap = race->GetCurrentLap(proxy->id)) != 0) break;
+			}
+		}
+		lua_createtable(L, 0, 1);
+		lua_pushnumber(L, static_cast<lua_Number>(lap));
+		lua_setfield(L, -2, "uiCurLap");
+		return 1;
+	}
+
 	int MethodPropertyGetState(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const property = PropertyManagementComponent::Instance();
@@ -484,6 +502,7 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "DropItems", &MethodDropItems },
 		{ "GetStoredConfigData", &MethodGetStoredConfigData },
 		{ "UnEquipItem", &MethodUnEquipItem },
+		{ "VehicleGetCurrentLap", &MethodVehicleGetCurrentLap },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },
