@@ -294,6 +294,14 @@ public:
 	 */
 	float_t GetActivityValue(LWOOBJID playerID, uint32_t index) const;
 
+	// The user completes the activity (every user when userID is empty): for each, the activity's script hears
+	// DoCompleteActivityEvents, then the rating is worked out, the leaderboard saved and ActivityLeaderboardUpdated
+	// told. Rewards are separate (DistributeActivityRewards).
+	void CompleteActivity(LWOOBJID userID);
+
+	// The user's rating for the rewards: the activity's script answers DoCalculateActivityRating
+	int32_t CalculateActivityRating(LWOOBJID userID);
+
 	/**
 	 * The activity's user (GetActivityUser): the first player with activity data, or LWOOBJID_EMPTY when none has any
 	 */

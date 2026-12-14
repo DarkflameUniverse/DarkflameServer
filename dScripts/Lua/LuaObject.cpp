@@ -1,6 +1,7 @@
 #include "LuaObject.h"
 
 #include <cstdlib>
+#include <ranges>
 #include <set>
 #include <string>
 
@@ -37,6 +38,7 @@
 #include "eInventoryType.h"
 #include "DestroyableComponent.h"
 #include "GameMessages.h"
+#include "ActivityComponent.h"
 
 namespace {
 	const char* const PROXY_TYPE = "dlu.object";
@@ -680,6 +682,23 @@ namespace {
 		return 0;
 	}
 
+	// self:CompleteActivity{ userID }: the activity's completion events for the user, or for every user in it
+	// when userID is left out (onDoCompleteActivityEvents, the rating, the leaderboard, onActivityLeaderboardUpdated)
+	int MethodCompleteActivity(lua_State* L) {
+		CheckProxy(L, 1);
+		auto* const entity = Lua::Object::ToEntity(L, 1);
+		if (!entity) return 0;
+		LWOOBJID userID = LWOOBJID_EMPTY;
+		if (lua_istable(L, 2)) Lua::Glue::ReadObject(L, 2, "userID", userID);
+		for (const auto& component : entity->GetComponents() | std::views::values) {
+			auto* const activity = dynamic_cast<ActivityComponent*>(component);
+			if (!activity || dynamic_cast<QuickBuildComponent*>(component)) continue;
+			activity->CompleteActivity(userID);
+			break;
+		}
+		return 0;
+	}
+
 	int MethodPropertyGetState(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const property = PropertyManagementComponent::Instance();
@@ -889,6 +908,7 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "PossessObject", &MethodPossessObject },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
+		{ "CompleteActivity", &MethodCompleteActivity },
 		{ nullptr, nullptr },
 	};
 	for (const auto* m = methods; m->name; ++m) {

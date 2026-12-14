@@ -1536,6 +1536,23 @@
 			}
 		},
 		{
+			"lua": "DoCompleteActivityEvents", "struct": "DoCompleteActivityEvents", "callback": true,
+			"keys": {
+				"userID": { "member": "userID", "object": true },
+				"fValue1": { "member": "fValue1" },
+				"fValue2": { "member": "fValue2" },
+				"fValue3": { "member": "fValue3" },
+				"fValue4": { "member": "fValue4" },
+				"fValue5": { "member": "fValue5" }
+			}
+		},
+		{
+			"lua": "ActivityLeaderboardUpdated", "struct": "ActivityLeaderboardUpdated", "callback": true,
+			"keys": {
+				"userID": { "member": "userID", "object": true }
+			}
+		},
+		{
 			"lua": "IsPetWild", "struct": "IsPetWild", "get": true,
 			"keys": { "bIsPetWild": { "member": "bIsPetWild", "out": true } }
 		},

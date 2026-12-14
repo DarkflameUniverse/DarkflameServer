@@ -697,6 +697,24 @@ namespace GameMessages {
 		int32_t outActivityRating{}; // answered
 	};
 
+	// Told to the activity's object when a user completes the activity (CompleteActivity), before its rating and
+	// leaderboard: fValue1-5 are the user's first activity values
+	struct DoCompleteActivityEvents : public GameMsg {
+		DoCompleteActivityEvents() : GameMsg(MessageType::Game::DO_COMPLETE_ACTIVITY_EVENTS) {}
+		LWOOBJID userID{};
+		float fValue1{};
+		float fValue2{};
+		float fValue3{};
+		float fValue4{};
+		float fValue5{};
+	};
+
+	// Told to the activity's object once a completing user's leaderboard score is saved
+	struct ActivityLeaderboardUpdated : public GameMsg {
+		ActivityLeaderboardUpdated() : GameMsg(MessageType::Game::ACTIVITY_LEADERBOARD_UPDATED) {}
+		LWOOBJID userID{};
+	};
+
 	// The size of one of the object's inventories
 	struct GetInventorySize : public GameMsg {
 		GetInventorySize() : GameMsg(MessageType::Game::GET_INVENTORY_SIZE) {}

@@ -3597,3 +3597,66 @@ function onChildDetached(self, msg) self:SetVar("detached", "c " .. msg.childID:
 	EXPECT_EQ(other->GetOwner(), other.get());
 	EXPECT_EQ(child.GetOwner(), other.get());
 }
+
+// CompleteActivity{ userID }: that user's completion events in order (onDoCompleteActivityEvents with the user's
+// values, the rating, the saved leaderboard, onActivityLeaderboardUpdated); with no userID, every user's
+TEST_F(LuaMessageTests, CompleteActivityRunsEachUsersCompletionEvents) {
+	object->AddComponent<ScriptedActivityComponent>(-1);
+	auto* const script = Attach("L_CompleteActivity", R"(
+events = ""
+local function who(id) if id:GetID() == GAMEOBJ:GetObjectByID('1152921504606847072'):GetID() then return "p" end return "o" end
+function onDoCompleteActivityEvents(self, msg) events = events .. "E" .. who(msg.userID) .. msg.fValue1 .. msg.fValue3 .. " " end
+function onDoCalculateActivityRating(self, msg) events = events .. "R" .. who(msg.userID) .. " " end
+function onActivityLeaderboardUpdated(self, msg) events = events .. "U" .. who(msg.userID) .. " " end
+)");
+	ASSERT_NE(script, nullptr);
+	auto& saved = static_cast<TestSQLDatabase*>(Database::Get())->m_SavedScores;
+	saved.clear();
+	Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+local other = GAMEOBJ:GetObjectByID('1152921504606847074')
+self:AddActivityUser{ userID = player }
+self:AddActivityUser{ userID = other }
+self:SetActivityUserData{ userID = player, typeIndex = 0, value = 7 }
+self:SetActivityUserData{ userID = player, typeIndex = 2, value = 2 }
+self:SetActivityUserData{ userID = other, typeIndex = 0, value = 4 }
+self:CompleteActivity{ userID = player }
+self:SetVar("one", "l " .. events)
+events = ""
+self:CompleteActivity()
+self:SetVar("all", "l " .. events)
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"one"), u"l Ep72 Rp Up ");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"all"), u"l Ep72 Rp Up Eo40 Ro Uo ");
+	ASSERT_EQ(saved.size(), 3u);
+	EXPECT_EQ(saved[0].player, PLAYER);
+	EXPECT_FLOAT_EQ(saved[0].score.primaryScore, 7.0f);
+	EXPECT_EQ(saved[2].player, OTHER);
+	EXPECT_FLOAT_EQ(saved[2].score.primaryScore, 4.0f);
+}
+
+// DoCompleteActivityEvents and ActivityLeaderboardUpdated reach the script with their keys
+TEST_F(LuaMessageTests, CompletionEventsCarryTheirKeys) {
+	auto* const script = Attach("L_CompletionKeys", R"(
+function onDoCompleteActivityEvents(self, msg) self:SetVar("events", "v " .. msg.fValue1 .. " " .. msg.fValue2 .. " " .. msg.fValue3 .. " " .. msg.fValue4 .. " " .. msg.fValue5 .. " " .. msg.userID:GetID()) end
+function onActivityLeaderboardUpdated(self, msg) self:SetVar("updated", "u " .. msg.userID:GetID()) end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::DoCompleteActivityEvents events;
+	events.target = OBJECT;
+	events.userID = PLAYER;
+	events.fValue1 = 1;
+	events.fValue2 = 2;
+	events.fValue3 = 3;
+	events.fValue4 = 4;
+	events.fValue5 = 5;
+	object->HandleMsg(events);
+	GameMessages::ActivityLeaderboardUpdated updated;
+	updated.target = OBJECT;
+	updated.userID = OTHER;
+	object->HandleMsg(updated);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"events"), GeneralUtils::ASCIIToUTF16("v 1 2 3 4 5 " + std::to_string(PLAYER)));
+	EXPECT_EQ(object->GetVar<std::u16string>(u"updated"), GeneralUtils::ASCIIToUTF16("u " + std::to_string(OTHER)));
+}

@@ -2900,6 +2900,28 @@ namespace {
 		lua_setfield(L, -2, "outActivityRating");
 		return 1;
 	}
+	void PushDoCompleteActivityEvents(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::DoCompleteActivityEvents&>(base);
+		lua_createtable(L, 0, 6);
+		Lua::Glue::PushObject(L, m.userID);
+		lua_setfield(L, -2, "userID");
+		Lua::Glue::Push(L, m.fValue1);
+		lua_setfield(L, -2, "fValue1");
+		Lua::Glue::Push(L, m.fValue2);
+		lua_setfield(L, -2, "fValue2");
+		Lua::Glue::Push(L, m.fValue3);
+		lua_setfield(L, -2, "fValue3");
+		Lua::Glue::Push(L, m.fValue4);
+		lua_setfield(L, -2, "fValue4");
+		Lua::Glue::Push(L, m.fValue5);
+		lua_setfield(L, -2, "fValue5");
+	}
+	void PushActivityLeaderboardUpdated(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ActivityLeaderboardUpdated&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.userID);
+		lua_setfield(L, -2, "userID");
+	}
 	int RequestIsPetWild(lua_State* L) {
 		GameMessages::IsPetWild m;
 		int64_t target = 0;
@@ -3355,6 +3377,8 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::ZONE_LOADED_INFO, "onZoneLoadedInfo", &PushZoneLoadedInfo },
 		{ MessageType::Game::CHECK_USE_REQUIREMENTS, "onCheckUseRequirements", &PushCheckUseRequirements, &AnswerCheckUseRequirements },
 		{ MessageType::Game::DO_CALCULATE_ACTIVITY_RATING, "onDoCalculateActivityRating", &PushDoCalculateActivityRating, &AnswerDoCalculateActivityRating },
+		{ MessageType::Game::DO_COMPLETE_ACTIVITY_EVENTS, "onDoCompleteActivityEvents", &PushDoCompleteActivityEvents },
+		{ MessageType::Game::ACTIVITY_LEADERBOARD_UPDATED, "onActivityLeaderboardUpdated", &PushActivityLeaderboardUpdated },
 		{ MessageType::Game::ARRIVED_AT_DESIRED_WAYPOINT, "onArrivedAtDesiredWaypoint", &PushArrivedAtDesiredWaypoint },
 		{ MessageType::Game::CHILD_REMOVED, "onChildRemoved", &PushChildRemoved },
 		{ MessageType::Game::HAS_BEEN_COLLECTED, "onHasBeenCollected", &PushHasBeenCollected },

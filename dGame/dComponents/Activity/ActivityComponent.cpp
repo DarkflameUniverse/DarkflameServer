@@ -555,23 +555,58 @@ bool ActivityComponent::MsgGetActivityID(GameMessages::GetActivityID& msg) {
 	return true;
 }
 
+// The rating is the number of players in the user's instance, as the server's own activities rate it, unless the
+// activity's script works it out (onDoCalculateActivityRating)
+int32_t ActivityComponent::CalculateActivityRating(const LWOOBJID userID) {
+	GameMessages::DoCalculateActivityRating rating;
+	rating.target = m_Parent->GetObjectID();
+	rating.userID = userID;
+	rating.fValue1 = GetActivityValue(userID, 0);
+	rating.fValue2 = GetActivityValue(userID, 1);
+	rating.fValue3 = GetActivityValue(userID, 2);
+	rating.fValue4 = GetActivityValue(userID, 3);
+	rating.fValue5 = GetActivityValue(userID, 4);
+	rating.outActivityRating = static_cast<int32_t>(GetInstance(userID).GetParticipants().size());
+	m_Parent->HandleMsg(rating);
+	return rating.outActivityRating;
+}
+
 bool ActivityComponent::MsgDistributeActivityRewards(GameMessages::DistributeActivityRewards& msg) {
 	auto* const player = Game::entityManager->GetEntity(msg.userID);
 	if (!player) return true;
-	// The rating is the number of players in the user's instance, as the server's own activities rate it, unless
-	// the activity's script works it out (onDoCalculateActivityRating)
-	GameMessages::DoCalculateActivityRating rating;
-	rating.target = m_Parent->GetObjectID();
-	rating.userID = msg.userID;
-	rating.fValue1 = GetActivityValue(msg.userID, 0);
-	rating.fValue2 = GetActivityValue(msg.userID, 1);
-	rating.fValue3 = GetActivityValue(msg.userID, 2);
-	rating.fValue4 = GetActivityValue(msg.userID, 3);
-	rating.fValue5 = GetActivityValue(msg.userID, 4);
-	rating.outActivityRating = static_cast<int32_t>(GetInstance(msg.userID).GetParticipants().size());
-	m_Parent->HandleMsg(rating);
-	Loot::GiveActivityLoot(player, m_Parent->GetObjectID(), GetActivityID(), rating.outActivityRating);
+	Loot::GiveActivityLoot(player, m_Parent->GetObjectID(), GetActivityID(), CalculateActivityRating(msg.userID));
 	return true;
+}
+
+void ActivityComponent::CompleteActivity(const LWOOBJID userID) {
+	std::vector<LWOOBJID> users;
+	if (userID == LWOOBJID_EMPTY) {
+		for (const auto& playerID : m_ActivityPlayers | std::views::keys) users.push_back(playerID);
+	} else if (m_ActivityPlayers.contains(userID)) {
+		users.push_back(userID);
+	}
+	// The scripts' events can remove users, so each one is checked again before its turn
+	for (const auto user : users) {
+		if (!m_ActivityPlayers.contains(user)) continue;
+		GameMessages::DoCompleteActivityEvents events;
+		events.target = m_Parent->GetObjectID();
+		events.userID = user;
+		events.fValue1 = GetActivityValue(user, 0);
+		events.fValue2 = GetActivityValue(user, 1);
+		events.fValue3 = GetActivityValue(user, 2);
+		events.fValue4 = GetActivityValue(user, 3);
+		events.fValue5 = GetActivityValue(user, 4);
+		m_Parent->HandleMsg(events);
+		CalculateActivityRating(user);
+		GameMessages::UpdateActivityLeaderboard leaderboard;
+		leaderboard.target = m_Parent->GetObjectID();
+		leaderboard.userID = user;
+		m_Parent->HandleMsg(leaderboard);
+		GameMessages::ActivityLeaderboardUpdated updated;
+		updated.target = m_Parent->GetObjectID();
+		updated.userID = user;
+		m_Parent->HandleMsg(updated);
+	}
 }
 
 ActivityComponent::ScriptTimer* ActivityComponent::FindScriptTimer(const std::string& name) {
