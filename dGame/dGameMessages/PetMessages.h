@@ -171,6 +171,15 @@ namespace GameMessages {
 		bool bActive{};
 	};
 
+	// Server -> every client: the bouncer fired for triggerObj (the client's bouncer scripts hear it)
+	struct BouncerTriggered : public NetGameMsg {
+		BouncerTriggered() : NetGameMsg(MessageType::Game::BOUNCER_TRIGGERED) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		LWOOBJID triggerObj{};
+	};
+
 	// Server -> client. Asks the client to bounce a player off a bouncer (the client works out the trajectory). A pet
 	// bouncer sends it with the position and velocity zero, bAllBounced set and no client override, as live did.
 	struct RequestClientBounce : public NetGameMsg {

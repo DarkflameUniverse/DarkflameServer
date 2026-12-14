@@ -202,6 +202,7 @@ json ToJson(const GameMessages::RegisterPetID& m);
 json ToJson(const GameMessages::RegisterPetDBID& m);
 json ToJson(const GameMessages::ShowPetActionButton& m);
 json ToJson(const GameMessages::BouncerActiveStatus& m);
+json ToJson(const GameMessages::BouncerTriggered& m);
 json ToJson(const GameMessages::RequestClientBounce& m);
 json ToJson(const GameMessages::RequestSetPetName& m);
 json ToJson(const GameMessages::SetPetName& m);
@@ -1811,6 +1812,11 @@ json ToJson(const GameMessages::BouncerActiveStatus& m) {
 	j["bActive"] = ToJson(m.bActive);
 	return j;
 }
+json ToJson(const GameMessages::BouncerTriggered& m) {
+	json j = json::object();
+	j["triggerObj"] = ToJson(m.triggerObj);
+	return j;
+}
 json ToJson(const GameMessages::RequestClientBounce& m) {
 	json j = json::object();
 	j["BounceTargetID"] = ToJson(m.BounceTargetID);
@@ -2924,6 +2930,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::REGISTER_PET_DBID, eDirection::TO_CLIENT, "RegisterPetDBID", &ReadWith<GameMessages::RegisterPetDBID> },
 		{ MessageType::Game::SHOW_PET_ACTION_BUTTON, eDirection::TO_CLIENT, "ShowPetActionButton", &ReadWith<GameMessages::ShowPetActionButton> },
 		{ MessageType::Game::BOUNCER_ACTIVE_STATUS, eDirection::TO_CLIENT, "BouncerActiveStatus", &ReadWith<GameMessages::BouncerActiveStatus> },
+		{ MessageType::Game::BOUNCER_TRIGGERED, eDirection::TO_CLIENT, "BouncerTriggered", &ReadWith<GameMessages::BouncerTriggered> },
 		{ MessageType::Game::REQUEST_CLIENT_BOUNCE, eDirection::TO_CLIENT, "RequestClientBounce", &ReadWith<GameMessages::RequestClientBounce> },
 		{ MessageType::Game::REQUEST_SET_PET_NAME, eDirection::TO_SERVER, "RequestSetPetName", &ReadWith<GameMessages::RequestSetPetName> },
 		{ MessageType::Game::SET_PET_NAME, eDirection::TO_CLIENT, "SetPetName", &ReadWith<GameMessages::SetPetName> },

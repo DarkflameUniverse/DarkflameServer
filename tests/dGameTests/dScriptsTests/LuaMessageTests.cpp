@@ -2909,3 +2909,19 @@ player:UIMessageServerToSingleClient{ strMessageName = "pushGameState", args = {
 	EXPECT_PACKET_EQ(StructPacket(ui), PacketTestUtils::FromCapture(sent[0]));
 	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
 }
+
+// BouncerTriggered goes to every client
+TEST_F(LuaMessageTests, BouncerTriggeredFromAScript) {
+	auto* const script = Attach("L_BouncerFired", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(self:BouncerTriggered{ triggerObj = GAMEOBJ:GetObjectByID('1152921504606847072') })");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(sent.size(), 1u);
+	GameMessages::BouncerTriggered fired;
+	fired.target = OBJECT;
+	fired.triggerObj = PLAYER;
+	EXPECT_PACKET_EQ(StructPacket(fired), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
+}

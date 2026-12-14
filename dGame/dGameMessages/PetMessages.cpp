@@ -189,6 +189,15 @@ namespace GameMessages {
 		return true;
 	}
 
+	void BouncerTriggered::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(triggerObj);
+	}
+
+	bool BouncerTriggered::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(triggerObj));
+		return true;
+	}
+
 	void RequestClientBounce::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(BounceTargetID);
 		bitStream.Write(BounceTargetPosOnServer);

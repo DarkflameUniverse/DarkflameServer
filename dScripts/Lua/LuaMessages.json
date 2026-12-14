@@ -1540,6 +1540,10 @@
 			}
 		},
 		{
+			"lua": "BouncerTriggered", "struct": "BouncerTriggered", "send": true,
+			"keys": { "triggerObj": { "member": "triggerObj", "object": true } }
+		},
+		{
 			"lua": "StartRailMovement", "struct": "StartRailMovement", "send": true, "route": "owner",
 			"keys": {
 				"pathName": { "member": "pathName" },

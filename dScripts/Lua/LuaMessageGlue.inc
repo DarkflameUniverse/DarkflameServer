@@ -2763,6 +2763,13 @@ namespace {
 		GameMessages::RemoveBuff m;
 		return Lua::Messages::SendFromLua(L, m, &ReadRemoveBuff, Lua::Messages::Route::BROADCAST, &Lua::Messages::RemoveBuffFromLua);
 	}
+	void ReadBouncerTriggered(lua_State* L, int32_t table, GameMessages::BouncerTriggered& m) {
+		Lua::Glue::ReadObject(L, table, "triggerObj", m.triggerObj);
+	}
+	int SendBouncerTriggered(lua_State* L) {
+		GameMessages::BouncerTriggered m;
+		return Lua::Messages::SendFromLua(L, m, &ReadBouncerTriggered, Lua::Messages::Route::BROADCAST);
+	}
 	void ReadStartRailMovement(lua_State* L, int32_t table, GameMessages::StartRailMovement& m) {
 		Lua::Glue::Read(L, table, "pathName", m.pathName);
 		Lua::Glue::Read(L, table, "pathStart", m.pathStart);
@@ -3117,6 +3124,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "EndCinematic", &SendEndCinematic },
 		{ "StopNDAudioEmitter", &SendStopNDAudioEmitter },
 		{ "RemoveBuff", &SendRemoveBuff },
+		{ "BouncerTriggered", &SendBouncerTriggered },
 		{ "StartRailMovement", &SendStartRailMovement },
 		{ "StartActivityTime", &SendStartActivityTime },
 		{ "SetActiveProjectileSkill", &SendSetActiveProjectileSkill },
