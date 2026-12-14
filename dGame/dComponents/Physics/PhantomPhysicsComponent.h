@@ -198,6 +198,13 @@ private:
 	// Whether m_dpEntity is in the physics world
 	bool m_PhysicsActive = true;
 
+	// Where the volume's shape sits from the object's position, along the object's right, up and forward: the shape
+	// of a known asset (PhysicsComponent's known boxes) is not centred on the object. It moves and turns with the object.
+	NiPoint3 m_ShapeOffset{};
+
+	// The volume's position in the world: the object's position with the shape's offset
+	NiPoint3 ShapePosition() const;
+
 	/**
 	 * Whether or not this physics object represents an object that updates the respawn pos of an entity that crosses it
 	 */

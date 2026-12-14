@@ -33,8 +33,8 @@ namespace {
 	/**
 	 * Assets whose collision the server stands in for with a box: the bounds of all the parts of the asset's collision
 	 * shape in the client's physics files (res/physics), by file name in lower case. They are the navmesh carvers of
-	 * Robot City (hedges, greebles, robot statues) and the Ninjago Monastery (benches), and the volume of the pet
-	 * bouncers (LOT 7625) the players a bouncer bounces stand in.
+	 * Robot City (hedges, greebles, robot statues) and the Ninjago Monastery (benches), the volume of the pet
+	 * bouncers (LOT 7625) the players a bouncer bounces stand in, and the modular platformer's bounce volumes.
 	 * The hedge corner is an L: its box also covers the inside of the corner.
 	 */
 	const std::map<std::string, KnownBox> KNOWN_BOXES = {
@@ -47,6 +47,10 @@ namespace {
 		{ "robot_statue_02.hkx", { { 3.0994f, 4.1242f, 1.9228f }, { 0.0165f, 0.0117f, 0.0967f } } },
 		{ "env_won_gnar_ninja-bench.hkx", { { 6.4f, 0.9796f, 1.6f }, { 0.0f, -0.0052f, 0.0005f } } },
 		{ "env_won_gnar_ninja-bouncer-small-secondary.hkx", { { 6.5395f, 1.9447f, 6.4671f }, { -0.0087f, 1.9256f, 0.0230f } } },
+		// The modular platformer prototype's volumes (bouncer pad, fan, vine): each stands out in front of its piece
+		{ "testgp_pad_02.hkx", { { 4.8f, 4.1816f, 5.5564f }, { 0.0f, -1.5262f, 2.7708f } } },
+		{ "modplat_fan_phantom.hkx", { { 3.15f, 6.3418f, 3.0872f }, { 0.025f, 1.0223f, 2.3623f } } },
+		{ "modplat_chain_phantom.hkx", { { 1.0f, 10.5986f, 3.491f }, { 0.0f, -11.5f, 1.7455f } } },
 	};
 }
 
