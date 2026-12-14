@@ -72,6 +72,9 @@
 #include "Lua/LuaMessages.h"
 #include "Lua/LuaMissing.h"
 #include "eMissionState.h"
+#include "MissionComponent.h"
+#include "Mission.h"
+#include "CDMissionsTable.h"
 #include "Lua/LuaObject.h"
 #include "Lua/LuaScript.h"
 #include "Lua/LuaVM.h"
@@ -3743,4 +3746,32 @@ self:SetVar("after", "n " .. self:GetNumActivityUsers().numUsers)
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"before"), u"n 0");
 	EXPECT_EQ(object->GetVar<std::u16string>(u"after"), u"n 2");
+}
+
+// CompleteMission{ missionID, bShouldGiveRewards }: the player gets the mission (accepted first) and completes it
+TEST_F(LuaMessageTests, CompleteMissionCompletesIt) {
+	constexpr uint32_t MISSION = 1727;
+	CDMissions row{};
+	row.id = MISSION;
+	row.isMission = true;
+	row.cooldownTime = -1;
+	row.reward_item1_count = row.reward_item2_count = row.reward_item3_count = row.reward_item4_count = -1;
+	row.reward_item1_repeat_count = row.reward_item2_repeat_count = row.reward_item3_repeat_count = row.reward_item4_repeat_count = -1;
+	CDClientManager::GetEntriesMutable<CDMissionsTable>().push_back(row);
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Missions (id INTEGER, isMission INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS MissionTasks (id INTEGER, uid INTEGER, taskType INTEGER, target INTEGER, targetGroup TEXT, targetValue INTEGER, taskParam1 TEXT);");
+	auto* const missions = player->AddComponent<MissionComponent>(-1);
+	auto* const script = Attach("L_CompleteMission", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+player:CompleteMission{ missionID = 1727, bShouldGiveRewards = false }
+player:CompleteMission{ missionID = 0 }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	auto* const mission = missions->GetMission(MISSION);
+	ASSERT_NE(mission, nullptr);
+	EXPECT_TRUE(mission->IsComplete());
+	CDClientManager::GetEntriesMutable<CDMissionsTable>().clear();
 }
