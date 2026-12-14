@@ -3281,6 +3281,27 @@ self:SetParentObj{ objIDParent = GAMEOBJ:GetObjectByID('1152921504606847074') }
 	EXPECT_EQ(object->GetOwner(), object.get());
 }
 
+// SetParentObj{ bSetToSelf } takes a spawned child away from its parent: GetParentObj then answers with nothing
+TEST_F(LuaMessageTests, SetParentObjToSelfLeavesTheParent) {
+	EntityInfo childInfo{};
+	childInfo.lot = 4321;
+	Entity child(1152921504606847081, childInfo, nullptr, other.get());
+	other->AddChild(&child);
+	Game::entityManager->_addEntity(&child);
+	child.RegisterMsg(&Entity::MsgGetParentObj);
+	auto* const script = Attach("L_Decouple", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const std::string get = "GAMEOBJ:GetObjectByID('" + std::to_string(child.GetObjectID()) + "')";
+	Call(*script, "self:SetVar('before', 'p ' .. " + get + ":GetParentObj().objIDParent:GetID())");
+	Call(*script, get + ":SetParentObj{ bSetToSelf = true }");
+	Call(*script, "self:SetVar('after', " + get + ":GetParentObj().objIDParent == nil)");
+	Game::entityManager->_removeEntity(child.GetObjectID());
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"before"), GeneralUtils::ASCIIToUTF16("p " + std::to_string(OTHER)));
+	EXPECT_TRUE(object->GetVar<bool>(u"after"));
+	EXPECT_EQ(child.GetParentEntity(), nullptr);
+}
+
 // ShootingGalleryFire from a script reaches the target's handlers as a server message
 TEST_F(LuaMessageTests, ShootingGalleryFireFromAScript) {
 	bool fromServer = false;

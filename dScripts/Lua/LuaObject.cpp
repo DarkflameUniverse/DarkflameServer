@@ -494,7 +494,7 @@ namespace {
 	}
 
 	// SetParentObj{ objIDParent, bSetToSelf }: who the object works for (what it kills counts for its parent); with
-	// bSetToSelf, or no parent, it works for itself again
+	// bSetToSelf, or no parent, it works for itself again and leaves the object it was spawned under
 	int MethodSetParentObj(lua_State* L) {
 		CheckProxy(L, 1);
 		auto* const entity = Lua::Object::ToEntity(L, 1);
@@ -505,7 +505,13 @@ namespace {
 			Lua::Glue::ReadObject(L, 2, "objIDParent", parent);
 			Lua::Glue::Read(L, 2, "bSetToSelf", toSelf);
 		}
-		entity->SetOwnerOverride(toSelf || parent == entity->GetObjectID() ? LWOOBJID_EMPTY : parent);
+		const bool ownParent = toSelf || parent == LWOOBJID_EMPTY || parent == entity->GetObjectID();
+		entity->SetOwnerOverride(ownParent ? LWOOBJID_EMPTY : parent);
+		// Its own parent again: it leaves the object that spawned it (what GetParentObj answers with)
+		if (ownParent && entity->GetParentEntity()) {
+			entity->GetParentEntity()->RemoveChild(entity);
+			entity->RemoveParent();
+		}
 		return 0;
 	}
 
