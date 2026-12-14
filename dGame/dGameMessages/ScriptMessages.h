@@ -555,6 +555,19 @@ namespace GameMessages {
 		ClearThreatList() : GameMsg(MessageType::Game::CLEAR_THREAT_LIST) {}
 	};
 
+	// Asked of the object a player is about to use: its script can refuse the use (bCanUse false), and nothing of the
+	// use happens then
+	struct CheckUseRequirements : public GameMsg {
+		CheckUseRequirements() : GameMsg(MessageType::Game::CHECK_USE_REQUIREMENTS) {}
+		bool bCanUse{ true }; // answered
+		bool isFromUI{};
+		LWOOBJID objIDUser{};
+		LWOOBJID objIDObjectForUse{};
+		LOT itemLOT{ LOT_NULL };
+		bool bShowTooltip{ true };
+		int32_t PreconditionContext{ -1 };
+	};
+
 	// Sent to a player: the pet that is out for them
 	struct GetPetID : public GameMsg {
 		GetPetID() : GameMsg(MessageType::Game::GET_PET_ID) {}

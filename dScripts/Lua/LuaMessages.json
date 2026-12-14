@@ -1388,6 +1388,18 @@
 		{
 			"lua": "ZoneLoadedInfo", "struct": "ZoneLoadedInfo", "callback": true,
 			"keys": { "maxPlayersSoft": { "member": "maxPlayersSoft" } }
+		},
+		{
+			"lua": "CheckUseRequirements", "struct": "CheckUseRequirements", "get": true, "callback": true,
+			"keys": {
+				"bCanUse": { "member": "bCanUse" },
+				"isFromUI": { "member": "isFromUI" },
+				"objIDUser": { "member": "objIDUser", "object": true },
+				"objIDObjectForUse": { "member": "objIDObjectForUse", "object": true },
+				"itemLOT": { "member": "itemLOT" },
+				"bShowTooltip": { "member": "bShowTooltip" },
+				"PreconditionContext": { "member": "PreconditionContext" }
+			}
 		}
 	]
 }

@@ -2389,6 +2389,66 @@ namespace {
 		Lua::Glue::Push(L, m.maxPlayersSoft);
 		lua_setfield(L, -2, "maxPlayersSoft");
 	}
+	void PushCheckUseRequirements(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::CheckUseRequirements&>(base);
+		lua_createtable(L, 0, 7);
+		Lua::Glue::Push(L, m.bCanUse);
+		lua_setfield(L, -2, "bCanUse");
+		Lua::Glue::Push(L, m.isFromUI);
+		lua_setfield(L, -2, "isFromUI");
+		Lua::Glue::PushObject(L, m.objIDUser);
+		lua_setfield(L, -2, "objIDUser");
+		Lua::Glue::PushObject(L, m.objIDObjectForUse);
+		lua_setfield(L, -2, "objIDObjectForUse");
+		Lua::Glue::Push(L, m.itemLOT);
+		lua_setfield(L, -2, "itemLOT");
+		Lua::Glue::Push(L, m.bShowTooltip);
+		lua_setfield(L, -2, "bShowTooltip");
+		Lua::Glue::Push(L, m.PreconditionContext);
+		lua_setfield(L, -2, "PreconditionContext");
+	}
+	void AnswerCheckUseRequirements(lua_State* L, int32_t table, GameMessages::GameMsg& base) {
+		auto& m = static_cast<GameMessages::CheckUseRequirements&>(base);
+		Lua::Glue::Read(L, table, "bCanUse", m.bCanUse);
+		Lua::Glue::Read(L, table, "isFromUI", m.isFromUI);
+		Lua::Glue::ReadObject(L, table, "objIDUser", m.objIDUser);
+		Lua::Glue::ReadObject(L, table, "objIDObjectForUse", m.objIDObjectForUse);
+		Lua::Glue::Read(L, table, "itemLOT", m.itemLOT);
+		Lua::Glue::Read(L, table, "bShowTooltip", m.bShowTooltip);
+		Lua::Glue::Read(L, table, "PreconditionContext", m.PreconditionContext);
+	}
+	int RequestCheckUseRequirements(lua_State* L) {
+		GameMessages::CheckUseRequirements m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "bCanUse", m.bCanUse);
+			Lua::Glue::Read(L, 2, "isFromUI", m.isFromUI);
+			Lua::Glue::ReadObject(L, 2, "objIDUser", m.objIDUser);
+			Lua::Glue::ReadObject(L, 2, "objIDObjectForUse", m.objIDObjectForUse);
+			Lua::Glue::Read(L, 2, "itemLOT", m.itemLOT);
+			Lua::Glue::Read(L, 2, "bShowTooltip", m.bShowTooltip);
+			Lua::Glue::Read(L, 2, "PreconditionContext", m.PreconditionContext);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 7);
+		Lua::Glue::Push(L, m.bCanUse);
+		lua_setfield(L, -2, "bCanUse");
+		Lua::Glue::Push(L, m.isFromUI);
+		lua_setfield(L, -2, "isFromUI");
+		Lua::Glue::PushObject(L, m.objIDUser);
+		lua_setfield(L, -2, "objIDUser");
+		Lua::Glue::PushObject(L, m.objIDObjectForUse);
+		lua_setfield(L, -2, "objIDObjectForUse");
+		Lua::Glue::Push(L, m.itemLOT);
+		lua_setfield(L, -2, "itemLOT");
+		Lua::Glue::Push(L, m.bShowTooltip);
+		lua_setfield(L, -2, "bShowTooltip");
+		Lua::Glue::Push(L, m.PreconditionContext);
+		lua_setfield(L, -2, "PreconditionContext");
+		return 1;
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -2428,6 +2488,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::SHOOTING_GALLERY_FIRE, "onShootingGalleryFire", &PushShootingGalleryFire },
 		{ MessageType::Game::PLAYER_READY, "onPlayerReady", &PushPlayerReady },
 		{ MessageType::Game::ZONE_LOADED_INFO, "onZoneLoadedInfo", &PushZoneLoadedInfo },
+		{ MessageType::Game::CHECK_USE_REQUIREMENTS, "onCheckUseRequirements", &PushCheckUseRequirements, &AnswerCheckUseRequirements },
 	};
 	return callbacks;
 }
@@ -2595,6 +2656,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "ChangeIdleFlags", &SendChangeIdleFlags },
 		{ "PreloadAnimation", &SendPreloadAnimation },
 		{ "SetCurrency", &SendSetCurrency },
+		{ "CheckUseRequirements", &RequestCheckUseRequirements },
 	};
 	return methods;
 }

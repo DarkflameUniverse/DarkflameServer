@@ -1606,6 +1606,14 @@ bool CharacterComponent::MsgRequestUse(GameMessages::NetGameMsgEvent<GameMessage
 		if (auto* const editor = m_Parent->GetComponent<PropertyEditorComponent>()) editor->SetBuildMode(true);
 	}
 
+	// The used object's script may refuse the use
+	GameMessages::CheckUseRequirements check;
+	check.target = interactedObject->GetObjectID();
+	check.objIDUser = m_Parent->GetObjectID();
+	check.objIDObjectForUse = interactedObject->GetObjectID();
+	interactedObject->HandleMsg(check);
+	if (!check.bCanUse) return true;
+
 	interactedObject->RequestUse(event.msg, *m_Parent);
 
 	//Perform use task if possible:

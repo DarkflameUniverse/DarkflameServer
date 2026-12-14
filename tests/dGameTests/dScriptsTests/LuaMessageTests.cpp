@@ -2423,3 +2423,31 @@ function onZoneLoadedInfo(self, msg) note(self, "zone " .. msg.maxPlayersSoft) e
 	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16(
 		"died " + p + ";exit " + p + ";start " + p + ";skill boom " + std::to_string(OTHER) + ";shoot 5 1;ready;zone 4;"));
 }
+
+// A player's use asks the used object CheckUseRequirements first: the script's answer bCanUse = false stops the use
+TEST_F(LuaMessageTests, CheckUseRequirementsCanRefuseAUse) {
+	auto* const script = Attach("L_CheckUse", R"(
+function onCheckUseRequirements(self, msg)
+	self:SetVar("asked", msg.objIDUser:GetID())
+	if self:GetVar("locked") then msg.bCanUse = false end
+	return msg
+end
+function onUse(self, msg) self:SetVar("used", (self:GetVar("used") or 0) + 1) end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::NetGameMsgEvent<GameMessages::RequestUse> use;
+	use.target = PLAYER;
+	use.msg.target = PLAYER;
+	use.msg.object = OBJECT;
+	use.sysAddr = ClientAddress();
+	use.sender = player.get();
+	object->SetVar<bool>(u"locked", true);
+	player->HandleMsg(use);
+	EXPECT_EQ(object->GetVar<std::string>(u"asked"), std::to_string(PLAYER));
+	EXPECT_FALSE(object->HasVar(u"used"));
+	object->SetVar<bool>(u"locked", false);
+	player->HandleMsg(use);
+	EXPECT_EQ(object->GetVar<uint64_t>(u"used"), 1u);
+	Call(*script, R"(self:SetVar("direct", tostring(self:CheckUseRequirements{ objIDUser = self }.bCanUse)))");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"direct"), u"true");
+}
