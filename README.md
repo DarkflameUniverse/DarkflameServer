@@ -614,7 +614,12 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   GetForwardVector, HasComponentType, TeamGetSize, CreatePositionString, VehicleGetCurrentLap, StartRailMovement,
   UIMessageServerToSingleClient, BouncerTriggered, PlayerSetCameraCyclingMode, GetCurrentSpeed, ToggleTrigger,
   SetPhysicsVolumeEffect, SetPreconditions, AddThreatRating, SetPlayerControlScheme and CommandPet; scripts hear
-  CastSkill and EmoteReceived. 81% of the original server scripts now find every message they use.
+  CastSkill and EmoteReceived. Third wave: MessageBoxRespond carries its sender, scripts hear ChoiceBoxRespond,
+  CinematicUpdate, SetActivityUserData, ObjectActivated / ObjectDeactivated (from the switch) and ModularBuildExit; new
+  calls UnsetProximityRadius, ClearProximityRadius, TeamIsOnWorldMember, GetGMLevel, ModifyFaction,
+  RemoveFromAllThreatLists, RebuildCancel, SetRebuildState, UpdatePlayerStatistic, GetIsOnRail, GetCurrentLootMatrix,
+  Help, LockNodeRotation, SetPhysicsVolumeEffectStatus, GetHolidayEvent, ConfigureRacingControl, RotateObject,
+  SetParentObj and ShootingGalleryFire.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
