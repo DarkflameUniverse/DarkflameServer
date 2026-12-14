@@ -3296,3 +3296,18 @@ TEST_F(LuaMessageTests, ShootingGalleryFireFromAScript) {
 	EXPECT_TRUE(fromServer);
 	EXPECT_EQ(target, NiPoint3(1, 2, 3));
 }
+
+// onObjectActivated and onObjectDeactivated hear who turned the switch on and off, from the switch's script hooks
+TEST_F(LuaMessageTests, ObjectActivatedAndDeactivatedReachTheScript) {
+	auto* const script = Attach("L_SwitchHook", R"(
+function onObjectActivated(self, msg) self:SetVar("on", msg.activatorID:GetID() .. "," .. msg.objectActivatedID:GetID() .. "," .. msg.componentID) end
+function onObjectDeactivated(self, msg) self:SetVar("off", "by " .. msg.deactivatorID:GetID()) end
+)");
+	ASSERT_NE(script, nullptr);
+	script->OnObjectActivated(object.get(), player.get(), 42);
+	script->OnObjectDeactivated(object.get(), other.get());
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"on"), GeneralUtils::ASCIIToUTF16(std::to_string(PLAYER) + "," + std::to_string(OBJECT) + ",42"));
+	EXPECT_EQ(object->GetVar<std::u16string>(u"off"), GeneralUtils::ASCIIToUTF16("by " + std::to_string(OTHER)));
+}
+

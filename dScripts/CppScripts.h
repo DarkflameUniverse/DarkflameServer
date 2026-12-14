@@ -209,6 +209,14 @@ namespace CppScripts {
 		virtual void OnZonePropertyRented(Entity* self, Entity* renter) {};
 
 		/**
+		 * Invoked when the object's switch is turned on (by activator) or off (by deactivator).
+		 *
+		 * Equivalent to 'function onObjectActivated(self, msg)' and 'function onObjectDeactivated(self, msg)'
+		 */
+		virtual void OnObjectActivated(Entity* self, Entity* activator, int32_t componentID) {};
+		virtual void OnObjectDeactivated(Entity* self, Entity* deactivator) {};
+
+		/**
 		 * Invoked when a player has begun to edit this property.
 		 *
 		 * Equivalent to 'function onZonePropertyEditBegin(self, msg)'

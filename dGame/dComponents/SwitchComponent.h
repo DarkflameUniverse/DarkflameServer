@@ -156,8 +156,9 @@ private:
 
 	/**
 	 * Turns the switch off: the deactivated trigger event, the activation callbacks and the switch's group
+	 * @param deactivator who let it go (the user stepping off); the switch itself when its timer or a bounce did
 	 */
-	void Deactivate();
+	void Deactivate(Entity* deactivator = nullptr);
 
 	// Whether entity has one of the factions the switch responds to
 	bool RespondsTo(const Entity* entity) const;

@@ -292,6 +292,36 @@ void LuaScript::OnZonePropertyRented(Entity* self, Entity* renter) {
 	if (self) CallCallback("onZonePropertyRented", *self, PushOneObject("playerID", renter), 0, [](lua_State*) { return true; });
 }
 
+void LuaScript::OnObjectActivated(Entity* self, Entity* activator, const int32_t componentID) {
+	if (!self) return;
+	CallCallback("onObjectActivated", *self, [self, activator, componentID](lua_State* L) {
+		lua_createtable(L, 0, 3);
+		if (activator) {
+			Lua::Object::Push(L, activator);
+			lua_setfield(L, -2, "activatorID");
+		}
+		Lua::Object::Push(L, self);
+		lua_setfield(L, -2, "objectActivatedID");
+		lua_pushnumber(L, componentID);
+		lua_setfield(L, -2, "componentID");
+		return 1;
+	}, 0, [](lua_State*) { return true; });
+}
+
+void LuaScript::OnObjectDeactivated(Entity* self, Entity* deactivator) {
+	if (!self) return;
+	CallCallback("onObjectDeactivated", *self, [self, deactivator](lua_State* L) {
+		lua_createtable(L, 0, 2);
+		if (deactivator) {
+			Lua::Object::Push(L, deactivator);
+			lua_setfield(L, -2, "deactivatorID");
+		}
+		Lua::Object::Push(L, self);
+		lua_setfield(L, -2, "objectActivatedID");
+		return 1;
+	}, 0, [](lua_State*) { return true; });
+}
+
 void LuaScript::OnStartup(Entity* self) {
 	if (!self) return;
 	CallCallback("onStartup", *self);

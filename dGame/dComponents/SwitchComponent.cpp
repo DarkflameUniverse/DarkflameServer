@@ -110,6 +110,7 @@ bool SwitchComponent::Activate(Entity* entity) {
 	m_Active = true;
 	if (!m_Parent) return true;
 	m_Parent->TriggerEvent(eTriggerEventType::ACTIVATED, entity);
+	m_Parent->GetScript()->OnObjectActivated(m_Parent, entity, GetComponentID());
 	for (const auto& callback : std::vector(m_ActivationCallbacks)) callback(true);
 
 	const auto grpName = m_Parent->GetVarAsString(u"grp_name");
@@ -152,7 +153,7 @@ void SwitchComponent::ReleasePetBounce(const LWOOBJID petID) {
 // A pressure switch without a timer stays pressed while enough users stand on it and lets go when they step off
 void SwitchComponent::EntityLeave(Entity* entity) {
 	if (!IsHeldByPressure() || m_UsersOnSwitch.erase(entity->GetObjectID()) == 0) return;
-	if (m_Active && m_UsersOnSwitch.size() < m_UsersRequired) Deactivate();
+	if (m_Active && m_UsersOnSwitch.size() < m_UsersRequired) Deactivate(entity);
 }
 
 void SwitchComponent::Run(float deltaTime) {
@@ -182,10 +183,11 @@ void SwitchComponent::Run(float deltaTime) {
 	}
 }
 
-void SwitchComponent::Deactivate() {
+void SwitchComponent::Deactivate(Entity* deactivator) {
 	m_Active = false;
 	if (!m_Parent) return;
 	m_Parent->TriggerEvent(eTriggerEventType::DEACTIVATED, m_Parent);
+	m_Parent->GetScript()->OnObjectDeactivated(m_Parent, deactivator ? deactivator : m_Parent);
 	for (const auto& callback : std::vector(m_ActivationCallbacks)) callback(false);
 
 	const auto grpName = m_Parent->GetVarAsString(u"grp_name");

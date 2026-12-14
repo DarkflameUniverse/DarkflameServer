@@ -90,6 +90,13 @@ public:
 	void OnPlayerResurrected(Entity* self, Entity* player) override;
 	void OnZonePropertyRented(Entity* self, Entity* renter) override;
 
+	// onObjectActivated(self, { activatorID, objectActivatedID, componentID }) and onObjectDeactivated(self,
+	// { deactivatorID, objectActivatedID }): a server-only message with no network ID, so the switch's script hook calls
+	// them
+	void OnObjectActivated(Entity* self, Entity* activator, int32_t componentID) override;
+	void OnObjectDeactivated(Entity* self, Entity* deactivator) override;
+
+
 	// A message an object this one asked about heard: notify<Name>(self, target, msg)
 	void OnNotification(Entity& self, Entity& target, GameMessages::GameMsg& msg) override;
 
