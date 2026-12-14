@@ -39,6 +39,9 @@
 #include "PetMessages.h"
 #include "PhantomPhysicsComponent.h"
 #include "InventoryComponent.h"
+#include "Item.h"
+#include "eItemType.h"
+#include "CDItemComponentTable.h"
 #include "dpEntity.h"
 #include "dpWorld.h"
 #include "GameDatabase/TestSQL/TestSQLDatabase.h"
@@ -2711,4 +2714,32 @@ self:SetVar("config", all.spawner_name .. "," .. all.Leg .. "," .. leg.Leg .. ",
 )");
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"config"), u"Dirt,3,3,nil,nil");
+}
+
+// item:UnEquipItem: the item's owner (any object with the item in its inventory) gets UnEquipInventory for it
+// within the server
+TEST_F(LuaMessageTests, UnEquipItemReachesTheOwner) {
+	constexpr LOT HAT = 98100;
+	auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+	registry.insert_or_assign(static_cast<uint64_t>(other->GetLOT()), 0);
+	registry.insert_or_assign(static_cast<uint64_t>(HAT), 98100u);
+	registry.insert_or_assign(static_cast<uint64_t>(eReplicaComponentType::ITEM) << 32 | static_cast<uint64_t>(HAT), 98100u);
+	CDItemComponent hat{};
+	hat.id = 98100;
+	hat.itemType = static_cast<uint32_t>(eItemType::HAT);
+	CDClientManager::GetEntriesMutable<CDItemComponentTable>().insert_or_assign(98100u, hat);
+	auto* const inventory = other->AddComponent<InventoryComponent>(-1);
+	constexpr LWOOBJID ITEM = 0x1000000000009101LL;
+	new Item(ITEM, HAT, inventory->GetInventory(eInventoryType::ITEMS), 0, 1, false, {}, LWOOBJID_EMPTY, LWOOBJID_EMPTY, eLootSourceType::NONE);
+	ASSERT_NE(inventory->FindItemById(ITEM), nullptr);
+	std::vector<LWOOBJID> heard;
+	other->RegisterMsg(MessageType::Game::UN_EQUIP_INVENTORY, [&heard](GameMessages::GameMsg& msg) {
+		heard.push_back(static_cast<GameMessages::UnEquipInventoryEvent&>(msg).msg.itemToUnequip);
+		return true;
+	});
+	auto* const script = Attach("L_Unequip", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(GAMEOBJ:GetObjectByID(')" + std::to_string(ITEM) + R"('):UnEquipItem{ bImmediate = true })");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(heard, std::vector<LWOOBJID>{ ITEM });
 }

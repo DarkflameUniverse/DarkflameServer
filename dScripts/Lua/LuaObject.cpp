@@ -16,6 +16,8 @@
 #include "LuaMissing.h"
 #include "LuaVM.h"
 #include "InventoryMessages.h"
+#include "InventoryComponent.h"
+#include "eReplicaComponentType.h"
 #include "LuaGlue.h"
 #include "Loot.h"
 #include "PropertyManagementComponent.h"
@@ -276,6 +278,24 @@ namespace {
 		return 1;
 	}
 
+	// item:UnEquipItem{ bImmediate }: the item's owner unequips it (UnEquipInventory within the server); bImmediate is
+	// not read
+	int MethodUnEquipItem(lua_State* L) {
+		const auto* const proxy = CheckProxy(L, 1);
+		if (!Game::entityManager) return 0;
+		for (auto* const owner : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::INVENTORY)) {
+			auto* const inventory = owner->GetComponent<InventoryComponent>();
+			if (!inventory || !inventory->FindItemById(proxy->id)) continue;
+			GameMessages::NetGameMsgEvent<GameMessages::UnEquipInventory> event;
+			event.msg.target = owner->GetObjectID();
+			event.msg.itemToUnequip = proxy->id;
+			event.target = owner->GetObjectID();
+			owner->HandleMsg(event);
+			break;
+		}
+		return 0;
+	}
+
 	int MethodPropertyGetState(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const property = PropertyManagementComponent::Instance();
@@ -463,6 +483,7 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "DropLoot", &MethodDropLoot },
 		{ "DropItems", &MethodDropItems },
 		{ "GetStoredConfigData", &MethodGetStoredConfigData },
+		{ "UnEquipItem", &MethodUnEquipItem },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },
