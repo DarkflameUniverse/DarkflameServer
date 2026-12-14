@@ -51,7 +51,7 @@ namespace GameMessages {
 		std::u16string ownerName{};
 		LWOOBJID ownerId{};
 		uint32_t propertyType{};
-		uint32_t zoneCode{};
+		uint32_t sizeCode{}; // the template's size code: 1 is the entire zone, where the client checks no build bounds
 		uint32_t rent{};
 		uint32_t rentalPeriod{};
 		uint64_t expirationDate{};

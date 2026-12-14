@@ -26,7 +26,7 @@ Wire layout (all little endian, byte aligned):
 | 5 | cloneId | u32 |
 | 6-8 | name, description, ownerName | u32 length + UTF-16 |
 | 9 | ownerId | i64 |
-| 10-13 | propertyType, zoneCode, rent, rentalPeriod | u32 |
+| 10-13 | propertyType, sizeCode, rent, rentalPeriod | u32 |
 | 14 | expirationDate | u64 |
 | 15 | rentAmount | u32 |
 | 16 | reputation | u64 |

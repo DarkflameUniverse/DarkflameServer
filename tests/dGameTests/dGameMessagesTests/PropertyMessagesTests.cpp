@@ -74,7 +74,7 @@ namespace {
 		message.ownerName = GeneralUtils::UTF8ToUTF16(in.ownerName);
 		message.ownerId = in.ownerId;
 		message.propertyType = 0;
-		message.zoneCode = 0;
+		message.sizeCode = 0;
 		message.rent = 0;
 		message.rentalPeriod = 1;
 		message.expirationDate = in.lastUpdatedTime;

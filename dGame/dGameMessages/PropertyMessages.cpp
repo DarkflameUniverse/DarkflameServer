@@ -35,7 +35,7 @@ namespace GameMessages {
 		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, ownerName);
 		bitStream.Write(ownerId);
 		bitStream.Write(propertyType);
-		bitStream.Write(zoneCode);
+		bitStream.Write(sizeCode);
 		bitStream.Write(rent);
 		bitStream.Write(rentalPeriod);
 		bitStream.Write(expirationDate);
@@ -79,7 +79,7 @@ namespace GameMessages {
 		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, ownerName));
 		VALIDATE_READ(bitStream.Read(ownerId));
 		VALIDATE_READ(bitStream.Read(propertyType));
-		VALIDATE_READ(bitStream.Read(zoneCode));
+		VALIDATE_READ(bitStream.Read(sizeCode));
 		VALIDATE_READ(bitStream.Read(rent));
 		VALIDATE_READ(bitStream.Read(rentalPeriod));
 		VALIDATE_READ(bitStream.Read(expirationDate));

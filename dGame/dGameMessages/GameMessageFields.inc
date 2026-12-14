@@ -1985,7 +1985,7 @@ json ToJson(const GameMessages::DownloadPropertyData& m) {
 	j["ownerName"] = ToJson(m.ownerName);
 	j["ownerId"] = ToJson(m.ownerId);
 	j["propertyType"] = ToJson(m.propertyType);
-	j["zoneCode"] = ToJson(m.zoneCode);
+	j["sizeCode"] = ToJson(m.sizeCode);
 	j["rent"] = ToJson(m.rent);
 	j["rentalPeriod"] = ToJson(m.rentalPeriod);
 	j["expirationDate"] = ToJson(m.expirationDate);

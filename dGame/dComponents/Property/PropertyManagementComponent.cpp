@@ -1141,7 +1141,7 @@ void PropertyManagementComponent::OnQueryPropertyData(Entity* originator, const 
 	message.ownerName = GeneralUtils::UTF8ToUTF16(ownerName);
 	message.ownerId = ownerId;
 	message.propertyType = 0;
-	message.zoneCode = 0;
+	message.sizeCode = 0;
 	message.rent = 0;
 	message.rentalPeriod = 1;
 	message.expirationDate = LastUpdatedTime;
