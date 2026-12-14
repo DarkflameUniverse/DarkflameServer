@@ -11,6 +11,7 @@
 #include "MissionComponent.h"
 #include "eMissionTaskType.h"
 #include <ranges>
+#include <unordered_set>
 
 namespace {
 	std::unique_ptr<Trade> g_EmptyTrade;
@@ -134,7 +135,14 @@ void Trade::Complete() {
 		return;
 	}
 
+	// Each item may only be listed once, otherwise every entry passes the count check on its own and more is given than is removed.
+	std::unordered_set<LWOOBJID> seenItemsA;
 	for (const auto& tradeItem : m_ItemsA) {
+		if (!seenItemsA.insert(tradeItem.itemId).second) {
+			LOG("Possible cheating attempt from %s in trading due to item %llu being listed more than once!!! Aborting trade", characterA->GetName().c_str(), tradeItem.itemId);
+			return;
+		}
+
 		auto* itemToRemove = inventoryA->FindItemById(tradeItem.itemId);
 		if (itemToRemove) {
 			if (itemToRemove->GetCount() < tradeItem.itemCount) {
@@ -147,7 +155,13 @@ void Trade::Complete() {
 		}
 	}
 
+	std::unordered_set<LWOOBJID> seenItemsB;
 	for (const auto& tradeItem : m_ItemsB) {
+		if (!seenItemsB.insert(tradeItem.itemId).second) {
+			LOG("Possible cheating attempt from %s in trading due to item %llu being listed more than once!!! Aborting trade", characterB->GetName().c_str(), tradeItem.itemId);
+			return;
+		}
+
 		auto* itemToRemove = inventoryB->FindItemById(tradeItem.itemId);
 		if (itemToRemove) {
 			if (itemToRemove->GetCount() < tradeItem.itemCount) {
@@ -164,18 +178,23 @@ void Trade::Complete() {
 	characterA->SetCoins(characterA->GetCoins() - m_CoinsA + m_CoinsB, eLootSourceType::TRADE);
 	characterB->SetCoins(characterB->GetCoins() - m_CoinsB + m_CoinsA, eLootSourceType::TRADE);
 
+	// Use the LOT of the item actually being removed. The LOT in the trade item comes from the client.
 	for (const auto& tradeItem : m_ItemsA) {
 		auto* itemToRemove = inventoryA->FindItemById(tradeItem.itemId);
-		if (itemToRemove) itemToRemove->SetCount(itemToRemove->GetCount() - tradeItem.itemCount);
-		missionsA->Progress(eMissionTaskType::GATHER, tradeItem.itemLot, LWOOBJID_EMPTY, "", -tradeItem.itemCount);
-		inventoryB->AddItem(tradeItem.itemLot, tradeItem.itemCount, eLootSourceType::TRADE);
+		if (!itemToRemove) continue;
+		const auto lot = itemToRemove->GetLot();
+		itemToRemove->SetCount(itemToRemove->GetCount() - tradeItem.itemCount);
+		missionsA->Progress(eMissionTaskType::GATHER, lot, LWOOBJID_EMPTY, "", -tradeItem.itemCount);
+		inventoryB->AddItem(lot, tradeItem.itemCount, eLootSourceType::TRADE);
 	}
 
 	for (const auto& tradeItem : m_ItemsB) {
 		auto* itemToRemove = inventoryB->FindItemById(tradeItem.itemId);
-		if (itemToRemove) itemToRemove->SetCount(itemToRemove->GetCount() - tradeItem.itemCount);
-		missionsB->Progress(eMissionTaskType::GATHER, tradeItem.itemLot, LWOOBJID_EMPTY, "", -tradeItem.itemCount);
-		inventoryA->AddItem(tradeItem.itemLot, tradeItem.itemCount, eLootSourceType::TRADE);
+		if (!itemToRemove) continue;
+		const auto lot = itemToRemove->GetLot();
+		itemToRemove->SetCount(itemToRemove->GetCount() - tradeItem.itemCount);
+		missionsB->Progress(eMissionTaskType::GATHER, lot, LWOOBJID_EMPTY, "", -tradeItem.itemCount);
+		inventoryA->AddItem(lot, tradeItem.itemCount, eLootSourceType::TRADE);
 	}
 
 	characterA->SaveXMLToDatabase();
