@@ -1607,6 +1607,18 @@
 			}
 		},
 		{
+			"lua": "RebuildCancel", "struct": "RebuildCancel", "send": true, "route": "server",
+			"keys": { "userID": { "member": "userID", "object": true }, "bEarlyRelease": { "member": "bEarlyRelease" } }
+		},
+		{
+			"lua": "UpdatePlayerStatistic", "struct": "UpdatePlayerStatistic", "send": true, "route": "server",
+			"keys": { "updateID": { "member": "updateID" }, "updateValue": { "member": "updateValue" } }
+		},
+		{
+			"lua": "SetRebuildState", "struct": "SetRebuildState", "get": true,
+			"keys": { "iState": { "member": "iState" } }
+		},
+		{
 			"lua": "CommandPet", "struct": "CommandPet", "send": true, "route": "server",
 			"keys": {
 				"iPetCommandType": { "member": "iPetCommandType" },

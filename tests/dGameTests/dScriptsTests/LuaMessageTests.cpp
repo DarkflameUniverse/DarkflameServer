@@ -3131,3 +3131,32 @@ player:RemoveFromAllThreatLists()
 	Call(*script, R"(self:ClearProximityRadius{})");
 	EXPECT_TRUE(proximity->GetProximitiesData().empty());
 }
+
+// RebuildCancel and SetRebuildState reach the quick build within the server; UpdatePlayerStatistic counts for the
+// player (as a server's count)
+TEST_F(LuaMessageTests, RebuildCancelStateAndPlayerStatistic) {
+	std::vector<std::string> heard;
+	object->RegisterMsg(MessageType::Game::REBUILD_CANCEL, [&heard](GameMessages::GameMsg& msg) {
+		const auto& event = static_cast<GameMessages::NetGameMsgEvent<GameMessages::RebuildCancel>&>(msg);
+		heard.push_back("cancel " + std::to_string(event.msg.userID) + (event.msg.bEarlyRelease ? " early" : "") + (event.IsFromClient() ? " client" : ""));
+		return true;
+	});
+	object->RegisterMsg(MessageType::Game::SET_REBUILD_STATE, [&heard](GameMessages::GameMsg& msg) {
+		heard.push_back("state " + std::to_string(static_cast<GameMessages::SetRebuildState&>(msg).iState));
+		return true;
+	});
+	auto* const character = player->GetComponent<CharacterComponent>();
+	ASSERT_NE(character, nullptr);
+	const auto before = character->StatisticsToString();
+	auto* const script = Attach("L_RebuildCancel", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:RebuildCancel{ userID = player, bEarlyRelease = true }
+self:SetRebuildState{ iState = 2 }
+player:UpdatePlayerStatistic{ updateID = 22 }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(heard, (std::vector<std::string>{ "cancel " + std::to_string(PLAYER) + " early", "state 2" }));
+	EXPECT_NE(character->StatisticsToString(), before);
+}

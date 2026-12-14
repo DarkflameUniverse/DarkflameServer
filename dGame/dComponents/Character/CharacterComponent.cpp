@@ -1372,7 +1372,7 @@ bool CharacterComponent::MsgModifyPlayerZoneStatistic(GameMessages::NetGameMsgEv
 
 bool CharacterComponent::MsgUpdatePlayerStatistic(GameMessages::NetGameMsgEvent<GameMessages::UpdatePlayerStatistic>& event) {
 	if (!event.SenderIsTarget(m_Parent)) return false;
-	UpdatePlayerStatistic(static_cast<StatisticID>(event.msg.updateID), static_cast<uint64_t>(std::max(event.msg.updateValue, static_cast<int64_t>(0))), true);
+	UpdatePlayerStatistic(static_cast<StatisticID>(event.msg.updateID), static_cast<uint64_t>(std::max(event.msg.updateValue, static_cast<int64_t>(0))), event.IsFromClient());
 	return true;
 }
 

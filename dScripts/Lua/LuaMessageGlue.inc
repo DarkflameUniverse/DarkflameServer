@@ -2962,6 +2962,36 @@ namespace {
 		GameMessages::SetPlayerControlScheme m;
 		return Lua::Messages::SendFromLua(L, m, &ReadSetPlayerControlScheme, Lua::Messages::Route::OWNER);
 	}
+	void ReadRebuildCancel(lua_State* L, int32_t table, GameMessages::RebuildCancel& m) {
+		Lua::Glue::ReadObject(L, table, "userID", m.userID);
+		Lua::Glue::Read(L, table, "bEarlyRelease", m.bEarlyRelease);
+	}
+	int SendRebuildCancel(lua_State* L) {
+		GameMessages::RebuildCancel m;
+		return Lua::Messages::SendFromLua(L, m, &ReadRebuildCancel, Lua::Messages::Route::SERVER);
+	}
+	void ReadUpdatePlayerStatistic(lua_State* L, int32_t table, GameMessages::UpdatePlayerStatistic& m) {
+		Lua::Glue::Read(L, table, "updateID", m.updateID);
+		Lua::Glue::Read(L, table, "updateValue", m.updateValue);
+	}
+	int SendUpdatePlayerStatistic(lua_State* L) {
+		GameMessages::UpdatePlayerStatistic m;
+		return Lua::Messages::SendFromLua(L, m, &ReadUpdatePlayerStatistic, Lua::Messages::Route::SERVER);
+	}
+	int RequestSetRebuildState(lua_State* L) {
+		GameMessages::SetRebuildState m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "iState", m.iState);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.iState);
+		lua_setfield(L, -2, "iState");
+		return 1;
+	}
 	void ReadCommandPet(lua_State* L, int32_t table, GameMessages::CommandPet& m) {
 		Lua::Glue::Read(L, table, "iPetCommandType", m.iPetCommandType);
 		Lua::Glue::Read(L, table, "iTypeID", m.iTypeID);
@@ -3358,6 +3388,9 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "StopNDAudioEmitter", &SendStopNDAudioEmitter },
 		{ "RemoveBuff", &SendRemoveBuff },
 		{ "SetPlayerControlScheme", &SendSetPlayerControlScheme },
+		{ "RebuildCancel", &SendRebuildCancel },
+		{ "UpdatePlayerStatistic", &SendUpdatePlayerStatistic },
+		{ "SetRebuildState", &RequestSetRebuildState },
 		{ "CommandPet", &SendCommandPet },
 		{ "PlayerSetCameraCyclingMode", &SendPlayerSetCameraCyclingMode },
 		{ "BouncerTriggered", &SendBouncerTriggered },
