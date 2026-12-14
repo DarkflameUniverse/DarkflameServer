@@ -372,6 +372,13 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 			LOG("Dropping malformed GM %4i, %s from (%llu) targeting (%llu)", messageID, StringifiedEnum::ToString(messageID).data(), usr->GetLoggedInChar(), objectID);
 			return;
 		}
+		if (messageID == MessageType::Game::REQUEST_USE) {
+			const auto& use = static_cast<const GameMessages::RequestUse&>(*msg);
+			const auto* const used = Game::entityManager->GetEntity(use.object);
+			LOG_DEBUG("RequestUse from (%llu) for (%llu): object (%llu) LOT %i, multi-interact %i id %u type %i, secondary %i",
+				usr->GetLoggedInChar(), objectID, use.object, used ? used->GetLOT() : LOT_NULL, use.bIsMultiInteractUse,
+				use.multiInteractID, use.multiInteractType, use.secondary);
+		}
 		DeliverReceived(messageID, *msg, *entity, sysAddr);
 		return;
 	}

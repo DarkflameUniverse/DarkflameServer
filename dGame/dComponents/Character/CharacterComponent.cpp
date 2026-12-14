@@ -1593,7 +1593,10 @@ bool CharacterComponent::MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessa
 
 bool CharacterComponent::MsgRequestUse(GameMessages::NetGameMsgEvent<GameMessages::RequestUse>& event) {
 	// Only a client's RequestUse is handled here: the use delivered to the used object (a RequestUseEvent) is for its components
-	if (!event.IsFromClient() || !event.SenderIsTarget(m_Parent)) return false;
+	if (!event.IsFromClient() || !event.SenderIsTarget(m_Parent)) {
+		if (event.IsFromClient()) LOG_DEBUG("RequestUse of (%llu) for (%llu): not the sender's own player", event.msg.object, m_Parent->GetObjectID());
+		return false;
+	}
 	Entity* interactedObject = Game::entityManager->GetEntity(event.msg.object);
 
 	if (interactedObject == nullptr) {
@@ -1612,7 +1615,10 @@ bool CharacterComponent::MsgRequestUse(GameMessages::NetGameMsgEvent<GameMessage
 	check.objIDUser = m_Parent->GetObjectID();
 	check.objIDObjectForUse = interactedObject->GetObjectID();
 	interactedObject->HandleMsg(check);
-	if (!check.bCanUse) return true;
+	if (!check.bCanUse) {
+		LOG_DEBUG("RequestUse of (%llu) LOT %i by (%llu): its script refused it", interactedObject->GetObjectID(), interactedObject->GetLOT(), m_Parent->GetObjectID());
+		return true;
+	}
 
 	interactedObject->RequestUse(event.msg, *m_Parent);
 
