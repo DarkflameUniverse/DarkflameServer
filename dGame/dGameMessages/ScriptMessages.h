@@ -531,6 +531,15 @@ namespace GameMessages {
 		bool bStopAtWaypoint{ true };
 	};
 
+	// x, y and z as config text: the three numbers split by 0x1F, as rebuild_activators reads them
+	struct CreatePositionString : public GameMsg {
+		CreatePositionString() : GameMsg(MessageType::Game::CREATE_POSITION_STRING) {}
+		float x{};
+		float y{};
+		float z{};
+		std::u16string string; // returned
+	};
+
 	// How close a player must be to use the object
 	struct GetInteractionDistance : public GameMsg {
 		GetInteractionDistance() : GameMsg(MessageType::Game::GET_INTERACTION_DISTANCE) {}

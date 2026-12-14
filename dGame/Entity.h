@@ -51,6 +51,7 @@ namespace GameMessages {
 	struct GetItemOwner;
 	struct GetInteractionDistance;
 	struct HasComponentType;
+	struct CreatePositionString;
 	struct GetLinearVelocity;
 	struct RemoveObjectFromGroup;
 	struct FaceTarget;
@@ -255,6 +256,7 @@ public:
 	bool MsgGetItemOwner(GameMessages::GetItemOwner& msg);
 	bool MsgGetInteractionDistance(GameMessages::GetInteractionDistance& msg);
 	bool MsgHasComponentType(GameMessages::HasComponentType& msg);
+	bool MsgCreatePositionString(GameMessages::CreatePositionString& msg);
 	bool MsgGetLinearVelocity(GameMessages::GetLinearVelocity& msg);
 	bool MsgRemoveObjectFromGroup(GameMessages::RemoveObjectFromGroup& msg);
 	bool MsgFaceTarget(GameMessages::FaceTarget& msg);

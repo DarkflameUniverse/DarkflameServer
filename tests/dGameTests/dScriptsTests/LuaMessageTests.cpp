@@ -2808,3 +2808,20 @@ self:SetVar("team", player:TeamGetSize{}.size .. "," .. player:TeamGetSize{ bOnW
 	EXPECT_EQ(object->GetVar<std::u16string>(u"has"), u"true,false");
 	EXPECT_EQ(object->GetVar<std::u16string>(u"team"), GeneralUtils::ASCIIToUTF16("3," + std::to_string(team->GetSize(true))));
 }
+
+// CreatePositionString: config text a quick build's rebuild_activators reads back as the same position
+TEST_F(LuaMessageTests, CreatePositionStringReadsBackAsThePosition) {
+	object->RegisterMsg(&Entity::MsgCreatePositionString);
+	auto* const script = Attach("L_PosString", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(self:SetVar("pos", self:CreatePositionString{ x = 1.5, y = -2, z = 300.25 }.string))");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	const auto text = object->GetVar<std::u16string>(u"pos");
+	const auto parts = GeneralUtils::SplitString(GeneralUtils::UTF16ToWTF8(text), 0x1F);
+	ASSERT_EQ(parts.size(), 3u);
+	const auto pos = GeneralUtils::TryParse<NiPoint3>(parts);
+	ASSERT_TRUE(pos.has_value());
+	EXPECT_EQ(pos->x, 1.5f);
+	EXPECT_EQ(pos->y, -2.0f);
+	EXPECT_EQ(pos->z, 300.25f);
+}

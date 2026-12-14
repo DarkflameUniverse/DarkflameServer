@@ -527,6 +527,7 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgGetItemOwner);
 	RegisterMsg(&Entity::MsgGetInteractionDistance);
 	RegisterMsg(&Entity::MsgHasComponentType);
+	RegisterMsg(&Entity::MsgCreatePositionString);
 	RegisterMsg(&Entity::MsgGetLinearVelocity);
 	RegisterMsg(&Entity::MsgRemoveObjectFromGroup);
 	RegisterMsg(&Entity::MsgFaceTarget);
@@ -1989,6 +1990,11 @@ bool Entity::MsgGetItemOwner(GameMessages::GetItemOwner& msg) {
 
 bool Entity::MsgGetInteractionDistance(GameMessages::GetInteractionDistance& msg) {
 	msg.fDistance = GetInteractionDistance();
+	return true;
+}
+
+bool Entity::MsgCreatePositionString(GameMessages::CreatePositionString& msg) {
+	msg.string = GeneralUtils::to_u16string(msg.x) + u'\x1F' + GeneralUtils::to_u16string(msg.y) + u'\x1F' + GeneralUtils::to_u16string(msg.z);
 	return true;
 }
 

@@ -2152,6 +2152,28 @@ namespace {
 		GameMessages::GoToWaypoint m;
 		return Lua::Messages::SendFromLua(L, m, &ReadGoToWaypoint, Lua::Messages::Route::SERVER);
 	}
+	int RequestCreatePositionString(lua_State* L) {
+		GameMessages::CreatePositionString m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "x", m.x);
+			Lua::Glue::Read(L, 2, "y", m.y);
+			Lua::Glue::Read(L, 2, "z", m.z);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 4);
+		Lua::Glue::Push(L, m.x);
+		lua_setfield(L, -2, "x");
+		Lua::Glue::Push(L, m.y);
+		lua_setfield(L, -2, "y");
+		Lua::Glue::Push(L, m.z);
+		lua_setfield(L, -2, "z");
+		Lua::Glue::Push(L, m.string);
+		lua_setfield(L, -2, "string");
+		return 1;
+	}
 	int RequestGetInteractionDistance(lua_State* L) {
 		GameMessages::GetInteractionDistance m;
 		int64_t target = 0;
@@ -3029,6 +3051,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "ShowActivityCountdown", &SendShowActivityCountdown },
 		{ "SetStatusImmunity", &SendSetStatusImmunity },
 		{ "GoToWaypoint", &SendGoToWaypoint },
+		{ "CreatePositionString", &RequestCreatePositionString },
 		{ "GetInteractionDistance", &RequestGetInteractionDistance },
 		{ "GetItemOwner", &RequestGetItemOwner },
 		{ "RequestActivityExit", &SendRequestActivityExit },

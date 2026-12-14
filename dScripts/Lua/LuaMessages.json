@@ -1197,6 +1197,15 @@
 			}
 		},
 		{
+			"lua": "CreatePositionString", "struct": "CreatePositionString", "get": true,
+			"keys": {
+				"x": { "member": "x" },
+				"y": { "member": "y" },
+				"z": { "member": "z" },
+				"string": { "member": "string", "out": true }
+			}
+		},
+		{
 			"lua": "GetInteractionDistance", "struct": "GetInteractionDistance", "get": true,
 			"keys": { "fDistance": { "member": "fDistance", "out": true } }
 		},
