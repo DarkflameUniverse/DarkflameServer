@@ -11,6 +11,7 @@
 #include "EntityManager.h"
 #include "Game.h"
 #include "GameMessages.h"
+#include "ScriptMessages.h"
 #include "dZoneManager.h"
 
 #include <algorithm>
@@ -75,6 +76,7 @@ namespace {
 }
 
 TeamsComponent::TeamsComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
+	RegisterMsg(&TeamsComponent::MsgTeamGetSize);
 	const auto playerID = m_Parent->GetObjectID();
 	for (auto* const entity : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::TEAMS)) {
 		const auto* const teammate = entity->GetComponent<TeamsComponent>();
@@ -164,6 +166,11 @@ std::vector<LWOOBJID> TeamsComponent::GetOnWorldMembers() const {
 
 uint32_t TeamsComponent::GetSize(const bool onWorldOnly) const {
 	return static_cast<uint32_t>(onWorldOnly ? GetOnWorldMembers().size() : m_Members.size());
+}
+
+bool TeamsComponent::MsgTeamGetSize(GameMessages::TeamGetSize& msg) {
+	msg.size = GetSize(msg.bOnWorldOnly);
+	return true;
 }
 
 std::vector<LWOOBJID> TeamsComponent::GetLootMembers(const bool noLootOnDeath) const {

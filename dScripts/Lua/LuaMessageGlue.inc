@@ -1458,6 +1458,51 @@ namespace {
 		GameMessages::SetFaction m;
 		return Lua::Messages::SendFromLua(L, m, &ReadSetFaction, Lua::Messages::Route::BROADCAST);
 	}
+	int RequestGetForwardVector(lua_State* L) {
+		GameMessages::GetForwardVector m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.niForwardVector);
+		lua_setfield(L, -2, "niForwardVector");
+		return 1;
+	}
+	int RequestHasComponentType(lua_State* L) {
+		GameMessages::HasComponentType m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "iComponent", m.iComponent);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.iComponent);
+		lua_setfield(L, -2, "iComponent");
+		Lua::Glue::Push(L, m.bHasComponent);
+		lua_setfield(L, -2, "bHasComponent");
+		return 1;
+	}
+	int RequestTeamGetSize(lua_State* L) {
+		GameMessages::TeamGetSize m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "bOnWorldOnly", m.bOnWorldOnly);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.bOnWorldOnly);
+		lua_setfield(L, -2, "bOnWorldOnly");
+		Lua::Glue::Push(L, m.size);
+		lua_setfield(L, -2, "size");
+		return 1;
+	}
 	int RequestGetObjectDirectionVectors(lua_State* L) {
 		GameMessages::GetObjectDirectionVectors m;
 		int64_t target = 0;
@@ -2940,6 +2985,9 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetArmor", &SendSetArmor },
 		{ "GetMaxArmor", &RequestGetMaxArmor },
 		{ "SetFaction", &SendSetFaction },
+		{ "GetForwardVector", &RequestGetForwardVector },
+		{ "HasComponentType", &RequestHasComponentType },
+		{ "TeamGetSize", &RequestTeamGetSize },
 		{ "GetObjectDirectionVectors", &RequestGetObjectDirectionVectors },
 		{ "Resurrect", &SendResurrect },
 		{ "ActivityStart", &SendActivityStart },

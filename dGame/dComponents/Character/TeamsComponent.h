@@ -10,6 +10,10 @@
 
 struct CDActivities;
 
+namespace GameMessages {
+	struct TeamGetSize;
+}
+
 /**
  * The player's team (92), as the client's: only a player has one (made with the player's own components, not from the
  * registry), and it holds that player's copy of the team. The chat server owns the team across worlds; a world keeps
@@ -113,6 +117,8 @@ public:
 
 	// How many members there are, or only those in this world (the client's TeamGetSize)
 	uint32_t GetSize(bool onWorldOnly) const;
+
+	bool MsgTeamGetSize(GameMessages::TeamGetSize& msg);
 
 	/**
 	 * The members who share this player's loot, as the client's TeamGetLootMembers: the members in this world, a member

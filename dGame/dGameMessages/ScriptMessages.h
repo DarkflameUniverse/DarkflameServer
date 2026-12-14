@@ -397,6 +397,26 @@ namespace GameMessages {
 		int32_t possessionType{}; // returned, an ePossessionType
 	};
 
+	// The physics answers with the unit vector the object faces along
+	struct GetForwardVector : public GameMsg {
+		GetForwardVector() : GameMsg(MessageType::Game::GET_FORWARD_VECTOR) {}
+		NiPoint3 niForwardVector{}; // returned
+	};
+
+	// Whether the object has a component of type iComponent
+	struct HasComponentType : public GameMsg {
+		HasComponentType() : GameMsg(MessageType::Game::HAS_COMPONENT_TYPE) {}
+		int32_t iComponent{};
+		bool bHasComponent{}; // returned
+	};
+
+	// How many are on the player's team, or only those in this world
+	struct TeamGetSize : public GameMsg {
+		TeamGetSize() : GameMsg(MessageType::Game::TEAM_GET_SIZE) {}
+		bool bOnWorldOnly{};
+		uint32_t size{}; // returned
+	};
+
 	// The physics answers from the object's rotation: unit vectors along each of its axes
 	struct GetObjectDirectionVectors : public GameMsg {
 		GetObjectDirectionVectors() : GameMsg(MessageType::Game::GET_OBJECT_DIRECTION_VECTORS) {}

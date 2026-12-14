@@ -526,6 +526,7 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgAddObjectToGroup);
 	RegisterMsg(&Entity::MsgGetItemOwner);
 	RegisterMsg(&Entity::MsgGetInteractionDistance);
+	RegisterMsg(&Entity::MsgHasComponentType);
 	RegisterMsg(&Entity::MsgGetLinearVelocity);
 	RegisterMsg(&Entity::MsgRemoveObjectFromGroup);
 	RegisterMsg(&Entity::MsgFaceTarget);
@@ -1988,6 +1989,11 @@ bool Entity::MsgGetItemOwner(GameMessages::GetItemOwner& msg) {
 
 bool Entity::MsgGetInteractionDistance(GameMessages::GetInteractionDistance& msg) {
 	msg.fDistance = GetInteractionDistance();
+	return true;
+}
+
+bool Entity::MsgHasComponentType(GameMessages::HasComponentType& msg) {
+	msg.bHasComponent = HasComponent(static_cast<eReplicaComponentType>(msg.iComponent));
 	return true;
 }
 

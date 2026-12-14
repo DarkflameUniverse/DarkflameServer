@@ -40,6 +40,7 @@
 #include "PhantomPhysicsComponent.h"
 #include "InventoryComponent.h"
 #include "Item.h"
+#include "TeamsComponent.h"
 #include "BuffComponent.h"
 #include "eItemType.h"
 #include "CDItemComponentTable.h"
@@ -2781,4 +2782,29 @@ self:RemoveBuff{ uiBuffID = 60 }
 	remove.uiBuffID = 60;
 	EXPECT_PACKET_EQ(StructPacket(remove), PacketTestUtils::FromCapture(sent[2]));
 	EXPECT_EQ(sent[2].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
+}
+
+// GetForwardVector answers from the physics' rotation; HasComponentType from the object's components; TeamGetSize
+// from the player's team
+TEST_F(LuaMessageTests, ForwardVectorComponentTypeAndTeamSize) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	object->RegisterMsg(&Entity::MsgHasComponentType);
+	object->AddComponent<SimplePhysicsComponent>(-1)->SetRotation(QuatUtils::AxisAngle(NiPoint3(0.0f, 1.0f, 0.0f), glm::half_pi<float>()));
+	auto* const team = player->AddComponent<TeamsComponent>(-1);
+	TeamsComponent::OnTeamUpdate(5, 0, { PLAYER, OTHER, 0x1000000000000099LL });
+	auto* const script = Attach("L_Forward", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+local forward = self:GetForwardVector().niForwardVector
+self:SetVar("forward", string.format("%.2f,%.2f,%.2f", forward.x, forward.y, forward.z))
+self:SetVar("has", tostring(self:HasComponentType{ iComponent = 3 }.bHasComponent) .. "," .. tostring(self:HasComponentType{ iComponent = 7 }.bHasComponent))
+self:SetVar("team", player:TeamGetSize{}.size .. "," .. player:TeamGetSize{ bOnWorldOnly = true }.size)
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"forward"), u"1.00,0.00,0.00");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"has"), u"true,false");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"team"), GeneralUtils::ASCIIToUTF16("3," + std::to_string(team->GetSize(true))));
 }

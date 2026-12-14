@@ -850,6 +850,18 @@
 			"keys": { "faction": { "member": "factionID" } }
 		},
 		{
+			"lua": "GetForwardVector", "struct": "GetForwardVector", "get": true,
+			"keys": { "niForwardVector": { "member": "niForwardVector", "out": true } }
+		},
+		{
+			"lua": "HasComponentType", "struct": "HasComponentType", "get": true,
+			"keys": { "iComponent": { "member": "iComponent" }, "bHasComponent": { "member": "bHasComponent", "out": true } }
+		},
+		{
+			"lua": "TeamGetSize", "struct": "TeamGetSize", "get": true,
+			"keys": { "bOnWorldOnly": { "member": "bOnWorldOnly" }, "size": { "member": "size", "out": true } }
+		},
+		{
 			"lua": "GetObjectDirectionVectors", "struct": "GetObjectDirectionVectors", "get": true,
 			"keys": {
 				"up": { "member": "up", "out": true },
