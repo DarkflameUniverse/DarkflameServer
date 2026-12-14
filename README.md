@@ -592,7 +592,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   CheckListOfPreconditionsFromLua, CheckPrecondition, DropLoot, GAMEOBJ:GenerateSpawnedID, AddItemToInventory,
   TransferToZone, RequestActivityEnter (+ onRequestActivityEnter), the script state machine (AddState, AddSubState,
   AddMessage, SetState, SetSubState, UseStateLogger: messages go to the sub-state, the state, then the global
-  handler), BouncePlayer, PlayCinematic, PropertyGetState, GAMEOBJ:GetControlledID.
+  handler), BouncePlayer, PlayCinematic, PropertyGetState, GAMEOBJ:GetControlledID, AddObjectToGroup,
+  RemoveObjectFromGroup, GAMEOBJ:GetWaypointPos, GetObjectsInPhysicsBounds, AddNewItemToInventory, GetMaxImagination,
+  LEVEL:GetCinematicInfo, GetActivityPoints (answered by the script's onGetActivityPoints), NotifyPet (every client
+  gets ClientNotifyPet), GetPetID, GetPetAbilityObject, GetIsPet, GetPetHasState,
+  PlayEmbeddedEffectOnAllClientsNearObject, GAMEOBJ:GetSystemTime, DisplayTooltip, ShowActivityCountdown.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
