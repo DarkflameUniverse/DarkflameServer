@@ -246,6 +246,36 @@ namespace {
 
 	// obj:PropertyGetState{}: a server-only message to a property plaque: the zone's property { propertyID, ownerID,
 	// rented } (IDs nil when there is none)
+	// GetStoredConfigData{ optionalKey }: configData is a table of the object's config, by name; with optionalKey only
+	// that one (an empty table when the object has none of that name)
+	int MethodGetStoredConfigData(lua_State* L) {
+		CheckProxy(L, 1);
+		const auto* const entity = Lua::Object::ToEntity(L, 1);
+		std::string key;
+		if (lua_istable(L, 2)) Lua::Glue::Read(L, 2, "optionalKey", key);
+		lua_createtable(L, 0, 1);
+		lua_newtable(L);
+		if (entity) {
+			const auto& vars = entity->GetSettings().values;
+			if (!key.empty()) {
+				const auto name = GeneralUtils::UTF8ToUTF16(key);
+				if (vars.contains(name)) {
+					Lua::Object::PushVarIn(L, vars, name);
+					lua_setfield(L, -2, key.c_str());
+				}
+			} else {
+				for (const auto& [name, value] : vars) {
+					const auto text = GeneralUtils::UTF16ToWTF8(name);
+					lua_pushlstring(L, text.data(), text.size());
+					Lua::Object::PushVarIn(L, vars, name);
+					lua_settable(L, -3);
+				}
+			}
+		}
+		lua_setfield(L, -2, "configData");
+		return 1;
+	}
+
 	int MethodPropertyGetState(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const property = PropertyManagementComponent::Instance();
@@ -432,6 +462,7 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "GetRotation", &MethodGetRotation },
 		{ "DropLoot", &MethodDropLoot },
 		{ "DropItems", &MethodDropItems },
+		{ "GetStoredConfigData", &MethodGetStoredConfigData },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },

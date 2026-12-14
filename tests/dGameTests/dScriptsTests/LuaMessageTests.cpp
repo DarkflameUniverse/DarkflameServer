@@ -2696,3 +2696,19 @@ self:RemovePetState{ iStateType = 9 }
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(pet->GetStatus(), 1u << 9);
 }
+
+// GetStoredConfigData: every config value by name, or with optionalKey only that one
+TEST_F(LuaMessageTests, GetStoredConfigDataFromAScript) {
+	object->SetVar<std::u16string>(u"spawner_name", u"Dirt");
+	object->SetVar<int32_t>(u"Leg", 3);
+	auto* const script = Attach("L_Config", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local all = self:GetStoredConfigData().configData
+local leg = self:GetStoredConfigData{ optionalKey = "Leg" }.configData
+local none = self:GetStoredConfigData{ optionalKey = "missing" }.configData
+self:SetVar("config", all.spawner_name .. "," .. all.Leg .. "," .. leg.Leg .. "," .. tostring(leg.spawner_name) .. "," .. tostring(next(none)))
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"config"), u"Dirt,3,3,nil,nil");
+}
