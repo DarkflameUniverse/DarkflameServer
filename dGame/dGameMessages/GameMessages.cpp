@@ -4870,6 +4870,14 @@ void GameMessages::HandleSellToVendor(RakNet::BitStream& inStream, Entity* entit
 	Item* item = inv->FindItemById(iObjID);
 	if (!item) return;
 
+	// The payout is based on count, so it must be no more than what is actually being sold.
+	// Items already in the buyback inventory would move back into it and pay out again.
+	if (count <= 0 || static_cast<uint32_t>(count) > item->GetCount() || item->GetInventory()->GetType() == eInventoryType::VENDOR_BUYBACK) {
+		LOG("Player %llu tried to sell %i of item %llu which has %i in inventory %i. Ignoring.", player->GetObjectID(), count, iObjID, item->GetCount(), item->GetInventory()->GetType());
+		GameMessages::SendVendorTransactionResult(entity, sysAddr, eVendorTransactionResult::SELL_FAIL);
+		return;
+	}
+
 	CDComponentsRegistryTable* compRegistryTable = CDClientManager::GetTable<CDComponentsRegistryTable>();
 	CDItemComponentTable* itemComponentTable = CDClientManager::GetTable<CDItemComponentTable>();
 
@@ -4920,6 +4928,13 @@ void GameMessages::HandleBuybackFromVendor(RakNet::BitStream& inStream, Entity* 
 
 	Item* item = inv->FindItemById(iObjID);
 	if (!item) return;
+
+	// Only items that were sold can be bought back, and a negative or oversized count would make the cost wrong.
+	if (count <= 0 || static_cast<uint32_t>(count) > item->GetCount() || item->GetInventory()->GetType() != eInventoryType::VENDOR_BUYBACK) {
+		LOG("Player %llu tried to buy back %i of item %llu which has %i in inventory %i. Ignoring.", player->GetObjectID(), count, iObjID, item->GetCount(), item->GetInventory()->GetType());
+		GameMessages::SendVendorTransactionResult(entity, sysAddr, eVendorTransactionResult::PURCHASE_FAIL);
+		return;
+	}
 
 	CDComponentsRegistryTable* compRegistryTable = CDClientManager::GetTable<CDComponentsRegistryTable>();
 	CDItemComponentTable* itemComponentTable = CDClientManager::GetTable<CDItemComponentTable>();
