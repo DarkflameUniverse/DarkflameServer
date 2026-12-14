@@ -235,6 +235,14 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * Master's failed server starts no longer leave a second master running.
 
 ### Gameplay and world
+* **Choice builds (merged 2026-12-13):** the AG Shield Buff, GF Tiki, GF Pillars and NS concert choice builds work.
+  Using one needs its imagination override (the level's `imaginationoverride` over the `ChoiceBuildComponent` row; -1:
+  no check), sends the user and opens the player's choice window (EnableActivity); closing it lets the user go. A pick
+  (ChoiceBuildSelectionConfirmed) is spawned as the choice build's child where it stands with `is_ChoiceBuild`, and its
+  quickbuild starts for the user at once; its construction now carries the flag and its reset time. When it is built
+  the choice build's scripts hear ChoicebuildComplete (`onChoicebuildComplete` in Lua); when it is gone (reset or
+  smashed) the choice build shows again. The pick's quickbuild takes its own imagination; the override is only checked,
+  not charged (unknown whether live charged it). The NS concert crate scripts are unchanged.
 * **Zone, scene and model files as the client reads them (merged 2026-11-10, with `main` up to the model behaviors,
   raw terrain scene lookups and property model fixes):** a zone's paths and scenes of every file version, the oldest
   files' scenes through the CDClient `SceneTable`; a scene file's chunks, environment, objects (with their render
