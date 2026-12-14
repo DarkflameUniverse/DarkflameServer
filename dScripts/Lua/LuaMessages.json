@@ -1536,6 +1536,26 @@
 			}
 		},
 		{
+			"lua": "StartRailMovement", "struct": "StartRailMovement", "send": true, "route": "owner",
+			"keys": {
+				"pathName": { "member": "pathName" },
+				"pathStart": { "member": "pathStart" },
+				"pathGoForward": { "member": "goForward" },
+				"railActivatorComponentID": { "member": "railActivatorComponentID" },
+				"railActivatorObjID": { "member": "railActivatorObjectID", "object": true },
+				"collisionEnabled": { "member": "bCollisionEnabled" },
+				"useDB": { "member": "bUseDB" },
+				"startSound": { "member": "startSound" },
+				"stopSound": { "member": "stopSound" },
+				"loopSound": { "member": "loopSound" },
+				"cameraLocked": { "member": "bCameraLocked" },
+				"bNotifyActivator": { "member": "bNotifyActor" },
+				"bDamageImmune": { "member": "bDamageImmune" },
+				"bNoAggro": { "member": "bNoAggro" },
+				"bShowNameBillboard": { "member": "bShowNameBillboard" }
+			}
+		},
+		{
 			"lua": "StartActivityTime", "struct": "StartActivityTime", "send": true,
 			"keys": { "startTime": { "member": "startTime" } }
 		},

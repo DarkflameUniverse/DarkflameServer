@@ -2755,6 +2755,27 @@ namespace {
 		GameMessages::RemoveBuff m;
 		return Lua::Messages::SendFromLua(L, m, &ReadRemoveBuff, Lua::Messages::Route::BROADCAST, &Lua::Messages::RemoveBuffFromLua);
 	}
+	void ReadStartRailMovement(lua_State* L, int32_t table, GameMessages::StartRailMovement& m) {
+		Lua::Glue::Read(L, table, "pathName", m.pathName);
+		Lua::Glue::Read(L, table, "pathStart", m.pathStart);
+		Lua::Glue::Read(L, table, "pathGoForward", m.goForward);
+		Lua::Glue::Read(L, table, "railActivatorComponentID", m.railActivatorComponentID);
+		Lua::Glue::ReadObject(L, table, "railActivatorObjID", m.railActivatorObjectID);
+		Lua::Glue::Read(L, table, "collisionEnabled", m.bCollisionEnabled);
+		Lua::Glue::Read(L, table, "useDB", m.bUseDB);
+		Lua::Glue::Read(L, table, "startSound", m.startSound);
+		Lua::Glue::Read(L, table, "stopSound", m.stopSound);
+		Lua::Glue::Read(L, table, "loopSound", m.loopSound);
+		Lua::Glue::Read(L, table, "cameraLocked", m.bCameraLocked);
+		Lua::Glue::Read(L, table, "bNotifyActivator", m.bNotifyActor);
+		Lua::Glue::Read(L, table, "bDamageImmune", m.bDamageImmune);
+		Lua::Glue::Read(L, table, "bNoAggro", m.bNoAggro);
+		Lua::Glue::Read(L, table, "bShowNameBillboard", m.bShowNameBillboard);
+	}
+	int SendStartRailMovement(lua_State* L) {
+		GameMessages::StartRailMovement m;
+		return Lua::Messages::SendFromLua(L, m, &ReadStartRailMovement, Lua::Messages::Route::OWNER);
+	}
 	void ReadStartActivityTime(lua_State* L, int32_t table, GameMessages::StartActivityTime& m) {
 		Lua::Glue::Read(L, table, "startTime", m.startTime);
 	}
@@ -3087,6 +3108,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "EndCinematic", &SendEndCinematic },
 		{ "StopNDAudioEmitter", &SendStopNDAudioEmitter },
 		{ "RemoveBuff", &SendRemoveBuff },
+		{ "StartRailMovement", &SendStartRailMovement },
 		{ "StartActivityTime", &SendStartActivityTime },
 		{ "SetActiveProjectileSkill", &SendSetActiveProjectileSkill },
 		{ "SetSmashableParams", &SendSetSmashableParams },

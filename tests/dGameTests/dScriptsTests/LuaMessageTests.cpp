@@ -2848,3 +2848,27 @@ TEST_F(LuaMessageTests, VehicleGetCurrentLapOutsideARace) {
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<uint64_t>(u"lap"), 0u);
 }
+
+// StartRailMovement goes to the player's own client with the client's keys (defaults kept for the rest)
+TEST_F(LuaMessageTests, StartRailMovementFromAScript) {
+	auto* const script = Attach("L_Rail", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+player:StartRailMovement{ pathName = "Grind_rail_1", pathStart = 2, pathGoForward = false, railActivatorComponentID = 10, railActivatorObjID = self, collisionEnabled = false }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(sent.size(), 1u);
+	GameMessages::StartRailMovement rail;
+	rail.target = PLAYER;
+	rail.pathName = u"Grind_rail_1";
+	rail.pathStart = 2;
+	rail.goForward = false;
+	rail.railActivatorComponentID = 10;
+	rail.railActivatorObjectID = OBJECT;
+	rail.bCollisionEnabled = false;
+	EXPECT_PACKET_EQ(StructPacket(rail), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
+}
