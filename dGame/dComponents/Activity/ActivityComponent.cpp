@@ -50,6 +50,7 @@ ActivityComponent::ActivityComponent(Entity* parent, int32_t componentID) : Comp
 	RegisterMsg(&ActivityComponent::MsgGetActivityUser);
 	RegisterMsg(&ActivityComponent::MsgGetAllActivityUsers);
 	RegisterMsg(&ActivityComponent::MsgGetNumActivityUsers);
+	RegisterMsg(&ActivityComponent::MsgCompleteActivity);
 	RegisterMsg(&ActivityComponent::MsgSetActivityUserData);
 	RegisterMsg(&ActivityComponent::MsgGetActivityUserData);
 	RegisterMsg(&ActivityComponent::MsgGetActivityID);
@@ -535,6 +536,11 @@ bool ActivityComponent::MsgGetAllActivityUsers(GameMessages::GetAllActivityUsers
 	for (const auto& playerID : m_ActivityPlayers | std::views::keys) {
 		if (playerID != LWOOBJID_EMPTY) msg.objects.push_back(playerID);
 	}
+	return true;
+}
+
+bool ActivityComponent::MsgCompleteActivity(GameMessages::CompleteActivity& msg) {
+	CompleteActivity(msg.userID);
 	return true;
 }
 

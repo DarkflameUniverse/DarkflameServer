@@ -602,6 +602,19 @@
 			}
 		},
 		{
+			"lua": "CompleteMission", "struct": "CompleteMission", "send": true,
+			"keys": {
+				"missionID": { "member": "missionID" },
+				"bShouldGiveRewards": { "member": "bShouldGiveRewards" }
+			}
+		},
+		{
+			"lua": "CompleteActivity", "struct": "CompleteActivity", "send": true,
+			"keys": {
+				"userID": { "member": "userID", "object": true }
+			}
+		},
+		{
 			"lua": "ObjectActivated", "struct": "ObjectActivated", "callback": true,
 			"keys": {
 				"activatorID": { "member": "activatorID", "object": true },

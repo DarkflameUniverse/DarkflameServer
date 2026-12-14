@@ -245,6 +245,20 @@ namespace GameMessages {
 		int32_t missionID{};
 	};
 
+	// Server only: the player completes the mission (accepting it first when they don't have it), with or without its
+	// rewards
+	struct CompleteMission : public GameMsg {
+		CompleteMission() : GameMsg(MessageType::Game::COMPLETE_MISSION) {}
+		int32_t missionID{};
+		bool bShouldGiveRewards{ true };
+	};
+
+	// Server only: the activity's completion events for the user, or for every user in it when userID is empty
+	struct CompleteActivity : public GameMsg {
+		CompleteActivity() : GameMsg(MessageType::Game::COMPLETE_ACTIVITY) {}
+		LWOOBJID userID{ LWOOBJID_EMPTY };
+	};
+
 	// The item in the inventory's slot (0-based); empty when none
 	struct GetInventoryItemInSlot : public GameMsg {
 		GetInventoryItemInSlot() : GameMsg(MessageType::Game::GET_INVENTORY_ITEM_IN_SLOT) {}

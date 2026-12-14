@@ -1,7 +1,6 @@
 #include "LuaObject.h"
 
 #include <cstdlib>
-#include <ranges>
 #include <set>
 #include <string>
 
@@ -38,8 +37,6 @@
 #include "eInventoryType.h"
 #include "DestroyableComponent.h"
 #include "GameMessages.h"
-#include "ActivityComponent.h"
-#include "MissionComponent.h"
 
 namespace {
 	const char* const PROXY_TYPE = "dlu.object";
@@ -683,38 +680,6 @@ namespace {
 		return 0;
 	}
 
-	// player:CompleteMission{ missionID, bShouldGiveRewards = true }: the mission is completed (accepted first when the
-	// player doesn't have it), with or without its rewards
-	int MethodCompleteMission(lua_State* L) {
-		CheckProxy(L, 1);
-		auto* const entity = Lua::Object::ToEntity(L, 1);
-		auto* const missions = entity ? entity->GetComponent<MissionComponent>() : nullptr;
-		if (!missions || !lua_istable(L, 2)) return 0;
-		int32_t missionID = 0;
-		bool giveRewards = true;
-		Lua::Glue::Read(L, 2, "missionID", missionID);
-		Lua::Glue::Read(L, 2, "bShouldGiveRewards", giveRewards);
-		if (missionID > 0) missions->CompleteMission(static_cast<uint32_t>(missionID), false, giveRewards);
-		return 0;
-	}
-
-	// self:CompleteActivity{ userID }: the activity's completion events for the user, or for every user in it
-	// when userID is left out (onDoCompleteActivityEvents, the rating, the leaderboard, onActivityLeaderboardUpdated)
-	int MethodCompleteActivity(lua_State* L) {
-		CheckProxy(L, 1);
-		auto* const entity = Lua::Object::ToEntity(L, 1);
-		if (!entity) return 0;
-		LWOOBJID userID = LWOOBJID_EMPTY;
-		if (lua_istable(L, 2)) Lua::Glue::ReadObject(L, 2, "userID", userID);
-		for (const auto& component : entity->GetComponents() | std::views::values) {
-			auto* const activity = dynamic_cast<ActivityComponent*>(component);
-			if (!activity || dynamic_cast<QuickBuildComponent*>(component)) continue;
-			activity->CompleteActivity(userID);
-			break;
-		}
-		return 0;
-	}
-
 	int MethodPropertyGetState(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const property = PropertyManagementComponent::Instance();
@@ -924,8 +889,6 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "PossessObject", &MethodPossessObject },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
-		{ "CompleteActivity", &MethodCompleteActivity },
-		{ "CompleteMission", &MethodCompleteMission },
 		{ nullptr, nullptr },
 	};
 	for (const auto* m = methods; m->name; ++m) {

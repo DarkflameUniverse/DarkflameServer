@@ -1085,6 +1085,21 @@ namespace {
 		GameMessages::DisplayChatBubble m;
 		return Lua::Messages::SendFromLua(L, m, &ReadDisplayChatBubble, Lua::Messages::Route::BROADCAST);
 	}
+	void ReadCompleteMission(lua_State* L, int32_t table, GameMessages::CompleteMission& m) {
+		Lua::Glue::Read(L, table, "missionID", m.missionID);
+		Lua::Glue::Read(L, table, "bShouldGiveRewards", m.bShouldGiveRewards);
+	}
+	int SendCompleteMission(lua_State* L) {
+		GameMessages::CompleteMission m;
+		return Lua::Messages::SendFromLua(L, m, &ReadCompleteMission, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadCompleteActivity(lua_State* L, int32_t table, GameMessages::CompleteActivity& m) {
+		Lua::Glue::ReadObject(L, table, "userID", m.userID);
+	}
+	int SendCompleteActivity(lua_State* L) {
+		GameMessages::CompleteActivity m;
+		return Lua::Messages::SendFromLua(L, m, &ReadCompleteActivity, Lua::Messages::Route::BROADCAST);
+	}
 	void PushObjectActivated(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& m = static_cast<const GameMessages::ObjectActivated&>(base);
 		lua_createtable(L, 0, 3);
@@ -3571,6 +3586,8 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "ActivityTimerModify", &SendActivityTimerModify },
 		{ "TerminateInteraction", &SendTerminateInteraction },
 		{ "DisplayChatBubble", &SendDisplayChatBubble },
+		{ "CompleteMission", &SendCompleteMission },
+		{ "CompleteActivity", &SendCompleteActivity },
 		{ "RacingPlayerEvent", &SendRacingPlayerEvent },
 		{ "SetModelToBuild", &SendSetModelToBuild },
 		{ "SpawnModelBricks", &SendSpawnModelBricks },
