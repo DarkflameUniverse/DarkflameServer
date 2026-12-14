@@ -3,7 +3,8 @@ SET(DZONEMANAGER_TESTS
 	"RawTests.cpp"
 	"ZoneFileVersionTests.cpp"
 	"ZonePathTests.cpp"
-	"ZoneSceneTests.cpp")
+	"ZoneSceneTests.cpp"
+	"ZoneSpawnpointTests.cpp")
 
 # Get the folder name and prepend it to the files above
 get_filename_component(thisFolderName ${CMAKE_CURRENT_SOURCE_DIR} NAME)
