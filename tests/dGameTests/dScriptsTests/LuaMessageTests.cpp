@@ -49,6 +49,8 @@
 #include "CDObjectSkillsTable.h"
 #include "ActivityMessages.h"
 #include "ScriptMessages.h"
+#include "QuickBuildMessages.h"
+#include "ZoneMessages.h"
 #include "Lua/LuaEngine.h"
 #include "Lua/LuaMessages.h"
 #include "Lua/LuaMissing.h"
@@ -2203,4 +2205,78 @@ self:RequestActivityExit{ userID = player, bUserCancel = true }
 	EXPECT_EQ(heard, "1,f,t");
 	EXPECT_EQ(object->GetVar<std::u16string>(u"owner"), GeneralUtils::ASCIIToUTF16(std::to_string(PLAYER) + "," + std::to_string(OTHER)));
 	EXPECT_EQ(object->GetVar<std::u16string>(u"exit"), GeneralUtils::ASCIIToUTF16(std::to_string(PLAYER) + ",true"));
+}
+
+// The messages the original scripts listen for reach on<Name> with the client's keys: Use, Die, RebuildNotifyState,
+// PlayerLoaded, FireEventServerSide, MessageBoxRespond, OffCollisionPhantom, MissionDialogueOK, OnHit, HitOrHealResult
+// (the ones the script alone hears come through ScriptComponent::Forward, as their senders do)
+TEST_F(LuaMessageTests, ScriptHandlersHearTheirMessages) {
+	auto* const script = Attach("L_Handlers", R"(
+local function note(self, text) self:SetVar("heard", (self:GetVar("heard") or "") .. text .. ";") end
+function onUse(self, msg) note(self, "use " .. msg.user:GetID() .. " " .. msg.targetObject:GetID()) end
+function onDie(self, msg) note(self, "die " .. msg.killerID:GetID() .. " " .. tostring(msg.bSpawnLoot)) end
+function onRebuildNotifyState(self, msg) note(self, "rebuild " .. msg.iState .. " " .. msg.iPrevState .. " " .. msg.player:GetID()) end
+function onPlayerLoaded(self, msg) note(self, "loaded " .. msg.playerID:GetID()) end
+function onFireEventServerSide(self, msg) note(self, "fire " .. msg.args .. " " .. msg.param1 .. " " .. msg.senderID:GetID()) end
+function onMessageBoxRespond(self, msg) note(self, "box " .. msg.iButton .. " " .. msg.identifier .. " " .. msg.userData) end
+function onOffCollisionPhantom(self, msg) note(self, "off " .. msg.objectID:GetID()) end
+function onMissionDialogueOK(self, msg) note(self, "dialogue " .. msg.missionID .. " " .. tostring(msg.bIsComplete) .. " " .. msg.iMissionState .. " " .. msg.responder:GetID()) end
+function onOnHit(self, msg) note(self, "hit " .. msg.attacker:GetID()) end
+function onHitOrHealResult(self, msg) note(self, "result " .. msg.attacker:GetID() .. " " .. msg.damage) end
+)");
+	ASSERT_NE(script, nullptr);
+	for (const auto id : { MessageType::Game::REQUEST_USE, MessageType::Game::DIE, MessageType::Game::REBUILD_NOTIFY_STATE,
+		MessageType::Game::PLAYER_LOADED, MessageType::Game::FIRE_EVENT_SERVER_SIDE, MessageType::Game::MESSAGE_BOX_RESPOND,
+		MessageType::Game::OFF_COLLISION_PHANTOM, MessageType::Game::MISSION_DIALOGUE_OK, MessageType::Game::ON_HIT,
+		MessageType::Game::HIT_OR_HEAL_RESULT }) {
+		EXPECT_TRUE(object->GetComponent<ScriptComponent>()->HandlesMessage(id)) << static_cast<uint32_t>(id);
+	}
+	const std::string p = std::to_string(PLAYER), o = std::to_string(OBJECT), x = std::to_string(OTHER);
+	object->OnUse(player.get());
+	GameMessages::NetGameMsgEvent<GameMessages::Die> die;
+	die.target = OBJECT;
+	die.msg.target = OBJECT;
+	die.msg.killerID = PLAYER;
+	object->HandleMsg(die);
+	GameMessages::NetGameMsgEvent<GameMessages::RebuildNotifyState> rebuild;
+	rebuild.target = OBJECT;
+	rebuild.msg.state = eQuickBuildState::COMPLETED;
+	rebuild.msg.prevState = eQuickBuildState::BUILDING;
+	rebuild.msg.player = PLAYER;
+	object->HandleMsg(rebuild);
+	GameMessages::NetGameMsgEvent<GameMessages::PlayerLoaded> loaded;
+	loaded.target = OBJECT;
+	loaded.msg.playerID = PLAYER;
+	ScriptComponent::Forward(*object, loaded);
+	GameMessages::NetGameMsgEvent<GameMessages::FireEventServerSide> fire;
+	fire.target = OBJECT;
+	fire.msg.args = u"go";
+	fire.msg.param1 = 4;
+	fire.msg.senderID = OTHER;
+	ScriptComponent::Forward(*object, fire);
+	GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond> box;
+	box.target = OBJECT;
+	box.msg.iButton = 1;
+	box.msg.identifier = u"ok";
+	box.msg.userData = u"data";
+	box.sender = player.get();
+	object->HandleMsg(box);
+	GameMessages::OffCollisionPhantom off;
+	off.other = other.get();
+	object->HandleMsg(off);
+	GameMessages::NetGameMsgEvent<GameMessages::MissionDialogueOK> dialogue;
+	dialogue.target = OBJECT;
+	dialogue.msg.missionID = 173;
+	dialogue.msg.bIsComplete = true;
+	dialogue.msg.iMissionState = eMissionState::READY_TO_COMPLETE;
+	dialogue.msg.responder = PLAYER;
+	ScriptComponent::Forward(*object, dialogue);
+	object->OnHit(other.get());
+	object->OnHitOrHealResult(other.get(), 3);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	const auto expected = "use " + p + " " + o + ";die " + p + " true;rebuild " + std::to_string(static_cast<int32_t>(eQuickBuildState::COMPLETED)) +
+		" " + std::to_string(static_cast<int32_t>(eQuickBuildState::BUILDING)) + " " + p + ";loaded " + p + ";fire go 4 " + x +
+		";box 1 ok data;off " + x + ";dialogue 173 true " + std::to_string(static_cast<int32_t>(eMissionState::READY_TO_COMPLETE)) + " " + p +
+		";hit " + x + ";result " + x + " 3;";
+	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16(expected));
 }

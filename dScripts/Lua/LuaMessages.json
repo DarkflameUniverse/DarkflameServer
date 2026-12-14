@@ -39,7 +39,7 @@
 			"keys": {
 				"effectID": { "member": "effectID" },
 				"effectType": { "member": "effectType" },
-				"scale": { "member": "scale" },
+				"fScale": { "member": "scale" },
 				"name": { "member": "name" },
 				"priority": { "member": "priority" },
 				"secondary": { "member": "secondary", "object": true },
@@ -222,7 +222,7 @@
 			"lua": "StopFXEffect", "struct": "StopFXEffect", "send": true,
 			"keys": {
 				"name": { "member": "name" },
-				"killImmediate": { "member": "killImmediate" }
+				"bKillImmediate": { "member": "killImmediate" }
 			}
 		},
 		{
@@ -307,7 +307,7 @@
 			}
 		},
 		{
-			"lua": "Die", "struct": "Die", "send": true, "server": "KillFromLua",
+			"lua": "Die", "struct": "Die", "send": true, "server": "KillFromLua", "callback": true,
 			"keys": {
 				"killType": { "member": "killType" },
 				"killerID": { "member": "killerID", "object": true },
@@ -745,7 +745,7 @@
 			"lua": "Stop2DAmbientSound", "struct": "Stop2DAmbientSound", "send": true, "route": "owner",
 			"keys": {
 				"m_NDAudioEventGUID": { "member": "audioGUID" },
-				"force": { "member": "force" }
+				"m_Force": { "member": "force" }
 			}
 		},
 		{
@@ -1181,6 +1181,71 @@
 			"keys": {
 				"bUserCancel": { "member": "bUserCancel" },
 				"userID": { "member": "userID", "object": true }
+			}
+		},
+		{
+			"lua": "Use", "struct": "RequestUse", "callback": true,
+			"keys": {
+				"user": { "member": "target", "object": true },
+				"targetObject": { "member": "object", "object": true },
+				"secondary": { "member": "secondary" },
+				"bIsMultiInteractUse": { "member": "bIsMultiInteractUse" },
+				"multiInteractID": { "member": "multiInteractID" },
+				"multiInteractType": { "member": "multiInteractType" }
+			}
+		},
+		{
+			"lua": "RebuildNotifyState", "struct": "RebuildNotifyState", "callback": true,
+			"keys": {
+				"iState": { "member": "state" },
+				"iPrevState": { "member": "prevState" },
+				"player": { "member": "player", "object": true }
+			}
+		},
+		{
+			"lua": "PlayerLoaded", "struct": "PlayerLoaded", "callback": true,
+			"keys": { "playerID": { "member": "playerID", "object": true } }
+		},
+		{
+			"lua": "FireEventServerSide", "struct": "FireEventServerSide", "callback": true,
+			"keys": {
+				"senderID": { "member": "senderID", "object": true },
+				"args": { "member": "args" },
+				"param1": { "member": "param1" },
+				"param2": { "member": "param2" },
+				"param3": { "member": "param3" }
+			}
+		},
+		{
+			"lua": "MessageBoxRespond", "struct": "MessageBoxRespond", "callback": true,
+			"keys": {
+				"iButton": { "member": "iButton" },
+				"identifier": { "member": "identifier" },
+				"userData": { "member": "userData" }
+			}
+		},
+		{
+			"lua": "OffCollisionPhantom", "struct": "OffCollisionPhantom", "callback": true,
+			"keys": { "objectID": { "member": "other", "object": true } }
+		},
+		{
+			"lua": "MissionDialogueOK", "struct": "MissionDialogueOK", "callback": true,
+			"keys": {
+				"responder": { "member": "responder", "object": true },
+				"bIsComplete": { "member": "bIsComplete" },
+				"missionID": { "member": "missionID" },
+				"iMissionState": { "member": "iMissionState" }
+			}
+		},
+		{
+			"lua": "OnHit", "struct": "OnHit", "callback": true,
+			"keys": { "attacker": { "member": "attacker", "object": true } }
+		},
+		{
+			"lua": "HitOrHealResult", "struct": "HitOrHealResult", "callback": true,
+			"keys": {
+				"attacker": { "member": "attacker", "object": true },
+				"damage": { "member": "damage" }
 			}
 		}
 	]
