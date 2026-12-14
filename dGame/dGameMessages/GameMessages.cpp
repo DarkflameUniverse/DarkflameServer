@@ -5063,7 +5063,7 @@ void GameMessages::HandleFireEventServerSide(RakNet::BitStream& inStream, Entity
 			mapId = Game::zoneManager->GetZoneID().GetMapID(); // Fallback to sending the player back to the same zone.
 		}
 
-		LOG("Player %llu has requested zone transfer to (%i, %i).", sender->GetObjectID(), static_cast<int>(mapId), static_cast<int>(cloneId));
+		LOG("Player %llu has requested zone transfer to (%i, %i).", sender ? sender->GetObjectID() : LWOOBJID_EMPTY, static_cast<int>(mapId), static_cast<int>(cloneId));
 
 		if (mapId <= 0) {
 			return;

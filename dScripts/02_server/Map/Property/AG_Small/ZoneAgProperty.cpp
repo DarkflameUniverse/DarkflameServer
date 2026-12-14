@@ -389,6 +389,8 @@ void ZoneAgProperty::BaseOnFireEventServerSide(Entity* self, Entity* sender, std
 
 		OnZonePropertyRented(self, player);
 	} else if (args == "RetrieveZoneData") {
+		if (!sender) return;
+
 		self->SetVar<LWOOBJID>(u"SpiderBossID", sender->GetObjectID());
 		sender->SetVar<int32_t>(u"SpiderEggNetworkID", RetrieveSpawnerId(self, self->GetVar<std::string>(SpiderEggsSpawner)));
 
@@ -404,6 +406,8 @@ void ZoneAgProperty::BaseOnFireEventServerSide(Entity* self, Entity* sender, std
 		ProcessGroupObjects(self, self->GetVar<std::string>(SpiderScreamGroup));
 		//        ProcessGroupObjects(self, groups.ZoneVolumes);
 	} else if (args == "CheckForPropertyOwner") {
+		if (!sender) return;
+
 		sender->SetNetworkVar<std::string>(u"PropertyOwnerID", std::to_string(self->GetVar<LWOOBJID>(u"PropertyOwner")));
 	} else if (args == "ClearProperty") {
 		const auto playerId = self->GetVar<LWOOBJID>(u"playerID");

@@ -64,6 +64,8 @@ void BasePropertyServer::OnStartup(Entity* self) {
 void BasePropertyServer::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1,
 	int32_t param2, int32_t param3) {
 	if (args == CheckForPropertyOwnerEvent) {
+		if (!sender) return;
+
 		sender->SetNetworkVar<std::string>(PropertyOwnerIDVariable, std::to_string(self->GetVar<LWOOBJID>(PropertyOwnerVariable)));
 	}
 }
