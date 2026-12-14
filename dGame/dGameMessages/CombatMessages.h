@@ -282,6 +282,22 @@ namespace GameMessages {
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
+
+	// Server -> every client: how hard the smashable's pieces fly apart when it is smashed
+	struct SetSmashableParams : public NetGameMsg {
+		SetSmashableParams() : NetGameMsg(MessageType::Game::SET_SMASHABLE_PARAMS) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		float fExplodeFactor{};
+	};
+
+	// Server -> every client: the object stops the skill it is casting. No payload.
+	struct CancelSkillCast : public NetGameMsg {
+		CancelSkillCast() : NetGameMsg(MessageType::Game::CANCEL_SKILL_CAST) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+	};
 };
 
 #endif // COMBATMESSAGES_H

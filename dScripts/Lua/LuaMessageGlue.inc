@@ -2625,6 +2625,33 @@ namespace {
 		GameMessages::SetUserCtrlCompPause m;
 		return Lua::Messages::SendFromLua(L, m, &ReadSetUserCtrlCompPause, Lua::Messages::Route::OWNER);
 	}
+	void ReadStartActivityTime(lua_State* L, int32_t table, GameMessages::StartActivityTime& m) {
+		Lua::Glue::Read(L, table, "startTime", m.startTime);
+	}
+	int SendStartActivityTime(lua_State* L) {
+		GameMessages::StartActivityTime m;
+		return Lua::Messages::SendFromLua(L, m, &ReadStartActivityTime, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadSetActiveProjectileSkill(lua_State* L, int32_t table, GameMessages::SetActiveProjectileSkill& m) {
+		Lua::Glue::Read(L, table, "skillID", m.skillID);
+	}
+	int SendSetActiveProjectileSkill(lua_State* L) {
+		GameMessages::SetActiveProjectileSkill m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetActiveProjectileSkill, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadSetSmashableParams(lua_State* L, int32_t table, GameMessages::SetSmashableParams& m) {
+		Lua::Glue::Read(L, table, "fExplodeFactor", m.fExplodeFactor);
+	}
+	int SendSetSmashableParams(lua_State* L) {
+		GameMessages::SetSmashableParams m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetSmashableParams, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadCancelSkillCast(lua_State* L, int32_t table, GameMessages::CancelSkillCast& m) {
+	}
+	int SendCancelSkillCast(lua_State* L) {
+		GameMessages::CancelSkillCast m;
+		return Lua::Messages::SendFromLua(L, m, &ReadCancelSkillCast, Lua::Messages::Route::BROADCAST);
+	}
 	void ReadActivityStop(lua_State* L, int32_t table, GameMessages::ActivityStop& m) {
 		Lua::Glue::Read(L, table, "bExit", m.bExit);
 		Lua::Glue::Read(L, table, "bUserCancel", m.bUserCancel);
@@ -2920,6 +2947,10 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetCurrentPath", &SendSetCurrentPath },
 		{ "SetGravityScale", &SendSetGravityScale },
 		{ "SetUserCtrlCompPause", &SendSetUserCtrlCompPause },
+		{ "StartActivityTime", &SendStartActivityTime },
+		{ "SetActiveProjectileSkill", &SendSetActiveProjectileSkill },
+		{ "SetSmashableParams", &SendSetSmashableParams },
+		{ "CancelSkillCast", &SendCancelSkillCast },
 		{ "ActivityStop", &SendActivityStop },
 		{ "ActivityPause", &SendActivityPause },
 		{ "SetPlayerAllowedRespawn", &SendSetPlayerAllowedRespawn },

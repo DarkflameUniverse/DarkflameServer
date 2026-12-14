@@ -73,6 +73,8 @@ json ToJson(const GameMessages::RemoveRunSpeedModifier& m);
 json ToJson(const GameMessages::ActivateBubbleBuff& m);
 json ToJson(const GameMessages::DeactivateBubbleBuff& m);
 json ToJson(const GameMessages::DeactivateBubbleBuffFromServer& m);
+json ToJson(const GameMessages::SetSmashableParams& m);
+json ToJson(const GameMessages::CancelSkillCast& m);
 json ToJson(const GameMessages::PreloadAnimation& m);
 json ToJson(const GameMessages::PlayAnimation& m);
 json ToJson(const GameMessages::PlayNDAudioEmitter& m);
@@ -884,6 +886,15 @@ json ToJson(const GameMessages::DeactivateBubbleBuff& m) {
 	return j;
 }
 json ToJson(const GameMessages::DeactivateBubbleBuffFromServer& m) {
+	json j = json::object();
+	return j;
+}
+json ToJson(const GameMessages::SetSmashableParams& m) {
+	json j = json::object();
+	j["fExplodeFactor"] = ToJson(m.fExplodeFactor);
+	return j;
+}
+json ToJson(const GameMessages::CancelSkillCast& m) {
 	json j = json::object();
 	return j;
 }
@@ -2784,6 +2795,8 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::ACTIVATE_BUBBLE_BUFF, eDirection::TO_SERVER, "ActivateBubbleBuff", &ReadWith<GameMessages::ActivateBubbleBuff> },
 		{ MessageType::Game::DECTIVATE_BUBBLE_BUFF, eDirection::TO_SERVER, "DeactivateBubbleBuff", &ReadWith<GameMessages::DeactivateBubbleBuff> },
 		{ MessageType::Game::DEACTIVATE_BUBBLE_BUFF_FROM_SERVER, eDirection::TO_CLIENT, "DeactivateBubbleBuffFromServer", &ReadWith<GameMessages::DeactivateBubbleBuffFromServer> },
+		{ MessageType::Game::SET_SMASHABLE_PARAMS, eDirection::TO_CLIENT, "SetSmashableParams", &ReadWith<GameMessages::SetSmashableParams> },
+		{ MessageType::Game::CANCEL_SKILL_CAST, eDirection::TO_CLIENT, "CancelSkillCast", &ReadWith<GameMessages::CancelSkillCast> },
 		{ MessageType::Game::PRELOAD_ANIMATION, eDirection::TO_CLIENT, "PreloadAnimation", &ReadWith<GameMessages::PreloadAnimation> },
 		{ MessageType::Game::PLAY_ANIMATION, eDirection::TO_CLIENT, "PlayAnimation", &ReadWith<GameMessages::PlayAnimation> },
 		{ MessageType::Game::PLAY_ND_AUDIO_EMITTER, eDirection::TO_CLIENT, "PlayNDAudioEmitter", &ReadWith<GameMessages::PlayNDAudioEmitter> },

@@ -1477,6 +1477,22 @@
 			"keys": { "bPaused": { "member": "bPaused" } }
 		},
 		{
+			"lua": "StartActivityTime", "struct": "StartActivityTime", "send": true,
+			"keys": { "startTime": { "member": "startTime" } }
+		},
+		{
+			"lua": "SetActiveProjectileSkill", "struct": "SetActiveProjectileSkill", "send": true,
+			"keys": { "skillID": { "member": "skillID" } }
+		},
+		{
+			"lua": "SetSmashableParams", "struct": "SetSmashableParams", "send": true,
+			"keys": { "fExplodeFactor": { "member": "fExplodeFactor" } }
+		},
+		{
+			"lua": "CancelSkillCast", "struct": "CancelSkillCast", "send": true,
+			"keys": {}
+		},
+		{
 			"lua": "ActivityStop", "struct": "ActivityStop", "send": true,
 			"keys": { "bExit": { "member": "bExit" }, "bUserCancel": { "member": "bUserCancel" } }
 		},

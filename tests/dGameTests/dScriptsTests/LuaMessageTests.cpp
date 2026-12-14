@@ -2646,3 +2646,38 @@ TEST_F(LuaMessageTests, GetInteractionDistanceFromAScript) {
 	ASSERT_EQ(object->GetInteractionDistance(), 16.0f);
 	EXPECT_EQ(object->GetVar<uint64_t>(u"reach"), 16u);
 }
+
+// StartActivityTime (rerouted to the player's client), SetActiveProjectileSkill, SetSmashableParams and
+// CancelSkillCast (every client)
+TEST_F(LuaMessageTests, ActivityTimeProjectileSmashableAndCancelCast) {
+	auto* const script = Attach("L_Cannon", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:StartActivityTime{ rerouteID = player, startTime = 30 }
+self:SetActiveProjectileSkill{ skillID = 123 }
+self:SetSmashableParams{ fExplodeFactor = 2.5 }
+self:CancelSkillCast()
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(sent.size(), 4u);
+	GameMessages::StartActivityTime time;
+	time.target = OBJECT;
+	time.startTime = 30.0f;
+	EXPECT_PACKET_EQ(StructPacket(time), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
+	GameMessages::SetActiveProjectileSkill skill;
+	skill.target = OBJECT;
+	skill.skillID = 123;
+	EXPECT_PACKET_EQ(StructPacket(skill), PacketTestUtils::FromCapture(sent[1]));
+	EXPECT_EQ(sent[1].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
+	GameMessages::SetSmashableParams smashable;
+	smashable.target = OBJECT;
+	smashable.fExplodeFactor = 2.5f;
+	EXPECT_PACKET_EQ(StructPacket(smashable), PacketTestUtils::FromCapture(sent[2]));
+	GameMessages::CancelSkillCast cancel;
+	cancel.target = OBJECT;
+	EXPECT_PACKET_EQ(StructPacket(cancel), PacketTestUtils::FromCapture(sent[3]));
+}

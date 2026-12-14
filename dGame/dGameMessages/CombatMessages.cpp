@@ -361,4 +361,19 @@ namespace GameMessages {
 	bool DeactivateBubbleBuffFromServer::Deserialize(RakNet::BitStream& bitStream) {
 		return true;
 	}
+
+	void SetSmashableParams::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(fExplodeFactor);
+	}
+
+	bool SetSmashableParams::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(fExplodeFactor));
+		return true;
+	}
+
+	void CancelSkillCast::Serialize(RakNet::BitStream& bitStream) const {}
+
+	bool CancelSkillCast::Deserialize(RakNet::BitStream& bitStream) {
+		return true;
+	}
 }
