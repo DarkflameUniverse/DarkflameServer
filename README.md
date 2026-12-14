@@ -683,6 +683,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * **World hot reload:** worlds report the zone files they loaded (`.luz`, `.lvl`, triggers, terrain, navmesh); when one
   changes on disk, or on `/reloadworld` or the dashboard's Reload, master replaces those instances with new ones and
   moves their players over; properties are kept until empty instead ([docs/WorldHotReload.md](docs/WorldHotReload.md)).
+* **Spawn point of older zones:** a zone file before version 38 has no spawn point; the zone now starts players at
+  the first scene file's (scene files before version 42 keep one in their lighting), as the client does, instead of
+  at the origin.
 * **Chat filter:** team, guild and whisper chat are filtered like zone chat (whispers between best friends use the
   relaxed list), and muted players get the mute notice there too. The block list and the allowed words cache (`.dcf`) are hashed with 64-bit FNV-1a, so a list works
   on every platform (before, `std::hash` values made on one system never matched on another); old files are refused
