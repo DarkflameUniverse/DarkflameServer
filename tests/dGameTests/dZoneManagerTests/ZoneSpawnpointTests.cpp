@@ -192,16 +192,16 @@ protected:
 	}
 };
 
-// A zone file without a spawn point takes the first scene's lighting spawn point; a scene's spawn point at the origin
-// with no rotation is none, as in the client
-TEST_F(ZoneSpawnpointTest, OldZoneSpawnsAtTheFirstSceneSpawnPoint) {
+// Each scene file's spawn point replaces the zone's as the scenes load, in scene ID order, so the last one gives it; a
+// scene's spawn point at the origin with no rotation is none, as in the client
+TEST_F(ZoneSpawnpointTest, OldZoneSpawnsAtTheLastSceneSpawnPoint) {
 	for (const uint32_t version : { 33u, 35u, 36u, 37u }) {
-		WriteFile("a.lvl", WriteFlatLevel(39, NiPoint3(0.0f, 0.0f, 0.0f), { 1.0f, 0.0f, 0.0f, 0.0f }));
-		WriteFile("b.lvl", WriteFlatLevel(36, NiPoint3(0.283f, 200.0f, 50.52f), { 0.0f, 0.0f, 1.0f, 0.0f }));
-		WriteFile("c.lvl", WriteFlatLevel(40, NiPoint3(9.0f, 9.0f, 9.0f), { 1.0f, 0.0f, 0.0f, 0.0f }));
+		WriteFile("a.lvl", WriteFlatLevel(40, NiPoint3(9.0f, 9.0f, 9.0f), { 1.0f, 0.0f, 0.0f, 0.0f }));
+		WriteFile("b.lvl", WriteFlatLevel(36, NiPoint3(82.7f, 12.7f, -192.3f), { 0.0f, 0.0f, 1.0f, 0.0f }));
+		WriteFile("c.lvl", WriteFlatLevel(39, NiPoint3(0.0f, 0.0f, 0.0f), { 1.0f, 0.0f, 0.0f, 0.0f }));
 		const Zone* zone = Load(version, { "a.lvl", "b.lvl", "c.lvl" });
 		EXPECT_TRUE(zone->HasLevelSpawnpoint()) << version;
-		EXPECT_EQ(zone->GetSpawnPos(), NiPoint3(0.283f, 200.0f, 50.52f)) << version;
+		EXPECT_EQ(zone->GetSpawnPos(), NiPoint3(82.7f, 12.7f, -192.3f)) << version;
 		EXPECT_FLOAT_EQ(zone->GetSpawnRot().y, 1.0f) << version;
 		EXPECT_FLOAT_EQ(zone->GetSpawnRot().w, 0.0f) << version;
 	}
@@ -223,13 +223,18 @@ TEST_F(ZoneSpawnpointTest, OldestScenesGiveTheFixedSpawnPoint) {
 	EXPECT_FLOAT_EQ(zone->GetSpawnRot().y, 0.23979919f);
 }
 
-// A zone file with a spawn point keeps it
-TEST_F(ZoneSpawnpointTest, ZoneFileSpawnPointWins) {
-	WriteFile("a.lvl", WriteFlatLevel(41, NiPoint3(1.0f, 2.0f, 3.0f), { 1.0f, 0.0f, 0.0f, 0.0f }));
+// A zone file's own spawn point is replaced by an older scene file's, as in the client; a newer scene file has none
+TEST_F(ZoneSpawnpointTest, OlderSceneFileReplacesTheZoneFileSpawnPoint) {
 	for (const uint32_t version : { 38u, 41u }) {
-		const Zone* zone = Load(version, { "a.lvl" });
-		EXPECT_FALSE(zone->HasLevelSpawnpoint()) << version;
-		EXPECT_EQ(zone->GetSpawnPos(), NiPoint3(100.0f, 200.0f, 300.0f)) << version;
+		WriteFile("a.lvl", WriteFlatLevel(41, NiPoint3(1.0f, 2.0f, 3.0f), { 1.0f, 0.0f, 0.0f, 0.0f }));
+		const Zone* older = Load(version, { "a.lvl" });
+		EXPECT_TRUE(older->HasLevelSpawnpoint()) << version;
+		EXPECT_EQ(older->GetSpawnPos(), NiPoint3(1.0f, 2.0f, 3.0f)) << version;
+
+		WriteFile("a.lvl", WriteFlatLevel(42, NiPoint3(), {}));
+		const Zone* newer = Load(version, { "a.lvl" });
+		EXPECT_FALSE(newer->HasLevelSpawnpoint()) << version;
+		EXPECT_EQ(newer->GetSpawnPos(), NiPoint3(100.0f, 200.0f, 300.0f)) << version;
 	}
 }
 
