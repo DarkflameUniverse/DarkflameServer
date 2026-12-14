@@ -49,6 +49,8 @@
 #include "CDObjectSkillsTable.h"
 #include "ActivityMessages.h"
 #include "ScriptMessages.h"
+#include "PlayerMessages.h"
+#include "ControllablePhysicsComponent.h"
 #include "BaseCombatAIComponent.h"
 #include "QuickBuildMessages.h"
 #include "ZoneMessages.h"
@@ -2339,4 +2341,42 @@ self:RebuildReset{ bFail = true }
 	knockback.Caster = OBJECT;
 	EXPECT_PACKET_EQ(StructPacket(knockback), PacketTestUtils::FromCapture(sent[0]));
 	EXPECT_EQ(sent[0].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
+}
+
+// SetStunImmunity pushes on the controllable physics; SetCurrency sets the player's coins; StartCelebrationEffect,
+// ChangeIdleFlags and PreloadAnimation go on the wire (rerouteID: that player's client only)
+TEST_F(LuaMessageTests, StunImmunityCurrencyCelebrationAndIdleFlags) {
+	auto* const physics = player->AddComponent<ControllablePhysicsComponent>(-1);
+	auto* const script = Attach("L_Stun", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+player:SetStunImmunity{ StateChangeType = "PUSH", bImmuneToStunAttack = true, bImmuneToStunMove = true }
+player:StartCelebrationEffect{ rerouteID = player, celebrationID = 7 }
+self:ChangeIdleFlags{ on = 9 }
+self:PreloadAnimation{ animationID = "wave1", respondObjID = self }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(physics->GetImmuneToStunAttack());
+	EXPECT_TRUE(physics->GetImmuneToStunMove());
+	EXPECT_FALSE(physics->GetImmuneToStunJump());
+	ASSERT_EQ(sent.size(), 4u);
+	GameMessages::StartCelebrationEffect celebration;
+	celebration.target = PLAYER;
+	celebration.celebrationID = 7;
+	EXPECT_PACKET_EQ(StructPacket(celebration), PacketTestUtils::FromCapture(sent[1]));
+	EXPECT_EQ(sent[1].sysAddr, ClientAddress());
+	GameMessages::ChangeIdleFlags idle;
+	idle.target = OBJECT;
+	idle.flagsOn = static_cast<eAnimationFlags>(9);
+	EXPECT_PACKET_EQ(StructPacket(idle), PacketTestUtils::FromCapture(sent[2]));
+	GameMessages::PreloadAnimation preload;
+	preload.target = OBJECT;
+	preload.animationID = u"wave1";
+	preload.respondObjID = OBJECT;
+	EXPECT_PACKET_EQ(StructPacket(preload), PacketTestUtils::FromCapture(sent[3]));
+	Call(*script, R"(GAMEOBJ:GetObjectByID('1152921504606847072'):SetCurrency{ currency = 4321 })");
+	EXPECT_EQ(player->GetComponent<CharacterComponent>()->GetCoins(), 4321);
 }

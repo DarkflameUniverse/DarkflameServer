@@ -28,6 +28,7 @@ namespace GameMessages {
 	struct PlatformResync;
 	struct RequestPlatformResync;
 	struct GoToWaypoint;
+	struct StartPathing;
 	template<typename Msg> struct NetGameMsgEvent;
 }
 
@@ -281,6 +282,9 @@ public:
 
 	// A script sends the platform to a waypoint (as a trigger's GoToWaypoint; the direction change flag is not read)
 	bool MsgGoToWaypoint(GameMessages::GoToWaypoint& msg);
+
+	// A script starts the platform on its path (as a trigger's StartPathing)
+	bool MsgStartPathing(GameMessages::NetGameMsgEvent<GameMessages::StartPathing>& event);
 
 	/**
 	 * Stops the platform from moving, waiting for it to be activated again.

@@ -11,6 +11,8 @@
 #include "SkillComponent.h"
 #include "MissionComponent.h"
 #include "CharacterComponent.h"
+#include "ControllablePhysicsComponent.h"
+#include "PlayerMessages.h"
 #include "ZoneMessages.h"
 #include "MissionMessages.h"
 #include "ActivityMessages.h"
@@ -184,4 +186,19 @@ void Lua::Messages::SetPositionFromLua(GameMessages::SetPosition& msg) {
 	if (!entity) return;
 	entity->SetPosition(msg.pos);
 	if (!msg.bSetVarOnly) Game::entityManager->SerializeEntity(entity);
+}
+
+void Lua::Messages::SetStunImmunityFromLua(GameMessages::SetStunImmunity& msg) {
+	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+	auto* const physics = entity ? entity->GetComponent<ControllablePhysicsComponent>() : nullptr;
+	if (!physics) return;
+	physics->SetStunImmunity(msg.StateChangeType, msg.Caster, msg.bImmuneToStunAttack, msg.bImmuneToStunEquip,
+		msg.bImmuneToStunInteract, msg.bImmuneToStunJump, msg.bImmuneToStunMove, msg.bImmuneToStunTurn, msg.bImmuneToStunUseItem);
+}
+
+void Lua::Messages::SetCurrencyFromLua(GameMessages::SetCurrency& msg) {
+	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+	auto* const character = entity ? entity->GetComponent<CharacterComponent>() : nullptr;
+	if (!character || msg.currency < 0) return;
+	character->SetCoins(msg.currency, msg.sourceType);
 }

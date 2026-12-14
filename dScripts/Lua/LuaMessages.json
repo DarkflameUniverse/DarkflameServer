@@ -1294,6 +1294,64 @@
 				"Caster": { "member": "Caster", "object": true },
 				"Originator": { "member": "Originator", "object": true }
 			}
+		},
+		{
+			"lua": "SetStunImmunity", "struct": "SetStunImmunity", "send": true, "server": "SetStunImmunityFromLua",
+			"keys": {
+				"StateChangeType": { "member": "StateChangeType" },
+				"bImmuneToStunMove": { "member": "bImmuneToStunMove" },
+				"bImmuneToStunJump": { "member": "bImmuneToStunJump" },
+				"bImmuneToStunTurn": { "member": "bImmuneToStunTurn" },
+				"bImmuneToStunAttack": { "member": "bImmuneToStunAttack" },
+				"bImmuneToStunUseItem": { "member": "bImmuneToStunUseItem" },
+				"bImmuneToStunEquip": { "member": "bImmuneToStunEquip" },
+				"bImmuneToStunInteract": { "member": "bImmuneToStunInteract" },
+				"Caster": { "member": "Caster", "object": true }
+			}
+		},
+		{
+			"lua": "StartCelebrationEffect", "struct": "StartCelebrationEffect", "send": true,
+			"keys": {
+				"backgroundObject": { "member": "backgroundObject" },
+				"animation": { "member": "animation" },
+				"iconID": { "member": "iconID" },
+				"mainText": { "member": "mainText" },
+				"subText": { "member": "subText" },
+				"duration": { "member": "duration" },
+				"celeLeadIn": { "member": "celeLeadIn" },
+				"celeLeadOut": { "member": "celeLeadOut" },
+				"musicCue": { "member": "musicCue" },
+				"mixerProgram": { "member": "mixerProgram" },
+				"soundGUID": { "member": "soundGUID" },
+				"cameraPathLOT": { "member": "cameraPathLOT" },
+				"pathNodeName": { "member": "pathNodeName" },
+				"celebrationID": { "member": "celebrationID" }
+			}
+		},
+		{
+			"lua": "StartPathing", "struct": "StartPathing", "send": true, "route": "server"
+		},
+		{
+			"lua": "ChangeIdleFlags", "struct": "ChangeIdleFlags", "send": true,
+			"keys": {
+				"on": { "member": "flagsOn" },
+				"off": { "member": "flagsOff" }
+			}
+		},
+		{
+			"lua": "PreloadAnimation", "struct": "PreloadAnimation", "send": true,
+			"keys": {
+				"animationID": { "member": "animationID" },
+				"respondObjID": { "member": "respondObjID", "object": true },
+				"handled": { "member": "handled" }
+			}
+		},
+		{
+			"lua": "SetCurrency", "struct": "SetCurrency", "send": true, "server": "SetCurrencyFromLua",
+			"keys": {
+				"currency": { "member": "currency" },
+				"sourceType": { "member": "sourceType" }
+			}
 		}
 	]
 }

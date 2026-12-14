@@ -9,6 +9,7 @@
 #include "MovementMessages.h"
 #include "ObjectMessages.h"
 #include "PetMessages.h"
+#include "PlayerMessages.h"
 #include "QuickBuildMessages.h"
 #include "ScriptMessages.h"
 #include "SpawnerMessages.h"
@@ -2272,6 +2273,72 @@ namespace {
 		GameMessages::Knockback m;
 		return Lua::Messages::SendFromLua(L, m, &ReadKnockback, Lua::Messages::Route::BROADCAST);
 	}
+	void ReadSetStunImmunity(lua_State* L, int32_t table, GameMessages::SetStunImmunity& m) {
+		Lua::Glue::Read(L, table, "StateChangeType", m.StateChangeType);
+		Lua::Glue::Read(L, table, "bImmuneToStunMove", m.bImmuneToStunMove);
+		Lua::Glue::Read(L, table, "bImmuneToStunJump", m.bImmuneToStunJump);
+		Lua::Glue::Read(L, table, "bImmuneToStunTurn", m.bImmuneToStunTurn);
+		Lua::Glue::Read(L, table, "bImmuneToStunAttack", m.bImmuneToStunAttack);
+		Lua::Glue::Read(L, table, "bImmuneToStunUseItem", m.bImmuneToStunUseItem);
+		Lua::Glue::Read(L, table, "bImmuneToStunEquip", m.bImmuneToStunEquip);
+		Lua::Glue::Read(L, table, "bImmuneToStunInteract", m.bImmuneToStunInteract);
+		Lua::Glue::ReadObject(L, table, "Caster", m.Caster);
+	}
+	int SendSetStunImmunity(lua_State* L) {
+		GameMessages::SetStunImmunity m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetStunImmunity, Lua::Messages::Route::BROADCAST, &Lua::Messages::SetStunImmunityFromLua);
+	}
+	void ReadStartCelebrationEffect(lua_State* L, int32_t table, GameMessages::StartCelebrationEffect& m) {
+		Lua::Glue::Read(L, table, "backgroundObject", m.backgroundObject);
+		Lua::Glue::Read(L, table, "animation", m.animation);
+		Lua::Glue::Read(L, table, "iconID", m.iconID);
+		Lua::Glue::Read(L, table, "mainText", m.mainText);
+		Lua::Glue::Read(L, table, "subText", m.subText);
+		Lua::Glue::Read(L, table, "duration", m.duration);
+		Lua::Glue::Read(L, table, "celeLeadIn", m.celeLeadIn);
+		Lua::Glue::Read(L, table, "celeLeadOut", m.celeLeadOut);
+		Lua::Glue::Read(L, table, "musicCue", m.musicCue);
+		Lua::Glue::Read(L, table, "mixerProgram", m.mixerProgram);
+		Lua::Glue::Read(L, table, "soundGUID", m.soundGUID);
+		Lua::Glue::Read(L, table, "cameraPathLOT", m.cameraPathLOT);
+		Lua::Glue::Read(L, table, "pathNodeName", m.pathNodeName);
+		Lua::Glue::Read(L, table, "celebrationID", m.celebrationID);
+	}
+	int SendStartCelebrationEffect(lua_State* L) {
+		GameMessages::StartCelebrationEffect m;
+		return Lua::Messages::SendFromLua(L, m, &ReadStartCelebrationEffect, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadStartPathing(lua_State* L, int32_t table, GameMessages::StartPathing& m) {
+	}
+	int SendStartPathing(lua_State* L) {
+		GameMessages::StartPathing m;
+		return Lua::Messages::SendFromLua(L, m, &ReadStartPathing, Lua::Messages::Route::SERVER);
+	}
+	void ReadChangeIdleFlags(lua_State* L, int32_t table, GameMessages::ChangeIdleFlags& m) {
+		Lua::Glue::Read(L, table, "on", m.flagsOn);
+		Lua::Glue::Read(L, table, "off", m.flagsOff);
+	}
+	int SendChangeIdleFlags(lua_State* L) {
+		GameMessages::ChangeIdleFlags m;
+		return Lua::Messages::SendFromLua(L, m, &ReadChangeIdleFlags, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadPreloadAnimation(lua_State* L, int32_t table, GameMessages::PreloadAnimation& m) {
+		Lua::Glue::Read(L, table, "animationID", m.animationID);
+		Lua::Glue::ReadObject(L, table, "respondObjID", m.respondObjID);
+		Lua::Glue::Read(L, table, "handled", m.handled);
+	}
+	int SendPreloadAnimation(lua_State* L) {
+		GameMessages::PreloadAnimation m;
+		return Lua::Messages::SendFromLua(L, m, &ReadPreloadAnimation, Lua::Messages::Route::BROADCAST);
+	}
+	void ReadSetCurrency(lua_State* L, int32_t table, GameMessages::SetCurrency& m) {
+		Lua::Glue::Read(L, table, "currency", m.currency);
+		Lua::Glue::Read(L, table, "sourceType", m.sourceType);
+	}
+	int SendSetCurrency(lua_State* L) {
+		GameMessages::SetCurrency m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetCurrency, Lua::Messages::Route::BROADCAST, &Lua::Messages::SetCurrencyFromLua);
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -2465,6 +2532,12 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "EnableCombatAIComponent", &SendEnableCombatAIComponent },
 		{ "ClearThreatList", &SendClearThreatList },
 		{ "Knockback", &SendKnockback },
+		{ "SetStunImmunity", &SendSetStunImmunity },
+		{ "StartCelebrationEffect", &SendStartCelebrationEffect },
+		{ "StartPathing", &SendStartPathing },
+		{ "ChangeIdleFlags", &SendChangeIdleFlags },
+		{ "PreloadAnimation", &SendPreloadAnimation },
+		{ "SetCurrency", &SendSetCurrency },
 	};
 	return methods;
 }

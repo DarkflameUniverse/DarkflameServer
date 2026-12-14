@@ -20,6 +20,8 @@ namespace GameMessages {
 	struct NotifyPet;
 	struct SetStatusImmunity;
 	struct SetPosition;
+	struct SetStunImmunity;
+	struct SetCurrency;
 	struct ActivityStart;
 	struct RequestActivitySummaryLeaderboardData;
 	template<typename Msg> struct NetGameMsgEvent;
@@ -147,4 +149,11 @@ namespace Lua::Messages {
 
 	// obj:SetPosition{ pos }: obj moves there (its physics too); every client is told unless bSetVarOnly
 	void SetPositionFromLua(GameMessages::SetPosition& msg);
+
+	// obj:SetStunImmunity{ StateChangeType, bImmuneToStun..., Caster }: obj's controllable physics pushes or pops those
+	// (and tells the clients); nothing without one
+	void SetStunImmunityFromLua(GameMessages::SetStunImmunity& msg);
+
+	// player:SetCurrency{ currency, sourceType }: the player's coins become currency (their client is told)
+	void SetCurrencyFromLua(GameMessages::SetCurrency& msg);
 }

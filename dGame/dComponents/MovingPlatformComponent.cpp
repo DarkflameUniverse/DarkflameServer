@@ -155,6 +155,7 @@ MovingPlatformComponent::MovingPlatformComponent(Entity* parent, const int32_t c
 	m_NoAutoStart = false;
 	RegisterMsg(&MovingPlatformComponent::MsgRequestPlatformResync);
 	RegisterMsg(&MovingPlatformComponent::MsgGoToWaypoint);
+	RegisterMsg(&MovingPlatformComponent::MsgStartPathing);
 }
 
 bool MovingPlatformComponent::MsgRequestPlatformResync(GameMessages::NetGameMsgEvent<GameMessages::RequestPlatformResync>& event) {
@@ -1196,5 +1197,10 @@ void MovingPlatformComponent::Allocator(Entity& entity, ObjectLoadState& state) 
 bool MovingPlatformComponent::MsgGoToWaypoint(GameMessages::GoToWaypoint& msg) {
 	if (msg.iPathIndex < 0) return true;
 	GotoWaypoint(static_cast<uint32_t>(msg.iPathIndex), msg.bStopAtWaypoint);
+	return true;
+}
+
+bool MovingPlatformComponent::MsgStartPathing(GameMessages::NetGameMsgEvent<GameMessages::StartPathing>& event) {
+	StartPathing();
 	return true;
 }
