@@ -598,7 +598,17 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   gets ClientNotifyPet), GetPetID, GetPetAbilityObject, GetIsPet, GetPetHasState,
   PlayEmbeddedEffectOnAllClientsNearObject, GAMEOBJ:GetSystemTime, DisplayTooltip, ShowActivityCountdown,
   SetStatusImmunity, GoToWaypoint (moving platforms), GetItemOwner, RequestActivityExit (+ onRequestActivityExit); a
-  client's NotifyPet to its pet reaches every client as ClientNotifyPet.
+  client's NotifyPet to its pet reaches every client as ClientNotifyPet. Coverage wave (2026-12-13), key names from
+  the client's own message list: scripts hear Use, Die, RebuildNotifyState, PlayerLoaded, FireEventServerSide,
+  MessageBoxRespond, OffCollisionPhantom, MissionDialogueOK, OnHit, HitOrHealResult, PlayerDied, PlayerExit,
+  RebuildStart, RebuildComplete, SkillEventFired, ShootingGalleryFire, PlayerReady, ZoneLoadedInfo,
+  ArrivedAtDesiredWaypoint, ChildRemoved, HasBeenCollected, PlatformAtLastWaypoint, ZonePropertyModelPlaced,
+  PlayerResurrected, ZonePropertyRented, ActivityStateChangeRequest and NotifyPetTamingMinigame; a script can refuse a
+  use (CheckUseRequirements) and work out an activity's reward rating (DoCalculateActivityRating); new calls GetFaction,
+  GetArmor, SetPosition, GetLinearVelocity, GetCurrency, SetCurrency, EnableCombatAIComponent, ClearThreatList,
+  Knockback, RebuildReset, SetStunImmunity, StartCelebrationEffect, StartPathing, ChangeIdleFlags, PreloadAnimation,
+  IsPetWild, GetInventorySize, SetLinearVelocity, SetCurrentPath, SetGravityScale, SetUserCtrlCompPause, DropItems,
+  GetEquippedItemInfo, ActivityStop, ActivityPause and SetPlayerAllowedRespawn.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
