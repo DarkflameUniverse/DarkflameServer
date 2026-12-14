@@ -270,6 +270,28 @@ void LuaScript::OnQuickBuildComplete(Entity* self, Entity* target) {
 	}, 0, [](lua_State*) { return true; });
 }
 
+namespace {
+	// A table { [key] = obj } for a callback that names one object
+	auto PushOneObject(const char* key, Entity* object) {
+		return [key, object](lua_State* L) {
+			lua_createtable(L, 0, 1);
+			if (object) {
+				Lua::Object::Push(L, object);
+				lua_setfield(L, -2, key);
+			}
+			return 1;
+		};
+	}
+}
+
+void LuaScript::OnPlayerResurrected(Entity* self, Entity* player) {
+	if (self) CallCallback("onPlayerResurrected", *self, PushOneObject("playerID", player), 0, [](lua_State*) { return true; });
+}
+
+void LuaScript::OnZonePropertyRented(Entity* self, Entity* renter) {
+	if (self) CallCallback("onZonePropertyRented", *self, PushOneObject("playerID", renter), 0, [](lua_State*) { return true; });
+}
+
 void LuaScript::OnStartup(Entity* self) {
 	if (!self) return;
 	CallCallback("onStartup", *self);

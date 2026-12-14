@@ -86,6 +86,10 @@ public:
 	// quick build's script hook calls it
 	void OnQuickBuildComplete(Entity* self, Entity* target) override;
 
+	// onPlayerResurrected(self, { playerID }) and onZonePropertyRented(self, { playerID }): called from their C++ hooks
+	void OnPlayerResurrected(Entity* self, Entity* player) override;
+	void OnZonePropertyRented(Entity* self, Entity* renter) override;
+
 	// A message an object this one asked about heard: notify<Name>(self, target, msg)
 	void OnNotification(Entity& self, Entity& target, GameMessages::GameMsg& msg) override;
 

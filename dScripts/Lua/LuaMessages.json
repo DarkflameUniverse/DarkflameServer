@@ -1416,6 +1416,25 @@
 		{
 			"lua": "IsPetWild", "struct": "IsPetWild", "get": true,
 			"keys": { "bIsPetWild": { "member": "bIsPetWild", "out": true } }
+		},
+		{
+			"lua": "ArrivedAtDesiredWaypoint", "struct": "ArrivedAtDesiredWaypoint", "callback": true,
+			"keys": { "iPathIndex": { "member": "waypoint" } }
+		},
+		{
+			"lua": "ChildRemoved", "struct": "ChildRemoved", "callback": true,
+			"keys": { "childID": { "member": "childID", "object": true } }
+		},
+		{
+			"lua": "HasBeenCollected", "struct": "HasBeenCollected", "callback": true,
+			"keys": { "playerID": { "member": "playerID", "object": true } }
+		},
+		{
+			"lua": "PlatformAtLastWaypoint", "struct": "PlatformAtLastWaypoint", "callback": true
+		},
+		{
+			"lua": "ZonePropertyModelPlaced", "struct": "ZonePropertyModelPlaced", "callback": true,
+			"keys": { "playerID": { "member": "player", "object": true } }
 		}
 	]
 }

@@ -2485,3 +2485,41 @@ end
 	script->OnQuickBuildComplete(object.get(), player.get());
 	EXPECT_EQ(object->GetVar<std::u16string>(u"built"), GeneralUtils::ASCIIToUTF16(std::to_string(PLAYER) + "," + std::to_string(OBJECT) + ",0"));
 }
+
+// ArrivedAtDesiredWaypoint, ChildRemoved, HasBeenCollected, PlatformAtLastWaypoint, ZonePropertyModelPlaced reach
+// their on<Name>; onPlayerResurrected and onZonePropertyRented come from their script hooks
+TEST_F(LuaMessageTests, PlatformChildPropertyAndResurrectHandlers) {
+	auto* const script = Attach("L_MoreHandlers", R"(
+local function note(self, text) self:SetVar("heard", (self:GetVar("heard") or "") .. text .. ";") end
+function onArrivedAtDesiredWaypoint(self, msg) note(self, "wp " .. msg.iPathIndex) end
+function onChildRemoved(self, msg) note(self, "child " .. msg.childID:GetID()) end
+function onHasBeenCollected(self, msg) note(self, "collected " .. msg.playerID:GetID()) end
+function onPlatformAtLastWaypoint(self, msg) note(self, "last") end
+function onZonePropertyModelPlaced(self, msg) note(self, "placed " .. msg.playerID:GetID()) end
+function onPlayerResurrected(self, msg) note(self, "rez " .. msg.playerID:GetID()) end
+function onZonePropertyRented(self, msg) note(self, "rented " .. msg.playerID:GetID()) end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::ArrivedAtDesiredWaypoint arrived;
+	arrived.waypoint = 3;
+	object->HandleMsg(arrived);
+	object->RegisterMsg(&Entity::MsgChildRemoved);
+	GameMessages::ChildRemoved removed;
+	removed.childID = OTHER;
+	object->HandleMsg(removed);
+	GameMessages::NetGameMsgEvent<GameMessages::HasBeenCollected> collected;
+	collected.target = OBJECT;
+	collected.msg.playerID = PLAYER;
+	ScriptComponent::Forward(*object, collected);
+	GameMessages::PlatformAtLastWaypoint last;
+	object->HandleMsg(last);
+	GameMessages::ZonePropertyModelPlaced placed;
+	placed.player = player.get();
+	object->HandleMsg(placed);
+	script->OnPlayerResurrected(object.get(), player.get());
+	script->OnZonePropertyRented(object.get(), player.get());
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	const std::string p = std::to_string(PLAYER);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16(
+		"wp 3;child " + std::to_string(OTHER) + ";collected " + p + ";last;placed " + p + ";rez " + p + ";rented " + p + ";"));
+}

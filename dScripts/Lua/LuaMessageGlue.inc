@@ -2522,6 +2522,34 @@ namespace {
 		lua_setfield(L, -2, "bIsPetWild");
 		return 1;
 	}
+	void PushArrivedAtDesiredWaypoint(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ArrivedAtDesiredWaypoint&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.waypoint);
+		lua_setfield(L, -2, "iPathIndex");
+	}
+	void PushChildRemoved(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ChildRemoved&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.childID);
+		lua_setfield(L, -2, "childID");
+	}
+	void PushHasBeenCollected(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::HasBeenCollected>&>(base).msg;
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.playerID);
+		lua_setfield(L, -2, "playerID");
+	}
+	void PushPlatformAtLastWaypoint(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::PlatformAtLastWaypoint&>(base);
+		lua_createtable(L, 0, 0);
+	}
+	void PushZonePropertyModelPlaced(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ZonePropertyModelPlaced&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.player);
+		lua_setfield(L, -2, "playerID");
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -2563,6 +2591,11 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::ZONE_LOADED_INFO, "onZoneLoadedInfo", &PushZoneLoadedInfo },
 		{ MessageType::Game::CHECK_USE_REQUIREMENTS, "onCheckUseRequirements", &PushCheckUseRequirements, &AnswerCheckUseRequirements },
 		{ MessageType::Game::DO_CALCULATE_ACTIVITY_RATING, "onDoCalculateActivityRating", &PushDoCalculateActivityRating, &AnswerDoCalculateActivityRating },
+		{ MessageType::Game::ARRIVED_AT_DESIRED_WAYPOINT, "onArrivedAtDesiredWaypoint", &PushArrivedAtDesiredWaypoint },
+		{ MessageType::Game::CHILD_REMOVED, "onChildRemoved", &PushChildRemoved },
+		{ MessageType::Game::HAS_BEEN_COLLECTED, "onHasBeenCollected", &PushHasBeenCollected },
+		{ MessageType::Game::PLATFORM_AT_LAST_WAYPOINT, "onPlatformAtLastWaypoint", &PushPlatformAtLastWaypoint },
+		{ MessageType::Game::ZONE_PROPERTY_MODEL_PLACED, "onZonePropertyModelPlaced", &PushZonePropertyModelPlaced },
 	};
 	return callbacks;
 }
