@@ -215,6 +215,13 @@ namespace GameMessages {
 		LWOOBJID childID{};
 	};
 
+	// Told to an object when a child leaves it (SetParentObj to another parent or to itself)
+	struct ChildDetached : public GameMsg {
+		ChildDetached() : GameMsg(MessageType::Game::CHILD_DETACHED) {}
+
+		LWOOBJID childID{};
+	};
+
 	struct PlayerResurrectionFinished : public GameMsg {
 		PlayerResurrectionFinished() : GameMsg(MessageType::Game::PLAYER_RESURRECTION_FINISHED) {}
 	};

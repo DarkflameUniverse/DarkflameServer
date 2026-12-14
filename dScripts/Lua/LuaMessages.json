@@ -407,6 +407,12 @@
 			}
 		},
 		{
+			"lua": "ChildDetached", "struct": "ChildDetached", "callback": true,
+			"keys": {
+				"childID": { "member": "childID", "object": true }
+			}
+		},
+		{
 			"lua": "ChildLoaded", "struct": "ChildLoaded", "callback": true,
 			"keys": {
 				"childID": { "member": "childID", "object": true },

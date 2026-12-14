@@ -494,8 +494,9 @@ namespace {
 		return 0;
 	}
 
-	// SetParentObj{ objIDParent, bSetToSelf }: who the object works for (what it kills counts for its parent); with
-	// bSetToSelf, or no parent, it works for itself again and leaves the object it was spawned under
+	// SetParentObj{ objIDParent, bSetToSelf }: the object's parent (GetParentObj; the new parent hears ChildLoaded),
+	// and who it works for (what it kills counts for its parent). bSetToSelf, or no parent: its own parent again. The
+	// clients get the parent from the object's next serialization (its parent/child block), as they would from 609.
 	int MethodSetParentObj(lua_State* L) {
 		CheckProxy(L, 1);
 		auto* const entity = Lua::Object::ToEntity(L, 1);
@@ -508,11 +509,8 @@ namespace {
 		}
 		const bool ownParent = toSelf || parent == LWOOBJID_EMPTY || parent == entity->GetObjectID();
 		entity->SetOwnerOverride(ownParent ? LWOOBJID_EMPTY : parent);
-		// Its own parent again: it leaves the object that spawned it (what GetParentObj answers with)
-		if (ownParent && entity->GetParentEntity()) {
-			entity->GetParentEntity()->RemoveChild(entity);
-			entity->RemoveParent();
-		}
+		entity->SetParentObj(ownParent || !Game::entityManager ? nullptr : Game::entityManager->GetEntity(parent));
+		Game::entityManager->SerializeEntity(entity);
 		return 0;
 	}
 

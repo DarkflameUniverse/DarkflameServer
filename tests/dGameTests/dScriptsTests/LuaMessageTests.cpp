@@ -3562,3 +3562,38 @@ player:PossessObject{ objToPossess = GAMEOBJ:GetObjectByID('1152921504606847074'
 	EXPECT_EQ(object->GetVar<std::u16string>(u"rides"), GeneralUtils::ASCIIToUTF16("r " + std::to_string(OTHER)));
 	EXPECT_EQ(possessor->GetPossessable(), OTHER);
 }
+
+// SetParentObj{ objIDParent } re-parents the object: GetParentObj answers with the new parent, which hears ChildLoaded
+TEST_F(LuaMessageTests, SetParentObjReparentsAndTellsTheNewParent) {
+	EntityInfo childInfo{};
+	childInfo.lot = 4321;
+	Entity child(1152921504606847082, childInfo, nullptr, object.get());
+	object->AddChild(&child);
+	Game::entityManager->_addEntity(&child);
+	child.RegisterMsg(&Entity::MsgGetParentObj);
+	auto* const script = Attach("L_Reparent", R"(
+function onChildDetached(self, msg) self:SetVar("detached", "c " .. msg.childID:GetID()) end
+)");
+	ASSERT_NE(script, nullptr);
+	LWOOBJID loadedID = LWOOBJID_EMPTY;
+	LOT loadedLot = LOT_NULL;
+	other->RegisterMsg(MessageType::Game::CHILD_LOADED, [&](GameMessages::GameMsg& msg) {
+		auto& loaded = static_cast<GameMessages::ChildLoaded&>(msg);
+		loadedID = loaded.childID;
+		loadedLot = loaded.templateID;
+		return true;
+	});
+	const std::string get = "GAMEOBJ:GetObjectByID('1152921504606847082')";
+	Call(*script, get + ":SetParentObj{ objIDParent = GAMEOBJ:GetObjectByID('1152921504606847074') }");
+	Call(*script, "self:SetVar('parent', 'p ' .. " + get + ":GetParentObj().objIDParent:GetID())");
+	Game::entityManager->_removeEntity(child.GetObjectID());
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(child.GetParentEntity(), other.get());
+	EXPECT_EQ(object->GetVar<std::u16string>(u"parent"), GeneralUtils::ASCIIToUTF16("p " + std::to_string(OTHER)));
+	EXPECT_EQ(loadedID, 1152921504606847082);
+	EXPECT_EQ(loadedLot, 4321);
+	// The old parent heard ChildDetached
+	EXPECT_EQ(object->GetVar<std::u16string>(u"detached"), u"c 1152921504606847082");
+	EXPECT_EQ(other->GetOwner(), other.get());
+	EXPECT_EQ(child.GetOwner(), other.get());
+}

@@ -295,6 +295,9 @@ public:
 	void AddChild(Entity* child);
 	void RemoveChild(Entity* child);
 	void RemoveParent();
+	// SetParentObj's bookkeeping: leaves the old parent's children (it hears ChildDetached), joins the new one's (which hears ChildLoaded);
+	// nullptr or itself: no parent
+	void SetParentObj(Entity* parent);
 
 	// Adds a timer to start next frame with the given name and time.
 	void AddTimer(const std::string& name, float time);

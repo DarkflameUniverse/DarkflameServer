@@ -1271,6 +1271,27 @@ void Entity::RemoveParent() {
 	m_IsParentChildDirty = true;
 }
 
+void Entity::SetParentObj(Entity* parent) {
+	if (parent == this) parent = nullptr;
+	if (parent == m_ParentEntity) return;
+	if (m_ParentEntity) {
+		m_ParentEntity->RemoveChild(this);
+		GameMessages::ChildDetached childDetached;
+		childDetached.target = m_ParentEntity->GetObjectID();
+		childDetached.childID = m_ObjectID;
+		m_ParentEntity->HandleMsg(childDetached);
+	}
+	m_ParentEntity = parent;
+	m_IsParentChildDirty = true;
+	if (!parent) return;
+	parent->AddChild(this);
+	GameMessages::ChildLoaded childLoaded;
+	childLoaded.target = parent->GetObjectID();
+	childLoaded.childID = m_ObjectID;
+	childLoaded.templateID = GetLOT();
+	parent->OnChildLoaded(childLoaded);
+}
+
 void Entity::AddTimer(const std::string& name, float time) {
 	m_PendingTimers.emplace_back(name, time);
 }
