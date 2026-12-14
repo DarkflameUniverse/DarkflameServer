@@ -624,7 +624,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   calls UnsetProximityRadius, ClearProximityRadius, TeamIsOnWorldMember, GetGMLevel, ModifyFaction,
   RemoveFromAllThreatLists, RebuildCancel, SetRebuildState, UpdatePlayerStatistic, GetIsOnRail, GetCurrentLootMatrix,
   Help, LockNodeRotation, SetPhysicsVolumeEffectStatus, GetHolidayEvent, ConfigureRacingControl, RotateObject,
-  SetParentObj and ShootingGalleryFire.
+  SetParentObj and ShootingGalleryFire. Fourth wave: scripts hear NotifyCombatAIStateChange and
+  PlayerRailArrivedNotification; new calls SetAngularVelocity, EmotePlayed, OrientToAngle, VehicleLockInput, Smash,
+  RollCurrency, DropCurrency, GetLocationsVisited, ModifyImagination, GetCollisionGroup, GetParallelPosition and
+  ChatMessageForZone.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
