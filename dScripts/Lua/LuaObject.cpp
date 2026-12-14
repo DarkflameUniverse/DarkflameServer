@@ -29,6 +29,8 @@
 #include "PropertyManagementComponent.h"
 #include "ObjectIDManager.h"
 #include "QuickBuildComponent.h"
+#include "HolidayEvents.h"
+#include "GameMessages.h"
 
 namespace {
 	const char* const PROXY_TYPE = "dlu.object";
@@ -417,6 +419,62 @@ namespace {
 		return 0;
 	}
 
+	// GetHolidayEvent{ eventToCheck }: isValid when that holiday event runs on this server
+	int MethodGetHolidayEvent(lua_State* L) {
+		CheckProxy(L, 1);
+		std::string name;
+		if (lua_istable(L, 2)) Lua::Glue::Read(L, 2, "eventToCheck", name);
+		lua_createtable(L, 0, 1);
+		lua_pushboolean(L, !name.empty() && HolidayEvents::IsActive(name));
+		lua_setfield(L, -2, "isValid");
+		return 1;
+	}
+
+	// ConfigureRacingControl{ parameters = { { key, value }, ... } }: the race settings to the object's racing control.
+	// Text is kept as wide text, a whole number as an int32, a fraction as a float and a bool as a bool, as the race
+	// settings are read
+	int MethodConfigureRacingControl(lua_State* L) {
+		CheckProxy(L, 1);
+		luaL_checktype(L, 2, LUA_TTABLE);
+		auto* const entity = Lua::Object::ToEntity(L, 1);
+		if (!entity) return 0;
+		GameMessages::ConfigureRacingControl config;
+		config.target = entity->GetObjectID();
+		lua_getfield(L, 2, "parameters");
+		if (lua_istable(L, -1)) {
+			const int32_t list = lua_gettop(L);
+			const auto count = static_cast<int32_t>(lua_objlen(L, list));
+			for (int32_t i = 1; i <= count; i++) {
+				lua_rawgeti(L, list, i);
+				if (lua_istable(L, -1)) {
+					lua_rawgeti(L, -1, 1);
+					lua_rawgeti(L, -2, 2);
+					const char* const key = lua_type(L, -2) == LUA_TSTRING ? lua_tostring(L, -2) : nullptr;
+					if (key) {
+						const auto name = GeneralUtils::UTF8ToUTF16(key);
+						switch (lua_type(L, -1)) {
+						case LUA_TSTRING: config.racingSettings.Insert<std::u16string>(name, GeneralUtils::UTF8ToUTF16(lua_tostring(L, -1))); break;
+						case LUA_TBOOLEAN: config.racingSettings.Insert<bool>(name, lua_toboolean(L, -1) != 0); break;
+						case LUA_TNUMBER: {
+							const lua_Number number = lua_tonumber(L, -1);
+							const auto whole = static_cast<int32_t>(number);
+							if (static_cast<lua_Number>(whole) == number) config.racingSettings.Insert<int32_t>(name, whole);
+							else config.racingSettings.Insert<float>(name, static_cast<float>(number));
+							break;
+						}
+						default: break;
+						}
+					}
+					lua_pop(L, 2);
+				}
+				lua_pop(L, 1);
+			}
+		}
+		lua_pop(L, 1);
+		entity->HandleMsg(config);
+		return 0;
+	}
+
 	int MethodPropertyGetState(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const property = PropertyManagementComponent::Instance();
@@ -610,6 +668,8 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "SetPhysicsVolumeEffect", &MethodSetPhysicsVolumeEffect },
 		{ "RemoveFromAllThreatLists", &MethodRemoveFromAllThreatLists },
 		{ "SetPhysicsVolumeEffectStatus", &MethodSetPhysicsVolumeEffectStatus },
+		{ "GetHolidayEvent", &MethodGetHolidayEvent },
+		{ "ConfigureRacingControl", &MethodConfigureRacingControl },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },

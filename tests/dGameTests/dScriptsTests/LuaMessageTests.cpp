@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <fstream>
+#include <ranges>
 
 #include "Character.h"
 #include "CDClientDatabase.h"
@@ -3223,5 +3224,41 @@ self:SetPhysicsVolumeEffectStatus{ bActive = false }
 	lock.nodeName = "base";
 	EXPECT_PACKET_EQ(StructPacket(lock), PacketTestUtils::FromCapture(sent[1]));
 	EXPECT_EQ(sent[1].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
+}
+
+// GetHolidayEvent: isValid false for an event this server does not run (and for no name)
+TEST_F(LuaMessageTests, GetHolidayEventForAnEventNotRunning) {
+	auto* const script = Attach("L_Holiday", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+self:SetVar("valid", self:GetHolidayEvent{ eventToCheck = "NoSuchEvent" }.isValid)
+self:SetVar("empty", self:GetHolidayEvent{}.isValid)
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_FALSE(object->GetVar<bool>(u"valid"));
+	EXPECT_FALSE(object->GetVar<bool>(u"empty"));
+}
+
+// ConfigureRacingControl hands the { key, value } list to the object's handlers as typed race settings
+TEST_F(LuaMessageTests, ConfigureRacingControlSendsTypedSettings) {
+	std::u16string path;
+	int32_t laps = 0;
+	bool sawFloat = false;
+	object->RegisterMsg(MessageType::Game::CONFIGURE_RACING_CONTROL, [&](GameMessages::GameMsg& msg) {
+		auto& config = static_cast<GameMessages::ConfigureRacingControl&>(msg);
+		for (const auto& data : config.racingSettings | std::views::values) {
+			if (data->GetKey() == u"Race_PathName" && data->GetValueType() == LDF_TYPE_UTF_16) path = static_cast<const LDFData<std::u16string>*>(data.get())->GetValue();
+			if (data->GetKey() == u"Number_of_Laps" && data->GetValueType() == LDF_TYPE_S32) laps = static_cast<const LDFData<int32_t>*>(data.get())->GetValue();
+			if (data->GetKey() == u"Scale" && data->GetValueType() == LDF_TYPE_FLOAT) sawFloat = static_cast<const LDFData<float>*>(data.get())->GetValue() == 1.5f;
+		}
+		return true;
+	});
+	auto* const script = Attach("L_RaceConfig", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(self:ConfigureRacingControl{ parameters = { { "Race_PathName", "MainPath" }, { "Number_of_Laps", 3 }, { "Scale", 1.5 } } })");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(path, u"MainPath");
+	EXPECT_EQ(laps, 3);
+	EXPECT_TRUE(sawFloat);
 }
 
