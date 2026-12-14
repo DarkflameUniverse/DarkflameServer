@@ -220,6 +220,7 @@ bool ScriptComponent::IsOwnerForwarded(const MessageType::Game msgId) {
 	case ZONE_PROPERTY_MODEL_EQUIPPED:
 	case ZONE_PROPERTY_MODEL_ROTATED:
 	case PLAYER_RAIL_ARRIVED_NOTIFICATION:
+	case REBUILD_CANCEL:
 	case SHOOTING_GALLERY_FIRE:
 	// Messages the object or this component already registers a handler for, which calls the script
 	case CHILD_REMOVED:

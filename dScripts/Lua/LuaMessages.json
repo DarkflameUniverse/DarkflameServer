@@ -1619,7 +1619,7 @@
 			}
 		},
 		{
-			"lua": "RebuildCancel", "struct": "RebuildCancel", "send": true, "route": "server",
+			"lua": "RebuildCancel", "struct": "RebuildCancel", "send": true, "route": "server", "callback": true,
 			"keys": { "userID": { "member": "userID", "object": true }, "bEarlyRelease": { "member": "bEarlyRelease" } }
 		},
 		{

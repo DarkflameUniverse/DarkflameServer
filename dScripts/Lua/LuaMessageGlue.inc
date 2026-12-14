@@ -3025,6 +3025,16 @@ namespace {
 		GameMessages::SetPlayerControlScheme m;
 		return Lua::Messages::SendFromLua(L, m, &ReadSetPlayerControlScheme, Lua::Messages::Route::OWNER);
 	}
+	void PushRebuildCancel(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::RebuildCancel>&>(base);
+		const auto& m = e.msg;
+		(void)e;
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.userID);
+		lua_setfield(L, -2, "userID");
+		Lua::Glue::Push(L, m.bEarlyRelease);
+		lua_setfield(L, -2, "bEarlyRelease");
+	}
 	void ReadRebuildCancel(lua_State* L, int32_t table, GameMessages::RebuildCancel& m) {
 		Lua::Glue::ReadObject(L, table, "userID", m.userID);
 		Lua::Glue::Read(L, table, "bEarlyRelease", m.bEarlyRelease);
@@ -3331,6 +3341,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::HAS_BEEN_COLLECTED, "onHasBeenCollected", &PushHasBeenCollected },
 		{ MessageType::Game::PLATFORM_AT_LAST_WAYPOINT, "onPlatformAtLastWaypoint", &PushPlatformAtLastWaypoint },
 		{ MessageType::Game::ZONE_PROPERTY_MODEL_PLACED, "onZonePropertyModelPlaced", &PushZonePropertyModelPlaced },
+		{ MessageType::Game::REBUILD_CANCEL, "onRebuildCancel", &PushRebuildCancel },
 		{ MessageType::Game::NOTIFY_COMBAT_AI_STATE_CHANGE, "onNotifyCombatAIStateChange", &PushNotifyCombatAIStateChange },
 		{ MessageType::Game::PLAYER_RAIL_ARRIVED_NOTIFICATION, "onPlayerRailArrivedNotification", &PushPlayerRailArrivedNotification },
 		{ MessageType::Game::ACTIVITY_STATE_CHANGE_REQUEST, "onActivityStateChangeRequest", &PushActivityStateChangeRequest },

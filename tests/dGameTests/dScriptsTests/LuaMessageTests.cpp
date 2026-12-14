@@ -3459,3 +3459,47 @@ self:ChatMessageForZone{ strMessage = "s3kratK1ttN", senderID = 0 }
 	std::snprintf(expected, sizeof(expected), "pos %.2f,%.2f,%.2f", 10 + forward.x * 2, 1 + forward.y * 2, 10 + forward.z * 2);
 	EXPECT_EQ(object->GetVar<std::u16string>(u"pos"), GeneralUtils::ASCIIToUTF16(expected));
 }
+
+// onRebuildCancel hears the builder letting go, from the quick build once it has checked the cancel
+TEST_F(LuaMessageTests, RebuildCancelReachesTheScript) {
+	auto* const script = Attach("L_QbCancel", R"(
+function onRebuildCancel(self, msg) self:SetVar("cancel", "by " .. msg.userID:GetID() .. "," .. tostring(msg.bEarlyRelease)) end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::NetGameMsgEvent<GameMessages::RebuildCancel> cancel;
+	cancel.target = OBJECT;
+	cancel.msg.userID = PLAYER;
+	cancel.msg.bEarlyRelease = true;
+	ScriptComponent::Forward(*object, cancel);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"cancel"), GeneralUtils::ASCIIToUTF16("by " + std::to_string(PLAYER) + ",true"));
+}
+
+// IsObjectSmashable answers from the destroyable; ClearInventory{ which = "brick" } empties the bricks
+TEST_F(LuaMessageTests, IsObjectSmashableAndClearInventory) {
+	auto* const destroyable = object->AddComponent<DestroyableComponent>(-1);
+	destroyable->SetIsSmashable(true);
+	constexpr LOT BRICK = 98200;
+	auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+	registry.insert_or_assign(static_cast<uint64_t>(other->GetLOT()), 0);
+	registry.insert_or_assign(static_cast<uint64_t>(BRICK), 98200u);
+	registry.insert_or_assign(static_cast<uint64_t>(eReplicaComponentType::ITEM) << 32 | static_cast<uint64_t>(BRICK), 98200u);
+	CDItemComponent brick{};
+	brick.id = 98200;
+	brick.itemType = static_cast<uint32_t>(eItemType::BRICK);
+	CDClientManager::GetEntriesMutable<CDItemComponentTable>().insert_or_assign(98200u, brick);
+	auto* const inventory = other->AddComponent<InventoryComponent>(-1);
+	constexpr LWOOBJID ITEM = 0x1000000000009201LL;
+	new Item(ITEM, BRICK, inventory->GetInventory(eInventoryType::BRICKS), 0, 5, false, {}, LWOOBJID_EMPTY, LWOOBJID_EMPTY, eLootSourceType::NONE);
+	ASSERT_NE(inventory->FindItemById(ITEM), nullptr);
+	auto* const script = Attach("L_SmashableClear", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local answer = self:IsObjectSmashable()
+self:SetVar("smashable", answer.smashable)
+GAMEOBJ:GetObjectByID('1152921504606847074'):ClearInventory{ which = "brick" }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(object->GetVar<bool>(u"smashable"));
+	EXPECT_EQ(inventory->FindItemById(ITEM), nullptr);
+}

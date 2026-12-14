@@ -1,4 +1,5 @@
 #include "QuickBuildComponent.h"
+#include "ScriptComponent.h"
 #include "FlagComponent.h"
 #include "ScriptMessages.h"
 #include "CDClientManager.h"
@@ -822,6 +823,8 @@ bool QuickBuildComponent::MsgRebuildCancel(GameMessages::NetGameMsgEvent<GameMes
 	// A build another player is doing is theirs to cancel (a cancel after the build is done, or when no one builds, goes on as before)
 	if (event.IsFromClient() && m_Builder != LWOOBJID_EMPTY && m_Builder != event.msg.userID) return false;
 
+	// The build's scripts hear it (onRebuildCancel) before it falls apart
+	ScriptComponent::Forward(*m_Parent, event);
 	CancelQuickBuild(player, eQuickBuildFailReason::CANCELED_EARLY);
 	return true;
 }

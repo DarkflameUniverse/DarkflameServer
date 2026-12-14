@@ -32,6 +32,8 @@
 #include "HolidayEvents.h"
 #include "CharacterComponent.h"
 #include "ModelComponent.h"
+#include "Inventory.h"
+#include "eInventoryType.h"
 #include "DestroyableComponent.h"
 #include "GameMessages.h"
 
@@ -615,6 +617,40 @@ namespace {
 		return 0;
 	}
 
+	// IsObjectSmashable(): smashable and lootmatrix, from the object's destroyable (false and 0 without one)
+	int MethodIsObjectSmashable(lua_State* L) {
+		CheckProxy(L, 1);
+		const auto* const entity = Lua::Object::ToEntity(L, 1);
+		const auto* const destroyable = entity ? entity->GetComponent<DestroyableComponent>() : nullptr;
+		lua_createtable(L, 0, 2);
+		lua_pushboolean(L, destroyable && destroyable->GetIsSmashable());
+		lua_setfield(L, -2, "smashable");
+		lua_pushnumber(L, destroyable ? destroyable->GetLootMatrixID() : 0);
+		lua_setfield(L, -2, "lootmatrix");
+		return 1;
+	}
+
+	// player:ClearInventory{ which }: every item in that inventory is deleted ("brick": the bricks, otherwise an
+	// inventory type's name such as "models")
+	int MethodClearInventory(lua_State* L) {
+		CheckProxy(L, 1);
+		auto* const entity = Lua::Object::ToEntity(L, 1);
+		auto* const inventoryComponent = entity ? entity->GetComponent<InventoryComponent>() : nullptr;
+		if (!inventoryComponent || !lua_istable(L, 2)) return 0;
+		std::string which;
+		Lua::Glue::Read(L, 2, "which", which);
+		for (auto& c : which) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+		if (which == "BRICK") which = "BRICKS";
+		for (uint32_t i = 0; i < eInventoryType::INVALID; i++) {
+			const auto type = static_cast<eInventoryType>(i);
+			const char* const name = InventoryType::InventoryTypeToString(type);
+			if (!name || which != name) continue;
+			if (auto* const inventory = inventoryComponent->GetInventory(type)) inventory->DeleteAllItems();
+			break;
+		}
+		return 0;
+	}
+
 	int MethodPropertyGetState(lua_State* L) {
 		CheckProxy(L, 1);
 		const auto* const property = PropertyManagementComponent::Instance();
@@ -818,6 +854,8 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "ModifyImagination", &MethodModifyImagination },
 		{ "GetParallelPosition", &MethodGetParallelPosition },
 		{ "ChatMessageForZone", &MethodChatMessageForZone },
+		{ "IsObjectSmashable", &MethodIsObjectSmashable },
+		{ "ClearInventory", &MethodClearInventory },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },
