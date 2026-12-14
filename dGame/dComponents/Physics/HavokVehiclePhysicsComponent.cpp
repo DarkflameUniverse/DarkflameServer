@@ -13,6 +13,9 @@
 #include "PossessorComponent.h"
 #include "RacingControlComponent.h"
 #include "RacingMessages.h"
+#include "eRacingTaskParam.h"
+#include "eMissionTaskType.h"
+#include "MissionComponent.h"
 #include "SkillComponent.h"
 #include "CDClientManager.h"
 #include "CDObjectSkillsTable.h"
@@ -21,6 +24,7 @@ HavokVehiclePhysicsComponent::HavokVehiclePhysicsComponent(Entity* parent, const
 	RegisterMsg(&HavokVehiclePhysicsComponent::OnGetObjectReportInfo);
 	RegisterMsg(&HavokVehiclePhysicsComponent::MsgGetIsOnRail);
 	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleNotifyHitImaginationServer);
+	RegisterMsg(&HavokVehiclePhysicsComponent::MsgRacingPlayerEvent);
 	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleNotifyHitWeaponPowerupServer);
 	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleSetWheelLockState);
 	RegisterMsg(&HavokVehiclePhysicsComponent::MsgVehicleNotifyServerAddPassiveBoostAction);
@@ -289,5 +293,18 @@ bool HavokVehiclePhysicsComponent::MsgVehicleNotifyServerRemovePassiveBoostActio
 
 bool HavokVehiclePhysicsComponent::MsgGetIsOnRail(GameMessages::GetIsOnRail& msg) {
 	msg.bIsOnRail = GetIsOnRail();
+	return true;
+}
+
+bool HavokVehiclePhysicsComponent::MsgRacingPlayerEvent(GameMessages::RacingPlayerEvent& msg) {
+	if (msg.eventType != eRacingPlayerEventType::SMASHED_SOMETHING) return true;
+	auto* const driver = GetDriver();
+	if (!driver) return true;
+	if (auto* const character = driver->GetComponent<CharacterComponent>()) character->UpdatePlayerStatistic(RacingSmashablesSmashed);
+	auto* const missions = driver->GetComponent<MissionComponent>();
+	if (!missions) return true;
+	missions->Progress(eMissionTaskType::RACING, 0, static_cast<LWOOBJID>(eRacingTaskParam::SMASHABLES));
+	const auto* const smashed = Game::entityManager->GetEntity(msg.objectID);
+	if (smashed) missions->Progress(eMissionTaskType::RACING, smashed->GetLOT(), static_cast<LWOOBJID>(eRacingTaskParam::SMASH_SPECIFIC_SMASHABLE));
 	return true;
 }

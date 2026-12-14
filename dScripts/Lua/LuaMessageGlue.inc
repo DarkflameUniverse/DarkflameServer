@@ -1085,6 +1085,15 @@ namespace {
 		GameMessages::DisplayChatBubble m;
 		return Lua::Messages::SendFromLua(L, m, &ReadDisplayChatBubble, Lua::Messages::Route::BROADCAST);
 	}
+	void ReadRacingPlayerEvent(lua_State* L, int32_t table, GameMessages::RacingPlayerEvent& m) {
+		Lua::Glue::Read(L, table, "eventType", m.eventType);
+		Lua::Glue::ReadObject(L, table, "playerID", m.playerID);
+		Lua::Glue::ReadObject(L, table, "objectID", m.objectID);
+	}
+	int SendRacingPlayerEvent(lua_State* L) {
+		GameMessages::RacingPlayerEvent m;
+		return Lua::Messages::SendFromLua(L, m, &ReadRacingPlayerEvent, Lua::Messages::Route::BROADCAST);
+	}
 	void PushPhysicsComponentReady(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& m = static_cast<const GameMessages::PhysicsComponentReady&>(base);
 		lua_createtable(L, 0, 1);
@@ -3542,6 +3551,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "ActivityTimerModify", &SendActivityTimerModify },
 		{ "TerminateInteraction", &SendTerminateInteraction },
 		{ "DisplayChatBubble", &SendDisplayChatBubble },
+		{ "RacingPlayerEvent", &SendRacingPlayerEvent },
 		{ "SetModelToBuild", &SendSetModelToBuild },
 		{ "SpawnModelBricks", &SendSpawnModelBricks },
 		{ "NotifyClientShootingGalleryScore", &SendNotifyClientShootingGalleryScore },

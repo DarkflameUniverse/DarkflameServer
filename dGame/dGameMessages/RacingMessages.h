@@ -1,6 +1,7 @@
 #ifndef RACINGMESSAGES_H
 #define RACINGMESSAGES_H
 
+#include "eRacingPlayerEventType.h"
 #include "GameMessages.h"
 #include "NiPoint3.h"
 #include "eRacingClientNotificationType.h"
@@ -178,6 +179,14 @@ namespace GameMessages {
 		LWOOBJID playerID{};
 	};
 	using RacingPlayerInfoResetFinishedEvent = NetGameMsgEvent<RacingPlayerInfoResetFinished>;
+
+	// Server only: something happened to a racer, told to their car (playerID; objectID: what it happened with)
+	struct RacingPlayerEvent : public GameMsg {
+		RacingPlayerEvent() : GameMsg(MessageType::Game::RACING_PLAYER_EVENT) {}
+		eRacingPlayerEventType eventType{ eRacingPlayerEventType::INVALID };
+		LWOOBJID playerID{ LWOOBJID_EMPTY };
+		LWOOBJID objectID{ LWOOBJID_EMPTY };
+	};
 
 	// Client -> server. Sent when a vehicle drives through an imagination pickup.
 	struct VehicleNotifyHitImaginationServer : public NetGameMsg {

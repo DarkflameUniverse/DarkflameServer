@@ -602,6 +602,14 @@
 			}
 		},
 		{
+			"lua": "RacingPlayerEvent", "struct": "RacingPlayerEvent", "send": true,
+			"keys": {
+				"eventType": { "member": "eventType" },
+				"playerID": { "member": "playerID", "object": true },
+				"objectID": { "member": "objectID", "object": true }
+			}
+		},
+		{
 			"lua": "PhysicsComponentReady", "struct": "PhysicsComponentReady", "callback": true,
 			"keys": {
 				"bPhantomPhysics": { "member": "bPhantomPhysics" }

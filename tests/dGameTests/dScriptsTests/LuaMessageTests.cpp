@@ -42,6 +42,7 @@
 #include "PetControlComponent.h"
 #include "PetMessages.h"
 #include "PhantomPhysicsComponent.h"
+#include "HavokVehiclePhysicsComponent.h"
 #include "InventoryComponent.h"
 #include "Item.h"
 #include "eCinematicEvent.h"
@@ -3858,4 +3859,32 @@ function onPhysicsComponentReady(self, msg) ready = ready .. tostring(msg.bPhant
 	Call(*script, R"(self:SetVar("ready", "r " .. ready))");
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"ready"), u"r false true ");
+}
+
+// RacingPlayerEvent to a car: SMASHED_SOMETHING counts a smashable for the driver; the other types change nothing
+// there (power-ups are counted by the smashed object's script, wrecks and finishes by the racing control)
+TEST_F(LuaMessageTests, RacingPlayerEventCountsSmashables) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS PossessableComponent (id INTEGER, possessionType INTEGER, depossessOnHit INTEGER, skillSet INTEGER);");
+	other->AddComponent<HavokVehiclePhysicsComponent>(-1);
+	other->AddComponent<PossessableComponent>(-1)->SetPossessor(PLAYER);
+	player->GetComponent<CharacterComponent>()->InitializeStatisticsFromString("");
+	auto* const script = Attach("L_RaceSmash", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto smashables = [this] {
+		const auto split = GeneralUtils::SplitString(player->GetComponent<CharacterComponent>()->StatisticsToString(), ';');
+		return split.size() > 24 ? split[24] : std::string();
+	};
+	const auto before = smashables();
+	Call(*script, R"(
+local car = GAMEOBJ:GetObjectByID('1152921504606847074')
+car:RacingPlayerEvent{ eventType = "POWERUP_IMAGINATION", playerID = car, objectID = self }
+car:RacingPlayerEvent{ eventType = "SMASHED_SOMETHING", playerID = car, objectID = self }
+car:RacingPlayerEvent{ eventType = "FINISHED_RACE", playerID = car }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(before, "0");
+	EXPECT_EQ(smashables(), "1");
 }

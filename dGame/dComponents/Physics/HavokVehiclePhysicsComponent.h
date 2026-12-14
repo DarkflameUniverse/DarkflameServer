@@ -11,6 +11,7 @@ struct ObjectLoadState;
 namespace GameMessages {
 	struct GetIsOnRail;
 	struct VehicleNotifyHitImaginationServer;
+	struct RacingPlayerEvent;
 	struct VehicleNotifyHitWeaponPowerupServer;
 	struct VehicleSetWheelLockState;
 	struct VehicleNotifyServerAddPassiveBoostAction;
@@ -22,6 +23,7 @@ namespace GameMessages {
  */
 class HavokVehiclePhysicsComponent : public PhysicsComponent {
 public:
+	void OnPhysicsReady() override { SendPhysicsComponentReady(false); }
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::HAVOK_VEHICLE_PHYSICS;
 
 	// The client's allocator for this type (ObjectLoader2::DoObjectComponentLoad calls it in load order)
@@ -96,6 +98,9 @@ public:
 	// race track: only the player that drives the vehicle can report for it. The driver gets the imagination
 	// power-up, and the pickup is used up.
 	bool MsgVehicleNotifyHitImaginationServer(GameMessages::NetGameMsgEvent<GameMessages::VehicleNotifyHitImaginationServer>& event);
+	// A racer smashed something (the driver's racing smashable count and smash missions). Power-ups are counted by
+	// the object's own script, wrecks and finishes by the racing control, so those types change nothing here.
+	bool MsgRacingPlayerEvent(GameMessages::RacingPlayerEvent& msg);
 
 	// The driver's client tells the server it drove through a weapon pickup of the race track (same checks as an
 	// imagination pickup). The pickup's weapon skill (ObjectSkills cast type 6, or what its script answers to
