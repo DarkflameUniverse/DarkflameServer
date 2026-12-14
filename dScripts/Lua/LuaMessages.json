@@ -400,6 +400,17 @@
 			}
 		},
 		{
+			"lua": "TeamNotifyUpdateMissionTask", "struct": "TeamNotifyUpdateMissionTask", "send": true,
+			"keys": {
+				"originalUpdatee": { "member": "originalUpdatee", "object": true },
+				"target": { "member": "taskTarget", "object": true },
+				"value": { "member": "value" },
+				"value2": { "member": "value2" },
+				"taskType": { "member": "taskType" },
+				"wsValue": { "member": "wsValue" }
+			}
+		},
+		{
 			"lua": "ChoicebuildComplete", "struct": "ChoicebuildComplete", "callback": true,
 			"keys": {
 				"index": { "member": "index" },

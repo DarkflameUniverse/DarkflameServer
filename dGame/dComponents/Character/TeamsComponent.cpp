@@ -78,6 +78,7 @@ namespace {
 TeamsComponent::TeamsComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&TeamsComponent::MsgTeamGetSize);
 	RegisterMsg(&TeamsComponent::MsgTeamIsOnWorldMember);
+	RegisterMsg(&TeamsComponent::MsgTeamNotifyUpdateMissionTask);
 	const auto playerID = m_Parent->GetObjectID();
 	for (auto* const entity : Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::TEAMS)) {
 		const auto* const teammate = entity->GetComponent<TeamsComponent>();
@@ -354,4 +355,24 @@ void TeamsComponent::LeaveLocalTeam(const bool tellPlayer) {
 
 void TeamsComponent::Preshutdown() {
 	LeaveLocalTeam(false);
+}
+
+bool TeamsComponent::MsgTeamNotifyUpdateMissionTask(GameMessages::TeamNotifyUpdateMissionTask& msg) {
+	// A copy: an update can change the team
+	const auto members = m_Members;
+	for (const auto member : members) {
+		if (member == msg.originalUpdatee) continue;
+		auto* const entity = Game::entityManager->GetEntity(member);
+		if (!entity) continue;
+		GameMessages::UpdateMissionTask update;
+		update.target = member;
+		update.taskTarget = msg.taskTarget;
+		update.value = msg.value;
+		update.value2 = msg.value2;
+		update.taskType = msg.taskType;
+		update.wsValue = msg.wsValue;
+		update.fromTeam = true;
+		entity->HandleMsg(update);
+	}
+	return true;
 }

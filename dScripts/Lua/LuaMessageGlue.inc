@@ -774,6 +774,18 @@ namespace {
 		GameMessages::UpdateMissionTask m;
 		return Lua::Messages::SendFromLua(L, m, &ReadUpdateMissionTask, Lua::Messages::Route::BROADCAST);
 	}
+	void ReadTeamNotifyUpdateMissionTask(lua_State* L, int32_t table, GameMessages::TeamNotifyUpdateMissionTask& m) {
+		Lua::Glue::ReadObject(L, table, "originalUpdatee", m.originalUpdatee);
+		Lua::Glue::ReadObject(L, table, "target", m.taskTarget);
+		Lua::Glue::Read(L, table, "value", m.value);
+		Lua::Glue::Read(L, table, "value2", m.value2);
+		Lua::Glue::Read(L, table, "taskType", m.taskType);
+		Lua::Glue::Read(L, table, "wsValue", m.wsValue);
+	}
+	int SendTeamNotifyUpdateMissionTask(lua_State* L) {
+		GameMessages::TeamNotifyUpdateMissionTask m;
+		return Lua::Messages::SendFromLua(L, m, &ReadTeamNotifyUpdateMissionTask, Lua::Messages::Route::BROADCAST);
+	}
 	void PushChoicebuildComplete(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& m = static_cast<const GameMessages::ChoicebuildComplete&>(base);
 		lua_createtable(L, 0, 2);
@@ -3593,6 +3605,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "FaceTarget", &SendFaceTarget },
 		{ "GetSkills", &RequestGetSkills },
 		{ "UpdateMissionTask", &SendUpdateMissionTask },
+		{ "TeamNotifyUpdateMissionTask", &SendTeamNotifyUpdateMissionTask },
 		{ "CastSkill", &SendCastSkill },
 		{ "FollowWaypoints", &SendFollowWaypoints },
 		{ "SetTetherPoint", &SendSetTetherPoint },

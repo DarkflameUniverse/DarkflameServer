@@ -13,6 +13,7 @@ struct CDActivities;
 namespace GameMessages {
 	struct TeamGetSize;
 	struct TeamIsOnWorldMember;
+	struct TeamNotifyUpdateMissionTask;
 }
 
 /**
@@ -121,6 +122,8 @@ public:
 
 	bool MsgTeamGetSize(GameMessages::TeamGetSize& msg);
 	bool MsgTeamIsOnWorldMember(GameMessages::TeamIsOnWorldMember& msg);
+	// Every member in this world but originalUpdatee gets the update as an UpdateMissionTask from the team
+	bool MsgTeamNotifyUpdateMissionTask(GameMessages::TeamNotifyUpdateMissionTask& msg);
 
 	/**
 	 * The members who share this player's loot, as the client's TeamGetLootMembers: the members in this world, a member

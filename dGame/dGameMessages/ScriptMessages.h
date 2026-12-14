@@ -159,6 +159,18 @@ namespace GameMessages {
 		bool bUpdateTeam{};
 	};
 
+	// Server only: the player's teammates are told the player's UpdateMissionTask (per the message's definition).
+	// Inferred from the client: every member but originalUpdatee gets it as an UpdateMissionTask with fromTeam set.
+	struct TeamNotifyUpdateMissionTask : public GameMsg {
+		TeamNotifyUpdateMissionTask() : GameMsg(MessageType::Game::TEAM_NOTIFY_UPDATE_MISSION_TASK) {}
+		LWOOBJID originalUpdatee{};
+		LWOOBJID taskTarget{}; // the "target" key
+		float value{};
+		int64_t value2{};
+		std::u16string taskType;
+		std::u16string wsValue;
+	};
+
 	// A script's CastSkill: the object casts skillID (at optionalTargetID; optionalOriginatorID casts it as that
 	// object). Handled by Lua::Messages::CastSkillFromLua, never delivered to handlers (CastSkill above is the
 	// notification that a cast happened).

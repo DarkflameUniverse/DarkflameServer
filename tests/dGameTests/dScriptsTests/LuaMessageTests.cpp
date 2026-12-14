@@ -3927,3 +3927,32 @@ self:SendLuaNotificationRequest{ requestTarget = button, messageName = "ObjectDe
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16("h on " + std::to_string(OTHER) + " " + std::to_string(PLAYER) + ",off " + std::to_string(OTHER) + ","));
 }
+
+// TeamNotifyUpdateMissionTask to a player: every teammate but originalUpdatee hears the update as an
+// UpdateMissionTask from the team (the NT combat challenge's dummies)
+TEST_F(LuaMessageTests, TeamNotifyUpdateMissionTaskReachesTheTeammates) {
+	player->AddComponent<TeamsComponent>(-1);
+	TeamsComponent::OnTeamUpdate(7, 0, { PLAYER, OTHER, OBJECT });
+	std::vector<std::pair<LWOOBJID, GameMessages::UpdateMissionTask>> heard;
+	for (auto* const entity : { player.get(), other.get(), object.get() }) {
+		entity->RegisterMsg(MessageType::Game::UPDATE_MISSION_TASK, [&heard, entity](GameMessages::GameMsg& msg) {
+			heard.emplace_back(entity->GetObjectID(), static_cast<GameMessages::UpdateMissionTask&>(msg));
+			return true;
+		});
+	}
+	auto* const script = Attach("L_TeamNotify", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+player:TeamNotifyUpdateMissionTask{ originalUpdatee = player, taskType = "complete", value = 1339, value2 = 1, target = self }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(heard.size(), 2u);
+	EXPECT_EQ(heard[0].first, OTHER);
+	EXPECT_EQ(heard[1].first, OBJECT);
+	EXPECT_TRUE(heard[0].second.fromTeam);
+	EXPECT_EQ(heard[0].second.taskType, u"complete");
+	EXPECT_FLOAT_EQ(heard[0].second.value, 1339.0f);
+	EXPECT_EQ(heard[0].second.value2, 1);
+	EXPECT_EQ(heard[0].second.taskTarget, OBJECT);
+}
