@@ -1467,6 +1467,14 @@
 		{
 			"lua": "SetUserCtrlCompPause", "struct": "SetUserCtrlCompPause", "send": true, "route": "owner",
 			"keys": { "bPaused": { "member": "bPaused" } }
+		},
+		{
+			"lua": "GetEquippedItemInfo", "struct": "GetEquippedItemInfo", "get": true,
+			"keys": {
+				"slot": { "member": "slot" },
+				"lotID": { "member": "lotID", "out": true },
+				"objectID": { "member": "objectID", "object": true, "out": true }
+			}
 		}
 	]
 }

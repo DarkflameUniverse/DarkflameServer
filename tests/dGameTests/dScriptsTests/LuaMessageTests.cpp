@@ -2559,3 +2559,21 @@ player:SetUserCtrlCompPause{ bPaused = true }
 	EXPECT_PACKET_EQ(StructPacket(pause), PacketTestUtils::FromCapture(sent[1]));
 	EXPECT_EQ(sent[1].sysAddr, ClientAddress());
 }
+
+// DropItems: iAmount drops of the item for the owner, each sent to the owner's client
+TEST_F(LuaMessageTests, DropItemsDropsForTheOwner) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	auto* const script = Attach("L_DropItems", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:DropItems{ owner = player, itemTemplate = 6086, iAmount = 2, sourceObj = self }
+self:DropItems{ owner = player, itemTemplate = 6086, iAmount = 0 }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(sent.size(), 2u);
+	for (const auto& packet : sent) EXPECT_EQ(packet.sysAddr, ClientAddress());
+}

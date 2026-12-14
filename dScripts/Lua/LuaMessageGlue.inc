@@ -2599,6 +2599,24 @@ namespace {
 		GameMessages::SetUserCtrlCompPause m;
 		return Lua::Messages::SendFromLua(L, m, &ReadSetUserCtrlCompPause, Lua::Messages::Route::OWNER);
 	}
+	int RequestGetEquippedItemInfo(lua_State* L) {
+		GameMessages::GetEquippedItemInfo m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "slot", m.slot);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 3);
+		Lua::Glue::Push(L, m.slot);
+		lua_setfield(L, -2, "slot");
+		Lua::Glue::Push(L, m.lotID);
+		lua_setfield(L, -2, "lotID");
+		Lua::Glue::PushObject(L, m.objectID);
+		lua_setfield(L, -2, "objectID");
+		return 1;
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -2820,6 +2838,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetCurrentPath", &SendSetCurrentPath },
 		{ "SetGravityScale", &SendSetGravityScale },
 		{ "SetUserCtrlCompPause", &SendSetUserCtrlCompPause },
+		{ "GetEquippedItemInfo", &RequestGetEquippedItemInfo },
 	};
 	return methods;
 }

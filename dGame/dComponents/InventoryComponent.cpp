@@ -114,6 +114,7 @@ InventoryComponent::InventoryComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&InventoryComponent::MsgGetInvItemCount);
 	RegisterMsg(&InventoryComponent::MsgAddItemToInventory);
 	RegisterMsg(&InventoryComponent::MsgGetInventorySize);
+	RegisterMsg(&InventoryComponent::MsgGetEquippedItemInfo);
 	RegisterMsg(&InventoryComponent::MsgRemoveItemFromInventory);
 	RegisterMsg(&InventoryComponent::MsgMoveItemInInventory);
 	RegisterMsg(&InventoryComponent::MsgMoveItemBetweenInventoryTypes);
@@ -2894,5 +2895,13 @@ bool InventoryComponent::MsgGetInventorySize(GameMessages::GetInventorySize& msg
 	const auto type = static_cast<eInventoryType>(msg.inventoryType);
 	const auto it = m_Inventories.find(type);
 	msg.size = it != m_Inventories.end() ? it->second->GetSize() : GetDefaultInventorySize(type);
+	return true;
+}
+
+bool InventoryComponent::MsgGetEquippedItemInfo(GameMessages::GetEquippedItemInfo& msg) {
+	const auto it = m_Equipped.find(msg.slot);
+	if (it == m_Equipped.end()) return true;
+	msg.lotID = it->second.lot;
+	msg.objectID = it->second.id;
 	return true;
 }

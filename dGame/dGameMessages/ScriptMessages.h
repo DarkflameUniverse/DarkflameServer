@@ -605,6 +605,14 @@ namespace GameMessages {
 		bool bReverse{};
 	};
 
+	// What the object has equipped in an equip location ("hair", "special_r"...)
+	struct GetEquippedItemInfo : public GameMsg {
+		GetEquippedItemInfo() : GameMsg(MessageType::Game::GET_EQUIPPED_ITEM_INFO) {}
+		std::string slot;
+		LOT lotID{ LOT_NULL }; // returned
+		LWOOBJID objectID{ LWOOBJID_EMPTY }; // returned
+	};
+
 	// Sent to a player: the pet that is out for them
 	struct GetPetID : public GameMsg {
 		GetPetID() : GameMsg(MessageType::Game::GET_PET_ID) {}

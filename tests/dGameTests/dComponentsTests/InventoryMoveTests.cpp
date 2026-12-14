@@ -161,3 +161,21 @@ TEST_F(InventoryMoveTests, GetInventorySizeFromAScript) {
 	EXPECT_EQ(size.size, InventoryComponent::GetDefaultInventorySize(eInventoryType::VAULT_ITEMS));
 	EXPECT_EQ(inventory->GetInventories().size(), before);
 }
+
+// GetEquippedItemInfo: the LOT and item in an equip location, none for an empty one
+TEST_F(InventoryMoveTests, GetEquippedItemInfoFromAScript) {
+	EquippedItem hair;
+	hair.id = 0x1000000000009001LL;
+	hair.lot = HAT;
+	inventory->UpdateSlot("hair", hair);
+	GameMessages::GetEquippedItemInfo info;
+	info.slot = "hair";
+	EXPECT_TRUE(inventory->MsgGetEquippedItemInfo(info));
+	EXPECT_EQ(info.lotID, HAT);
+	EXPECT_EQ(info.objectID, hair.id);
+	GameMessages::GetEquippedItemInfo none;
+	none.slot = "special_r";
+	inventory->MsgGetEquippedItemInfo(none);
+	EXPECT_EQ(none.lotID, LOT_NULL);
+	EXPECT_EQ(none.objectID, LWOOBJID_EMPTY);
+}

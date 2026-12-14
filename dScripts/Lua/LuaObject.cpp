@@ -159,6 +159,46 @@ namespace {
 		return 0;
 	}
 
+	// obj:DropItems{ owner, itemTemplate, iAmount, iLootMatrixID, bUseTeam, bFreeForAll, sourceObj }: a server-only
+	// message without a network ID: iAmount of itemTemplate (or a roll of the loot matrix when iLootMatrixID is set)
+	// drops for the owner (their team's turn when bUseTeam) out of sourceObj (obj when not given)
+	int MethodDropItems(lua_State* L) {
+		const auto* const proxy = CheckProxy(L, 1);
+		luaL_checktype(L, 2, LUA_TTABLE);
+		if (!Game::entityManager) return 0;
+		LWOOBJID owner = LWOOBJID_EMPTY;
+		LWOOBJID source = proxy->id;
+		int32_t item = LOT_NULL;
+		int32_t amount = 1;
+		int32_t matrix = -1;
+		bool useTeam = false;
+		bool freeForAll = false;
+		Lua::Glue::ReadObject(L, 2, "owner", owner);
+		Lua::Glue::ReadObject(L, 2, "sourceObj", source);
+		Lua::Glue::Read(L, 2, "itemTemplate", item);
+		Lua::Glue::Read(L, 2, "iAmount", amount);
+		Lua::Glue::Read(L, 2, "iLootMatrixID", matrix);
+		Lua::Glue::Read(L, 2, "bUseTeam", useTeam);
+		Lua::Glue::Read(L, 2, "bFreeForAll", freeForAll);
+		auto* const ownerEntity = Game::entityManager->GetEntity(owner);
+		if (!ownerEntity) return 0;
+		if (matrix >= 0) {
+			Loot::DropLoot(ownerEntity, source, static_cast<uint32_t>(matrix), 0, 0);
+			return 0;
+		}
+		if (item == LOT_NULL || item == 0) return 0;
+		const auto* const sourceEntity = Game::entityManager->GetEntity(source);
+		for (int32_t i = 0; i < amount; i++) {
+			GameMessages::DropClientLoot loot;
+			loot.sourceID = source;
+			loot.item = item;
+			loot.count = 1;
+			loot.spawnPos = sourceEntity ? sourceEntity->GetPosition() : ownerEntity->GetPosition();
+			Loot::DropItem(*ownerEntity, loot, useTeam, freeForAll);
+		}
+		return 0;
+	}
+
 	int MethodDropLoot(lua_State* L) {
 		const auto* const proxy = CheckProxy(L, 1);
 		luaL_checktype(L, 2, LUA_TTABLE);
@@ -391,6 +431,7 @@ void Lua::Object::Register(lua_State* L, const luaL_Reg* extra) {
 		{ "GetLOT", &MethodGetLOT },
 		{ "GetRotation", &MethodGetRotation },
 		{ "DropLoot", &MethodDropLoot },
+		{ "DropItems", &MethodDropItems },
 		{ "RebuildReset", &MethodRebuildReset },
 		{ "PropertyGetState", &MethodPropertyGetState },
 		{ nullptr, nullptr },

@@ -38,6 +38,7 @@ namespace GameMessages {
 	struct GetInvItemCount;
 	struct AddItemToInventory;
 	struct GetInventorySize;
+	struct GetEquippedItemInfo;
 	struct GetInventoryItemInSlot;
 	struct GetObjectReportInfo;
 	struct EquipInventory;
@@ -537,6 +538,7 @@ public:
 	bool MsgGetInvItemCount(GameMessages::GetInvItemCount& msg);
 	bool MsgAddItemToInventory(GameMessages::AddItemToInventory& msg);
 	bool MsgGetInventorySize(GameMessages::GetInventorySize& msg);
+	bool MsgGetEquippedItemInfo(GameMessages::GetEquippedItemInfo& msg);
 	bool MsgMoveItemInInventory(GameMessages::NetGameMsgEvent<GameMessages::MoveItemInInventory>& event);
 	bool MsgMoveItemBetweenInventoryTypes(GameMessages::NetGameMsgEvent<GameMessages::MoveItemBetweenInventoryTypes>& event);
 	bool MsgRequestMoveItemBetweenInventoryTypes(GameMessages::NetGameMsgEvent<GameMessages::RequestMoveItemBetweenInventoryTypes>& event);
