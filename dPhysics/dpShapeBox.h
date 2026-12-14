@@ -82,9 +82,7 @@ private:
 	NiPoint3 m_Origin{};
 	NiQuaternion m_Orientation = QuatUtils::IDENTITY;
 
-	bool m_HasBeenRotated = false;
 	bool isScaled = false;
-	bool isTransformed = false;
 
 	void InsertVertices();
 };
