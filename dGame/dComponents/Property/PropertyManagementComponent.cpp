@@ -39,6 +39,7 @@
 #include "eLootSourceType.h"
 #include "eKillType.h"
 #include "PropertyBounds.h"
+#include "PropertyTemplateRules.h"
 #include "PropertyBuilders.h"
 #include "BuildingMessages.h"
 
@@ -234,6 +235,8 @@ bool PropertyManagementComponent::IsInsidePlot(const NiPoint3& position) const {
 	// The same path and height DownloadPropertyData gives the client
 	const auto zoneId = Game::zoneManager->GetZoneID().GetMapID();
 	const auto propertyTemplate = CDClientManager::GetTable<CDPropertyTemplateTable>()->GetByMapID(zoneId);
+	// An entire-zone property has no bounds: the client checks none
+	if (PropertyTemplateRules::IsEntireZone(PropertyTemplateRules::SizeCode(propertyTemplate.type, propertyTemplate.sizecode))) return true;
 	return PropertyBounds::IsPositionInside(position, GetPaths(), propertyTemplate.maxBuildHeight);
 }
 
@@ -1140,8 +1143,8 @@ void PropertyManagementComponent::OnQueryPropertyData(Entity* originator, const 
 	message.description = GeneralUtils::UTF8ToUTF16(description);
 	message.ownerName = GeneralUtils::UTF8ToUTF16(ownerName);
 	message.ownerId = ownerId;
-	message.propertyType = 0;
-	message.sizeCode = 0;
+	message.propertyType = propertyTemplate.type;
+	message.sizeCode = PropertyTemplateRules::SizeCode(propertyTemplate.type, propertyTemplate.sizecode);
 	message.rent = 0;
 	message.rentalPeriod = 1;
 	message.expirationDate = LastUpdatedTime;

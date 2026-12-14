@@ -2,6 +2,8 @@
 #include <gtest/gtest.h>
 
 #include "CDClientDatabase.h"
+#include "CDClientManager.h"
+#include "CDPropertyTemplateTable.h"
 #include "Entity.h"
 #include "EntityManager.h"
 #include "Amf3.h"
@@ -352,4 +354,30 @@ TEST_F(PropertyReceivedTests, AWorldEntranceTakesTheChoiceOnlyFromAPlayerWhoUsed
 	EXPECT_TRUE(Deliver(enter, entrance, owner.get()));
 	EXPECT_FALSE(Deliver(enter, entrance, visitor.get()));
 	EXPECT_FALSE(Deliver(enter, entrance, nullptr));
+}
+
+// The server places models where the client lets them be: inside the plot's path, or anywhere on an entire-zone
+// property such as a Headspace (the world's PropertyTemplate row has type 3)
+TEST_F(PropertyReceivedTests, AHeadspaceHasNoBuildBounds) {
+	CDClientDatabase::ExecuteDML("INSERT INTO PropertyTemplate VALUES (25302, 1, '10 0 10 -10 0 10 -10 0 -10 10 0 -10');");
+	auto& templates = CDClientManager::GetEntriesMutable<CDPropertyTemplateTable>();
+	CDPropertyTemplate row{};
+	row.id = 25302;
+	row.mapID = 1;
+	row.maxBuildHeight = 16.0f;
+	row.sizecode = 2;
+	templates.push_back(row);
+
+	const NiPoint3 inside{ 0.0f, 1.0f, 0.0f };
+	const NiPoint3 farAway{ 500.0f, 1.0f, 500.0f };
+	const NiPoint3 high{ 0.0f, 100.0f, 0.0f };
+	EXPECT_TRUE(property->IsInsidePlot(inside));
+	EXPECT_FALSE(property->IsInsidePlot(farAway));
+	EXPECT_FALSE(property->IsInsidePlot(high));
+
+	templates.back().type = 3;
+	EXPECT_TRUE(property->IsInsidePlot(inside));
+	EXPECT_TRUE(property->IsInsidePlot(farAway));
+	EXPECT_TRUE(property->IsInsidePlot(high));
+	templates.clear();
 }

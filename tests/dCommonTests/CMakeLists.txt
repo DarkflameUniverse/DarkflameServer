@@ -33,6 +33,7 @@ set(DCOMMONTEST_SOURCES
 	"ProcessAndLimitsTests.cpp"
 	"HotPropertySlotsTests.cpp"
 	"PropertyRentRulesTests.cpp"
+	"PropertyTemplateRulesTests.cpp"
 	"PropertyReputationRulesTests.cpp"
 	"BindAddressTests.cpp"
 	"ProcessFdTests.cpp"
