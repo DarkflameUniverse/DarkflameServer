@@ -85,7 +85,8 @@ public:
 namespace LeaderboardManager {
 	void SendLeaderboard(const GameID gameID, const Leaderboard::InfoType infoType, const bool weekly, const LWOOBJID playerID, const LWOOBJID targetID, const uint32_t numResults);
 
-	void SaveScore(const LWOOBJID& playerID, const GameID activityId, const float primaryScore, const float secondaryScore = 0, const float tertiaryScore = 0);
+	// countPlay false: a second save of the same play (the better score is kept, timesPlayed does not go up)
+	void SaveScore(const LWOOBJID& playerID, const GameID activityId, const float primaryScore, const float secondaryScore = 0, const float tertiaryScore = 0, const bool countPlay = true);
 
 	Leaderboard::Type GetLeaderboardType(const GameID gameID);
 	extern std::map<GameID, Leaderboard::Type> leaderboardCache;

@@ -251,7 +251,7 @@ void Leaderboard::Send(const LWOOBJID targetID) const {
 	}
 }
 
-void LeaderboardManager::SaveScore(const LWOOBJID& playerID, const GameID activityId, const float primaryScore, const float secondaryScore, const float tertiaryScore) {
+void LeaderboardManager::SaveScore(const LWOOBJID& playerID, const GameID activityId, const float primaryScore, const float secondaryScore, const float tertiaryScore, const bool countPlay) {
 	const Leaderboard::Type leaderboardType = GetLeaderboardType(activityId);
 
 	const auto oldScore = Database::Get()->GetPlayerScore(playerID, activityId);
@@ -275,8 +275,8 @@ void LeaderboardManager::SaveScore(const LWOOBJID& playerID, const GameID activi
 		}
 
 		if (newHighScore) {
-			Database::Get()->UpdateScore(playerID, activityId, newScore);
-		} else {
+			Database::Get()->UpdateScore(playerID, activityId, newScore, countPlay);
+		} else if (countPlay) {
 			Database::Get()->IncrementTimesPlayed(playerID, activityId);
 		}
 	} else {

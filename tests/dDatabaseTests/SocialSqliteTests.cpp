@@ -141,7 +141,7 @@ TEST_F(SocialSqlite, LeaderboardSavesUpdatesAndRanks) {
 
 TEST_F(SocialSqlite, UpdatingAScoreCountsAPlay) {
 	db->SaveScore(ANN, GAME_B, { 5.0f, 0.0f, 0.0f });
-	db->UpdateScore(ANN, GAME_B, { 7.0f, 0.0f, 0.0f });
+	db->UpdateScore(ANN, GAME_B, { 7.0f, 0.0f, 0.0f }, true);
 	db->IncrementTimesPlayed(ANN, GAME_B);
 	db->IncrementNumWins(ANN, GAME_B);
 	db->IncrementNumWins(ANN, GAME_B);
@@ -154,6 +154,16 @@ TEST_F(SocialSqlite, UpdatingAScoreCountsAPlay) {
 	// Incrementing a score nobody has changes nothing
 	db->IncrementNumWins(BEN, GAME_B);
 	EXPECT_EQ(db->GetDescendingLeaderboard(GAME_B).size(), 1u);
+}
+
+// UpdateScore without countPlay (a second save of the same play) changes the score but not timesPlayed
+TEST_F(SocialSqlite, UpdatingAScoreWithoutAPlay) {
+	db->SaveScore(ANN, GAME_B, { 5.0f, 0.0f, 0.0f });
+	db->UpdateScore(ANN, GAME_B, { 9.0f, 0.0f, 0.0f }, false);
+	EXPECT_EQ(db->GetPlayerScore(ANN, GAME_B)->primaryScore, 9.0f);
+	const auto entries = db->GetDescendingLeaderboard(GAME_B);
+	ASSERT_EQ(entries.size(), 1u);
+	EXPECT_EQ(entries[0].numTimesPlayed, 1u);
 }
 
 TEST_F(SocialSqlite, DonationTotalSumsThePrimaryScores) {

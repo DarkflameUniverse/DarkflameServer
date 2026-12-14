@@ -360,7 +360,7 @@ private:
 	// A server script's RequestActivityEnter: the user joins the activity, and with bStart it starts (ActivityStart
 	// to every client). A client's is left to the activity's script.
 	bool MsgRequestActivityEnter(GameMessages::NetGameMsgEvent<GameMessages::RequestActivityEnter>& event);
-	// Saves the user's first three activity values as the leaderboard's scores
+	// Saves the user's first three activity values as the leaderboard's scores (one play per CompleteActivity pass)
 	bool MsgUpdateActivityLeaderboard(GameMessages::UpdateActivityLeaderboard& msg);
 
 
@@ -396,6 +396,11 @@ private:
 	 * All the activity score for the players in this activity
 	 */
 	std::map<LWOOBJID, std::array<float, 10>> m_ActivityPlayers;
+
+	// The user whose completion events are running (CompleteActivity), and whether their leaderboard play has been
+	// counted in this pass: a script's own UpdateActivityLeaderboard there and the pass's one count as one play
+	LWOOBJID m_CompletingUser{ LWOOBJID_EMPTY };
+	bool m_CompletionPlayCounted{};
 
 	/**
 	 * The activity id

@@ -13,6 +13,12 @@ public:
 	// The leaderboard rows saved through SaveScore, for tests of the callers
 	struct RecordedScore { LWOOBJID player; uint32_t activity; ILeaderboard::Score score; };
 	std::vector<RecordedScore> m_SavedScores;
+	// UpdateScore calls (countPlay: whether timesPlayed went up) and IncrementTimesPlayed calls
+	struct UpdatedScore { LWOOBJID player; uint32_t activity; ILeaderboard::Score score; bool countPlay; };
+	std::vector<UpdatedScore> m_UpdatedScores;
+	uint32_t m_TimesPlayedIncrements{};
+	// GetPlayerScore answers from the scores above (off: there is never an old score)
+	bool m_RememberScores{};
 
 private:
 	void Connect() override;
@@ -117,10 +123,19 @@ private:
 	std::vector<ILeaderboard::Entry> GetNsLeaderboard(const uint32_t activityId) override { return {}; };
 	std::vector<ILeaderboard::Entry> GetAgsLeaderboard(const uint32_t activityId) override { return {}; };
 	void SaveScore(const LWOOBJID playerId, const uint32_t gameId, const Score& score) override { m_SavedScores.push_back({ playerId, gameId, score }); };
-	void UpdateScore(const LWOOBJID playerId, const uint32_t gameId, const Score& score) override {};
-	std::optional<ILeaderboard::Score> GetPlayerScore(const LWOOBJID playerId, const uint32_t gameId) override { return {}; };
+	void UpdateScore(const LWOOBJID playerId, const uint32_t gameId, const Score& score, const bool countPlay) override {
+		m_UpdatedScores.push_back({ playerId, gameId, score, countPlay });
+	};
+	// With m_RememberScores, the latest saved or updated score; else none
+	std::optional<ILeaderboard::Score> GetPlayerScore(const LWOOBJID playerId, const uint32_t gameId) override {
+		if (!m_RememberScores) return {};
+		std::optional<ILeaderboard::Score> found;
+		for (const auto& saved : m_SavedScores) if (saved.player == playerId && saved.activity == gameId) found = saved.score;
+		for (const auto& updated : m_UpdatedScores) if (updated.player == playerId && updated.activity == gameId) found = updated.score;
+		return found;
+	};
 	void IncrementNumWins(const LWOOBJID playerId, const uint32_t gameId) override {};
-	void IncrementTimesPlayed(const LWOOBJID playerId, const uint32_t gameId) override {};
+	void IncrementTimesPlayed(const LWOOBJID playerId, const uint32_t gameId) override { m_TimesPlayedIncrements++; };
 	std::map<uint32_t, uint32_t> GetLeaderboardSizes() override { return {}; }
 	void DeleteLeaderboardScore(const LWOOBJID playerId, const uint32_t gameId) override {}
 	void ResetLeaderboard(const uint32_t gameId) override {}

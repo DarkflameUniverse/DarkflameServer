@@ -3660,3 +3660,43 @@ function onActivityLeaderboardUpdated(self, msg) self:SetVar("updated", "u " .. 
 	EXPECT_EQ(object->GetVar<std::u16string>(u"events"), GeneralUtils::ASCIIToUTF16("v 1 2 3 4 5 " + std::to_string(PLAYER)));
 	EXPECT_EQ(object->GetVar<std::u16string>(u"updated"), GeneralUtils::ASCIIToUTF16("u " + std::to_string(OTHER)));
 }
+
+// One CompleteActivity is one play: the script's own UpdateActivityLeaderboard in onDoCompleteActivityEvents (as
+// the AG course starter's) and the pass's one save the better score, but timesPlayed goes up once
+TEST_F(LuaMessageTests, CompleteActivityCountsOnePlay) {
+	object->AddComponent<ScriptedActivityComponent>(-1);
+	auto* const script = Attach("L_CompleteOnePlay", R"(
+function onDoCompleteActivityEvents(self, msg)
+	self:UpdateActivityLeaderboard{ userID = msg.userID }
+	-- a better score before the pass's own save: it is kept, without another play
+	self:SetActivityUserData{ userID = msg.userID, typeIndex = 0, value = msg.fValue1 + 1 }
+end
+)");
+	ASSERT_NE(script, nullptr);
+	auto* const db = static_cast<TestSQLDatabase*>(Database::Get());
+	db->m_SavedScores.clear();
+	db->m_UpdatedScores.clear();
+	db->m_TimesPlayedIncrements = 0;
+	db->m_RememberScores = true;
+	Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+self:AddActivityUser{ userID = player }
+self:SetActivityUserData{ userID = player, typeIndex = 0, value = 5 }
+self:CompleteActivity{ userID = player }
+self:SetActivityUserData{ userID = player, typeIndex = 0, value = 1 }
+self:CompleteActivity{ userID = player }
+-- outside a pass every save is a play
+self:UpdateActivityLeaderboard{ userID = player }
+)");
+	db->m_RememberScores = false;
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	// Run 1: the first save is a new row (one play), the pass's better 6 replaces it without a play
+	ASSERT_EQ(db->m_SavedScores.size(), 1u);
+	EXPECT_FLOAT_EQ(db->m_SavedScores[0].score.primaryScore, 5.0f);
+	ASSERT_EQ(db->m_UpdatedScores.size(), 1u);
+	EXPECT_FLOAT_EQ(db->m_UpdatedScores[0].score.primaryScore, 6.0f);
+	EXPECT_FALSE(db->m_UpdatedScores[0].countPlay);
+	// Run 2: 1 and then 2 are worse than 6: the script's save counts the play, the pass's does not; the last save
+	// outside a pass counts one more
+	EXPECT_EQ(db->m_TimesPlayedIncrements, 2u);
+}

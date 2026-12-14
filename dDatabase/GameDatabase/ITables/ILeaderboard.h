@@ -57,7 +57,8 @@ public:
 	virtual std::optional<Score> GetPlayerScore(const LWOOBJID playerId, const uint32_t gameId) = 0;
 
 	virtual void SaveScore(const LWOOBJID playerId, const uint32_t gameId, const Score& score) = 0;
-	virtual void UpdateScore(const LWOOBJID playerId, const uint32_t gameId, const Score& score) = 0;
+	// countPlay false: the score changes but timesPlayed stays (a second save of the same play)
+	virtual void UpdateScore(const LWOOBJID playerId, const uint32_t gameId, const Score& score, const bool countPlay) = 0;
 	virtual void IncrementNumWins(const LWOOBJID playerId, const uint32_t gameId) = 0;
 	virtual void IncrementTimesPlayed(const LWOOBJID playerId, const uint32_t gameId) = 0;
 

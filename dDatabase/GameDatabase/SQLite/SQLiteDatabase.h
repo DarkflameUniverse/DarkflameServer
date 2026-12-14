@@ -441,7 +441,7 @@ public:
 	std::vector<ILeaderboard::Entry> GetNsLeaderboard(const uint32_t activityId) override;
 	std::vector<ILeaderboard::Entry> GetAgsLeaderboard(const uint32_t activityId) override;
 	void SaveScore(const LWOOBJID playerId, const uint32_t gameId, const Score& score) override;
-	void UpdateScore(const LWOOBJID playerId, const uint32_t gameId, const Score& score) override;
+	void UpdateScore(const LWOOBJID playerId, const uint32_t gameId, const Score& score, const bool countPlay) override;
 	std::optional<ILeaderboard::Score> GetPlayerScore(const LWOOBJID playerId, const uint32_t gameId) override;
 	void IncrementNumWins(const LWOOBJID playerId, const uint32_t gameId) override;
 	void IncrementTimesPlayed(const LWOOBJID playerId, const uint32_t gameId) override;

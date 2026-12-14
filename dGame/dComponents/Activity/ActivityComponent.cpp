@@ -588,6 +588,11 @@ void ActivityComponent::CompleteActivity(const LWOOBJID userID) {
 	// The scripts' events can remove users, so each one is checked again before its turn
 	for (const auto user : users) {
 		if (!m_ActivityPlayers.contains(user)) continue;
+		// A CompleteActivity from inside these events runs its own pass; this one carries on after it
+		const auto outerUser = m_CompletingUser;
+		const auto outerCounted = m_CompletionPlayCounted;
+		m_CompletingUser = user;
+		m_CompletionPlayCounted = false;
 		GameMessages::DoCompleteActivityEvents events;
 		events.target = m_Parent->GetObjectID();
 		events.userID = user;
@@ -605,6 +610,8 @@ void ActivityComponent::CompleteActivity(const LWOOBJID userID) {
 		GameMessages::ActivityLeaderboardUpdated updated;
 		updated.target = m_Parent->GetObjectID();
 		updated.userID = user;
+		m_CompletingUser = outerUser;
+		m_CompletionPlayCounted = outerCounted;
 		m_Parent->HandleMsg(updated);
 	}
 }
@@ -713,7 +720,10 @@ bool ActivityComponent::MsgSetActivityParams(GameMessages::SetActivityParams& ms
 
 bool ActivityComponent::MsgUpdateActivityLeaderboard(GameMessages::UpdateActivityLeaderboard& msg) {
 	if (!m_ActivityPlayers.contains(msg.userID)) return true;
-	LeaderboardManager::SaveScore(msg.userID, GetActivityID(), GetActivityValue(msg.userID, 0), GetActivityValue(msg.userID, 1), GetActivityValue(msg.userID, 2));
+	const bool completing = msg.userID != LWOOBJID_EMPTY && msg.userID == m_CompletingUser;
+	const bool countPlay = !completing || !m_CompletionPlayCounted;
+	if (completing) m_CompletionPlayCounted = true;
+	LeaderboardManager::SaveScore(msg.userID, GetActivityID(), GetActivityValue(msg.userID, 0), GetActivityValue(msg.userID, 1), GetActivityValue(msg.userID, 2), countPlay);
 	return true;
 }
 
