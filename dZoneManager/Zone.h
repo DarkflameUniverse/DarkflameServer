@@ -16,6 +16,7 @@ namespace LUTriggers {
 };
 
 class Level;
+struct LevelLighting;
 
 // A scene of the zone, with its level once loaded
 struct SceneRef : ZoneScene {
@@ -62,6 +63,12 @@ public:
 	void SetSpawnPos(const NiPoint3& pos) { m_Spawnpoint = pos; }
 	void SetSpawnRot(const NiQuaternion& rot) { m_SpawnpointRotation = rot; }
 
+	// Zone files before Beta have no spawn point: the scene files before version 42 keep it in their lighting, which the
+	// client uses unless it is the origin with no rotation. The first scene that has one gives it; true if it did
+	bool UseLevelSpawnpoint(const LevelLighting& lighting);
+	// True once the spawn point came from a scene file's lighting
+	bool HasLevelSpawnpoint() const { return m_SpawnpointFromLevel; }
+
 	const Raw::Raw& GetZoneRaw() const { return m_Raw; }
 	const SceneRef* GetScene(LWOSCENEID sceneID) const;
 	const std::vector<SceneTransition>& GetSceneTransitions() const { return m_SceneTransitions; }
@@ -78,6 +85,7 @@ private:
 	uint32_t m_WorldID; //should be equal to the MapID
 	NiPoint3 m_Spawnpoint;
 	NiQuaternion m_SpawnpointRotation = QuatUtils::IDENTITY;
+	bool m_SpawnpointFromLevel = false;
 	uint32_t m_SceneCount;
 
 	std::string m_ZonePath; //Path to the .luz's folder

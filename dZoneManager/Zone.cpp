@@ -273,6 +273,15 @@ bool Zone::LoadSceneMap() {
 	return !m_SceneMap.Empty();
 }
 
+bool Zone::UseLevelSpawnpoint(const LevelLighting& lighting) {
+	if (m_FileFormatVersion >= FileFormatVersion::Beta || m_SpawnpointFromLevel || !lighting.hasSpawnPoint) return false;
+	if (lighting.spawnPosition == NiPoint3Constant::ZERO && lighting.spawnRotation == QuatUtils::IDENTITY) return false;
+	m_Spawnpoint = lighting.spawnPosition;
+	m_SpawnpointRotation = lighting.spawnRotation;
+	m_SpawnpointFromLevel = true;
+	return true;
+}
+
 void Zone::AddRevision(LWOSCENEID sceneID, uint32_t revision) {
 	if (m_MapRevisions.find(sceneID) == m_MapRevisions.end()) {
 		m_MapRevisions.insert(std::make_pair(sceneID, revision));
