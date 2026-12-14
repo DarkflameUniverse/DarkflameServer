@@ -961,6 +961,17 @@ CppScripts::Script* CppScripts::GetCppScript(const std::string& scriptName) {
 	return g_Scripts[scriptName] = loader->second();
 }
 
+CppScripts::Script* CppScripts::GetClientScriptServerPart(const std::string& clientScriptName) {
+	// One instance each, shared by every object with that client script
+	static GpPlay gpPlay;
+	static const std::map<std::string, CppScripts::Script*> serverParts = {
+		{ "scripts\\client\\ai\\WILD\\L_GP_play_client.lua", &gpPlay },
+		{ "scripts\\client\\ai\\WILD\\L_GP_play_02_client.lua", &gpPlay },
+	};
+	const auto it = serverParts.find(clientScriptName);
+	return it != serverParts.end() ? it->second : nullptr;
+}
+
 CppScripts::Script* const CppScripts::GetInvalidScript() {
 	return &InvalidToReturn;
 }

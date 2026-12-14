@@ -268,6 +268,10 @@ namespace CppScripts {
 	// The C++ port of a script path, or nullptr when there is none (the Lua engine falls back to it)
 	Script* GetCppScript(const std::string& scriptName);
 
+	// The server part of a client-only script (its ScriptComponent row has no server script) whose use the server still
+	// answers: the prototype's play buttons let the player start the speed their client script casts. nullptr for any other.
+	Script* GetClientScriptServerPart(const std::string& clientScriptName);
+
 	// Get the invalid script.  Would be a static variable of the namespace, but that would be
 	// more cluttery to use.  Also this allows us to control where this invalid script is defined and initialized
 	// since we dont want anyone externally modifying it.

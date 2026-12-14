@@ -10,6 +10,7 @@
 #include "EntityManager.h"
 #include "ScriptComponent.h"
 #include "ScriptMessages.h"
+#include "SkillComponent.h"
 #include "ai/WILD/GpPiece.h"
 #include "ai/WILD/GpControl.h"
 #include "ai/WILD/GpButtons.h"
@@ -535,4 +536,46 @@ TEST_F(GpButtonScriptsTest, LevelJoinsItsGroup) {
 	level->GetScript()->OnStartup(level);
 	EXPECT_EQ(Game::entityManager->GetEntitiesInGroup("Level"), std::vector<Entity*>{ level });
 	EXPECT_TRUE(CppScripts::IsPorted("scripts\\ai\\WILD\\L_GP_cancel.lua"));
+}
+
+// Using a control or play lets the player start the speed its client script casts at it, and then the normal speed at a
+// stop button or reset (cast on their use before the server hears of it)
+TEST_F(GpButtonScriptsTest, UseAllowsTheSpeedTheClientScriptCasts) {
+	std::set<LWOOBJID> normalButtons;
+	for (const LOT lot : { 5879, 5936, 5951 }) normalButtons.insert(Make(lot, nullptr)->GetObjectID());
+	auto* const cancel = Make(5856, nullptr);
+
+	struct Case {
+		const char* name;
+		Entity* button;
+		uint32_t skill;
+	};
+	auto* const playScript = CppScripts::GetClientScriptServerPart("scripts\\client\\ai\\WILD\\L_GP_play_client.lua");
+	ASSERT_NE(playScript, nullptr);
+	const Case cases[] = {
+		{ "console", Make(5855, CppScripts::GetScript(nullptr, "scripts\\ai\\WILD\\L_GP_control-console.lua")), 66 },
+		{ "pillar", Make(5899, CppScripts::GetScript(nullptr, "scripts\\ai\\WILD\\L_GP_control-platforms.lua")), 66 },
+		{ "play", Make(5878, playScript), 170 },
+		{ "play 02", Make(5933, playScript), 170 },
+	};
+	for (const auto& [name, button, skill] : cases) {
+		SCOPED_TRACE(name);
+		auto* const player = MakePlayer(NiPoint3Constant::ZERO);
+		auto* const skills = player->AddComponent<SkillComponent>(-1);
+		if (button->GetScript()) button->GetScript()->OnStartup(button);
+		EXPECT_FALSE(skills->IsScriptCastAllowed(skill, button->GetObjectID()));
+		Use(*button, *player);
+		EXPECT_TRUE(skills->IsScriptCastAllowed(skill, button->GetObjectID()));
+		EXPECT_FALSE(skills->IsScriptCastAllowed(skill, cancel->GetObjectID()));
+		for (const auto id : normalButtons) EXPECT_TRUE(skills->IsScriptCastAllowed(GpSpeed::NORMAL_SKILL, id));
+		EXPECT_FALSE(skills->IsScriptCastAllowed(GpSpeed::NORMAL_SKILL, button->GetObjectID()));
+	}
+}
+
+// A user without a skill component (not a player) gets nothing, and nothing breaks
+TEST_F(GpButtonScriptsTest, UseByAnObjectWithoutSkills) {
+	auto* const play = Make(5878, CppScripts::GetClientScriptServerPart("scripts\\client\\ai\\WILD\\L_GP_play_client.lua"));
+	auto* const user = Make(1, nullptr);
+	Use(*play, *user);
+	EXPECT_EQ(user->GetComponent<SkillComponent>(), nullptr);
 }

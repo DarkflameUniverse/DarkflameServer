@@ -2,6 +2,7 @@
 
 #include "Entity.h"
 #include "EntityManager.h"
+#include "SkillComponent.h"
 
 #include <array>
 
@@ -32,4 +33,23 @@ void GpReset::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
 
 void GpLevel::OnStartup(Entity* self) {
 	self->AddToGroup("Level");
+}
+
+void GpSpeed::AllowCast(Entity& user, const Entity& self, const uint32_t skillID) {
+	auto* const skills = user.GetComponent<SkillComponent>();
+	if (!skills) return;
+	skills->AllowScriptCast(skillID, { self.GetObjectID() });
+	std::set<LWOOBJID> buttons;
+	for (const auto lot : NORMAL_SPEED_BUTTONS) {
+		for (const auto* const button : Game::entityManager->GetEntitiesByLOT(lot)) buttons.insert(button->GetObjectID());
+	}
+	skills->AllowScriptCast(NORMAL_SKILL, std::move(buttons));
+}
+
+void GpPlay::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&GpPlay::OnUse>();
+}
+
+void GpPlay::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	if (event.user) GpSpeed::AllowCast(*event.user, *self, GpSpeed::PLAY_SKILL);
 }
