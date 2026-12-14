@@ -300,36 +300,6 @@ void LuaScript::OnZonePropertyEditEnd(Entity* self) {
 	if (self) CallCallback("onZonePropertyEditEnd", *self, [](lua_State* L) { lua_newtable(L); return 1; }, 0, [](lua_State*) { return true; });
 }
 
-void LuaScript::OnObjectActivated(Entity* self, Entity* activator, const int32_t componentID) {
-	if (!self) return;
-	CallCallback("onObjectActivated", *self, [self, activator, componentID](lua_State* L) {
-		lua_createtable(L, 0, 3);
-		if (activator) {
-			Lua::Object::Push(L, activator);
-			lua_setfield(L, -2, "activatorID");
-		}
-		Lua::Object::Push(L, self);
-		lua_setfield(L, -2, "objectActivatedID");
-		lua_pushnumber(L, componentID);
-		lua_setfield(L, -2, "componentID");
-		return 1;
-	}, 0, [](lua_State*) { return true; });
-}
-
-void LuaScript::OnObjectDeactivated(Entity* self, Entity* deactivator) {
-	if (!self) return;
-	CallCallback("onObjectDeactivated", *self, [self, deactivator](lua_State* L) {
-		lua_createtable(L, 0, 2);
-		if (deactivator) {
-			Lua::Object::Push(L, deactivator);
-			lua_setfield(L, -2, "deactivatorID");
-		}
-		Lua::Object::Push(L, self);
-		lua_setfield(L, -2, "objectActivatedID");
-		return 1;
-	}, 0, [](lua_State*) { return true; });
-}
-
 void LuaScript::OnModularBuildExit(Entity* self, Entity* player, const bool bCompleted, const std::vector<LOT> modules) {
 	if (!self) return;
 	CallCallback("onModularBuildExit", *self, [player, bCompleted, &modules](lua_State* L) {

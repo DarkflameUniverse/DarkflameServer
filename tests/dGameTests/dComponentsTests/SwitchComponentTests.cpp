@@ -8,6 +8,7 @@
 #include "BouncerComponent.h"
 #include "EffectsMessages.h"
 #include "PetMessages.h"
+#include "ScriptMessages.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "PacketTestUtils.h"
 
@@ -15,16 +16,6 @@
 #include "CppScripts.h"
 
 #include <gtest/gtest.h>
-
-namespace {
-	// Who the switch told its script turned it on and off
-	class SwitchHookProbe final : public CppScripts::Script {
-	public:
-		std::vector<std::pair<bool, LWOOBJID>> heard;
-		void OnObjectActivated(Entity*, Entity* activator, int32_t) override { heard.emplace_back(true, activator->GetObjectID()); }
-		void OnObjectDeactivated(Entity*, Entity* deactivator) override { heard.emplace_back(false, deactivator->GetObjectID()); }
-	};
-}
 
 // A floor switch's level config: a pressure switch that does not deactivate with a timer stays pressed while enough
 // users of a faction it responds to stand on it, and a timed switch resets after its timer.
@@ -152,23 +143,40 @@ TEST_F(SwitchComponentTests, CavePrisonButtonIsLeftAlone) {
 	EXPECT_TRUE(notified.empty());
 }
 
-// The switch's own script hears who pressed it and who stepped off; a timer letting it go names the switch
-TEST_F(SwitchComponentTests, SwitchTellsItsScript) {
+// The switch's object hears ObjectActivated / ObjectDeactivated with who pressed it and who stepped off (the
+// switch as objectActivatedID); a timer letting it go names the switch
+TEST_F(SwitchComponentTests, SwitchTellsItsObject) {
+	std::vector<std::pair<bool, LWOOBJID>> heard;
+	std::vector<LWOOBJID> switches;
+	const auto listen = [&heard, &switches](Entity& entity) {
+		entity.RegisterMsg(MessageType::Game::OBJECT_ACTIVATED, [&heard, &switches](GameMessages::GameMsg& msg) {
+			const auto& activated = static_cast<GameMessages::ObjectActivated&>(msg);
+			heard.emplace_back(true, activated.activatorID);
+			switches.push_back(activated.objectActivatedID);
+			return true;
+		});
+		entity.RegisterMsg(MessageType::Game::OBJECT_DEACTIVATED, [&heard, &switches](GameMessages::GameMsg& msg) {
+			const auto& deactivated = static_cast<GameMessages::ObjectDeactivated&>(msg);
+			heard.emplace_back(false, deactivated.deactivatorID);
+			switches.push_back(deactivated.objectActivatedID);
+			return true;
+		});
+	};
 	MakeSwitch(true, false, 1);
-	SwitchHookProbe probe;
-	switchEntity->AddComponent<ScriptComponent>(-1)->SetScript(&probe);
+	listen(*switchEntity);
 	switchComponent->EnterIfResponding(first);
 	switchComponent->EntityLeave(first);
-	ASSERT_EQ(probe.heard.size(), 2u);
-	EXPECT_EQ(probe.heard[0], std::make_pair(true, first->GetObjectID()));
-	EXPECT_EQ(probe.heard[1], std::make_pair(false, first->GetObjectID()));
+	ASSERT_EQ(heard.size(), 2u);
+	EXPECT_EQ(heard[0], std::make_pair(true, first->GetObjectID()));
+	EXPECT_EQ(heard[1], std::make_pair(false, first->GetObjectID()));
+	EXPECT_EQ(switches, std::vector<LWOOBJID>(2, switchEntity->GetObjectID()));
+	heard.clear();
 	MakeSwitch(false, true, 1);
-	SwitchHookProbe timed;
-	switchEntity->AddComponent<ScriptComponent>(-1)->SetScript(&timed);
+	listen(*switchEntity);
 	switchComponent->EnterIfResponding(first);
 	switchComponent->Run(10.0f);
-	ASSERT_EQ(timed.heard.size(), 2u);
-	EXPECT_EQ(timed.heard[1], std::make_pair(false, switchEntity->GetObjectID()));
+	ASSERT_EQ(heard.size(), 2u);
+	EXPECT_EQ(heard[1], std::make_pair(false, switchEntity->GetObjectID()));
 	switchEntity.reset();
 }
 

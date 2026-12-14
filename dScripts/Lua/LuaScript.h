@@ -94,12 +94,6 @@ public:
 	void OnZonePropertyEditBegin(Entity* self) override;
 	void OnZonePropertyEditEnd(Entity* self) override;
 
-	// onObjectActivated(self, { activatorID, objectActivatedID, componentID }) and onObjectDeactivated(self,
-	// { deactivatorID, objectActivatedID }): a server-only message with no network ID, so the switch's script hook calls
-	// them
-	void OnObjectActivated(Entity* self, Entity* activator, int32_t componentID) override;
-	void OnObjectDeactivated(Entity* self, Entity* deactivator) override;
-
 	// onModularBuildExit(self, { playerID, bCompleted, vLOTsUsed }): a server-only message with no network ID, so the
 	// modular build's script hook calls it
 	void OnModularBuildExit(Entity* self, Entity* player, bool bCompleted, std::vector<LOT> modules) override;

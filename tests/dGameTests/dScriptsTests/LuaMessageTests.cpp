@@ -3343,15 +3343,24 @@ TEST_F(LuaMessageTests, ShootingGalleryFireFromAScript) {
 	EXPECT_EQ(target, NiPoint3(1, 2, 3));
 }
 
-// onObjectActivated and onObjectDeactivated hear who turned the switch on and off, from the switch's script hooks
+// onObjectActivated and onObjectDeactivated hear who turned the switch on and off
 TEST_F(LuaMessageTests, ObjectActivatedAndDeactivatedReachTheScript) {
 	auto* const script = Attach("L_SwitchHook", R"(
 function onObjectActivated(self, msg) self:SetVar("on", msg.activatorID:GetID() .. "," .. msg.objectActivatedID:GetID() .. "," .. msg.componentID) end
 function onObjectDeactivated(self, msg) self:SetVar("off", "by " .. msg.deactivatorID:GetID()) end
 )");
 	ASSERT_NE(script, nullptr);
-	script->OnObjectActivated(object.get(), player.get(), 42);
-	script->OnObjectDeactivated(object.get(), other.get());
+	GameMessages::ObjectActivated activated;
+	activated.target = OBJECT;
+	activated.activatorID = PLAYER;
+	activated.objectActivatedID = OBJECT;
+	activated.componentID = 42;
+	object->HandleMsg(activated);
+	GameMessages::ObjectDeactivated deactivated;
+	deactivated.target = OBJECT;
+	deactivated.deactivatorID = OTHER;
+	deactivated.objectActivatedID = OBJECT;
+	object->HandleMsg(deactivated);
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"on"), GeneralUtils::ASCIIToUTF16(std::to_string(PLAYER) + "," + std::to_string(OBJECT) + ",42"));
 	EXPECT_EQ(object->GetVar<std::u16string>(u"off"), GeneralUtils::ASCIIToUTF16("by " + std::to_string(OTHER)));
@@ -3887,4 +3896,34 @@ car:RacingPlayerEvent{ eventType = "FINISHED_RACE", playerID = car }
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(before, "0");
 	EXPECT_EQ(smashables(), "1");
+}
+
+// The base switch script's path: a script asks a switch for ObjectActivated / ObjectDeactivated with
+// SendLuaNotificationRequest and hears them as notifyObjectActivated(self, switch, msg) / notifyObjectDeactivated
+TEST_F(LuaMessageTests, SwitchNotificationsReachTheRequester) {
+	auto* const script = Attach("L_SwitchNotify", R"(
+heard = ""
+function notifyObjectActivated(self, button, msg) heard = heard .. "on " .. button:GetID() .. " " .. msg.activatorID:GetID() .. "," end
+function notifyObjectDeactivated(self, button, msg) heard = heard .. "off " .. msg.objectActivatedID:GetID() .. "," end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local button = GAMEOBJ:GetObjectByID('1152921504606847074')
+self:SendLuaNotificationRequest{ requestTarget = button, messageName = "ObjectActivated" }
+self:SendLuaNotificationRequest{ requestTarget = button, messageName = "ObjectDeactivated" }
+)");
+	EXPECT_EQ(other->GetNotificationRequestCount(), 2u);
+	GameMessages::ObjectActivated activated;
+	activated.target = OTHER;
+	activated.activatorID = PLAYER;
+	activated.objectActivatedID = OTHER;
+	other->HandleMsg(activated);
+	GameMessages::ObjectDeactivated deactivated;
+	deactivated.target = OTHER;
+	deactivated.deactivatorID = OTHER;
+	deactivated.objectActivatedID = OTHER;
+	other->HandleMsg(deactivated);
+	Call(*script, R"(self:SetVar("heard", "h " .. heard))");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), GeneralUtils::ASCIIToUTF16("h on " + std::to_string(OTHER) + " " + std::to_string(PLAYER) + ",off " + std::to_string(OTHER) + ","));
 }

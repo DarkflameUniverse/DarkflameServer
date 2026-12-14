@@ -697,6 +697,21 @@ namespace GameMessages {
 		int32_t outActivityRating{}; // answered
 	};
 
+	// Told to a switch's object (its components, its script, then its notification requesters) when it turns on
+	struct ObjectActivated : public GameMsg {
+		ObjectActivated() : GameMsg(MessageType::Game::OBJECT_ACTIVATED) {}
+		LWOOBJID activatorID{ LWOOBJID_EMPTY };
+		LWOOBJID objectActivatedID{ LWOOBJID_EMPTY }; // the switch
+		int32_t componentID{};
+	};
+
+	// ... and when it turns off: deactivatorID is the player who stepped off, else the switch itself (a timer reset)
+	struct ObjectDeactivated : public GameMsg {
+		ObjectDeactivated() : GameMsg(MessageType::Game::OBJECT_DEACTIVATED) {}
+		LWOOBJID deactivatorID{ LWOOBJID_EMPTY };
+		LWOOBJID objectActivatedID{ LWOOBJID_EMPTY };
+	};
+
 	// Told to the object by a physics component once its body exists (after the script's startup); phantoms say so
 	struct PhysicsComponentReady : public GameMsg {
 		PhysicsComponentReady() : GameMsg(MessageType::Game::PHYSICS_COMPONENT_READY) {}

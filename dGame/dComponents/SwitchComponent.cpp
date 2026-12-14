@@ -110,7 +110,12 @@ bool SwitchComponent::Activate(Entity* entity) {
 	m_Active = true;
 	if (!m_Parent) return true;
 	m_Parent->TriggerEvent(eTriggerEventType::ACTIVATED, entity);
-	m_Parent->GetScript()->OnObjectActivated(m_Parent, entity, GetComponentID());
+	GameMessages::ObjectActivated activated;
+	activated.target = m_Parent->GetObjectID();
+	activated.activatorID = entity ? entity->GetObjectID() : LWOOBJID_EMPTY;
+	activated.objectActivatedID = m_Parent->GetObjectID();
+	activated.componentID = GetComponentID();
+	m_Parent->HandleMsg(activated);
 	for (const auto& callback : std::vector(m_ActivationCallbacks)) callback(true);
 
 	const auto grpName = m_Parent->GetVarAsString(u"grp_name");
@@ -187,7 +192,11 @@ void SwitchComponent::Deactivate(Entity* deactivator) {
 	m_Active = false;
 	if (!m_Parent) return;
 	m_Parent->TriggerEvent(eTriggerEventType::DEACTIVATED, m_Parent);
-	m_Parent->GetScript()->OnObjectDeactivated(m_Parent, deactivator ? deactivator : m_Parent);
+	GameMessages::ObjectDeactivated deactivated;
+	deactivated.target = m_Parent->GetObjectID();
+	deactivated.deactivatorID = (deactivator ? deactivator : m_Parent)->GetObjectID();
+	deactivated.objectActivatedID = m_Parent->GetObjectID();
+	m_Parent->HandleMsg(deactivated);
 	for (const auto& callback : std::vector(m_ActivationCallbacks)) callback(false);
 
 	const auto grpName = m_Parent->GetVarAsString(u"grp_name");

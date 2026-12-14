@@ -602,6 +602,21 @@
 			}
 		},
 		{
+			"lua": "ObjectActivated", "struct": "ObjectActivated", "callback": true,
+			"keys": {
+				"activatorID": { "member": "activatorID", "object": true },
+				"objectActivatedID": { "member": "objectActivatedID", "object": true },
+				"componentID": { "member": "componentID" }
+			}
+		},
+		{
+			"lua": "ObjectDeactivated", "struct": "ObjectDeactivated", "callback": true,
+			"keys": {
+				"deactivatorID": { "member": "deactivatorID", "object": true },
+				"objectActivatedID": { "member": "objectActivatedID", "object": true }
+			}
+		},
+		{
 			"lua": "RacingPlayerEvent", "struct": "RacingPlayerEvent", "send": true,
 			"keys": {
 				"eventType": { "member": "eventType" },

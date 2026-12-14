@@ -1085,6 +1085,24 @@ namespace {
 		GameMessages::DisplayChatBubble m;
 		return Lua::Messages::SendFromLua(L, m, &ReadDisplayChatBubble, Lua::Messages::Route::BROADCAST);
 	}
+	void PushObjectActivated(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ObjectActivated&>(base);
+		lua_createtable(L, 0, 3);
+		Lua::Glue::PushObject(L, m.activatorID);
+		lua_setfield(L, -2, "activatorID");
+		Lua::Glue::PushObject(L, m.objectActivatedID);
+		lua_setfield(L, -2, "objectActivatedID");
+		Lua::Glue::Push(L, m.componentID);
+		lua_setfield(L, -2, "componentID");
+	}
+	void PushObjectDeactivated(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ObjectDeactivated&>(base);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.deactivatorID);
+		lua_setfield(L, -2, "deactivatorID");
+		Lua::Glue::PushObject(L, m.objectActivatedID);
+		lua_setfield(L, -2, "objectActivatedID");
+	}
 	void ReadRacingPlayerEvent(lua_State* L, int32_t table, GameMessages::RacingPlayerEvent& m) {
 		Lua::Glue::Read(L, table, "eventType", m.eventType);
 		Lua::Glue::ReadObject(L, table, "playerID", m.playerID);
@@ -3430,6 +3448,8 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::SET_ACTIVITY_USER_DATA, "onSetActivityUserData", &PushSetActivityUserData },
 		{ MessageType::Game::ACTIVITY_TIMER_UPDATE, "onActivityTimerUpdate", &PushActivityTimerUpdate },
 		{ MessageType::Game::ACTIVITY_TIMER_DONE, "onActivityTimerDone", &PushActivityTimerDone },
+		{ MessageType::Game::OBJECT_ACTIVATED, "onObjectActivated", &PushObjectActivated },
+		{ MessageType::Game::OBJECT_DEACTIVATED, "onObjectDeactivated", &PushObjectDeactivated },
 		{ MessageType::Game::PHYSICS_COMPONENT_READY, "onPhysicsComponentReady", &PushPhysicsComponentReady },
 		{ MessageType::Game::ACTIVITY_NOTIFY, "onActivityNotify", &PushActivityNotify },
 		{ MessageType::Game::FIRE_EVENT, "onFireEvent", &PushFireEvent },
