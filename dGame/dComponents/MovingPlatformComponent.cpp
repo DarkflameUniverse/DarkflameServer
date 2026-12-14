@@ -154,6 +154,7 @@ MovingPlatformComponent::MovingPlatformComponent(Entity* parent, const int32_t c
 	m_PathName = GeneralUtils::ASCIIToUTF16(pathName);
 	m_NoAutoStart = false;
 	RegisterMsg(&MovingPlatformComponent::MsgRequestPlatformResync);
+	RegisterMsg(&MovingPlatformComponent::MsgGoToWaypoint);
 }
 
 bool MovingPlatformComponent::MsgRequestPlatformResync(GameMessages::NetGameMsgEvent<GameMessages::RequestPlatformResync>& event) {
@@ -1190,4 +1191,10 @@ void MovingPlatformComponent::Allocator(Entity& entity, ObjectLoadState& state) 
 			entity.AddComponent<MovingPlatformComponent>(movingPlatformComponentID, pathName);
 		}
 	}
+}
+
+bool MovingPlatformComponent::MsgGoToWaypoint(GameMessages::GoToWaypoint& msg) {
+	if (msg.iPathIndex < 0) return true;
+	GotoWaypoint(static_cast<uint32_t>(msg.iPathIndex), msg.bStopAtWaypoint);
+	return true;
 }

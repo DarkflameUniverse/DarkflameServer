@@ -169,3 +169,12 @@ void Lua::Messages::NotifyPetFromLua(GameMessages::NotifyPet& msg) {
 	notify.iPetNotificationType = msg.iPetNotificationType;
 	notify.Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
+
+void Lua::Messages::SetStatusImmunityFromLua(GameMessages::SetStatusImmunity& msg) {
+	auto* const entity = Game::entityManager ? Game::entityManager->GetEntity(msg.target) : nullptr;
+	auto* const destroyable = entity ? entity->GetComponent<DestroyableComponent>() : nullptr;
+	if (!destroyable) return;
+	destroyable->SetStatusImmunity(msg.StateChangeType, msg.bImmuneToBasicAttack, msg.bImmuneToDOT, msg.bImmuneToKnockback,
+		msg.bImmuneToInterrupt, msg.bImmuneToSpeed, msg.bImmuneToImaginationGain, msg.bImmuneToImaginationLoss,
+		msg.bImmuneToQuickbuildInterrupt, msg.bImmuneToPullToPoint);
+}

@@ -497,6 +497,20 @@ namespace GameMessages {
 		float optionalModifier{};
 	};
 
+	// A moving platform travels to a waypoint of its path (and stops there unless bStopAtWaypoint is false)
+	struct GoToWaypoint : public GameMsg {
+		GoToWaypoint() : GameMsg(MessageType::Game::GO_TO_WAYPOINT) {}
+		int32_t iPathIndex{};
+		bool bAllowPathingDirectionChange{ true };
+		bool bStopAtWaypoint{ true };
+	};
+
+	// The player that owns the item object; the object itself when nobody does
+	struct GetItemOwner : public GameMsg {
+		GetItemOwner() : GameMsg(MessageType::Game::GET_ITEM_OWNER) {}
+		LWOOBJID ownerID{}; // returned
+	};
+
 	// Sent to a player: the pet that is out for them
 	struct GetPetID : public GameMsg {
 		GetPetID() : GameMsg(MessageType::Game::GET_PET_ID) {}

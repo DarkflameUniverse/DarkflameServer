@@ -596,7 +596,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   RemoveObjectFromGroup, GAMEOBJ:GetWaypointPos, GetObjectsInPhysicsBounds, AddNewItemToInventory, GetMaxImagination,
   LEVEL:GetCinematicInfo, GetActivityPoints (answered by the script's onGetActivityPoints), NotifyPet (every client
   gets ClientNotifyPet), GetPetID, GetPetAbilityObject, GetIsPet, GetPetHasState,
-  PlayEmbeddedEffectOnAllClientsNearObject, GAMEOBJ:GetSystemTime, DisplayTooltip, ShowActivityCountdown.
+  PlayEmbeddedEffectOnAllClientsNearObject, GAMEOBJ:GetSystemTime, DisplayTooltip, ShowActivityCountdown,
+  SetStatusImmunity, GoToWaypoint (moving platforms), GetItemOwner, RequestActivityExit (+ onRequestActivityExit); a
+  client's NotifyPet to its pet reaches every client as ClientNotifyPet.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and

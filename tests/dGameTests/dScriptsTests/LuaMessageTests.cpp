@@ -2133,3 +2133,74 @@ self:PlayEmbeddedEffectOnAllClientsNearObject{ radius = 20, fromObjectID = self,
 	EXPECT_PACKET_EQ(StructPacket(effect), PacketTestUtils::FromCapture(sent[2]));
 	EXPECT_EQ(sent[2].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
 }
+
+// A client's NotifyPet to a pet is relayed to every client as ClientNotifyPet (any client's, for a wild pet)
+TEST_F(LuaMessageTests, ClientNotifyPetIsRelayed) {
+	auto* const pet = object->AddComponent<PetComponent>(-1);
+	GameMessages::NetGameMsgEvent<GameMessages::NotifyPet> event;
+	event.target = OBJECT;
+	event.msg.target = OBJECT;
+	event.msg.ObjIDSource = PLAYER;
+	event.msg.ObjToNotifyPetAbout = OTHER;
+	event.msg.iPetNotificationType = 7;
+	event.sysAddr = ClientAddress();
+	event.sender = player.get();
+	const auto sent = PacketTestUtils::Capture([&] { EXPECT_TRUE(pet->MsgNotifyPet(event)); });
+	ASSERT_EQ(sent.size(), 1u);
+	GameMessages::ClientNotifyPet notify;
+	notify.target = OBJECT;
+	notify.ObjIDSource = PLAYER;
+	notify.iPetNotificationType = 7;
+	EXPECT_PACKET_EQ(StructPacket(notify), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
+	event.sender = other.get();
+	// A wild pet: another player's counts too
+	const auto wildSent = PacketTestUtils::Capture([&] { EXPECT_TRUE(pet->MsgNotifyPet(event)); });
+	EXPECT_EQ(wildSent.size(), 1u);
+}
+
+// SetStatusImmunity pushes the immunities on the destroyable (the owner's client told); GoToWaypoint reaches the
+// object's handlers; GetItemOwner is the owner override's owner; RequestActivityExit reaches onRequestActivityExit
+TEST_F(LuaMessageTests, StatusImmunityWaypointOwnerAndActivityExit) {
+	auto* const destroyable = player->AddComponent<DestroyableComponent>(-1);
+	std::string heard;
+	object->RegisterMsg(MessageType::Game::GO_TO_WAYPOINT, [&heard](GameMessages::GameMsg& msg) {
+		auto& go = static_cast<GameMessages::GoToWaypoint&>(msg);
+		heard = std::to_string(go.iPathIndex) + "," + (go.bAllowPathingDirectionChange ? "t" : "f") + "," + (go.bStopAtWaypoint ? "t" : "f");
+		return true;
+	});
+	object->RegisterMsg(&Entity::MsgGetItemOwner);
+	other->RegisterMsg(&Entity::MsgGetItemOwner);
+	object->SetOwnerOverride(PLAYER);
+	auto* const script = Attach("L_Immunity", R"(
+function onRequestActivityExit(self, msg)
+	self:SetVar("exit", msg.userID:GetID() .. "," .. tostring(msg.bUserCancel))
+end
+)");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+local other = GAMEOBJ:GetObjectByID('1152921504606847074')
+player:SetStatusImmunity{ StateChangeType = "PUSH", bImmuneToPullToPoint = true, bImmuneToKnockback = true }
+self:GoToWaypoint{ iPathIndex = 1, bAllowPathingDirectionChange = false }
+self:SetVar("owner", self:GetItemOwner().ownerID:GetID() .. "," .. other:GetItemOwner{}.ownerID:GetID())
+self:RequestActivityExit{ userID = player, bUserCancel = true }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(destroyable->GetImmuneToKnockback());
+	EXPECT_TRUE(destroyable->GetImmuneToPullToPoint());
+	EXPECT_FALSE(destroyable->GetImmuneToBasicAttack());
+	ASSERT_EQ(sent.size(), 1u);
+	GameMessages::SetStatusImmunity immunity;
+	immunity.target = PLAYER;
+	immunity.StateChangeType = eStateChangeType::PUSH;
+	immunity.bImmuneToKnockback = true;
+	immunity.bImmuneToPullToPoint = true;
+	EXPECT_PACKET_EQ(StructPacket(immunity), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
+	EXPECT_EQ(heard, "1,f,t");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"owner"), GeneralUtils::ASCIIToUTF16(std::to_string(PLAYER) + "," + std::to_string(OTHER)));
+	EXPECT_EQ(object->GetVar<std::u16string>(u"exit"), GeneralUtils::ASCIIToUTF16(std::to_string(PLAYER) + ",true"));
+}

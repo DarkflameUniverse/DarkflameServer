@@ -48,6 +48,7 @@ namespace GameMessages {
 	struct CheckListOfPreconditionsFromLua;
 	struct CheckPrecondition;
 	struct AddObjectToGroup;
+	struct GetItemOwner;
 	struct RemoveObjectFromGroup;
 	struct FaceTarget;
 	struct ZoneLoadedInfo;
@@ -247,6 +248,8 @@ public:
 	bool MsgCheckPrecondition(GameMessages::CheckPrecondition& msg);
 	// A script puts the object in a group or takes it out; an empty name does nothing
 	bool MsgAddObjectToGroup(GameMessages::AddObjectToGroup& msg);
+	// The owner (GetOwner: the owner override's owner, else the object itself)
+	bool MsgGetItemOwner(GameMessages::GetItemOwner& msg);
 	bool MsgRemoveObjectFromGroup(GameMessages::RemoveObjectFromGroup& msg);
 	bool MsgFaceTarget(GameMessages::FaceTarget& msg);
 

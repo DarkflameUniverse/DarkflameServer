@@ -524,6 +524,7 @@ void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgCheckListOfPreconditionsFromLua);
 	RegisterMsg(&Entity::MsgCheckPrecondition);
 	RegisterMsg(&Entity::MsgAddObjectToGroup);
+	RegisterMsg(&Entity::MsgGetItemOwner);
 	RegisterMsg(&Entity::MsgRemoveObjectFromGroup);
 	RegisterMsg(&Entity::MsgFaceTarget);
 	/**
@@ -1975,5 +1976,10 @@ bool Entity::MsgAddObjectToGroup(GameMessages::AddObjectToGroup& msg) {
 
 bool Entity::MsgRemoveObjectFromGroup(GameMessages::RemoveObjectFromGroup& msg) {
 	if (!msg.group.empty()) RemoveFromGroup(msg.group);
+	return true;
+}
+
+bool Entity::MsgGetItemOwner(GameMessages::GetItemOwner& msg) {
+	msg.ownerID = GetOwner()->GetObjectID();
 	return true;
 }

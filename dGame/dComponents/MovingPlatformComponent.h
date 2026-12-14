@@ -27,6 +27,7 @@ struct Path;
 namespace GameMessages {
 	struct PlatformResync;
 	struct RequestPlatformResync;
+	struct GoToWaypoint;
 	template<typename Msg> struct NetGameMsgEvent;
 }
 
@@ -277,6 +278,9 @@ public:
 	 * Starts the pathing of this platform, setting appropriate waypoints and speeds
 	 */
 	void StartPathing();
+
+	// A script sends the platform to a waypoint (as a trigger's GoToWaypoint; the direction change flag is not read)
+	bool MsgGoToWaypoint(GameMessages::GoToWaypoint& msg);
 
 	/**
 	 * Stops the platform from moving, waiting for it to be activated again.

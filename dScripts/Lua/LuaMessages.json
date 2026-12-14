@@ -1148,6 +1148,40 @@
 				"sndName": { "member": "sndName" },
 				"stateToPlaySoundOn": { "member": "stateToPlaySoundOn" }
 			}
+		},
+		{
+			"lua": "SetStatusImmunity", "struct": "SetStatusImmunity", "send": true, "server": "SetStatusImmunityFromLua",
+			"keys": {
+				"StateChangeType": { "member": "StateChangeType" },
+				"bImmuneToBasicAttack": { "member": "bImmuneToBasicAttack" },
+				"bImmuneToDOT": { "member": "bImmuneToDOT" },
+				"bImmuneToKnockback": { "member": "bImmuneToKnockback" },
+				"bImmuneToInterrupt": { "member": "bImmuneToInterrupt" },
+				"bImmuneToSpeed": { "member": "bImmuneToSpeed" },
+				"bImmuneToImaginationGain": { "member": "bImmuneToImaginationGain" },
+				"bImmuneToImaginationLoss": { "member": "bImmuneToImaginationLoss" },
+				"bImmuneToQuickbuildInterrupt": { "member": "bImmuneToQuickbuildInterrupt" },
+				"bImmuneToPullToPoint": { "member": "bImmuneToPullToPoint" }
+			}
+		},
+		{
+			"lua": "GoToWaypoint", "struct": "GoToWaypoint", "send": true, "route": "server",
+			"keys": {
+				"iPathIndex": { "member": "iPathIndex" },
+				"bAllowPathingDirectionChange": { "member": "bAllowPathingDirectionChange" },
+				"bStopAtWaypoint": { "member": "bStopAtWaypoint" }
+			}
+		},
+		{
+			"lua": "GetItemOwner", "struct": "GetItemOwner", "get": true,
+			"keys": { "ownerID": { "member": "ownerID", "object": true, "out": true } }
+		},
+		{
+			"lua": "RequestActivityExit", "struct": "RequestActivityExit", "send": true, "route": "server", "callback": true,
+			"keys": {
+				"bUserCancel": { "member": "bUserCancel" },
+				"userID": { "member": "userID", "object": true }
+			}
 		}
 	]
 }

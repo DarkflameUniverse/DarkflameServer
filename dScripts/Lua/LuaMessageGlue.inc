@@ -2017,6 +2017,60 @@ namespace {
 		GameMessages::ShowActivityCountdown m;
 		return Lua::Messages::SendFromLua(L, m, &ReadShowActivityCountdown, Lua::Messages::Route::OWNER);
 	}
+	void ReadSetStatusImmunity(lua_State* L, int32_t table, GameMessages::SetStatusImmunity& m) {
+		Lua::Glue::Read(L, table, "StateChangeType", m.StateChangeType);
+		Lua::Glue::Read(L, table, "bImmuneToBasicAttack", m.bImmuneToBasicAttack);
+		Lua::Glue::Read(L, table, "bImmuneToDOT", m.bImmuneToDOT);
+		Lua::Glue::Read(L, table, "bImmuneToKnockback", m.bImmuneToKnockback);
+		Lua::Glue::Read(L, table, "bImmuneToInterrupt", m.bImmuneToInterrupt);
+		Lua::Glue::Read(L, table, "bImmuneToSpeed", m.bImmuneToSpeed);
+		Lua::Glue::Read(L, table, "bImmuneToImaginationGain", m.bImmuneToImaginationGain);
+		Lua::Glue::Read(L, table, "bImmuneToImaginationLoss", m.bImmuneToImaginationLoss);
+		Lua::Glue::Read(L, table, "bImmuneToQuickbuildInterrupt", m.bImmuneToQuickbuildInterrupt);
+		Lua::Glue::Read(L, table, "bImmuneToPullToPoint", m.bImmuneToPullToPoint);
+	}
+	int SendSetStatusImmunity(lua_State* L) {
+		GameMessages::SetStatusImmunity m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetStatusImmunity, Lua::Messages::Route::BROADCAST, &Lua::Messages::SetStatusImmunityFromLua);
+	}
+	void ReadGoToWaypoint(lua_State* L, int32_t table, GameMessages::GoToWaypoint& m) {
+		Lua::Glue::Read(L, table, "iPathIndex", m.iPathIndex);
+		Lua::Glue::Read(L, table, "bAllowPathingDirectionChange", m.bAllowPathingDirectionChange);
+		Lua::Glue::Read(L, table, "bStopAtWaypoint", m.bStopAtWaypoint);
+	}
+	int SendGoToWaypoint(lua_State* L) {
+		GameMessages::GoToWaypoint m;
+		return Lua::Messages::SendFromLua(L, m, &ReadGoToWaypoint, Lua::Messages::Route::SERVER);
+	}
+	int RequestGetItemOwner(lua_State* L) {
+		GameMessages::GetItemOwner m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.ownerID);
+		lua_setfield(L, -2, "ownerID");
+		return 1;
+	}
+	void PushRequestActivityExit(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::RequestActivityExit>&>(base).msg;
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.bUserCancel);
+		lua_setfield(L, -2, "bUserCancel");
+		Lua::Glue::PushObject(L, m.userID);
+		lua_setfield(L, -2, "userID");
+	}
+	void ReadRequestActivityExit(lua_State* L, int32_t table, GameMessages::RequestActivityExit& m) {
+		Lua::Glue::Read(L, table, "bUserCancel", m.bUserCancel);
+		Lua::Glue::ReadObject(L, table, "userID", m.userID);
+	}
+	int SendRequestActivityExit(lua_State* L) {
+		GameMessages::RequestActivityExit m;
+		return Lua::Messages::SendFromLua(L, m, &ReadRequestActivityExit, Lua::Messages::Route::SERVER);
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -2038,6 +2092,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::ARRIVED, "onArrived", &PushArrived },
 		{ MessageType::Game::CANCELLED, "onCancelled", &PushCancelled },
 		{ MessageType::Game::GET_ACTIVITY_POINTS, "onGetActivityPoints", &PushGetActivityPoints, &AnswerGetActivityPoints },
+		{ MessageType::Game::REQUEST_ACTIVITY_EXIT, "onRequestActivityExit", &PushRequestActivityExit },
 	};
 	return callbacks;
 }
@@ -2187,6 +2242,10 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "PlayEmbeddedEffectOnAllClientsNearObject", &SendPlayEmbeddedEffectOnAllClientsNearObject },
 		{ "DisplayTooltip", &SendDisplayTooltip },
 		{ "ShowActivityCountdown", &SendShowActivityCountdown },
+		{ "SetStatusImmunity", &SendSetStatusImmunity },
+		{ "GoToWaypoint", &SendGoToWaypoint },
+		{ "GetItemOwner", &RequestGetItemOwner },
+		{ "RequestActivityExit", &SendRequestActivityExit },
 	};
 	return methods;
 }
