@@ -3700,3 +3700,31 @@ self:UpdateActivityLeaderboard{ userID = player }
 	// outside a pass counts one more
 	EXPECT_EQ(db->m_TimesPlayedIncrements, 2u);
 }
+
+// DisplayZoneSummary and SetRailMovement go to the player's own client
+TEST_F(LuaMessageTests, ZoneSummaryAndRailMovementGoToThePlayer) {
+	auto* const script = Attach("L_ZoneSummaryRail", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847072')
+player:DisplayZoneSummary{ sender = self }
+player:SetRailMovement{ pathName = "NJ_Rail_01", pathStart = 2, pathGoForward = true, railActivatorObjID = self }
+)");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(sent.size(), 2u);
+	GameMessages::DisplayZoneSummary summary;
+	summary.target = PLAYER;
+	summary.sender = OBJECT;
+	EXPECT_PACKET_EQ(StructPacket(summary), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, ClientAddress());
+	GameMessages::SetRailMovement rail;
+	rail.target = PLAYER;
+	rail.pathName = u"NJ_Rail_01";
+	rail.pathStart = 2;
+	rail.pathGoForward = true;
+	rail.railActivatorObjectID = OBJECT;
+	EXPECT_PACKET_EQ(StructPacket(rail), PacketTestUtils::FromCapture(sent[1]));
+	EXPECT_EQ(sent[1].sysAddr, ClientAddress());
+}

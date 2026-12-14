@@ -596,6 +596,24 @@
 			}
 		},
 		{
+			"lua": "DisplayZoneSummary", "struct": "DisplayZoneSummary", "send": true, "route": "owner",
+			"keys": {
+				"sender": { "member": "sender", "object": true },
+				"isZoneStart": { "member": "isZoneStart" },
+				"isPropertyMap": { "member": "isPropertyMap" }
+			}
+		},
+		{
+			"lua": "SetRailMovement", "struct": "SetRailMovement", "send": true, "route": "owner",
+			"keys": {
+				"pathName": { "member": "pathName" },
+				"pathStart": { "member": "pathStart" },
+				"pathGoForward": { "member": "pathGoForward" },
+				"railActivatorComponentID": { "member": "railActivatorComponentID" },
+				"railActivatorObjID": { "member": "railActivatorObjectID", "object": true }
+			}
+		},
+		{
 			"lua": "DisplayMessageBox", "struct": "DisplayMessageBox", "send": true, "route": "owner",
 			"keys": {
 				"bShow": { "member": "bShow" },

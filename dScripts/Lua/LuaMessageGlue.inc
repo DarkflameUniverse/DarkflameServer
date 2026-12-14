@@ -1071,6 +1071,26 @@ namespace {
 		GameMessages::DisplayChatBubble m;
 		return Lua::Messages::SendFromLua(L, m, &ReadDisplayChatBubble, Lua::Messages::Route::BROADCAST);
 	}
+	void ReadDisplayZoneSummary(lua_State* L, int32_t table, GameMessages::DisplayZoneSummary& m) {
+		Lua::Glue::ReadObject(L, table, "sender", m.sender);
+		Lua::Glue::Read(L, table, "isZoneStart", m.isZoneStart);
+		Lua::Glue::Read(L, table, "isPropertyMap", m.isPropertyMap);
+	}
+	int SendDisplayZoneSummary(lua_State* L) {
+		GameMessages::DisplayZoneSummary m;
+		return Lua::Messages::SendFromLua(L, m, &ReadDisplayZoneSummary, Lua::Messages::Route::OWNER);
+	}
+	void ReadSetRailMovement(lua_State* L, int32_t table, GameMessages::SetRailMovement& m) {
+		Lua::Glue::Read(L, table, "pathName", m.pathName);
+		Lua::Glue::Read(L, table, "pathStart", m.pathStart);
+		Lua::Glue::Read(L, table, "pathGoForward", m.pathGoForward);
+		Lua::Glue::Read(L, table, "railActivatorComponentID", m.railActivatorComponentID);
+		Lua::Glue::ReadObject(L, table, "railActivatorObjID", m.railActivatorObjectID);
+	}
+	int SendSetRailMovement(lua_State* L) {
+		GameMessages::SetRailMovement m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetRailMovement, Lua::Messages::Route::OWNER);
+	}
 	void ReadDisplayMessageBox(lua_State* L, int32_t table, GameMessages::DisplayMessageBox& m) {
 		Lua::Glue::Read(L, table, "bShow", m.bShow);
 		Lua::Glue::ReadObject(L, table, "callbackClient", m.callbackClient);
@@ -3468,6 +3488,8 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "ActivityTimerModify", &SendActivityTimerModify },
 		{ "TerminateInteraction", &SendTerminateInteraction },
 		{ "DisplayChatBubble", &SendDisplayChatBubble },
+		{ "DisplayZoneSummary", &SendDisplayZoneSummary },
+		{ "SetRailMovement", &SendSetRailMovement },
 		{ "DisplayMessageBox", &SendDisplayMessageBox },
 		{ "SetStunned", &SendSetStunned },
 		{ "PlayNDAudioEmitter", &SendPlayNDAudioEmitter },
