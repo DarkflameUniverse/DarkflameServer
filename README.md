@@ -722,6 +722,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   property's data sends its PropertyTemplate builder achievement (achievementRequired 1-10: missions 268, 270-276,
   278, 279), renting needs it finished, the clone limit stays on the server, and where the level's property path
   differs from the template the server logs it and uses the template.
+  Objects are gated as the client gates them: gatingOffFeature hides an object whose feature is on (the Nexus Tower
+  ones on 1.10.64), on and off together follow their feature versions, and gatingEvents / gatingEventsOn decide by
+  the server's events. Quickbuilds: a single build (the AG monument) sets its player flag and can't be built again by
+  that player; compTime and tmeSmsh replace the row's times. A two-handed item takes both hands, a choice reward
+  mission gives only the picked item, and property reputation uses the level path's multiplier.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
