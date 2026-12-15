@@ -185,16 +185,30 @@ namespace RakNet {
 		this->WriteBits(reinterpret_cast<const unsigned char*>(value.data()), BYTES_TO_BITS(value.size()) * sizeof(std::u16string::value_type));
 	}
 
+	// Zero bytes for the padding of fixed-size strings
+	inline void WriteZeroBytes(RakNet::BitStream& stream, size_t count) {
+		static constexpr unsigned char zeros[256]{};
+		while (count > 0) {
+			const auto chunk = std::min<size_t>(count, sizeof(zeros));
+			stream.WriteBits(zeros, BYTES_TO_BITS(chunk));
+			count -= chunk;
+		}
+	}
+
+	// A fixed-size string: its characters (cut at the size) and then zeros up to the size, written straight from the
+	// string without copying it again
 	template <>
 	inline void RakNet::BitStream::Write<LUString>(LUString value) {
-		value.string.resize(value.size);
-		this->Write(value.string);
+		const auto length = std::min<size_t>(value.string.size(), value.size);
+		this->WriteBits(reinterpret_cast<const unsigned char*>(value.string.data()), BYTES_TO_BITS(length));
+		WriteZeroBytes(*this, value.size - length);
 	}
 
 	template <>
 	inline void RakNet::BitStream::Write<LUWString>(LUWString value) {
-		value.string.resize(value.size);
-		this->Write(value.string);
+		const auto length = std::min<size_t>(value.string.size(), value.size);
+		this->WriteBits(reinterpret_cast<const unsigned char*>(value.string.data()), BYTES_TO_BITS(length) * sizeof(std::u16string::value_type));
+		WriteZeroBytes(*this, (value.size - length) * sizeof(std::u16string::value_type));
 	}
 };
 

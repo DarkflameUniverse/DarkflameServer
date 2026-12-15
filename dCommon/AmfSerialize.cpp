@@ -3,50 +3,15 @@
 #include "Game.h"
 #include "Logger.h"
 
-// Writes an AMFValue pointer to a RakNet::BitStream
-template<>
-void RakNet::BitStream::Write<AMFBaseValue&>(AMFBaseValue& value) {
-	eAmf type = value.GetValueType();
-	this->Write(type);
-	switch (type) {
-	case eAmf::Integer: {
-		this->Write<AMFIntValue&>(*static_cast<AMFIntValue*>(&value));
-		break;
-	}
+#include <string>
+#include <unordered_map>
 
-	case eAmf::Double: {
-		this->Write<AMFDoubleValue&>(*static_cast<AMFDoubleValue*>(&value));
-		break;
-	}
+namespace {
+	// The strings already written in this AMF value, by their index (AMF3 string reference table). A string seen again
+	// is written as a reference to its index, as live did; the empty string is never a reference.
+	using StringTable = std::unordered_map<std::string, uint32_t>;
 
-	case eAmf::String: {
-		this->Write<AMFStringValue&>(*static_cast<AMFStringValue*>(&value));
-		break;
-	}
-
-	case eAmf::Array: {
-		this->Write<AMFArrayValue&>(*static_cast<AMFArrayValue*>(&value));
-		break;
-	}
-	default: {
-		LOG("Encountered unwritable AMFType %i!", type);
-	}
-	case eAmf::Undefined:
-	case eAmf::Null:
-	case eAmf::False:
-	case eAmf::True:
-	case eAmf::Date:
-	case eAmf::Object:
-	case eAmf::XML:
-	case eAmf::XMLDoc:
-	case eAmf::ByteArray:
-	case eAmf::VectorInt:
-	case eAmf::VectorUInt:
-	case eAmf::VectorDouble:
-	case eAmf::VectorObject:
-	case eAmf::Dictionary:
-		break;
-	}
+	void WriteValue(RakNet::BitStream& bs, AMFBaseValue& value, StringTable& strings);
 }
 
 /**
@@ -104,7 +69,15 @@ void WriteFlagNumber(RakNet::BitStream& bs, uint32_t v) {
  *
  * RakNet writes in the correct byte order - do not reverse this.
  */
-void WriteAMFString(RakNet::BitStream& bs, const std::string& str) {
+void WriteAMFString(RakNet::BitStream& bs, const std::string& str, StringTable& strings) {
+	if (!str.empty()) {
+		const auto known = strings.find(str);
+		if (known != strings.end()) {
+			WriteUInt29(bs, known->second << 1);
+			return;
+		}
+		strings.emplace(str, static_cast<uint32_t>(strings.size()));
+	}
 	WriteFlagNumber(bs, static_cast<uint32_t>(str.size()));
 	bs.Write(str.c_str(), static_cast<uint32_t>(str.size()));
 }
@@ -136,6 +109,68 @@ void WriteAMFU64(RakNet::BitStream& bs, uint64_t value) {
 	bs.Write(value);
 }
 
+namespace {
+	void WriteArray(RakNet::BitStream& bs, AMFArrayValue& value, StringTable& strings) {
+		const uint32_t denseSize = value.GetDense().size();
+		WriteFlagNumber(bs, denseSize);
+		for (auto& [key, element] : value.GetAssociative()) {
+			WriteAMFString(bs, key, strings);
+			WriteValue(bs, *element, strings);
+		}
+		// The end of the associative part (the empty string)
+		bs.Write(eAmf::Null);
+		for (auto& element : value.GetDense()) WriteValue(bs, *element, strings);
+	}
+
+	void WriteValue(RakNet::BitStream& bs, AMFBaseValue& value, StringTable& strings) {
+		const eAmf type = value.GetValueType();
+		bs.Write(type);
+		switch (type) {
+		case eAmf::Integer:
+			WriteUInt29(bs, static_cast<AMFIntValue&>(value).GetValue());
+			break;
+		case eAmf::Double: {
+			const double d = static_cast<AMFDoubleValue&>(value).GetValue();
+			WriteAMFU64(bs, *reinterpret_cast<const uint64_t*>(&d));
+			break;
+		}
+		case eAmf::String:
+			WriteAMFString(bs, static_cast<AMFStringValue&>(value).GetValue(), strings);
+			break;
+		case eAmf::Array:
+			WriteArray(bs, static_cast<AMFArrayValue&>(value), strings);
+			break;
+		default:
+			LOG("Encountered unwritable AMFType %i!", type);
+			[[fallthrough]];
+		case eAmf::Undefined:
+		case eAmf::Null:
+		case eAmf::False:
+		case eAmf::True:
+		case eAmf::Date:
+		case eAmf::Object:
+		case eAmf::XML:
+		case eAmf::XMLDoc:
+		case eAmf::ByteArray:
+		case eAmf::VectorInt:
+		case eAmf::VectorUInt:
+		case eAmf::VectorDouble:
+		case eAmf::VectorObject:
+		case eAmf::Dictionary:
+			break;
+		}
+	}
+}
+
+// Each of these writes one whole AMF value, with its own string reference table
+
+// Writes an AMFValue pointer to a RakNet::BitStream
+template<>
+void RakNet::BitStream::Write<AMFBaseValue&>(AMFBaseValue& value) {
+	StringTable strings;
+	WriteValue(*this, value, strings);
+}
+
 // Writes an AMFIntegerValue to BitStream
 template<>
 void RakNet::BitStream::Write<AMFIntValue&>(AMFIntValue& value) {
@@ -152,33 +187,13 @@ void RakNet::BitStream::Write<AMFDoubleValue&>(AMFDoubleValue& value) {
 // Writes an AMFStringValue to BitStream
 template<>
 void RakNet::BitStream::Write<AMFStringValue&>(AMFStringValue& value) {
-	WriteAMFString(*this, value.GetValue());
+	StringTable strings;
+	WriteAMFString(*this, value.GetValue(), strings);
 }
 
 // Writes an AMFArrayValue to BitStream
 template<>
 void RakNet::BitStream::Write<AMFArrayValue&>(AMFArrayValue& value) {
-	uint32_t denseSize = value.GetDense().size();
-	WriteFlagNumber(*this, denseSize);
-
-	auto it = value.GetAssociative().begin();
-	auto end = value.GetAssociative().end();
-
-	while (it != end) {
-		WriteAMFString(*this, it->first);
-		this->Write<AMFBaseValue&>(*it->second);
-		it++;
-	}
-
-	this->Write(eAmf::Null);
-
-	if (denseSize > 0) {
-		auto it2 = value.GetDense().begin();
-		auto end2 = value.GetDense().end();
-
-		while (it2 != end2) {
-			this->Write<AMFBaseValue&>(**it2);
-			it2++;
-		}
-	}
+	StringTable strings;
+	WriteArray(*this, value, strings);
 }

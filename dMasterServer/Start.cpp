@@ -45,9 +45,11 @@ uint32_t StartChatServer() {
 	auto chat_path = BinaryPathFinder::GetBinaryDir() / "ChatServer";
 #ifdef _WIN32
 	chat_path.replace_extension(".exe");
+    // Quoted: the server folder may have spaces in it
+    auto chat_cmd = Process::QuoteWindowsArgument(chat_path.wstring());
     auto chat_startup = startup;
     auto chat_info = PROCESS_INFORMATION{};
-	if (!CreateProcessW(chat_path.wstring().data(), chat_path.wstring().data(),
+	if (!CreateProcessW(chat_path.wstring().data(), chat_cmd.data(),
 						nullptr, nullptr, false, 0, nullptr, nullptr,
 						&chat_startup, &chat_info))
 	{
@@ -86,9 +88,11 @@ uint32_t StartAuthServer() {
 	auto auth_path = BinaryPathFinder::GetBinaryDir() / "AuthServer";
 #ifdef _WIN32
 	auth_path.replace_extension(".exe");
+	// Quoted: the server folder may have spaces in it
+	auto auth_cmd = Process::QuoteWindowsArgument(auth_path.wstring());
 	auto auth_startup = startup;
     auto auth_info = PROCESS_INFORMATION{};
-    if (!CreateProcessW(auth_path.wstring().data(), auth_path.wstring().data(),
+    if (!CreateProcessW(auth_path.wstring().data(), auth_cmd.data(),
 						nullptr, nullptr, false, 0, nullptr, nullptr,
 						&auth_startup, &auth_info))
 	{
@@ -127,9 +131,11 @@ uint32_t StartDashboardServer() {
 	auto web_path = BinaryPathFinder::GetBinaryDir() / "DashboardServer";
 #ifdef _WIN32
 	web_path.replace_extension(".exe");
+	// Quoted: the server folder may have spaces in it
+	auto web_cmd = Process::QuoteWindowsArgument(web_path.wstring());
 	auto web_startup = startup;
 	auto web_info = PROCESS_INFORMATION{};
-	if (!CreateProcessW(web_path.wstring().data(), web_path.wstring().data(),
+	if (!CreateProcessW(web_path.wstring().data(), web_cmd.data(),
 						nullptr, nullptr, false, 0, nullptr, nullptr,
 						&web_startup, &web_info))
 	{
@@ -168,9 +174,11 @@ uint32_t StartUgcServer() {
 	auto ugc_path = BinaryPathFinder::GetBinaryDir() / "UgcServer";
 #ifdef _WIN32
 	ugc_path.replace_extension(".exe");
+	// Quoted: the server folder may have spaces in it
+	auto ugc_cmd = Process::QuoteWindowsArgument(ugc_path.wstring());
 	auto ugc_startup = startup;
 	auto ugc_info = PROCESS_INFORMATION{};
-	if (!CreateProcessW(ugc_path.wstring().data(), ugc_path.wstring().data(),
+	if (!CreateProcessW(ugc_path.wstring().data(), ugc_cmd.data(),
 						nullptr, nullptr, false, 0, nullptr, nullptr,
 						&ugc_startup, &ugc_info))
 	{
@@ -205,7 +213,8 @@ uint32_t StartWorldServer(LWOMAPID mapID, uint16_t port, LWOINSTANCEID lastInsta
 	auto world_path = BinaryPathFinder::GetBinaryDir() / "WorldServer";
 #ifdef _WIN32
 	world_path.replace_extension(".exe");
-	auto cmd = world_path.wstring() + L" -zone " + std::to_wstring(mapID) + L" -port " + std::to_wstring(port) +
+	// The program path quoted: the server folder may have spaces in it
+	auto cmd = Process::QuoteWindowsArgument(world_path.wstring()) + L" -zone " + std::to_wstring(mapID) + L" -port " + std::to_wstring(port) +
 		L" -instance " + std::to_wstring(lastInstanceID) + L" -maxclients " + std::to_wstring(maxPlayers) +
 		L" -clone " + std::to_wstring(cloneID) + L" -launchplayers " + std::to_wstring(launchPlayers);
 

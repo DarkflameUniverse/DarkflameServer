@@ -21,6 +21,7 @@ State: **done** = fixed on this branch, needs an in-game check; **partial** = pa
 | 547 | BUG: Pet Taming Mini-Game uses poor/invalid positions | done | `6819c670` fix(pets): place the taming minigame where live did |
 | 596 | BUG: Crux Prime Computer does not respawn if it is killed by an Area of Effect attack | done | `b3166865` fix: Crux Prime dropship computer respawns and no longer crashes |
 | 611 | Venture Vision not shown on the minimap after logging in | done | `154ff1f1` fix(minimap): venture vision shows again after logging in (issue 611) |
+| 622 | PERF: Behavior caching | done | `1a85497e` perf(cdclient): BehaviorParameter as sorted 12-byte rows (issue 622) (8.86 MB to 2.16 MB per world, lookups 18x faster) |
 | 636 | BUG: Reputation system not working correctly on Properties | done | `d95eab12` feat: property reputation from visitors, resistant to farming |
 | 637 | BUG: Today's Top Properties not showing any properties | done | `d95eab12` feat: property reputation from visitors, resistant to farming |
 | 639 | ENH: Implement saving checks to prevent overwriting of saves | done | `341ce89a` feat: refuse stale character saves with a save generation |
@@ -28,6 +29,7 @@ State: **done** = fixed on this branch, needs an in-game check; **partial** = pa
 | 746 | Tracking Issue: Missing Scripts | partial | `4ad7ddd9` feat: add missing force field, jetpack NPC and Skullkin volume scripts |
 | 760 | BUG: Steps to Nimbus Station Imagination brick show no animation | done | `6327b03a` fix(scripts): NS concert stage platforms slide out and back on their path (issue 760) |
 | 764 | BUG: Driving the wrong way does not warp you back | done | `6febb6d6` fix(racing): put racers going the wrong way back on the track |
+| 815 | BUILD: Cannot use spaces in install path | done | `9fe98e22` fix(build): the server builds and starts from a folder with spaces in its path (issue 815) |
 | 917 | Everlasting items refill twice | done | `45f9ffdf` fix(combat): area attacks handle each target once, in the client's order (issues 917, 1189) |
 | 928 | WSL CMake packages | done | `6335c87f` docs: CMake from Kitware's repository without apt-key (issue 928) |
 | 943 | ENH: Add config option for charging property rent | done | `680615ba` feat: optional property rent |
@@ -41,11 +43,13 @@ State: **done** = fixed on this branch, needs an in-game check; **partial** = pa
 | 1129 | BUG: Vendor selling window does not replicate live behavior | done | `c759bd1a` fix(vendor): keep 27 buyback items and drop the oldest |
 | 1179 | BUG: enemies aren't affected by speed alterations | done | `86ee6de5` fix: slows and speed buffs change enemy movement speed |
 | 1189 | Shinobi charge double imagination with a magnet | done | `45f9ffdf` fix(combat): area attacks handle each target once, in the client's order (issues 917, 1189) |
+| 1197 | ENH: Change Raknet::BitStream::Write() to not deep copy when writing | partial | `d8d68cd3` perf(net): fixed-size strings are written without a second copy (issue 1197). Write<std::string> still copies (needs RakNet's template to take a reference) |
 | 1230 | ENH: Logging fixes | done | Already on `main`: `59421824` feat: Abstract Logger and simplify code (printing in `Writer::Log`, setup in `Logger::vLog`) |
 | 1256 | Red Blocks piano position | done | `c120be0b` fix(scripts): concert instruments place the player as live did (issue 1256) |
 | 1332 | ENH: make saving code safer | partial | `4443d981` fix: read character flags the way they are written again<br>`d671d266` fix: character xml load and save no longer crash on bad data |
 | 1352 | Fall under the world in the lightning garden | done | `e5d61ee9` fix(scripts): lightning garden orbs knock players back again (issue 1352); `83f321be` movers run on the server as live did |
 | 1428 | BUG: enemies, summons etc stay aggro'd onto other entities that have died | done | `363e02e9` fix: enemies and summons drop targets that have died |
+| 1517 | ENH: AMF3 over-the-wire optimization | done | `56eead3c` perf(amf): write repeated AMF3 strings by reference, as live did (issue 1517) |
 | 1563 | ENH: Admin defined "contraband" detection and removal | done | `b2403b09` feat: contraband list with flagging and optional removal |
 | 1565 | BUG: Removing Brick from Property | done | `6ce261c5` fix: brick by brick and model placement work the way the client expects |
 | 1568 | `delete this` in Item | done | `585e2a6a` fix(inventory): a removed item is freed by its inventory, not by itself (issue 1568) |
@@ -62,3 +66,4 @@ State: **done** = fixed on this branch, needs an in-game check; **partial** = pa
 - Pet scripts' group TODOs: the panda and crab now leave their spawn groups (`68bb1dc6`); the dig and object pet
   scripts' live versions are not shipped with the client, so theirs stay.
 - Property behaviors 803, floating models 983: not started.
+- Ape anchor 1921 (no loot from LOT 7549): parked by the maintainer; the live loot rule is not known.

@@ -43,6 +43,35 @@ TEST(ProcessTests, RunsWithoutAShell) {
 }
 #endif
 
+// Windows command lines (the servers master starts, issue 815): CommandLineToArgvW gives each argument back unchanged
+TEST(ProcessTests, QuotesWindowsArguments) {
+	EXPECT_EQ(Process::QuoteWindowsArgument(std::string_view("C:\\Darkflame Universe\\WorldServer.exe")), "\"C:\\Darkflame Universe\\WorldServer.exe\"");
+	EXPECT_EQ(Process::QuoteWindowsArgument(std::wstring_view(L"C:\\My Server\\ChatServer.exe")), L"\"C:\\My Server\\ChatServer.exe\"");
+	EXPECT_EQ(Process::QuoteWindowsArgument(std::string_view("")), "\"\"");
+	// A quote inside, and backslashes before a quote or the end, are escaped
+	EXPECT_EQ(Process::QuoteWindowsArgument(std::string_view("say \"hi\"")), "\"say \\\"hi\\\"\"");
+	EXPECT_EQ(Process::QuoteWindowsArgument(std::string_view("dir\\")), "\"dir\\\\\"");
+	EXPECT_EQ(Process::QuoteWindowsArgument(std::string_view("a\\\"b")), "\"a\\\\\\\"b\"");
+}
+
+#ifndef _WIN32
+// A program and its arguments in a folder with spaces in its name
+TEST(ProcessTests, RunsFromAFolderWithSpaces) {
+	TestTempDir temp("process spaces");
+	const auto dir = temp.Path() / "Darkflame Universe";
+	std::filesystem::create_directories(dir);
+	const auto program = dir / "copy of true";
+	std::filesystem::copy_file("/bin/true", program);
+	EXPECT_EQ(Process::Run({ program.string() }), 0);
+	const auto out = dir / "out file.txt";
+	EXPECT_EQ(Process::Run({ "echo", dir.string() }, out.string()), 0);
+	std::ifstream in(out);
+	std::string line;
+	std::getline(in, line);
+	EXPECT_EQ(line, dir.string());
+}
+#endif
+
 TEST(SpareBackoffTests, CrashingSparesWaitLongerEachTime) {
 	SpareBackoff backoff;
 	EXPECT_TRUE(backoff.CanStart(0));
