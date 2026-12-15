@@ -261,6 +261,26 @@ void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, NiQuaternion&
 	lua_pop(L, 1);
 }
 
+void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, LwoNameValue& value) {
+	if (!Field(L, table, key)) return;
+	if (lua_istable(L, -1)) {
+		const int32_t t = lua_gettop(L);
+		value.values.clear();
+		lua_pushnil(L);
+		while (lua_next(L, t) != 0) {
+			// Only named values: the key is copied before it is read as text, so lua_next still has the original
+			if (lua_type(L, -2) == LUA_TSTRING) {
+				lua_pushvalue(L, -2);
+				const auto name = GeneralUtils::UTF8ToUTF16(lua_tostring(L, -1));
+				lua_pop(L, 1);
+				Lua::Object::StoreConfig(L, value, name, lua_gettop(L));
+			}
+			lua_pop(L, 1);
+		}
+	}
+	lua_pop(L, 1);
+}
+
 void Lua::Glue::ReadObject(lua_State* L, int32_t table, const char* key, LWOOBJID& value) {
 	if (!Field(L, table, key)) return;
 	if (const auto id = Lua::Object::ToID(L, -1)) value = *id;

@@ -62,6 +62,8 @@ namespace Lua::Glue {
 	void Read(lua_State* L, int32_t table, const char* key, std::u16string& value);
 	void Read(lua_State* L, int32_t table, const char* key, NiPoint3& value);
 	void Read(lua_State* L, int32_t table, const char* key, NiQuaternion& value);
+	// A name/value list from a table keyed by name: the table's values replace the list's, typed as SetVar types them
+	void Read(lua_State* L, int32_t table, const char* key, LwoNameValue& value);
 	void ReadObject(lua_State* L, int32_t table, const char* key, LWOOBJID& value);
 	void ReadObject(lua_State* L, int32_t table, const char* key, Entity*& value);
 
