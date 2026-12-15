@@ -20,6 +20,7 @@ template <>
 void Strip::HandleMsg(AddStripMessage& msg) {
 	m_Actions = msg.GetActionsToAdd();
 	m_Position = msg.GetPosition();
+	ClampNextActionIndex();
 };
 
 template <>
@@ -36,12 +37,14 @@ void Strip::HandleMsg(UpdateStripUiMessage& msg) {
 template <>
 void Strip::HandleMsg(RemoveStripMessage& msg) {
 	m_Actions.clear();
+	ClampNextActionIndex();
 };
 
 template <>
 void Strip::HandleMsg(RemoveActionsMessage& msg) {
 	if (msg.GetActionIndex() >= m_Actions.size()) return;
 	m_Actions.erase(m_Actions.begin() + msg.GetActionIndex(), m_Actions.end());
+	ClampNextActionIndex();
 };
 
 template <>
@@ -67,6 +70,7 @@ void Strip::HandleMsg(SplitStripMessage& msg) {
 		m_Actions = msg.GetTransferredActions();
 		m_Position = msg.GetPosition();
 	}
+	ClampNextActionIndex();
 };
 
 template <>
@@ -78,6 +82,7 @@ void Strip::HandleMsg(MergeStripsMessage& msg) {
 		if (msg.GetDstActionIndex() < 0 || static_cast<size_t>(msg.GetDstActionIndex()) > m_Actions.size()) return;
 		m_Actions.insert(m_Actions.begin() + msg.GetDstActionIndex(), msg.GetMigratedActions().begin(), msg.GetMigratedActions().end());
 	}
+	ClampNextActionIndex();
 };
 
 template <>
@@ -91,6 +96,7 @@ void Strip::HandleMsg(MigrateActionsMessage& msg) {
 		if (msg.GetDstActionIndex() < 0 || static_cast<size_t>(msg.GetDstActionIndex()) > m_Actions.size()) return;
 		m_Actions.insert(m_Actions.begin() + msg.GetDstActionIndex(), msg.GetMigratedActions().begin(), msg.GetMigratedActions().end());
 	}
+	ClampNextActionIndex();
 }
 
 template<>
@@ -140,6 +146,10 @@ void Strip::OnHit(const LWOOBJID attacker) {
 		m_WaitingForAction = false;
 		m_StripInitiatorID = attacker;
 	}
+}
+
+void Strip::ClampNextActionIndex() {
+	if (m_NextActionIndex >= m_Actions.size()) m_NextActionIndex = 0;
 }
 
 void Strip::IncrementAction() {

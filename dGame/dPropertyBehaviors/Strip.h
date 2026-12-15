@@ -92,6 +92,9 @@ private:
 	float m_Speed{ DEFAULT_SPEED };
 	
 	LWOOBJID m_StripInitiatorID{ LWOOBJID_EMPTY };
+
+	// Restarts the strip if an edit removed the action it was going to run next.
+	void ClampNextActionIndex();
 };
 
 #endif  //!__STRIP__H__
