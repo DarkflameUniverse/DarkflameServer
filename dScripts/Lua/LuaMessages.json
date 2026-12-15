@@ -1722,6 +1722,10 @@
 			}
 		},
 		{
+			"lua": "CelebrationCompleted", "struct": "CelebrationCompleted", "callback": true,
+			"keys": {}
+		},
+		{
 			"lua": "MatchGetDataForPlayer", "struct": "MatchGetDataForPlayer", "get": true, "callback": true,
 			"keys": {
 				"bOK": { "member": "bOK" },

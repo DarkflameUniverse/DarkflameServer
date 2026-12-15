@@ -4255,3 +4255,21 @@ end
 	EXPECT_TRUE(other.finalValues.values.empty());
 }
 
+// CelebrationCompleted: a script that asked to hear it of the player (the waves zone and NPC scripts do) is told
+// when the player's client says the celebration ended
+TEST_F(LuaMessageTests, CelebrationCompletedReachesNotificationRequests) {
+	auto* const script = Attach("L_Celebration", R"(
+function notifyCelebrationCompleted(self, other, msg) self:SetVar("celebrated", other:GetID()) end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, "self:SendLuaNotificationRequest{ requestTarget = GAMEOBJ:GetObjectByID('1152921504606847072'), messageName = \"CelebrationCompleted\" }\n");
+	GameMessages::CelebrationCompleted message;
+	message.target = PLAYER;
+	GameMessages::CelebrationCompletedEvent event(message);
+	event.sysAddr = ClientAddress();
+	event.sender = player.get();
+	EXPECT_TRUE(player->HandleMsg(event));
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::string>(u"celebrated"), "1152921504606847072");
+}
+

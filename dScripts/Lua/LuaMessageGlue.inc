@@ -3134,6 +3134,12 @@ namespace {
 		lua_setfield(L, -2, "PreconditionContext");
 		return 1;
 	}
+	void PushCelebrationCompleted(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::CelebrationCompleted>&>(base);
+		const auto& m = e.msg;
+		(void)e;
+		lua_createtable(L, 0, 0);
+	}
 	void PushMatchGetDataForPlayer(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& m = static_cast<const GameMessages::MatchGetDataForPlayer&>(base);
 		lua_createtable(L, 0, 6);
@@ -3758,6 +3764,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::PLAYER_READY, "onPlayerReady", &PushPlayerReady },
 		{ MessageType::Game::ZONE_LOADED_INFO, "onZoneLoadedInfo", &PushZoneLoadedInfo },
 		{ MessageType::Game::CHECK_USE_REQUIREMENTS, "onCheckUseRequirements", &PushCheckUseRequirements, &AnswerCheckUseRequirements },
+		{ MessageType::Game::CELEBRATION_COMPLETED, "onCelebrationCompleted", &PushCelebrationCompleted },
 		{ MessageType::Game::MATCH_GET_DATA_FOR_PLAYER, "onMatchGetDataForPlayer", &PushMatchGetDataForPlayer, &AnswerMatchGetDataForPlayer },
 		{ MessageType::Game::DO_CALCULATE_ACTIVITY_RATING, "onDoCalculateActivityRating", &PushDoCalculateActivityRating, &AnswerDoCalculateActivityRating },
 		{ MessageType::Game::DO_COMPLETE_ACTIVITY_EVENTS, "onDoCompleteActivityEvents", &PushDoCompleteActivityEvents },
