@@ -42,7 +42,7 @@ namespace {
 }
 
 // A match's MatchGetDataForPlayer: its script approves the join (bOK) and keeps values for the match's map, which go
-// with the player when the match starts.
+// with the player when the match starts. Only a join with an activator (a dropped car) is asked.
 class MatchingTests : public GameDependenciesTest {
 protected:
 	static constexpr LWOOBJID PLAYER = 0x1000000000000001LL;
@@ -93,13 +93,15 @@ protected:
 };
 
 TEST_F(MatchingTests, AScriptThatDoesNotApproveRefusesTheJoin) {
-	activityComponent->MatchJoin(player.get(), "");
+	const auto responses = SentGameMessages<GameMessages::MatchResponse>(Capture([&] { activityComponent->MatchJoin(player.get(), "", ACTIVITY); }));
 	EXPECT_EQ(script.asked, 1);
 	EXPECT_FALSE(activityComponent->IsPlayedBy(PLAYER));
+	ASSERT_EQ(responses.size(), 1u);
+	EXPECT_EQ(responses[0].response, ActivityComponent::MATCH_RESPONSE_REFUSED);
 }
 
 TEST_F(MatchingTests, AnApprovedJoinJoinsAndTheValuesGoWithThePlayer) {
-	activityComponent->MatchJoin(player.get(), "droppedItem=13:1152921504606847100\n");
+	activityComponent->MatchJoin(player.get(), "droppedItem=13:1152921504606847100\n", ACTIVITY);
 	EXPECT_EQ(script.choice, "1152921504606847100");
 	EXPECT_TRUE(activityComponent->IsPlayedBy(PLAYER));
 
@@ -112,11 +114,20 @@ TEST_F(MatchingTests, AnApprovedJoinJoinsAndTheValuesGoWithThePlayer) {
 	EXPECT_EQ(taken.values.at(u"droppedItem")->GetValueAsString(), "1152921504606847100");
 }
 
-// Without a script that answers, the join goes ahead as before
-TEST_F(MatchingTests, NoScriptNoCheck) {
+// With an activator someone has to approve: an activator nobody answers for refuses the join
+TEST_F(MatchingTests, NoAnswerRefusesAJoinWithAnActivator) {
 	auto plain = std::make_unique<Entity>(ACTIVITY + 1, info);
-	auto* const component = plain->AddComponent<ScriptedActivityComponent>(-1);
-	component->SetInstanceMapID(UINT_MAX);
-	component->MatchJoin(player.get(), "");
-	EXPECT_TRUE(component->IsPlayedBy(PLAYER));
+	Game::entityManager->_addEntity(plain.get());
+	const auto responses = SentGameMessages<GameMessages::MatchResponse>(Capture([&] { activityComponent->MatchJoin(player.get(), "droppedItem=13:5\n", ACTIVITY + 1); }));
+	Game::entityManager->_removeEntity(ACTIVITY + 1);
+	EXPECT_FALSE(activityComponent->IsPlayedBy(PLAYER));
+	ASSERT_EQ(responses.size(), 1u);
+	EXPECT_NE(responses[0].response, 0);
+}
+
+// A plain join (no activator) asks nothing and joins
+TEST_F(MatchingTests, APlainJoinAsksNothing) {
+	activityComponent->MatchJoin(player.get(), "", LWOOBJID_EMPTY);
+	EXPECT_EQ(script.asked, 0);
+	EXPECT_TRUE(activityComponent->IsPlayedBy(PLAYER));
 }

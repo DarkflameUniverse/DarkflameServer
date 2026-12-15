@@ -168,9 +168,14 @@ void ActivityComponent::PlayerJoin(Entity* player, const std::string& playerChoi
 	}
 }
 
-void ActivityComponent::MatchJoin(Entity* player, const std::string& playerChoices) {
+void ActivityComponent::MatchJoin(Entity* player, const std::string& playerChoices, const LWOOBJID activator) {
+	m_MatchingValues.erase(player->GetObjectID());
+	if (activator == LWOOBJID_EMPTY) {
+		PlayerJoin(player, playerChoices);
+		return;
+	}
 	GameMessages::MatchGetDataForPlayer data;
-	data.target = m_Parent->GetObjectID();
+	data.target = activator;
 	data.player = player->GetObjectID();
 	data.activityID = GetActivityID();
 	for (const auto& line : GeneralUtils::SplitString(playerChoices, '\n')) {
@@ -178,12 +183,17 @@ void ActivityComponent::MatchJoin(Entity* player, const std::string& playerChoic
 		LwoNameValue::LDFPtr choice(LDFBaseData::DataFromString(line));
 		if (choice) data.playerChoices.values.insert_or_assign(choice->GetKey(), std::move(choice));
 	}
-	if (m_Parent->HandleMsg(data) && !data.bOK) {
-		LOG("Object %llu refused player %llu's match choices", m_Parent->GetObjectID(), player->GetObjectID());
+	auto* const activatorEntity = Game::entityManager->GetEntity(activator);
+	// Someone has to approve the choices: no answer is a refusal too
+	if (!activatorEntity || !activatorEntity->HandleMsg(data) || !data.bOK) {
+		LOG("Player %llu's match choices for activity %i were refused (activator %llu)", player->GetObjectID(), GetActivityID(), activator);
+		GameMessages::MatchResponse response;
+		response.target = player->GetObjectID();
+		response.response = MATCH_RESPONSE_REFUSED;
+		response.SendToClient(player->GetSystemAddress());
 		return;
 	}
-	if (data.finalValues.values.empty()) m_MatchingValues.erase(player->GetObjectID());
-	else m_MatchingValues.insert_or_assign(player->GetObjectID(), data.finalValues);
+	if (!data.finalValues.values.empty()) m_MatchingValues.insert_or_assign(player->GetObjectID(), data.finalValues);
 	PlayerJoin(player, playerChoices);
 }
 

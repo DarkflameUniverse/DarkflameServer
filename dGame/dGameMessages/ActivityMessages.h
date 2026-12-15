@@ -358,10 +358,10 @@ namespace GameMessages {
 		std::vector<LWOOBJID> objects; // returned
 	};
 
-	// Server only: asked of each object of the activity when a player asks to join its match (MatchRequest join).
-	// The object's script approves the player's choices (bOK; the join is refused when a script answers without it),
-	// gives the player's worth (points) and the values kept for the destination map (finalValues, stored on the
-	// player there as "matching.<key>").
+	// Server only: asked of the activator of a player's match join (MatchRequest with an activator: the object a car
+	// was dropped on). Its script approves the player's choices (bOK; without it, or without an answer, the join is
+	// refused), gives the player's worth (points) and the values kept for the destination map (finalValues, stored on
+	// the player there as "matching.<key>").
 	struct MatchGetDataForPlayer : public GameMsg {
 		MatchGetDataForPlayer() : GameMsg(MessageType::Game::MATCH_GET_DATA_FOR_PLAYER) {}
 		bool bOK{}; // returned
