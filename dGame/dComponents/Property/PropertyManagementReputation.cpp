@@ -17,6 +17,8 @@
 #include "PlayerManager.h"
 #include "PropertyRent.h"
 #include "PropertyReputation.h"
+#include "PropertyTemplateRules.h"
+#include "Zone.h"
 #include "User.h"
 
 namespace {
@@ -62,7 +64,9 @@ void PropertyManagementComponent::TickReputation(const std::chrono::steady_clock
 	if (propertyId != reputationPropertyId) LoadReputationOwner();
 	if (reputationOwnerAccount == 0) return;
 
-	const auto params = PropertyReputation::LoadParams();
+	auto params = PropertyReputation::LoadParams();
+	// The level's property path multiplies the reputation as read (1 on every live property)
+	params.multiplier *= PropertyTemplateRules::PathReputationMultiplier(Game::zoneManager->GetZone()->GetPaths());
 	const auto* row = PropertyRent::WorldTemplate(Game::zoneManager->GetZoneID().GetMapID());
 	const int32_t perMinute = row ? row->reputationPerMinute : 1;
 	const auto now = static_cast<int64_t>(std::time(nullptr));

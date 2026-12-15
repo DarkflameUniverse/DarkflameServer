@@ -46,3 +46,15 @@ TEST(PropertyTemplateRulesTests, PathMismatchesAreNamed) {
 	// A version 5 path has no clone limit, position or height to compare
 	EXPECT_EQ(PropertyTemplateRules::Mismatches(path, 5, row), (std::vector<std::string>{ "price" }));
 }
+
+// The reputation multiplier comes from the first property path, 1 without one or before path version 7
+TEST(PropertyTemplateRulesTests, PathReputationMultiplier) {
+	std::vector<Path> paths(2);
+	EXPECT_EQ(PropertyTemplateRules::PathReputationMultiplier(paths), 1.0f);
+	paths[1].pathType = PathType::Property;
+	paths[1].pathVersion = 6;
+	paths[1].property.repMultiplier = 10.0f;
+	EXPECT_EQ(PropertyTemplateRules::PathReputationMultiplier(paths), 1.0f);
+	paths[1].pathVersion = 8;
+	EXPECT_EQ(PropertyTemplateRules::PathReputationMultiplier(paths), 10.0f);
+}

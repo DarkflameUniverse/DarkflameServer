@@ -127,3 +127,17 @@ TEST_F(PropertyVendorComponentTests, TheTemplatesBuilderAchievementMustBeFinishe
 	Load(R"(<m id="268" cct="1" cts="1000"/>)", "");
 	EXPECT_TRUE(vendor->MayRent(*player));
 }
+
+// Renting without the template's builder achievement is answered with code 9 (missing the required achievement)
+TEST_F(PropertyVendorComponentTests, RentingWithoutTheBuilderAchievementIsRefusedWithCode9) {
+	CDPropertyTemplate row{};
+	row.id = 25999;
+	row.mapID = Game::zoneManager->GetZoneID().GetMapID();
+	row.achievementRequired = 1;
+	CDClientManager::GetEntriesMutable<CDPropertyTemplateTable>().push_back(row);
+	const auto packets = Capture([&] { vendor->OnBuyFromVendor(player.get(), true, 0, 1); });
+	ASSERT_EQ(packets.size(), 1u);
+	EXPECT_PACKET_EQ(FromHex(
+		"53 05 00 0c 00 00 00 00 33 22 11 00 00 40 00 00 ee 02 "
+		"00 00 00 00 09 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00", 336), FromCapture(packets[0]));
+}
