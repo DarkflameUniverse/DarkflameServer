@@ -273,3 +273,39 @@ TEST_F(EquipMessagesTests, AWornJetPackIsFoundAfterAWorldLoad) {
 	inventory->UpdateSlot("back", { jetPack->GetId(), JETPACK, 1, 1 });
 	EXPECT_EQ(inventory->FindEquippedJetPacks(), std::vector<uint32_t>{ 3569 });
 }
+
+// Equipping into one hand (special_r / special_l) unequips the other hand's item when either of them is two-handed
+TEST_F(EquipMessagesTests, ATwoHandedItemTakesBothHands) {
+	constexpr LOT SHIELD = 7001; // special_l
+	constexpr LOT STAFF = 7002; // special_r, two-handed
+	constexpr LOT BOW = 7003; // special_l, two-handed
+	RegisterLot(SHIELD, "special_l");
+	RegisterLot(STAFF, "special_r");
+	RegisterLot(BOW, "special_l");
+	CDClientManager::GetEntriesMutable<CDItemComponentTable>()[static_cast<uint32_t>(96000 + STAFF)].isTwoHanded = true;
+	CDClientManager::GetEntriesMutable<CDItemComponentTable>()[static_cast<uint32_t>(96000 + BOW)].isTwoHanded = true;
+
+	auto* const sword = Give(SWORD);
+	auto* const shield = Give(SHIELD);
+	sword->Equip();
+	shield->Equip();
+	EXPECT_TRUE(sword->IsEquipped()); // one-handed in both hands: both stay
+	EXPECT_TRUE(shield->IsEquipped());
+
+	auto* const staff = Give(STAFF);
+	staff->Equip();
+	EXPECT_TRUE(staff->IsEquipped());
+	EXPECT_FALSE(sword->IsEquipped()); // the same hand
+	EXPECT_FALSE(shield->IsEquipped()); // the other hand, the new item is two-handed
+
+	shield->Equip();
+	EXPECT_TRUE(shield->IsEquipped());
+	EXPECT_FALSE(staff->IsEquipped()); // the other hand's item is two-handed
+
+	auto* const bow = Give(BOW);
+	sword->Equip();
+	bow->Equip();
+	EXPECT_TRUE(bow->IsEquipped());
+	EXPECT_FALSE(sword->IsEquipped());
+	EXPECT_EQ(InventoryComponent::OtherHand("hair"), "");
+}

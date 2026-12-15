@@ -1151,6 +1151,24 @@ void InventoryComponent::UpdateSlot(const std::string& location, const EquippedI
 	m_Dirty = true;
 }
 
+void InventoryComponent::UnEquipOtherHand(const Item& item) {
+	const auto& location = item.GetInfo().equipLocation;
+	const auto other = OtherHand(location);
+	if (other.empty()) return;
+	const auto slot = m_Equipped.find(other);
+	if (slot == m_Equipped.end()) return;
+	auto* const otherItem = FindItemById(slot->second.id);
+	if (!otherItem) return;
+	// A two-handed item takes both hands, whichever of the two it is
+	if (item.GetInfo().isTwoHanded || otherItem->GetInfo().isTwoHanded) UnEquipItem(otherItem);
+}
+
+std::string InventoryComponent::OtherHand(const std::string& location) {
+	if (location == "special_r") return "special_l";
+	if (location == "special_l") return "special_r";
+	return "";
+}
+
 void InventoryComponent::RemoveSlot(const std::string& location) {
 	if (m_Equipped.find(location) == m_Equipped.end()) {
 		return;
@@ -1283,6 +1301,7 @@ void InventoryComponent::EquipItem(Item* item, const bool skipChecks) {
 	SendEquipState(*item, true);
 
 	UpdateSlot(item->GetInfo().equipLocation, ToEquippedItem(*item, true));
+	UnEquipOtherHand(*item);
 
 	ApplyBuff(item);
 
