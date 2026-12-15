@@ -1,5 +1,10 @@
 #include "ModularBuildComponent.h"
 
+#include "ObjectMessages.h"
+#include "PropertyBounds.h"
+
+#include <glm/gtc/quaternion.hpp>
+
 #include "BuildBorderComponent.h"
 #include "PropertyEditorComponent.h"
 #include "BuildingMessages.h"
@@ -27,6 +32,21 @@
 ModularBuildComponent::ModularBuildComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&ModularBuildComponent::MsgModularBuildFinish);
 	RegisterMsg(&ModularBuildComponent::MsgSetBuildMode);
+	RegisterMsg(&ModularBuildComponent::MsgCheckWithinBounds);
+}
+
+void ModularBuildComponent::LoadDataFromTemplate() {
+	if (m_ComponentID <= 0) return;
+	const auto* const build = CDClientManager::GetTable<CDModularBuildComponentTable>()->GetByID(static_cast<uint32_t>(m_ComponentID));
+	if (build) m_Border = build->border;
+}
+
+bool ModularBuildComponent::MsgCheckWithinBounds(GameMessages::CheckWithinBounds& msg) {
+	// The point in object space
+	const auto local = (msg.point - m_Parent->GetPosition()).RotateByQuaternion(glm::inverse(m_Parent->GetRotation()));
+	msg.bInBounds = PropertyBounds::PointInPolygonXZ(local, m_Border, &msg.fDistance);
+	msg.altMessage = BOUNDARY_MESSAGE;
+	return true;
 }
 
 bool ModularBuildComponent::MsgModularBuildFinish(GameMessages::NetGameMsgEvent<GameMessages::ModularBuildFinish>& event) {
