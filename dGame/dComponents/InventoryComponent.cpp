@@ -57,6 +57,7 @@
 #include "eItemType.h"
 #include "eUnequippableActiveType.h"
 #include "CppScripts.h"
+#include "ScriptComponent.h"
 #include "eMissionTaskType.h"
 #include "eStateChangeType.h"
 #include "eUseItemResponse.h"
@@ -1160,6 +1161,17 @@ void InventoryComponent::RemoveSlot(const std::string& location) {
 	m_Dirty = true;
 }
 
+namespace {
+	// An item object hears of its new world state first (the same message the clients get for the item)
+	void SendWorldState(Entity& object, const eObjectWorldState state) {
+		GameMessages::ChangeObjectWorldState change;
+		change.target = object.GetObjectID();
+		change.newState = state;
+		GameMessages::NetGameMsgEvent<GameMessages::ChangeObjectWorldState> event(change);
+		object.HandleMsg(event);
+	}
+}
+
 void InventoryComponent::EquipItem(Item* item, const bool skipChecks) {
 	if (!Inventory::IsValidItem(item->GetLot())) return;
 
@@ -1247,6 +1259,17 @@ void InventoryComponent::EquipItem(Item* item, const bool skipChecks) {
 
 	const auto lot = item->GetLot();
 
+	// The item's object hears of it first (EquipItem), and last (ItemEquipped)
+	auto* const object = LoadItemObject(*item);
+	if (object) {
+		SendWorldState(*object, eObjectWorldState::ATTACHED);
+		GameMessages::EquipItem equip;
+		equip.target = object->GetObjectID();
+		object->HandleMsg(equip);
+	}
+	const auto slot = m_Equipped.find(item->GetInfo().equipLocation);
+	const auto replaced = slot != m_Equipped.end() ? slot->second.id : LWOOBJID_EMPTY;
+
 	CheckItemSet(lot);
 
 	for (auto* set : m_Itemsets) {
@@ -1267,7 +1290,14 @@ void InventoryComponent::EquipItem(Item* item, const bool skipChecks) {
 
 	GenerateProxies(item);
 
-	EquipScripts(item);
+	if (object) {
+		GameMessages::ItemEquipped itemEquipped;
+		itemEquipped.target = object->GetObjectID();
+		itemEquipped.bIsEquipped = true;
+		itemEquipped.playerID = m_Parent->GetObjectID();
+		itemEquipped.otherObjectID = replaced;
+		object->HandleMsg(itemEquipped);
+	}
 
 	Game::entityManager->SerializeEntity(m_Parent);
 }
@@ -1281,6 +1311,14 @@ void InventoryComponent::UnEquipItem(Item* item) {
 
 	if (!Inventory::IsValidItem(lot)) {
 		return;
+	}
+
+	auto* const object = LoadItemObject(*item);
+	if (object) {
+		SendWorldState(*object, eObjectWorldState::INVENTORY);
+		GameMessages::UnEquipItem unequip;
+		unequip.target = object->GetObjectID();
+		object->HandleMsg(unequip);
 	}
 
 	CheckItemSet(lot);
@@ -1304,7 +1342,14 @@ void InventoryComponent::UnEquipItem(Item* item) {
 
 	RemoveItemSkills(item->GetLot());
 
-	UnequipScripts(item);
+	if (object) {
+		QueueItemObjectDelete(object->GetObjectID());
+		GameMessages::ItemEquipped itemEquipped;
+		itemEquipped.target = object->GetObjectID();
+		itemEquipped.bIsEquipped = false;
+		itemEquipped.playerID = m_Parent->GetObjectID();
+		object->HandleMsg(itemEquipped);
+	}
 
 	Game::entityManager->SerializeEntity(m_Parent);
 
@@ -1318,36 +1363,99 @@ void InventoryComponent::UnEquipItem(Item* item) {
 }
 
 
-void InventoryComponent::EquipScripts(Item* equippedItem) {
-	CDComponentsRegistryTable* compRegistryTable = CDClientManager::GetTable<CDComponentsRegistryTable>();
-	if (!compRegistryTable) return;
-	int32_t scriptComponentID = compRegistryTable->GetByIDAndType(equippedItem->GetLot(), eReplicaComponentType::SCRIPT, -1);
-	if (scriptComponentID > -1) {
-		CDScriptComponentTable* scriptCompTable = CDClientManager::GetTable<CDScriptComponentTable>();
-		CDScriptComponent scriptCompData = scriptCompTable->GetByID(scriptComponentID);
-		auto* itemScript = CppScripts::GetScript(m_Parent, scriptCompData.script_name);
-		if (!itemScript) {
-			LOG("null script?");
-		} else {
-			itemScript->OnFactionTriggerItemEquipped(m_Parent, equippedItem->GetId());
-		}
+bool InventoryComponent::NeedsItemObject(const LOT lot) {
+	auto* const registry = CDClientManager::GetTable<CDComponentsRegistryTable>();
+	for (const auto type : { eReplicaComponentType::SCRIPT, eReplicaComponentType::FACTION_TRIGGER, eReplicaComponentType::MODULE_ASSEMBLY, eReplicaComponentType::PROPERTY }) {
+		if (registry->GetByIDAndType(lot, type, -1) > -1) return true;
 	}
+	return false;
 }
 
-void InventoryComponent::UnequipScripts(Item* unequippedItem) {
-	CDComponentsRegistryTable* compRegistryTable = CDClientManager::GetTable<CDComponentsRegistryTable>();
-	if (!compRegistryTable) return;
-	int32_t scriptComponentID = compRegistryTable->GetByIDAndType(unequippedItem->GetLot(), eReplicaComponentType::SCRIPT, -1);
-	if (scriptComponentID > -1) {
-		CDScriptComponentTable* scriptCompTable = CDClientManager::GetTable<CDScriptComponentTable>();
-		CDScriptComponent scriptCompData = scriptCompTable->GetByID(scriptComponentID);
-		auto* itemScript = CppScripts::GetScript(m_Parent, scriptCompData.script_name);
-		if (!itemScript) {
-			LOG("null script?");
-		} else {
-			itemScript->OnFactionTriggerItemUnequipped(m_Parent, unequippedItem->GetId());
+Entity* InventoryComponent::GetItemObject(const LWOOBJID itemID) const {
+	if (!m_ItemObjects.contains(itemID)) return nullptr;
+	return Game::entityManager->GetEntity(itemID);
+}
+
+Entity* InventoryComponent::LoadItemObject(Item& item) {
+	const auto itemID = item.GetId();
+	if (auto* const existing = GetItemObject(itemID)) {
+		m_ItemObjects[itemID] = ++m_ItemObjectGeneration; // a pending delete no longer applies
+		return existing;
+	}
+	if (!NeedsItemObject(item.GetLot())) return nullptr;
+
+	// The client's config for an item object: the item's own, its owner, where it is and its subkey
+	EntityInfo info;
+	info.lot = item.GetLot();
+	info.pos = m_Parent->GetPosition();
+	info.rot = m_Parent->GetRotation();
+	info.settings = item.GetConfig();
+	info.settings.Insert<LWOOBJID>(u"owner", m_Parent->GetObjectID());
+	info.settings.Insert<bool>(u"equip", item.IsEquipped());
+	info.settings.Insert<bool>(u"inInventory", true);
+	info.settings.Insert<int32_t>(u"objectWorldState", static_cast<int32_t>(item.IsEquipped() ? eObjectWorldState::ATTACHED : eObjectWorldState::INVENTORY));
+	if (item.GetSubKey() != LWOOBJID_EMPTY) info.settings.Insert<LWOOBJID>(u"subkey", item.GetSubKey());
+	auto* const object = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, itemID);
+	if (!object) return nullptr;
+	object->SetInventoryItemObject(true);
+	object->SetOwnerOverride(m_Parent->GetObjectID());
+
+	// The item set stat trigger scripts run in C++ (ItemSetPassiveAbility): their Lua would fire the set skills twice
+	if (auto* const scriptComponent = object->GetComponent<ScriptComponent>()) {
+		auto* const registry = CDClientManager::GetTable<CDComponentsRegistryTable>();
+		const auto scriptID = registry->GetByIDAndType(item.GetLot(), eReplicaComponentType::SCRIPT, -1);
+		if (scriptID > -1) {
+			const auto& scriptName = CDClientManager::GetTable<CDScriptComponentTable>()->GetByID(scriptID).script_name;
+			if (ItemSetPassiveAbility::GetStatTriggerForScript(scriptName)) scriptComponent->SetScript(CppScripts::GetInvalidScript());
 		}
 	}
+	m_ItemObjects[itemID] = ++m_ItemObjectGeneration;
+	return object;
+}
+
+void InventoryComponent::QueueItemObjectDelete(const LWOOBJID itemID) {
+	const auto object = m_ItemObjects.find(itemID);
+	if (object == m_ItemObjects.end()) return;
+	auto* const entity = Game::entityManager->GetEntity(itemID);
+	// Module assembly and property items keep theirs
+	if (entity && (entity->HasComponent(eReplicaComponentType::MODULE_ASSEMBLY) || entity->HasComponent(eReplicaComponentType::PROPERTY))) return;
+	const auto generation = object->second;
+	m_Parent->AddCallbackTimer(ITEM_OBJECT_DELETE_DELAY, [this, itemID, generation]() {
+		const auto pending = m_ItemObjects.find(itemID);
+		if (pending == m_ItemObjects.end() || pending->second != generation) return;
+		DestroyItemObject(itemID);
+	});
+}
+
+void InventoryComponent::DestroyItemObject(const LWOOBJID itemID) {
+	if (m_ItemObjects.erase(itemID) == 0 || !Game::entityManager) return;
+	if (auto* const entity = Game::entityManager->GetEntity(itemID)) Game::entityManager->DestroyEntity(entity);
+}
+
+void InventoryComponent::StartEquippedItems() {
+	const auto equipped = m_Equipped;
+	for (const auto& equippedItem : equipped | std::views::values) {
+		auto* const item = FindItemById(equippedItem.id);
+		if (!item) continue;
+		auto* const object = LoadItemObject(*item);
+		if (!object) continue;
+		SendWorldState(*object, eObjectWorldState::ATTACHED);
+		GameMessages::EquipItem equip;
+		equip.target = object->GetObjectID();
+		equip.bImmediate = true;
+		object->HandleMsg(equip);
+		GameMessages::EquippedItemStartup startup;
+		startup.target = object->GetObjectID();
+		startup.playerID = m_Parent->GetObjectID();
+		startup.itemID = item->GetId();
+		object->HandleMsg(startup);
+		GameMessages::ItemEquipped itemEquipped;
+		itemEquipped.target = object->GetObjectID();
+		itemEquipped.bIsEquipped = true;
+		itemEquipped.playerID = m_Parent->GetObjectID();
+		object->HandleMsg(itemEquipped);
+	}
+	m_InventoryReady = true;
 }
 
 void InventoryComponent::HandlePossession(Item* item) {
@@ -1730,6 +1838,10 @@ void InventoryComponent::SetNPCItems(const std::vector<LOT>& items) {
 }
 
 InventoryComponent::~InventoryComponent() {
+	// The item objects go with their owner
+	const auto itemObjects = m_ItemObjects;
+	for (const auto& itemID : itemObjects | std::views::keys) DestroyItemObject(itemID);
+
 	for (const auto& inventory : m_Inventories) {
 		delete inventory.second;
 	}
