@@ -2,13 +2,20 @@
 
 // Custom Classes
 #include "CDTable.h"
-#include <unordered_map>
-#include <unordered_set>
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
 
-typedef uint64_t BehaviorParameterHash;
-typedef float BehaviorParameterValue;
+// One BehaviorParameter row. The table is kept as these rows sorted by behavior and parameter (12 bytes a row; a
+// hash map of the 220k rows took about 9 MB per world).
+struct CDBehaviorParameter {
+	uint32_t behaviorID;
+	uint16_t parameterID; //!< Index into the table's parameter names
+	float value;
+};
 
-class CDBehaviorParameterTable : public CDTable<CDBehaviorParameterTable, std::unordered_map<BehaviorParameterHash, BehaviorParameterValue>> {
+class CDBehaviorParameterTable : public CDTable<CDBehaviorParameterTable, std::vector<CDBehaviorParameter>> {
 public:
 	void LoadValuesFromDatabase();
 

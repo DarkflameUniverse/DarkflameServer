@@ -1,5 +1,7 @@
 set(DGAMETEST_SOURCES
 	"GameDependencies.cpp"
+	"CDClientMemoryBenchmark.cpp"
+	"CDBehaviorParameterTableTests.cpp"
 	"LoaderSnapshotTests.cpp"
 	"GuildManagerTests.cpp"
 	"ChatTeamsTests.cpp"
