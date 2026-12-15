@@ -923,9 +923,9 @@ void Lua::Object::Push(lua_State* L, LWOOBJID id) {
 	lua_setmetatable(L, -2);
 }
 
+// No object is the empty proxy (ID 0), not nil
 void Lua::Object::Push(lua_State* L, const Entity* entity) {
-	if (!entity) lua_pushnil(L);
-	else Push(L, entity->GetObjectID());
+	Push(L, entity ? entity->GetObjectID() : LWOOBJID_EMPTY);
 }
 
 std::optional<LWOOBJID> Lua::Object::ToID(lua_State* L, int32_t index) {

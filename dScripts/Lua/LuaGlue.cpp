@@ -146,9 +146,9 @@ void Lua::Glue::PushObject(lua_State* L, const Entity* value) {
 	Lua::Object::Push(L, value);
 }
 
+// An empty ID is still a proxy, as the client pushes it: GetID() gives "0" and Exists() false
 void Lua::Glue::PushObject(lua_State* L, LWOOBJID value) {
-	if (value == LWOOBJID_EMPTY) lua_pushnil(L);
-	else Lua::Object::Push(L, value);
+	Lua::Object::Push(L, value);
 }
 
 void Lua::Glue::PushObject(lua_State* L, const std::vector<LWOOBJID>& value) {

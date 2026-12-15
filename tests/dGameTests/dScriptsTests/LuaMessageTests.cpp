@@ -1703,7 +1703,7 @@ TEST_F(LuaMessageTests, ObjectGettersAndArmorFaction) {
 	Call(*script, R"(
 local child = GAMEOBJ:GetObjectByID('1152921504606847080')
 self:SetVar("parent", child:GetParentObj().objIDParent:GetID())
-self:SetVar("noParent", self:GetParentObj().objIDParent == nil)
+self:SetVar("noParent", not self:GetParentObj().objIDParent:Exists())
 self:SetVar("rebuild", self:GetRebuildState{}.iState)
 self:SetVar("possessor", self:GetPossessor().possessorID:GetID())
 self:SetVar("maxArmor", self:GetMaxArmor{}.armor)
@@ -1945,7 +1945,7 @@ self:SetVar("bounced", player:BouncePlayer{ niDestPt = { x = 1, y = 2, z = 3 }, 
 player:PlayCinematic{ pathName = "binoc_1", leadIn = 0.5, lockPlayer = false, bSendServerNotify = true }
 local state = self:PropertyGetState{}
 self:SetVar("rented", state.rented)
-self:SetVar("owner", state.ownerID == nil)
+self:SetVar("owner", state.ownerID:GetID() == "0")
 self:SetVar("controlled", GAMEOBJ:GetControlledID():Exists())
 )");
 	});
@@ -2103,7 +2103,7 @@ TEST_F(LuaMessageTests, PetQueriesAndNotifyPet) {
 		Call(*script, R"(
 local player = GAMEOBJ:GetObjectByID('1152921504606847072')
 local isPet = self:GetIsPet()
-self:SetVar("isPet", tostring(isPet.bIsPet) .. "," .. tostring(isPet.bIsWild) .. "," .. tostring(isPet.OwnerID == nil))
+self:SetVar("isPet", tostring(isPet.bIsPet) .. "," .. tostring(isPet.bIsWild) .. "," .. tostring(isPet.OwnerID:GetID() == "0"))
 self:SetVar("playerIsPet", player:GetIsPet().bIsPet)
 self:SetVar("wild", self:IsPetWild().bIsPetWild)
 self:SetVar("states", tostring(self:GetPetHasState{ iStateType = 6 }.bHasState) .. "," .. tostring(self:GetPetHasState{ iStateType = 5 }.bHasState))
@@ -3333,7 +3333,7 @@ TEST_F(LuaMessageTests, SetParentObjToSelfLeavesTheParent) {
 	const std::string get = "GAMEOBJ:GetObjectByID('" + std::to_string(child.GetObjectID()) + "')";
 	Call(*script, "self:SetVar('before', 'p ' .. " + get + ":GetParentObj().objIDParent:GetID())");
 	Call(*script, get + ":SetParentObj{ bSetToSelf = true }");
-	Call(*script, "self:SetVar('after', " + get + ":GetParentObj().objIDParent == nil)");
+	Call(*script, "self:SetVar('after', " + get + ":GetParentObj().objIDParent:GetID() == '0')");
 	Game::entityManager->_removeEntity(child.GetObjectID());
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"before"), GeneralUtils::ASCIIToUTF16("p " + std::to_string(OTHER)));
@@ -3597,7 +3597,7 @@ TEST_F(LuaMessageTests, GetPossessedObjectAndPossessObject) {
 	auto* const possessor = player->AddComponent<PossessorComponent>(-1);
 	auto* const script = Attach("L_Possess", "x = 1\n");
 	ASSERT_NE(script, nullptr);
-	Call(*script, R"(self:SetVar("none", GAMEOBJ:GetObjectByID('1152921504606847072'):GetPossessedObject().possessedObject == nil))");
+	Call(*script, R"(self:SetVar("none", GAMEOBJ:GetObjectByID('1152921504606847072'):GetPossessedObject().possessedObject:GetID() == "0"))");
 	possessor->SetPossessable(OTHER);
 	Call(*script, R"(
 local player = GAMEOBJ:GetObjectByID('1152921504606847072')
@@ -4064,13 +4064,13 @@ TEST_F(LuaMessageTests, GetEnemyLootTagIsTheFirstPlayerToDamageIt) {
 	destroyable->SetHealth(100);
 	auto* const script = Attach("L_GetEnemyLootTag", "x = 1\n");
 	ASSERT_NE(script, nullptr);
-	// No owner yet: nil, as every empty object the engine answers
-	Call(*script, R"(self:SetVar("before", tostring(self:GetEnemyLootTag().enemyID)))");
+	// No owner yet: the empty object (ID 0, not there), which the ape script's GetID() takes
+	Call(*script, R"(self:SetVar("before", "id " .. self:GetEnemyLootTag().enemyID:GetID() .. " " .. tostring(self:GetEnemyLootTag().enemyID:Exists())))");
 	destroyable->Damage(1, other->GetObjectID()); // not a player
 	destroyable->Damage(1, player->GetObjectID());
 	Call(*script, R"(self:SetVar("after", "id " .. self:GetEnemyLootTag().enemyID:GetID()))");
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
-	EXPECT_EQ(object->GetVar<std::u16string>(u"before"), u"nil");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"before"), u"id 0 false");
 	EXPECT_EQ(object->GetVar<std::u16string>(u"after"), u"id 1152921504606847072");
 	EXPECT_EQ(destroyable->GetLootTagOwner(), player->GetObjectID());
 }
@@ -4148,4 +4148,17 @@ TEST_F(LuaMessageTests, SetShootingGalleryReticuleEffectReachesTheClients) {
 	effect.cooldownType = u"sgCoolDownSmall";
 	EXPECT_PACKET_EQ(StructPacket(effect), PacketTestUtils::FromCapture(sent[0]));
 	EXPECT_EQ(sent[0].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
+}
+
+// An empty object is a proxy, as the client gives one: GetID() "0", Exists() false; text that is no ID gives it too
+TEST_F(LuaMessageTests, AnEmptyObjectIsAProxy) {
+	auto* const script = Attach("L_EmptyObject", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local none = self:GetParentObj().objIDParent
+local junk = GAMEOBJ:GetObjectByID("not an id")
+self:SetVar("empty", type(none) .. " " .. none:GetID() .. " " .. tostring(none:Exists()) .. " " .. junk:GetID() .. " " .. tostring(junk:Exists()))
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"empty"), u"userdata 0 false 0 false");
 }

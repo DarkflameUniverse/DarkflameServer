@@ -50,14 +50,10 @@ namespace {
 		return 1;
 	}
 
-	// GAMEOBJ:GetObjectByID(id): the object's proxy (an ID as text, as GetID gives it, or a proxy)
+	// GAMEOBJ:GetObjectByID(id): the object's proxy (an ID as text, as GetID gives it, or a proxy). Text that is no
+	// ID gives the empty proxy (ID 0, Exists() false), as the client parses it
 	int GetObjectByID(lua_State* L) {
-		const auto id = Lua::Object::ToID(L, 2);
-		if (!id) {
-			lua_pushnil(L);
-			return 1;
-		}
-		Lua::Object::Push(L, *id);
+		Lua::Object::Push(L, Lua::Object::ToID(L, 2).value_or(LWOOBJID_EMPTY));
 		return 1;
 	}
 
