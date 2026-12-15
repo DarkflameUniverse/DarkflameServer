@@ -314,19 +314,16 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   property) is built on as a whole: its property data carries size code 1 (entire zone), where the client checks no
   build bounds, and the server places models anywhere there too. Other properties now send their template's type and
   size code (0 for every stock property, as before; DownloadPropertyData's zoneCode is renamed sizeCode). A Headspace
-  has no zone script, so while nobody owns it its plaque puts up the plaque vendor (9628) where it stands, in the
-  PropertyVendor group, and takes it down when it is rented; the normal claim, rent and build flow then works. The
-  plot's path and build height the server checks are now the loaded map's, not the zone file's world ID. The maps and
+  is never rented, so the server puts up no rental vendor there; the map's own plaque (3315) is the property object.
+  Claiming an unclaimed Headspace (owned outright on the first entry) is still to come. The plot's path and build height the server checks are now the loaded map's, not the zone file's world ID. The maps and
   their template rows are not in the client, so a server only has these zones with them installed.
 * **Headspace picker (2026-12-14):** the client's HomeSpaceCustomizationConfirm window (five slots of a Headspace's
   name and picture) is opened by the server with the UI message StartHomeSpaceCustomization: by a Headspace's launcher
-  for a player who has no Headspace yet (others get the property menu), and by the plaque vendor of an unclaimed
-  Headspace. It lists the Headspace maps of the PropertyTemplate rows (type 3) the server can load, in template order,
+  for a player who has no Headspace yet (others get the property menu). It lists the Headspace maps of the PropertyTemplate rows (type 3) the server can load, in template order,
   with the one at hand first, five at most; each slot's name is its zone's display name from the client's locale.
   The window answers with MessageBoxRespond to the player (identifier HomeSpaceCustomizationConfirmed, iButton 1 and
-  the chosen map ID, or 0 for Cancel). OK at a launcher sends the player's rocket to their own instance of that
-  Headspace; at the vendor, the Headspace they stand in opens the rental window and another one sends them to their
-  own instance of it. Cancel does nothing (at a launcher the rocket is put away). The stock client does not list the
+  the chosen map ID, or 0 for Cancel). OK sends the player's rocket to their own instance of that Headspace; Cancel puts
+  the rocket away. The stock client does not list the
   window in hud.xml and its buttons send nothing the server hears, so it needs a modded window, a hud.xml entry and
   the slot pictures in res/textures/ui/homespace. Without them the window does not open, so a player with no
   Headspace gets no menu at a Headspace launcher; the Headspace maps are not in the stock client either.
