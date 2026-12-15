@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <optional>
 #include <set>
 
 #include "Component.h"
@@ -38,6 +39,13 @@ public:
 	// The player left the property browser without launching (FireEventServerSide "CancelLaunch"): the rocket that
 	// OnRequestUse put in their hands is taken off again
 	static void CancelLaunch(Entity& player);
+
+	// Whether this entrance leads to a Headspace (its map's PropertyTemplate row has type 3)
+	bool IsHeadspaceEntrance() const;
+
+	// The Headspace picker this entrance showed was answered: the player's rocket goes to the chosen Headspace (their
+	// own instance of it); a Cancel takes the rocket off again, as leaving the property menu does
+	void OnHeadspacePicked(Entity& player, std::optional<LWOMAPID> chosen);
 
 	// True when the property browser asked for the friends list (the reply's wasFriends says so)
 	static bool IsFriendsSort(int32_t sortMethod);

@@ -49,6 +49,7 @@
 #include "MessageType/Game.h"
 #include "PlayerMessages.h"
 #include <ctime>
+#include <utility>
 #include <algorithm>
 #include <cmath>
 #include <ranges>
@@ -59,6 +60,7 @@
 #include "PetCreatorComponent.h"
 #include "ActivityMessages.h"
 #include "ObjectMessages.h"
+#include "HeadspacePicker.h"
 #include "LeaderboardManager.h"
 #include "ScriptedActivityComponent.h"
 #include "MissionComponent.h"
@@ -139,6 +141,7 @@ CharacterComponent::CharacterComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&CharacterComponent::MsgGetFactionTokenType);
 	RegisterMsg(&CharacterComponent::MsgSmashedObject);
 	RegisterMsg(&CharacterComponent::MsgCheckSmashchainOverride);
+	RegisterMsg(&CharacterComponent::MsgMessageBoxRespond);
 }
 
 bool CharacterComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
@@ -1896,5 +1899,20 @@ bool CharacterComponent::MsgTransferToLastNonInstance(GameMessages::TransferToLa
 
 bool CharacterComponent::MsgGetCurrency(GameMessages::GetCurrency& msg) {
 	msg.currency = GetCoins();
+	return true;
+}
+
+void CharacterComponent::SetHeadspacePicker(const LWOOBJID source, std::vector<LWOMAPID> maps) {
+	m_HeadspacePickerSource = source;
+	m_HeadspacePickerMaps = std::move(maps);
+}
+
+bool CharacterComponent::MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event) {
+	if (!HeadspacePicker::IsAnswer(event.msg) || !event.SenderIsTarget(m_Parent)) return false;
+	if (m_HeadspacePickerSource == LWOOBJID_EMPTY) return false;
+
+	const auto source = std::exchange(m_HeadspacePickerSource, LWOOBJID_EMPTY);
+	const auto offered = std::exchange(m_HeadspacePickerMaps, {});
+	HeadspacePicker::Answer(*m_Parent, source, HeadspacePicker::ChosenMap(event.msg, offered));
 	return true;
 }

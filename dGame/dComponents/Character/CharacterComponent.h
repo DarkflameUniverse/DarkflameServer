@@ -19,6 +19,7 @@
 #include "eInventoryType.h"
 #include <optional>
 #include <chrono>
+#include <vector>
 #include <limits>
 
 struct ObjectLoadState;
@@ -58,6 +59,7 @@ namespace GameMessages {
 	struct VerifyAck;
 	struct ModularAssemblyNIFCompleted;
 	struct PlayerLoaded;
+	struct MessageBoxRespond;
 }
 
 /**
@@ -593,7 +595,19 @@ public:
 	int32_t GetSmashChainID() const { return m_ActiveSmashChain ? m_ActiveSmashChain->id : 0; }
 	int32_t GetSmashChainLevel() const { return m_ActiveSmashChainLevel; }
 	float GetSmashChainProgress() const { return m_ActiveSmashChainProgress; }
+
+	// The Headspace picker (HeadspacePicker) open for this player: the object that showed it and the maps it offered.
+	// Session state only; LWOOBJID_EMPTY when none is open.
+	void SetHeadspacePicker(LWOOBJID source, std::vector<LWOMAPID> maps);
+	LWOOBJID GetHeadspacePickerSource() const noexcept { return m_HeadspacePickerSource; }
+	const std::vector<LWOMAPID>& GetHeadspacePickerMaps() const noexcept { return m_HeadspacePickerMaps; }
 private:
+	LWOOBJID m_HeadspacePickerSource = LWOOBJID_EMPTY;
+	std::vector<LWOMAPID> m_HeadspacePickerMaps;
+
+	// The picker's OK or Cancel (MessageBoxRespond HomeSpaceCustomizationConfirmed), from the player that sent it to
+	// themselves while a picker is open: the object that showed it acts on the answer, once
+	bool MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event);
 
 	// Messages a client sends that nothing is done with (the leaderboard summary is only ever sent to a client)
 	bool MsgSendActivitySummaryLeaderboardData(GameMessages::NetGameMsgEvent<GameMessages::SendActivitySummaryLeaderboardData>& event);

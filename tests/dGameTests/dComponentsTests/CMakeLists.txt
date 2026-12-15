@@ -63,6 +63,7 @@ set(DCOMPONENTS_TESTS
 	"BuildingReceivedTests.cpp"
 	"BBBSessionTests.cpp"
 	"PropertyReceivedTests.cpp"
+	"HeadspacePickerTests.cpp"
 	"HeadspaceVendorTests.cpp"
 	"PropertyReputationTickTests.cpp"
 	"ControlBehaviorTests.cpp"

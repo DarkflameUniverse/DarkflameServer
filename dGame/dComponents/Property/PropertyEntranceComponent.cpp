@@ -2,6 +2,10 @@
 #include "ObjectMessages.h"
 
 #include "CDPropertyEntranceComponentTable.h"
+#include "CDClientManager.h"
+#include "CDPropertyTemplateTable.h"
+#include "HeadspacePicker.h"
+#include "PropertyTemplateRules.h"
 
 #include "Character.h"
 #include "Database.h"
@@ -44,6 +48,13 @@ bool PropertyEntranceComponent::OnRequestUse(GameMessages::RequestUseEvent& even
 	auto* rocket = entity->GetComponent<CharacterComponent>()->RocketEquip(entity);
 	if (!rocket) return true;
 
+	// A player with no Headspace picks one first; the property menu is for visiting theirs and their friends'
+	const auto* const character = entity->GetCharacter();
+	if (IsHeadspaceEntrance() && character && !HeadspacePicker::OwnsHeadspace(character->GetPropertyCloneID()) &&
+		HeadspacePicker::Show(*entity, *m_Parent, m_MapID)) {
+		return true;
+	}
+
 	ShowMenuTo(*entity);
 	GameMessages::PropertyEntranceBegin msg;
 	msg.target = m_Parent->GetObjectID();
@@ -79,6 +90,25 @@ bool PropertyEntranceComponent::MsgEnterProperty1(GameMessages::NetGameMsgEvent<
 void PropertyEntranceComponent::CancelLaunch(Entity& player) {
 	auto* const characterComponent = player.GetComponent<CharacterComponent>();
 	if (characterComponent) characterComponent->RocketUnEquip(&player);
+}
+
+bool PropertyEntranceComponent::IsHeadspaceEntrance() const {
+	return PropertyTemplateRules::IsHeadspace(CDClientManager::GetTable<CDPropertyTemplateTable>()->GetByMapID(m_MapID).type);
+}
+
+void PropertyEntranceComponent::OnHeadspacePicked(Entity& player, const std::optional<LWOMAPID> chosen) {
+	if (!chosen) {
+		CancelLaunch(player);
+		return;
+	}
+
+	auto* const launcher = m_Parent->GetComponent<RocketLaunchpadControlComponent>();
+	const auto* const character = player.GetCharacter();
+	if (!launcher || !character) return;
+
+	const LWOCLONEID cloneId = character->GetPropertyCloneID();
+	launcher->SetSelectedCloneId(player.GetObjectID(), cloneId);
+	launcher->Launch(&player, *chosen, cloneId);
 }
 
 bool PropertyEntranceComponent::IsFriendsSort(const int32_t sortMethod) {
