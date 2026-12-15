@@ -256,6 +256,9 @@ public:
 	 */
 	Item* FindItemById(LWOOBJID id) const;
 
+	// The other hand's equip location for special_r / special_l, empty for any other location
+	static std::string OtherHand(const std::string& location);
+
 	/**
 	 * The LOT of an item in this inventory, or of one of the last items consumed (the client may send
 	 * ClientItemConsumed before the cast of the item's skill); LOT_NULL when neither
@@ -606,6 +609,8 @@ public:
 	~InventoryComponent() override;
 
 private:
+	// Equipping into one hand unequips the other hand's item when either of the two is two-handed
+	void UnEquipOtherHand(const Item& item);
 	/**
 	 * The key is the inventory the group belongs to, the value maps' key is the id for the group.
 	 * This is only used for bricks and model inventories.

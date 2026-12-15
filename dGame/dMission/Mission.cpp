@@ -490,6 +490,11 @@ void Mission::Catchup() {
 	}
 }
 
+LOT Mission::ChosenReward() const {
+	// Only a choice reward mission gives just the picked item; any other gives every reward item
+	return GetClientInfo().isChoiceReward ? m_Reward : 0;
+}
+
 bool Mission::CanReceiveAllRewards(const LOT chosenReward) const {
 	if (IsComplete()) return false;
 
@@ -506,7 +511,7 @@ bool Mission::CanReceiveAllRewards(const LOT chosenReward) const {
 			{ info.reward_item3, info.reward_item3_count }, { info.reward_item4, info.reward_item4_count } } };
 	std::vector<std::pair<LOT, uint32_t>> items;
 	for (const auto& [lot, count] : rewards) {
-		if (lot == LOT_NULL || (chosenReward != -1 && lot != chosenReward)) continue;
+		if (lot == LOT_NULL || (info.isChoiceReward && chosenReward > 0 && lot != chosenReward)) continue;
 		items.emplace_back(lot, static_cast<uint32_t>(std::max(count, 1)));
 	}
 
@@ -631,7 +636,7 @@ void Mission::YieldRewards() {
 		for (const auto& pair : items) {
 			// Some missions reward zero of an item and so they must be allowed through this clause,
 			// hence pair.second < 0 instead of pair.second <= 0.
-			if (pair.second < 0 || (m_Reward > 0 && pair.first != m_Reward)) {
+			if (pair.second < 0 || (ChosenReward() > 0 && pair.first != ChosenReward())) {
 				continue;
 			}
 
@@ -659,7 +664,7 @@ void Mission::YieldRewards() {
 	for (const auto& pair : items) {
 		// Some missions reward zero of an item and so they must be allowed through this clause,
 		// hence pair.second < 0 instead of pair.second <= 0.
-		if (pair.second < 0 || (m_Reward > 0 && pair.first != m_Reward)) {
+		if (pair.second < 0 || (ChosenReward() > 0 && pair.first != ChosenReward())) {
 			continue;
 		}
 

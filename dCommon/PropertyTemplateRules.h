@@ -35,6 +35,16 @@ namespace PropertyTemplateRules {
 		return missions[achievementRequired - 1];
 	}
 
+	// The reputation multiplier of a level's property path (the first one), 1 when there is none or the path's version
+	// has no multiplier
+	inline float PathReputationMultiplier(const std::vector<Path>& paths) {
+		for (const auto& path : paths) {
+			if (path.pathType != PathType::Property) continue;
+			return path.pathVersion >= 7 ? path.property.repMultiplier : 1.0f;
+		}
+		return 1.0f;
+	}
+
 	// The PropertyTemplate values a level's property path also has (the path is what the row was made from)
 	struct TemplateValues {
 		uint32_t sizeCode{};

@@ -90,7 +90,7 @@ bool PropertyVendorComponent::MsgBuyFromVendor(GameMessages::NetGameMsgEvent<Gam
 
 void PropertyVendorComponent::OnBuyFromVendor(Entity* originator, const bool confirmed, const LOT lot, const uint32_t count) {
 	if (!MayRent(*originator)) {
-		LOG("Player %llu rents a property without mission %u", originator->GetObjectID(), GetRequiredMission());
+		LOG("Player %llu rents a property without its required mission or builder achievement", originator->GetObjectID());
 		GameMessages::PropertyRentalResponse refused;
 		refused.target = m_Parent->GetObjectID();
 		refused.code = RENTAL_MISSING_ACHIEVEMENT;

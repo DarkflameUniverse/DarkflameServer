@@ -61,6 +61,10 @@ public:
 	// Spawned by a choice build for its player (the level config is_ChoiceBuild): no activator, the build starts at once
 	bool IsChoiceBuild() const noexcept { return m_IsChoiceBuild; }
 
+	// A single build the player already built (their flag is set): its activator is gone for them
+	bool IsSingleBuildDoneFor(const Entity& player) const;
+	int32_t GetSingleBuildFlag() const noexcept { return m_SingleBuild ? m_SingleBuildFlag : 0; }
+
 	/**
 	 * A client let go of the quickbuild: the player it names must be the player that sent it, and must not be
 	 * cancelling a build another player is doing.
@@ -432,6 +436,12 @@ private:
 	 * A choice build's pick (is_ChoiceBuild): sent in the construction, with the reset time after it
 	 */
 	bool m_IsChoiceBuild = false;
+
+	// quickbuild_single_build: completing it sets the player flag (for the builder, or each player when shared) and
+	// that player can't build it again
+	bool m_SingleBuild = false;
+	int32_t m_SingleBuildFlag = 0;
+	bool m_SingleBuildShared = false;
 
 	/**
 	 * Currently unused

@@ -1,5 +1,6 @@
 #include "Game.h"
 #include "Level.h"
+#include "FeatureGatingRules.h"
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -136,6 +137,23 @@ void Level::LoadSceneObjects(const std::vector<SceneObject>& objects) {
 	gating.minor =
 		GeneralUtils::TryParse<int32_t>(Game::config->GetValue("version_minor")).value_or(ClientVersion::minor);
 
+	// The events the server announces (event_1..event_8 in the login response)
+	std::vector<std::string> events;
+	for (const auto* const key : { "event_1", "event_2", "event_3", "event_4", "event_5", "event_6", "event_7", "event_8" }) events.push_back(Game::config->GetValue(key));
+	const auto enabled = [&](const std::string_view name) {
+		for (const auto& event : events) {
+			if (!event.empty() && event == name) return true;
+		}
+		gating.featureName = std::string(name);
+		return featureGatingTable->FeatureUnlocked(gating);
+	};
+	const auto featureVersion = [&](const std::string_view name) -> std::optional<FeatureGatingRules::Version> {
+		for (const auto& row : featureGatingTable->Query([name](const CDFeatureGating& entry) { return entry.featureName == name; })) {
+			return FeatureGatingRules::Version{ row.major, row.current, row.minor };
+		}
+		return std::nullopt;
+	};
+
 	const auto zoneControlObject = Game::zoneManager->GetZoneControlObject();
 	DluAssert(zoneControlObject != nullptr);
 	for (const auto& obj : objects) {
@@ -149,30 +167,24 @@ void Level::LoadSceneObjects(const std::vector<SceneObject>& objects) {
 		// We should never have more than 1 zone control object, and the client never loads a scene object of LOT 1 (the
 		// player; ReadLvlObjectData)
 		bool skipLoadingObject = obj.lot == zoneControlObject->GetLOT() || obj.lot == 1;
+		FeatureGatingRules::Config gatingConfig;
 		for (const auto& data : obj.settings | std::views::values) {
 			if (!data) continue;
-			if (data->GetKey() == u"gatingOnFeature") {
-				gating.featureName = data->GetValueAsString();
-				if (gating.featureName == Game::config->GetValue("event_1")) continue;
-				else if (gating.featureName == Game::config->GetValue("event_2")) continue;
-				else if (gating.featureName == Game::config->GetValue("event_3")) continue;
-				else if (gating.featureName == Game::config->GetValue("event_4")) continue;
-				else if (gating.featureName == Game::config->GetValue("event_5")) continue;
-				else if (gating.featureName == Game::config->GetValue("event_6")) continue;
-				else if (gating.featureName == Game::config->GetValue("event_7")) continue;
-				else if (gating.featureName == Game::config->GetValue("event_8")) continue;
-				else if (!featureGatingTable->FeatureUnlocked(gating)) {
-					// The feature is not unlocked, so we can skip loading this object
-					skipLoadingObject = true;
-					break;
-				}
-			}
-			// If this is a client only object, we can skip loading it
-			if (data->GetKey() == u"loadOnClientOnly") {
-				skipLoadingObject |= GeneralUtils::TryParse(data->GetValueAsString(), false);
-				break;
-			}
+			const auto& key = data->GetKey();
+			if (key == u"gatingOnFeature") gatingConfig.onFeature = data->GetValueAsString();
+			else if (key == u"gatingOffFeature") gatingConfig.offFeature = data->GetValueAsString();
+			else if (key == u"gatingEvents") {
+				gatingConfig.events = data->GetValueAsString();
+				gatingConfig.hasEvents = true;
+			} else if (key == u"gatingEventsOn") gatingConfig.eventsOn = GeneralUtils::TryParse(data->GetValueAsString(), false);
+			else if (key == u"gatingMajorReleaseID") {
+				gatingConfig.hasLegacy = true;
+				if (data->GetValueType() == LDF_TYPE_S32) gatingConfig.majorRelease = static_cast<LDFData<int32_t>*>(data.get())->GetValue();
+			} else if (key == u"gatingValidInternal" || key == u"gatingGameReleaseID" || key == u"gatingHolidayEventID") gatingConfig.hasLegacy = true;
+			// A client only object is not made on the server
+			else if (key == u"loadOnClientOnly") skipLoadingObject |= GeneralUtils::TryParse(data->GetValueAsString(), false);
 		}
+		if (!skipLoadingObject && !FeatureGatingRules::Passes(gatingConfig, enabled, featureVersion)) skipLoadingObject = true;
 
 		if (skipLoadingObject) {
 			continue;
@@ -195,6 +207,8 @@ void Level::LoadSceneObjects(const std::vector<SceneObject>& objects) {
 			info.pos = obj.position;
 			info.rot = obj.rotation;
 			info.settings = obj.settings;
+			// The client drops the legacy gating keys once it has checked them
+			for (const auto* const key : { u"gatingValidInternal", u"gatingMajorReleaseID", u"gatingGameReleaseID", u"gatingHolidayEventID" }) info.settings.Erase(key);
 			info.scale = obj.scale;
 			info.scene = m_SceneID;
 			Game::entityManager->CreateEntity(info);
