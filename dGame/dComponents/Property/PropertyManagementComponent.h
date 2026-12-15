@@ -350,6 +350,8 @@ public:
 	// Players in build mode here now
 	size_t GetBuilderCount() const noexcept { return builders.size(); }
 private:
+	// Logs where the zone's property path differs from its PropertyTemplate row (which the server uses)
+	static void LogPropertyPathMismatches(uint32_t mapId);
 	// Sends the property's data to one player; a player who can build is told they own it, which is the client's only
 	// check before editing (the owner's name stays the owner's)
 	void SendPropertyData(const Entity& player, const GameMessages::DownloadPropertyData& message);
