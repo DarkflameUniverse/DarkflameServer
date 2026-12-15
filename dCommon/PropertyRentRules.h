@@ -107,6 +107,14 @@ namespace PropertyRentRules {
 		return { eOutcome::UNPAID, 0, dueFrom, now >= dueFrom + std::max<int64_t>(grace, 0) };
 	}
 
+	// The day of the month (UTC) a due date falls on; 0 for none
+	inline uint32_t DayOfMonth(const int64_t due) {
+		if (due <= 0) return 0;
+		using namespace std::chrono;
+		const year_month_day date{ floor<days>(sys_seconds{ seconds{ due } }) };
+		return static_cast<uint32_t>(date.day());
+	}
+
 	// Whether an unpaid property must be private: rent that was due (a charge was attempted) and the grace period is over
 	inline bool IsOverdue(const std::optional<Rate>& rate, int64_t due, int64_t now, int64_t grace) {
 		return rate && rate->price > 0 && due > 0 && now >= due + std::max<int64_t>(grace, 0);

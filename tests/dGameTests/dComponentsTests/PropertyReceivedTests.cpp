@@ -60,7 +60,8 @@ protected:
 	void SetUp() override {
 		SetUpDependencies();
 		CDClientDatabase::Connect(":memory:");
-		CDClientDatabase::ExecuteDML("CREATE TABLE PropertyTemplate (id INTEGER, mapID INTEGER, path TEXT);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE PropertyTemplate (id INTEGER, mapID INTEGER, path TEXT, spawnName TEXT, minimumPrice INTEGER, rentDuration INTEGER, durationType INTEGER, reputationPerMinute INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE PropertyEntranceComponent (mapID INTEGER, propertyName TEXT);");
 		info.lot = 1; // a player
 		owner = std::make_unique<Entity>(OWNER, info);
 		owner->AddComponent<PropertyEditorComponent>(-1);
@@ -359,7 +360,7 @@ TEST_F(PropertyReceivedTests, AWorldEntranceTakesTheChoiceOnlyFromAPlayerWhoUsed
 // The server places models where the client lets them be: inside the plot's path, or anywhere on an entire-zone
 // property (size code 1). A Headspace (type 3) is bounded by its row's path like any other property.
 TEST_F(PropertyReceivedTests, BuildBoundsFollowTheSizeCode) {
-	CDClientDatabase::ExecuteDML("INSERT INTO PropertyTemplate VALUES (25302, 1, '10 0 10 -10 0 10 -10 0 -10 10 0 -10');");
+	CDClientDatabase::ExecuteDML("INSERT INTO PropertyTemplate (id, mapID, path) VALUES (25302, 1, '10 0 10 -10 0 10 -10 0 -10 10 0 -10');");
 	auto& templates = CDClientManager::GetEntriesMutable<CDPropertyTemplateTable>();
 	CDPropertyTemplate row{};
 	row.id = 25302;

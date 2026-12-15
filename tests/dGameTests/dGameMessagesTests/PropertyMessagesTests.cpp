@@ -75,22 +75,22 @@ namespace {
 		message.ownerId = in.ownerId;
 		message.propertyType = 0;
 		message.sizeCode = 0;
-		message.rent = 0;
+		message.minPrice = 0;
 		message.rentalPeriod = 1;
-		message.expirationDate = in.lastUpdatedTime;
+		message.rentDueDate = in.lastUpdatedTime;
 		message.rentAmount = 1;
 		message.reputation = in.reputation;
 		message.spawnName = GeneralUtils::ASCIIToUTF16(in.spawnName);
-		message.rentDuration = 0;
+		message.periodType = 0;
 		message.votes = 1;
-		message.durationType = 1;
+		message.reputationPerMin = 1;
 		message.renew = static_cast<uint8_t>(in.privacy);
 		message.ownerAccountID = 0;
 		if (in.rejectionReason != "") message.moderationStatus = GameMessages::DownloadPropertyData::REJECTION_STATUS_REJECTED;
 		else if (in.moderatorRequested == true && in.rejectionReason == "") message.moderationStatus = GameMessages::DownloadPropertyData::REJECTION_STATUS_APPROVED;
 		else message.moderationStatus = GameMessages::DownloadPropertyData::REJECTION_STATUS_PENDING;
 		message.lastLogoutTime = 0;
-		message.dayOfMonthPlaqueWasBought = 1;
+		message.dueDateOfMonth = 1;
 		message.repAchievementReq = 1;
 		message.zonePosition = { 548.0f, 406.0f, 178.0f };
 		message.maxBuildHeight = 128.0f;
@@ -239,12 +239,15 @@ TEST_F(PropertyMessagesTests, DownloadPropertyDataMatchesLiveCapture) {
 	// the template's type and size code (premiere, the boundary path)
 	EXPECT_EQ(msg.propertyType, 0u);
 	EXPECT_EQ(msg.sizeCode, 0u);
-	EXPECT_EQ(msg.rent, 1000u);
-	EXPECT_EQ(msg.rentalPeriod, 1u);
-	EXPECT_EQ(msg.rentAmount, 1000u);
+	EXPECT_EQ(msg.minPrice, 1000);
+	EXPECT_EQ(msg.rentalPeriod, 1);
+	EXPECT_EQ(msg.rentAmount, 1000);
 	EXPECT_EQ(msg.spawnName, u"NSMedProperty");
-	EXPECT_EQ(msg.rentDuration, 6u);
-	EXPECT_EQ(msg.durationType, 1u);
+	EXPECT_EQ(msg.periodType, 6);
+	EXPECT_EQ(msg.reputationPerMin, 1);
+	// not rented, so no due date
+	EXPECT_EQ(msg.rentDueDate, 0);
+	EXPECT_EQ(msg.dueDateOfMonth, 0u);
 	EXPECT_EQ(msg.zonePosition, NiPoint3(-361.0f, 288.0f, 112.0f));
 	EXPECT_EQ(msg.maxBuildHeight, 128.0f);
 	EXPECT_EQ(msg.pathPositions.size(), 4u);
@@ -261,6 +264,13 @@ TEST_F(PropertyMessagesTests, HeadspacePropertyDataCarriesItsRow) {
 	msg.sizeCode = 2;
 	msg.spawnName = u"homespace";
 	msg.maxBuildHeight = 16.0f;
+	// the row's rent: 1 coin each 29999 periods of durationType 1, due at 0x6b5f2a70
+	msg.minPrice = 1;
+	msg.rentalPeriod = 29999;
+	msg.rentDueDate = 1801398896;
+	msg.rentAmount = 1;
+	msg.periodType = 1;
+	msg.dueDateOfMonth = 31;
 
 	const auto bytes = Payload(msg);
 	// propertyId, templateId, mapId, vendorMapId, cloneId, three empty strings, ownerId: the type is at byte 40, the
@@ -268,6 +278,10 @@ TEST_F(PropertyMessagesTests, HeadspacePropertyDataCarriesItsRow) {
 	ASSERT_GE(bytes.bytes.size(), 48u);
 	EXPECT_EQ(std::vector<uint8_t>(bytes.bytes.begin() + 8, bytes.bytes.begin() + 16), (std::vector<uint8_t>{ 0xd6, 0x62, 0x00, 0x00, 0x59, 0x01, 0x4e, 0x01 }));
 	EXPECT_EQ(std::vector<uint8_t>(bytes.bytes.begin() + 40, bytes.bytes.begin() + 48), (std::vector<uint8_t>{ 3, 0, 0, 0, 2, 0, 0, 0 }));
+	// then minPrice, rentalPeriod, rentDueDate (s64), rentAmount
+	ASSERT_GE(bytes.bytes.size(), 68u);
+	EXPECT_EQ(std::vector<uint8_t>(bytes.bytes.begin() + 48, bytes.bytes.begin() + 68), (std::vector<uint8_t>{
+		0x01, 0x00, 0x00, 0x00, 0x2f, 0x75, 0x00, 0x00, 0x70, 0x2a, 0x5f, 0x6b, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00 }));
 
 	RakNet::BitStream wire;
 	msg.Serialize(wire);
@@ -281,6 +295,12 @@ TEST_F(PropertyMessagesTests, HeadspacePropertyDataCarriesItsRow) {
 	EXPECT_EQ(read.sizeCode, 2u);
 	EXPECT_EQ(read.spawnName, u"homespace");
 	EXPECT_EQ(read.maxBuildHeight, 16.0f);
+	EXPECT_EQ(read.minPrice, 1);
+	EXPECT_EQ(read.rentalPeriod, 29999);
+	EXPECT_EQ(read.rentDueDate, 1801398896);
+	EXPECT_EQ(read.rentAmount, 1);
+	EXPECT_EQ(read.periodType, 1);
+	EXPECT_EQ(read.dueDateOfMonth, 31u);
 	EXPECT_EQ(wire.GetReadOffset(), wire.GetNumberOfBitsUsed());
 }
 

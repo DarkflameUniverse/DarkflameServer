@@ -26,18 +26,18 @@ Wire layout (all little endian, byte aligned):
 | 5 | cloneId | u32 |
 | 6-8 | name, description, ownerName | u32 length + UTF-16 |
 | 9 | ownerId | i64 |
-| 10-13 | propertyType, sizeCode, rent, rentalPeriod | u32 |
-| 14 | expirationDate | u64 |
+| 10-13 | propertyType, sizeCode, minPrice, rentalPeriod | u32 (s32 rent fields) |
+| 14 | rentDueDate | s64 |
 | 15 | rentAmount | u32 |
 | 16 | reputation | u64 |
 | 17-19 | spawnName, templateName, templateDescription | u32 length + UTF-16 |
-| 20-22 | rentDuration, votes, durationType | u32 |
+| 20-22 | periodType, votes, reputationPerMin | u32 |
 | 23 | renew | u8 |
 | 24 | ownerAccountID | i64 |
 | 25 | moderationStatus | u32 |
 | 26 | rejectionReason | u32 length + UTF-16 |
 | 27 | lastLogoutTime | u64 |
-| 28-29 | dayOfMonthPlaqueWasBought, repAchievementReq | u32 |
+| 28-29 | dueDateOfMonth, repAchievementReq | u32 |
 | 30 | zonePosition | 3 x f32 |
 | 31 | maxBuildHeight | f32 |
 | 32 | rentalDate | u64 |
@@ -64,7 +64,7 @@ Client effect for the owner's own deed (`msgDownloadPropertyData`):
 | Localises templateName / templateDescription from `PropertyTemplate` by templateId. | G |
 | Non-vendor, non-inventory objects (plaques): `SendPropertyPlaqueVisUpdate(ownerId != 0)`, launch pad aura when owned. | G |
 | Inventory items: `InventoryRefreshItemDetails` for the item (deed tooltip). | G |
-| LOT 3188 only: `rentDuration != 0` starts "RenewWarningTimer"; if lastLogoutTime is newer than the stored logout and the last moderation display, raises `PropertyModerationChanged(propertyId, moderationStatus)` to the UI. | G |
+| LOT 3188 only: `periodType != 0` starts "RenewWarningTimer"; if lastLogoutTime is newer than the stored logout and the last moderation display, raises `PropertyModerationChanged(propertyId, moderationStatus)` to the UI. | G |
 
 DLU: `QueryPropertyData::Handle` only answers entities with a property vendor or property management component. A
 query on a deed item (an inventory object, not an entity) gets no reply, so deed tooltips and the deed moderation

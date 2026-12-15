@@ -52,23 +52,23 @@ namespace GameMessages {
 		LWOOBJID ownerId{};
 		uint32_t propertyType{};
 		uint32_t sizeCode{}; // the template's size code: 1 is the entire zone, where the client checks no build bounds
-		uint32_t rent{};
-		uint32_t rentalPeriod{};
-		uint64_t expirationDate{};
-		uint32_t rentAmount{};
+		int32_t minPrice{};      // the rent each term (PropertyTemplate.minimumPrice): the plaque's rent, the vendor's cost
+		int32_t rentalPeriod{};  // the term's count (PropertyTemplate.rentDuration), as in "1 month"
+		int64_t rentDueDate{};   // when the rent is due, UTC seconds: the plaque's time left
+		int32_t rentAmount{};    // not shown by the client
 		uint64_t reputation{};
 		std::u16string spawnName{};
 		std::u16string templateName{};
 		std::u16string templateDescription{};
-		uint32_t rentDuration{};
+		int32_t periodType{};    // the term's unit (PropertyTemplate.durationType); 0 is free, with no Renew button
 		uint32_t votes{};
-		uint32_t durationType{};
+		int32_t reputationPerMin{};
 		uint8_t renew{};
 		LWOOBJID ownerAccountID{};
 		uint32_t moderationStatus{};
 		std::u16string rejectionReason{};
 		uint64_t lastLogoutTime{};
-		uint32_t dayOfMonthPlaqueWasBought{};
+		uint32_t dueDateOfMonth{}; // the day of the month the rent is due
 		uint32_t repAchievementReq{};
 		NiPoint3 zonePosition{};
 		float maxBuildHeight{};

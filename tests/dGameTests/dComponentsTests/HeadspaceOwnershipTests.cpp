@@ -40,6 +40,10 @@ namespace {
 		std::map<LWOOBJID, std::pair<int64_t, int64_t>> rents;
 
 		void SetPropertyRent(const LWOOBJID propertyId, const int64_t amount, const int64_t due) override { rents[propertyId] = { amount, due }; }
+		int64_t GetPropertyRentDue(const LWOOBJID propertyId) override {
+			const auto it = rents.find(propertyId);
+			return it == rents.end() ? 0 : it->second.second;
+		}
 
 		std::optional<IProperty::Info> GetPropertyInfo(const LWOMAPID mapId, const LWOCLONEID cloneId) override {
 			const auto it = properties.find({ mapId, cloneId });
@@ -201,9 +205,34 @@ TEST_F(HeadspaceOwnershipTests, PropertyDataNamesTheOwner) {
 	EXPECT_EQ(sent[0].ownerId, PLAYER_ID);
 	EXPECT_EQ(sent[0].propertyType, 3u);
 	EXPECT_EQ(sent[0].accessType, static_cast<uint8_t>(PropertyPrivacyOption::Private));
-	EXPECT_EQ(sent[0].rent, 0);
-	EXPECT_EQ(sent[0].rentDuration, 0);
+	// the template's rent as it is: 1 coin each 29999 periods of durationType 1; rent off, so nothing is due
+	EXPECT_EQ(sent[0].minPrice, 1);
+	EXPECT_EQ(sent[0].rentalPeriod, 29999);
+	EXPECT_EQ(sent[0].rentAmount, 1);
+	EXPECT_EQ(sent[0].periodType, 1);
+	EXPECT_EQ(sent[0].reputationPerMin, 1);
+	EXPECT_EQ(sent[0].rentDueDate, 0);
+	EXPECT_EQ(sent[0].dueDateOfMonth, 0u);
 	EXPECT_TRUE(property->CanBuild(player));
+}
+
+// Rent on: the data carries the claim's due date and its day of the month
+TEST_F(HeadspaceOwnershipTests, PropertyDataCarriesTheRentDue) {
+	SetRent(true);
+	SetTemplateType(3);
+	auto* const property = MakePlaque();
+	auto& player = Join(PLAYER_ID, 0);
+	SetCoins(player, 1);
+	property->OnPlayerArriving(player);
+	ASSERT_EQ(db->rents.count(property->GetId()), 1u);
+	const auto due = db->rents.at(property->GetId()).second;
+
+	Server().ClearSentPackets();
+	property->OnQueryPropertyData(&player, UNASSIGNED_SYSTEM_ADDRESS);
+	const auto sent = SentGameMessages<GameMessages::DownloadPropertyData>(Server().GetSentPackets());
+	ASSERT_EQ(sent.size(), 1u);
+	EXPECT_EQ(sent[0].rentDueDate, due);
+	EXPECT_EQ(sent[0].dueDateOfMonth, PropertyRentRules::DayOfMonth(due));
 }
 
 // Saved and loaded: the next instance of the Headspace loads the claim

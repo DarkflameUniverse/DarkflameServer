@@ -90,3 +90,10 @@ TEST(PropertyRentRulesTests, WorldTemplate) {
 	EXPECT_EQ(WorldTemplate(rows, entrances, 58001)->id, 25218u); // no entrance: its lowest row
 	EXPECT_EQ(WorldTemplate(rows, entrances, 1), nullptr);
 }
+
+TEST(PropertyRentRulesTests, DayOfMonth) {
+	EXPECT_EQ(DayOfMonth(1801398896), 31u); // 2027-01-31 12:34:56 UTC
+	EXPECT_EQ(DayOfMonth(1797292800), 15u); // 2026-12-15 00:00:00 UTC
+	EXPECT_EQ(DayOfMonth(0), 0u);
+	EXPECT_EQ(DayOfMonth(-5), 0u);
+}
