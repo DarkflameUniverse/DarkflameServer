@@ -1239,6 +1239,11 @@ void PropertyManagementComponent::SendPropertyData(const Entity& player, const G
 	// they own it, while ownerName stays the owner's
 	auto forPlayer = message;
 	if (canBuild) forPlayer.ownerId = player.GetObjectID();
+	// The client warns whoever gets a due date an hour before it, so only the owner gets the real one
+	if (player.GetObjectID() != owner) {
+		forPlayer.rentDueDate = 0;
+		forPlayer.dueDateOfMonth = 0;
+	}
 	forPlayer.Send(player.GetSystemAddress());
 }
 

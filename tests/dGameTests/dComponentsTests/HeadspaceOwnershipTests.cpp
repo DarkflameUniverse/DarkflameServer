@@ -3,6 +3,7 @@
 #include "GameDependencies.h"
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <ctime>
 #include <map>
 #include <utility>
@@ -233,6 +234,32 @@ TEST_F(HeadspaceOwnershipTests, PropertyDataCarriesTheRentDue) {
 	ASSERT_EQ(sent.size(), 1u);
 	EXPECT_EQ(sent[0].rentDueDate, due);
 	EXPECT_EQ(sent[0].dueDateOfMonth, PropertyRentRules::DayOfMonth(due));
+}
+
+// Only the owner gets the real due date: the client warns whoever has one an hour before it
+TEST_F(HeadspaceOwnershipTests, OnlyTheOwnerGetsTheRentDue) {
+	SetRent(true);
+	SetTemplateType(3);
+	auto* const property = MakePlaque();
+	auto& owner = Join(PLAYER_ID, 0);
+	SetCoins(owner, 1);
+	property->OnPlayerArriving(owner);
+	ASSERT_EQ(db->rents.count(property->GetId()), 1u);
+	const auto due = db->rents.at(property->GetId()).second;
+	auto& visitor = Join(PLAYER_ID + 1, 0);
+
+	Server().ClearSentPackets();
+	property->OnQueryPropertyData(&visitor, UNASSIGNED_SYSTEM_ADDRESS);
+	const auto sent = SentGameMessages<GameMessages::DownloadPropertyData>(Server().GetSentPackets());
+	ASSERT_EQ(sent.size(), 2u);
+	std::vector<int64_t> dues{ sent[0].rentDueDate, sent[1].rentDueDate };
+	std::sort(dues.begin(), dues.end());
+	EXPECT_EQ(dues, (std::vector<int64_t>{ 0, due }));
+	for (const auto& msg : sent) {
+		EXPECT_EQ(msg.dueDateOfMonth, msg.rentDueDate == 0 ? 0u : PropertyRentRules::DayOfMonth(due));
+		// the rent itself is the same for everyone
+		EXPECT_EQ(msg.minPrice, 1);
+	}
 }
 
 // The plaque's Renew (to the plaque): one more term, paid now; the answer goes to the plaque
