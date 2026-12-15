@@ -311,16 +311,19 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   property zones, and the earth plaque's L_PROPERTY_PLAGUE, a script no client has, runs nothing. The maps and the
   monastery launchers are not in the client, so a server only has these zones with the maps installed.
 * **Headspace properties (2026-12-14):** a property whose PropertyTemplate row has type 3 (Headspace, a personal
-  property) is built on as a whole: its property data carries size code 1 (entire zone), where the client checks no
-  build bounds, and the server places models anywhere there too. Other properties now send their template's type and
-  size code (0 for every stock property, as before; DownloadPropertyData's zoneCode is renamed sizeCode). A Headspace
-  is never rented, so the server puts up no rental vendor there; the map's own plaque (3315) is the property object.
-  Claiming an unclaimed Headspace (owned outright on the first entry) is still to come. The plot's path and build height the server checks are now the loaded map's, not the zone file's world ID. The maps and
-  their template rows are not in the client, so a server only has these zones with them installed.
+  property) follows its data as every property does: its property data carries the row's type and size code (2, a
+  generated rectangle) and the server bounds building by the row's path (DownloadPropertyData's zoneCode is renamed
+  sizeCode; a row with size code 1 has no bounds). The map's own plaque (3315) is the property object; no rental
+  vendor is put up. The first entry of the player whose property clone the instance is claims an unowned Headspace,
+  before the world is sent to them. With property_rent_enabled the claim pays the template's first rent as the rent
+  system charges it (minimumPrice, 1, with the next rent due rentDuration x durationType, 29999 days, later); a player
+  who can't pay claims nothing. With rent off it is free, as every rental is. The plot's path and build height the
+  server checks are the loaded map's, not the zone file's world ID. The maps and their template rows are not in the
+  client, so a server only has these zones with them installed.
 * **Headspace picker (2026-12-14):** the client's HomeSpaceCustomizationConfirm window (five slots of a Headspace's
   name and picture) is opened by the server with the UI message StartHomeSpaceCustomization: by a Headspace's launcher
   for a player who has no Headspace yet (others get the property menu). It lists the Headspace maps of the PropertyTemplate rows (type 3) the server can load, in template order,
-  with the one at hand first, five at most; each slot's name is its zone's display name from the client's locale.
+  with the one at hand first, five at most; each slot is named by its map's property path (the display name of the path its row's spawnName names), or without one by its zone's display name.
   The window answers with MessageBoxRespond to the player (identifier HomeSpaceCustomizationConfirmed, iButton 1 and
   the chosen map ID, or 0 for Cancel). OK sends the player's rocket to their own instance of that Headspace; Cancel puts
   the rocket away. The stock client does not list the
