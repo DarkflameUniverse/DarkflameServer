@@ -138,8 +138,8 @@ void Level::LoadSceneObjects(const std::vector<SceneObject>& objects) {
 		GeneralUtils::TryParse<int32_t>(Game::config->GetValue("version_minor")).value_or(ClientVersion::minor);
 
 	// The events the server announces (event_1..event_8 in the login response)
-	std::array<std::string, 8> events;
-	for (size_t i = 0; i < events.size(); i++) events[i] = Game::config->GetValue("event_" + std::to_string(i + 1));
+	std::vector<std::string> events;
+	for (const auto* const key : { "event_1", "event_2", "event_3", "event_4", "event_5", "event_6", "event_7", "event_8" }) events.push_back(Game::config->GetValue(key));
 	const auto enabled = [&](const std::string_view name) {
 		for (const auto& event : events) {
 			if (!event.empty() && event == name) return true;
