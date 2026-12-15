@@ -16,6 +16,12 @@ struct CDPropertyTemplate {
 	// 0 the boundary path, 1 the entire zone, 2 a generated rectangle), as the level's property path has them
 	uint32_t type = 0;
 	uint32_t sizecode = 0;
+	// Also in the level's property path; the clone limit is never sent to the client
+	uint32_t cloneLimit = 0;
+	uint32_t achievementRequired = 0;
+	int64_t minimumPrice = 0;
+	int32_t rentDuration = 0;
+	int32_t durationType = 0;
 };
 
 class CDPropertyTemplateTable : public CDTable<CDPropertyTemplateTable, std::vector<CDPropertyTemplate>> {
