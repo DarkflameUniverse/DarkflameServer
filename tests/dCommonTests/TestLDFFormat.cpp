@@ -90,6 +90,39 @@ TEST_F(LDFTests, LDFS32TruncatesLikeTheClient) {
 	EXPECT_EQ(LDFBaseData::ParseLeadingS32("2147483647"), 2147483647);
 }
 
+// The type is read as the client reads it: its leading integer (leading spaces skipped), 0 when there is none
+TEST_F(LDFTests, LDFTypeIsTheLeadingInteger) {
+	LdfUniquePtr typo(LDFBaseData::DataFromString("name=o:gf_ex_07"));
+	ASSERT_NE(typo, nullptr);
+	ASSERT_EQ(typo->GetValueType(), eLDFType::LDF_TYPE_UTF_16);
+	EXPECT_EQ(static_cast<LDFData<std::u16string>*>(typo.get())->GetValue(), u"gf_ex_07");
+	// Round trip: written back with its real type
+	EXPECT_EQ(typo->GetString(), "name=0:gf_ex_07");
+	LdfUniquePtr again(LDFBaseData::DataFromString(typo->GetString()));
+	ASSERT_NE(again, nullptr);
+	EXPECT_EQ(static_cast<LDFData<std::u16string>*>(again.get())->GetValue(), u"gf_ex_07");
+
+	LdfUniquePtr trailing(LDFBaseData::DataFromString("text=13abc:hello"));
+	ASSERT_NE(trailing, nullptr);
+	ASSERT_EQ(trailing->GetValueType(), eLDFType::LDF_TYPE_UTF_8);
+	EXPECT_EQ(static_cast<LDFData<std::string>*>(trailing.get())->GetValue(), "hello");
+
+	LdfUniquePtr unknown(LDFBaseData::DataFromString("key=12abc:value"));
+	EXPECT_EQ(unknown, nullptr); // 12 is no type DLU knows, as "12:value" before
+
+	LdfUniquePtr spaced(LDFBaseData::DataFromString("count= 1:5"));
+	ASSERT_NE(spaced, nullptr);
+	ASSERT_EQ(spaced->GetValueType(), eLDFType::LDF_TYPE_S32);
+	EXPECT_EQ(static_cast<LDFData<int32_t>*>(spaced.get())->GetValue(), 5);
+	EXPECT_EQ(spaced->GetString(), "count=1:5");
+
+	// An empty value is still kept only for the string types
+	LdfUniquePtr emptyText(LDFBaseData::DataFromString("name=o:"));
+	ASSERT_NE(emptyText, nullptr);
+	EXPECT_EQ(emptyText->GetValueType(), eLDFType::LDF_TYPE_UTF_16);
+	EXPECT_EQ(LdfUniquePtr(LDFBaseData::DataFromString("count=1:")), nullptr);
+}
+
 TEST_F(LDFTests, LDFU32Test) {
 	LdfUniquePtr data(LDFBaseData::DataFromString("KEY=5:15"));
 	ASSERT_NE(data, nullptr);
