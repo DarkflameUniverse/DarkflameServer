@@ -22,6 +22,14 @@ namespace Process {
 	bool HasShellMetacharacters(std::string_view text);
 
 	/**
+	 * One argument quoted for a Windows command line, so the program's argv (CommandLineToArgvW and the C runtime)
+	 * gets it back unchanged: in double quotes, with a quote inside escaped and the backslashes before a quote or the
+	 * closing quote doubled. Used for paths with spaces (the server folder) when starting a server on Windows.
+	 */
+	std::string QuoteWindowsArgument(std::string_view argument);
+	std::wstring QuoteWindowsArgument(std::wstring_view argument);
+
+	/**
 	 * For a forked child just before exec: closes every file descriptor from `first` up, so the program it starts
 	 * does not keep the parent's sockets (a listening port stays held after the parent stops otherwise).
 	 * Only calls close_range or close, so it is safe between fork and exec. Does nothing on Windows, where

@@ -15,6 +15,36 @@ extern char** environ;
 #endif
 
 namespace Process {
+	namespace {
+		template<typename String, typename Char = typename String::value_type>
+		String Quote(const std::basic_string_view<Char> argument) {
+			String out(1, Char('"'));
+			size_t backslashes = 0;
+			for (const Char c : argument) {
+				if (c == Char('\\')) {
+					backslashes++;
+					continue;
+				}
+				// Backslashes before a quote are doubled and the quote is escaped; elsewhere they stay as they are
+				out.append(c == Char('"') ? backslashes * 2 + 1 : backslashes, Char('\\'));
+				backslashes = 0;
+				out += c;
+			}
+			// Before the closing quote they are doubled
+			out.append(backslashes * 2, Char('\\'));
+			out += Char('"');
+			return out;
+		}
+	}
+
+	std::string QuoteWindowsArgument(const std::string_view argument) {
+		return Quote<std::string>(argument);
+	}
+
+	std::wstring QuoteWindowsArgument(const std::wstring_view argument) {
+		return Quote<std::wstring>(argument);
+	}
+
 	bool HasShellMetacharacters(std::string_view text) {
 		return std::ranges::any_of(text, [](char c) {
 			switch (c) {
@@ -34,11 +64,7 @@ namespace Process {
 		if (arguments.empty()) return -1;
 		// _spawnvp takes an argument vector; cmd.exe is not involved. Output redirection is not supported here.
 		std::vector<std::string> quoted;
-		for (const auto& argument : arguments) {
-			std::string out = "\"";
-			for (const char c : argument) if (c != '"') out += c;
-			quoted.push_back(out + "\"");
-		}
+		for (const auto& argument : arguments) quoted.push_back(QuoteWindowsArgument(argument));
 		std::vector<const char*> argv;
 		for (const auto& argument : quoted) argv.push_back(argument.c_str());
 		argv.push_back(nullptr);
