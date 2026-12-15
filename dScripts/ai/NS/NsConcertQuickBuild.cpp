@@ -109,17 +109,12 @@ void NsConcertQuickBuild::OnQuickBuildComplete(Entity* self, Entity* target) {
 	// If all 4 sets were built, do cool stuff
 	if (finishedQuickBuildObjects.size() >= 4) {
 
-		// Move all the platforms so the user can collect the imagination brick
+		// Start the platforms on their paths so the player can reach the imagination brick. Each bounces out along its
+		// path, waits 60 s at the end and comes back, where its own script (AgStagePlatforms) stops it at waypoint 0.
 		const auto movingPlatforms = Game::entityManager->GetEntitiesInGroup("ConcertPlatforms");
 		for (auto* movingPlatform : movingPlatforms) {
 			auto* component = movingPlatform->GetComponent<MovingPlatformComponent>();
-			if (component) {
-				component->WarpToWaypoint(component->GetLastWaypointIndex());
-
-				movingPlatform->AddCallbackTimer(resetStageTime, [movingPlatform, component]() {
-					component->WarpToWaypoint(0);
-					});
-			}
+			if (component) component->StartPathing();
 		}
 
 		ProgressLicensedTechnician(self);

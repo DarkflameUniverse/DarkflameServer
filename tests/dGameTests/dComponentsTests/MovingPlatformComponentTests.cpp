@@ -20,6 +20,7 @@
 #include "MovementMessages.h"
 #include "MovingPlatformComponent.h"
 #include "02_server/Map/General/SimpleOnceOnlyMoverSpinnerEvent.h"
+#include "ai/AG/AgStagePlatforms.h"
 #include "ai/MINIGAME/ShootingGallery/ShootingGalleryTypes.h"
 #include "ai/MINIGAME/ShootingGallery/SgTarget.h"
 #include "ScriptComponent.h"
@@ -1704,4 +1705,59 @@ TEST_F(MovingPlatformComponentTest, TimeBasedMoverTurnedRoundRestartsTheStretch)
 	for (int32_t i = 0; i < 15 * 5 - 3; i++) platform->Run(1.0f / 15.0f);
 	EXPECT_NEAR(entity.GetPosition().x, turnedAt - 10.0f * 72.0f / 75.0f, 0.75f);
 	EXPECT_LT(entity.GetPosition().x, -2.0f);
+}
+
+// The Nimbus Station concert platforms (L_AG_STAGE_PLATFORMS on a bounce path, issue 760): stopped where they load, a
+// StartPathing from the stage quick builds sends them out along their path, they wait at its end and come back, and
+// their script stops them at waypoint 0
+TEST_F(MovingPlatformComponentTest, ConcertPlatformGoesOutAndBackOnStartPathing) {
+	Path path;
+	path.pathType = PathType::MovingPlatform;
+	path.pathName = "TestConcertPlatform";
+	path.pathBehavior = PathBehavior::Bounce;
+	PathWaypoint first;
+	first.position = NiPoint3(0.0f, 0.0f, 0.0f);
+	first.speed = 10.0f;
+	first.movingPlatform.wait = 2.0f;
+	PathWaypoint second = first;
+	second.position = NiPoint3(10.0f, 0.0f, 0.0f);
+	second.movingPlatform.wait = 0.0f;
+	PathWaypoint third = first;
+	third.position = NiPoint3(20.0f, 0.0f, 0.0f);
+	third.movingPlatform.wait = 5.0f;
+	path.pathWaypoints = { first, second, third };
+	const_cast<Zone*>(Game::zoneManager->GetZone())->AddPath(path);
+
+	info.pos = NiPoint3(0.0f, 0.0f, 0.0f);
+	Entity entity(288300744895900140, info);
+	entity.AddComponent<SimplePhysicsComponent>(-1);
+	AgStagePlatforms script;
+	entity.AddComponent<ScriptComponent>(-1, "", false)->SetScript(&script);
+	auto* const platform = entity.AddComponent<MovingPlatformComponent>(-1, "TestConcertPlatform");
+	auto* const mover = platform->GetMoverSubComponent();
+	script.OnStartup(&entity);
+	const auto run = [platform](const float seconds) {
+		for (float t = 0.0f; t < seconds; t += 0.05f) platform->Run(0.05f);
+	};
+
+	// Stays where it loaded until started
+	run(5.0f);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 0u);
+	EXPECT_EQ(mover->mState & ePlatformStateFlag::Travelling, 0u);
+	EXPECT_EQ(entity.GetPosition(), NiPoint3(0.0f, 0.0f, 0.0f));
+
+	// 2 s wait at waypoint 0, then 2 s out to the end, where it waits 5 s
+	platform->StartPathing();
+	run(5.0f);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 2u);
+	EXPECT_NEAR(entity.GetPosition().x, 20.0f, 0.01f);
+
+	// Back again after its wait, and stopped there for good
+	run(8.0f);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 0u);
+	EXPECT_EQ(mover->mState & ePlatformStateFlag::Travelling, 0u);
+	run(10.0f);
+	EXPECT_EQ(mover->mCurrentWaypointIndex, 0u);
+	EXPECT_EQ(mover->mState & ePlatformStateFlag::Travelling, 0u);
+	EXPECT_NEAR(entity.GetPosition().x, 0.0f, 0.01f);
 }
