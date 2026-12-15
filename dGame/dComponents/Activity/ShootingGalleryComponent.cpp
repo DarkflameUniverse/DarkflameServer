@@ -19,6 +19,7 @@ ShootingGalleryComponent::ShootingGalleryComponent(Entity* parent, const int32_t
 	RegisterMsg(&ShootingGalleryComponent::MsgUpdateShootingGalleryRotation);
 	RegisterMsg(&ShootingGalleryComponent::MsgShootingGalleryFire);
 	RegisterMsg(&ShootingGalleryComponent::MsgMessageBoxRespond);
+	RegisterMsg(&ShootingGalleryComponent::MsgSetShootingGalleryParams);
 }
 
 void ShootingGalleryComponent::LoadConfigData() {
@@ -132,4 +133,18 @@ bool ShootingGalleryComponent::MsgMessageBoxRespond(GameMessages::NetGameMsgEven
 	// scripts' own boxes (retry, exit) are the zone control's
 	if (!event.IsFromClient() || !FromThePlayerInTheCannon(true, event.sender, m_CurrentPlayerID)) return false;
 	return event.msg.identifier == u"Shooting_Gallery_Start" || event.msg.identifier == u"Shooting_Gallery_Stop";
+}
+
+bool ShootingGalleryComponent::MsgSetShootingGalleryParams(GameMessages::SetShootingGalleryParams& msg) {
+	auto params = m_DynamicParams;
+	params.cannonVelocity = msg.projectileVelocity;
+	params.cannonRefireRate = msg.cooldown;
+	params.cannonMinDistance = msg.minDistance;
+	params.cameraBarrelOffset = msg.muzzlePosOffset;
+	params.cannonTimeout = msg.timeLimit;
+	params.cannonFOV = msg.cameraFOV;
+	m_PlayerPosOffset = msg.playerPosOffset;
+	m_UseLeaderboards = msg.bUseLeaderboards;
+	SetDynamicParams(params);
+	return true;
 }

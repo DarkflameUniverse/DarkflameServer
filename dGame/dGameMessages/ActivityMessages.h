@@ -197,6 +197,21 @@ namespace GameMessages {
 	};
 	using UpdateShootingGalleryRotationEvent = NetGameMsgEvent<UpdateShootingGalleryRotation>;
 
+	// Server only: the cannon's settings, for its shooting gallery component. Velocity, cooldown (ms), minimum
+	// distance, muzzle offset, time limit (-1 for none) and field of view go to the clients in its serialization; the
+	// player offset (where the player is put) and the leaderboard flag stay on the server.
+	struct SetShootingGalleryParams : public GameMsg {
+		SetShootingGalleryParams() : GameMsg(MessageType::Game::SET_SHOOTING_GALLERY_PARAMS) {}
+		NiPoint3 playerPosOffset{};
+		float projectileVelocity{};
+		float cooldown{};
+		NiPoint3 muzzlePosOffset{};
+		float minDistance{};
+		float timeLimit = -1.0f;
+		float cameraFOV{};
+		bool bUseLeaderboards = true;
+	};
+
 	// Client -> server.
 	struct ShootingGalleryFire : public NetGameMsg {
 		ShootingGalleryFire() : NetGameMsg(MessageType::Game::SHOOTING_GALLERY_FIRE) {}

@@ -10,6 +10,7 @@ namespace GameMessages {
 	struct UpdateShootingGalleryRotation;
 	struct ShootingGalleryFire;
 	struct MessageBoxRespond;
+	struct SetShootingGalleryParams;
 }
 
 /**
@@ -139,6 +140,12 @@ public:
 	// it as OnShootingGalleryFire).
 	bool MsgUpdateShootingGalleryRotation(GameMessages::NetGameMsgEvent<GameMessages::UpdateShootingGalleryRotation>& event);
 	bool MsgShootingGalleryFire(GameMessages::NetGameMsgEvent<GameMessages::ShootingGalleryFire>& event);
+	// The cannon's settings from its script (SetShootingGalleryParams), sent to the clients
+	bool MsgSetShootingGalleryParams(GameMessages::SetShootingGalleryParams& msg);
+	// Where the script puts the player, relative to the cannon, and whether its scores go to the leaderboard
+	const NiPoint3& GetPlayerPosOffset() const { return m_PlayerPosOffset; }
+	bool GetUseLeaderboards() const { return m_UseLeaderboards; }
+
 	// The gallery's own boxes (start and stop, shown by its client component) answered by the player in the cannon
 	bool MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event);
 
@@ -161,6 +168,9 @@ private:
 	 * The dynamic params for the shooting gallery, see `DynamicShootingGalleryParams`
 	 */
 	DynamicShootingGalleryParams m_DynamicParams{};
+
+	NiPoint3 m_PlayerPosOffset{};
+	bool m_UseLeaderboards = true;
 
 	/**
 	 * Whether or not the component should be serialized

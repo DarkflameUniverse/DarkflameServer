@@ -38,6 +38,7 @@
 #include "RenderComponent.h"
 #include "ProximityMonitorComponent.h"
 #include "ScriptedActivityComponent.h"
+#include "ShootingGalleryComponent.h"
 #include "PetComponent.h"
 #include "PetControlComponent.h"
 #include "PetMessages.h"
@@ -3970,4 +3971,25 @@ player:TeamNotifyUpdateMissionTask{ originalUpdatee = player, taskType = "comple
 	EXPECT_FLOAT_EQ(heard[0].second.value, 1339.0f);
 	EXPECT_EQ(heard[0].second.value2, 1);
 	EXPECT_EQ(heard[0].second.taskTarget, OBJECT);
+}
+
+// SetShootingGalleryParams: the cannon's shooting gallery component takes the settings (the scripts' call)
+TEST_F(LuaMessageTests, SetShootingGalleryParamsSetsTheCannon) {
+	auto* const gallery = object->AddComponent<ShootingGalleryComponent>(-1);
+	auto* const script = Attach("L_SetShootingGalleryParams", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+self:SetShootingGalleryParams{ playerPosOffset = {x = 0, y = 0.3, z = -2}, projectileVelocity = 129, cooldown = 800,
+	muzzlePosOffset = {x = 0, y = 4.3, z = 9}, minDistance = 30, timeLimit = -1, cameraFOV = 58.6, bUseLeaderboards = false }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	const auto& params = gallery->GetDynamicParams();
+	EXPECT_EQ(params.cannonVelocity, 129.0);
+	EXPECT_EQ(params.cannonRefireRate, 800.0);
+	EXPECT_EQ(params.cannonMinDistance, 30.0);
+	EXPECT_EQ(params.cameraBarrelOffset, NiPoint3(0.0f, 4.3f, 9.0f));
+	EXPECT_EQ(params.cannonTimeout, -1.0f);
+	EXPECT_FLOAT_EQ(params.cannonFOV, 58.6f);
+	EXPECT_EQ(gallery->GetPlayerPosOffset(), NiPoint3(0.0f, 0.3f, -2.0f));
+	EXPECT_FALSE(gallery->GetUseLeaderboards());
 }

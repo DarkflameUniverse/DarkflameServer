@@ -644,3 +644,42 @@ TEST_F(ShootingGalleryTest, NoCameraConfigIsZero) {
 	EXPECT_EQ(shootingGallery->GetStaticParams().cameraLookatPosition, NiPoint3Constant::ZERO);
 }
 
+// SetShootingGalleryParams: what the clients get (velocity, cooldown, minimum distance, muzzle, time limit, field of
+// view) and what the server keeps (the player offset, the leaderboard flag)
+TEST_F(ShootingGalleryTest, SetShootingGalleryParamsSetsTheSerializedValues) {
+	Entity cannon(288300744895891889, info);
+	auto* const shootingGallery = cannon.AddComponent<ShootingGalleryComponent>(-1);
+	GameMessages::SetShootingGalleryParams msg;
+	msg.target = cannon.GetObjectID();
+	msg.playerPosOffset = NiPoint3(1.0f, 2.0f, 3.0f);
+	msg.projectileVelocity = 129.0f;
+	msg.cooldown = 800.0f;
+	msg.muzzlePosOffset = NiPoint3(0.0f, 4.3f, 9.0f);
+	msg.minDistance = 30.0f;
+	msg.timeLimit = 30.0f;
+	msg.cameraFOV = 58.6f;
+	msg.bUseLeaderboards = false;
+	ASSERT_TRUE(cannon.HandleMsg(msg));
+
+	RakNet::BitStream out;
+	shootingGallery->Serialize(out, false);
+	out.SetReadOffset(1 + 32); // the activity part, no players
+	bool dirty{};
+	ASSERT_TRUE(out.Read(dirty));
+	EXPECT_TRUE(dirty);
+	double velocity{}, cooldown{}, minDistance{};
+	ASSERT_TRUE(out.Read(velocity) && out.Read(cooldown) && out.Read(minDistance));
+	EXPECT_EQ(velocity, 129.0);
+	EXPECT_EQ(cooldown, 800.0);
+	EXPECT_EQ(minDistance, 30.0);
+	NiPoint3 muzzle{};
+	ASSERT_TRUE(out.Read(muzzle.x) && out.Read(muzzle.y) && out.Read(muzzle.z));
+	EXPECT_EQ(muzzle, NiPoint3(0.0f, 4.3f, 9.0f));
+	out.IgnoreBits(32 + 3 * 32 + 64); // angle, facing, user
+	float timeLimit{}, fov{};
+	ASSERT_TRUE(out.Read(timeLimit) && out.Read(fov));
+	EXPECT_EQ(timeLimit, 30.0f);
+	EXPECT_FLOAT_EQ(fov, 58.6f);
+	EXPECT_EQ(shootingGallery->GetPlayerPosOffset(), NiPoint3(1.0f, 2.0f, 3.0f));
+	EXPECT_FALSE(shootingGallery->GetUseLeaderboards());
+}

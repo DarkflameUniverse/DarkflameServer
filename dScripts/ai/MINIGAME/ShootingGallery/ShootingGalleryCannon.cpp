@@ -73,18 +73,18 @@ Entity* ShootingGalleryCannon::GetActivityPlayer(Entity* self) {
 
 // SetShootingGalleryParams: the cannon's shooting gallery component takes them and sends them to the clients
 void ShootingGalleryCannon::SetShootingGalleryParams(Entity* self, const float cooldown, const float timeLimit) {
-	auto* const shootingGallery = self->GetComponent<ShootingGalleryComponent>();
-	if (shootingGallery == nullptr) return;
 	const auto& g_const = GetConstants();
-	auto params = shootingGallery->GetDynamicParams();
-	if (g_const.CANNON_BARREL_OFFSET) params.cameraBarrelOffset = *g_const.CANNON_BARREL_OFFSET;
-	params.cannonVelocity = g_const.CANNON_VELOCITY;
-	params.cannonRefireRate = cooldown;
-	params.cannonMinDistance = g_const.CANNON_MIN_DISTANCE;
-	params.cannonTimeout = timeLimit;
-	params.cannonFOV = g_const.CANNON_FOV;
-	shootingGallery->SetDynamicParams(params);
-	Game::entityManager->SerializeEntity(self);
+	GameMessages::SetShootingGalleryParams params;
+	params.target = self->GetObjectID();
+	params.playerPosOffset = g_const.CANNON_PLAYER_OFFSET;
+	params.projectileVelocity = g_const.CANNON_VELOCITY;
+	params.cooldown = cooldown;
+	params.muzzlePosOffset = g_const.CANNON_BARREL_OFFSET.value_or(NiPoint3Constant::ZERO);
+	params.minDistance = g_const.CANNON_MIN_DISTANCE;
+	params.timeLimit = timeLimit;
+	params.cameraFOV = g_const.CANNON_FOV;
+	params.bUseLeaderboards = g_const.CANNON_USE_LEADERBOARDS;
+	self->HandleMsg(params);
 }
 
 // RequestActivitySummaryLeaderboardData{target = self, queryType = 1, gameID = activityID} on the activity user

@@ -613,6 +613,19 @@
 			}
 		},
 		{
+			"lua": "SetShootingGalleryParams", "struct": "SetShootingGalleryParams", "send": true,
+			"keys": {
+				"playerPosOffset": { "member": "playerPosOffset" },
+				"projectileVelocity": { "member": "projectileVelocity" },
+				"cooldown": { "member": "cooldown" },
+				"muzzlePosOffset": { "member": "muzzlePosOffset" },
+				"minDistance": { "member": "minDistance" },
+				"timeLimit": { "member": "timeLimit" },
+				"cameraFOV": { "member": "cameraFOV" },
+				"bUseLeaderboards": { "member": "bUseLeaderboards" }
+			}
+		},
+		{
 			"lua": "CompleteMission", "struct": "CompleteMission", "send": true,
 			"keys": {
 				"missionID": { "member": "missionID" },
