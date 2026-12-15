@@ -41,9 +41,11 @@ std::unique_ptr<LDFBaseData> LDFBaseData::DataFromString(const std::string_view&
 				const std::string_view ldfType = typeAndValue.substr(0, colonPosition);
 				const std::string_view ldfValue = typeAndValue.substr(colonPosition + 1, typeAndValue.size());
 
+				// The type as the client reads it: its leading integer, 0 (UTF-16) when there is none ("o" is 0)
+				const auto typeNumber = ParseLeadingS32(ldfType);
+				const auto type = typeNumber >= LDF_TYPE_UTF_16 && typeNumber <= LDF_TYPE_UTF_8 ? static_cast<eLDFType>(typeNumber) : LDF_TYPE_UNKNOWN;
 				// Only allow empty values for string values.
-				if (!ldfValue.empty() || (ldfType == "0" /* UTF-16 */ || ldfType == "13" /* UTF-8 */)) {
-					const eLDFType type = GeneralUtils::TryParse<eLDFType>(ldfType, LDF_TYPE_UNKNOWN);
+				if (!ldfValue.empty() || type == LDF_TYPE_UTF_16 || type == LDF_TYPE_UTF_8) {
 					switch (type) {
 					case LDF_TYPE_UTF_16: {
 						std::u16string data = GeneralUtils::UTF8ToUTF16(ldfValue);

@@ -716,7 +716,7 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   assembly parts and answers GetRacingStatModifiers (server only). As live, the parts never change the car: its max
   imagination is the plain VehiclePhysics fImaginationTankSize (60 on the stock car) instead of a hardcoded 60.
   Level and property data read as the client reads it: an LDF type 1 (integer) value with a decimal keeps its leading
-  integer ("8.50" is 8) instead of being dropped; a property path reputation multiplier outside 0-1000 is 1. A
+  integer ("8.50" is 8) instead of being dropped, and a type is its leading integer ("o:text" is a UTF-16 value); a property path reputation multiplier outside 0-1000 is 1. A
   property's data sends its PropertyTemplate builder achievement (achievementRequired 1-10: missions 268, 270-276,
   278, 279), renting needs it finished, the clone limit stays on the server, and where the level's property path
   differs from the template the server logs it and uses the template.
