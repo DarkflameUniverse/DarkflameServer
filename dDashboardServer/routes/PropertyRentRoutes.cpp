@@ -54,7 +54,7 @@ namespace PropertyRentRoutes {
 			[](HTTPReply& reply, const HTTPContext& context) { RenderPage(reply, context, "property_rent.jinja2", "property_rent"); });
 
 		Route(eHTTPMethod::GET, "/api/property_rent", Perm("properties_view"),
-			"Each property world's rent: {enabled, graceDays, canManage, worlds: [{mapId, name, template: {price, periodDays}|null, "
+			"Each property world's rent: {enabled, returnModels, canManage, worlds: [{mapId, name, template: {price, periodDays}|null, "
 			"override: {price, periodDays, updated_by, updated_at}|null, rent: {price, periodDays}|null}]} (rent null: free)",
 			[](HTTPReply& reply, const HTTPContext& context) {
 				const auto& templates = GetTemplates();
@@ -73,7 +73,7 @@ namespace PropertyRentRoutes {
 					worlds.push_back(world);
 				}
 				JsonSuccess(reply, { {"enabled", Game::config->GetValue("property_rent_enabled") == "1"},
-					{"graceDays", GeneralUtils::TryParse<int64_t>(Game::config->GetValue("property_rent_grace_days")).value_or(3)},
+					{"returnModels", Game::config->GetValue("property_rent_return_models") != "0"},
 					{"canManage", Can(context, "property_rent_manage")}, {"worlds", worlds} });
 			});
 

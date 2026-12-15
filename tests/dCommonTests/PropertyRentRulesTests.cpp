@@ -69,14 +69,45 @@ TEST(PropertyRentRulesTests, Charging) {
 	EXPECT_EQ(Decide(Rate{ 1000, 30 * DAY, 1 }, 0, now, 5000, grace), (Decision{ eOutcome::PAID, 1000, AddMonths(now, 1), false }));
 }
 
-TEST(PropertyRentRulesTests, Overdue) {
+// The lease expires at its due date (no grace), for a property with rent
+TEST(PropertyRentRulesTests, Expired) {
 	const Rate rate{ 1000, 30 * DAY, 0 };
-	const int64_t now = 1'800'000'000, grace = 3 * DAY;
-	EXPECT_FALSE(IsOverdue(std::nullopt, now - 90 * DAY, now, grace));
-	EXPECT_FALSE(IsOverdue(rate, 0, now, grace));              // never charged
-	EXPECT_FALSE(IsOverdue(rate, now + DAY, now, grace));      // paid
-	EXPECT_FALSE(IsOverdue(rate, now - DAY, now, grace));      // in the grace period
-	EXPECT_TRUE(IsOverdue(rate, now - 3 * DAY, now, grace));
+	const int64_t now = 1'800'000'000;
+	EXPECT_FALSE(IsExpired(std::nullopt, now - 90 * DAY, now)); // free
+	EXPECT_FALSE(IsExpired(Rate{ 0, 30 * DAY, 0 }, now - DAY, now));
+	EXPECT_FALSE(IsExpired(rate, 0, now));                      // no due date yet
+	EXPECT_FALSE(IsExpired(rate, now + 1, now));
+	EXPECT_TRUE(IsExpired(rate, now, now));
+	EXPECT_TRUE(IsExpired(rate, now - DAY, now));
+}
+
+// The warnings: a week out down to five minutes, each step once its time before the due date has come
+TEST(PropertyRentRulesTests, WarningSteps) {
+	const Rate rate{ 1000, 30 * DAY, 0 };
+	const int64_t due = 1'800'000'000;
+	EXPECT_EQ(WarningStepAt(rate, due, due - 8 * DAY), std::nullopt);
+	EXPECT_EQ(WarningStepAt(rate, due, due - 7 * DAY), 0u);
+	EXPECT_EQ(WarningStepAt(rate, due, due - 4 * DAY), 0u);
+	EXPECT_EQ(WarningStepAt(rate, due, due - 3 * DAY), 1u);
+	EXPECT_EQ(WarningStepAt(rate, due, due - 2 * DAY), 1u);
+	EXPECT_EQ(WarningStepAt(rate, due, due - DAY), 2u);
+	EXPECT_EQ(WarningStepAt(rate, due, due - 12 * HOUR), 3u);
+	EXPECT_EQ(WarningStepAt(rate, due, due - 6 * HOUR), 4u);
+	EXPECT_EQ(WarningStepAt(rate, due, due - 3 * HOUR), 5u);
+	EXPECT_EQ(WarningStepAt(rate, due, due - 2 * HOUR), 6u);
+	EXPECT_EQ(WarningStepAt(rate, due, due - HOUR), 7u);
+	EXPECT_EQ(WarningStepAt(rate, due, due - 30 * MINUTE), 8u);
+	EXPECT_EQ(WarningStepAt(rate, due, due - 5 * MINUTE), 9u);
+	EXPECT_EQ(WarningStepAt(rate, due, due - 1), 9u);
+	// Once due, and for a free property, none
+	EXPECT_EQ(WarningStepAt(rate, due, due), std::nullopt);
+	EXPECT_EQ(WarningStepAt(std::nullopt, due, due - HOUR), std::nullopt);
+	EXPECT_EQ(WarningStepAt(rate, 0, due), std::nullopt);
+	// The time texts, as the locale's UGG_PM_RENEW_* have them
+	EXPECT_EQ(WARNING_STEPS[0].timeKey, "UGG_PM_RENEW_ONE_WEEK");
+	EXPECT_EQ(WARNING_STEPS[0].time, "1 week");
+	EXPECT_EQ(WARNING_STEPS[9].timeKey, "UGG_PM_RENEW_FIVE_MINUTES");
+	EXPECT_EQ(WARNING_STEPS[9].time, "five minutes");
 }
 
 TEST(PropertyRentRulesTests, WorldTemplate) {

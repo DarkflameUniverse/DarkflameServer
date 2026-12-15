@@ -101,15 +101,15 @@ PropertyManagementComponent::PropertyManagementComponent(Entity* parent, const i
 		this->claimedTime = propertyInfo->claimedTime;
 		this->reputation = propertyInfo->reputation;
 
-		// Rent that went unpaid while the owner was away makes the property private
-		if (privacyOption != PropertyPrivacyOption::Private && PropertyRent::IsOverdue(propertyId, zoneId)) {
-			privacyOption = PropertyPrivacyOption::Private;
-			Database::Get()->SetPropertyPrivacy(propertyId, static_cast<int32_t>(privacyOption));
-			LOG("Property %llu is private: its rent is unpaid", propertyId);
-		}
+		// A lease that expired while nobody was here: disabled, and its models go back before they are spawned
+		leaseExpired = PropertyRent::IsExpired(propertyId, zoneId);
+		if (leaseExpired) ExpireLease();
 
 		Load();
 	}
+
+	// The lease runs out (or is renewed) while the world is up
+	if (PropertyRent::Enabled()) CheckLeaseLater();
 
 	// Turning property_bff_build on or off changes who can build right away
 	static bool configHandlerAdded = false;
@@ -134,8 +134,8 @@ bool PropertyManagementComponent::IsBestFriend(const LWOOBJID player) const {
 }
 
 bool PropertyManagementComponent::CanBuild(const Entity& player) const {
-	// Handed off to a new instance: building happens there
-	if (frozen) return false;
+	// Handed off to a new instance: building happens there. An expired lease disables the property until it is renewed
+	if (frozen || leaseExpired) return false;
 	const bool bestFriendsBuild = PropertyBuilders::BestFriendsBuild();
 	PropertyBuilders::Player state{ .id = player.GetObjectID(), .isBuilding = builders.contains(player.GetObjectID()) };
 	// Only a best friend needs the lookup
@@ -279,11 +279,11 @@ void PropertyManagementComponent::SetPrivacyOption(PropertyPrivacyOption value) 
 		value = PropertyPrivacyOption::Private;
 	}
 
-	// Unpaid rent keeps the property private, like live
-	if (value != PropertyPrivacyOption::Private && PropertyRent::IsOverdue(propertyId, Game::zoneManager->GetZoneID().GetMapID())) {
+	// An expired lease keeps the property private: nobody else can visit until it is renewed
+	if (value != PropertyPrivacyOption::Private && leaseExpired) {
 		value = PropertyPrivacyOption::Private;
 		auto* ownerEntity = GetOwner();
-		if (ownerEntity) ChatPackets::SendSystemMessage(ownerEntity->GetSystemAddress(), u"Your property's rent is unpaid, so it stays private until the rent is paid.");
+		if (ownerEntity) PropertyRent::SendTooltip(*ownerEntity, "PRECONDITION_CANT_EDIT_PROPERTY_EXPIRED", {});
 	}
 
 	if (value == PropertyPrivacyOption::Public && privacyOption != PropertyPrivacyOption::Public) {
@@ -436,6 +436,7 @@ bool PropertyManagementComponent::MsgUpdatePropertyOrModelForFilterCheck(GameMes
 bool PropertyManagementComponent::MsgStartBuildingWithItem(GameMessages::NetGameMsgEvent<GameMessages::StartBuildingWithItem>& event) {
 	// The answer goes to the player that sent it, and only when they may build here
 	auto* const player = event.sender;
+	if (player) RefuseExpiredEdit(*player);
 	if (!player || !CanBuild(*player)) return false;
 
 	const auto& msg = event.msg;
@@ -507,6 +508,64 @@ void PropertyManagementComponent::OnRenewProperty(Entity& player) {
 	result.newExpiration = renewal.newDue;
 	result.remainingMoney = characterComponent ? characterComponent->GetCoins() : 0;
 	result.Send(player.GetSystemAddress());
+	// Paying an expired lease enables the property again
+	if (renewal.paid) CheckLease();
+}
+
+bool PropertyManagementComponent::RefuseExpiredEdit(const Entity& player) const {
+	if (!leaseExpired || player.GetObjectID() != owner) return false;
+	PropertyRent::SendTooltip(player, "PRECONDITION_CANT_EDIT_PROPERTY_EXPIRED", {});
+	return true;
+}
+
+void PropertyManagementComponent::CheckLeaseLater() {
+	m_Parent->AddCallbackTimer(60.0f, [this]() {
+		CheckLease();
+		CheckLeaseLater();
+	});
+}
+
+void PropertyManagementComponent::CheckLease() {
+	if (frozen || propertyId == LWOOBJID_EMPTY) return;
+	const bool expired = PropertyRent::IsExpired(propertyId, Game::zoneManager->GetZoneID().GetMapID());
+	if (expired == leaseExpired) return;
+	leaseExpired = expired;
+	if (expired) ExpireLease();
+	// The owner can build again, or no longer
+	UpdateBuildRights();
+}
+
+void PropertyManagementComponent::ExpireLease() {
+	if (frozen || propertyId == LWOOBJID_EMPTY) return;
+	LOG("The lease of property %llu has expired: it is disabled until renewed", propertyId);
+	if (privacyOption != PropertyPrivacyOption::Private) {
+		privacyOption = PropertyPrivacyOption::Private;
+		Database::Get()->SetPropertyPrivacy(propertyId, static_cast<int32_t>(privacyOption));
+	}
+	if (PropertyRent::ReturnsModels()) ReturnModels();
+}
+
+void PropertyManagementComponent::ReturnModels() {
+	// What is placed now is what goes back
+	if (!models.empty()) Save();
+	const auto databaseModels = Database::Get()->GetPropertyModels(propertyId);
+	for (const auto& model : databaseModels) {
+		PropertyRent::MailModelBack(model, owner);
+		Database::Get()->RemoveModel(model.id);
+	}
+	for (const auto& [entityId, spawnerId] : models) {
+		auto* const model = Game::entityManager->GetEntity(entityId);
+		if (!model) continue;
+		Game::entityManager->DestructEntity(model);
+		auto* const spawner = Game::zoneManager->GetSpawner(spawnerId);
+		if (spawner) Game::zoneManager->RemoveSpawner(spawner->m_Info.spawnerID);
+		else model->Smash(LWOOBJID_EMPTY, eKillType::SILENT);
+	}
+	const bool hadModels = !models.empty();
+	models.clear();
+	placedBy.clear();
+	if (hadModels) SendModelsOnProperty();
+	if (!databaseModels.empty()) DashboardNotify::Changed("properties", propertyId);
 }
 
 bool PropertyManagementComponent::MsgRequestLeaveProperty(GameMessages::NetGameMsgEvent<GameMessages::RequestLeaveProperty>& event) {

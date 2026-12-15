@@ -125,6 +125,15 @@ public:
 	 */
 	void OnRenewProperty(Entity& player);
 
+	// Whether the property's lease has expired (rent on): disabled, private, and the owner can't edit it until renewed
+	bool IsLeaseExpired() const { return leaseExpired; }
+
+	// The lease is checked again (every minute, and after a Renew): expiring it, or enabling the property again
+	void CheckLease();
+
+	// An owner trying to edit an expired property is told why (PRECONDITION_CANT_EDIT_PROPERTY_EXPIRED). True when refused
+	bool RefuseExpiredEdit(const Entity& player) const;
+
 	// A player asked for who may visit (SetPropertyAccess) or for a new name and description (the property's
 	// UpdatePropertyOrModelForFilterCheck): only the owner decides. A best friend who builds sees the owner's plaque too.
 	// False when the player is not the owner.
@@ -358,6 +367,15 @@ private:
 
 	// Handed off to a new instance for a live update (FreezeForHandOff)
 	bool frozen = false;
+
+	// The lease expired (PropertyRent::IsExpired), checked on load and every minute
+	bool leaseExpired = false;
+
+	void CheckLeaseLater();
+	// Makes an expired property private and, with property_rent_return_models, mails its models back
+	void ExpireLease();
+	// Every placed model is mailed back to its placer and taken off the property
+	void ReturnModels();
 
 	/**
 	 * The ID of the owner of this property

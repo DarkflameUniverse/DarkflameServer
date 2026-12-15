@@ -22,6 +22,7 @@
 #include "MissionComponent.h"
 #include "PlayerMessages.h"
 #include "PropertyRent.h"
+#include <ctime>
 #include "SimplePhysicsComponent.h"
 #include "User.h"
 #include "VendorComponent.h"
@@ -58,7 +59,10 @@ namespace {
 		std::vector<RentRate> GetPropertyRentRates() override { return rates; }
 		std::vector<OwnedProperty> GetPropertiesOfOwner(LWOOBJID) override { return properties; }
 		void SetPropertyRent(LWOOBJID propertyId, int64_t, int64_t due) override {
-			for (auto& property : properties) if (property.id == propertyId) property.rentDue = due;
+			for (auto& property : properties) if (property.id == propertyId) { property.rentDue = due; property.rentExpiredAt = 0; }
+		}
+		void SetPropertyRentExpired(LWOOBJID propertyId, int64_t expiredAt) override {
+			for (auto& property : properties) if (property.id == propertyId) property.rentExpiredAt = expiredAt;
 		}
 	};
 }
@@ -89,6 +93,7 @@ protected:
 		CDClientDatabase::ExecuteDML("CREATE TABLE Missions (id INTEGER, isMission INTEGER);");
 		CDClientDatabase::ExecuteDML("CREATE TABLE PropertyTemplate (id INTEGER, mapID INTEGER, spawnName TEXT, minimumPrice INTEGER, rentDuration INTEGER, durationType INTEGER, reputationPerMinute INTEGER);");
 		CDClientDatabase::ExecuteDML("CREATE TABLE PropertyEntranceComponent (mapID INTEGER, propertyName TEXT);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE ZoneTable (zoneID INTEGER, DisplayDescription TEXT);");
 		for (const auto* const table : { "LootMatrix", "LootTable", "VendorComponent" }) {
 			CDClientDatabase::ExecuteDML(std::string("CREATE TABLE ") + table + " (id INTEGER, LootMatrixIndex INTEGER, LootTableIndex INTEGER);");
 		}
@@ -361,31 +366,34 @@ TEST_F(CoinPathTests, SlashCommands) {
 	EXPECT_EQ(Coins(a), 0);
 }
 
-// Rent is taken from the owner's coins a few seconds after they load in, when it is due and they have enough
+// Nothing is taken at login: rent is only paid with the plaque's Renew. A property rented while rent was off gets its
+// first due date a week out; an expired lease is handled once, with the expired mail
 TEST_F(CoinPathTests, PropertyRent) {
 	Game::config->SetDatabaseValues({ { "property_rent_enabled", "1" } }, {});
 	database->rates.push_back({ .mapId = 1150, .price = 400, .periodDays = 7 });
 	database->properties.push_back({ .id = 0x5000, .zoneId = 1150, .rentDue = 0, .name = "home" });
 
 	SetCoins(a, 1000);
+	const auto before = static_cast<int64_t>(std::time(nullptr));
 	PropertyRent::OnOwnerLoaded(a.entity.get());
 	a.entity->Update(0.0f); // the timer is added
 	a.entity->Update(6.0f);
-	EXPECT_EQ(Coins(a), 600);
-	EXPECT_GT(database->properties[0].rentDue, 0);
-	// Not due again yet
-	PropertyRent::OnOwnerLoaded(a.entity.get());
-	a.entity->Update(0.0f); // the timer is added
-	a.entity->Update(6.0f);
-	EXPECT_EQ(Coins(a), 600);
+	EXPECT_EQ(Coins(a), 1000);
+	EXPECT_GE(database->properties[0].rentDue, before + 7 * PropertyRentRules::DAY);
+	EXPECT_TRUE(database->mail.empty());
 
-	// Short on coins: nothing is taken
+	// Expired: the mail, once, and still nothing taken
 	database->properties[0].rentDue = 1;
-	SetCoins(a, 399);
 	PropertyRent::OnOwnerLoaded(a.entity.get());
 	a.entity->Update(0.0f); // the timer is added
 	a.entity->Update(6.0f);
-	EXPECT_EQ(Coins(a), 399);
+	EXPECT_EQ(Coins(a), 1000);
+	EXPECT_EQ(database->properties[0].rentExpiredAt, 1);
+	ASSERT_EQ(database->mail.size(), 1u);
+	EXPECT_EQ(database->mail[0].subject, "%[UGG_PM_MAIL_PROPERTY_EXPIRED_SUBJECT]");
+	EXPECT_EQ(database->mail[0].senderUsername, "%[MAIL_INTERNAL_PROPERTY_MANAGER]");
+	PropertyRent::CheckOwner(*a.entity);
+	EXPECT_EQ(database->mail.size(), 1u);
 }
 
 // The most coins a player can hold (cm): a gain past it keeps what fits, the rest is lost, as live; the client is

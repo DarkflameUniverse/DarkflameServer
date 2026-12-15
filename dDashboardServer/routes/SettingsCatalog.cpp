@@ -226,8 +226,8 @@ namespace {
 		c.Add(When(List(WORLD, "hardcore_uscore_excluded_enemies", "Enemies without U-score", "", eListOf::LOT), WORLD, "hardcore_mode", { "1" }));
 
 		c.AddSection("Property rent", "Owners pay rent for their properties, like live: each property world's PropertyTemplate price and period, or what the Property Rent page sets. %[ZoneTable_1150_DisplayDescription] is free.");
-		c.Add(Bool(WORLD, "property_rent_enabled", "Charge rent", "Rent is taken from the owner's coins when they log in. Unpaid rent makes the property private until it is paid.", false));
-		c.Add(When(Unit(Int(WORLD, "property_rent_grace_days", "Grace period", "How long rent can be unpaid before the property is made private.", "3", 0, 365), "days"), WORLD, "property_rent_enabled", { "1" }));
+		c.Add(Bool(WORLD, "property_rent_enabled", "Charge rent", "Properties have a lease, paid with Pay Rent at the property's console. Owners are warned before it is due; at the due date the lease expires and the property is disabled (private, no editing) until it is renewed.", false));
+		c.Add(When(Bool(WORLD, "property_rent_return_models", "Return models", "An expired property's models are mailed back to their placers at once. Off leaves them on the property.", true), WORLD, "property_rent_enabled", { "1" }));
 
 		c.AddSection("Property reputation", "Visitors earn properties reputation, which orders the property lists and the news screen's Today's Top Properties. "
 			"Only time other people spend moving around a property counts, with limits against farming it (see the dashboard documentation).");

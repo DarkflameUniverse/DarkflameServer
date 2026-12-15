@@ -103,7 +103,11 @@ PropertyManagementComponent* PropertyEditorComponent::PropertyToEdit() const {
 
 bool PropertyEditorComponent::MsgPropertyEditorBegin(GameMessages::NetGameMsgEvent<GameMessages::PropertyEditorBegin>& event) {
 	auto* const property = PropertyToEdit(event);
-	if (!property) return false;
+	if (!property) {
+		// The owner of an expired property is told why
+		if (auto* const expired = PropertyManagementComponent::Instance(); expired && event.SenderIsTarget(m_Parent)) expired->RefuseExpiredEdit(*m_Parent);
+		return false;
+	}
 	property->OnStartBuilding(*m_Parent);
 
 	auto* const zoneControl = Game::entityManager->GetZoneControlEntity();

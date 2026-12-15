@@ -4,7 +4,9 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <array>
 #include <optional>
+#include <string_view>
 
 /**
  * Property rent (issue #943), the rules without the game around them so they can be unit tested. Off unless
@@ -15,13 +17,16 @@
  * The first rent is paid when the property is rented (at the vendor, or when a Headspace is claimed), and its next
  * rent is due one period later.
  *
- * Rent is charged when the owner's character loads in any world. Paying moves the due date one period on from now
- * (missed periods are not charged afterwards). If the owner can't pay, the rent is overdue: after the grace period
- * the property is made private and can't be made public (or best friends only) again until the rent is paid, like
- * live. Nothing on the property changes.
+ * Rent is only paid with the plaque's Renew (Pay Rent): the 1.10.64 client has no auto-renew. Before the due date the
+ * owner is warned, from a week out to five minutes; at the due date the lease expires. An expired property is
+ * disabled but still the owner's: private, so nobody else can visit, and the owner can't edit it until a Renew
+ * starts a new term from then (no back rent). Its models go back to their placers by mail at expiry unless
+ * property_rent_return_models is off.
  */
 namespace PropertyRentRules {
-	constexpr int64_t DAY = 24 * 60 * 60;
+	constexpr int64_t MINUTE = 60;
+	constexpr int64_t HOUR = 60 * MINUTE;
+	constexpr int64_t DAY = 24 * HOUR;
 
 	struct Rate {
 		int64_t price{};         // coins per period; 0: free
@@ -132,9 +137,40 @@ namespace PropertyRentRules {
 		return static_cast<uint32_t>(date.day());
 	}
 
-	// Whether an unpaid property must be private: rent that was due (a charge was attempted) and the grace period is over
-	inline bool IsOverdue(const std::optional<Rate>& rate, int64_t due, int64_t now, int64_t grace) {
-		return rate && rate->price > 0 && due > 0 && now >= due + std::max<int64_t>(grace, 0);
+	// Whether a property's lease has expired: it has rent, a due date, and the due date has come
+	inline bool IsExpired(const std::optional<Rate>& rate, int64_t due, int64_t now) {
+		return rate && rate->price > 0 && due > 0 && now >= due;
+	}
+
+	struct WarningStep {
+		int64_t before;           // seconds before the due date
+		std::string_view timeKey; // the locale key of its time (UGG_PM_RENEW_ONE_WEEK...)
+		std::string_view time;    // its en_US text, sent as the warning's TimeAmount
+	};
+
+	// The warnings before the due date: UGG_PM_EXPIRE_WARNING (or UGG_PM_RENEW_WARNING when it renews itself) "in" each
+	inline constexpr std::array<WarningStep, 10> WARNING_STEPS{ {
+		{ 7 * DAY, "UGG_PM_RENEW_ONE_WEEK", "1 week" },
+		{ 3 * DAY, "UGG_PM_RENEW_THREE_DAYS", "3 days" },
+		{ DAY, "UGG_PM_RENEW_ONE_DAY", "1 day" },
+		{ 12 * HOUR, "UGG_PM_RENEW_TWELVE_HOURS", "12 hours" },
+		{ 6 * HOUR, "UGG_PM_RENEW_SIX_HOURS", "6 hours" },
+		{ 3 * HOUR, "UGG_PM_RENEW_THREE_HOURS", "3 hours" },
+		{ 2 * HOUR, "UGG_PM_RENEW_TWO_HOURS", "2 hours" },
+		{ HOUR, "UGG_PM_RENEW_ONE_HOUR", "1 hour" },
+		{ 30 * MINUTE, "UGG_PM_RENEW_THIRTY_MINUTES", "30 minutes" },
+		{ 5 * MINUTE, "UGG_PM_RENEW_FIVE_MINUTES", "five minutes" },
+	} };
+
+	// The warning step reached at `now`: the last one whose time before the due date has come. nullopt more than a week
+	// out, once due, and for a property without rent
+	inline std::optional<size_t> WarningStepAt(const std::optional<Rate>& rate, int64_t due, int64_t now) {
+		if (!rate || rate->price <= 0 || due <= 0 || now >= due) return std::nullopt;
+		std::optional<size_t> step;
+		for (size_t i = 0; i < WARNING_STEPS.size(); i++) {
+			if (due - now <= WARNING_STEPS[i].before) step = i;
+		}
+		return step;
 	}
 }
 

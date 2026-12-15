@@ -20,6 +20,9 @@
 #include "PropertyMessages.h"
 #include "PropertyRentRules.h"
 #include "PropertyVendorComponent.h"
+#include "PropertyRent.h"
+#include "BrickByBrick.h"
+#include "EffectsMessages.h"
 #include "User.h"
 #include "dConfig.h"
 #include "eLootSourceType.h"
@@ -40,7 +43,27 @@ namespace {
 		// property id: the rent paid and when the next is due
 		std::map<LWOOBJID, std::pair<int64_t, int64_t>> rents;
 
-		void SetPropertyRent(const LWOOBJID propertyId, const int64_t amount, const int64_t due) override { rents[propertyId] = { amount, due }; }
+		void SetPropertyRent(const LWOOBJID propertyId, const int64_t amount, const int64_t due) override { rents[propertyId] = { amount, due }; expired.erase(propertyId); }
+		// property id: the due date its expiry was handled at
+		std::map<LWOOBJID, int64_t> expired;
+		void SetPropertyRentExpired(const LWOOBJID propertyId, const int64_t expiredAt) override { expired[propertyId] = expiredAt; }
+		std::vector<OwnedProperty> GetPropertiesOfOwner(const LWOOBJID ownerId) override {
+			std::vector<OwnedProperty> owned;
+			for (const auto& [key, info] : properties) {
+				if (info.ownerId != ownerId) continue;
+				const auto rent = rents.find(info.id);
+				const auto handled = expired.find(info.id);
+				owned.push_back({ info.id, info.zoneId, info.privacyOption, rent == rents.end() ? 0 : rent->second.second, info.name,
+					handled == expired.end() ? 0 : handled->second });
+			}
+			return owned;
+		}
+		// The placed models (of every property) and the mail sent
+		std::vector<IPropertyContents::Model> models;
+		std::vector<MailInfo> mail;
+		std::vector<IPropertyContents::Model> GetPropertyModels(const LWOOBJID&) override { return models; }
+		void RemoveModel(const LWOOBJID& modelId) override { std::erase_if(models, [&](const auto& model) { return model.id == modelId; }); }
+		void InsertNewMail(const MailInfo& sent) override { mail.push_back(sent); }
 		int64_t GetPropertyRentDue(const LWOOBJID propertyId) override {
 			const auto it = rents.find(propertyId);
 			return it == rents.end() ? 0 : it->second.second;
@@ -108,6 +131,8 @@ protected:
 		CDClientDatabase::ExecuteDML("CREATE TABLE PropertyEntranceComponent (mapID INTEGER, propertyName TEXT);");
 		CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
 		CDClientDatabase::ExecuteDML("CREATE TABLE PlayerFlags (id INTEGER, SessionOnly INTEGER, OnlySetByServer INTEGER, SessionZoneOnly INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE ZoneTable (zoneID INTEGER, DisplayDescription TEXT);");
+		CDClientDatabase::ExecuteDML("INSERT INTO ZoneTable VALUES (1, 'Test World');");
 		// The local Headspace rows: price 1 for 29999 days
 		CDClientDatabase::ExecuteDML("INSERT INTO PropertyTemplate VALUES (25299, 1, '', 'spawn', 1, 29999, 1, 1);");
 		SetRent(false);
@@ -534,4 +559,209 @@ TEST_F(PropertyRentalTests, RentOffRentingIsFree) {
 	vendor->OnBuyFromVendor(&player, true, 0, 1);
 	EXPECT_EQ(property->GetOwnerId(), PLAYER_ID);
 	EXPECT_TRUE(db->rents.empty());
+}
+
+// The lease (rent on): warnings before the due date, the expiry at it, the disabled property and its models going back
+class PropertyLeaseTests : public HeadspaceOwnershipTests {
+protected:
+	PropertyManagementComponent* property{};
+	Entity* owner{};
+
+	void SetUp() override {
+		HeadspaceOwnershipTests::SetUp();
+		SetRent(true);
+		SetTemplateType(3);
+		property = MakePlaque();
+		owner = &Join(PLAYER_ID, 0);
+		SetCoins(*owner, 1);
+		property->OnPlayerArriving(*owner);
+		ASSERT_EQ(property->GetOwnerId(), PLAYER_ID);
+		// The fixture's name for its world's property
+		for (auto& [key, info] : db->properties) info.name = "Home";
+		SetCoins(*owner, 0);
+		// The claim's receipt
+		db->mail.clear();
+		Server().ClearSentPackets();
+	}
+
+	void TearDown() override {
+		Game::config->SetDatabaseValues({ { "property_rent_return_models", "1" } }, {});
+		HeadspaceOwnershipTests::TearDown();
+	}
+
+	static int64_t Now() { return static_cast<int64_t>(std::time(nullptr)); }
+	void SetDue(const int64_t due) { db->rents[property->GetId()] = { 1, due }; }
+	std::vector<GameMessages::DisplayTooltip> Tooltips() { return SentGameMessages<GameMessages::DisplayTooltip>(Server().GetSentPackets()); }
+	static std::string Param(const GameMessages::DisplayTooltip& tooltip, const std::u16string& key) {
+		const auto it = tooltip.localizeParams.find(key);
+		return it == tooltip.localizeParams.end() || !it->second ? "" : it->second->GetValueAsString();
+	}
+
+	IPropertyContents::Model PlacedModel(const LWOOBJID id, const LOT lot, const LWOOBJID placedBy = LWOOBJID_EMPTY) {
+		IPropertyContents::Model model;
+		model.id = id;
+		model.lot = lot;
+		model.ugcId = lot == BrickByBrick::MODEL_OBJECT_LOT ? 0x7777 : 0;
+		model.behaviors = { 11, 0, 0, 0, 0 };
+		model.placedBy = placedBy;
+		return model;
+	}
+};
+
+// The notices are DisplayTooltips the client localizes: bIsPropertyTooltip, bShow, bTranslate, 5 seconds, the key as
+// strText. UGG_PM_RENEW_NOT_ENOUGH_COINS has no parameters
+TEST_F(PropertyLeaseTests, NoticesAreTranslatedPropertyTooltips) {
+	const auto packets = Capture([&] { PropertyRent::SendTooltip(*owner, "UGG_PM_RENEW_NOT_ENOUGH_COINS", {}); });
+	ASSERT_EQ(packets.size(), 1u);
+	EXPECT_PACKET_EQ(FromHex(
+		"53 05 00 0c 00 00 00 00 01 00 00 00 00 00 00 10 39 02 "
+		"1e 20 4c 00 00 00 00 00 00 00 00 00 00 00 00 00 00 74 00 00 01 54 01 1c 01 1c 01 7c 01 40 01 34 01 7c 01 48 01 "
+		"14 01 38 01 14 01 5c 01 7c 01 38 01 3c 01 50 01 7c 01 14 01 38 01 3c 01 54 01 1c 01 20 01 7c 01 0c 01 3c 01 24 "
+		"01 38 01 4c 00", 144 + 630), FromCapture(packets[0]));
+}
+
+// Before the due date: UGG_PM_EXPIRE_WARNING with PropertyName, TemplateName and TimeAmount, once a step
+TEST_F(PropertyLeaseTests, WarningsBeforeTheDueDate) {
+	SetDue(Now() + 2 * PropertyRentRules::HOUR - 60);
+	PropertyRent::CheckOwner(*owner);
+	auto tooltips = Tooltips();
+	ASSERT_EQ(tooltips.size(), 1u);
+	EXPECT_EQ(tooltips[0].text, u"UGG_PM_EXPIRE_WARNING");
+	EXPECT_TRUE(tooltips[0].translate);
+	EXPECT_TRUE(tooltips[0].isPropertyTooltip);
+	EXPECT_TRUE(tooltips[0].show);
+	EXPECT_EQ(tooltips[0].time, 5000);
+	EXPECT_EQ(Param(tooltips[0], u"PropertyName"), "Home");
+	EXPECT_EQ(Param(tooltips[0], u"TemplateName"), "Test World");
+	EXPECT_EQ(Param(tooltips[0], u"TimeAmount"), "2 hours");
+
+	// The same step again: nothing
+	Server().ClearSentPackets();
+	PropertyRent::CheckOwner(*owner);
+	EXPECT_TRUE(Tooltips().empty());
+	// The next step
+	SetDue(Now() + PropertyRentRules::HOUR - 60);
+	PropertyRent::CheckOwner(*owner);
+	tooltips = Tooltips();
+	ASSERT_EQ(tooltips.size(), 1u);
+	EXPECT_EQ(Param(tooltips[0], u"TimeAmount"), "1 hour");
+	// More than a week out: nothing, and nothing is charged
+	Server().ClearSentPackets();
+	SetDue(Now() + 8 * PropertyRentRules::DAY);
+	PropertyRent::CheckOwner(*owner);
+	EXPECT_TRUE(Tooltips().empty());
+	EXPECT_EQ(Coins(*owner), 0);
+}
+
+// At the due date: private, the expired mail and the owner told, once
+TEST_F(PropertyLeaseTests, TheLeaseExpiresAtTheDueDate) {
+	const auto due = Now() - 10;
+	SetDue(due);
+	PropertyRent::CheckOwner(*owner);
+	EXPECT_EQ(db->expired.at(property->GetId()), due);
+	EXPECT_EQ(db->properties.begin()->second.privacyOption, static_cast<int32_t>(PropertyPrivacyOption::Private));
+	ASSERT_EQ(db->mail.size(), 1u);
+	EXPECT_EQ(db->mail[0].senderUsername, "%[MAIL_INTERNAL_PROPERTY_MANAGER]");
+	EXPECT_EQ(db->mail[0].subject, "%[UGG_PM_MAIL_PROPERTY_EXPIRED_SUBJECT]");
+	EXPECT_EQ(db->mail[0].body, "Your Property Home in Test World has expired. Other players cannot visit your Property. "
+		"Please go to this Property, interact with your Property Console and click \"Pay Rent\".");
+	EXPECT_EQ(db->mail[0].receiverId, PLAYER_ID);
+	const auto tooltips = Tooltips();
+	ASSERT_EQ(tooltips.size(), 2u);
+	EXPECT_EQ(tooltips[0].text, u"UGG_PM_PROPERTY_JUST_EXPIRED");
+	EXPECT_EQ(Param(tooltips[0], u"propertyName"), "Home");
+	EXPECT_EQ(Param(tooltips[0], u"templateName"), "Test World");
+	// No coins for the next term
+	EXPECT_EQ(tooltips[1].text, u"UGG_PM_RENEW_NOT_ENOUGH_COINS");
+	EXPECT_EQ(tooltips[1].localizeParams.begin(), tooltips[1].localizeParams.end());
+
+	// Once
+	Server().ClearSentPackets();
+	PropertyRent::CheckOwner(*owner);
+	EXPECT_EQ(db->mail.size(), 1u);
+	EXPECT_TRUE(Tooltips().empty());
+}
+
+// While expired: no editing (the owner is told why), it stays private; a Renew starts a new term from now and
+// enables it again
+TEST_F(PropertyLeaseTests, AnExpiredPropertyIsDisabledUntilRenewed) {
+	SetDue(Now() - 10 * PropertyRentRules::DAY);
+	property->CheckLease();
+	EXPECT_TRUE(property->IsLeaseExpired());
+	EXPECT_FALSE(property->CanBuild(*owner));
+
+	Server().ClearSentPackets();
+	EXPECT_TRUE(property->RefuseExpiredEdit(*owner));
+	auto tooltips = Tooltips();
+	ASSERT_EQ(tooltips.size(), 1u);
+	EXPECT_EQ(tooltips[0].text, u"PRECONDITION_CANT_EDIT_PROPERTY_EXPIRED");
+	EXPECT_TRUE(tooltips[0].translate);
+
+	property->SetPrivacyOption(PropertyPrivacyOption::Public);
+	EXPECT_EQ(property->GetPrivacyOption(), PropertyPrivacyOption::Private);
+
+	SetCoins(*owner, 5);
+	const auto before = Now();
+	property->OnRenewProperty(*owner);
+	EXPECT_EQ(Coins(*owner), 4);
+	EXPECT_FALSE(property->IsLeaseExpired());
+	EXPECT_TRUE(property->CanBuild(*owner));
+	EXPECT_FALSE(property->RefuseExpiredEdit(*owner));
+	// No back rent: one term from now
+	EXPECT_GE(db->rents.at(property->GetId()).second, before + 29999LL * PropertyRentRules::DAY);
+	EXPECT_FALSE(db->expired.contains(property->GetId()));
+}
+
+// A property world that loads expired mails each model back to its placer (the owner for older ones) and spawns none
+TEST_F(PropertyLeaseTests, ModelsGoBackByMailAtExpiry) {
+	SetDue(Now() - 10);
+	db->characterClones[PLAYER_ID + 5] = 9;
+	db->models = { PlacedModel(0x9001, BrickByBrick::MODEL_OBJECT_LOT), PlacedModel(0x9002, 4000, PLAYER_ID + 5) };
+
+	property = MakePlaque();
+	EXPECT_TRUE(property->IsLeaseExpired());
+	EXPECT_TRUE(db->models.empty());
+	EXPECT_TRUE(property->GetModels().empty());
+	ASSERT_EQ(db->mail.size(), 2u);
+	// A brick built model as its model item, with its blueprint and behaviors
+	EXPECT_EQ(db->mail[0].receiverId, PLAYER_ID);
+	EXPECT_EQ(db->mail[0].body, "%[MAIL_INTERNAL_PROPERTY_EXPIRED_RETURNING_MODEL]");
+	EXPECT_EQ(db->mail[0].itemLOT, BrickByBrick::MODEL_ITEM_LOT);
+	EXPECT_EQ(db->mail[0].itemCount, 1);
+	EXPECT_EQ(db->mail[0].itemSubkey, 0x9001);
+	LwoNameValue config;
+	config.InsertLines(db->mail[0].itemConfig);
+	ASSERT_NE(config.find(u"blueprintid"), config.end());
+	EXPECT_EQ(config.find(u"blueprintid")->second->GetValueAsString(), std::to_string(0x7777));
+	ASSERT_NE(config.find(u"userModelBehaviors"), config.end());
+	EXPECT_EQ(config.find(u"userModelBehaviors")->second->GetValueAsString(), "11,0,0,0,0");
+	// Another player's model goes back to them
+	EXPECT_EQ(db->mail[1].receiverId, PLAYER_ID + 5);
+	EXPECT_EQ(db->mail[1].itemLOT, 4000);
+	EXPECT_EQ(db->mail[1].itemSubkey, LWOOBJID_EMPTY);
+}
+
+// property_rent_return_models=0: the models stay
+TEST_F(PropertyLeaseTests, ReturningModelsCanBeTurnedOff) {
+	Game::config->SetDatabaseValues({ { "property_rent_enabled", "1" }, { "property_rent_return_models", "0" } }, {});
+	SetDue(Now() - 10);
+	db->models = { PlacedModel(0x9001, 4000) };
+	property->CheckLease();
+	EXPECT_TRUE(property->IsLeaseExpired());
+	EXPECT_EQ(db->models.size(), 1u);
+	EXPECT_TRUE(db->mail.empty());
+}
+
+// Rent off: nothing expires, warns or goes back
+TEST_F(PropertyLeaseTests, RentOffChangesNothing) {
+	SetRent(false);
+	SetDue(Now() - 10);
+	db->models = { PlacedModel(0x9001, 4000) };
+	PropertyRent::CheckOwner(*owner);
+	property->CheckLease();
+	EXPECT_FALSE(property->IsLeaseExpired());
+	EXPECT_TRUE(property->CanBuild(*owner));
+	EXPECT_EQ(db->models.size(), 1u);
+	EXPECT_TRUE(db->mail.empty());
+	EXPECT_TRUE(Tooltips().empty());
 }

@@ -1429,12 +1429,15 @@ properties like live: each property world costs its PropertyTemplate's `minimumP
 unless the **Property Rent** page (World & Economy; `properties_view` to see it, `property_rent_manage` (GM 8) to
 change it) sets another price (0: free) or period for the world.
 
-Rent is taken from the owner's coins a few seconds after their character loads in any world; paying moves the due
-date one period on from then (missed periods aren't charged later) and the owner gets a mail receipt. If they don't
-have enough coins they get a mail, and once `property_rent_grace_days` (3) have passed since the rent was due the
-property is made private. It can't be made public or best friends only again until the rent is paid (the owner is
-told in chat when they try), and a property world that loads with overdue rent makes itself private too. Nothing on
-the property changes. The property's page shows the rent last charged and when the next is due.
+The first rent is paid when the property is rented; after that rent is only paid with **Pay Rent** (Renew) at the
+property's console, which moves the due date one period on from the old one (from now once it has lapsed; no back
+rent). Nothing is taken at login. An online owner is warned with the client's tooltips a week, 3 days, 1 day, 12, 6,
+3, 2 and 1 hours, 30 and 5 minutes before the due date. At the due date the lease expires: the owner gets the
+"Property Expired!" mail (and a tooltip when online), the property is made private and stays private, and the owner
+can enter it and use the console but can't edit it until they renew. With `property_rent_return_models` (on) every
+placed model is mailed back to whoever placed it at once (when the property world is up, or as it next loads); 0
+leaves them on the property. A property rented while rent was off gets its first due date a week after its owner
+next logs in. The property's page shows the rent last charged and when the next is due.
 
 ### Property reputation
 
