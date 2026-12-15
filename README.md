@@ -324,8 +324,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   rentDuration: 0 (forever) is no rent whatever the price, 1 is days, 6 is calendar months (due on the same day of the
   month, or a shorter month's last day); units no data uses (2-5, 7) stay 30-day months. With property_rent_enabled the
   first rent is paid when a property is rented at its vendor (a player who can't pay is answered with the client's
-  "can't afford it", PropertyRentalResponse code 6, and rents nothing), as a Headspace claim pays it. The plaque's
-  Renew (RenewProperty) is not answered yet.
+  "can't afford it", PropertyRentalResponse code 6, and rents nothing), as a Headspace claim pays it; PropertyRentalResponse carries the new due
+  date. The plaque's Renew (RenewProperty) charges minimumPrice and moves the due date one term on from the old one
+  (from now when it has lapsed), answered with RenewPropertyResult (false: not enough coins). The property data
+  (DownloadPropertyData) carries the row's rent, term and unit, the due date and its day of the month; a Headspace
+  sends its row's unit 1, so its plaque shows a Renew button and "29999 months".
 * **Headspace picker (2026-12-14):** the client's HomeSpaceCustomizationConfirm window (five slots of a Headspace's
   name and picture) is opened by the server with the UI message StartHomeSpaceCustomization: by a Headspace's launcher
   for a player who has no Headspace yet (others get the property menu). It lists the Headspace maps of the PropertyTemplate rows (type 3) the server can load, in template order,
