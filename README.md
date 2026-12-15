@@ -664,7 +664,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   RacingPlayerEvent counts smashed objects for the driver; scripts hear ActivityNotify; new calls
   DisplayZoneSummary, SetRailMovement, GetRailInfo, GetNumActivityUsers, CompleteMission,
   TeamNotifyUpdateMissionTask, SetModelToBuild, SpawnModelBricks and NotifyClientShootingGalleryScore.
-  Eighth wave (started): a child's stored config and vars carry parentID (summoned objects' scripts read it).
+  Eighth wave: a child's stored config and vars carry parentID (summoned objects' scripts read it); the shooting
+  gallery camera comes from the cannon's config, SetShootingGalleryParams sets the cannon, CalculateFiringParameters
+  solves the shot (only reachable shots count, in C++ too); GetActivityReward, DisplayRebuildActivator,
+  GetEnemyLootTag (first player to damage the enemy) and RequestActivityStartStop.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
