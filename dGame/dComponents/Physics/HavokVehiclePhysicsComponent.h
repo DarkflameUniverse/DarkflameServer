@@ -34,8 +34,7 @@ public:
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
 
 	// A vehicle physics value as the client builds the car: the VehiclePhysics row's column (havokStat, e.g.
-	// fImaginationTankSize) plus, for each VehicleStatMap row naming it, the car's racing stat total (asked of the object
-	// with GetRacingStatModifiers) times HavokChangePerModuleStat
+	// fImaginationTankSize). The car's racing stat totals never change it (the client's car has no racing stats).
 	float GetVehicleStat(const std::string& havokStat) const;
 
 	/**
