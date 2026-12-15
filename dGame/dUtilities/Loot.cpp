@@ -515,32 +515,44 @@ std::pair<uint32_t, uint32_t> Loot::GetActivityCoinRange(const CDActivityRewards
 	return GetActivityCoinRange(rows, reward.ChallengeRating);
 }
 
-void Loot::GiveActivityLoot(Entity* player, const LWOOBJID source, uint32_t activityID, int32_t rating) {
-	CDActivityRewardsTable* activityRewardsTable = CDClientManager::GetTable<CDActivityRewardsTable>();
-	std::vector<CDActivityRewards> activityRewards = activityRewardsTable->Query([activityID](CDActivityRewards entry) { return (entry.objectTemplate == activityID); });
-
+const CDActivityRewards* Loot::SelectActivityReward(const uint32_t activityID, const int32_t rating) {
+	const auto& activityRewards = CDClientManager::GetEntriesMutable<CDActivityRewardsTable>();
 	const CDActivityRewards* selectedReward = nullptr;
 	for (const auto& activityReward : activityRewards) {
+		if (activityReward.objectTemplate != activityID) continue;
 		if (activityReward.activityRating <= rating && (selectedReward == nullptr || activityReward.activityRating > selectedReward->activityRating)) {
 			selectedReward = &activityReward;
 		}
 	}
+	return selectedReward;
+}
 
-	if (!selectedReward)
-		return;
+std::optional<Loot::ActivityReward> Loot::RollActivityReward(Entity* player, const uint32_t activityID, const int32_t rating) {
+	const auto* const selectedReward = SelectActivityReward(activityID, rating);
+	if (!selectedReward) return std::nullopt;
 
 	const auto [minCoins, maxCoins] = GetActivityCoinRange(*selectedReward);
+	ActivityReward reward;
+	reward.items = RollLootMatrix(player ? player->GetOwner() : nullptr, selectedReward->LootMatrixIndex);
+	reward.coins = static_cast<uint32_t>(minCoins + GeneralUtils::GenerateRandomNumber<float>(0, 1) * (maxCoins - minCoins));
+	return reward;
+}
 
+void Loot::GiveActivityReward(Entity* player, const LWOOBJID source, const uint32_t activityID, const ActivityReward& reward) {
+	if (!player) return;
 	// Live sent the activity's ID and the activity object's LOT with each reward item
 	LootMetrics metrics{};
 	metrics.activityId = static_cast<int32_t>(activityID);
 	if (const auto* const sourceEntity = Game::entityManager->GetEntity(source)) metrics.sourceLot = sourceEntity->GetLOT();
-	GiveLoot(player, selectedReward->LootMatrixIndex, eLootSourceType::ACTIVITY, metrics);
-
-	uint32_t coins = static_cast<uint32_t>(minCoins + GeneralUtils::GenerateRandomNumber<float>(0, 1) * (maxCoins - minCoins));
+	GiveLoot(player, reward.items, eLootSourceType::ACTIVITY, metrics);
 
 	auto* const characterComponent = player->GetComponent<CharacterComponent>();
-	if (characterComponent) characterComponent->AddCoins(coins, eLootSourceType::ACTIVITY, CoinSource::Object(*player));
+	if (characterComponent) characterComponent->AddCoins(reward.coins, eLootSourceType::ACTIVITY, CoinSource::Object(*player));
+}
+
+void Loot::GiveActivityLoot(Entity* player, const LWOOBJID source, uint32_t activityID, int32_t rating) {
+	const auto reward = RollActivityReward(player, activityID, rating);
+	if (reward) GiveActivityReward(player, source, activityID, *reward);
 }
 
 namespace {
@@ -586,19 +598,8 @@ void Loot::DropSmashChainLoot(Entity* player, const LWOOBJID source, const uint3
 }
 
 void Loot::DropActivityLoot(Entity* player, const LWOOBJID source, uint32_t activityID, int32_t rating, const bool fromPlayer) {
-	CDActivityRewardsTable* activityRewardsTable = CDClientManager::GetTable<CDActivityRewardsTable>();
-	std::vector<CDActivityRewards> activityRewards = activityRewardsTable->Query([activityID](CDActivityRewards entry) { return (entry.objectTemplate == activityID); });
-
-	const CDActivityRewards* selectedReward = nullptr;
-	for (const auto& activityReward : activityRewards) {
-		if (activityReward.activityRating <= rating && (selectedReward == nullptr || activityReward.activityRating > selectedReward->activityRating)) {
-			selectedReward = &activityReward;
-		}
-	}
-
-	if (selectedReward == nullptr) {
-		return;
-	}
+	const auto* const selectedReward = SelectActivityReward(activityID, rating);
+	if (selectedReward == nullptr) return;
 
 	const auto [minCoins, maxCoins] = GetActivityCoinRange(*selectedReward);
 
