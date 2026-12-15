@@ -137,6 +137,7 @@ DestroyableComponent::DestroyableComponent(Entity* parent, const int32_t compone
 	RegisterMsg(&DestroyableComponent::OnGetObjectReportInfo);
 	RegisterMsg(&DestroyableComponent::OnSetFaction);
 	RegisterMsg(&DestroyableComponent::OnIsDead);
+	RegisterMsg(&DestroyableComponent::MsgGetEnemyLootTag);
 	RegisterMsg(&DestroyableComponent::MsgSetHealth);
 	RegisterMsg(&DestroyableComponent::MsgBelongsToFaction);
 	RegisterMsg(&DestroyableComponent::MsgGetHealth);
@@ -790,6 +791,13 @@ void DestroyableComponent::Damage(uint32_t damage, const LWOOBJID source, uint32
 		modelComponent->OnHit(source);
 		// Don't actually deal the damage so the model doesn't die
 		return;
+	}
+
+	// The first player to damage it has the loot rights on it
+	if (m_LootTagOwner == LWOOBJID_EMPTY) {
+		const auto* const attacker = Game::entityManager->GetEntity(source);
+		const auto* const owner = attacker ? attacker->GetOwner() : nullptr;
+		if (owner && owner->IsPlayer()) m_LootTagOwner = owner->GetObjectID();
 	}
 
 	// If this entity has damage reduction, reduce the damage to a minimum of 1
@@ -1577,6 +1585,11 @@ bool DestroyableComponent::OnSetFaction(GameMessages::SetFaction& setFaction) {
 	m_DirtyHealth = true;
 	Game::entityManager->SerializeEntity(m_Parent);
 	SetFaction(setFaction.factionID, setFaction.bIgnoreChecks);
+	return true;
+}
+
+bool DestroyableComponent::MsgGetEnemyLootTag(GameMessages::GetEnemyLootTag& msg) {
+	msg.enemyID = m_LootTagOwner;
 	return true;
 }
 

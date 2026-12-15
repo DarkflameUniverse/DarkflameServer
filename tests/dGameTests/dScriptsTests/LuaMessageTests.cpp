@@ -4054,3 +4054,22 @@ TEST_F(LuaMessageTests, DisplayRebuildActivatorHidesIt) {
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(quickBuild->GetActivator(), nullptr);
 }
+
+// GetEnemyLootTag: the first player to damage the enemy (the ape scripts give it to their anchor quickbuild)
+TEST_F(LuaMessageTests, GetEnemyLootTagIsTheFirstPlayerToDamageIt) {
+	ASSERT_TRUE(player->IsPlayer());
+	auto* const destroyable = object->AddComponent<DestroyableComponent>(-1);
+	destroyable->SetMaxHealth(100.0f);
+	destroyable->SetHealth(100);
+	auto* const script = Attach("L_GetEnemyLootTag", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	// No owner yet: nil, as every empty object the engine answers
+	Call(*script, R"(self:SetVar("before", tostring(self:GetEnemyLootTag().enemyID)))");
+	destroyable->Damage(1, other->GetObjectID()); // not a player
+	destroyable->Damage(1, player->GetObjectID());
+	Call(*script, R"(self:SetVar("after", "id " .. self:GetEnemyLootTag().enemyID:GetID()))");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"before"), u"nil");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"after"), u"id 1152921504606847072");
+	EXPECT_EQ(destroyable->GetLootTagOwner(), player->GetObjectID());
+}

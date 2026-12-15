@@ -292,6 +292,13 @@ namespace GameMessages {
 		float fExplodeFactor{};
 	};
 
+	// Server only: the enemy's loot owner (the message's definition), the player who has the loot rights on it. The
+	// ape's anchor quickbuild takes it as lootTagOwner, so only that player and their team can build it.
+	struct GetEnemyLootTag : public GameMsg {
+		GetEnemyLootTag() : GameMsg(MessageType::Game::GET_ENEMY_LOOT_TAG) {}
+		LWOOBJID enemyID{}; // returned
+	};
+
 	// Server -> every client: the object stops the skill it is casting. No payload.
 	struct CancelSkillCast : public NetGameMsg {
 		CancelSkillCast() : NetGameMsg(MessageType::Game::CANCEL_SKILL_CAST) {}

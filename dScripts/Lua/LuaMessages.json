@@ -654,6 +654,12 @@
 			}
 		},
 		{
+			"lua": "GetEnemyLootTag", "struct": "GetEnemyLootTag", "get": true,
+			"keys": {
+				"enemyID": { "member": "enemyID", "object": true, "out": true }
+			}
+		},
+		{
 			"lua": "CompleteMission", "struct": "CompleteMission", "send": true,
 			"keys": {
 				"missionID": { "member": "missionID" },

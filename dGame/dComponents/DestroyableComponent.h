@@ -17,6 +17,7 @@ struct ObjectLoadState;
 
 namespace GameMessages {
 	struct SetImagination;
+	struct GetEnemyLootTag;
 	struct SetArmor;
 	struct GetMaxArmor;
 	struct GetMaxImagination;
@@ -599,6 +600,10 @@ public:
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 	bool OnSetFaction(GameMessages::SetFaction& setFaction);
 	bool OnIsDead(GameMessages::IsDead& isDead);
+	// The loot owner: the first player to damage it (behaviour inferred from the client; a player's pet or summon
+	// counts as the player)
+	bool MsgGetEnemyLootTag(GameMessages::GetEnemyLootTag& msg);
+	LWOOBJID GetLootTagOwner() const { return m_LootTagOwner; }
 	bool MsgSetHealth(GameMessages::SetHealth& msg);
 	bool MsgBelongsToFaction(GameMessages::BelongsToFaction& msg);
 	bool MsgGetHealth(GameMessages::GetHealth& msg);
@@ -787,6 +792,9 @@ private:
 	 * The ID of the entity that smashed this entity, if any
 	 */
 	LWOOBJID m_KillerID{};
+
+	// The first player to damage it
+	LWOOBJID m_LootTagOwner{ LWOOBJID_EMPTY };
 
 	/**
 	 * The list of callbacks that will be called when this entity gets hit

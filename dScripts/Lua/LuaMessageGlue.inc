@@ -1167,6 +1167,19 @@ namespace {
 		GameMessages::DisplayRebuildActivator m;
 		return Lua::Messages::SendFromLua(L, m, &ReadDisplayRebuildActivator, Lua::Messages::Route::BROADCAST);
 	}
+	int RequestGetEnemyLootTag(lua_State* L) {
+		GameMessages::GetEnemyLootTag m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.enemyID);
+		lua_setfield(L, -2, "enemyID");
+		return 1;
+	}
 	void ReadCompleteMission(lua_State* L, int32_t table, GameMessages::CompleteMission& m) {
 		Lua::Glue::Read(L, table, "missionID", m.missionID);
 		Lua::Glue::Read(L, table, "bShouldGiveRewards", m.bShouldGiveRewards);
@@ -3702,6 +3715,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "CalculateFiringParameters", &RequestCalculateFiringParameters },
 		{ "GetActivityReward", &RequestGetActivityReward },
 		{ "DisplayRebuildActivator", &SendDisplayRebuildActivator },
+		{ "GetEnemyLootTag", &RequestGetEnemyLootTag },
 		{ "CompleteMission", &SendCompleteMission },
 		{ "CompleteActivity", &SendCompleteActivity },
 		{ "RacingPlayerEvent", &SendRacingPlayerEvent },
