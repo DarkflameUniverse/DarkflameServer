@@ -1,12 +1,22 @@
 // The components that answer a within shape precondition's CheckWithinBounds: the modular build area (build borders)
+// and the property (its plaque)
 #include "GameDependencies.h"
 
 #include "CDClientDatabase.h"
+#include "CDComponentsRegistryTable.h"
+#include "CDItemComponentTable.h"
 #include "CDModularBuildComponentTable.h"
+#include "CDPropertyTemplateTable.h"
 #include "ControllablePhysicsComponent.h"
 #include "Entity.h"
+#include "EntityManager.h"
+#include "InventoryComponent.h"
+#include "Item.h"
 #include "ModularBuildComponent.h"
 #include "ObjectMessages.h"
+#include "PropertyComponent.h"
+#include "PropertyManagementComponent.h"
+#include "eReplicaComponentType.h"
 
 #include <gtest/gtest.h>
 
@@ -16,11 +26,15 @@ class WithinBoundsAnswerTests : public GameDependenciesTest {
 protected:
 	void SetUp() override {
 		SetUpDependencies();
+		propertyTemplates = CDClientManager::GetEntriesMutable<CDPropertyTemplateTable>().size();
 		modularBuilds = CDClientManager::GetEntriesMutable<CDModularBuildComponentTable>().size();
 		CDClientDatabase::Connect(":memory:");
 		for (const auto* const table : {
 			"ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER)",
 			"Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL)",
+			"PropertyTemplate (id INTEGER, mapID INTEGER, path TEXT, spawnName TEXT, minimumPrice INTEGER, rentDuration INTEGER, durationType INTEGER, reputationPerMinute INTEGER)",
+			"PropertyEntranceComponent (mapID INTEGER, propertyName TEXT)",
+			"ItemSets (setID INTEGER, itemIDs TEXT)",
 			}) {
 			CDClientDatabase::ExecuteDML(std::string("CREATE TABLE IF NOT EXISTS ") + table + ";");
 		}
@@ -28,10 +42,12 @@ protected:
 
 	void TearDown() override {
 		// The tables are shared by every test: take the rows added here out again
+		CDClientManager::GetEntriesMutable<CDPropertyTemplateTable>().resize(propertyTemplates);
 		CDClientManager::GetEntriesMutable<CDModularBuildComponentTable>().resize(modularBuilds);
 		TearDownDependencies();
 	}
 
+	size_t propertyTemplates{};
 	size_t modularBuilds{};
 
 	static GameMessages::CheckWithinBounds Ask(Entity& object, const NiPoint3& point, const LWOOBJID requesting = LWOOBJID_EMPTY) {
@@ -94,4 +110,69 @@ TEST_F(WithinBoundsAnswerTests, TheBorderComesFromTheRowsXml) {
 	EXPECT_TRUE(Ask(border, NiPoint3(-50.0f, 3.0f, 20.0f)).bInBounds);
 	EXPECT_TRUE(Ask(border, NiPoint3(-30.0f, 3.0f, 20.0f)).bInBounds);
 	EXPECT_FALSE(Ask(border, NiPoint3(-20.0f, 3.0f, 20.0f)).bInBounds);
+}
+
+// The property plaque: the requesting item has to be the owner's (or be the owner), then the box around the point has
+// to be inside the property's path, under its build height when height is included
+TEST_F(WithinBoundsAnswerTests, ThePropertyChecksTheOwnerThenItsBorder) {
+	constexpr LWOOBJID OWNER = 0x1000000000009310LL;
+	constexpr LOT HAT = 6086;
+	CDClientDatabase::ExecuteDML("INSERT INTO PropertyTemplate (id, mapID, path) VALUES (25302, 1, '10 0 10 -10 0 10 -10 0 -10 10 0 -10');");
+	CDPropertyTemplate row{};
+	row.id = 25302;
+	row.mapID = 1;
+	row.maxBuildHeight = 16.0f;
+	row.sizecode = 2;
+	CDClientManager::GetEntriesMutable<CDPropertyTemplateTable>().push_back(row);
+	auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+	registry.insert_or_assign(static_cast<uint64_t>(HAT), 98600u);
+	registry.insert_or_assign(static_cast<uint64_t>(eReplicaComponentType::ITEM) << 32 | static_cast<uint64_t>(HAT), 98600u);
+	CDItemComponent hatComponent{};
+	hatComponent.id = 98600;
+	hatComponent.stackSize = 1;
+	CDClientManager::GetEntriesMutable<CDItemComponentTable>().insert_or_assign(98600u, hatComponent);
+	registry.insert_or_assign(1ULL, 0);
+
+	info.lot = 1;
+	auto* const owner = Game::entityManager->CreateEntity(info, nullptr, nullptr, false, OWNER);
+	auto* const inventory = owner->AddComponent<InventoryComponent>(-1);
+	auto* const hat = new Item(0x1000000000009311LL, HAT, inventory->GetInventory(eInventoryType::ITEMS), 0, 1, false, {}, LWOOBJID_EMPTY, LWOOBJID_EMPTY, eLootSourceType::NONE);
+
+	info.lot = 3315;
+	Entity plaque(0x1000000000009312LL, info);
+	auto* const management = plaque.AddComponent<PropertyManagementComponent>(-1);
+	plaque.AddComponent<PropertyComponent>(-1);
+
+	// Nobody owns it yet
+	auto bounds = Ask(plaque, NiPoint3(0.0f, 1.0f, 0.0f), hat->GetId());
+	EXPECT_FALSE(bounds.bInBounds);
+	EXPECT_EQ(bounds.altMessage, u"%[PRECONDITION_OWN_PROPERTY]");
+
+	management->SetOwnerId(OWNER);
+	bounds = Ask(plaque, NiPoint3(0.0f, 1.0f, 0.0f), hat->GetId());
+	EXPECT_TRUE(bounds.bInBounds);
+	EXPECT_EQ(bounds.altMessage, u"%[PRECONDITION_PROPERTY_BOUNDARY]");
+	EXPECT_TRUE(Ask(plaque, NiPoint3(0.0f, 1.0f, 0.0f), OWNER).bInBounds); // the owner itself
+
+	// Someone else's item
+	bounds = Ask(plaque, NiPoint3(0.0f, 1.0f, 0.0f), 0x1000000000009399LL);
+	EXPECT_FALSE(bounds.bInBounds);
+	EXPECT_EQ(bounds.altMessage, u"%[PRECONDITION_OWN_PROPERTY]");
+
+	// Outside the path, and the box over its edge
+	bounds = Ask(plaque, NiPoint3(30.0f, 1.0f, 0.0f), hat->GetId());
+	EXPECT_FALSE(bounds.bInBounds);
+	EXPECT_EQ(bounds.altMessage, u"%[PRECONDITION_PROPERTY_BOUNDARY]");
+	EXPECT_FALSE(Ask(plaque, NiPoint3(9.5f, 1.0f, 0.0f), hat->GetId()).bInBounds);
+
+	// Height only when it is asked for
+	EXPECT_TRUE(Ask(plaque, NiPoint3(0.0f, 100.0f, 0.0f), hat->GetId()).bInBounds);
+	GameMessages::CheckWithinBounds high;
+	high.target = plaque.GetObjectID();
+	high.point = NiPoint3(0.0f, 100.0f, 0.0f);
+	high.requestingObj = hat->GetId();
+	high.halfExtents = NiPoint3(1.0f, 1.0f, 1.0f);
+	high.bIncludeHeight = true;
+	plaque.HandleMsg(high);
+	EXPECT_FALSE(high.bInBounds);
 }
