@@ -329,6 +329,16 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   (from now when it has lapsed), answered with RenewPropertyResult (false: not enough coins). The property data
   (DownloadPropertyData) carries the row's rent, term and unit, the due date and its day of the month; a Headspace
   sends its row's unit 1, so its plaque shows a Renew button and "29999 months".
+* **Property leases expire (2026-12-14):** with property_rent_enabled, nothing is taken at login any more: rent is
+  only paid with the plaque's Renew (Pay Rent), as the 1.10.64 client has no auto-renew (DownloadPropertyData.renew is
+  always 0, and only the owner gets the real due date). An online owner gets the client's property tooltips
+  (DisplayTooltip, translated) a week, 3 days, 1 day, 12, 6, 3, 2 and 1 hours, 30 and 5 minutes before the due date.
+  At the due date the lease expires once: the "Property Expired!" mail, a tooltip for an online owner (and "not
+  enough coins to renew" when they can't pay), and the property is disabled but still theirs: private, and the owner
+  can't edit it (PRECONDITION_CANT_EDIT_PROPERTY_EXPIRED) until a Renew starts a new term with no back rent. New
+  worldconfig key **property_rent_return_models** (default 1): every placed model of an expired property is mailed
+  back to whoever placed it at once (when its world is up, otherwise as it next loads); 0 leaves the models where they
+  are. property_rent_grace_days is gone. Migration: properties.rent_expired_at.
 * **Headspace picker (2026-12-14):** the client's HomeSpaceCustomizationConfirm window (five slots of a Headspace's
   name and picture) is opened by the server with the UI message StartHomeSpaceCustomization: by a Headspace's launcher
   for a player who has no Headspace yet (others get the property menu). It lists the Headspace maps of the PropertyTemplate rows (type 3) the server can load, in template order,
