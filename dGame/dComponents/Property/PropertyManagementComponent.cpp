@@ -236,7 +236,7 @@ bool PropertyManagementComponent::IsInsidePlot(const NiPoint3& position) const {
 	const auto zoneId = Game::zoneManager->GetZoneID().GetMapID();
 	const auto propertyTemplate = CDClientManager::GetTable<CDPropertyTemplateTable>()->GetByMapID(zoneId);
 	// An entire-zone property has no bounds: the client checks none
-	if (PropertyTemplateRules::IsEntireZone(PropertyTemplateRules::SizeCode(propertyTemplate.type, propertyTemplate.sizecode))) return true;
+	if (PropertyTemplateRules::IsEntireZone(propertyTemplate.sizecode)) return true;
 	return PropertyBounds::IsPositionInside(position, GetPaths(), propertyTemplate.maxBuildHeight);
 }
 
@@ -1144,7 +1144,7 @@ void PropertyManagementComponent::OnQueryPropertyData(Entity* originator, const 
 	message.ownerName = GeneralUtils::UTF8ToUTF16(ownerName);
 	message.ownerId = ownerId;
 	message.propertyType = propertyTemplate.type;
-	message.sizeCode = PropertyTemplateRules::SizeCode(propertyTemplate.type, propertyTemplate.sizecode);
+	message.sizeCode = propertyTemplate.sizecode;
 	message.rent = 0;
 	message.rentalPeriod = 1;
 	message.expirationDate = LastUpdatedTime;

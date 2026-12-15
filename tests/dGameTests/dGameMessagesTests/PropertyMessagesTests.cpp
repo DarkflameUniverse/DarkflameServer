@@ -5,7 +5,6 @@
 
 #include "Amf3.h"
 #include "GeneralUtils.h"
-#include "PropertyTemplateRules.h"
 
 #include <functional>
 #include <limits>
@@ -251,26 +250,24 @@ TEST_F(PropertyMessagesTests, DownloadPropertyDataMatchesLiveCapture) {
 	EXPECT_EQ(msg.pathPositions.size(), 4u);
 }
 
-// A Headspace's data (PropertyTemplate type 3, the row's size code 2) says "entire zone" (size code 1), so the client
-// checks no build bounds there; the type goes as the template has it
-TEST_F(PropertyMessagesTests, HeadspacePropertyDataIsTheEntireZone) {
+// A Headspace's data carries its row's type (3) and size code (2, a generated rectangle) as they are
+TEST_F(PropertyMessagesTests, HeadspacePropertyDataCarriesItsRow) {
 	GameMessages::DownloadPropertyData msg;
 	msg.templateId = 25302;
 	msg.mapId = 345;
 	msg.vendorMapId = 334;
 	msg.ownerId = 0x1000000000000001LL;
 	msg.propertyType = 3;
-	msg.sizeCode = PropertyTemplateRules::SizeCode(3, 2);
+	msg.sizeCode = 2;
 	msg.spawnName = u"homespace";
 	msg.maxBuildHeight = 16.0f;
-	EXPECT_EQ(msg.sizeCode, 1u);
 
 	const auto bytes = Payload(msg);
 	// propertyId, templateId, mapId, vendorMapId, cloneId, three empty strings, ownerId: the type is at byte 40, the
 	// size code at 44
 	ASSERT_GE(bytes.bytes.size(), 48u);
 	EXPECT_EQ(std::vector<uint8_t>(bytes.bytes.begin() + 8, bytes.bytes.begin() + 16), (std::vector<uint8_t>{ 0xd6, 0x62, 0x00, 0x00, 0x59, 0x01, 0x4e, 0x01 }));
-	EXPECT_EQ(std::vector<uint8_t>(bytes.bytes.begin() + 40, bytes.bytes.begin() + 48), (std::vector<uint8_t>{ 3, 0, 0, 0, 1, 0, 0, 0 }));
+	EXPECT_EQ(std::vector<uint8_t>(bytes.bytes.begin() + 40, bytes.bytes.begin() + 48), (std::vector<uint8_t>{ 3, 0, 0, 0, 2, 0, 0, 0 }));
 
 	RakNet::BitStream wire;
 	msg.Serialize(wire);
@@ -281,7 +278,7 @@ TEST_F(PropertyMessagesTests, HeadspacePropertyDataIsTheEntireZone) {
 	EXPECT_EQ(read.vendorMapId, 334);
 	EXPECT_EQ(read.ownerId, msg.ownerId);
 	EXPECT_EQ(read.propertyType, 3u);
-	EXPECT_EQ(read.sizeCode, 1u);
+	EXPECT_EQ(read.sizeCode, 2u);
 	EXPECT_EQ(read.spawnName, u"homespace");
 	EXPECT_EQ(read.maxBuildHeight, 16.0f);
 	EXPECT_EQ(wire.GetReadOffset(), wire.GetNumberOfBitsUsed());

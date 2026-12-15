@@ -357,8 +357,8 @@ TEST_F(PropertyReceivedTests, AWorldEntranceTakesTheChoiceOnlyFromAPlayerWhoUsed
 }
 
 // The server places models where the client lets them be: inside the plot's path, or anywhere on an entire-zone
-// property such as a Headspace (the world's PropertyTemplate row has type 3)
-TEST_F(PropertyReceivedTests, AHeadspaceHasNoBuildBounds) {
+// property (size code 1). A Headspace (type 3) is bounded by its row's path like any other property.
+TEST_F(PropertyReceivedTests, BuildBoundsFollowTheSizeCode) {
 	CDClientDatabase::ExecuteDML("INSERT INTO PropertyTemplate VALUES (25302, 1, '10 0 10 -10 0 10 -10 0 -10 10 0 -10');");
 	auto& templates = CDClientManager::GetEntriesMutable<CDPropertyTemplateTable>();
 	CDPropertyTemplate row{};
@@ -376,6 +376,11 @@ TEST_F(PropertyReceivedTests, AHeadspaceHasNoBuildBounds) {
 	EXPECT_FALSE(property->IsInsidePlot(high));
 
 	templates.back().type = 3;
+	EXPECT_TRUE(property->IsInsidePlot(inside));
+	EXPECT_FALSE(property->IsInsidePlot(farAway));
+	EXPECT_FALSE(property->IsInsidePlot(high));
+
+	templates.back().sizecode = 1;
 	EXPECT_TRUE(property->IsInsidePlot(inside));
 	EXPECT_TRUE(property->IsInsidePlot(farAway));
 	EXPECT_TRUE(property->IsInsidePlot(high));
