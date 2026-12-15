@@ -3843,6 +3843,83 @@ namespace {
 		Lua::Glue::Push(L, m.petsDestPos);
 		lua_setfield(L, -2, "petsDestPos");
 	}
+	void PushEquipItem(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::EquipItem&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.bImmediate);
+		lua_setfield(L, -2, "bImmediate");
+	}
+	void PushUnEquipItem(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::UnEquipItem&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::Push(L, m.bImmediate);
+		lua_setfield(L, -2, "bImmediate");
+	}
+	void PushItemEquipped(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ItemEquipped&>(base);
+		lua_createtable(L, 0, 4);
+		Lua::Glue::Push(L, m.bIsEquipped);
+		lua_setfield(L, -2, "bIsEquipped");
+		Lua::Glue::PushObject(L, m.playerID);
+		lua_setfield(L, -2, "playerID");
+		Lua::Glue::PushObject(L, m.approvingID);
+		lua_setfield(L, -2, "approvingID");
+		Lua::Glue::PushObject(L, m.otherObjectID);
+		lua_setfield(L, -2, "otherObjectID");
+	}
+	void PushEquippedItemStartup(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::EquippedItemStartup&>(base);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.playerID);
+		lua_setfield(L, -2, "playerID");
+		Lua::Glue::PushObject(L, m.itemID);
+		lua_setfield(L, -2, "itemID");
+	}
+	void PushUseUniqueItem(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::UseUniqueItem&>(base);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.objIDUser);
+		lua_setfield(L, -2, "objIDUser");
+		Lua::Glue::PushObject(L, m.itemSubkey);
+		lua_setfield(L, -2, "itemSubkey");
+	}
+	void PushFactionTriggerItemEquipped(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::FactionTriggerItemEquipped&>(base);
+		lua_createtable(L, 0, 0);
+	}
+	void PushFactionTriggerItemUnequipped(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::FactionTriggerItemUnequipped&>(base);
+		lua_createtable(L, 0, 0);
+	}
+	void ReadAddStatTrigger(lua_State* L, int32_t table, GameMessages::AddStatTrigger& m) {
+		Lua::Glue::Read(L, table, "Name", m.Name);
+		Lua::Glue::Read(L, table, "Stat", m.Stat);
+		Lua::Glue::Read(L, table, "Operator", m.Operator);
+		Lua::Glue::Read(L, table, "Value", m.Value);
+		Lua::Glue::Read(L, table, "IsPercent", m.IsPercent);
+	}
+	int SendAddStatTrigger(lua_State* L) {
+		GameMessages::AddStatTrigger m;
+		return Lua::Messages::SendFromLua(L, m, &ReadAddStatTrigger, Lua::Messages::Route::SERVER);
+	}
+	void PushStatEventTriggered(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::StatEventTriggered&>(base);
+		lua_createtable(L, 0, 7);
+		Lua::Glue::PushObject(L, m.Sender);
+		lua_setfield(L, -2, "Sender");
+		Lua::Glue::PushObject(L, m.Parent);
+		lua_setfield(L, -2, "Parent");
+		Lua::Glue::Push(L, m.Name);
+		lua_setfield(L, -2, "Name");
+		Lua::Glue::Push(L, UpperName(magic_enum::enum_name(m.Stat)));
+		lua_setfield(L, -2, "Stat");
+		Lua::Glue::Push(L, m.OldValue);
+		lua_setfield(L, -2, "OldValue");
+		Lua::Glue::Push(L, m.StatValue);
+		lua_setfield(L, -2, "StatValue");
+		Lua::Glue::Push(L, m.TotalValue);
+		lua_setfield(L, -2, "TotalValue");
+	}
 }
 
 const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
@@ -3920,6 +3997,14 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::PLAYER_RAIL_ARRIVED_NOTIFICATION, "onPlayerRailArrivedNotification", &PushPlayerRailArrivedNotification },
 		{ MessageType::Game::ACTIVITY_STATE_CHANGE_REQUEST, "onActivityStateChangeRequest", &PushActivityStateChangeRequest },
 		{ MessageType::Game::NOTIFY_PET_TAMING_MINIGAME, "onNotifyPetTamingMinigame", &PushNotifyPetTamingMinigame },
+		{ MessageType::Game::EQUIP_ITEM, "onEquipItem", &PushEquipItem },
+		{ MessageType::Game::UN_EQUIP_ITEM, "onUnEquipItem", &PushUnEquipItem },
+		{ MessageType::Game::ITEM_EQUIPPED, "onItemEquipped", &PushItemEquipped },
+		{ MessageType::Game::EQUIPPED_ITEM_STARTUP, "onEquippedItemStartup", &PushEquippedItemStartup },
+		{ MessageType::Game::USE_UNIQUE_ITEM, "onUseUniqueItem", &PushUseUniqueItem },
+		{ MessageType::Game::FACTION_TRIGGER_ITEM_EQUIPPED, "onFactionTriggerItemEquipped", &PushFactionTriggerItemEquipped },
+		{ MessageType::Game::FACTION_TRIGGER_ITEM_UNEQUIPPED, "onFactionTriggerItemUnequipped", &PushFactionTriggerItemUnequipped },
+		{ MessageType::Game::STAT_EVENT_TRIGGERED, "onStatEventTriggered", &PushStatEventTriggered },
 	};
 	return callbacks;
 }
@@ -4168,6 +4253,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "ActivityPause", &SendActivityPause },
 		{ "SetPlayerAllowedRespawn", &SendSetPlayerAllowedRespawn },
 		{ "GetEquippedItemInfo", &RequestGetEquippedItemInfo },
+		{ "AddStatTrigger", &SendAddStatTrigger },
 	};
 	return methods;
 }

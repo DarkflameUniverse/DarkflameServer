@@ -703,7 +703,15 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   a within shape precondition asks the target objects CheckWithinBounds (a silent object counts, with no reason).
   The build borders (their area), the property plaque (owner, then the plot) and the race activators answer it (a
   car double-clicked in range starts the lobby; a dragged car is approved). A non-equipment item that fails its
-  preconditions sends only the notice, and scripts turn music cues on and off at sound triggers.
+  preconditions sends only the notice, and scripts turn music cues on and off at sound triggers (counted per
+  activation).
+  Item objects: an item whose LOT has a script, faction trigger, module assembly or property component gets its own
+  server-only object (never sent to clients), loaded on equip, unequip, use and for items already equipped when the
+  player enters the world, and deleted a second after unequip (module assembly and property items keep theirs). It
+  hears ChangeObjectWorldState, EquipItem / UnEquipItem, EquippedItemStartup and ItemEquipped in order; its faction
+  trigger tells its scripts FactionTriggerItemEquipped / Unequipped and keeps the stat triggers they add
+  (AddStatTrigger), posting StatEventTriggered on every owner stat change while the condition holds. A used item asks
+  its object first (UseUniqueItem); an unhandled use is consumed by the client as before.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and

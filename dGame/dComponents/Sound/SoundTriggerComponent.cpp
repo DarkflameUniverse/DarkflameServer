@@ -117,19 +117,22 @@ void SoundTriggerComponent::ActivateMusicCue(const std::string& name, float bord
 		this->m_MusicCues.push_back(MusicCue(name, bordemTime));
 	} else {
 		musicCue->result++;
+		musicCue->boredomTime = bordemTime;
 	}
 	this->m_Dirty = true;
 	Game::entityManager->SerializeEntity(m_Parent);
 }
 
-void SoundTriggerComponent::DeactivateMusicCue(const std::string& name) {
+void SoundTriggerComponent::DeactivateMusicCue(const std::string& name, const bool forced) {
 	const auto musicCue = std::find_if(this->m_MusicCues.begin(), this->m_MusicCues.end(), [name](const MusicCue& musicCue) {
 		return  musicCue.name == name;
 		}
 	);
 
 	if (musicCue != this->m_MusicCues.end()) {
-		this->m_MusicCues.erase(musicCue);
+		// The cue's count of activations: it goes at 0
+		musicCue->result = forced || musicCue->result <= 1 ? 0 : musicCue->result - 1;
+		if (musicCue->result == 0) this->m_MusicCues.erase(musicCue);
 		this->m_Dirty = true;
 		Game::entityManager->SerializeEntity(m_Parent);
 	}

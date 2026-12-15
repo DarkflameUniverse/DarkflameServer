@@ -22,6 +22,7 @@ set(DCOMPONENTS_TESTS
 	"ScriptComponentTests.cpp"
 	"InventorySaveTests.cpp"
 	"EquipMessagesTests.cpp"
+	"ItemObjectTests.cpp"
 	"FlagReceivedTests.cpp"
 	"PlayerStateSaveTests.cpp"
 	"FlagComponentTests.cpp"

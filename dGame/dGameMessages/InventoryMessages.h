@@ -7,6 +7,7 @@
 #include "eReponseMoveItemBetweenInventoryTypeCode.h"
 #include "eUnequippableActiveType.h"
 #include "eUseItemResponse.h"
+#include "eStatTrigger.h"
 #include "NiPoint3.h"
 
 #include <string>
@@ -372,6 +373,82 @@ namespace GameMessages {
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 		LWOOBJID lootID{};
 		LWOOBJID lootOwnerID{};
+	};
+
+	// Item objects (an inventory item's own game object, kept by its owner's InventoryComponent; never sent to clients).
+	// These are local messages to the item object.
+
+	// The item is being equipped (before its slot and appearance change)
+	struct EquipItem : public GameMsg {
+		EquipItem() : GameMsg(MessageType::Game::EQUIP_ITEM) {}
+		bool bImmediate{};
+	};
+
+	// The item is being unequipped (before its slot and appearance change)
+	struct UnEquipItem : public GameMsg {
+		UnEquipItem() : GameMsg(MessageType::Game::UN_EQUIP_ITEM) {}
+		bool bImmediate{};
+	};
+
+	// The item's equipped state changed: last of an equip or unequip
+	struct ItemEquipped : public GameMsg {
+		ItemEquipped() : GameMsg(MessageType::Game::ITEM_EQUIPPED) {}
+		bool bIsEquipped{};
+		LWOOBJID playerID{};
+		LWOOBJID approvingID{};
+		LWOOBJID otherObjectID{}; // the item it replaces (equip) or that replaces it (unequip)
+	};
+
+	// An item that was already equipped when its owner was added to the world
+	struct EquippedItemStartup : public GameMsg {
+		EquippedItemStartup() : GameMsg(MessageType::Game::EQUIPPED_ITEM_STARTUP) {}
+		LWOOBJID playerID{};
+		LWOOBJID itemID{};
+	};
+
+	// A non-equipment item was used: whatever on the item object handles it says so (else the client consumes it)
+	struct UseUniqueItem : public GameMsg {
+		UseUniqueItem() : GameMsg(MessageType::Game::USE_UNIQUE_ITEM) {}
+		LWOOBJID objIDUser{};
+		LWOOBJID itemSubkey{};
+		bool bHandledAsUnique{}; // returned
+	};
+
+	// The item object's faction trigger component: its equipped state changed (no fields)
+	struct FactionTriggerItemEquipped : public GameMsg {
+		FactionTriggerItemEquipped() : GameMsg(MessageType::Game::FACTION_TRIGGER_ITEM_EQUIPPED) {}
+	};
+
+	struct FactionTriggerItemUnequipped : public GameMsg {
+		FactionTriggerItemUnequipped() : GameMsg(MessageType::Game::FACTION_TRIGGER_ITEM_UNEQUIPPED) {}
+	};
+
+	// From a script on an item: watch one of its owner's stats. One with the same Name and Stat is replaced.
+	struct AddStatTrigger : public GameMsg {
+		AddStatTrigger() : GameMsg(MessageType::Game::ADD_STAT_TRIGGER) {}
+		std::string Name;
+		eStatTriggerStat Stat{ eStatTriggerStat::INVALID_STAT };
+		eStatTriggerOperator Operator{ eStatTriggerOperator::INVALID_OPER };
+		int32_t Value{};
+		bool IsPercent{};
+	};
+
+	// From an item with stat triggers to its owner: check the item's triggers on the owner's stat changes
+	struct AddStatTriggerChild : public GameMsg {
+		AddStatTriggerChild() : GameMsg(MessageType::Game::ADD_STAT_TRIGGER_CHILD) {}
+		LWOOBJID ChildID{};
+	};
+
+	// A stat trigger's condition held on a stat change: to the item that added it
+	struct StatEventTriggered : public GameMsg {
+		StatEventTriggered() : GameMsg(MessageType::Game::STAT_EVENT_TRIGGERED) {}
+		LWOOBJID Sender{}; // the item
+		LWOOBJID Parent{}; // its owner
+		std::string Name;
+		eStatTriggerStat Stat{ eStatTriggerStat::INVALID_STAT };
+		int32_t OldValue{};
+		int32_t StatValue{};
+		int32_t TotalValue{};
 	};
 };
 

@@ -1145,6 +1145,9 @@ void LoadPlayer(const SystemAddress& sysAddr) {
 
 			Game::entityManager->ConstructEntity(player, UNASSIGNED_SYSTEM_ADDRESS);
 
+			// The equipped items' objects start up with the player (EquippedItemStartup); their stat triggers count from here
+			if (auto* const inventory = player->GetComponent<InventoryComponent>()) inventory->StartEquippedItems();
+
 			// Before the models are constructed: the served meshes' checksums, so a client whose cached checksum is its own
 			// build's downloads the served mesh again (UgcManifest, docs/UgcServer.md)
 			if (g_CloneID != 0 && UgcManifest::ServesModels()) {

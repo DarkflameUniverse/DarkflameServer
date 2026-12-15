@@ -343,6 +343,8 @@ void EntityManager::ConstructEntity(Entity* entity, const SystemAddress& sysAddr
 		LOG("Attempted to construct null entity");
 		return;
 	}
+	// Clients make their own objects for inventory items
+	if (entity->IsInventoryItemObject()) return;
 	// Don't construct GM invisible entities unless it's for the GM themselves
 	// GMs can see other GMs if they are the same or lower level
 	GameMessages::GetGMInvis getGMInvisMsg;

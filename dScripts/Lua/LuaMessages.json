@@ -2113,6 +2113,67 @@
 				"teleRot": { "member": "teleRot" },
 				"petsDestPos": { "member": "petsDestPos" }
 			}
+		},
+		{
+			"lua": "EquipItem", "struct": "EquipItem", "callback": true,
+			"keys": { "bImmediate": { "member": "bImmediate" } }
+		},
+		{
+			"lua": "UnEquipItem", "struct": "UnEquipItem", "callback": true,
+			"keys": { "bImmediate": { "member": "bImmediate" } }
+		},
+		{
+			"lua": "ItemEquipped", "struct": "ItemEquipped", "callback": true,
+			"keys": {
+				"bIsEquipped": { "member": "bIsEquipped" },
+				"playerID": { "member": "playerID", "object": true },
+				"approvingID": { "member": "approvingID", "object": true },
+				"otherObjectID": { "member": "otherObjectID", "object": true }
+			}
+		},
+		{
+			"lua": "EquippedItemStartup", "struct": "EquippedItemStartup", "callback": true,
+			"keys": {
+				"playerID": { "member": "playerID", "object": true },
+				"itemID": { "member": "itemID", "object": true }
+			}
+		},
+		{
+			"lua": "UseUniqueItem", "struct": "UseUniqueItem", "callback": true,
+			"keys": {
+				"objIDUser": { "member": "objIDUser", "object": true },
+				"itemSubkey": { "member": "itemSubkey", "object": true }
+			}
+		},
+		{
+			"lua": "FactionTriggerItemEquipped", "struct": "FactionTriggerItemEquipped", "callback": true,
+			"keys": {}
+		},
+		{
+			"lua": "FactionTriggerItemUnequipped", "struct": "FactionTriggerItemUnequipped", "callback": true,
+			"keys": {}
+		},
+		{
+			"lua": "AddStatTrigger", "struct": "AddStatTrigger", "send": true, "route": "server",
+			"keys": {
+				"Name": { "member": "Name" },
+				"Stat": { "member": "Stat" },
+				"Operator": { "member": "Operator" },
+				"Value": { "member": "Value" },
+				"IsPercent": { "member": "IsPercent" }
+			}
+		},
+		{
+			"lua": "StatEventTriggered", "struct": "StatEventTriggered", "callback": true,
+			"keys": {
+				"Sender": { "member": "Sender", "object": true },
+				"Parent": { "member": "Parent", "object": true },
+				"Name": { "member": "Name" },
+				"Stat": { "member": "Stat", "name": "upper" },
+				"OldValue": { "member": "OldValue" },
+				"StatValue": { "member": "StatValue" },
+				"TotalValue": { "member": "TotalValue" }
+			}
 		}
 	]
 }

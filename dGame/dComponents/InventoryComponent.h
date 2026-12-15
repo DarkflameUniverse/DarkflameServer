@@ -460,18 +460,27 @@ public:
 	static uint32_t FindSkill(LOT lot);
 
 	/**
-	 * Call this when you equip an item.  This calls OnFactionTriggerItemEquipped for any scripts found on the items.
-	 *
-	 * @param equippedItem The item script to lookup and call equip on
+	 * Item objects: an inventory item's own game object (its LOT's components and script, object ID = the item's ID,
+	 * owner = this player). Server only: never constructed to clients, which make their own.
+	 * Made (or reused) on equip and unequip, for the equipped items when the player is added to the world, and on
+	 * UseNonEquipmentItem. Only LOTs with something to run get one: a script, a faction trigger (72), a module
+	 * assembly (61) or a property component (36).
 	 */
-	void EquipScripts(Item* equippedItem);
+	static bool NeedsItemObject(LOT lot);
+	Entity* LoadItemObject(Item& item);
+	Entity* GetItemObject(LWOOBJID itemID) const;
 
-	/**
-	 * Call this when you unequip an item.  This calls OnFactionTriggerItemUnequipped for any scripts found on the items.
-	 *
-	 * @param unequippedItem The item script to lookup and call unequip on
-	 */
-	void UnequipScripts(Item* unequippedItem);
+	// Unequipped: the object goes ITEM_OBJECT_DELETE_DELAY seconds later (module assembly and property LOTs keep it)
+	static constexpr float ITEM_OBJECT_DELETE_DELAY = 1.0f;
+	void QueueItemObjectDelete(LWOOBJID itemID);
+
+	// The item left the inventory: its object goes now
+	void DestroyItemObject(LWOOBJID itemID);
+
+	// The player was added to the world: every equipped item's object hears EquippedItemStartup, then the inventory is
+	// ready (stat triggers only fire after this)
+	void StartEquippedItems();
+	bool IsInventoryReady() const { return m_InventoryReady; }
 
 	std::map<BehaviorSlot, uint32_t> GetSkills() { return m_Skills; };
 
@@ -631,6 +640,11 @@ private:
 	 * all the equipped items
 	 */
 	EquipmentMap m_Equipped;
+
+	// The item objects alive (item ID), and the generation of each one's pending delete (a reuse cancels it)
+	std::map<LWOOBJID, uint32_t> m_ItemObjects;
+	uint32_t m_ItemObjectGeneration{};
+	bool m_InventoryReady{};
 
 	/**
 	 * Clone of the equipped items before unequipping all of them

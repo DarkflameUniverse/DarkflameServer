@@ -381,6 +381,19 @@ void Item::UseNonEquip(Item* item) {
 		// requestingObj; a race car's tells the race instancer). A failed check sends its own notice and nothing
 		// else: no use result
 		if (!GetPreconditionExpression()->Check(playerEntity, PreconditionContext::None, true, GetId())) return;
+		// The item's object is asked first: one that handles the use itself (bHandledAsUnique) ends it there
+		if (auto* const object = playerInventoryComponent->LoadItemObject(*this)) {
+			GameMessages::UseUniqueItem useUnique;
+			useUnique.target = object->GetObjectID();
+			useUnique.objIDUser = playerEntity->GetObjectID();
+			useUnique.itemSubkey = subKey;
+			object->HandleMsg(useUnique);
+			if (!IsEquipped()) playerInventoryComponent->QueueItemObjectDelete(object->GetObjectID());
+			if (useUnique.bHandledAsUnique) return;
+		}
+		// An unhandled use is a consume, and the client does that one itself: its ClientItemConsumed arrives with the
+		// use (Item::Consume removes the item then), so no ConsumeClientItem is sent, which would make it cast and
+		// consume a second time
 		bool success = false;
 		auto inventory = item->GetInventory();
 		if (inventory && inventory->GetType() == eInventoryType::ITEMS) {
@@ -580,6 +593,8 @@ void Item::RemoveFromInventory() {
 	}
 
 	UnEquip();
+	// An item that leaves the inventory takes its object with it, kept ones included
+	inventory->GetComponent()->DestroyItemObject(id);
 
 	count = 0;
 
