@@ -115,7 +115,8 @@ void PropertyVendorComponent::OnBuyFromVendor(Entity* originator, const bool con
 	msg.cloneid = 0;
 	msg.code = 0;
 	msg.propertyID = 0;
-	msg.rentdue = 0;
+	// The new due date, UTC seconds (0 for a free property)
+	msg.rentdue = cost.outcome == PropertyRentRules::eOutcome::PAID ? cost.newDue : 0;
 	msg.Send(originator->GetSystemAddress());
 
 	auto* controller = Game::zoneManager->GetZoneControlObject();

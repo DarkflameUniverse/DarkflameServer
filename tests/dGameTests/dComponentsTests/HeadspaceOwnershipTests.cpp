@@ -457,6 +457,8 @@ TEST_F(PropertyRentalTests, TheFirstRentIsPaidAtTheVendor) {
 	const auto responses = SentGameMessages<GameMessages::PropertyRentalResponse>(Server().GetSentPackets());
 	ASSERT_EQ(responses.size(), 1u);
 	EXPECT_EQ(responses[0].code, 0u);
+	// rentdue: the new due date
+	EXPECT_EQ(responses[0].rentdue, db->rents.at(property->GetId()).second);
 }
 
 // Short of the first rent: code 6, which the vendor shows as "you failed to rent" and UGG_PROPRENT_You_cant_afford_it:
