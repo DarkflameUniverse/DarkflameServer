@@ -1,5 +1,7 @@
 #include "BehaviorMessageBase.h"
 
+#include <limits>
+
 #include "Amf3.h"
 #include "BehaviorStates.h"
 #include "dCommonVars.h"
@@ -23,5 +25,11 @@ int32_t BehaviorMessageBase::GetActionIndexFromArgument(const AMFArrayValue& arg
 	const auto* const actionIndexAmf = arguments.Get<double>(keyName);
 	if (!actionIndexAmf) throw std::invalid_argument("Unable to find actionIndex");
 
-	return static_cast<int32_t>(actionIndexAmf->GetValue());
+	// Written so that NaN fails the check too
+	const auto actionIndex = actionIndexAmf->GetValue();
+	if (!(actionIndex >= std::numeric_limits<int32_t>::min() && actionIndex <= std::numeric_limits<int32_t>::max())) {
+		throw std::invalid_argument("Action index " + std::to_string(actionIndex) + " from argument \"" + std::string{ keyName } + "\" is out of range");
+	}
+
+	return static_cast<int32_t>(actionIndex);
 }
