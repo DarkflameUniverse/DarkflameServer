@@ -262,17 +262,17 @@ TEST_F(PreconditionCheckTests, MinigameTeamIsTheZoneControlObjectsTeam) {
 
 // Type 10 (within shape, rows 20, 43 and 110): every object of every target LOT is asked CheckWithinBounds with the
 // player's position, the requesting item and half extents of 1. The first in bounds passes; otherwise the nearest one
-// that could check gives the reason, which the failed precondition carries (the do not display value included).
-// Until every target answers in DLU, a check that no object could answer passes, as before the objects were asked.
+// that could check gives the reason, which the failed precondition carries (the do not display value included). An
+// object that doesn't answer could check (the default) and gives an empty reason: the client then shows the row's text.
 TEST_F(PreconditionCheckTests, WithinShapeAsksEveryObjectOfTheTargets) {
 	constexpr LWOOBJID CAR = 0x1000000000009000LL;
 	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
 	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
 	const auto withinShape = Row(PreconditionType::WithinShape, "6475,10413", 0, 255);
 
-	// Nothing to ask: passes, with no reason
+	// Nothing to ask: fails, with no reason
 	std::u16string reason = u"unchanged";
-	EXPECT_TRUE(Preconditions::Check(player.get(), withinShape, PreconditionContext::None, CAR, &reason));
+	EXPECT_FALSE(Preconditions::Check(player.get(), withinShape, PreconditionContext::None, CAR, &reason));
 	EXPECT_EQ(reason, u"unchanged");
 
 	struct Answer { bool inBounds; bool able; std::u16string message; };
@@ -298,10 +298,10 @@ TEST_F(PreconditionCheckTests, WithinShapeAsksEveryObjectOfTheTargets) {
 	Answer nearUnable{ false, false, u"unable" };
 	Answer near{ false, true, u"__DONT_DISPLAY_DIALOG__" };
 	make(10413, 0x1000000000009102LL, NiPoint3(1.0f, 0.0f, 0.0f), &nearUnable);
-	make(10413, 0x1000000000009104LL, NiPoint3(0.5f, 0.0f, 0.0f), nullptr); // answers nothing
-	// Only objects that could not check, or did not answer: passes as before
-	EXPECT_TRUE(Preconditions::Check(player.get(), withinShape, PreconditionContext::None, CAR, &reason));
-	EXPECT_EQ(reason, u"unchanged");
+	make(10413, 0x1000000000009104LL, NiPoint3(50.0f, 0.0f, 0.0f), nullptr); // answers nothing
+	// Only one that could not check and one that did not answer: fails, the silent one's empty reason
+	EXPECT_FALSE(Preconditions::Check(player.get(), withinShape, PreconditionContext::None, CAR, &reason));
+	EXPECT_EQ(reason, u"");
 	asked.clear();
 	make(10413, 0x1000000000009101LL, NiPoint3(100.0f, 0.0f, 0.0f), &far);
 	make(6475, 0x1000000000009103LL, NiPoint3(10.0f, 0.0f, 0.0f), &near);
@@ -319,6 +319,12 @@ TEST_F(PreconditionCheckTests, WithinShapeAsksEveryObjectOfTheTargets) {
 	ASSERT_EQ(failed.size(), 1u);
 	EXPECT_EQ(failed[0].preconditionID, static_cast<int32_t>(withinShape));
 	EXPECT_EQ(failed[0].failedReason, u"__DONT_DISPLAY_DIALOG__");
+
+	// A silent object nearer than every answer gives its empty reason
+	make(10413, 0x1000000000009105LL, NiPoint3(2.0f, 0.0f, 0.0f), nullptr);
+	reason = u"unchanged";
+	EXPECT_FALSE(Preconditions::Check(player.get(), withinShape, PreconditionContext::None, CAR, &reason));
+	EXPECT_EQ(reason, u"");
 
 	// One in bounds passes, wherever it is
 	far.inBounds = true;
