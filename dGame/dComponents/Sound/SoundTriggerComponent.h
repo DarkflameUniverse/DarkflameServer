@@ -75,9 +75,10 @@ public:
 
 	void LoadConfigData() override;
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
-	// A cue turned on again counts up; turning it off takes it out. Either change is serialized.
+	// A cue keeps a count of its activations (serialized after its name): turning it on again counts up and takes
+	// the new boredom time, turning it off counts down (forced: to 0), and it goes at 0. Every change is serialized.
 	void ActivateMusicCue(const std::string& name, float bordemTime = -1.0);
-	void DeactivateMusicCue(const std::string& name);
+	void DeactivateMusicCue(const std::string& name, bool forced = false);
 
 	// Scripts' music cue messages to the trigger
 	bool MsgActivateNDAudioMusicCue(GameMessages::ActivateNDAudioMusicCue& msg);
