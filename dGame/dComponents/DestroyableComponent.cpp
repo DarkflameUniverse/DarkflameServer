@@ -630,33 +630,36 @@ bool DestroyableComponent::IsEnemy(const Entity* other) const {
 	if (otherDestroyableComponent && otherDestroyableComponent->GetEnemyPrecondition()) {
 		return !otherDestroyableComponent->GetEnemyPrecondition()->Check(m_Parent);
 	}
-	if (otherDestroyableComponent != nullptr) {
-		for (const auto enemyFaction : m_EnemyFactionIDs) {
-			for (const auto otherFaction : otherDestroyableComponent->GetFactionIDs()) {
-				if (enemyFaction == otherFaction)
-					return true;
-			}
-		}
+	// The other's factions as it answers GetFaction (its script may answer for it); no answer is no enemy
+	const auto otherFactions = FactionsOf(*other);
+	if (!otherFactions) return false;
+	const auto has = [](const std::vector<int32_t>& list, const int32_t faction) { return std::ranges::find(list, faction) != list.end(); };
+	// -1 in either set, or a shared faction, is never an enemy
+	if (has(m_FactionIDs, -1) || has(*otherFactions, -1)) return false;
+	for (const auto faction : *otherFactions) {
+		if (has(m_FactionIDs, faction)) return false;
 	}
-
+	for (const auto faction : *otherFactions) {
+		if (has(m_EnemyFactionIDs, faction)) return true;
+	}
 	return false;
 }
 
 bool DestroyableComponent::IsFriend(const Entity* other) const {
 	if (IsFriendImplentation.ExecuteWithDefault(other, false)) return true;
-	const auto* otherDestroyableComponent = other->GetComponent<DestroyableComponent>();
-	if (otherDestroyableComponent != nullptr) {
-		for (const auto enemyFaction : m_EnemyFactionIDs) {
-			for (const auto otherFaction : otherDestroyableComponent->GetFactionIDs()) {
-				if (enemyFaction == otherFaction)
-					return false;
-			}
-		}
-
-		return true;
+	const auto otherFactions = FactionsOf(*other);
+	if (!otherFactions) return false;
+	for (const auto enemyFaction : m_EnemyFactionIDs) {
+		if (std::ranges::find(*otherFactions, enemyFaction) != otherFactions->end()) return false;
 	}
+	return true;
+}
 
-	return false;
+std::optional<std::vector<int32_t>> DestroyableComponent::FactionsOf(const Entity& other) {
+	GameMessages::GetFaction faction;
+	faction.target = other.GetObjectID();
+	if (!const_cast<Entity&>(other).HandleMsg(faction)) return std::nullopt;
+	return faction.factionList;
 }
 
 void DestroyableComponent::AddEnemyFaction(int32_t factionID) {
@@ -1795,7 +1798,7 @@ bool DestroyableComponent::MsgGetMaxArmor(GameMessages::GetMaxArmor& msg) {
 
 bool DestroyableComponent::MsgGetFaction(GameMessages::GetFaction& msg) {
 	msg.faction = m_FactionIDs.empty() ? 0 : m_FactionIDs.front();
-	msg.factionList.assign(m_FactionIDs.begin(), m_FactionIDs.end());
+	msg.factionList = m_FactionIDs;
 	return true;
 }
 

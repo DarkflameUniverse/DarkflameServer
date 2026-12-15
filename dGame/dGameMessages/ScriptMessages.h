@@ -658,7 +658,7 @@ namespace GameMessages {
 	struct GetFaction : public GameMsg {
 		GetFaction() : GameMsg(MessageType::Game::GET_FACTION) {}
 		int32_t faction{}; // returned
-		std::vector<uint32_t> factionList; // returned
+		std::vector<int32_t> factionList; // returned; -1 is a faction too
 	};
 
 	// The object is moved (every client sees it unless bSetVarOnly)

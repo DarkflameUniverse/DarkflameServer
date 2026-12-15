@@ -4,6 +4,7 @@
 #include "RakNetTypes.h"
 #include <memory>
 #include <optional>
+#include <optional>
 #include <vector>
 #include "tinyxml2.h"
 #include "Entity.h"
@@ -397,6 +398,9 @@ public:
 	 * @return whether or not the provided entity is a friend of this entity
 	 */
 	bool IsFriend(const Entity* other) const;
+
+	// The object's factions as it answers GetFaction (its destroyable, or its script for it); nullopt without an answer
+	static std::optional<std::vector<int32_t>> FactionsOf(const Entity& other);
 
 	/**
 	 * Returns all the faction IDs that this entity considers a friend

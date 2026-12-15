@@ -31,6 +31,7 @@ namespace Lua::Glue {
 	void Push(lua_State* L, uint32_t value);
 	void Push(lua_State* L, int64_t value);
 	void Push(lua_State* L, const std::vector<uint32_t>& value);
+	void Push(lua_State* L, const std::vector<int32_t>& value);
 	void Push(lua_State* L, float value);
 	void Push(lua_State* L, const std::string& value);
 	void Push(lua_State* L, const std::u16string& value);
@@ -50,6 +51,8 @@ namespace Lua::Glue {
 	// Each reads table[key] into value when present
 	void Read(lua_State* L, int32_t table, const char* key, bool& value);
 	void Read(lua_State* L, int32_t table, const char* key, int32_t& value);
+	// An array of whole numbers (a faction list); anything not a table leaves it
+	void Read(lua_State* L, int32_t table, const char* key, std::vector<int32_t>& value);
 	void Read(lua_State* L, int32_t table, const char* key, uint32_t& value);
 	void Read(lua_State* L, int32_t table, const char* key, uint16_t& value);
 	void Read(lua_State* L, int32_t table, const char* key, uint8_t& value);

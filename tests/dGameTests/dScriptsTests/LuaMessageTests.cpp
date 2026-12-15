@@ -4162,3 +4162,25 @@ self:SetVar("empty", type(none) .. " " .. none:GetID() .. " " .. tostring(none:E
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"empty"), u"userdata 0 false 0 false");
 }
+
+// onGetFaction: a script answers for its object (the shooting gallery cannons answer with their user's factions), and
+// IsEnemy goes by that answer, as the client's faction checks do
+TEST_F(LuaMessageTests, OnGetFactionAnswersForTheObject) {
+	auto* const destroyable = object->AddComponent<DestroyableComponent>(-1);
+	destroyable->AddFactionNoLookup(7);
+	auto* const script = Attach("L_GetFaction", R"(
+function onGetFaction(self, msg)
+	msg.factionList = { 16 }
+	return msg
+end
+)");
+	ASSERT_NE(script, nullptr);
+	Entity source(1152921504606847090, info);
+	auto* const sourceDestroyable = source.AddComponent<DestroyableComponent>(-1);
+	sourceDestroyable->AddFactionNoLookup(6);
+	sourceDestroyable->AddEnemyFaction(16);
+	EXPECT_TRUE(sourceDestroyable->IsEnemy(object.get()));
+	Call(*script, R"(local f = self:GetFaction().factionList; self:SetVar("factions", #f .. " " .. f[1]))");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"factions"), u"1 16");
+}

@@ -2825,6 +2825,19 @@ namespace {
 		Lua::Glue::Push(L, m.damage);
 		lua_setfield(L, -2, "damage");
 	}
+	void PushGetFaction(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::GetFaction&>(base);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.faction);
+		lua_setfield(L, -2, "faction");
+		Lua::Glue::Push(L, m.factionList);
+		lua_setfield(L, -2, "factionList");
+	}
+	void AnswerGetFaction(lua_State* L, int32_t table, GameMessages::GameMsg& base) {
+		auto& m = static_cast<GameMessages::GetFaction&>(base);
+		Lua::Glue::Read(L, table, "faction", m.faction);
+		Lua::Glue::Read(L, table, "factionList", m.factionList);
+	}
 	int RequestGetFaction(lua_State* L) {
 		GameMessages::GetFaction m;
 		int64_t target = 0;
@@ -3666,6 +3679,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::MISSION_DIALOGUE_OK, "onMissionDialogueOK", &PushMissionDialogueOK },
 		{ MessageType::Game::ON_HIT, "onOnHit", &PushOnHit },
 		{ MessageType::Game::HIT_OR_HEAL_RESULT, "onHitOrHealResult", &PushHitOrHealResult },
+		{ MessageType::Game::GET_FACTION, "onGetFaction", &PushGetFaction, &AnswerGetFaction },
 		{ MessageType::Game::PLAYER_DIED, "onPlayerDied", &PushPlayerDied },
 		{ MessageType::Game::PLAYER_EXIT, "onPlayerExit", &PushPlayerExit },
 		{ MessageType::Game::REBUILD_START, "onRebuildStart", &PushRebuildStart },

@@ -74,6 +74,15 @@ void Lua::Glue::Push(lua_State* L, const std::vector<uint32_t>& value) {
 	}
 }
 
+void Lua::Glue::Push(lua_State* L, const std::vector<int32_t>& value) {
+	lua_createtable(L, static_cast<int32_t>(value.size()), 0);
+	int32_t index = 1;
+	for (const auto number : value) {
+		lua_pushnumber(L, static_cast<lua_Number>(number));
+		lua_rawseti(L, -2, index++);
+	}
+}
+
 void Lua::Glue::Push(lua_State* L, float value) {
 	lua_pushnumber(L, static_cast<lua_Number>(value));
 }
@@ -169,6 +178,20 @@ void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, bool& value) 
 
 void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, int32_t& value) {
 	ReadInteger(L, table, key, value);
+}
+
+void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, std::vector<int32_t>& value) {
+	if (!Field(L, table, key)) return;
+	if (lua_istable(L, -1)) {
+		value.clear();
+		const auto count = static_cast<int32_t>(lua_objlen(L, -1));
+		for (int32_t i = 1; i <= count; i++) {
+			lua_rawgeti(L, -1, i);
+			if (lua_isnumber(L, -1)) value.push_back(static_cast<int32_t>(lua_tonumber(L, -1)));
+			lua_pop(L, 1);
+		}
+	}
+	lua_pop(L, 1);
 }
 
 void Lua::Glue::Read(lua_State* L, int32_t table, const char* key, uint32_t& value) {

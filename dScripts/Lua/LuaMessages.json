@@ -1555,7 +1555,7 @@
 			}
 		},
 		{
-			"lua": "GetFaction", "struct": "GetFaction", "get": true,
+			"lua": "GetFaction", "struct": "GetFaction", "get": true, "callback": true,
 			"keys": {
 				"faction": { "member": "faction", "out": true },
 				"factionList": { "member": "factionList", "out": true }

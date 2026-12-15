@@ -3,6 +3,7 @@
 
 #include "BitStream.h"
 #include "DestroyableComponent.h"
+#include "ScriptMessages.h"
 #include "ReceivedMsg.h"
 #include "Entity.h"
 #include "eReplicaComponentType.h"
@@ -356,12 +357,43 @@ TEST_F(DestroyableTest, DestroyableComponentFactionTest) {
 }
 
 TEST_F(DestroyableTest, DestroyableComponentValiditiyTest) {
+	Entity source(18, info);
+	auto* const sourceDestroyable = source.AddComponent<DestroyableComponent>(-1);
+	sourceDestroyable->AddFactionNoLookup(6);
+	sourceDestroyable->AddEnemyFaction(16);
 	auto* enemyEntity = new Entity(19, info);
 	enemyEntity->AddComponent<DestroyableComponent>(-1)->AddFactionNoLookup(16);
+	EXPECT_TRUE(sourceDestroyable->IsEnemy(enemyEntity));
+	EXPECT_FALSE(sourceDestroyable->IsFriend(enemyEntity));
+	// Faction -1 (the fixture's object has it) is never an enemy
 	destroyableComponent->AddEnemyFaction(16);
-	EXPECT_TRUE(destroyableComponent->IsEnemy(enemyEntity));
-	EXPECT_FALSE(destroyableComponent->IsFriend(enemyEntity));
+	EXPECT_FALSE(destroyableComponent->IsEnemy(enemyEntity));
 	delete enemyEntity;
+}
+
+// The client's rules: the target's factions come from its GetFaction answer; a shared faction is never an enemy, and
+// without an answer (no destroyable) there is no enemy
+TEST_F(DestroyableTest, IsEnemyTakesTheTargetsGetFactionAnswer) {
+	Entity source(20, info);
+	auto* const sourceDestroyable = source.AddComponent<DestroyableComponent>(-1);
+	sourceDestroyable->AddFactionNoLookup(6);
+	sourceDestroyable->AddEnemyFaction(16);
+
+	Entity shared(21, info);
+	auto* const sharedDestroyable = shared.AddComponent<DestroyableComponent>(-1);
+	sharedDestroyable->AddFactionNoLookup(16);
+	sharedDestroyable->AddFactionNoLookup(6);
+	EXPECT_FALSE(sourceDestroyable->IsEnemy(&shared));
+
+	Entity none(22, info);
+	EXPECT_FALSE(sourceDestroyable->IsEnemy(&none));
+
+	// An object that answers GetFaction for itself (a cannon answering with its user's factions)
+	none.RegisterMsg(MessageType::Game::GET_FACTION, [](GameMessages::GameMsg& msg) {
+		static_cast<GameMessages::GetFaction&>(msg).factionList = { 16 };
+		return true;
+	});
+	EXPECT_TRUE(sourceDestroyable->IsEnemy(&none));
 }
 
 TEST_F(DestroyableTest, DestroyableComponentImmunityTest) {
