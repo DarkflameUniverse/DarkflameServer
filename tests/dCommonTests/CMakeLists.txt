@@ -34,6 +34,7 @@ set(DCOMMONTEST_SOURCES
 	"HotPropertySlotsTests.cpp"
 	"PropertyRentRulesTests.cpp"
 	"PropertyTemplateRulesTests.cpp"
+	"FeatureGatingRulesTests.cpp"
 	"PropertyReputationRulesTests.cpp"
 	"BindAddressTests.cpp"
 	"ProcessFdTests.cpp"
