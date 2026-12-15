@@ -31,6 +31,7 @@ namespace GameMessages {
 	struct StopMoving;
 	struct GoTo;
 	struct FollowTarget;
+	struct SetTetherPoint;
 }
 
 class ControllablePhysicsComponent;
@@ -271,6 +272,12 @@ public:
 	bool MsgFollowTarget(GameMessages::FollowTarget& msg);
 	// The GoTo or FollowTarget a script gave ("" for none)
 	const std::string& GetScriptMover() const { return m_ScriptMover; }
+	// A script's SetTetherPoint: the point and radius a follow is checked against (never cleared)
+	bool MsgSetTetherPoint(GameMessages::SetTetherPoint& msg);
+	// Within the tether: always for a radius of 2 or less, else closer to the point than the radius
+	bool IsWithinTether() const;
+	const NiPoint3& GetTetherPoint() const { return m_TetherPoint; }
+	float GetTetherRadius() const { return m_TetherRadius; }
 
 	/**
 	 * Stops the current movement and moves the entity to a certain point. Will continue until it's close enough,
@@ -515,6 +522,12 @@ private:
 
 	// Walks after the followed target again when it is further away than the follow radius
 	void ResumeFollow();
+
+	NiPoint3 m_TetherPoint{};
+	float m_TetherRadius{};
+	// A follow about to walk after its target again: outside the tether the follow is dropped (no Arrived or
+	// Cancelled), the object halts and LeftTetherRadius goes to its scripts. True when it was dropped.
+	bool LeftTether();
 
 	/**
 	 * The knockback this entity is flying through, if any

@@ -1212,6 +1212,10 @@ namespace {
 		const auto& m = static_cast<const GameMessages::ResetScriptedAIState&>(base);
 		lua_createtable(L, 0, 0);
 	}
+	void PushLeftTetherRadius(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::LeftTetherRadius&>(base);
+		lua_createtable(L, 0, 0);
+	}
 	void ReadSetShootingGalleryReticuleEffect(lua_State* L, int32_t table, GameMessages::SetShootingGalleryReticuleEffect& m) {
 		Lua::Glue::Read(L, table, "inRangeType", m.inRangeType);
 		Lua::Glue::Read(L, table, "cooldownType", m.cooldownType);
@@ -3668,6 +3672,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::ACTIVITY_TIMER_DONE, "onActivityTimerDone", &PushActivityTimerDone },
 		{ MessageType::Game::REQUEST_ACTIVITY_START_STOP, "onRequestActivityStartStop", &PushRequestActivityStartStop },
 		{ MessageType::Game::RESET_SCRIPTED_AI_STATE, "onResetScriptedAIState", &PushResetScriptedAIState },
+		{ MessageType::Game::LEFT_TETHER_RADIUS, "onLeftTetherRadius", &PushLeftTetherRadius },
 		{ MessageType::Game::OBJECT_ACTIVATED, "onObjectActivated", &PushObjectActivated },
 		{ MessageType::Game::OBJECT_DEACTIVATED, "onObjectDeactivated", &PushObjectDeactivated },
 		{ MessageType::Game::PHYSICS_COMPONENT_READY, "onPhysicsComponentReady", &PushPhysicsComponentReady },

@@ -199,6 +199,11 @@ namespace GameMessages {
 		ResetScriptedAIState() : GameMsg(MessageType::Game::RESET_SCRIPTED_AI_STATE) {}
 	};
 
+	// The object's movement went outside its tether (SetTetherPoint) while following or evading; the move was dropped
+	struct LeftTetherRadius : public GameMsg {
+		LeftTetherRadius() : GameMsg(MessageType::Game::LEFT_TETHER_RADIUS) {}
+	};
+
 	// The point the object's AI is leashed to and how far it may go from it. Not networked.
 	struct SetTetherPoint : public GameMsg {
 		SetTetherPoint() : GameMsg(MessageType::Game::SET_TETHER_POINT) {}

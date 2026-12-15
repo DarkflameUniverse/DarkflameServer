@@ -447,6 +447,69 @@ TEST_F(MovementAIPathTest, GoToArrivesOrIsCancelled) {
 	EXPECT_TRUE(movement->GetScriptMover().empty());
 }
 
+// A follow that would walk after its target again outside the tether (SetTetherPoint with a radius above 2) is
+// dropped: the object halts, LeftTetherRadius goes to its scripts and the FollowTarget is neither Arrived nor
+// Cancelled. A radius of 2 or less never tethers.
+TEST_F(MovementAIPathTest, AFollowOutsideTheTetherIsDropped) {
+	auto targetEntity = std::make_unique<Entity>(288300744895900400, info);
+	auto* const target = targetEntity.get();
+	target->AddComponent<SimplePhysicsComponent>(-1);
+	Game::entityManager->_addEntity(target);
+	target->SetPosition(NiPoint3(5.0f, 0.0f, 0.0f));
+	Entity entity(324, info);
+	auto* const movement = Walker(entity);
+	std::vector<std::string> heard;
+	for (const auto type : { MessageType::Game::ARRIVED, MessageType::Game::CANCELLED, MessageType::Game::LEFT_TETHER_RADIUS }) {
+		entity.RegisterMsg(type, [&heard](GameMessages::GameMsg& msg) {
+			heard.push_back(std::to_string(static_cast<int32_t>(msg.msgId)));
+			return true;
+		});
+	}
+	GameMessages::SetTetherPoint tether;
+	tether.tetherPt = NiPoint3Constant::ZERO;
+	tether.radius = 10.0f;
+	entity.HandleMsg(tether);
+	EXPECT_TRUE(movement->IsWithinTether());
+
+	GameMessages::FollowTarget follow;
+	follow.targetID = target->GetObjectID();
+	follow.radius = 1.0f;
+	follow.speed = 1.0f;
+	follow.keepFollowing = true;
+	EXPECT_TRUE(entity.HandleMsg(follow));
+	EXPECT_TRUE(follow.bValidPathFound);
+	Walk(*movement, 10.0f);
+	EXPECT_TRUE(heard.empty());
+
+	// The target moves away: walking after it starts inside the tether, so it goes
+	target->SetPosition(NiPoint3(40.0f, 0.0f, 0.0f));
+	Walk(*movement, 60.0f);
+	EXPECT_TRUE(heard.empty());
+	const auto stoodAt = entity.GetPosition().x;
+	EXPECT_GT(stoodAt, 30.0f);
+
+	// The next time it would walk after it, it is outside: dropped where it stands
+	target->SetPosition(NiPoint3(60.0f, 0.0f, 0.0f));
+	Walk(*movement, 5.0f);
+	EXPECT_EQ(heard, std::vector<std::string>{ std::to_string(static_cast<int32_t>(MessageType::Game::LEFT_TETHER_RADIUS)) });
+	EXPECT_TRUE(movement->GetScriptMover().empty());
+	EXPECT_EQ(movement->GetFollowedTarget(), LWOOBJID_EMPTY);
+	EXPECT_NEAR(entity.GetPosition().x, stoodAt, 0.01f);
+
+	// A GoTo that ends outside the tether is not told as arrived
+	heard.clear();
+	GameMessages::GoTo goTo;
+	goTo.targetPos = NiPoint3(45.0f, 0.0f, 0.0f);
+	EXPECT_TRUE(entity.HandleMsg(goTo));
+	Walk(*movement, 20.0f);
+	EXPECT_TRUE(heard.empty());
+
+	tether.radius = 2.0f;
+	entity.HandleMsg(tether);
+	EXPECT_TRUE(movement->IsWithinTether());
+	Game::entityManager->_removeEntity(target->GetObjectID());
+}
+
 // Each waypoint of a level path tells the object's scripts Arrived with pathType "Waypoint", the path's name, the
 // 0-based waypoint, whether it is the last one and the waypoint's actions
 TEST_F(MovementAIPathTest, EachWaypointSendsArrivedWithThePath) {

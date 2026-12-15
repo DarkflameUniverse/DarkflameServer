@@ -66,6 +66,7 @@ MovementAIComponent::MovementAIComponent(Entity* parent, const int32_t component
 	RegisterMsg(&MovementAIComponent::MsgStopMoving);
 	RegisterMsg(&MovementAIComponent::MsgGoTo);
 	RegisterMsg(&MovementAIComponent::MsgFollowTarget);
+	RegisterMsg(&MovementAIComponent::MsgSetTetherPoint);
 
 	m_BaseSpeed = GetBaseSpeed(m_Parent->GetLOT());
 
@@ -219,8 +220,9 @@ void MovementAIComponent::Run(const float deltaTime) {
 		else m_FollowedTarget = LWOOBJID_EMPTY;
 	}
 
-	// A script's GoTo is done once it stands; its FollowTarget once the follow has ended
-	if (!m_ScriptMover.empty() && AtFinalWaypoint() && (m_ScriptMover == "GoTo" || m_FollowedTarget == LWOOBJID_EMPTY || !m_KeepFollowing)) {
+	// A script's GoTo is done once it stands; its FollowTarget once the follow has ended. Outside the tether the
+	// arrival is not told.
+	if (!m_ScriptMover.empty() && AtFinalWaypoint() && (m_ScriptMover == "GoTo" || m_FollowedTarget == LWOOBJID_EMPTY || !m_KeepFollowing) && IsWithinTether()) {
 		EndScriptMover(true);
 	}
 
@@ -329,7 +331,7 @@ bool MovementAIComponent::ContinuePath() {
 				if (!getPos.Send(m_FollowedTarget)) {
 					LOG("Target %llu does not exist anymore to follow", m_FollowedTarget);
 					m_FollowedTarget = LWOOBJID_EMPTY;
-				} else {
+				} else if (!LeftTether()) {
 					SetDestination(getPos.pos);
 				}
 			}
@@ -967,6 +969,7 @@ void MovementAIComponent::ResumeFollow() {
 		return;
 	}
 	if (Vector3::DistanceSquared(m_Parent->GetPosition(), getPos.pos) <= m_FollowRadius * m_FollowRadius) return;
+	if (LeftTether()) return;
 
 	SetHaltDistance(m_FollowRadius);
 	SetMaxSpeed(m_FollowSpeed);
@@ -1086,6 +1089,28 @@ bool MovementAIComponent::MsgSetPathingSpeed(GameMessages::SetPathingSpeed& msg)
 
 bool MovementAIComponent::MsgContinueWaypoints(GameMessages::ContinueWaypoints& msg) {
 	ContinueWaypoints();
+	return true;
+}
+
+bool MovementAIComponent::MsgSetTetherPoint(GameMessages::SetTetherPoint& msg) {
+	m_TetherPoint = msg.tetherPt;
+	m_TetherRadius = msg.radius;
+	return true;
+}
+
+bool MovementAIComponent::IsWithinTether() const {
+	if (m_TetherRadius <= 2.0f) return true;
+	return Vector3::DistanceSquared(m_Parent->GetPosition(), m_TetherPoint) < m_TetherRadius * m_TetherRadius;
+}
+
+bool MovementAIComponent::LeftTether() {
+	if (IsWithinTether()) return false;
+	m_FollowedTarget = LWOOBJID_EMPTY;
+	m_ScriptMover.clear();
+	Stop();
+	GameMessages::LeftTetherRadius left;
+	left.target = m_Parent->GetObjectID();
+	m_Parent->HandleMsg(left);
 	return true;
 }
 

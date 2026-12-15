@@ -681,6 +681,10 @@
 			"keys": {}
 		},
 		{
+			"lua": "LeftTetherRadius", "struct": "LeftTetherRadius", "callback": true,
+			"keys": {}
+		},
+		{
 			"lua": "SetShootingGalleryReticuleEffect", "struct": "SetShootingGalleryReticuleEffect", "send": true,
 			"keys": {
 				"inRangeType": { "member": "inRangeType" },

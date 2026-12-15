@@ -1189,6 +1189,21 @@ self:CastSkill{ skillID = 305 }
 	EXPECT_DOUBLE_EQ(object->GetVar<double>(u"cooldown"), 1.5);
 }
 
+// LeftTetherRadius reaches the object's script
+TEST_F(LuaMessageTests, LeftTetherRadiusReachesTheScript) {
+	auto* const script = Attach("L_Tethered", R"(
+function onLeftTetherRadius(self, msg)
+	self:SetVar("left", "yes")
+end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::LeftTetherRadius left;
+	left.target = OBJECT;
+	object->HandleMsg(left);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"left"), u"yes");
+}
+
 // SetProjectileParams sets the flight on the object's projectile physics
 TEST_F(LuaMessageTests, SetProjectileParamsReachesTheProjectilePhysics) {
 	auto* const projectile = object->AddComponent<ProjectilePhysicsComponent>(1);
