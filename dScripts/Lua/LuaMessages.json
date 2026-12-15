@@ -660,6 +660,13 @@
 			}
 		},
 		{
+			"lua": "RequestActivityStartStop", "struct": "RequestActivityStartStop", "callback": true, "send": true,
+			"keys": {
+				"bStart": { "member": "bStart" },
+				"userID": { "member": "userID", "object": true }
+			}
+		},
+		{
 			"lua": "CompleteMission", "struct": "CompleteMission", "send": true,
 			"keys": {
 				"missionID": { "member": "missionID" },

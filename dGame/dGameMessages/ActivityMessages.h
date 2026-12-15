@@ -362,6 +362,14 @@ namespace GameMessages {
 		int32_t rewardItem2StackSize{}; // returned
 	};
 
+	// A request to start or stop the activity for a user. The original cannon scripts pass it on to their zone
+	// control; nothing on the server acts on it itself.
+	struct RequestActivityStartStop : public GameMsg {
+		RequestActivityStartStop() : GameMsg(MessageType::Game::REQUEST_ACTIVITY_START_STOP) {}
+		bool bStart{};
+		LWOOBJID userID{};
+	};
+
 	// How many users the activity has
 	struct GetNumActivityUsers : public GameMsg {
 		GetNumActivityUsers() : GameMsg(MessageType::Game::GET_NUM_ACTIVITY_USERS) {}

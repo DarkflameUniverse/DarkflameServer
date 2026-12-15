@@ -4073,3 +4073,16 @@ TEST_F(LuaMessageTests, GetEnemyLootTagIsTheFirstPlayerToDamageIt) {
 	EXPECT_EQ(object->GetVar<std::u16string>(u"after"), u"id 1152921504606847072");
 	EXPECT_EQ(destroyable->GetLootTagOwner(), player->GetObjectID());
 }
+
+// RequestActivityStartStop: the cannon scripts pass it on to another object, whose script hears it
+TEST_F(LuaMessageTests, RequestActivityStartStopReachesTheScript) {
+	auto* const script = Attach("L_RequestActivityStartStop", R"(
+function onRequestActivityStartStop(self, msg)
+	self:SetVar("heard", tostring(msg.bStart) .. " " .. msg.userID:GetID())
+end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, "self:RequestActivityStartStop{ bStart = true, userID = GAMEOBJ:GetObjectByID('1152921504606847072') }");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), u"true 1152921504606847072");
+}

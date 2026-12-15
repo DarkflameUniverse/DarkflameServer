@@ -1180,6 +1180,22 @@ namespace {
 		lua_setfield(L, -2, "enemyID");
 		return 1;
 	}
+	void PushRequestActivityStartStop(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::RequestActivityStartStop&>(base);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::Push(L, m.bStart);
+		lua_setfield(L, -2, "bStart");
+		Lua::Glue::PushObject(L, m.userID);
+		lua_setfield(L, -2, "userID");
+	}
+	void ReadRequestActivityStartStop(lua_State* L, int32_t table, GameMessages::RequestActivityStartStop& m) {
+		Lua::Glue::Read(L, table, "bStart", m.bStart);
+		Lua::Glue::ReadObject(L, table, "userID", m.userID);
+	}
+	int SendRequestActivityStartStop(lua_State* L) {
+		GameMessages::RequestActivityStartStop m;
+		return Lua::Messages::SendFromLua(L, m, &ReadRequestActivityStartStop, Lua::Messages::Route::BROADCAST);
+	}
 	void ReadCompleteMission(lua_State* L, int32_t table, GameMessages::CompleteMission& m) {
 		Lua::Glue::Read(L, table, "missionID", m.missionID);
 		Lua::Glue::Read(L, table, "bShouldGiveRewards", m.bShouldGiveRewards);
@@ -3587,6 +3603,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::SET_ACTIVITY_USER_DATA, "onSetActivityUserData", &PushSetActivityUserData },
 		{ MessageType::Game::ACTIVITY_TIMER_UPDATE, "onActivityTimerUpdate", &PushActivityTimerUpdate },
 		{ MessageType::Game::ACTIVITY_TIMER_DONE, "onActivityTimerDone", &PushActivityTimerDone },
+		{ MessageType::Game::REQUEST_ACTIVITY_START_STOP, "onRequestActivityStartStop", &PushRequestActivityStartStop },
 		{ MessageType::Game::OBJECT_ACTIVATED, "onObjectActivated", &PushObjectActivated },
 		{ MessageType::Game::OBJECT_DEACTIVATED, "onObjectDeactivated", &PushObjectDeactivated },
 		{ MessageType::Game::PHYSICS_COMPONENT_READY, "onPhysicsComponentReady", &PushPhysicsComponentReady },
@@ -3716,6 +3733,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "GetActivityReward", &RequestGetActivityReward },
 		{ "DisplayRebuildActivator", &SendDisplayRebuildActivator },
 		{ "GetEnemyLootTag", &RequestGetEnemyLootTag },
+		{ "RequestActivityStartStop", &SendRequestActivityStartStop },
 		{ "CompleteMission", &SendCompleteMission },
 		{ "CompleteActivity", &SendCompleteActivity },
 		{ "RacingPlayerEvent", &SendRacingPlayerEvent },
