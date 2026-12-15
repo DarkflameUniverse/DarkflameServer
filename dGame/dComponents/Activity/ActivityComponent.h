@@ -8,6 +8,7 @@
 #include "eReplicaComponentType.h"
 
 #include "CDActivitiesTable.h"
+#include "Loot.h"
 #include <array>
 
 namespace GameMessages {
@@ -23,6 +24,7 @@ namespace GameMessages {
 	struct GetActivityUserData;
 	struct GetActivityID;
 	struct DistributeActivityRewards;
+	struct GetActivityReward;
 	struct ActivityTimerSet;
 	struct ActivityTimerGet;
 	struct ActivityTimerStop;
@@ -352,7 +354,12 @@ private:
 	bool MsgSetActivityUserData(GameMessages::SetActivityUserData& msg);
 	bool MsgGetActivityUserData(GameMessages::GetActivityUserData& msg);
 	bool MsgGetActivityID(GameMessages::GetActivityID& msg);
+	// Gives the user the reward GetActivityReward showed, when it showed one not given yet; otherwise rolls a new one
+	// for the user's rating, which GetActivityReward then shows
 	bool MsgDistributeActivityRewards(GameMessages::DistributeActivityRewards& msg);
+	// The user's reward as text (coins, then the first two items' name, icon and count): the reward rolled for the
+	// user, rolled now for the user's rating when there is none yet, so what is shown is what is given
+	bool MsgGetActivityReward(GameMessages::GetActivityReward& msg);
 	bool MsgActivityTimerSet(GameMessages::ActivityTimerSet& msg);
 	bool MsgActivityTimerGet(GameMessages::ActivityTimerGet& msg);
 	bool MsgActivityTimerStop(GameMessages::ActivityTimerStop& msg);
@@ -400,6 +407,16 @@ private:
 	 * All the activity score for the players in this activity
 	 */
 	std::map<LWOOBJID, std::array<float, 10>> m_ActivityPlayers;
+
+	// Each user's rolled reward (GetActivityReward and DistributeActivityRewards), and whether it was given. A user
+	// joining or leaving the activity drops it.
+	struct RolledReward {
+		Loot::ActivityReward reward;
+		bool given{};
+	};
+	std::map<LWOOBJID, RolledReward> m_RolledRewards;
+	// The user's rolled reward, rolled now for the user's rating when there is none
+	RolledReward& GetRolledReward(LWOOBJID userID);
 
 	// The user whose completion events are running (CompleteActivity), and whether their leaderboard play has been
 	// counted in this pass: a script's own UpdateActivityLeaderboard there and the pass's one count as one play

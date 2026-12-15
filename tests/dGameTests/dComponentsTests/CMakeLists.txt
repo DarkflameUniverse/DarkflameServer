@@ -43,6 +43,7 @@ set(DCOMPONENTS_TESTS
 	"VendorReceivedTests.cpp"
 	"MissionReceivedTests.cpp"
 	"ActivityReceivedTests.cpp"
+	"ActivityRewardTests.cpp"
 	"BoxReceivedTests.cpp"
 	"ScriptMessageTests.cpp"
 	"PossessionReceivedTests.cpp"
