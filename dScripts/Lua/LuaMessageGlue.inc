@@ -1160,6 +1160,13 @@ namespace {
 		lua_setfield(L, -2, "rewardItem2StackSize");
 		return 1;
 	}
+	void ReadDisplayRebuildActivator(lua_State* L, int32_t table, GameMessages::DisplayRebuildActivator& m) {
+		Lua::Glue::Read(L, table, "bShow", m.bShow);
+	}
+	int SendDisplayRebuildActivator(lua_State* L) {
+		GameMessages::DisplayRebuildActivator m;
+		return Lua::Messages::SendFromLua(L, m, &ReadDisplayRebuildActivator, Lua::Messages::Route::BROADCAST);
+	}
 	void ReadCompleteMission(lua_State* L, int32_t table, GameMessages::CompleteMission& m) {
 		Lua::Glue::Read(L, table, "missionID", m.missionID);
 		Lua::Glue::Read(L, table, "bShouldGiveRewards", m.bShouldGiveRewards);
@@ -3694,6 +3701,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetShootingGalleryParams", &SendSetShootingGalleryParams },
 		{ "CalculateFiringParameters", &RequestCalculateFiringParameters },
 		{ "GetActivityReward", &RequestGetActivityReward },
+		{ "DisplayRebuildActivator", &SendDisplayRebuildActivator },
 		{ "CompleteMission", &SendCompleteMission },
 		{ "CompleteActivity", &SendCompleteActivity },
 		{ "RacingPlayerEvent", &SendRacingPlayerEvent },

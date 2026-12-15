@@ -4030,3 +4030,27 @@ self:SetVar("reward", r.rewardMoney..","..r.rewardItem1Name..","..r.rewardItem1I
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"reward"), u"0,,,0,,,0");
 }
+
+// DisplayRebuildActivator{ bShow = false }: the quickbuild's activator goes (the robotonist and mech scripts)
+TEST_F(LuaMessageTests, DisplayRebuildActivatorHidesIt) {
+	// The activator is made through the entity manager, which reads the CDClient: give it an empty one
+	if (!CDClientDatabase::isConnected) {
+		CDClientDatabase::Connect(":memory:");
+		for (const auto* table : {
+			"ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER)",
+			"Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL)",
+			"ObjectSkills (objectTemplate INTEGER, skillID INTEGER, castOnType INTEGER, AICombatWeight INTEGER)",
+			"SkillBehavior (skillID INTEGER, behaviorID INTEGER)",
+			"ItemSets (setID INTEGER, itemIDs TEXT)",
+			}) {
+			CDClientDatabase::ExecuteDML(std::string("CREATE TABLE IF NOT EXISTS ") + table + ";");
+		}
+	}
+	auto* const quickBuild = object->AddComponent<QuickBuildComponent>(-1);
+	ASSERT_NE(quickBuild->GetActivator(), nullptr);
+	auto* const script = Attach("L_DisplayRebuildActivator", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, "self:DisplayRebuildActivator{ bShow = false }\n");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(quickBuild->GetActivator(), nullptr);
+}

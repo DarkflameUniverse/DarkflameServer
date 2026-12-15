@@ -454,6 +454,14 @@ namespace GameMessages {
 		LWOOBJID objIDParent{}; // returned
 	};
 
+	// Server only, to a quickbuild: show or hide its activator (the object players use to start building). Behaviour
+	// inferred from the client: the activator object is made or removed, and the quickbuild's serialization says
+	// whether it has one.
+	struct DisplayRebuildActivator : public GameMsg {
+		DisplayRebuildActivator() : GameMsg(MessageType::Game::DISPLAY_REBUILD_ACTIVATOR) {}
+		bool bShow{};
+	};
+
 	// A quickbuild's state (eQuickBuildState)
 	struct GetRebuildState : public GameMsg {
 		GetRebuildState() : GameMsg(MessageType::Game::GET_REBUILD_STATE) {}

@@ -11,6 +11,7 @@
 #include "QuickBuildComponent.h"
 #include "QuickBuildMessages.h"
 #include "ReplicaLiveBits.h"
+#include "ScriptMessages.h"
 #include "TriggerComponent.h"
 #include "ZoneMessages.h"
 #include "eQuickBuildState.h"
@@ -284,4 +285,17 @@ TEST_F(QuickBuildCompleteTests, SetRebuildStateFinishesABuildInProgress) {
 	ASSERT_EQ(enables.size(), 1u);
 	EXPECT_TRUE(enables[0].bSuccess);
 	EXPECT_EQ(enables[0].user, player->GetObjectID());
+}
+
+// DisplayRebuildActivator: hiding removes the activator, showing makes it again
+TEST_F(QuickBuildCompleteTests, DisplayRebuildActivatorHidesAndShowsIt) {
+	ASSERT_NE(quickBuild->GetActivator(), nullptr);
+	GameMessages::DisplayRebuildActivator display;
+	display.target = build->GetObjectID();
+	display.bShow = false;
+	ASSERT_TRUE(build->HandleMsg(display));
+	EXPECT_EQ(quickBuild->GetActivator(), nullptr);
+	display.bShow = true;
+	ASSERT_TRUE(build->HandleMsg(display));
+	EXPECT_NE(quickBuild->GetActivator(), nullptr);
 }

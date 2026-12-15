@@ -18,6 +18,7 @@ struct ObjectLoadState;
 namespace GameMessages {
 	struct RebuildCancel;
 	struct GetRebuildState;
+	struct DisplayRebuildActivator;
 	struct PlayerExit;
 }
 
@@ -73,6 +74,8 @@ public:
 	 */
 	bool MsgSetRebuildState(GameMessages::SetRebuildState& msg);
 	bool MsgGetRebuildState(GameMessages::GetRebuildState& msg);
+	// A script showing or hiding the activator
+	bool MsgDisplayRebuildActivator(GameMessages::DisplayRebuildActivator& msg);
 
 	/**
 	 * Spawns the activator that can be used to initiate the quickbuild

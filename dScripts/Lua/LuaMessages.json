@@ -648,6 +648,12 @@
 			}
 		},
 		{
+			"lua": "DisplayRebuildActivator", "struct": "DisplayRebuildActivator", "send": true,
+			"keys": {
+				"bShow": { "member": "bShow" }
+			}
+		},
+		{
 			"lua": "CompleteMission", "struct": "CompleteMission", "send": true,
 			"keys": {
 				"missionID": { "member": "missionID" },
