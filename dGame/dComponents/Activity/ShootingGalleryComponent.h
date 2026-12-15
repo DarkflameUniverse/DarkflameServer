@@ -83,6 +83,10 @@ public:
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::SHOOTING_GALLERY;
 
 	explicit ShootingGalleryComponent(Entity* parent, const int32_t componentID);
+	// The activity's config, then the camera: the object's activity_camera_pos and activity_camera_lookat_pos (three
+	// numbers with character 31 between them). Without them it is 0, 0, 0, and the client then puts its camera behind
+	// and above the cannon itself.
+	void LoadConfigData() override;
 	void Serialize(RakNet::BitStream& outBitStream, bool isInitialUpdate) override;
 
 	/**

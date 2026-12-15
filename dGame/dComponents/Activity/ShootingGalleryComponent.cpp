@@ -5,11 +5,26 @@
 #include "ActivityMessages.h"
 #include "EffectsMessages.h"
 #include "Game.h"
+#include "GeneralUtils.h"
+
+namespace {
+	// A config point: the three numbers with character 31 between them; 0, 0, 0 without one
+	NiPoint3 ConfigPoint(const Entity& entity, const std::u16string& key) {
+		const auto parts = GeneralUtils::SplitString(entity.GetVarAsString(key), '\x1f');
+		return GeneralUtils::TryParse<NiPoint3>(parts).value_or(NiPoint3Constant::ZERO);
+	}
+}
 
 ShootingGalleryComponent::ShootingGalleryComponent(Entity* parent, const int32_t componentID) : ActivityComponent(parent, componentID) {
 	RegisterMsg(&ShootingGalleryComponent::MsgUpdateShootingGalleryRotation);
 	RegisterMsg(&ShootingGalleryComponent::MsgShootingGalleryFire);
 	RegisterMsg(&ShootingGalleryComponent::MsgMessageBoxRespond);
+}
+
+void ShootingGalleryComponent::LoadConfigData() {
+	ActivityComponent::LoadConfigData();
+	m_StaticParams.cameraPosition = ConfigPoint(*m_Parent, u"activity_camera_pos");
+	m_StaticParams.cameraLookatPosition = ConfigPoint(*m_Parent, u"activity_camera_lookat_pos");
 }
 
 void ShootingGalleryComponent::SetStaticParams(const StaticShootingGalleryParams& params) {

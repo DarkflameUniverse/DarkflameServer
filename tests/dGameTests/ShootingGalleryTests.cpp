@@ -615,3 +615,32 @@ TEST_F(ShootingGalleryTest, GfTargetAtPathEndTakesNothingOff) {
 	EXPECT_EQ(state.m_totalScore, 1500);
 	EXPECT_TRUE(static_cast<dServerMock*>(Game::server)->GetSentPackets().empty());
 }
+
+// The camera is the cannon's config (Cannon Cove's level gives its cannon these two), written in the construction
+TEST_F(ShootingGalleryTest, TheCameraIsTheCannonsConfig) {
+	Entity cannon(288300744895891889, info);
+	cannon.SetVar<std::u16string>(u"activity_camera_pos", u"-327.861\x1f" u"256.9\x1f" u"1.64822");
+	cannon.SetVar<std::u16string>(u"activity_camera_lookat_pos", u"-181.432\x1f" u"212.4\x1f" u"2.51822");
+	auto* const shootingGallery = cannon.AddComponent<ShootingGalleryComponent>(-1);
+	EXPECT_EQ(shootingGallery->GetStaticParams().cameraPosition, NiPoint3(-327.861f, 256.9f, 1.64822f));
+	EXPECT_EQ(shootingGallery->GetStaticParams().cameraLookatPosition, NiPoint3(-181.432f, 212.4f, 2.51822f));
+
+	RakNet::BitStream out;
+	shootingGallery->Serialize(out, true);
+	// The activity part with no players: flag, count; then the camera
+	out.SetReadOffset(1 + 32);
+	for (const float expected : { -327.861f, 256.9f, 1.64822f, -181.432f, 212.4f, 2.51822f }) {
+		float value{};
+		ASSERT_TRUE(out.Read(value));
+		EXPECT_EQ(value, expected);
+	}
+}
+
+// Without the config the camera is 0, 0, 0 (the client then places its own)
+TEST_F(ShootingGalleryTest, NoCameraConfigIsZero) {
+	Entity cannon(288300744895891889, info);
+	auto* const shootingGallery = cannon.AddComponent<ShootingGalleryComponent>(-1);
+	EXPECT_EQ(shootingGallery->GetStaticParams().cameraPosition, NiPoint3Constant::ZERO);
+	EXPECT_EQ(shootingGallery->GetStaticParams().cameraLookatPosition, NiPoint3Constant::ZERO);
+}
+

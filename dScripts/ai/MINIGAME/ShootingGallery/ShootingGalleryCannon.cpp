@@ -155,14 +155,7 @@ void ShootingGalleryCannon::OnStartup(Entity* self) {
 	state.FIRST_WAVE_START_TIME = g_const.FIRST_WAVE_START_TIME;
 	state.ImpactSkillID = g_const.IMPACT_SKILLID;
 
-	auto* const shootingGallery = self->GetComponent<ShootingGalleryComponent>();
-	if (shootingGallery != nullptr) {
-		// The camera, which the script does not set
-		shootingGallery->SetStaticParams({
-			NiPoint3(-327.8609924316406f, 256.8999938964844f, 1.6482199430465698f),
-			NiPoint3(-181.4320068359375f, 212.39999389648438f, 2.5182199478149414f)
-			});
-	}
+	// The camera is the cannon's own config (its shooting gallery component reads it)
 	SetShootingGalleryParams(self, g_const.CANNON_REFIRE_RATE, g_const.CANNON_TIMEOUT);
 
 	state.TIME_LIMIT = g_const.waveTimeLimits.empty() ? 0.0f : g_const.waveTimeLimits.front();
