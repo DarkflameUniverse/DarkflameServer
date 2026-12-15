@@ -42,6 +42,9 @@ namespace PropertyRent {
 	// rent is charged on loading
 	void ApplyClaim(Entity& player, LWOOBJID propertyId, uint32_t mapId, const std::string& propertyName, const PropertyRentRules::Decision& decision);
 
+	// The plaque's Renew by the owner: one more term is paid (PropertyRentRules::Renew) and the property's next rent set
+	PropertyRentRules::Renewal Renew(Entity& player, LWOOBJID propertyId, uint32_t mapId);
+
 	// Whether the property's rent is overdue, so it has to stay private
 	bool IsOverdue(LWOOBJID propertyId, uint32_t mapId);
 }

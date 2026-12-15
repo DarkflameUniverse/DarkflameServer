@@ -154,6 +154,21 @@ namespace PropertyRent {
 		Pay(&player, *character, *characterComponent, propertyId, propertyName, decision);
 	}
 
+	PropertyRentRules::Renewal Renew(Entity& player, const LWOOBJID propertyId, const uint32_t mapId) {
+		auto* const characterComponent = player.GetComponent<CharacterComponent>();
+		const auto due = Database::Get()->GetPropertyRentDue(propertyId);
+		if (!characterComponent) return { false, 0, due };
+		// Rent off: every property is free
+		const auto rate = Enabled() ? RateFor(mapId) : std::nullopt;
+		const auto renewal = PropertyRentRules::Renew(rate, due, Now(), characterComponent->GetCoins());
+		if (!renewal.paid || renewal.charge == 0) return renewal;
+		characterComponent->SetCoins(characterComponent->GetCoins() - renewal.charge, eLootSourceType::PROPERTY);
+		Database::Get()->SetPropertyRent(propertyId, renewal.charge, renewal.newDue);
+		DashboardNotify::Changed("properties", propertyId);
+		LOG("Renewed property %llu of %llu for %lld coins, due %lld", propertyId, player.GetObjectID(), renewal.charge, renewal.newDue);
+		return renewal;
+	}
+
 	bool IsOverdue(LWOOBJID propertyId, uint32_t mapId) {
 		if (!Enabled()) return false;
 		return PropertyRentRules::IsOverdue(RateFor(mapId), Database::Get()->GetPropertyRentDue(propertyId), Now(), GraceSeconds());

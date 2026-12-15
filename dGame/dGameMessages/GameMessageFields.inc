@@ -231,6 +231,8 @@ json ToJson(const GameMessages::OpenPropertyVendor& m);
 json ToJson(const GameMessages::OpenPropertyManagement& m);
 json ToJson(const GameMessages::DownloadPropertyData& m);
 json ToJson(const GameMessages::PropertyRentalResponse& m);
+json ToJson(const GameMessages::RenewProperty& m);
+json ToJson(const GameMessages::RenewPropertyResult& m);
 json ToJson(const GameMessages::PropertyEntranceBegin& m);
 json ToJson(const GameMessages::PropertySelectQuery& m);
 json ToJson(const GameMessages::PropertySelectQuery::PropertyInfo& m);
@@ -2026,6 +2028,17 @@ json ToJson(const GameMessages::PropertyRentalResponse& m) {
 	j["rentdue"] = ToJson(m.rentdue);
 	return j;
 }
+json ToJson(const GameMessages::RenewProperty& m) {
+	json j = json::object();
+	return j;
+}
+json ToJson(const GameMessages::RenewPropertyResult& m) {
+	json j = json::object();
+	j["newExpiration"] = ToJson(m.newExpiration);
+	j["remainingMoney"] = ToJson(m.remainingMoney);
+	j["result"] = ToJson(m.result);
+	return j;
+}
 json ToJson(const GameMessages::PropertyEntranceBegin& m) {
 	json j = json::object();
 	return j;
@@ -2966,6 +2979,8 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::OPEN_PROPERTY_MANAGEMENT, eDirection::TO_CLIENT, "OpenPropertyManagement", &ReadWith<GameMessages::OpenPropertyManagement> },
 		{ MessageType::Game::DOWNLOAD_PROPERTY_DATA, eDirection::TO_CLIENT, "DownloadPropertyData", &ReadWith<GameMessages::DownloadPropertyData> },
 		{ MessageType::Game::PROPERTY_RENTAL_RESPONSE, eDirection::TO_CLIENT, "PropertyRentalResponse", &ReadWith<GameMessages::PropertyRentalResponse> },
+		{ MessageType::Game::RENEW_PROPERTY, eDirection::TO_SERVER, "RenewProperty", &ReadWith<GameMessages::RenewProperty> },
+		{ MessageType::Game::RENEW_PROPERTY_RESULT, eDirection::TO_CLIENT, "RenewPropertyResult", &ReadWith<GameMessages::RenewPropertyResult> },
 		{ MessageType::Game::PROPERTY_ENTRANCE_BEGIN, eDirection::TO_CLIENT, "PropertyEntranceBegin", &ReadWith<GameMessages::PropertyEntranceBegin> },
 		{ MessageType::Game::PROPERTY_SELECT_QUERY, eDirection::TO_CLIENT, "PropertySelectQuery", &ReadWith<GameMessages::PropertySelectQuery> },
 		{ MessageType::Game::GET_MODELS_ON_PROPERTY, eDirection::TO_CLIENT, "GetModelsOnProperty", &ReadWith<GameMessages::GetModelsOnProperty> },

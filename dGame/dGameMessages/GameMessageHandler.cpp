@@ -133,6 +133,7 @@ namespace {
 		{ PROPERTY_CONTENTS_FROM_CLIENT, Receive<PropertyContentsFromClient>() },
 		{ PROPERTY_MODERATION_ACTION, Receive<PropertyModerationAction>() },
 		{ REQUEST_LEAVE_PROPERTY, Receive<RequestLeaveProperty>() },
+		{ RENEW_PROPERTY, Receive<RenewProperty>() },
 		{ ZONE_PROPERTY_MODEL_EQUIPPED, Receive<ZonePropertyModelEquipped>() },
 		{ ZONE_PROPERTY_MODEL_ROTATED, Receive<ZonePropertyModelRotated>() },
 		{ PLACE_PROPERTY_MODEL, Receive<PlacePropertyModel>() },

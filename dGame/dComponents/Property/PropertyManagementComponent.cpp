@@ -51,6 +51,7 @@ PropertyManagementComponent::PropertyManagementComponent(Entity* parent, const i
 	RegisterMsg(&PropertyManagementComponent::MsgSetPropertyAccess);
 	RegisterMsg(&PropertyManagementComponent::MsgUpdatePropertyOrModelForFilterCheck);
 	RegisterMsg(&PropertyManagementComponent::MsgRequestLeaveProperty);
+	RegisterMsg(&PropertyManagementComponent::MsgRenewProperty);
 	RegisterMsg(&PropertyManagementComponent::MsgPropertyModerationAction);
 	RegisterMsg(&PropertyManagementComponent::MsgQueryPropertyData);
 	RegisterMsg(&PropertyManagementComponent::MsgUpdatePropertyPerformanceCost);
@@ -486,6 +487,26 @@ bool PropertyManagementComponent::MsgSetBuildMode(GameMessages::NetGameMsgEvent<
 
 	editor->ConfirmBuildMode(*m_Parent, event.msg);
 	return true;
+}
+
+bool PropertyManagementComponent::MsgRenewProperty(GameMessages::NetGameMsgEvent<GameMessages::RenewProperty>& event) {
+	if (!event.sender) return false;
+	OnRenewProperty(*event.sender);
+	return true;
+}
+
+void PropertyManagementComponent::OnRenewProperty(Entity& player) {
+	// Only the owner has a Renew button
+	if (owner == LWOOBJID_EMPTY || player.GetObjectID() != owner || frozen) return;
+	const auto renewal = PropertyRent::Renew(player, propertyId, Game::zoneManager->GetZoneID().GetMapID());
+	const auto* const characterComponent = player.GetComponent<CharacterComponent>();
+
+	GameMessages::RenewPropertyResult result;
+	result.target = m_Parent->GetObjectID();
+	result.result = renewal.paid;
+	result.newExpiration = renewal.newDue;
+	result.remainingMoney = characterComponent ? characterComponent->GetCoins() : 0;
+	result.Send(player.GetSystemAddress());
 }
 
 bool PropertyManagementComponent::MsgRequestLeaveProperty(GameMessages::NetGameMsgEvent<GameMessages::RequestLeaveProperty>& event) {

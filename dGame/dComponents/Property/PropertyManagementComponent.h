@@ -18,6 +18,7 @@ namespace GameMessages {
 	struct SetPropertyAccess;
 	struct UpdatePropertyOrModelForFilterCheck;
 	struct RequestLeaveProperty;
+	struct RenewProperty;
 	struct PropertyModerationAction;
 	struct QueryPropertyData;
 	struct UpdatePropertyPerformanceCost;
@@ -117,6 +118,13 @@ public:
 	 */
 	void OnRequestLeaveProperty(Entity& player) const;
 
+	/**
+	 * The owner pressed the plaque's Renew (RenewProperty): one more term of the template's rent is paid from their
+	 * coins (PropertyRent::Renew). The plaque is answered with RenewPropertyResult: the result (false when they can't
+	 * pay), the new due date and their coins.
+	 */
+	void OnRenewProperty(Entity& player);
+
 	// A player asked for who may visit (SetPropertyAccess) or for a new name and description (the property's
 	// UpdatePropertyOrModelForFilterCheck): only the owner decides. A best friend who builds sees the owner's plaque too.
 	// False when the player is not the owner.
@@ -128,6 +136,7 @@ public:
 	bool MsgSetPropertyAccess(GameMessages::NetGameMsgEvent<GameMessages::SetPropertyAccess>& event);
 	bool MsgUpdatePropertyOrModelForFilterCheck(GameMessages::NetGameMsgEvent<GameMessages::UpdatePropertyOrModelForFilterCheck>& event);
 	bool MsgRequestLeaveProperty(GameMessages::NetGameMsgEvent<GameMessages::RequestLeaveProperty>& event);
+	bool MsgRenewProperty(GameMessages::NetGameMsgEvent<GameMessages::RenewProperty>& event);
 
 	// The owner started editing a property whose moderation status is not 0 and asks for it to be 0 again. Only for the
 	// character that sent it, on a property it may edit. Nothing is stored here and nothing is answered: moderators

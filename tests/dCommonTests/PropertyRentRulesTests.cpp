@@ -91,6 +91,24 @@ TEST(PropertyRentRulesTests, WorldTemplate) {
 	EXPECT_EQ(WorldTemplate(rows, entrances, 1), nullptr);
 }
 
+// The plaque's Renew: one more term from the old due date, or from now when it has lapsed, however early
+TEST(PropertyRentRulesTests, Renew) {
+	constexpr int64_t jan31 = 1801398896;
+	const auto month = TemplateRate(1000, 1, 6);
+	const auto days = TemplateRate(1, 29999, 1);
+	// Early: from the old due date, never refused
+	EXPECT_EQ(Renew(month, jan31, jan31 - 20 * DAY, 1000), (Renewal{ true, 1000, jan31 + 28 * DAY }));
+	EXPECT_EQ(Renew(days, jan31, jan31 - 29000 * DAY, 5), (Renewal{ true, 1, jan31 + 29999 * DAY }));
+	// Lapsed: from now
+	EXPECT_EQ(Renew(month, jan31 - 10 * DAY, jan31, 1000), (Renewal{ true, 1000, jan31 + 28 * DAY }));
+	// Never rented: from now
+	EXPECT_EQ(Renew(days, 0, jan31, 1), (Renewal{ true, 1, jan31 + 29999 * DAY }));
+	// Short of the price: refused, nothing changes
+	EXPECT_EQ(Renew(month, jan31, jan31 - DAY, 999), (Renewal{ false, 0, jan31 }));
+	// Free: nothing to pay, the due date stays
+	EXPECT_EQ(Renew(std::nullopt, jan31, jan31 - DAY, 0), (Renewal{ true, 0, jan31 }));
+}
+
 TEST(PropertyRentRulesTests, DayOfMonth) {
 	EXPECT_EQ(DayOfMonth(1801398896), 31u); // 2027-01-31 12:34:56 UTC
 	EXPECT_EQ(DayOfMonth(1797292800), 15u); // 2026-12-15 00:00:00 UTC

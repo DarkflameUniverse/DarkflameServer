@@ -89,6 +89,24 @@ namespace GameMessages {
 		int64_t rentdue{};
 	};
 
+	// Client -> server, to the property plaque, with no payload: the plaque window's Renew button (one more term).
+	struct RenewProperty : public NetGameMsg {
+		RenewProperty() : NetGameMsg(MessageType::Game::RENEW_PROPERTY) {}
+	};
+	using RenewPropertyEvent = NetGameMsgEvent<RenewProperty>;
+
+	// Server -> client, to the property plaque: the answer to RenewProperty. result false shows UI_PROPERTY_NO_COINS.
+	// newExpiration and remainingMoney are each a flag bit and, when not 0, an s64; result is a bit.
+	struct RenewPropertyResult : public NetGameMsg {
+		RenewPropertyResult() : NetGameMsg(MessageType::Game::RENEW_PROPERTY_RESULT) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		int64_t newExpiration{};  // the new due date, UTC seconds
+		int64_t remainingMoney{}; // the player's coins after paying
+		bool result{};
+	};
+
 	// Server -> client. No payload. Opens the property browser of a property launch pad.
 	struct PropertyEntranceBegin : public NetGameMsg {
 		PropertyEntranceBegin() : NetGameMsg(MessageType::Game::PROPERTY_ENTRANCE_BEGIN) {}

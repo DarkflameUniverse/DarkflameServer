@@ -131,6 +131,27 @@ namespace GameMessages {
 		return true;
 	}
 
+	void RenewPropertyResult::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(newExpiration != 0);
+		if (newExpiration != 0) bitStream.Write(newExpiration);
+		bitStream.Write(remainingMoney != 0);
+		if (remainingMoney != 0) bitStream.Write(remainingMoney);
+		bitStream.Write(result);
+	}
+
+	bool RenewPropertyResult::Deserialize(RakNet::BitStream& bitStream) {
+		bool hasExpiration{};
+		VALIDATE_READ(bitStream.Read(hasExpiration));
+		newExpiration = 0;
+		if (hasExpiration) VALIDATE_READ(bitStream.Read(newExpiration));
+		bool hasMoney{};
+		VALIDATE_READ(bitStream.Read(hasMoney));
+		remainingMoney = 0;
+		if (hasMoney) VALIDATE_READ(bitStream.Read(remainingMoney));
+		VALIDATE_READ(bitStream.Read(result));
+		return true;
+	}
+
 	void PropertySelectQuery::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(navOffset);
 		bitStream.Write(thereAreMore);

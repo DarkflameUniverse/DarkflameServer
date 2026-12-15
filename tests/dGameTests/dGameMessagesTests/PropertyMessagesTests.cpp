@@ -304,6 +304,38 @@ TEST_F(PropertyMessagesTests, HeadspacePropertyDataCarriesItsRow) {
 	EXPECT_EQ(wire.GetReadOffset(), wire.GetNumberOfBitsUsed());
 }
 
+// RenewProperty has no payload
+TEST_F(PropertyMessagesTests, RenewPropertyHasNoPayload) {
+	GameMessages::RenewProperty msg;
+	msg.target = 0x0102030405060708LL;
+	EXPECT_PACKET_EQ(FromHex("53 05 00 0c 00 00 00 00 08 07 06 05 04 03 02 01 56 06"), StructPacket(msg));
+	EXPECT_PACKET_EQ(FromHex("", 0), Payload(msg));
+}
+
+// RenewPropertyResult: a flag bit and, when not 0, an s64 for newExpiration and remainingMoney, then the result bit
+TEST_F(PropertyMessagesTests, RenewPropertyResultLayout) {
+	GameMessages::RenewPropertyResult msg;
+	EXPECT_PACKET_EQ(FromHex("00", 3), Payload(msg));
+	msg.result = true;
+	EXPECT_PACKET_EQ(FromHex("20", 3), Payload(msg));
+
+	msg.newExpiration = 1801398896;
+	msg.remainingMoney = 0x0102030405LL;
+	EXPECT_PACKET_EQ(FromHex("b8 15 2f b5 80 00 00 00 41 41 00 c0 80 40 00 00 20", 131), Payload(msg));
+	const auto copy = RoundTrip(msg);
+	EXPECT_EQ(copy.newExpiration, msg.newExpiration);
+	EXPECT_EQ(copy.remainingMoney, msg.remainingMoney);
+	EXPECT_TRUE(copy.result);
+	ExpectTruncatedFails(msg);
+
+	msg.result = false;
+	msg.remainingMoney = 0;
+	const auto failed = RoundTrip(msg);
+	EXPECT_EQ(failed.newExpiration, msg.newExpiration);
+	EXPECT_EQ(failed.remainingMoney, 0);
+	EXPECT_FALSE(failed.result);
+}
+
 TEST_F(PropertyMessagesTests, PropertyRentalResponseMatchesLegacy) {
 	for (const auto target : g_Targets) {
 		for (const auto value : g_Ints) {

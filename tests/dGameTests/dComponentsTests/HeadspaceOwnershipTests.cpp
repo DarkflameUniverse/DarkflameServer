@@ -235,6 +235,99 @@ TEST_F(HeadspaceOwnershipTests, PropertyDataCarriesTheRentDue) {
 	EXPECT_EQ(sent[0].dueDateOfMonth, PropertyRentRules::DayOfMonth(due));
 }
 
+// The plaque's Renew (to the plaque): one more term, paid now; the answer goes to the plaque
+class PropertyRenewTests : public HeadspaceOwnershipTests {
+protected:
+	PropertyManagementComponent* property{};
+	Entity* player{};
+
+	void SetUp() override {
+		HeadspaceOwnershipTests::SetUp();
+		SetRent(true);
+		SetTemplateType(3);
+		property = MakePlaque();
+		player = &Join(PLAYER_ID, 0);
+		SetCoins(*player, 1);
+		property->OnPlayerArriving(*player);
+		ASSERT_EQ(property->GetOwnerId(), PLAYER_ID);
+		Server().ClearSentPackets();
+	}
+
+	std::vector<GameMessages::RenewPropertyResult> Results() { return SentGameMessages<GameMessages::RenewPropertyResult>(Server().GetSentPackets()); }
+};
+
+// Early: from the old due date, never refused
+TEST_F(PropertyRenewTests, AnEarlyRenewExtendsFromTheDueDate) {
+	const auto due = static_cast<int64_t>(std::time(nullptr)) + 10 * PropertyRentRules::DAY;
+	db->rents[property->GetId()] = { 1, due };
+	SetCoins(*player, 5);
+
+	property->OnRenewProperty(*player);
+	EXPECT_EQ(Coins(*player), 4);
+	EXPECT_EQ(db->rents.at(property->GetId()), (std::pair<int64_t, int64_t>{ 1, due + 29999LL * PropertyRentRules::DAY }));
+	const auto results = Results();
+	ASSERT_EQ(results.size(), 1u);
+	EXPECT_EQ(results[0].target, PLAQUE);
+	EXPECT_TRUE(results[0].result);
+	EXPECT_EQ(results[0].newExpiration, due + 29999LL * PropertyRentRules::DAY);
+	EXPECT_EQ(results[0].remainingMoney, 4);
+}
+
+// Lapsed: from now
+TEST_F(PropertyRenewTests, ALapsedRenewExtendsFromNow) {
+	db->rents[property->GetId()] = { 1, 1000 };
+	SetCoins(*player, 1);
+
+	const auto before = static_cast<int64_t>(std::time(nullptr));
+	property->OnRenewProperty(*player);
+	EXPECT_EQ(Coins(*player), 0);
+	const auto due = db->rents.at(property->GetId()).second;
+	EXPECT_GE(due, before + 29999LL * PropertyRentRules::DAY);
+	EXPECT_LE(due, static_cast<int64_t>(std::time(nullptr)) + 29999LL * PropertyRentRules::DAY);
+	const auto results = Results();
+	ASSERT_EQ(results.size(), 1u);
+	EXPECT_TRUE(results[0].result);
+	EXPECT_EQ(results[0].newExpiration, due);
+	EXPECT_EQ(results[0].remainingMoney, 0);
+}
+
+// Short of the rent: result false (the plaque's "not enough coins"), nothing taken or changed
+TEST_F(PropertyRenewTests, APlayerWhoCantPayIsRefused) {
+	const auto due = static_cast<int64_t>(std::time(nullptr)) + PropertyRentRules::DAY;
+	db->rents[property->GetId()] = { 1, due };
+	SetCoins(*player, 0);
+
+	property->OnRenewProperty(*player);
+	EXPECT_EQ(Coins(*player), 0);
+	EXPECT_EQ(db->rents.at(property->GetId()).second, due);
+	const auto results = Results();
+	ASSERT_EQ(results.size(), 1u);
+	EXPECT_EQ(results[0].target, PLAQUE);
+	EXPECT_FALSE(results[0].result);
+	EXPECT_EQ(results[0].remainingMoney, 0);
+}
+
+// Only the owner renews
+TEST_F(PropertyRenewTests, OthersCantRenew) {
+	auto& other = Join(PLAYER_ID + 1, 0);
+	SetCoins(other, 10);
+	property->OnRenewProperty(other);
+	EXPECT_EQ(Coins(other), 10);
+	EXPECT_TRUE(Results().empty());
+}
+
+// Rent off: free, the due date stays
+TEST_F(PropertyRenewTests, RentOffRenewingIsFree) {
+	SetRent(false);
+	SetCoins(*player, 3);
+	property->OnRenewProperty(*player);
+	EXPECT_EQ(Coins(*player), 3);
+	const auto results = Results();
+	ASSERT_EQ(results.size(), 1u);
+	EXPECT_TRUE(results[0].result);
+	EXPECT_EQ(results[0].remainingMoney, 3);
+}
+
 // Saved and loaded: the next instance of the Headspace loads the claim
 TEST_F(HeadspaceOwnershipTests, ClaimRoundTrips) {
 	SetTemplateType(3);

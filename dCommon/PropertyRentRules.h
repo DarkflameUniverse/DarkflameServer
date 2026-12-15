@@ -107,6 +107,23 @@ namespace PropertyRentRules {
 		return { eOutcome::UNPAID, 0, dueFrom, now >= dueFrom + std::max<int64_t>(grace, 0) };
 	}
 
+	struct Renewal {
+		bool paid{};      // false: the player can't pay (the plaque shows "not enough coins")
+		int64_t charge{};
+		int64_t newDue{};
+		bool operator==(const Renewal&) const = default;
+	};
+
+	/**
+	 * The plaque's Renew: one more term, paid now, from the old due date (or from now when it has lapsed), however
+	 * early. A free property is renewed for nothing and its due date stays.
+	 */
+	inline Renewal Renew(const std::optional<Rate>& rate, int64_t due, int64_t now, int64_t coins) {
+		if (!rate || rate->price <= 0) return { true, 0, due };
+		if (coins < rate->price) return { false, 0, due };
+		return { true, rate->price, NextDue(*rate, std::max(due, now)) };
+	}
+
 	// The day of the month (UTC) a due date falls on; 0 for none
 	inline uint32_t DayOfMonth(const int64_t due) {
 		if (due <= 0) return 0;
