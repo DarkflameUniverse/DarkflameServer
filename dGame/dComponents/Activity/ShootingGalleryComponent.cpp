@@ -6,6 +6,10 @@
 #include "EffectsMessages.h"
 #include "Game.h"
 #include "GeneralUtils.h"
+#include "dZoneManager.h"
+#include "WorldConfig.h"
+
+#include <cmath>
 
 namespace {
 	// A config point: the three numbers with character 31 between them; 0, 0, 0 without one
@@ -20,6 +24,7 @@ ShootingGalleryComponent::ShootingGalleryComponent(Entity* parent, const int32_t
 	RegisterMsg(&ShootingGalleryComponent::MsgShootingGalleryFire);
 	RegisterMsg(&ShootingGalleryComponent::MsgMessageBoxRespond);
 	RegisterMsg(&ShootingGalleryComponent::MsgSetShootingGalleryParams);
+	RegisterMsg(&ShootingGalleryComponent::MsgCalculateFiringParameters);
 }
 
 void ShootingGalleryComponent::LoadConfigData() {
@@ -146,5 +151,39 @@ bool ShootingGalleryComponent::MsgSetShootingGalleryParams(GameMessages::SetShoo
 	m_PlayerPosOffset = msg.playerPosOffset;
 	m_UseLeaderboards = msg.bUseLeaderboards;
 	SetDynamicParams(params);
+	return true;
+}
+
+std::optional<NiPoint3> ShootingGalleryComponent::BallisticVelocity(const NiPoint3& start, const NiPoint3& target, const float speed, const float gravity, const bool highArc) {
+	if (speed <= 0.0f || gravity <= 0.0f) return std::nullopt;
+	const float dx = target.x - start.x;
+	const float dz = target.z - start.z;
+	const float dy = target.y - start.y;
+	const float horizontal = std::sqrt(dx * dx + dz * dz);
+	if (horizontal < 0.001f) return std::nullopt;
+	const float speed2 = speed * speed;
+	const float discriminant = speed2 * speed2 - gravity * (gravity * horizontal * horizontal + 2.0f * dy * speed2);
+	if (discriminant < 0.0f) return std::nullopt;
+	const float root = std::sqrt(discriminant);
+	const float angle = std::atan((speed2 + (highArc ? root : -root)) / (gravity * horizontal));
+	const float along = speed * std::cos(angle) / horizontal;
+	return NiPoint3(dx * along, speed * std::sin(angle), dz * along);
+}
+
+// Behaviour inferred from the client: the shot leaves the muzzle at the cannon's velocity. The gravity is the zone's
+// physics gravity (WorldConfig), as the rest of the server uses it.
+bool ShootingGalleryComponent::MsgCalculateFiringParameters(GameMessages::CalculateFiringParameters& msg) {
+	// The muzzle offset turns with the aim when there is one, else with the object
+	const auto& facing = m_DynamicParams.facing;
+	const NiQuaternion turn = (facing.x != 0.0f || facing.z != 0.0f)
+		? QuatUtils::LookAt(NiPoint3Constant::ZERO, facing) : m_Parent->GetRotation();
+	const auto& offset = m_DynamicParams.cameraBarrelOffset;
+	const glm::vec3 turned = turn * glm::vec3(offset.x, offset.y, offset.z);
+	msg.outSpawnPos = m_Parent->GetPosition() + NiPoint3(turned.x, turned.y, turned.z);
+
+	float gravity = Game::zoneManager ? Game::zoneManager->GetWorldConfig().peGravityValue : 0.0f;
+	if (gravity <= 0.0f) gravity = DEFAULT_GRAVITY;
+	msg.outVelVector = BallisticVelocity(msg.outSpawnPos, msg.targetPos, static_cast<float>(m_DynamicParams.cannonVelocity), gravity, msg.bUseHighArc)
+		.value_or(NiPoint3Constant::ZERO);
 	return true;
 }

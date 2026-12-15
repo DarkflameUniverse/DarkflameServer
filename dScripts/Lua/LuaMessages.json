@@ -626,6 +626,15 @@
 			}
 		},
 		{
+			"lua": "CalculateFiringParameters", "struct": "CalculateFiringParameters", "get": true,
+			"keys": {
+				"targetPos": { "member": "targetPos" },
+				"bUseHighArc": { "member": "bUseHighArc" },
+				"outSpawnPos": { "member": "outSpawnPos", "out": true },
+				"outVelVector": { "member": "outVelVector", "out": true }
+			}
+		},
+		{
 			"lua": "CompleteMission", "struct": "CompleteMission", "send": true,
 			"keys": {
 				"missionID": { "member": "missionID" },

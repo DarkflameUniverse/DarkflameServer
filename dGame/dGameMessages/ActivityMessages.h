@@ -212,6 +212,16 @@ namespace GameMessages {
 		bool bUseLeaderboards = true;
 	};
 
+	// Server only: the cannon's shot at a point. outVelVector is 0, 0, 0 when the point can't be reached;
+	// bUseHighArc takes the steeper of the two arcs (the message's definition).
+	struct CalculateFiringParameters : public GameMsg {
+		CalculateFiringParameters() : GameMsg(MessageType::Game::CALCULATE_FIRING_PARAMETERS) {}
+		NiPoint3 targetPos{};
+		bool bUseHighArc{};
+		NiPoint3 outSpawnPos{}; // returned
+		NiPoint3 outVelVector{}; // returned
+	};
+
 	// Client -> server.
 	struct ShootingGalleryFire : public NetGameMsg {
 		ShootingGalleryFire() : NetGameMsg(MessageType::Game::SHOOTING_GALLERY_FIRE) {}

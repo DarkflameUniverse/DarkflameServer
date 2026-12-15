@@ -14,6 +14,8 @@
 #include "eTerminateType.h"
 #include "InventoryMessages.h"
 #include "Entity.h"
+#include "WorldConfig.h"
+#include "dZoneManager.h"
 #include "EntityManager.h"
 #include "MovementMessages.h"
 #include "RacingMessages.h"
@@ -3992,4 +3994,26 @@ self:SetShootingGalleryParams{ playerPosOffset = {x = 0, y = 0.3, z = -2}, proje
 	EXPECT_FLOAT_EQ(params.cannonFOV, 58.6f);
 	EXPECT_EQ(gallery->GetPlayerPosOffset(), NiPoint3(0.0f, 0.3f, -2.0f));
 	EXPECT_FALSE(gallery->GetUseLeaderboards());
+}
+
+// CalculateFiringParameters: the scripts take a shot only when all three of its velocity's axes are not 0
+TEST_F(LuaMessageTests, CalculateFiringParametersAnswersTheShot) {
+	WorldConfig config;
+	config.peGravityValue = 57.0f;
+	Game::zoneManager->_setWorldConfig(config);
+	object->AddComponent<ShootingGalleryComponent>(-1);
+	auto* const script = Attach("L_CalculateFiringParameters", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+self:SetShootingGalleryParams{ projectileVelocity = 129, muzzlePosOffset = {x = 0, y = 4.3, z = 9} }
+local near = self:CalculateFiringParameters{ targetPos = {x = 40, y = -3, z = 120}, bUseHighArc = false }
+local far = self:CalculateFiringParameters{ targetPos = {x = 100000, y = 0, z = 0}, bUseHighArc = false }
+local v = near.outVelVector
+self:SetVar("near", tostring(v.x ~= 0 and v.y ~= 0 and v.z ~= 0) .. " " .. near.outSpawnPos.y)
+local f = far.outVelVector
+self:SetVar("far", f.x .. " " .. f.y .. " " .. f.z)
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"near").substr(0, 8), u"true 4.3");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"far"), u"0 0 0");
 }

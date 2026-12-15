@@ -4,6 +4,8 @@
 #include "GameDependencies.h"
 
 #include "Entity.h"
+#include "WorldConfig.h"
+#include "dZoneManager.h"
 #include "GameMessages.h"
 #include "ActivityManager.h"
 #include "ai/MINIGAME/SG_GF/GfShootingGalleryData.h"
@@ -683,3 +685,68 @@ TEST_F(ShootingGalleryTest, SetShootingGalleryParamsSetsTheSerializedValues) {
 	EXPECT_EQ(shootingGallery->GetPlayerPosOffset(), NiPoint3(1.0f, 2.0f, 3.0f));
 	EXPECT_FALSE(shootingGallery->GetUseLeaderboards());
 }
+
+namespace {
+	// Where a shot from start with this velocity is when it has come the target's horizontal distance
+	float HeightAtTarget(const NiPoint3& start, const NiPoint3& target, const NiPoint3& velocity, const float gravity) {
+		const float dx = target.x - start.x, dz = target.z - start.z;
+		const float horizontalSpeed = std::sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
+		const float time = std::sqrt(dx * dx + dz * dz) / horizontalSpeed;
+		return start.y + velocity.y * time - 0.5f * gravity * time * time;
+	}
+}
+
+// Both arcs land on the target at the cannon's speed; the high one is the steeper
+TEST(ShootingGalleryFiringTest, BothArcsReachTheTarget) {
+	const NiPoint3 start(0.0f, 4.3f, 9.0f), target(60.0f, -12.0f, 140.0f);
+	const auto low = ShootingGalleryComponent::BallisticVelocity(start, target, 129.0f, 57.0f, false);
+	const auto high = ShootingGalleryComponent::BallisticVelocity(start, target, 129.0f, 57.0f, true);
+	ASSERT_TRUE(low.has_value());
+	ASSERT_TRUE(high.has_value());
+	EXPECT_NEAR(low->Length(), 129.0f, 0.01f);
+	EXPECT_NEAR(high->Length(), 129.0f, 0.01f);
+	EXPECT_NEAR(HeightAtTarget(start, target, *low, 57.0f), target.y, 0.05f);
+	EXPECT_NEAR(HeightAtTarget(start, target, *high, 57.0f), target.y, 0.05f);
+	EXPECT_GT(high->y, low->y);
+	// Heading for the target
+	EXPECT_NEAR(low->x / low->z, 60.0f / 131.0f, 0.001f);
+}
+
+// Out of reach (too far for the speed), straight up, or no speed: no shot
+TEST(ShootingGalleryFiringTest, NoArcIsNoShot) {
+	EXPECT_FALSE(ShootingGalleryComponent::BallisticVelocity(NiPoint3Constant::ZERO, NiPoint3(500.0f, 0.0f, 0.0f), 20.0f, 57.0f, false));
+	EXPECT_FALSE(ShootingGalleryComponent::BallisticVelocity(NiPoint3Constant::ZERO, NiPoint3(0.0f, 10.0f, 0.0f), 129.0f, 57.0f, false));
+	EXPECT_FALSE(ShootingGalleryComponent::BallisticVelocity(NiPoint3Constant::ZERO, NiPoint3(10.0f, 0.0f, 0.0f), 0.0f, 57.0f, false));
+}
+
+// The message: the shot leaves the muzzle offset turned to the aim, at the cannon's velocity
+TEST_F(ShootingGalleryTest, CalculateFiringParametersAimsFromTheMuzzle) {
+	WorldConfig config;
+	config.peGravityValue = 57.0f;
+	Game::zoneManager->_setWorldConfig(config);
+	Entity cannon(288300744895891889, info);
+	auto* const shootingGallery = cannon.AddComponent<ShootingGalleryComponent>(-1);
+	GameMessages::SetShootingGalleryParams params;
+	params.projectileVelocity = 129.0f;
+	params.muzzlePosOffset = NiPoint3(0.0f, 4.3f, 9.0f);
+	cannon.HandleMsg(params);
+	// Aimed along +x: the muzzle's forward 9 goes along x
+	shootingGallery->SetAim(0.0f, NiPoint3(1.0f, 0.0f, 0.0f), NiPoint3(0.0f, 4.3f, 9.0f));
+
+	GameMessages::CalculateFiringParameters firing;
+	firing.targetPos = NiPoint3(120.0f, -5.0f, 30.0f);
+	ASSERT_TRUE(cannon.HandleMsg(firing));
+	EXPECT_NEAR(firing.outSpawnPos.x, 9.0f, 0.001f);
+	EXPECT_NEAR(firing.outSpawnPos.y, 4.3f, 0.001f);
+	EXPECT_NEAR(firing.outSpawnPos.z, 0.0f, 0.001f);
+	EXPECT_NEAR(firing.outVelVector.Length(), 129.0f, 0.01f);
+	EXPECT_NE(firing.outVelVector.x, 0.0f);
+	EXPECT_NE(firing.outVelVector.y, 0.0f);
+	EXPECT_NE(firing.outVelVector.z, 0.0f);
+
+	// Out of reach: 0, 0, 0
+	firing.targetPos = NiPoint3(100000.0f, 0.0f, 0.0f);
+	ASSERT_TRUE(cannon.HandleMsg(firing));
+	EXPECT_EQ(firing.outVelVector, NiPoint3Constant::ZERO);
+}
+

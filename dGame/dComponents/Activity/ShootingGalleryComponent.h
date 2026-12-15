@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 #include "dCommonVars.h"
 #include "NiPoint3.h"
 #include "Entity.h"
@@ -11,6 +12,7 @@ namespace GameMessages {
 	struct ShootingGalleryFire;
 	struct MessageBoxRespond;
 	struct SetShootingGalleryParams;
+	struct CalculateFiringParameters;
 }
 
 /**
@@ -146,11 +148,21 @@ public:
 	const NiPoint3& GetPlayerPosOffset() const { return m_PlayerPosOffset; }
 	bool GetUseLeaderboards() const { return m_UseLeaderboards; }
 
+	// The shot at a point: it leaves the muzzle (the object plus the muzzle offset, turned to the aim) at the
+	// cannon's velocity, on the low or the high arc
+	bool MsgCalculateFiringParameters(GameMessages::CalculateFiringParameters& msg);
+	// The velocity that takes a shot from start to target at the given speed under the given gravity (pulling down);
+	// nullopt when the target is out of reach
+	static std::optional<NiPoint3> BallisticVelocity(const NiPoint3& start, const NiPoint3& target, float speed, float gravity, bool highArc);
+
 	// The gallery's own boxes (start and stop, shown by its client component) answered by the player in the cannon
 	bool MsgMessageBoxRespond(GameMessages::NetGameMsgEvent<GameMessages::MessageBoxRespond>& event);
 
 	// The cannon's user the clients get while a player is in it, as live; the server keeps the real player in
 	// m_CurrentPlayerID
+	// The gravity for a shot when the zone has none
+	static constexpr float DEFAULT_GRAVITY = 9.8f;
+
 	static constexpr LWOOBJID SERIALIZED_USER_IN_USE = 0x1fedc00000000001;
 private:
 

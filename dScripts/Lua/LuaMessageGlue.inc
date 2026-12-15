@@ -1111,6 +1111,27 @@ namespace {
 		GameMessages::SetShootingGalleryParams m;
 		return Lua::Messages::SendFromLua(L, m, &ReadSetShootingGalleryParams, Lua::Messages::Route::BROADCAST);
 	}
+	int RequestCalculateFiringParameters(lua_State* L) {
+		GameMessages::CalculateFiringParameters m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "targetPos", m.targetPos);
+			Lua::Glue::Read(L, 2, "bUseHighArc", m.bUseHighArc);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 4);
+		Lua::Glue::Push(L, m.targetPos);
+		lua_setfield(L, -2, "targetPos");
+		Lua::Glue::Push(L, m.bUseHighArc);
+		lua_setfield(L, -2, "bUseHighArc");
+		Lua::Glue::Push(L, m.outSpawnPos);
+		lua_setfield(L, -2, "outSpawnPos");
+		Lua::Glue::Push(L, m.outVelVector);
+		lua_setfield(L, -2, "outVelVector");
+		return 1;
+	}
 	void ReadCompleteMission(lua_State* L, int32_t table, GameMessages::CompleteMission& m) {
 		Lua::Glue::Read(L, table, "missionID", m.missionID);
 		Lua::Glue::Read(L, table, "bShouldGiveRewards", m.bShouldGiveRewards);
@@ -3643,6 +3664,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "TerminateInteraction", &SendTerminateInteraction },
 		{ "DisplayChatBubble", &SendDisplayChatBubble },
 		{ "SetShootingGalleryParams", &SendSetShootingGalleryParams },
+		{ "CalculateFiringParameters", &RequestCalculateFiringParameters },
 		{ "CompleteMission", &SendCompleteMission },
 		{ "CompleteActivity", &SendCompleteActivity },
 		{ "RacingPlayerEvent", &SendRacingPlayerEvent },
