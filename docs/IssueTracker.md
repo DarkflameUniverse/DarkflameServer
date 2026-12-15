@@ -26,6 +26,7 @@ State: **done** = fixed on this branch, needs an in-game check; **partial** = pa
 | 639 | ENH: Implement saving checks to prevent overwriting of saves | done | `341ce89a` feat: refuse stale character saves with a save generation |
 | 691 | Tracking Issue: Hardcoded Content | partial | `fec4159e` refactor: modular build items and root part come from ModularBuildComponent<br>`d4a1a993` refactor: power-up statistics come from the power-up's pickup skill<br>`e44eaf18` refactor: item set passive abilities come from the CDClient and item scripts |
 | 746 | Tracking Issue: Missing Scripts | partial | `4ad7ddd9` feat: add missing force field, jetpack NPC and Skullkin volume scripts |
+| 760 | BUG: Steps to Nimbus Station Imagination brick show no animation | done | `6327b03a` fix(scripts): NS concert stage platforms slide out and back on their path (issue 760) |
 | 764 | BUG: Driving the wrong way does not warp you back | done | `6febb6d6` fix(racing): put racers going the wrong way back on the track |
 | 917 | Everlasting items refill twice | done | `45f9ffdf` fix(combat): area attacks handle each target once, in the client's order (issues 917, 1189) |
 | 928 | WSL CMake packages | done | `6335c87f` docs: CMake from Kitware's repository without apt-key (issue 928) |
@@ -40,6 +41,7 @@ State: **done** = fixed on this branch, needs an in-game check; **partial** = pa
 | 1129 | BUG: Vendor selling window does not replicate live behavior | done | `c759bd1a` fix(vendor): keep 27 buyback items and drop the oldest |
 | 1179 | BUG: enemies aren't affected by speed alterations | done | `86ee6de5` fix: slows and speed buffs change enemy movement speed |
 | 1189 | Shinobi charge double imagination with a magnet | done | `45f9ffdf` fix(combat): area attacks handle each target once, in the client's order (issues 917, 1189) |
+| 1230 | ENH: Logging fixes | done | Already on `main`: `59421824` feat: Abstract Logger and simplify code (printing in `Writer::Log`, setup in `Logger::vLog`) |
 | 1256 | Red Blocks piano position | done | `c120be0b` fix(scripts): concert instruments place the player as live did (issue 1256) |
 | 1332 | ENH: make saving code safer | partial | `4443d981` fix: read character flags the way they are written again<br>`d671d266` fix: character xml load and save no longer crash on bad data |
 | 1352 | Fall under the world in the lightning garden | done | `e5d61ee9` fix(scripts): lightning garden orbs knock players back again (issue 1352); `83f321be` movers run on the server as live did |
