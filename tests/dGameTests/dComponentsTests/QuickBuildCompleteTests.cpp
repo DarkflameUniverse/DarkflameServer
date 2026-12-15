@@ -4,7 +4,10 @@
 #include "Character.h"
 #include "CharacterComponent.h"
 #include "CDClientDatabase.h"
+#include "CDClientManager.h"
+#include "CDRebuildComponentTable.h"
 #include "Entity.h"
+#include "FlagComponent.h"
 #include "PlayerMessages.h"
 #include "dZoneManager.h"
 #include "ObjectMessages.h"
@@ -298,4 +301,69 @@ TEST_F(QuickBuildCompleteTests, DisplayRebuildActivatorHidesAndShowsIt) {
 	display.bShow = true;
 	ASSERT_TRUE(build->HandleMsg(display));
 	EXPECT_NE(quickBuild->GetActivator(), nullptr);
+}
+
+// quickbuild_single_build (the AG monument, flag 33): finishing it sets the builder's flag, and a player with the flag
+// can't start it again (the client removes the activator for them)
+TEST_F(QuickBuildCompleteTests, ASingleBuildSetsTheFlagAndIsNotBuiltAgain) {
+	auto* const flags = player->AddComponent<FlagComponent>(-1);
+	build->SetVar<bool>(u"quickbuild_single_build", true);
+	build->SetVar<int32_t>(u"quickbuild_single_build_player_flag", 33);
+	quickBuild->LoadConfigData();
+	quickBuild->SetResetTime(20.0f);
+	quickBuild->SetCompleteTime(0.0f);
+	EXPECT_EQ(quickBuild->GetSingleBuildFlag(), 33);
+	EXPECT_FALSE(quickBuild->IsSingleBuildDoneFor(*player));
+
+	Build();
+	ASSERT_EQ(quickBuild->GetState(), eQuickBuildState::COMPLETED);
+	EXPECT_TRUE(flags->GetFlag(33));
+	EXPECT_TRUE(quickBuild->IsSingleBuildDoneFor(*player));
+}
+
+// Without quickbuild_single_build its player flag key is not read
+TEST_F(QuickBuildCompleteTests, AFlagWithoutSingleBuildIsNotSet) {
+	auto* const flags = player->AddComponent<FlagComponent>(-1);
+	build->SetVar<int32_t>(u"quickbuild_single_build_player_flag", 33);
+	quickBuild->LoadConfigData();
+	quickBuild->SetResetTime(20.0f);
+	quickBuild->SetCompleteTime(0.0f);
+	EXPECT_EQ(quickBuild->GetSingleBuildFlag(), 0);
+	Build();
+	ASSERT_EQ(quickBuild->GetState(), eQuickBuildState::COMPLETED);
+	EXPECT_FALSE(flags->GetFlag(33));
+}
+
+// The level's compTime, tmeSmsh and rebuild_reset_time replace the RebuildComponent row's whenever they are set
+TEST_F(QuickBuildCompleteTests, LevelTimesReplaceTheRow) {
+	constexpr int32_t ROW = 99017;
+	auto& rebuilds = CDClientManager::GetEntriesMutable<CDRebuildComponentTable>();
+	CDRebuildComponent row{};
+	row.id = ROW;
+	row.reset_time = 30.0f;
+	row.complete_time = 5.0f;
+	row.time_before_smash = 10.0f;
+	rebuilds.push_back(row);
+
+	auto timedInfo = info;
+	timedInfo.lot = 4717;
+	Entity plain(0x0102030405060709LL, timedInfo);
+	auto* const plainBuild = plain.AddComponent<QuickBuildComponent>(ROW);
+	plainBuild->LoadDataFromTemplate();
+	plainBuild->LoadConfigData();
+	EXPECT_FLOAT_EQ(plainBuild->GetCompleteTime(), 5.0f);
+	EXPECT_FLOAT_EQ(plainBuild->GetTimeBeforeSmash(), 10.0f);
+	EXPECT_FLOAT_EQ(plainBuild->GetResetTime(), 30.0f);
+
+	Entity timed(0x010203040506070ALL, timedInfo);
+	timed.SetVar<float>(u"compTime", 0.0f);
+	timed.SetVar<float>(u"tmeSmsh", 3.0f);
+	timed.SetVar<float>(u"rebuild_reset_time", 0.0f);
+	auto* const timedBuild = timed.AddComponent<QuickBuildComponent>(ROW);
+	timedBuild->LoadDataFromTemplate();
+	timedBuild->LoadConfigData();
+	EXPECT_FLOAT_EQ(timedBuild->GetCompleteTime(), 0.0f);
+	EXPECT_FLOAT_EQ(timedBuild->GetTimeBeforeSmash(), 3.0f);
+	EXPECT_FLOAT_EQ(timedBuild->GetResetTime(), 0.0f);
+	std::erase_if(rebuilds, [](const CDRebuildComponent& entry) { return entry.id == ROW; });
 }

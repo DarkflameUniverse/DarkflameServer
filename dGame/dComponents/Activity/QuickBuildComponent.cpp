@@ -92,6 +92,12 @@ void QuickBuildComponent::LoadConfigData() {
 	// A choice build's pick: its choice build starts it for the player who picked it, so it has no activator
 	m_IsChoiceBuild = m_Parent->GetVar<bool>(u"is_ChoiceBuild");
 
+	m_SingleBuild = m_Parent->GetVar<bool>(u"quickbuild_single_build");
+	if (m_SingleBuild) {
+		m_SingleBuildFlag = m_Parent->GetVar<int32_t>(u"quickbuild_single_build_player_flag");
+		m_SingleBuildShared = m_Parent->GetVar<bool>(u"quickbuild_single_build_shared");
+	}
+
 	// qbStrtBlt: the quickbuild is there built from the start, with no activator until it is open
 	if (m_Parent->GetVar<bool>(u"qbStrtBlt")) {
 		m_State = eQuickBuildState::COMPLETED;
@@ -120,11 +126,15 @@ void QuickBuildComponent::LoadConfigData() {
 		Loot::CacheMatrix(activityID);
 	}
 
-	const auto timeBeforeSmash = m_Parent->GetVar<float>(u"tmeSmsh");
-	if (timeBeforeSmash > 0) SetTimeBeforeSmash(timeBeforeSmash);
+	// The level's tmeSmsh and compTime replace the row's whenever they are set, as rebuild_reset_time does
+	if (m_Parent->HasVar(u"tmeSmsh")) SetTimeBeforeSmash(m_Parent->GetVar<float>(u"tmeSmsh"));
+	if (m_Parent->HasVar(u"compTime")) SetCompleteTime(m_Parent->GetVar<float>(u"compTime"));
+}
 
-	const auto compTime = m_Parent->GetVar<float>(u"compTime");
-	if (compTime > 0) SetCompleteTime(compTime);
+bool QuickBuildComponent::IsSingleBuildDoneFor(const Entity& player) const {
+	if (!m_SingleBuild || m_SingleBuildFlag == 0) return false;
+	const auto* const flags = player.GetComponent<FlagComponent>();
+	return flags && flags->GetFlag(static_cast<uint32_t>(m_SingleBuildFlag));
 }
 
 QuickBuildComponent::~QuickBuildComponent() {
@@ -334,6 +344,8 @@ bool QuickBuildComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
 	if (m_Precondition != nullptr && !m_Precondition->Check(originator)) {
 		return true;
 	}
+
+	if (originator && IsSingleBuildDoneFor(*originator)) return true;
 
 	StartQuickBuild(originator);
 	return true;
@@ -623,13 +635,9 @@ void QuickBuildComponent::CompleteQuickBuild(Entity* const user) {
 	// Set flag
 	auto* const flagComponent = user->GetComponent<FlagComponent>();
 
-	if (flagComponent != nullptr) {
-		const auto flagNumber = m_Parent->GetVar<int32_t>(u"quickbuild_single_build_player_flag");
-
-		if (flagNumber != 0) {
-			flagComponent->SetFlag(flagNumber, true);
-		}
-	}
+	// A single build's flag for its builder (the client sends the same SetFlag; with _shared every player's client
+	// sends its own)
+	if (flagComponent != nullptr && GetSingleBuildFlag() != 0) flagComponent->SetFlag(GetSingleBuildFlag(), true);
 	RenderComponent::PlayAnimation(user, u"rebuild-celebrate", 1.09f);
 }
 
