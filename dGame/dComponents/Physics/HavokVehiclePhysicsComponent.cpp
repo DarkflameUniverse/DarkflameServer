@@ -1,8 +1,6 @@
 #include "HavokVehiclePhysicsComponent.h"
 #include "CDClientManager.h"
 #include "CDVehicleTables.h"
-#include "RacingMessages.h"
-#include "RacingStatsComponent.h"
 #include "ScriptMessages.h"
 #include "EntityManager.h"
 #include "Amf3.h"
@@ -170,18 +168,10 @@ bool HavokVehiclePhysicsComponent::OnGetObjectReportInfo(GameMessages::GetObject
 }
 
 float HavokVehiclePhysicsComponent::GetVehicleStat(const std::string& havokStat) const {
-	float value = 0.0f;
-	if (const auto* const row = CDClientManager::GetTable<CDVehiclePhysicsTable>()->GetByID(static_cast<uint32_t>(GetComponentID()))) {
-		const auto it = row->find(havokStat);
-		if (it != row->end()) value = it->second;
-	}
-
-	GameMessages::GetRacingStatModifiers stats;
-	stats.Send(m_Parent->GetObjectID());
-	for (const auto& map : CDClientManager::GetTable<CDVehicleStatMapTable>()->GetEntries()) {
-		if (map.havokStat == havokStat) value += RacingStatsComponent::GetByStatName(stats.modifiers, map.moduleStat) * map.havokChangePerModuleStat;
-	}
-	return value;
+	const auto* const row = CDClientManager::GetTable<CDVehiclePhysicsTable>()->GetByID(static_cast<uint32_t>(GetComponentID()));
+	if (!row) return 0.0f;
+	const auto it = row->find(havokStat);
+	return it == row->end() ? 0.0f : it->second;
 }
 
 void HavokVehiclePhysicsComponent::Allocator(Entity& entity, ObjectLoadState& state) {

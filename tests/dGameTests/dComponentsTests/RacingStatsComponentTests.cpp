@@ -13,8 +13,8 @@
 
 #include <memory>
 
-// Racing stats (74) sum the racing module rows (63) of a car's parts; the vehicle physics applies them through
-// VehicleStatMap (the race car's imagination tank: 60 + 10 per point of imagination)
+// Racing stats (74) sum the racing module rows (63) of a car's parts; the car's vehicle values stay the plain
+// VehiclePhysics row
 class RacingStatsComponentTests : public GameDependenciesTest {
 protected:
 	static constexpr LOT CAR_LOT = 8092;
@@ -96,17 +96,21 @@ TEST_F(RacingStatsComponentTests, TheCarAnswersGetRacingStatModifiers) {
 	EXPECT_EQ(after.modifiers, set.modifiers);
 }
 
-TEST_F(RacingStatsComponentTests, VehicleStatsApplyTheStatMap) {
+// The car's vehicle values are the plain VehiclePhysics row: the parts' totals never reach them (a +8 imagination
+// car keeps the stock 60 tank)
+TEST_F(RacingStatsComponentTests, VehicleStatsAreThePlainRow) {
 	auto car = MakeCar(u"6585+6592");
 	const auto* const physics = car->GetComponent<HavokVehiclePhysicsComponent>();
-	EXPECT_FLOAT_EQ(physics->GetVehicleStat("fImaginationTankSize"), 60.0f + 10.0f * 8.0f);
-	EXPECT_FLOAT_EQ(physics->GetVehicleStat("fBoostCostPerSecond"), 15.0f - 8.0f);
-	EXPECT_FLOAT_EQ(physics->GetVehicleStat("fMaxSpeed"), 125.0f + 6.0f * 2.0f);
+	EXPECT_FLOAT_EQ(car->GetComponent<RacingStatsComponent>()->GetModifiers().imagination, 8.0f);
+	EXPECT_FLOAT_EQ(physics->GetVehicleStat("fImaginationTankSize"), 60.0f);
+	EXPECT_FLOAT_EQ(physics->GetVehicleStat("fBoostCostPerSecond"), 15.0f);
+	EXPECT_FLOAT_EQ(physics->GetVehicleStat("fMaxSpeed"), 125.0f);
 	EXPECT_FLOAT_EQ(physics->GetVehicleStat("fNotAColumn"), 0.0f);
 
-	// No parts: the row's own value (the stock car's 60)
-	auto bare = MakeCar(u"");
-	EXPECT_FLOAT_EQ(bare->GetComponent<HavokVehiclePhysicsComponent>()->GetVehicleStat("fImaginationTankSize"), 60.0f);
+	GameMessages::SetRacingStatModifiers set;
+	set.modifiers = { 5.0f, 5.0f, 5.0f, 5.0f, 5.0f };
+	set.Send(car->GetObjectID());
+	EXPECT_FLOAT_EQ(physics->GetVehicleStat("fImaginationTankSize"), 60.0f);
 }
 
 // The racing stats registry entry (id 0 on the race car) makes the component in the object load walk

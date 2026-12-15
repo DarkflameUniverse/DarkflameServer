@@ -195,7 +195,9 @@ void RacingControlComponent::LoadPlayerVehicle(Entity* player,
 
 	// Setup the vehicle stats.
 	if (destroyableComponent != nullptr) {
-		destroyableComponent->SetMaxImagination(60);
+		// The tank is the vehicle physics' fImaginationTankSize (60 on the stock car); the parts don't change it
+		const auto* const vehiclePhysics = carEntity->GetComponent<HavokVehiclePhysicsComponent>();
+		if (vehiclePhysics) destroyableComponent->SetMaxImagination(vehiclePhysics->GetVehicleStat("fImaginationTankSize"));
 		destroyableComponent->SetImagination(0);
 	}
 

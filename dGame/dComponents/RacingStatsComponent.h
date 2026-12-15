@@ -12,7 +12,8 @@
  * Sums the five racing stats (top speed, acceleration, handling, stability, imagination) of the car's parts: every
  * part LOT in its module assembly that has a racing module component (63) adds its RacingModuleComponent row; parts
  * without one add nothing. Answers GetRacingStatModifiers with the totals; SetRacingStatModifiers replaces them.
- * The vehicle physics turns the totals into its values through VehicleStatMap (HavokVehiclePhysicsComponent).
+ * The totals stay here: the client's car has no racing stats, so its physics (and imagination tank) use the plain
+ * VehiclePhysics row, and nothing applies these totals to the car.
  * Nothing of it is sent in a construction.
  */
 class RacingStatsComponent final : public Component {
