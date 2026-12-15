@@ -20,11 +20,13 @@
 #include "PlayerPetTamingComponent.h"
 #include "PropertyEditorComponent.h"
 #include "BuildModeTestUtils.h"
+#include "GameMessages.h"
 #include "ObjectMessages.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 #include "eReplicaComponentType.h"
 
 #include <gtest/gtest.h>
+#include <cmath>
 #include <memory>
 #include <string>
 
@@ -82,6 +84,14 @@ protected:
 		CDClientDatabase::ExecuteDML("INSERT INTO Preconditions VALUES (" + std::to_string(id) + ", " + std::to_string(static_cast<int32_t>(type)) +
 			", '" + values + "', " + std::to_string(count) + ", " + std::to_string(validContexts) + ");");
 		return id;
+	}
+
+	// The object's position, as its physics component would answer it
+	static void PlaceAt(Entity& object, const NiPoint3& position) {
+		object.RegisterMsg(MessageType::Game::GET_POSITION, [position](GameMessages::GameMsg& msg) {
+			static_cast<GameMessages::GetPosition&>(msg).pos = position;
+			return true;
+		});
 	}
 
 	Item* Give(const eInventoryType type, const uint32_t count) {
@@ -253,15 +263,16 @@ TEST_F(PreconditionCheckTests, MinigameTeamIsTheZoneControlObjectsTeam) {
 // Type 10 (within shape, rows 20, 43 and 110): every object of every target LOT is asked CheckWithinBounds with the
 // player's position, the requesting item and half extents of 1. The first in bounds passes; otherwise the nearest one
 // that could check gives the reason, which the failed precondition carries (the do not display value included).
+// Until every target answers in DLU, a check that no object could answer passes, as before the objects were asked.
 TEST_F(PreconditionCheckTests, WithinShapeAsksEveryObjectOfTheTargets) {
 	constexpr LWOOBJID CAR = 0x1000000000009000LL;
 	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
 	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
 	const auto withinShape = Row(PreconditionType::WithinShape, "6475,10413", 0, 255);
 
-	// Nothing to ask: fails with no reason
+	// Nothing to ask: passes, with no reason
 	std::u16string reason = u"unchanged";
-	EXPECT_FALSE(Preconditions::Check(player.get(), withinShape, PreconditionContext::None, CAR, &reason));
+	EXPECT_TRUE(Preconditions::Check(player.get(), withinShape, PreconditionContext::None, CAR, &reason));
 	EXPECT_EQ(reason, u"unchanged");
 
 	struct Answer { bool inBounds; bool able; std::u16string message; };
@@ -272,6 +283,7 @@ TEST_F(PreconditionCheckTests, WithinShapeAsksEveryObjectOfTheTargets) {
 		objectInfo.pos = position;
 		CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>().insert_or_assign(static_cast<uint64_t>(lot), 0);
 		auto* const object = Game::entityManager->CreateEntity(objectInfo, nullptr, nullptr, false, id);
+		PlaceAt(*object, position);
 		if (answer) object->RegisterMsg(MessageType::Game::CHECK_WITHIN_BOUNDS, [&asked, answer](GameMessages::GameMsg& msg) {
 			auto& bounds = static_cast<GameMessages::CheckWithinBounds&>(msg);
 			asked.push_back(bounds);
@@ -285,10 +297,14 @@ TEST_F(PreconditionCheckTests, WithinShapeAsksEveryObjectOfTheTargets) {
 	Answer far{ false, true, u"far" };
 	Answer nearUnable{ false, false, u"unable" };
 	Answer near{ false, true, u"__DONT_DISPLAY_DIALOG__" };
-	make(10413, 0x1000000000009101LL, NiPoint3(100.0f, 0.0f, 0.0f), &far);
 	make(10413, 0x1000000000009102LL, NiPoint3(1.0f, 0.0f, 0.0f), &nearUnable);
-	make(6475, 0x1000000000009103LL, NiPoint3(10.0f, 0.0f, 0.0f), &near);
 	make(10413, 0x1000000000009104LL, NiPoint3(0.5f, 0.0f, 0.0f), nullptr); // answers nothing
+	// Only objects that could not check, or did not answer: passes as before
+	EXPECT_TRUE(Preconditions::Check(player.get(), withinShape, PreconditionContext::None, CAR, &reason));
+	EXPECT_EQ(reason, u"unchanged");
+	asked.clear();
+	make(10413, 0x1000000000009101LL, NiPoint3(100.0f, 0.0f, 0.0f), &far);
+	make(6475, 0x1000000000009103LL, NiPoint3(10.0f, 0.0f, 0.0f), &near);
 
 	const auto packets = Capture([&] {
 		EXPECT_FALSE(PreconditionExpression(std::to_string(withinShape)).Check(player.get(), PreconditionContext::None, true, CAR));
@@ -307,4 +323,35 @@ TEST_F(PreconditionCheckTests, WithinShapeAsksEveryObjectOfTheTargets) {
 	// One in bounds passes, wherever it is
 	far.inBounds = true;
 	EXPECT_TRUE(Preconditions::Check(player.get(), withinShape, PreconditionContext::None, CAR));
+}
+
+// Objects that really check the bounds (the point inside the box of the half extents around them): one in bounds and
+// one out
+TEST_F(PreconditionCheckTests, WithinShapeTakesTheObjectThatHasThePlayerInBounds) {
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	constexpr LOT PAD = 4500;
+	const auto withinShape = Row(PreconditionType::WithinShape, std::to_string(PAD), 0, 255);
+	CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>().insert_or_assign(static_cast<uint64_t>(PAD), 0);
+	const auto make = [&](const LWOOBJID id, const NiPoint3& position) {
+		EntityInfo objectInfo = info;
+		objectInfo.lot = PAD;
+		objectInfo.pos = position;
+		auto* const object = Game::entityManager->CreateEntity(objectInfo, nullptr, nullptr, false, id);
+		PlaceAt(*object, position);
+		object->RegisterMsg(MessageType::Game::CHECK_WITHIN_BOUNDS, [object](GameMessages::GameMsg& msg) {
+			auto& bounds = static_cast<GameMessages::CheckWithinBounds&>(msg);
+			const auto offset = bounds.point - object->GetPosition();
+			bounds.bInBounds = std::abs(offset.x) <= bounds.halfExtents.x && std::abs(offset.y) <= bounds.halfExtents.y &&
+				std::abs(offset.z) <= bounds.halfExtents.z;
+			if (!bounds.bInBounds) bounds.altMessage = u"TOO_FAR";
+			return true;
+		});
+	};
+	make(0x1000000000009201LL, NiPoint3(4.0f, 0.0f, 0.0f));
+	std::u16string reason;
+	EXPECT_FALSE(Preconditions::Check(player.get(), withinShape, PreconditionContext::None, LWOOBJID_EMPTY, &reason));
+	EXPECT_EQ(reason, u"TOO_FAR");
+	make(0x1000000000009202LL, NiPoint3(0.5f, 0.0f, -0.5f));
+	EXPECT_TRUE(Preconditions::Check(player.get(), withinShape, PreconditionContext::None, LWOOBJID_EMPTY));
 }
