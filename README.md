@@ -235,6 +235,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * Master's failed server starts no longer leave a second master running.
 
 ### Gameplay and world
+* **Lighter and faster server data (2026-12-15):** the behavior parameters take 2 MB instead of 9 MB in every world
+  and are looked up about 18 times faster (issue 622); AMF data (UI messages) writes a repeated string once and then by
+  reference, as live did (issue 1517); fixed-size strings are written without an extra copy (issue 1197).
+* **Spaces in the server folder (issue 815, 2026-12-15):** the server builds and starts from a folder with spaces in
+  its path (on Windows master now quotes the paths of the servers it starts).
 * **NS concert stage steps move (issue 760, 2026-12-15):** when all four stage quick builds match, the two platforms up to
   the imagination brick slide out along their path, wait there and slide back, as live, instead of jumping there and back.
 * **Choice builds (merged 2026-12-13):** the AG Shield Buff, GF Tiki, GF Pillars and NS concert choice builds work.
