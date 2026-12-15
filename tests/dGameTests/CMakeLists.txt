@@ -3,6 +3,7 @@ set(DGAMETEST_SOURCES
 	"CDClientMemoryBenchmark.cpp"
 	"CDBehaviorParameterTableTests.cpp"
 	"AmfStringReferenceTests.cpp"
+	"BitStreamWriteBenchmark.cpp"
 	"LoaderSnapshotTests.cpp"
 	"GuildManagerTests.cpp"
 	"ChatTeamsTests.cpp"
