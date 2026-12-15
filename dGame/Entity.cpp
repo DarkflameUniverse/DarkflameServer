@@ -192,6 +192,11 @@ Entity::Entity(const LWOOBJID& objectID, const EntityInfo& info, User* parentUse
 
 	m_Settings = info.settings;
 	m_StoredConfig = info.settings;
+	// A child added to the world gets its parent's ID in its stored config; its vars start as a copy of that
+	if (parentEntity) {
+		m_StoredConfig.Insert<LWOOBJID>(u"parentID", parentEntity->GetObjectID());
+		if (!m_Settings.values.contains(u"parentID")) m_Settings.Insert<LWOOBJID>(u"parentID", parentEntity->GetObjectID());
+	}
 	m_NetworkSettings = info.networkSettings;
 	m_DefaultPosition = info.pos;
 	m_DefaultRotation = info.rot;

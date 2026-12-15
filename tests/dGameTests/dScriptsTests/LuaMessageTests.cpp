@@ -2749,6 +2749,18 @@ TEST_F(LuaMessageTests, StoredConfigIsTheCreationConfig) {
 	EXPECT_EQ(entity.GetVar<std::u16string>(u"spawner_name"), u"changed");
 }
 
+// A child gets its parent's ID as parentID, in its stored config and its vars (summoned objects' scripts read it)
+TEST_F(LuaMessageTests, ChildConfigHasItsParentID) {
+	EntityInfo info{};
+	info.lot = 4321;
+	Entity child(1152921504606847084, info, nullptr, object.get());
+	ASSERT_TRUE(child.GetStoredConfig().values.contains(u"parentID"));
+	EXPECT_EQ(child.GetStoredConfig().values.at(u"parentID")->GetValueAsString(), std::to_string(OBJECT));
+	EXPECT_EQ(child.GetVar<LWOOBJID>(u"parentID"), OBJECT);
+	Entity orphan(1152921504606847085, info);
+	EXPECT_FALSE(orphan.GetStoredConfig().values.contains(u"parentID"));
+}
+
 // item:UnEquipItem: the item's owner (any object with the item in its inventory) gets UnEquipInventory for it
 // within the server
 TEST_F(LuaMessageTests, UnEquipItemReachesTheOwner) {
