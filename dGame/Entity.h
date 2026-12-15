@@ -141,6 +141,9 @@ public:
 	// SetStoredConfigData merges in later. The object's vars start as a copy of it; SetVar doesn't change it.
 	const LwoNameValue& GetStoredConfig() const { return m_StoredConfig; }
 	void SetStoredConfigData(const LwoNameValue& config);
+	// The values a match kept for this map (MatchGetDataForPlayer finalValues): each goes into the stored config as
+	// "matching.<key>"
+	void ApplyMatchingConfig(const LwoNameValue& config);
 
 	const LwoNameValue& GetNetworkSettings() const { return m_NetworkSettings; }
 

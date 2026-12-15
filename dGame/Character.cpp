@@ -1,4 +1,5 @@
 #include "Character.h"
+#include "LDFFormat.h"
 #include "CDClientManager.h"
 #include "CDPropertyTemplateTable.h"
 #include "DashboardNotify.h"
@@ -254,6 +255,27 @@ void Character::SaveXMLToDatabase() {
 	auto end = std::chrono::system_clock::now();
 	std::chrono::duration<double> elapsed = end - start;
 	LOG("%llu:%s Saved character to Database in: %fs", this->GetID(), this->GetName().c_str(), elapsed.count());
+}
+
+void Character::SetMatchingConfig(const LWOMAPID mapID, const LwoNameValue& config) {
+	auto* const obj = m_Doc.FirstChildElement("obj");
+	if (!obj) return;
+	if (auto* const old = obj->FirstChildElement("mtch")) obj->DeleteChild(old);
+	if (config.values.empty()) return;
+	auto* const element = m_Doc.NewElement("mtch");
+	element->SetAttribute("m", mapID);
+	element->SetText(config.ToLines().c_str());
+	obj->LinkEndChild(element);
+}
+
+LwoNameValue Character::TakeMatchingConfig(const LWOMAPID mapID) {
+	LwoNameValue config;
+	auto* const obj = m_Doc.FirstChildElement("obj");
+	auto* const element = obj ? obj->FirstChildElement("mtch") : nullptr;
+	if (!element) return config;
+	if (element->UnsignedAttribute("m") == mapID && element->GetText()) config.InsertLines(element->GetText());
+	obj->DeleteChild(element);
+	return config;
 }
 
 void Character::SetIsNewLogin() {
