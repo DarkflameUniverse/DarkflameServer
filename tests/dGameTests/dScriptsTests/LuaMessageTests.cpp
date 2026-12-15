@@ -4338,6 +4338,7 @@ function onUse(self, msg)
 end
 )");
 	ASSERT_NE(script, nullptr);
+	object->RegisterMsg(&Entity::MsgUse); // as Entity::Initialize registers it
 	Call(*script, R"(
 self:Use{ user = GAMEOBJ:GetObjectByID('1152921504606847072') }
 self:Use{}
