@@ -238,17 +238,24 @@ void ShootingGalleryCannon::RegisterMessages(CppScripts::ScriptRegistrar& regist
 }
 
 void ShootingGalleryCannon::OnShootingGalleryFire(Entity& self, GameMessages::ShootingGalleryFireEvent& event) {
-	[[maybe_unused]] GameMessages::ShootingGalleryFire& fire = event.msg;
 	auto& state = GetState(&self);
-	// CalculateFiringParameters{targetPos, bUseHighArc = false}: the server has no solver for it, so the firing
-	// velocity counts as found (all three of its axes not 0)
-	state.m_shotsFired++;
+	// CalculateFiringParameters{targetPos, bUseHighArc = false}: a shot counts only when its velocity has all three
+	// axes not 0
+	GameMessages::CalculateFiringParameters firing;
+	firing.target = self.GetObjectID();
+	firing.targetPos = event.msg.targetPos;
+	firing.bUseHighArc = false;
+	self.HandleMsg(firing);
+	const auto& velocity = firing.outVelVector;
+	if (velocity.x != 0.0f && velocity.y != 0.0f && velocity.z != 0.0f) {
+		state.m_shotsFired++;
 
-	if (auto* const player = GetActivityUser(&self)) {
-		// PlayFXEffect with ignoreID = player: every client but the player's
-		GameMessages::PlayFXEffect(self.GetObjectID(), -1, u"onfire", "").BroadcastExcept(player->GetSystemAddress());
-		GameMessages::PlayFXEffect(self.GetObjectID(), -1, u"onfire2", "").BroadcastExcept(player->GetSystemAddress());
-		GameMessages::PlayFXEffect(player->GetObjectID(), -1, u"SG-fire", "").BroadcastExcept(player->GetSystemAddress());
+		if (auto* const player = GetActivityUser(&self)) {
+			// PlayFXEffect with ignoreID = player: every client but the player's
+			GameMessages::PlayFXEffect(self.GetObjectID(), -1, u"onfire", "").BroadcastExcept(player->GetSystemAddress());
+			GameMessages::PlayFXEffect(self.GetObjectID(), -1, u"onfire2", "").BroadcastExcept(player->GetSystemAddress());
+			GameMessages::PlayFXEffect(player->GetObjectID(), -1, u"SG-fire", "").BroadcastExcept(player->GetSystemAddress());
+		}
 	}
 	// Tell the zone control we just fired (its script has no handler)
 

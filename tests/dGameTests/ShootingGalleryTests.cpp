@@ -750,3 +750,32 @@ TEST_F(ShootingGalleryTest, CalculateFiringParametersAimsFromTheMuzzle) {
 	EXPECT_EQ(firing.outVelVector, NiPoint3Constant::ZERO);
 }
 
+// onShootingGalleryFire: a shot the cannon can't reach (CalculateFiringParameters gives 0, 0, 0) is not counted
+TEST_F(ShootingGalleryTest, OnlyReachableShotsAreCounted) {
+	WorldConfig config;
+	config.peGravityValue = 57.0f;
+	Game::zoneManager->_setWorldConfig(config);
+	Entity cannon(288300744895900203, info);
+	cannon.AddComponent<ShootingGalleryComponent>(-1);
+	GameMessages::SetShootingGalleryParams params;
+	params.projectileVelocity = 129.0f;
+	params.muzzlePosOffset = NiPoint3(0.0f, 4.3f, 9.0f);
+	cannon.HandleMsg(params);
+	SGCannon script;
+	auto& state = script.GetState(&cannon);
+	state.m_shotsFired = 0;
+
+	GameMessages::ShootingGalleryFire near;
+	near.target = cannon.GetObjectID();
+	near.targetPos = NiPoint3(40.0f, -3.0f, 120.0f);
+	GameMessages::ShootingGalleryFireEvent nearShot(near);
+	script.OnShootingGalleryFire(cannon, nearShot);
+	EXPECT_EQ(state.m_shotsFired, 1);
+
+	GameMessages::ShootingGalleryFire far;
+	far.target = cannon.GetObjectID();
+	far.targetPos = NiPoint3(100000.0f, 0.0f, 0.0f);
+	GameMessages::ShootingGalleryFireEvent farShot(far);
+	script.OnShootingGalleryFire(cannon, farShot);
+	EXPECT_EQ(state.m_shotsFired, 1);
+}
