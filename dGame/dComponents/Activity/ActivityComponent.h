@@ -168,10 +168,14 @@ public:
 	 */
 	void PlayerJoin(Entity* player, const std::string& playerChoices = "");
 
-	// A player's MatchRequest join: the activity's object is asked MatchGetDataForPlayer with the player's choices
-	// first. A script that answers without bOK refuses the join; otherwise the player joins, and the finalValues it
-	// gave go with the player to the match's map (StartMatch).
-	void MatchJoin(Entity* player, const std::string& playerChoices);
+	// A player's MatchRequest join. A join with an activator (the object a car was dropped on) first asks the
+	// activator MatchGetDataForPlayer with the player's choices: only an answer with bOK lets the player join, and its
+	// finalValues go with the player to the match's map (StartMatch). Otherwise the player gets a failed
+	// MatchResponse and never reaches the lobby. A join without an activator asks nothing.
+	void MatchJoin(Entity* player, const std::string& playerChoices, LWOOBJID activator);
+
+	// The MatchResponse a refused join gets (the client only prints it for operators; anything but 0 is a failure)
+	static constexpr int32_t MATCH_RESPONSE_REFUSED = 1;
 
 	/**
 	 * Makes an entity join the lobby for this minigame. The lobbies are the chat server's, across every world

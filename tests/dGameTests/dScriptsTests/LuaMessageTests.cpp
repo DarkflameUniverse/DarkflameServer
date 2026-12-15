@@ -21,6 +21,8 @@
 #include "RacingMessages.h"
 #include "PropertyMessages.h"
 #include "ProjectilePhysicsComponent.h"
+#include "RocketLaunchpadControlComponent.h"
+#include "ZoneMessages.h"
 #include "CDCurrencyTableTable.h"
 #include "MovementAIComponent.h"
 #include "CombatMessages.h"
@@ -4273,8 +4275,9 @@ function notifyCelebrationCompleted(self, other, msg) self:SetVar("celebrated", 
 	EXPECT_EQ(object->GetVar<std::string>(u"celebrated"), "1152921504606847072");
 }
 
-// CheckPlayerAssemblyForUniqueModuleByLOT: the NS modular build asks the player whether a rocket of the build has one
-// of its parts; the answer comes back to the script as ModuleAssemblyDBDataToLua
+// CheckPlayerAssemblyForUniqueModuleByLOT: the NS modular build asks whether the rocket just built (its subkey) has
+// one of its parts; the answer comes back to the script as ModuleAssemblyDBDataToLua. Without a subkey every rocket
+// of the template is looked at.
 TEST_F(LuaMessageTests, ModuleAssemblyCheckAnswersTheCallbackTarget) {
 	constexpr LOT ROCKET = 6416;
 	auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
@@ -4286,25 +4289,33 @@ TEST_F(LuaMessageTests, ModuleAssemblyCheckAnswersTheCallbackTarget) {
 	CDClientManager::GetEntriesMutable<CDItemComponentTable>().insert_or_assign(98300u, rocket);
 	// The player is the object without a character save here (its inventory loads none)
 	auto* const inventory = other->AddComponent<InventoryComponent>(-1);
-	LwoNameValue parts;
-	parts.Insert<std::u16string>(u"assemblyPartLOTs", u"1:9515+1:9517+1:9519");
-	new Item(0x1000000000009301LL, ROCKET, inventory->GetInventory(eInventoryType::MODELS), 0, 1, false, parts, LWOOBJID_EMPTY, LWOOBJID_EMPTY, eLootSourceType::NONE);
+	auto* const models = inventory->GetInventory(eInventoryType::MODELS);
+	LwoNameValue built;
+	built.Insert<std::u16string>(u"assemblyPartLOTs", u"1:9515+1:9517+1:9519");
+	new Item(0x1000000000009301LL, ROCKET, models, 0, 1, false, built, LWOOBJID_EMPTY, 1152921504606900001LL, eLootSourceType::NONE);
+	LwoNameValue older;
+	older.Insert<std::u16string>(u"assemblyPartLOTs", u"1:9516+1:9520");
+	new Item(0x1000000000009302LL, ROCKET, models, 1, 1, false, older, LWOOBJID_EMPTY, 1152921504606900002LL, eLootSourceType::NONE);
 	auto* const script = Attach("L_ModularCheck", R"(
 function onModuleAssemblyDBDataToLua(self, msg)
-	self:SetVar("answers", (self:GetVar("answers") or "") .. tostring(msg.bDataReady) .. tostring(msg.bAssemblyFound) .. tostring(msg.bModuleFound) .. msg.playerID:GetID() .. ";")
+	self:SetVar("answers", (self:GetVar("answers") or "") .. tostring(msg.bDataReady) .. tostring(msg.bAssemblyFound) .. tostring(msg.bModuleFound) .. tostring(msg.playerID:GetID() == '1152921504606847074') .. ";")
 end
 )");
 	ASSERT_NE(script, nullptr);
 	Call(*script, R"(
 local player = GAMEOBJ:GetObjectByID('1152921504606847074')
-for _, lot in ipairs({9516, 9517}) do
-	player:CheckPlayerAssemblyForUniqueModuleByLOT{ iObjTemplate = lot, iAssemblyTemplate = 6416, i64modelSubkey = "1", callbackTarget = self, playerID = player }
+local function check(lot, template, subkey)
+	player:CheckPlayerAssemblyForUniqueModuleByLOT{ iObjTemplate = lot, iAssemblyTemplate = template, i64modelSubkey = subkey, callbackTarget = self, playerID = player }
 end
-player:CheckPlayerAssemblyForUniqueModuleByLOT{ iObjTemplate = 9517, iAssemblyTemplate = 6417, i64modelSubkey = "1", callbackTarget = self, playerID = player }
+check(9517, 6416, "1152921504606900001")
+check(9516, 6416, "1152921504606900001")
+check(9516, 6416, "")
+check(9517, 6416, "1152921504606900009")
+check(9517, 6417, "")
 )");
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"answers"),
-		u"truetruefalse1152921504606847074;truetruetrue1152921504606847074;truefalsefalse1152921504606847074;");
+		u"truetruetruetrue;truetruefalsetrue;truetruetruetrue;truefalsefalsetrue;truefalsefalsetrue;");
 }
 
 // ActivatePhysics: a script switches its phantom volume off and on
@@ -4328,4 +4339,65 @@ TEST_F(LuaMessageTests, ActivatePhysicsSwitchesThePhantom) {
 	// Left out, it is on
 	Call(*script, "self:ActivatePhysics{ bActive = false }\nself:ActivatePhysics{}\n");
 	EXPECT_TRUE(phantom->GetPhysicsActive());
+}
+
+// obj:Use{ user = ... }: the server makes the user use the object, and its script hears onUse as from a client's use
+TEST_F(LuaMessageTests, UseMakesTheUserUseTheObject) {
+	auto* const script = Attach("L_ServerUse", R"(
+function onUse(self, msg)
+	self:SetVar("used", (self:GetVar("used") or "") .. tostring(msg.user:GetID() == '1152921504606847072') .. tostring(msg.targetObject:GetID() == self:GetID()) .. tostring(msg.originalTarget:GetID() == self:GetID()) .. ";")
+end
+)");
+	ASSERT_NE(script, nullptr);
+	object->RegisterMsg(&Entity::MsgUse); // as Entity::Initialize registers it
+	Call(*script, R"(
+self:Use{ user = GAMEOBJ:GetObjectByID('1152921504606847072') }
+self:Use{}
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	// The second has no user: nothing is used
+	EXPECT_EQ(object->GetVar<std::u16string>(u"used"), u"truetruetrue;");
+}
+
+// PlayerLaunchpadInteract: using a launchpad tells the player first (the pad as sender), so a script listening on the
+// player (the foot races) hears it even when the pad then doesn't launch (no rocket here)
+TEST_F(LuaMessageTests, LaunchpadUseTellsThePlayer) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE RocketLaunchpadControlComponent (id INTEGER, targetZone INTEGER, defaultZoneID INTEGER, targetScene TEXT, altLandingPrecondition TEXT, altLandingSpawnPointName TEXT, gmLevel INTEGER, useLaunchPrecondition INTEGER, launchPrecondition TEXT);");
+	object->AddComponent<RocketLaunchpadControlComponent>(-1);
+	auto* const script = Attach("L_FootRace", R"(
+function notifyPlayerLaunchpadInteract(self, other, msg)
+	self:SetVar("pad", tostring(msg.senderID:GetID() == self:GetID()) .. tostring(msg.targetID:GetID() == other:GetID()))
+end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, "self:SendLuaNotificationRequest{ requestTarget = GAMEOBJ:GetObjectByID('1152921504606847072'), messageName = \"PlayerLaunchpadInteract\" }\n");
+	object->OnUse(player.get());
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"pad"), u"truetrue");
+}
+
+// CheckWithinBounds: an instancer answers for the item asking (the race car's precondition) with bPassedCheck and its
+// own message
+TEST_F(LuaMessageTests, CheckWithinBoundsIsAnsweredByTheScript) {
+	auto* const script = Attach("L_WithinBounds", R"(
+function onCheckWithinBounds(self, msg)
+	self:SetVar("asked", msg.requestingObj:GetID())
+	msg.bInBounds = msg.point.x < 5
+	msg.altMessage = "MINGAME_LOBBY_DOUBLE_CLICK_MESSAGE"
+	return msg
+end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::CheckWithinBounds bounds;
+	bounds.target = OBJECT;
+	bounds.point = NiPoint3(1.0f, 2.0f, 3.0f);
+	bounds.requestingObj = 0x1000000000000062LL;
+	bounds.halfExtents = NiPoint3(1.0f, 1.0f, 1.0f);
+	EXPECT_TRUE(object->HandleMsg(bounds));
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(bounds.bInBounds);
+	EXPECT_TRUE(bounds.wasAbleToCheckBounds);
+	EXPECT_EQ(bounds.altMessage, u"MINGAME_LOBBY_DOUBLE_CLICK_MESSAGE");
+	EXPECT_EQ(object->GetVar<std::string>(u"asked"), "1152921504606847074");
 }

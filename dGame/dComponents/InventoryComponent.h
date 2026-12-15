@@ -558,8 +558,8 @@ public:
 	// A client's PickupItem picks the loot up for the player's team (or the player alone); the same message sent
 	// to a team member by the server picks it up for that member.
 	bool MsgPickupItem(GameMessages::NetGameMsgEvent<GameMessages::PickupItem>& event);
-	// A script asks whether any of the player's rockets of the assembly LOT has the part: every item of that LOT is
-	// looked at (its assemblyPartLOTs), and the answer goes to the callback target as ModuleAssemblyDBDataToLua
+	// A script asks whether the rocket just built (its subkey; every rocket of the assembly LOT without one) has the
+	// part (its assemblyPartLOTs); the answer goes to the callback target as ModuleAssemblyDBDataToLua
 	bool MsgCheckPlayerAssemblyForUniqueModuleByLOT(GameMessages::CheckPlayerAssemblyForUniqueModuleByLOT& msg);
 
 	/**

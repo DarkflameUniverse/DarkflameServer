@@ -1488,10 +1488,30 @@
 			"keys": {
 				"user": { "member": "target", "object": true },
 				"targetObject": { "member": "object", "object": true },
+				"originalTarget": { "member": "object", "object": true },
 				"secondary": { "member": "secondary" },
 				"bIsMultiInteractUse": { "member": "bIsMultiInteractUse" },
 				"multiInteractID": { "member": "multiInteractID" },
 				"multiInteractType": { "member": "multiInteractType" }
+			}
+		},
+		{
+			"lua": "Use", "struct": "Use", "send": true, "route": "server",
+			"keys": {
+				"user": { "member": "user", "object": true },
+				"targetObject": { "member": "targetObject", "object": true },
+				"originalTarget": { "member": "originalTarget", "object": true },
+				"secondary": { "member": "secondary" },
+				"bIsMultiInteractUse": { "member": "bIsMultiInteractUse" },
+				"multiInteractID": { "member": "multiInteractID" },
+				"multiInteractType": { "member": "multiInteractType" }
+			}
+		},
+		{
+			"lua": "PlayerLaunchpadInteract", "struct": "PlayerLaunchpadInteract", "callback": true,
+			"keys": {
+				"senderID": { "member": "senderID", "object": true },
+				"targetID": { "member": "targetID", "object": true }
 			}
 		},
 		{
@@ -1746,6 +1766,19 @@
 				"bAssemblyFound": { "member": "bAssemblyFound" },
 				"bDataReady": { "member": "bDataReady" },
 				"playerID": { "member": "playerID", "object": true }
+			}
+		},
+		{
+			"lua": "CheckWithinBounds", "struct": "CheckWithinBounds", "get": true, "callback": true,
+			"keys": {
+				"point": { "member": "point" },
+				"requestingObj": { "member": "requestingObj", "object": true },
+				"bInBounds": { "member": "bInBounds" },
+				"altMessage": { "member": "altMessage" },
+				"halfExtents": { "member": "halfExtents" },
+				"wasAbleToCheckBounds": { "member": "wasAbleToCheckBounds" },
+				"bIncludeHeight": { "member": "bIncludeHeight" },
+				"fDistance": { "member": "fDistance" }
 			}
 		},
 		{

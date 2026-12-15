@@ -2914,11 +2914,16 @@ bool InventoryComponent::MsgCheckPlayerAssemblyForUniqueModuleByLOT(GameMessages
 	answer.playerID = msg.playerID;
 	// The parts are read from the items here, so the data is always there
 	answer.bDataReady = true;
+	// The built model's subkey picks its assembly (the rocket just built); without one every rocket of the template
+	// is looked at. A subkey that isn't a number matches nothing.
+	const bool everyRocket = msg.i64modelSubkey.empty();
+	const auto subKey = everyRocket ? std::optional<LWOOBJID>{} : GeneralUtils::TryParse<LWOOBJID>(GeneralUtils::UTF16ToWTF8(msg.i64modelSubkey));
 	// The parts are "<type>:<LOT>" joined by '+'
 	const auto partText = ":" + std::to_string(msg.iObjTemplate);
 	for (auto* const inventory : m_Inventories | std::views::values) {
 		for (const auto* const item : inventory->GetItems() | std::views::values) {
 			if (item->GetLot() != msg.iAssemblyTemplate) continue;
+			if (!everyRocket && (!subKey || item->GetSubKey() != *subKey)) continue;
 			answer.bAssemblyFound = true;
 			const auto parts = item->GetConfig().values.find(u"assemblyPartLOTs");
 			if (parts == item->GetConfig().values.end() || !parts->second) continue;

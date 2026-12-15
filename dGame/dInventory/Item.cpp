@@ -377,6 +377,9 @@ void Item::UseNonEquip(Item* item) {
 		}
 		// This precondition response is taken care of in SpawnPet().
 	} else {
+		// The item's preconditions are checked for it (a "within shape" one asks the objects around with the item as
+		// requestingObj; a race car's tells the race instancer)
+		const bool preconditionsMet = GetPreconditionExpression()->Check(playerEntity, PreconditionContext::None, true, GetId());
 		bool success = false;
 		auto inventory = item->GetInventory();
 		if (inventory && inventory->GetType() == eInventoryType::ITEMS) {
@@ -390,7 +393,7 @@ void Item::UseNonEquip(Item* item) {
 
 			success = !packages.empty();
 			if (success) {
-				if (this->GetPreconditionExpression()->Check(playerInventoryComponent->GetParent())) {
+				if (preconditionsMet) {
 					auto* entityParent = playerInventoryComponent->GetParent();
 					// Roll the loot for all the packages then see if it all fits.  If it fits, give it to the player, otherwise don't.
 					Loot::Return rolledLoot{};

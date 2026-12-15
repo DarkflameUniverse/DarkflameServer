@@ -182,6 +182,36 @@ namespace GameMessages {
 		Entity* user{};
 	};
 
+	// Server only: the server makes user use an object (a script's obj:Use{...}). The object that hears it uses
+	// targetObject (itself when empty) for user, as a client's RequestUse would; originalTarget is the object first
+	// used when the use was passed on.
+	struct Use : public GameMsg {
+		Use() : GameMsg(MessageType::Game::USE) {}
+		LWOOBJID user{};
+		LWOOBJID targetObject{};
+		LWOOBJID originalTarget{};
+		bool secondary{ false };
+		bool bIsMultiInteractUse{};
+		uint32_t multiInteractID{};
+		int32_t multiInteractType{};
+	};
+
+	// Server only, a request: whether point (a player's position) is inside the object's bounds for requestingObj (the
+	// item a precondition is checked for). Asked by the "within shape" precondition of every object of its LOTs. An
+	// object that answers bInBounds approves; otherwise altMessage of the nearest one that could check
+	// (wasAbleToCheckBounds) is the failure's reason.
+	struct CheckWithinBounds : public GameMsg {
+		CheckWithinBounds() : GameMsg(MessageType::Game::CHECK_WITHIN_BOUNDS) {}
+		NiPoint3 point{};
+		LWOOBJID requestingObj{};
+		bool bInBounds{}; // returned
+		std::u16string altMessage{}; // returned
+		NiPoint3 halfExtents{};
+		bool wasAbleToCheckBounds{ true }; // returned
+		bool bIncludeHeight{};
+		float fDistance{}; // returned
+	};
+
 	// Client -> server. Developer only.
 	struct RequestServerObjectInfo : public NetGameMsg {
 		RequestServerObjectInfo() : NetGameMsg(MessageType::Game::REQUEST_SERVER_OBJECT_INFO, eGameMasterLevel::DEVELOPER) {}

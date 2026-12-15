@@ -334,8 +334,9 @@ namespace GameMessages {
 		NiPoint3 position{ NiPoint3Constant::ZERO };
 	};
 
-	// Server only, a script's request to the player: whether any of the player's rockets of iAssemblyTemplate has the
-	// part iObjTemplate. The answer comes back to callbackTarget as ModuleAssemblyDBDataToLua.
+	// Server only, a script's request to the player: whether the rocket of iAssemblyTemplate built with the subkey
+	// i64modelSubkey (any of the player's rockets of it when empty) has the part iObjTemplate. The answer comes back to
+	// callbackTarget as ModuleAssemblyDBDataToLua.
 	struct CheckPlayerAssemblyForUniqueModuleByLOT : public GameMsg {
 		CheckPlayerAssemblyForUniqueModuleByLOT() : GameMsg(MessageType::Game::CHECK_PLAYER_ASSEMBLY_FOR_UNIQUE_MODULE_BY_LOT) {}
 		LOT iObjTemplate{ LOT_NULL };
@@ -345,8 +346,8 @@ namespace GameMessages {
 		LWOOBJID playerID{};
 	};
 
-	// Server only, to a script: the answer to CheckPlayerAssemblyForUniqueModuleByLOT. bDataReady is false when the
-	// player's rockets could not be read.
+	// Server only, to a script: the answer to CheckPlayerAssemblyForUniqueModuleByLOT. bAssemblyFound: the rocket
+	// exists; bModuleFound: it has the part; bDataReady is false only when the rockets could not be read.
 	struct ModuleAssemblyDBDataToLua : public GameMsg {
 		ModuleAssemblyDBDataToLua() : GameMsg(MessageType::Game::MODULE_ASSEMBLY_DB_DATA_TO_LUA) {}
 		bool bModuleFound{};

@@ -492,6 +492,7 @@ static_assert(static_cast<int64_t>(MessageType::Game::HANDLE_INTERACT_ACTION) ==
 static_assert(static_cast<int64_t>(MessageType::Game::ATTEMPT_INTERACTION) == 362);
 static_assert(static_cast<int64_t>(MessageType::Game::HANDLE_INTERACTION_CAMERA) == 363);
 static_assert(static_cast<int64_t>(MessageType::Game::REQUEST_USE) == 364);
+static_assert(static_cast<int64_t>(MessageType::Game::USE) == 365);
 static_assert(static_cast<int64_t>(MessageType::Game::CLIENT_USE) == 366);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_PLAYER_MULTI_INTERACTION) == 367);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_MULTI_INTERACTION_STATE) == 368);
@@ -1754,6 +1755,7 @@ static_assert(static_cast<int64_t>(MessageType::Game::END_LAUNCH_SEQUENCE) == 17
 static_assert(static_cast<int64_t>(MessageType::Game::CANCEL_QUEUE) == 1749);
 static_assert(static_cast<int64_t>(MessageType::Game::UPDATE_PROJECTILE_LAUNCHER_ROTATION) == 1750);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_CHARACTER_VERSION_INFO) == 1751);
+static_assert(static_cast<int64_t>(MessageType::Game::PLAYER_LAUNCHPAD_INTERACT) == 1752);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_CON_INFO) == 1753);
 static_assert(static_cast<int64_t>(MessageType::Game::GET_SKILLS_FOR_LOT) == 1755);
 static_assert(static_cast<int64_t>(MessageType::Game::DISMOUNT_COMPLETE) == 1756);
