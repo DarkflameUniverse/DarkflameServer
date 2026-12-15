@@ -51,6 +51,7 @@
 #include "CDPropertyEntranceComponentTable.h"
 #include "CDDeletionRestrictionsTable.h"
 #include "CDPropertyTemplateTable.h"
+#include "CDVehicleTables.h"
 #include "CDModularBuildComponentTable.h"
 #include "CDFeatureGatingTable.h"
 #include "CDRailActivatorComponent.h"
@@ -130,6 +131,9 @@ DEFINE_TABLE_STORAGE(CDPropertyTemplateTable);
 DEFINE_TABLE_STORAGE(CDModularBuildComponentTable);
 DEFINE_TABLE_STORAGE(CDRailActivatorComponentTable);
 DEFINE_TABLE_STORAGE(CDRarityTableTable);
+DEFINE_TABLE_STORAGE(CDRacingModuleComponentTable);
+DEFINE_TABLE_STORAGE(CDVehicleStatMapTable);
+DEFINE_TABLE_STORAGE(CDVehiclePhysicsTable);
 DEFINE_TABLE_STORAGE(CDRebuildComponentTable);
 DEFINE_TABLE_STORAGE(CDChoiceBuildComponentTable);
 DEFINE_TABLE_STORAGE(CDCollectibleComponentTable);
@@ -198,6 +202,9 @@ void CDClientManager::LoadValuesFromDatabase(const std::filesystem::path& fdbPat
 	CDPropertyTemplateTable::Instance().LoadValuesFromDatabase();
 	CDModularBuildComponentTable::Instance().LoadValuesFromDatabase();
 	CDRailActivatorComponentTable::Instance().LoadValuesFromDatabase();
+	CDRacingModuleComponentTable::Instance().LoadValuesFromDatabase();
+	CDVehicleStatMapTable::Instance().LoadValuesFromDatabase();
+	CDVehiclePhysicsTable::Instance().LoadValuesFromDatabase();
 	CDRarityTableTable::Instance().LoadValuesFromDatabase();
 	CDRebuildComponentTable::Instance().LoadValuesFromDatabase();
 	CDChoiceBuildComponentTable::Instance().LoadValuesFromDatabase();

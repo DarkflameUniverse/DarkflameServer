@@ -21,6 +21,30 @@ namespace GameMessages {
 		std::u16string blob{};
 	};
 
+	// The five racing stats a car's parts add (its racing stats component's totals). Server only here.
+	struct RacingStatModifiers {
+		float topSpeed{};
+		float acceleration{};
+		float handling{};
+		float stability{};
+		float imagination{};
+		bool operator==(const RacingStatModifiers&) const = default;
+	};
+
+	// Asks a car for its racing stat totals (filled in by its racing stats component)
+	struct GetRacingStatModifiers : public GameMsg {
+		GetRacingStatModifiers() : GameMsg(MessageType::Game::GET_RACING_STAT_MODIFIERS) {}
+
+		RacingStatModifiers modifiers{}; // returned
+	};
+
+	// Replaces a car's racing stat totals; read when the vehicle is next built. Server only here (not sent).
+	struct SetRacingStatModifiers : public GameMsg {
+		SetRacingStatModifiers() : GameMsg(MessageType::Game::SET_RACING_STAT_MODIFIERS) {}
+
+		RacingStatModifiers modifiers{};
+	};
+
 	// Client -> server. No payload.
 	struct ModuleAssemblyQueryData : public NetGameMsg {
 		ModuleAssemblyQueryData() : NetGameMsg(MessageType::Game::MODULE_ASSEMBLY_QUERY_DATA) {}

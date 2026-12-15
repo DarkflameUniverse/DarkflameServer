@@ -712,6 +712,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   trigger tells its scripts FactionTriggerItemEquipped / Unequipped and keeps the stat triggers they add
   (AddStatTrigger), posting StatEventTriggered on every owner stat change while the condition holds. A used item asks
   its object first (UseUniqueItem); an unhandled use is consumed by the client as before.
+  Race car stats: the race car's racing stats component (74) sums the RacingModuleComponent rows (63) of its module
+  assembly parts and answers GetRacingStatModifiers; the vehicle physics applies VehicleStatMap to its VehiclePhysics
+  row, so the car's max imagination is fImaginationTankSize with the parts applied (60 + 10 per imagination point)
+  instead of a fixed 60.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
