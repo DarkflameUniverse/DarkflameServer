@@ -191,6 +191,11 @@ public:
 
 	void SetOwnerOverride(LWOOBJID value);
 
+	// An inventory item's own object (InventoryComponent keeps it): server only, never constructed to clients, which
+	// build their own from the inventory
+	bool IsInventoryItemObject() const { return m_IsInventoryItemObject; }
+	void SetInventoryItemObject(const bool value) { m_IsInventoryItemObject = value; }
+
 	void SetPlayerReadyForUpdates() { m_PlayerIsReadyForUpdates = true; }
 
 	void SetObservers(int8_t value);
@@ -612,6 +617,7 @@ private:
 	bool m_PlayerIsReadyForUpdates = false;
 
 	bool m_IsGhostingCandidate = false;
+	bool m_IsInventoryItemObject = false;
 
 	int8_t m_Observers = 0;
 
