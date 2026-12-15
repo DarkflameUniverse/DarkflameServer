@@ -2515,7 +2515,12 @@ void GameMessages::HandleControlBehaviors(RakNet::BitStream& inStream, Entity* e
 	auto* const owner = PropertyManagementComponent::Instance()->GetOwner();
 	if (!owner) return;
 
-	ControlBehaviors::Instance().ProcessCommand(entity, *amfArguments, command, owner);
+	// The behavior messages throw if the client left out a required argument.
+	try {
+		ControlBehaviors::Instance().ProcessCommand(entity, *amfArguments, command, owner);
+	} catch (const std::invalid_argument& e) {
+		LOG("Entity %llu at (%s) sent control behaviors command %s with invalid arguments: %s", entity->GetObjectID(), sysAddr.ToString(), command.c_str(), e.what());
+	}
 }
 
 void GameMessages::HandleBBBSaveRequest(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
