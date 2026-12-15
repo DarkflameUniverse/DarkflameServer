@@ -262,6 +262,11 @@ public:
 	bool CanReceiveAllRewards(LOT chosenReward = -1) const;
 
 	/**
+	 * The reward item the player picked, for a mission with isChoiceReward; 0 (every reward item) for any other
+	 */
+	LOT ChosenReward() const;
+
+	/**
 	 * Whether the client database has no row for this mission. Its save elements are kept as read and written back
 	 * unchanged, so the save still says which mission it was
 	 */

@@ -36,7 +36,8 @@ protected:
 	static constexpr uint32_t BAG = 993004;    // rewards a hat and one more slot
 	static constexpr uint32_t GEMS = 993005;   // rewards 5 gems
 	static constexpr uint32_t ONE = 993006;    // rewards the unique item
-	static constexpr uint32_t CHOICE = 993007; // rewards a hat or 5 gems
+	static constexpr uint32_t CHOICE = 993007; // rewards a hat or 5 gems (isChoiceReward)
+	static constexpr uint32_t BOTH = 993008; // rewards a hat and 5 gems (not a choice)
 
 	std::unique_ptr<Entity> player;
 	InventoryComponent* inventory{};
@@ -65,6 +66,10 @@ protected:
 		rows.push_back(Rewards(GEMS, GEM, 5));
 		rows.push_back(Rewards(ONE, UNIQUE, 1));
 		rows.push_back(Rewards(CHOICE, HAT, 1));
+		rows.back().reward_item2 = GEM;
+		rows.back().reward_item2_count = 5;
+		rows.back().isChoiceReward = true;
+		rows.push_back(Rewards(BOTH, HAT, 1));
 		rows.back().reward_item2 = GEM;
 		rows.back().reward_item2_count = 5;
 
@@ -200,4 +205,19 @@ TEST_F(MissionRewardSpaceTests, NotInProgress) {
 	doc.Parse(R"(<obj v="1"><mis><done><m id="993001" state="8" cct="1" cts="1000"/></done><cur/></mis></obj>)");
 	missions->LoadFromSaveData(doc);
 	EXPECT_FALSE(missions->GetMission(PLAIN)->CanReceiveAllRewards());
+}
+
+// A pick counts only on an isChoiceReward mission: any other gives (and needs room for) every reward item
+TEST_F(MissionRewardSpaceTests, APickCountsOnlyOnAChoiceMission) {
+	Ready(CHOICE);
+	auto* const choice = missions->GetMission(CHOICE);
+	choice->SetReward(GEM);
+	EXPECT_EQ(choice->ChosenReward(), GEM);
+
+	Ready(BOTH);
+	auto* const both = missions->GetMission(BOTH);
+	both->SetReward(GEM);
+	EXPECT_EQ(both->ChosenReward(), 0);
+	Fill(1);
+	EXPECT_FALSE(both->CanReceiveAllRewards(HAT)); // both items still come
 }
