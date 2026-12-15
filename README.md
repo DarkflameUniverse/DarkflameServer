@@ -318,6 +318,18 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   PropertyVendor group, and takes it down when it is rented; the normal claim, rent and build flow then works. The
   plot's path and build height the server checks are now the loaded map's, not the zone file's world ID. The maps and
   their template rows are not in the client, so a server only has these zones with them installed.
+* **Headspace picker (2026-12-14):** the client's HomeSpaceCustomizationConfirm window (five slots of a Headspace's
+  name and picture) is opened by the server with the UI message StartHomeSpaceCustomization: by a Headspace's launcher
+  for a player who has no Headspace yet (others get the property menu), and by the plaque vendor of an unclaimed
+  Headspace. It lists the Headspace maps of the PropertyTemplate rows (type 3) the server can load, in template order,
+  with the one at hand first, five at most; each slot's name is its zone's display name from the client's locale.
+  The window answers with MessageBoxRespond to the player (identifier HomeSpaceCustomizationConfirmed, iButton 1 and
+  the chosen map ID, or 0 for Cancel). OK at a launcher sends the player's rocket to their own instance of that
+  Headspace; at the vendor, the Headspace they stand in opens the rental window and another one sends them to their
+  own instance of it. Cancel does nothing (at a launcher the rocket is put away). The stock client does not list the
+  window in hud.xml and its buttons send nothing the server hears, so it needs a modded window, a hud.xml entry and
+  the slot pictures in res/textures/ui/homespace. Without them the window does not open, so a player with no
+  Headspace gets no menu at a Headspace launcher; the Headspace maps are not in the stock client either.
 * **Castle Defense prototype (2026-12-11):** the zone control and wall scripts of the client's cut Castle Defense test
   (zone 51, zone control LOT 14231, walls LOTs 17002-17011) are ported as the original scripts do them: two teams
   build castle walls, each built wall scores its team a point a second, the first to 3960 wins, and everyone is asked
