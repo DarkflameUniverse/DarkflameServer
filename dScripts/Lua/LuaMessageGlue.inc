@@ -3134,6 +3134,13 @@ namespace {
 		lua_setfield(L, -2, "PreconditionContext");
 		return 1;
 	}
+	void ReadActivatePhysics(lua_State* L, int32_t table, GameMessages::ActivatePhysics& m) {
+		Lua::Glue::Read(L, table, "bActive", m.bActive);
+	}
+	int SendActivatePhysics(lua_State* L) {
+		GameMessages::ActivatePhysics m;
+		return Lua::Messages::SendFromLua(L, m, &ReadActivatePhysics, Lua::Messages::Route::SERVER);
+	}
 	void PushCelebrationCompleted(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::CelebrationCompleted>&>(base);
 		const auto& m = e.msg;
@@ -4016,6 +4023,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetCurrency", &SendSetCurrency },
 		{ "ShootingGalleryFire", &SendShootingGalleryFire },
 		{ "CheckUseRequirements", &RequestCheckUseRequirements },
+		{ "ActivatePhysics", &SendActivatePhysics },
 		{ "CheckPlayerAssemblyForUniqueModuleByLOT", &SendCheckPlayerAssemblyForUniqueModuleByLOT },
 		{ "MatchGetDataForPlayer", &RequestMatchGetDataForPlayer },
 		{ "DoCalculateActivityRating", &RequestDoCalculateActivityRating },

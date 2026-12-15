@@ -35,6 +35,7 @@
 PhantomPhysicsComponent::PhantomPhysicsComponent(Entity* parent, const int32_t componentID) : PhysicsComponent(parent, componentID) {
 	RegisterMsg(&PhantomPhysicsComponent::OnGetObjectReportInfo);
 	RegisterMsg(&PhantomPhysicsComponent::MsgGetObjectsInPhysicsBounds);
+	RegisterMsg(&PhantomPhysicsComponent::MsgActivatePhysics);
 
 	m_Position = m_Parent->GetDefaultPosition();
 	m_Rotation = m_Parent->GetDefaultRotation();
@@ -367,5 +368,10 @@ bool PhantomPhysicsComponent::MsgGetObjectsInPhysicsBounds(GameMessages::GetObje
 		if (Game::entityManager->GetEntity(id)) msg.objects.push_back(id);
 	}
 	std::ranges::sort(msg.objects);
+	return true;
+}
+
+bool PhantomPhysicsComponent::MsgActivatePhysics(GameMessages::ActivatePhysics& msg) {
+	SetPhysicsActive(msg.bActive);
 	return true;
 }

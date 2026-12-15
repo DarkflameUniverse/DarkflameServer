@@ -1,4 +1,5 @@
 #include "TriggerComponent.h"
+#include "MovementMessages.h"
 #include "PropertyEditorComponent.h"
 #include "ZoneMessages.h"
 #include "ScriptMessages.h"
@@ -459,13 +460,12 @@ void TriggerComponent::HandleActivatePhysics(Entity* targetEntity, std::string a
 		return;
 	}
 
-	auto* const phantomPhysicsComponent = targetEntity->GetComponent<PhantomPhysicsComponent>();
-	if (!phantomPhysicsComponent) {
+	GameMessages::ActivatePhysics activate;
+	activate.target = targetEntity->GetObjectID();
+	activate.bActive = args == "true";
+	if (!targetEntity->HandleMsg(activate)) {
 		LOG_DEBUG("ActivatePhysics on %llu:%i which has no phantom physics", targetEntity->GetObjectID(), targetEntity->GetLOT());
-		return;
 	}
-
-	phantomPhysicsComponent->SetPhysicsActive(args == "true");
 }
 
 void TriggerComponent::HandleSetPath(Entity* targetEntity, std::vector<std::string> argArray) {

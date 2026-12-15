@@ -4307,3 +4307,25 @@ player:CheckPlayerAssemblyForUniqueModuleByLOT{ iObjTemplate = 9517, iAssemblyTe
 		u"truetruefalse1152921504606847074;truetruetrue1152921504606847074;truefalsefalse1152921504606847074;");
 }
 
+// ActivatePhysics: a script switches its phantom volume off and on
+TEST_F(LuaMessageTests, ActivatePhysicsSwitchesThePhantom) {
+	object->SetVar<bool>(u"create_physics", true);
+	object->SetVar<int32_t>(u"primitiveModelType", 1);
+	object->SetVar<float>(u"primitiveModelValueX", 4.0f);
+	object->SetVar<float>(u"primitiveModelValueY", 4.0f);
+	object->SetVar<float>(u"primitiveModelValueZ", 4.0f);
+	auto* const phantom = object->AddComponent<PhantomPhysicsComponent>(-1);
+	phantom->LoadConfigData();
+	ASSERT_NE(phantom->GetdpEntity(), nullptr);
+	dpWorld::AddEntity(phantom->GetdpEntity());
+	auto* const script = Attach("L_ActivatePhysics", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, "self:ActivatePhysics{ bActive = false }\n");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_FALSE(phantom->GetPhysicsActive());
+	Call(*script, "self:ActivatePhysics{ bActive = true }\n");
+	EXPECT_TRUE(phantom->GetPhysicsActive());
+	// Left out, it is on
+	Call(*script, "self:ActivatePhysics{ bActive = false }\nself:ActivatePhysics{}\n");
+	EXPECT_TRUE(phantom->GetPhysicsActive());
+}

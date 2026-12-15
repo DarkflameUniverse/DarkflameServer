@@ -1722,6 +1722,10 @@
 			}
 		},
 		{
+			"lua": "ActivatePhysics", "struct": "ActivatePhysics", "send": true, "route": "server",
+			"keys": { "bActive": { "member": "bActive" } }
+		},
+		{
 			"lua": "CelebrationCompleted", "struct": "CelebrationCompleted", "callback": true,
 			"keys": {}
 		},
