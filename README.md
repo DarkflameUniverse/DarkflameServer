@@ -235,6 +235,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * Master's failed server starts no longer leave a second master running.
 
 ### Gameplay and world
+* **NS concert stage steps move (issue 760, 2026-12-15):** when all four stage quick builds match, the two platforms up to
+  the imagination brick slide out along their path, wait there and slide back, as live, instead of jumping there and back.
 * **Choice builds (merged 2026-12-13):** the AG Shield Buff, GF Tiki, GF Pillars and NS concert choice builds work.
   Using one needs its imagination override (the level's `imaginationoverride` over the `ChoiceBuildComponent` row; -1:
   no check), sends the user and opens the player's choice window (EnableActivity); closing it lets the user go. A pick
