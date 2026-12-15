@@ -217,6 +217,22 @@ TEST_F(HeadspaceOwnershipTests, PropertyDataNamesTheOwner) {
 	EXPECT_TRUE(property->CanBuild(player));
 }
 
+// renew is always 0, whatever the access: the plaque sends 0 and resets anything else to it
+TEST_F(HeadspaceOwnershipTests, PropertyDataRenewIsZero) {
+	SetTemplateType(3);
+	auto* const property = MakePlaque();
+	auto& player = Join(PLAYER_ID, 0);
+	property->OnPlayerArriving(player);
+	property->SetPrivacyOption(PropertyPrivacyOption::Friends);
+
+	Server().ClearSentPackets();
+	property->OnQueryPropertyData(&player, UNASSIGNED_SYSTEM_ADDRESS);
+	const auto sent = SentGameMessages<GameMessages::DownloadPropertyData>(Server().GetSentPackets());
+	ASSERT_EQ(sent.size(), 1u);
+	EXPECT_EQ(sent[0].accessType, static_cast<uint8_t>(PropertyPrivacyOption::Friends));
+	EXPECT_EQ(sent[0].renew, 0u);
+}
+
 // Rent on: the data carries the claim's due date and its day of the month
 TEST_F(HeadspaceOwnershipTests, PropertyDataCarriesTheRentDue) {
 	SetRent(true);

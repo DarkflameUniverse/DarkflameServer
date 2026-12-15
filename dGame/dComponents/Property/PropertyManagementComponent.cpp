@@ -1204,7 +1204,9 @@ void PropertyManagementComponent::OnQueryPropertyData(Entity* originator, const 
 	message.periodType = rentTemplate ? rentTemplate->durationType : 0;
 	message.votes = 1;
 	message.reputationPerMin = rentTemplate ? rentTemplate->reputationPerMinute : 0;
-	message.renew = static_cast<uint8_t>(privacy);
+	// The end-of-lease choice (0 lets it lapse, 2 renews). The 1.10.64 plaque always sends 0 and resets anything else
+	// to it, so it stays 0
+	message.renew = 0;
 	message.ownerAccountID = 0;
 	if (rejectionReason != "") message.moderationStatus = GameMessages::DownloadPropertyData::REJECTION_STATUS_REJECTED;
 	else if (moderatorRequested == true && rejectionReason == "") message.moderationStatus = GameMessages::DownloadPropertyData::REJECTION_STATUS_APPROVED;
