@@ -4086,3 +4086,30 @@ end
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"heard"), u"true 1152921504606847072");
 }
+
+// ResetScriptedAIState: the combat AI, home again after leashing, tells its object (o_onevent's onResetScriptedAIState)
+TEST_F(LuaMessageTests, ResetScriptedAIStateWhenTheLeashEnds) {
+	CDClientDatabase::Connect(":memory:");
+	for (const auto* const table : {
+		"ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER)",
+		"Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL)",
+		"Factions (faction INTEGER, enemyList TEXT)",
+		"BaseCombatAIComponent (id INTEGER, aggroRadius REAL, tetherSpeed REAL, pursuitSpeed REAL, softTetherRadius REAL, hardTetherRadius REAL, minRoundLength REAL, maxRoundLength REAL, combatRoundLength REAL)",
+		"ObjectSkills (objectTemplate INTEGER, skillID INTEGER, castOnType INTEGER, AICombatWeight INTEGER)",
+		"SkillBehavior (skillID INTEGER, behaviorID INTEGER)",
+		}) {
+		CDClientDatabase::ExecuteDML(std::string("CREATE TABLE IF NOT EXISTS ") + table + ";");
+	}
+	// An enemy (faction 4): its leash home runs on the tether timer
+	object->AddComponent<DestroyableComponent>(-1)->SetFaction(4);
+	auto* const combat = object->AddComponent<BaseCombatAIComponent>(-1);
+	auto* const script = Attach("L_ResetScriptedAIState", R"(
+function onResetScriptedAIState(self, msg) self:SetVar("reset", "yes") end
+)");
+	ASSERT_NE(script, nullptr);
+	combat->ForceTether();
+	ASSERT_TRUE(combat->GetIsTethering());
+	combat->Run(1.0f);
+	EXPECT_FALSE(combat->GetIsTethering());
+	EXPECT_EQ(object->GetVar<std::u16string>(u"reset"), u"yes");
+}

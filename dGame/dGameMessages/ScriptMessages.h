@@ -193,6 +193,12 @@ namespace GameMessages {
 		bool bGoForward{ true };
 	};
 
+	// Server only, from the combat AI to its own object: it is back in its base state (wander) after leashing home,
+	// so a scripted AI resets too (the message's definition).
+	struct ResetScriptedAIState : public GameMsg {
+		ResetScriptedAIState() : GameMsg(MessageType::Game::RESET_SCRIPTED_AI_STATE) {}
+	};
+
 	// The point the object's AI is leashed to and how far it may go from it. Not networked.
 	struct SetTetherPoint : public GameMsg {
 		SetTetherPoint() : GameMsg(MessageType::Game::SET_TETHER_POINT) {}

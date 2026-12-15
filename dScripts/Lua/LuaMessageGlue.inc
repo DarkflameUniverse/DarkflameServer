@@ -1196,6 +1196,10 @@ namespace {
 		GameMessages::RequestActivityStartStop m;
 		return Lua::Messages::SendFromLua(L, m, &ReadRequestActivityStartStop, Lua::Messages::Route::BROADCAST);
 	}
+	void PushResetScriptedAIState(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ResetScriptedAIState&>(base);
+		lua_createtable(L, 0, 0);
+	}
 	void ReadCompleteMission(lua_State* L, int32_t table, GameMessages::CompleteMission& m) {
 		Lua::Glue::Read(L, table, "missionID", m.missionID);
 		Lua::Glue::Read(L, table, "bShouldGiveRewards", m.bShouldGiveRewards);
@@ -3604,6 +3608,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::ACTIVITY_TIMER_UPDATE, "onActivityTimerUpdate", &PushActivityTimerUpdate },
 		{ MessageType::Game::ACTIVITY_TIMER_DONE, "onActivityTimerDone", &PushActivityTimerDone },
 		{ MessageType::Game::REQUEST_ACTIVITY_START_STOP, "onRequestActivityStartStop", &PushRequestActivityStartStop },
+		{ MessageType::Game::RESET_SCRIPTED_AI_STATE, "onResetScriptedAIState", &PushResetScriptedAIState },
 		{ MessageType::Game::OBJECT_ACTIVATED, "onObjectActivated", &PushObjectActivated },
 		{ MessageType::Game::OBJECT_DEACTIVATED, "onObjectDeactivated", &PushObjectDeactivated },
 		{ MessageType::Game::PHYSICS_COMPONENT_READY, "onPhysicsComponentReady", &PushPhysicsComponentReady },

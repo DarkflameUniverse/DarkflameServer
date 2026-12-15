@@ -667,6 +667,10 @@
 			}
 		},
 		{
+			"lua": "ResetScriptedAIState", "struct": "ResetScriptedAIState", "callback": true,
+			"keys": {}
+		},
+		{
 			"lua": "CompleteMission", "struct": "CompleteMission", "send": true,
 			"keys": {
 				"missionID": { "member": "missionID" },

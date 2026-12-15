@@ -223,6 +223,10 @@ void BaseCombatAIComponent::Run(const float deltaTime) {
 		if (m_ForcedTetherTime >= 0) return;
 		GameMessages::StopFXEffect(m_Parent->GetObjectID(), true, "tether").Send(UNASSIGNED_SYSTEM_ADDRESS);
 		m_TetherEffectActive = false;
+		// Home again: back to its base state, which its scripted AI hears
+		GameMessages::ResetScriptedAIState reset;
+		reset.target = m_Parent->GetObjectID();
+		m_Parent->HandleMsg(reset);
 	}
 
 	for (auto entry = m_RemovedThreatList.begin(); entry != m_RemovedThreatList.end();) {
