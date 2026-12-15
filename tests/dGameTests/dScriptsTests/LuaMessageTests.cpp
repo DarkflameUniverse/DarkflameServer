@@ -4017,3 +4017,16 @@ self:SetVar("far", f.x .. " " .. f.y .. " " .. f.z)
 	EXPECT_EQ(object->GetVar<std::u16string>(u"near").substr(0, 8), u"true 4.3");
 	EXPECT_EQ(object->GetVar<std::u16string>(u"far"), u"0 0 0");
 }
+
+// GetActivityReward: the shooting gallery's summary joins its answers into text, so each one is there (0 and empty)
+TEST_F(LuaMessageTests, GetActivityRewardAnswersEveryField) {
+	object->AddComponent<ScriptedActivityComponent>(-1);
+	auto* const script = Attach("L_GetActivityReward", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local r = self:GetActivityReward{ playerID = GAMEOBJ:GetObjectByID('1152921504606847072') }
+self:SetVar("reward", r.rewardMoney..","..r.rewardItem1Name..","..r.rewardItem1Image..","..r.rewardItem1StackSize..","..r.rewardItem2Name..","..r.rewardItem2Image..","..r.rewardItem2StackSize)
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"reward"), u"0,,,0,,,0");
+}

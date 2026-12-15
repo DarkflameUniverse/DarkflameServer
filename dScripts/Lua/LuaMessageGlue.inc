@@ -1132,6 +1132,34 @@ namespace {
 		lua_setfield(L, -2, "outVelVector");
 		return 1;
 	}
+	int RequestGetActivityReward(lua_State* L) {
+		GameMessages::GetActivityReward m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::ReadObject(L, 2, "playerID", m.playerID);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 8);
+		Lua::Glue::PushObject(L, m.playerID);
+		lua_setfield(L, -2, "playerID");
+		Lua::Glue::Push(L, m.rewardMoney);
+		lua_setfield(L, -2, "rewardMoney");
+		Lua::Glue::Push(L, m.rewardItem1Name);
+		lua_setfield(L, -2, "rewardItem1Name");
+		Lua::Glue::Push(L, m.rewardItem1Image);
+		lua_setfield(L, -2, "rewardItem1Image");
+		Lua::Glue::Push(L, m.rewardItem1StackSize);
+		lua_setfield(L, -2, "rewardItem1StackSize");
+		Lua::Glue::Push(L, m.rewardItem2Name);
+		lua_setfield(L, -2, "rewardItem2Name");
+		Lua::Glue::Push(L, m.rewardItem2Image);
+		lua_setfield(L, -2, "rewardItem2Image");
+		Lua::Glue::Push(L, m.rewardItem2StackSize);
+		lua_setfield(L, -2, "rewardItem2StackSize");
+		return 1;
+	}
 	void ReadCompleteMission(lua_State* L, int32_t table, GameMessages::CompleteMission& m) {
 		Lua::Glue::Read(L, table, "missionID", m.missionID);
 		Lua::Glue::Read(L, table, "bShouldGiveRewards", m.bShouldGiveRewards);
@@ -3665,6 +3693,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "DisplayChatBubble", &SendDisplayChatBubble },
 		{ "SetShootingGalleryParams", &SendSetShootingGalleryParams },
 		{ "CalculateFiringParameters", &RequestCalculateFiringParameters },
+		{ "GetActivityReward", &RequestGetActivityReward },
 		{ "CompleteMission", &SendCompleteMission },
 		{ "CompleteActivity", &SendCompleteActivity },
 		{ "RacingPlayerEvent", &SendRacingPlayerEvent },

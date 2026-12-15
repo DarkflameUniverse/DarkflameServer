@@ -635,6 +635,19 @@
 			}
 		},
 		{
+			"lua": "GetActivityReward", "struct": "GetActivityReward", "get": true,
+			"keys": {
+				"playerID": { "member": "playerID", "object": true },
+				"rewardMoney": { "member": "rewardMoney", "out": true },
+				"rewardItem1Name": { "member": "rewardItem1Name", "out": true },
+				"rewardItem1Image": { "member": "rewardItem1Image", "out": true },
+				"rewardItem1StackSize": { "member": "rewardItem1StackSize", "out": true },
+				"rewardItem2Name": { "member": "rewardItem2Name", "out": true },
+				"rewardItem2Image": { "member": "rewardItem2Image", "out": true },
+				"rewardItem2StackSize": { "member": "rewardItem2StackSize", "out": true }
+			}
+		},
+		{
 			"lua": "CompleteMission", "struct": "CompleteMission", "send": true,
 			"keys": {
 				"missionID": { "member": "missionID" },
