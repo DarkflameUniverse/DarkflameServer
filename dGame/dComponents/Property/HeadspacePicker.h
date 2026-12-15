@@ -12,6 +12,7 @@
 
 class Entity;
 struct CDPropertyTemplate;
+struct ZoneFile;
 
 namespace GameMessages {
 	struct MessageBoxRespond;
@@ -47,11 +48,21 @@ namespace HeadspacePicker {
 	// Every Headspace map in the PropertyTemplate rows, in template ID order
 	std::vector<LWOMAPID> AllMaps();
 
-	// A slot's name: the zone's display name, which the window looks up in the client's locale
+	// The display name of the zone's property path named `pathName` (a template's spawnName); nullopt when the zone has
+	// no such property path or it has no name
+	std::optional<std::string> PropertyPathName(const ZoneFile& zone, std::string_view pathName);
+
+	// A slot's name: its property path's display name, or without one the zone's display name, which the window looks
+	// up in the client's locale
+	std::string SlotName(LWOMAPID map, const std::optional<std::string>& pathName);
+
+	// SlotName with the map's own zone file and template: the path is the one the map's PropertyTemplate row names
+	// (spawnName). The files are read once.
 	std::string SlotName(LWOMAPID map);
 
-	// The message that opens the window for player with these maps (at most SlotCount are used)
-	GameMessages::UIMessageServerToSingleClient MakeStart(LWOOBJID player, const std::vector<LWOMAPID>& maps);
+	// The message that opens the window for player with these maps (at most SlotCount are used), each named by name
+	GameMessages::UIMessageServerToSingleClient MakeStart(LWOOBJID player, const std::vector<LWOMAPID>& maps,
+		const std::function<std::string(LWOMAPID)>& name = [](LWOMAPID map) { return SlotName(map); });
 
 	// Whether a MessageBoxRespond is the window's answer
 	bool IsAnswer(const GameMessages::MessageBoxRespond& msg);

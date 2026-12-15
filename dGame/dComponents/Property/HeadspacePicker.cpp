@@ -1,8 +1,10 @@
 #include "HeadspacePicker.h"
 
 #include "Amf3.h"
+#include "AssetManager.h"
 #include "CDClientManager.h"
 #include "CDPropertyTemplateTable.h"
+#include "CDZoneTableTable.h"
 #include "Character.h"
 #include "CharacterComponent.h"
 #include "Database.h"
@@ -14,9 +16,13 @@
 #include "Logger.h"
 #include "PropertyEntranceComponent.h"
 #include "PropertyTemplateRules.h"
+#include "ZoneFile.h"
 #include "dZoneManager.h"
 
 #include <algorithm>
+#include <cctype>
+#include <map>
+#include <stdexcept>
 
 namespace {
 	// The window's slot keys: HomeSpace01_Name, HomeSpace01_mapID, ...
@@ -71,16 +77,54 @@ std::vector<LWOMAPID> HeadspacePicker::AllMaps() {
 	return maps;
 }
 
-std::string HeadspacePicker::SlotName(const LWOMAPID map) {
+std::optional<std::string> HeadspacePicker::PropertyPathName(const ZoneFile& zone, const std::string_view pathName) {
+	for (const auto& path : zone.paths) {
+		if (path.pathType != PathType::Property || path.pathName != pathName) continue;
+		if (path.property.displayName.empty()) return std::nullopt;
+		return path.property.displayName;
+	}
+	return std::nullopt;
+}
+
+std::string HeadspacePicker::SlotName(const LWOMAPID map, const std::optional<std::string>& pathName) {
+	if (pathName) return *pathName;
 	return "%[ZoneTable_" + std::to_string(map) + "_DisplayDescription]";
 }
 
-GameMessages::UIMessageServerToSingleClient HeadspacePicker::MakeStart(const LWOOBJID player, const std::vector<LWOMAPID>& maps) {
+std::string HeadspacePicker::SlotName(const LWOMAPID map) {
+	static std::map<LWOMAPID, std::optional<std::string>> pathNames;
+	const auto cached = pathNames.find(map);
+	if (cached != pathNames.end()) return SlotName(map, cached->second);
+
+	std::optional<std::string> pathName;
+	const auto* const zoneRow = CDZoneTableTable::Query(map);
+	if (zoneRow && Game::assetManager) {
+		// As the world finds a map's file (Zone::GetFilePathForZoneID)
+		auto file = "maps/" + zoneRow->zoneName;
+		std::ranges::transform(file, file.begin(), [](const unsigned char c) { return static_cast<char>(std::tolower(c)); });
+		std::ranges::replace(file, '\\', '/');
+		auto stream = Game::assetManager->GetFile(file);
+		if (stream) {
+			try {
+				ZoneFile zone;
+				zone.Read(stream);
+				const auto spawnName = CDClientManager::GetTable<CDPropertyTemplateTable>()->GetByMapID(map).spawnName;
+				pathName = PropertyPathName(zone, spawnName);
+			} catch (const std::runtime_error& error) {
+				LOG("Headspace %u: its zone file %s could not be read for its name: %s", map, file.c_str(), error.what());
+			}
+		}
+	}
+	pathNames.emplace(map, pathName);
+	return SlotName(map, pathName);
+}
+
+GameMessages::UIMessageServerToSingleClient HeadspacePicker::MakeStart(const LWOOBJID player, const std::vector<LWOMAPID>& maps, const std::function<std::string(LWOMAPID)>& name) {
 	GameMessages::UIMessageServerToSingleClient msg;
 	msg.target = player;
 	msg.strMessageName = StartMessage;
 	for (size_t slot = 0; slot < maps.size() && slot < SlotCount; slot++) {
-		msg.args.Insert<std::string>(SlotKey(slot, "Name"), SlotName(maps[slot]));
+		msg.args.Insert<std::string>(SlotKey(slot, "Name"), name(maps[slot]));
 		msg.args.Insert<std::string>(SlotKey(slot, "mapID"), std::to_string(maps[slot]));
 	}
 	return msg;

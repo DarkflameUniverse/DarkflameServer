@@ -13,6 +13,7 @@
 #include "EntityManager.h"
 #include "HeadspacePicker.h"
 #include "PropertyEntranceComponent.h"
+#include "ZoneFile.h"
 
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 
@@ -40,6 +41,9 @@ namespace {
 	}
 
 	bool Loadable(const LWOMAPID map) { return map != 357; }
+
+	// A map with no property path name: the zone's display name
+	std::string ZoneName(const LWOMAPID map) { return HeadspacePicker::SlotName(map, std::nullopt); }
 
 	std::string StringArg(const AMFArrayValue& args, const std::string& key) {
 		const auto* const value = args.Get<std::string>(key);
@@ -74,7 +78,7 @@ TEST(HeadspacePickerTests, ChooseMapsPutsTheOneAtHandFirst) {
 
 // The window reads HomeSpace0N_Name and HomeSpace0N_mapID; a slot with no map has neither, so the window hides it
 TEST(HeadspacePickerTests, StartCarriesASlotPerMap) {
-	const auto msg = HeadspacePicker::MakeStart(0x1000000000000001LL, { 345, 334 });
+	const auto msg = HeadspacePicker::MakeStart(0x1000000000000001LL, { 345, 334 }, ZoneName);
 	EXPECT_EQ(msg.target, 0x1000000000000001LL);
 	EXPECT_EQ(msg.strMessageName, "StartHomeSpaceCustomization");
 	EXPECT_EQ(msg.args.GetAssociative().size(), 4u);
@@ -86,15 +90,48 @@ TEST(HeadspacePickerTests, StartCarriesASlotPerMap) {
 	EXPECT_EQ(msg.args.Get("HomeSpace03_mapID"), nullptr);
 
 	// never more than the window's five
-	const auto full = HeadspacePicker::MakeStart(1, { 334, 358, 359, 345, 361, 362, 363 });
+	const auto full = HeadspacePicker::MakeStart(1, { 334, 358, 359, 345, 361, 362, 363 }, ZoneName);
 	EXPECT_EQ(full.args.GetAssociative().size(), 10u);
 	EXPECT_EQ(StringArg(full.args, "HomeSpace05_mapID"), "361");
 	EXPECT_EQ(full.args.Get("HomeSpace06_mapID"), nullptr);
 }
 
+// A slot is named by its map's property path (the one its template's spawnName names): the Headspace maps' paths are
+// "homespace", with display names such as "Homespace" and "Hs custom map 3". A map without one is named by its zone.
+TEST(HeadspacePickerTests, SlotNamesComeFromThePropertyPath) {
+	ZoneFile zone;
+	Path movement;
+	movement.pathType = PathType::Movement;
+	movement.pathName = "homespace";
+	zone.paths.push_back(movement);
+	Path other;
+	other.pathType = PathType::Property;
+	other.pathName = "elsewhere";
+	other.property.displayName = "Elsewhere";
+	zone.paths.push_back(other);
+	EXPECT_EQ(HeadspacePicker::PropertyPathName(zone, "homespace"), std::nullopt);
+
+	Path property;
+	property.pathType = PathType::Property;
+	property.pathName = "homespace";
+	property.property.displayName = "Hs custom map 3";
+	zone.paths.push_back(property);
+	EXPECT_EQ(HeadspacePicker::PropertyPathName(zone, "homespace"), std::optional<std::string>("Hs custom map 3"));
+
+	zone.paths.back().property.displayName.clear();
+	EXPECT_EQ(HeadspacePicker::PropertyPathName(zone, "homespace"), std::nullopt);
+
+	EXPECT_EQ(HeadspacePicker::SlotName(358, std::optional<std::string>("Hs custom map 3")), "Hs custom map 3");
+	EXPECT_EQ(HeadspacePicker::SlotName(358, std::nullopt), "%[ZoneTable_358_DisplayDescription]");
+
+	const auto msg = HeadspacePicker::MakeStart(1, { 334, 358 }, [](const LWOMAPID map) { return map == 358 ? std::string("Hs custom map 3") : std::string("Homespace"); });
+	EXPECT_EQ(StringArg(msg.args, "HomeSpace01_Name"), "Homespace");
+	EXPECT_EQ(StringArg(msg.args, "HomeSpace02_Name"), "Hs custom map 3");
+}
+
 // UIMessageServerToSingleClient: the AMF3 args (an associative array of strings, keys in order), then the name
 TEST(HeadspacePickerTests, StartBytes) {
-	const auto msg = HeadspacePicker::MakeStart(1, { 334 });
+	const auto msg = HeadspacePicker::MakeStart(1, { 334 }, ZoneName);
 	RakNet::BitStream bitStream;
 	msg.Serialize(bitStream);
 	EXPECT_PACKET_EQ(FromHex(
@@ -102,7 +139,7 @@ TEST(HeadspacePickerTests, StartBytes) {
 		"69 73 70 6c 61 79 44 65 73 63 72 69 70 74 69 6f 6e 5d 23 48 6f 6d 65 53 70 61 63 65 30 31 5f 6d 61 70 49 44 06 07 "
 		"33 33 34 01 1b 00 00 00 53 74 61 72 74 48 6f 6d 65 53 70 61 63 65 43 75 73 74 6f 6d 69 7a 61 74 69 6f 6e"), FromBitStream(bitStream));
 
-	const auto full = HeadspacePicker::MakeStart(1, { 334, 358, 359, 345, 361 });
+	const auto full = HeadspacePicker::MakeStart(1, { 334, 358, 359, 345, 361 }, ZoneName);
 	const auto copy = RoundTrip(full);
 	EXPECT_EQ(copy.strMessageName, full.strMessageName);
 	for (const auto& [key, value] : full.args.GetAssociative()) {

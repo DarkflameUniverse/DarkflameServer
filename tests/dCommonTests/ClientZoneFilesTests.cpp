@@ -204,8 +204,8 @@ TEST_F(ClientZoneFilesTests, PublishChecksTakeEveryClientFile) {
 	if (checked == 0) GTEST_SKIP() << "No client zone files under " << ClientsDir();
 }
 
-// The Headspace maps, in the first client on disk that has them: each zone reads with its property path "homespace",
-// its scene has the zone's spawn point (old maps keep it in the level's lighting) and a spawner of the property
+// The Headspace maps, in the first client on disk that has them: each zone reads with its property path "homespace"
+// (a generated rectangle, price 1 for 29999, with a display name), its scene has the zone's spawn point (old maps keep it in the level's lighting) and a spawner of the property
 // plaque (3315) for the property "homespace", near the spawn
 TEST_F(ClientZoneFilesTests, HeadspaceMapsHaveASpawnAndAPlaque) {
 	const std::map<uint32_t, std::string> headspaces = {
@@ -239,6 +239,10 @@ TEST_F(ClientZoneFilesTests, HeadspaceMapsHaveASpawnAndAPlaque) {
 		ASSERT_NE(path, zone.paths.end());
 		EXPECT_EQ(path->pathType, PathType::Property);
 		EXPECT_EQ(path->property.pathType, PropertyPathType::GenetatedRectangle);
+		// what a Headspace's claim and picker take from it: price 1 for 29999, and a display name
+		EXPECT_EQ(path->property.price, 1);
+		EXPECT_EQ(path->property.rentalTime, 29999u);
+		EXPECT_FALSE(path->property.displayName.empty());
 
 		ASSERT_EQ(zone.scenes.size(), 1u);
 		const auto lvl = FindFile((maps / luz).parent_path(), zone.scenes[0].filename);
