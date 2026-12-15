@@ -19,6 +19,7 @@
 #include "EntityManager.h"
 #include "MovementMessages.h"
 #include "RacingMessages.h"
+#include "PropertyMessages.h"
 #include "CDCurrencyTableTable.h"
 #include "MovementAIComponent.h"
 #include "CombatMessages.h"
@@ -4112,4 +4113,22 @@ function onResetScriptedAIState(self, msg) self:SetVar("reset", "yes") end
 	combat->Run(1.0f);
 	EXPECT_FALSE(combat->GetIsTethering());
 	EXPECT_EQ(object->GetVar<std::u16string>(u"reset"), u"yes");
+}
+
+// The AG property's zone script hears a model equipped and one removed while equipped, with the player
+TEST_F(LuaMessageTests, ZonePropertyModelEquippedAndRemovedWhileEquippedReachTheScript) {
+	auto* const script = Attach("L_ZonePropertyModels", R"(
+function onZonePropertyModelEquipped(self, msg) self:SetVar("equipped", "p " .. msg.playerID:GetID()) end
+function onZonePropertyModelRemovedWhileEquipped(self, msg) self:SetVar("removed", "p " .. msg.playerID:GetID()) end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::ZonePropertyModelEquipped equipped;
+	equipped.target = object->GetObjectID();
+	equipped.playerID = player->GetObjectID();
+	GameMessages::NetGameMsgEvent<GameMessages::ZonePropertyModelEquipped> event(equipped);
+	object->HandleMsg(event);
+	object->OnZonePropertyModelRemovedWhileEquipped(player.get());
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"equipped"), u"p 1152921504606847072");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"removed"), u"p 1152921504606847072");
 }

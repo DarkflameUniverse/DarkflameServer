@@ -11,6 +11,7 @@
 #include "ObjectMessages.h"
 #include "PetMessages.h"
 #include "PlayerMessages.h"
+#include "PropertyMessages.h"
 #include "QuickBuildMessages.h"
 #include "RacingMessages.h"
 #include "ScriptMessages.h"
@@ -3234,6 +3235,32 @@ namespace {
 		Lua::Glue::PushObject(L, m.player);
 		lua_setfield(L, -2, "playerID");
 	}
+	void PushZonePropertyModelRemovedWhileEquipped(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ZonePropertyModelRemovedWhileEquipped&>(base);
+		lua_createtable(L, 0, 1);
+		Lua::Glue::PushObject(L, m.player);
+		lua_setfield(L, -2, "playerID");
+	}
+	void PushZonePropertyModelEquipped(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::ZonePropertyModelEquipped>&>(base);
+		const auto& m = e.msg;
+		(void)e;
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.playerID);
+		lua_setfield(L, -2, "playerID");
+		Lua::Glue::PushObject(L, m.propertyID);
+		lua_setfield(L, -2, "propertyID");
+	}
+	void PushZonePropertyModelRotated(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::ZonePropertyModelRotated>&>(base);
+		const auto& m = e.msg;
+		(void)e;
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.playerID);
+		lua_setfield(L, -2, "playerID");
+		Lua::Glue::PushObject(L, m.propertyID);
+		lua_setfield(L, -2, "propertyID");
+	}
 	int RequestGetInventorySize(lua_State* L) {
 		GameMessages::GetInventorySize m;
 		int64_t target = 0;
@@ -3649,6 +3676,9 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::ZONE_PROPERTY_MODEL_PLACED, "onZonePropertyModelPlaced", &PushZonePropertyModelPlaced },
 		{ MessageType::Game::ZONE_PROPERTY_MODEL_PICKED_UP, "onZonePropertyModelPickedUp", &PushZonePropertyModelPickedUp },
 		{ MessageType::Game::ZONE_PROPERTY_MODEL_REMOVED, "onZonePropertyModelRemoved", &PushZonePropertyModelRemoved },
+		{ MessageType::Game::ZONE_PROPERTY_MODEL_REMOVED_WHILE_EQUIPPED, "onZonePropertyModelRemovedWhileEquipped", &PushZonePropertyModelRemovedWhileEquipped },
+		{ MessageType::Game::ZONE_PROPERTY_MODEL_EQUIPPED, "onZonePropertyModelEquipped", &PushZonePropertyModelEquipped },
+		{ MessageType::Game::ZONE_PROPERTY_MODEL_ROTATED, "onZonePropertyModelRotated", &PushZonePropertyModelRotated },
 		{ MessageType::Game::REBUILD_CANCEL, "onRebuildCancel", &PushRebuildCancel },
 		{ MessageType::Game::NOTIFY_COMBAT_AI_STATE_CHANGE, "onNotifyCombatAIStateChange", &PushNotifyCombatAIStateChange },
 		{ MessageType::Game::PLAYER_RAIL_ARRIVED_NOTIFICATION, "onPlayerRailArrivedNotification", &PushPlayerRailArrivedNotification },

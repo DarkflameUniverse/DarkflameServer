@@ -1761,6 +1761,18 @@
 			"keys": { "playerID": { "member": "player", "object": true } }
 		},
 		{
+			"lua": "ZonePropertyModelRemovedWhileEquipped", "struct": "ZonePropertyModelRemovedWhileEquipped", "callback": true,
+			"keys": { "playerID": { "member": "player", "object": true } }
+		},
+		{
+			"lua": "ZonePropertyModelEquipped", "struct": "ZonePropertyModelEquipped", "callback": true,
+			"keys": { "playerID": { "member": "playerID", "object": true }, "propertyID": { "member": "propertyID", "object": true } }
+		},
+		{
+			"lua": "ZonePropertyModelRotated", "struct": "ZonePropertyModelRotated", "callback": true,
+			"keys": { "playerID": { "member": "playerID", "object": true }, "propertyID": { "member": "propertyID", "object": true } }
+		},
+		{
 			"lua": "GetInventorySize", "struct": "GetInventorySize", "get": true,
 			"keys": {
 				"inventoryType": { "member": "inventoryType" },

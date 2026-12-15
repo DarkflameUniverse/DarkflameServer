@@ -24,6 +24,7 @@
 #include "PetMessages.h"
 #include "BuildingMessages.h"
 #include "RacingMessages.h"
+#include "PropertyMessages.h"
 #include "GeneralUtils.h"
 
 // The enums the glue reads by name (the message headers only declare them)
