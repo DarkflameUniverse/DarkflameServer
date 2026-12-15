@@ -1508,6 +1508,13 @@
 			}
 		},
 		{
+			"lua": "PlayerLaunchpadInteract", "struct": "PlayerLaunchpadInteract", "callback": true,
+			"keys": {
+				"senderID": { "member": "senderID", "object": true },
+				"targetID": { "member": "targetID", "object": true }
+			}
+		},
+		{
 			"lua": "RebuildNotifyState", "struct": "RebuildNotifyState", "callback": true,
 			"keys": {
 				"iState": { "member": "state" },

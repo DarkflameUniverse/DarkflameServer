@@ -173,6 +173,15 @@ namespace GameMessages {
 		std::u16string title{};
 		std::u16string titleParams{}; // name-value (LDF) text, as bodyParams
 	};
+
+	// Server only, to the player: the player used a rocket launchpad (senderID: the pad, targetID: the player), sent
+	// when the pad is used, before its launch checks. Scripts listening on the player end their activities with it
+	// (the foot races).
+	struct PlayerLaunchpadInteract : public GameMsg {
+		PlayerLaunchpadInteract() : GameMsg(MessageType::Game::PLAYER_LAUNCHPAD_INTERACT) {}
+		LWOOBJID senderID{};
+		LWOOBJID targetID{};
+	};
 }
 
 #endif // ZONEMESSAGES_H

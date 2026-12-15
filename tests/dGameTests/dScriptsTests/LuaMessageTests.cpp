@@ -21,6 +21,8 @@
 #include "RacingMessages.h"
 #include "PropertyMessages.h"
 #include "ProjectilePhysicsComponent.h"
+#include "RocketLaunchpadControlComponent.h"
+#include "ZoneMessages.h"
 #include "CDCurrencyTableTable.h"
 #include "MovementAIComponent.h"
 #include "CombatMessages.h"
@@ -4346,4 +4348,22 @@ self:Use{}
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	// The second has no user: nothing is used
 	EXPECT_EQ(object->GetVar<std::u16string>(u"used"), u"truetruetrue;");
+}
+
+// PlayerLaunchpadInteract: using a launchpad tells the player first (the pad as sender), so a script listening on the
+// player (the foot races) hears it even when the pad then doesn't launch (no rocket here)
+TEST_F(LuaMessageTests, LaunchpadUseTellsThePlayer) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE RocketLaunchpadControlComponent (id INTEGER, targetZone INTEGER, defaultZoneID INTEGER, targetScene TEXT, altLandingPrecondition TEXT, altLandingSpawnPointName TEXT, gmLevel INTEGER, useLaunchPrecondition INTEGER, launchPrecondition TEXT);");
+	object->AddComponent<RocketLaunchpadControlComponent>(-1);
+	auto* const script = Attach("L_FootRace", R"(
+function notifyPlayerLaunchpadInteract(self, other, msg)
+	self:SetVar("pad", tostring(msg.senderID:GetID() == self:GetID()) .. tostring(msg.targetID:GetID() == other:GetID()))
+end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, "self:SendLuaNotificationRequest{ requestTarget = GAMEOBJ:GetObjectByID('1152921504606847072'), messageName = \"PlayerLaunchpadInteract\" }\n");
+	object->OnUse(player.get());
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"pad"), u"truetrue");
 }

@@ -202,6 +202,12 @@ bool RocketLaunchpadControlComponent::ZonePlayer(Entity& player, const SystemAdd
 bool RocketLaunchpadControlComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
 	if (event.msg.IsMissionChoice()) return false;
 	auto* const originator = event.user;
+	// The player hears of the pad first, whatever the pad does next
+	GameMessages::PlayerLaunchpadInteract interact;
+	interact.target = originator->GetObjectID();
+	interact.senderID = m_Parent->GetObjectID();
+	interact.targetID = originator->GetObjectID();
+	originator->HandleMsg(interact);
 	// If we are have the property or the LUP component, we don't want to immediately launch
 	// instead we let their OnUse handlers do their things
 	// which components of an Object have their OnUse called when using them

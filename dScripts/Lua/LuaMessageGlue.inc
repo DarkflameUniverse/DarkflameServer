@@ -2741,6 +2741,14 @@ namespace {
 		GameMessages::Use m;
 		return Lua::Messages::SendFromLua(L, m, &ReadUse, Lua::Messages::Route::SERVER);
 	}
+	void PushPlayerLaunchpadInteract(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::PlayerLaunchpadInteract&>(base);
+		lua_createtable(L, 0, 2);
+		Lua::Glue::PushObject(L, m.senderID);
+		lua_setfield(L, -2, "senderID");
+		Lua::Glue::PushObject(L, m.targetID);
+		lua_setfield(L, -2, "targetID");
+	}
 	void PushRebuildNotifyState(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::RebuildNotifyState>&>(base);
 		const auto& m = e.msg;
@@ -3790,6 +3798,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::GET_ACTIVITY_POINTS, "onGetActivityPoints", &PushGetActivityPoints, &AnswerGetActivityPoints },
 		{ MessageType::Game::REQUEST_ACTIVITY_EXIT, "onRequestActivityExit", &PushRequestActivityExit },
 		{ MessageType::Game::REQUEST_USE, "onUse", &PushUse },
+		{ MessageType::Game::PLAYER_LAUNCHPAD_INTERACT, "onPlayerLaunchpadInteract", &PushPlayerLaunchpadInteract },
 		{ MessageType::Game::REBUILD_NOTIFY_STATE, "onRebuildNotifyState", &PushRebuildNotifyState },
 		{ MessageType::Game::PLAYER_LOADED, "onPlayerLoaded", &PushPlayerLoaded },
 		{ MessageType::Game::FIRE_EVENT_SERVER_SIDE, "onFireEventServerSide", &PushFireEventServerSide },
