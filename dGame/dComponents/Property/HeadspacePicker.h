@@ -26,8 +26,8 @@ namespace GameMessages {
  * to the player: identifier HomeSpaceCustomizationConfirmed, iButton 1 (OK) or 0 (Cancel), userData the chosen
  * map ID.
  *
- * It is shown by a Headspace's launcher to a player who has no Headspace yet, and by the plaque vendor of an unclaimed
- * Headspace. The object that showed it acts on the answer (Answer).
+ * It is shown by a Headspace's launcher to a player who has no Headspace yet. The object that showed it acts on the
+ * answer (Answer).
  */
 namespace HeadspacePicker {
 	constexpr std::string_view StartMessage = "StartHomeSpaceCustomization";
@@ -63,7 +63,7 @@ namespace HeadspacePicker {
 	bool OwnsHeadspace(LWOCLONEID cloneId);
 
 	/**
-	 * Opens the window for player on behalf of source (a Headspace launcher or plaque vendor), `first` first. The
+	 * Opens the window for player on behalf of source (a Headspace launcher), `first` first. The
 	 * player's CharacterComponent remembers what was offered for the answer. False, and nothing is sent, when there is
 	 * no Headspace map to offer.
 	 */

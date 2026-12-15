@@ -298,20 +298,6 @@ public:
 	// PropertyReputationRules.h). Only the property this world is for follows its visitors.
 	void Run(float deltaTime) override;
 
-	// A Headspace (PropertyTemplate type 3) nobody owns gets its plaque vendor, so it can be rented (ShowHeadspaceVendor)
-	void Startup() override;
-
-	/**
-	 * A Headspace has no zone script to put up the plaque vendor (9628) the property worlds' scripts show while nobody
-	 * owns the property: the plaque does, where it stands, in the same PropertyVendor group, and takes it down when the
-	 * Headspace is rented (RemoveHeadspaceVendor). Nothing happens on any other property or when the world already has
-	 * a vendor.
-	 */
-	void ShowHeadspaceVendor();
-	void RemoveHeadspaceVendor();
-	LWOOBJID GetHeadspaceVendor() const noexcept { return headspaceVendor; }
-	static constexpr LOT HeadspaceVendorLot = 9628;
-
 	// The minute's work when `now` is a minute after the last: who is visiting, what they earned and what is written
 	void TickReputation(std::chrono::steady_clock::time_point now);
 
@@ -333,9 +319,6 @@ public:
 	// Players in build mode here now
 	size_t GetBuilderCount() const noexcept { return builders.size(); }
 private:
-	// The plaque vendor ShowHeadspaceVendor put up
-	LWOOBJID headspaceVendor = LWOOBJID_EMPTY;
-
 	// Sends the property's data to one player; a player who can build is told they own it, which is the client's only
 	// check before editing (the owner's name stays the owner's)
 	void SendPropertyData(const Entity& player, const GameMessages::DownloadPropertyData& message);

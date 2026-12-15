@@ -14,7 +14,6 @@
 #include "Logger.h"
 #include "PropertyEntranceComponent.h"
 #include "PropertyTemplateRules.h"
-#include "PropertyVendorComponent.h"
 #include "dZoneManager.h"
 
 #include <algorithm>
@@ -120,9 +119,5 @@ void HeadspacePicker::Answer(Entity& player, const LWOOBJID source, const std::o
 	if (!sourceEntity) return;
 	LOG("Player %llu answered the Headspace picker of %llu: %s", player.GetObjectID(), source, chosen ? std::to_string(*chosen).c_str() : "cancel");
 
-	if (auto* const entrance = sourceEntity->GetComponent<PropertyEntranceComponent>()) {
-		entrance->OnHeadspacePicked(player, chosen);
-	} else if (auto* const vendor = sourceEntity->GetComponent<PropertyVendorComponent>()) {
-		vendor->OnHeadspacePicked(player, chosen);
-	}
+	if (auto* const entrance = sourceEntity->GetComponent<PropertyEntranceComponent>()) entrance->OnHeadspacePicked(player, chosen);
 }

@@ -1,7 +1,5 @@
 #pragma once
 
-#include <optional>
-
 #include "Entity.h"
 #include "Component.h"
 #include "eReplicaComponentType.h"
@@ -61,11 +59,4 @@ public:
 	// asks for nothing here.
 	bool MayRent(Entity& player) const;
 
-	// Whether this is the plaque vendor of an unclaimed Headspace (PropertyManagementComponent::ShowHeadspaceVendor)
-	bool IsHeadspaceVendor() const;
-
-	// The Headspace picker this vendor showed was answered. The Headspace the player stands in opens the rental window
-	// as using the vendor does elsewhere; another one sends the player to their own instance of it. A Cancel does
-	// nothing.
-	void OnHeadspacePicked(Entity& player, std::optional<LWOMAPID> chosen);
 };

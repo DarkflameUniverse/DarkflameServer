@@ -11,8 +11,6 @@
 #include "Game.h"
 #include "Logger.h"
 #include "PropertyManagementComponent.h"
-#include "HeadspacePicker.h"
-#include "CharacterComponent.h"
 #include "UserManager.h"
 #include "Mission.h"
 #include "MissionComponent.h"
@@ -47,9 +45,6 @@ bool PropertyVendorComponent::OnRequestUse(GameMessages::RequestUseEvent& event)
 	OnQueryPropertyData(originator, originator->GetSystemAddress());
 
 	if (PropertyManagementComponent::Instance()->GetOwnerId() == LWOOBJID_EMPTY) {
-		// A Headspace's vendor lets the player pick which Headspace first (this one comes first in the picker)
-		if (IsHeadspaceVendor() && HeadspacePicker::Show(*originator, *m_Parent, Game::zoneManager->GetZoneID().GetMapID())) return true;
-
 		LOG("Property vendor opening!");
 
 		GameMessages::OpenPropertyVendor msg;
@@ -59,29 +54,6 @@ bool PropertyVendorComponent::OnRequestUse(GameMessages::RequestUseEvent& event)
 		return true;
 	}
 	return true;
-}
-
-bool PropertyVendorComponent::IsHeadspaceVendor() const {
-	const auto* const property = PropertyManagementComponent::Instance();
-	return property && property->GetHeadspaceVendor() == m_Parent->GetObjectID();
-}
-
-void PropertyVendorComponent::OnHeadspacePicked(Entity& player, const std::optional<LWOMAPID> chosen) {
-	if (!chosen) return;
-	const auto* const property = PropertyManagementComponent::Instance();
-	if (!property || property->GetOwnerId() != LWOOBJID_EMPTY) return;
-
-	if (*chosen == Game::zoneManager->GetZoneID().GetMapID()) {
-		GameMessages::OpenPropertyVendor msg;
-		msg.target = m_Parent->GetObjectID();
-		msg.Send(player.GetSystemAddress());
-		return;
-	}
-
-	const auto* const character = player.GetCharacter();
-	const auto* const characterComponent = player.GetComponent<CharacterComponent>();
-	if (!character || !characterComponent) return;
-	characterComponent->SendToZone(*chosen, character->GetPropertyCloneID());
 }
 
 void PropertyVendorComponent::OnQueryPropertyData(Entity* originator, const SystemAddress& sysAddr) {

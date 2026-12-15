@@ -13,7 +13,6 @@
 #include "EntityManager.h"
 #include "HeadspacePicker.h"
 #include "PropertyEntranceComponent.h"
-#include "PropertyVendorComponent.h"
 
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 
@@ -242,15 +241,4 @@ TEST_F(HeadspacePickerAnswerTests, HeadspaceEntrance) {
 	EXPECT_EQ(headspaceEntrance->GetMapID(), 334);
 	EXPECT_TRUE(headspaceEntrance->IsHeadspaceEntrance());
 	EXPECT_FALSE(agEntrance->IsHeadspaceEntrance());
-}
-
-// Only the vendor an unclaimed Headspace's plaque put up shows the picker
-TEST_F(HeadspacePickerAnswerTests, NotAHeadspaceVendorWithoutItsPlaque) {
-	info.lot = 9628;
-	Entity vendorEntity(SOURCE, info);
-	auto* const vendor = vendorEntity.AddComponent<PropertyVendorComponent>(-1);
-	EXPECT_FALSE(vendor->IsHeadspaceVendor());
-	// a Cancel, or a choice with no property here, does nothing
-	vendor->OnHeadspacePicked(*entity, std::nullopt);
-	vendor->OnHeadspacePicked(*entity, LWOMAPID{ 334 });
 }
