@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 
 #include "dCommonVars.h"
 #include "HotPropertySlots.h"
@@ -26,6 +27,17 @@ namespace PropertyRent {
 	// Charge the rent of every property the player owns that is due (a few seconds after their character loads, so
 	// the client shows the coins and the mail), and make unpaid ones private once the grace period is over
 	void OnOwnerLoaded(Entity* player);
+
+	/**
+	 * What claiming a property of this world costs a player with `coins` now, as their first rent: PAID with the first
+	 * period's charge and the next due date, UNPAID when they can't pay it, NOT_DUE when the world is free or rent is
+	 * off.
+	 */
+	PropertyRentRules::Decision DecideClaim(uint32_t mapId, int64_t coins);
+
+	// A claim was made after DecideClaim: a PAID decision's charge is taken and the property's next rent set, as when
+	// rent is charged on loading
+	void ApplyClaim(Entity& player, LWOOBJID propertyId, uint32_t mapId, const std::string& propertyName, const PropertyRentRules::Decision& decision);
 
 	// Whether the property's rent is overdue, so it has to stay private
 	bool IsOverdue(LWOOBJID propertyId, uint32_t mapId);

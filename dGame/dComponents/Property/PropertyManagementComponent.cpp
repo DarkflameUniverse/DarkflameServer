@@ -146,6 +146,32 @@ void PropertyManagementComponent::OnPlayerLoaded(Entity& player) {
 	IsBestFriend(player.GetObjectID());
 }
 
+bool PropertyManagementComponent::IsHeadspace() const {
+	if (templateId == 0) return false;
+	const auto propertyTemplate = CDClientManager::GetTable<CDPropertyTemplateTable>()->GetByMapID(Game::zoneManager->GetZoneID().GetMapID());
+	return PropertyTemplateRules::IsHeadspace(propertyTemplate.type);
+}
+
+void PropertyManagementComponent::OnPlayerArriving(Entity& player) {
+	if (owner != LWOOBJID_EMPTY || frozen || !IsHeadspace()) return;
+	const auto* const character = player.GetCharacter();
+	const auto* const characterComponent = player.GetComponent<CharacterComponent>();
+	const auto& worldId = Game::zoneManager->GetZoneID();
+	// Only the player whose property clone this instance is claims it (as Claim requires)
+	if (!character || !characterComponent || character->GetPropertyCloneID() != worldId.GetCloneID()) return;
+
+	// The template's price and rent period, as the rent system takes them
+	const auto mapId = worldId.GetMapID();
+	const auto cost = PropertyRent::DecideClaim(mapId, characterComponent->GetCoins());
+	if (cost.outcome == PropertyRentRules::eOutcome::UNPAID) {
+		LOG("Headspace %u not claimed by %llu: they can't pay its rent", mapId, player.GetObjectID());
+		return;
+	}
+	if (!Claim(player.GetObjectID())) return;
+	PropertyRent::ApplyClaim(player, propertyId, mapId, propertyName, cost);
+	LOG("Headspace %u claimed by %llu on their first entry for %lld coins", mapId, player.GetObjectID(), cost.charge);
+}
+
 bool PropertyManagementComponent::MsgPlayerExit(GameMessages::PlayerExit& msg) {
 	if (msg.player) OnPlayerRemoved(*msg.player);
 	return false;

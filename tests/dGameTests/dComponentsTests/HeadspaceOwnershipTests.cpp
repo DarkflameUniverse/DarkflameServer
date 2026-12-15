@@ -1,0 +1,299 @@
+// A Headspace (the world's PropertyTemplate row has type 3) has no vendor: the first entry of the player whose property
+// clone the instance is claims it. With rent on, the claim pays the template's first rent as the rent system takes it.
+#include "GameDependencies.h"
+#include <gtest/gtest.h>
+
+#include <ctime>
+#include <map>
+#include <utility>
+
+#include "CDClientDatabase.h"
+#include "CDClientManager.h"
+#include "CDPropertyTemplateTable.h"
+#include "Character.h"
+#include "CharacterComponent.h"
+#include "Entity.h"
+#include "EntityManager.h"
+#include "PlayerManager.h"
+#include "PropertyManagementComponent.h"
+#include "PropertyMessages.h"
+#include "PropertyRentRules.h"
+#include "User.h"
+#include "dConfig.h"
+#include "eLootSourceType.h"
+#include "ePropertyPrivacyOption.h"
+
+#include "dGameMessagesTests/GameMessageTestUtils.h"
+
+using namespace GameMessageTestUtils;
+
+namespace {
+	// The properties table, by (map, clone)
+	class PropertyDatabase : public TestSQLDatabase {
+	public:
+		std::map<std::pair<LWOMAPID, LWOCLONEID>, IProperty::Info> properties;
+		std::map<LWOOBJID, LWOCLONEID> characterClones;
+		std::vector<std::pair<LWOOBJID, int32_t>> privacyWrites;
+		uint32_t insertedTemplate{};
+		// property id: the rent paid and when the next is due
+		std::map<LWOOBJID, std::pair<int64_t, int64_t>> rents;
+
+		void SetPropertyRent(const LWOOBJID propertyId, const int64_t amount, const int64_t due) override { rents[propertyId] = { amount, due }; }
+
+		std::optional<IProperty::Info> GetPropertyInfo(const LWOMAPID mapId, const LWOCLONEID cloneId) override {
+			const auto it = properties.find({ mapId, cloneId });
+			if (it == properties.end()) return std::nullopt;
+			return it->second;
+		}
+		std::optional<IProperty::Info> GetPropertyInfo(const LWOOBJID id) override {
+			for (const auto& [key, info] : properties) if (info.id == id) return info;
+			return std::nullopt;
+		}
+		void InsertNewProperty(const IProperty::Info& info, const uint32_t templateId, const LWOZONEID& zoneId) override {
+			auto stored = info;
+			stored.zoneId = zoneId.GetMapID();
+			stored.privacyOption = 0;
+			properties[{ zoneId.GetMapID(), zoneId.GetCloneID() }] = stored;
+			insertedTemplate = templateId;
+		}
+		void SetPropertyPrivacy(const LWOOBJID propertyId, const int32_t privacyOption) override {
+			privacyWrites.emplace_back(propertyId, privacyOption);
+			for (auto& [key, info] : properties) if (info.id == propertyId) info.privacyOption = privacyOption;
+		}
+		void UpdatePropertyModerationInfo(const IProperty::Info& info) override {
+			for (auto& [key, stored] : properties) if (stored.id == info.id) stored.privacyOption = info.privacyOption;
+		}
+		std::optional<ICharInfo::Info> GetCharacterInfo(const LWOOBJID id) override {
+			const auto it = characterClones.find(id);
+			if (it == characterClones.end()) return std::nullopt;
+			ICharInfo::Info info;
+			info.id = id;
+			info.name = "player";
+			info.cloneId = it->second;
+			return info;
+		}
+		IObjectIdTracker::Range GetPersistentIdRange() override { return { .minID = 0x1000, .maxID = 0x2000 }; }
+	};
+}
+
+class HeadspaceOwnershipTests : public GameDependenciesTest {
+protected:
+	// The test world is map 1, clone 0
+	static constexpr LWOOBJID PLAQUE = 0x0000400000000007LL;
+	static constexpr LWOOBJID PLAYER_ID = 0x1000000000000001LL;
+	static constexpr uint32_t TEMPLATE = 25299;
+
+	struct Player {
+		std::unique_ptr<User> user;
+		std::unique_ptr<Character> character;
+		std::unique_ptr<Entity> entity;
+	};
+
+	PropertyDatabase* db{};
+	std::unique_ptr<Entity> plaque;
+	std::vector<std::unique_ptr<Player>> players;
+
+	void SetUp() override {
+		SetUpDependencies();
+		db = new PropertyDatabase();
+		Database::_setDatabase(db);
+		CDClientDatabase::Connect(":memory:");
+		CDClientDatabase::ExecuteDML("CREATE TABLE PropertyTemplate (id INTEGER, mapID INTEGER, path TEXT, spawnName TEXT, minimumPrice INTEGER, rentDuration INTEGER, durationType INTEGER, reputationPerMinute INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE PropertyEntranceComponent (mapID INTEGER, propertyName TEXT);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+		CDClientDatabase::ExecuteDML("CREATE TABLE PlayerFlags (id INTEGER, SessionOnly INTEGER, OnlySetByServer INTEGER, SessionZoneOnly INTEGER);");
+		// The local Headspace rows: price 1 for 29999 days
+		CDClientDatabase::ExecuteDML("INSERT INTO PropertyTemplate VALUES (25299, 1, '', 'spawn', 1, 29999, 1, 1);");
+		SetRent(false);
+	}
+
+	void TearDown() override {
+		for (auto& player : players) {
+			PlayerManager::RemovePlayer(player->entity.get());
+			Game::entityManager->_removeEntity(player->entity->GetObjectID());
+			player->entity->SetCharacter(nullptr);
+		}
+		players.clear();
+		plaque.reset();
+		CDClientManager::GetEntriesMutable<CDPropertyTemplateTable>().clear();
+		TearDownDependencies();
+	}
+
+	static void SetTemplateType(const uint32_t type) {
+		CDPropertyTemplate row{};
+		row.id = TEMPLATE;
+		row.mapID = 1;
+		row.type = type;
+		row.sizecode = 2;
+		CDClientManager::GetEntriesMutable<CDPropertyTemplateTable>().push_back(row);
+	}
+
+	PropertyManagementComponent* MakePlaque() {
+		plaque.reset();
+		info.lot = 3315;
+		info.settings.Insert<std::u16string>(u"propertyName", u"homespace");
+		plaque = std::make_unique<Entity>(PLAQUE, info);
+		info.settings = {};
+		return plaque->AddComponent<PropertyManagementComponent>(-1);
+	}
+
+	// A player whose property clone is cloneId (this world is clone 0)
+	Entity& Join(const LWOOBJID id, const LWOCLONEID cloneId) {
+		db->characterClones[id] = cloneId;
+		auto& player = *players.emplace_back(std::make_unique<Player>());
+		info.lot = 1;
+		player.user = std::make_unique<User>(ClientAddress(), "player", "key");
+		player.character = std::make_unique<Character>(id, player.user.get());
+		player.character->UpdateFromDatabase();
+		player.entity = std::make_unique<Entity>(id, info);
+		player.entity->SetCharacter(player.character.get());
+		player.character->SetEntity(player.entity.get());
+		player.entity->AddComponent<CharacterComponent>(-1, player.character.get(), ClientAddress())->InitializeStatisticsFromString("");
+		Game::entityManager->_addEntity(player.entity.get());
+		PlayerManager::AddPlayer(player.entity.get());
+		return *player.entity;
+	}
+
+	dServerMock& Server() { return *static_cast<dServerMock*>(Game::server); }
+
+	static void SetRent(const bool on) { Game::config->SetDatabaseValues({ { "property_rent_enabled", on ? "1" : "0" } }, {}); }
+	static int64_t Coins(Entity& player) { return player.GetComponent<CharacterComponent>()->GetCoins(); }
+	static void SetCoins(Entity& player, const int64_t coins) { player.GetComponent<CharacterComponent>()->SetCoins(coins, eLootSourceType::NONE); }
+};
+
+// The owner's first entry claims it: their property, private, of this world's template and clone
+TEST_F(HeadspaceOwnershipTests, FirstEntryOfTheOwnerClaimsIt) {
+	SetTemplateType(3);
+	auto* const property = MakePlaque();
+	EXPECT_TRUE(property->IsHeadspace());
+	auto& player = Join(PLAYER_ID, 0);
+
+	property->OnPlayerArriving(player);
+	EXPECT_EQ(property->GetOwnerId(), PLAYER_ID);
+	EXPECT_EQ(property->GetPrivacyOption(), PropertyPrivacyOption::Private);
+	const auto saved = db->GetPropertyInfo(LWOMAPID{ 1 }, LWOCLONEID{ 0 });
+	ASSERT_TRUE(saved.has_value());
+	EXPECT_EQ(saved->ownerId, player.GetCharacter()->GetID());
+	EXPECT_EQ(saved->cloneId, 0u);
+	EXPECT_EQ(saved->privacyOption, static_cast<int32_t>(PropertyPrivacyOption::Private));
+	EXPECT_EQ(db->insertedTemplate, TEMPLATE);
+
+	// Arriving again changes nothing
+	const auto id = property->GetId();
+	property->OnPlayerArriving(player);
+	EXPECT_EQ(property->GetId(), id);
+	EXPECT_EQ(db->properties.size(), 1u);
+}
+
+// The property data the plaque then gives names them the owner, so build mode is open to them straight away
+TEST_F(HeadspaceOwnershipTests, PropertyDataNamesTheOwner) {
+	SetTemplateType(3);
+	auto* const property = MakePlaque();
+	auto& player = Join(PLAYER_ID, 0);
+	property->OnPlayerArriving(player);
+
+	Server().ClearSentPackets();
+	// to every player here (only them)
+	property->OnQueryPropertyData(&player, UNASSIGNED_SYSTEM_ADDRESS);
+	const auto sent = SentGameMessages<GameMessages::DownloadPropertyData>(Server().GetSentPackets());
+	ASSERT_EQ(sent.size(), 1u);
+	EXPECT_EQ(sent[0].ownerId, PLAYER_ID);
+	EXPECT_EQ(sent[0].propertyType, 3u);
+	EXPECT_EQ(sent[0].accessType, static_cast<uint8_t>(PropertyPrivacyOption::Private));
+	EXPECT_EQ(sent[0].rent, 0);
+	EXPECT_EQ(sent[0].rentDuration, 0);
+	EXPECT_TRUE(property->CanBuild(player));
+}
+
+// Saved and loaded: the next instance of the Headspace loads the claim
+TEST_F(HeadspaceOwnershipTests, ClaimRoundTrips) {
+	SetTemplateType(3);
+	auto& player = Join(PLAYER_ID, 0);
+	auto* property = MakePlaque();
+	property->OnPlayerArriving(player);
+	const auto id = property->GetId();
+
+	property = MakePlaque();
+	EXPECT_EQ(property->GetOwnerId(), PLAYER_ID);
+	EXPECT_EQ(property->GetId(), id);
+	EXPECT_EQ(property->GetPrivacyOption(), PropertyPrivacyOption::Private);
+	// Already owned: arriving claims nothing more
+	property->OnPlayerArriving(player);
+	EXPECT_EQ(db->properties.size(), 1u);
+}
+
+// Someone on another player's clone claims nothing
+TEST_F(HeadspaceOwnershipTests, OtherClonesClaimNothing) {
+	SetTemplateType(3);
+	auto* const property = MakePlaque();
+	auto& visitor = Join(PLAYER_ID, 42);
+	property->OnPlayerArriving(visitor);
+	EXPECT_EQ(property->GetOwnerId(), LWOOBJID_EMPTY);
+	EXPECT_TRUE(db->properties.empty());
+}
+
+// A normal property is still rented from its vendor
+TEST_F(HeadspaceOwnershipTests, NormalPropertiesAreNotClaimedOnEntry) {
+	SetTemplateType(0);
+	auto* const property = MakePlaque();
+	EXPECT_FALSE(property->IsHeadspace());
+	auto& player = Join(PLAYER_ID, 0);
+	property->OnPlayerArriving(player);
+	EXPECT_EQ(property->GetOwnerId(), LWOOBJID_EMPTY);
+	EXPECT_TRUE(db->properties.empty());
+}
+
+// Rent on: the claim pays the template's minimumPrice (1) and the next rent is due rentDuration x durationType later
+// (29999 periods of durationType 1, which the rent system reads as days)
+TEST_F(HeadspaceOwnershipTests, TheClaimPaysTheTemplatesFirstRent) {
+	SetRent(true);
+	SetTemplateType(3);
+	auto* const property = MakePlaque();
+	auto& player = Join(PLAYER_ID, 0);
+	SetCoins(player, 10);
+
+	const auto before = static_cast<int64_t>(std::time(nullptr));
+	property->OnPlayerArriving(player);
+	EXPECT_EQ(property->GetOwnerId(), PLAYER_ID);
+	EXPECT_EQ(Coins(player), 9);
+	ASSERT_EQ(db->rents.count(property->GetId()), 1u);
+	const auto [paid, due] = db->rents.at(property->GetId());
+	EXPECT_EQ(paid, 1);
+	EXPECT_GE(due, before + 29999LL * PropertyRentRules::DAY);
+	EXPECT_LE(due, static_cast<int64_t>(std::time(nullptr)) + 29999LL * PropertyRentRules::DAY);
+}
+
+// Rent on and no coins: nothing is claimed or taken
+TEST_F(HeadspaceOwnershipTests, APlayerWhoCantPayClaimsNothing) {
+	SetRent(true);
+	SetTemplateType(3);
+	auto* const property = MakePlaque();
+	auto& player = Join(PLAYER_ID, 0);
+	SetCoins(player, 0);
+
+	property->OnPlayerArriving(player);
+	EXPECT_EQ(property->GetOwnerId(), LWOOBJID_EMPTY);
+	EXPECT_TRUE(db->properties.empty());
+	EXPECT_TRUE(db->rents.empty());
+	EXPECT_EQ(Coins(player), 0);
+
+	// With the coins, the next entry claims it
+	SetCoins(player, 1);
+	property->OnPlayerArriving(player);
+	EXPECT_EQ(property->GetOwnerId(), PLAYER_ID);
+	EXPECT_EQ(Coins(player), 0);
+}
+
+// Rent off: every property is free, so is the claim
+TEST_F(HeadspaceOwnershipTests, RentOffTheClaimIsFree) {
+	SetRent(false);
+	SetTemplateType(3);
+	auto* const property = MakePlaque();
+	auto& player = Join(PLAYER_ID, 0);
+	SetCoins(player, 0);
+
+	property->OnPlayerArriving(player);
+	EXPECT_EQ(property->GetOwnerId(), PLAYER_ID);
+	EXPECT_EQ(Coins(player), 0);
+	EXPECT_TRUE(db->rents.empty());
+}

@@ -1109,6 +1109,8 @@ void LoadPlayer(const SystemAddress& sysAddr) {
 			// Contraband is flagged (and removed if its entry says so) before the character is saved and sent
 			Contraband::CheckOnLoad(player);
 			PropertyRent::OnOwnerLoaded(player);
+			// The owner's first entry to their Headspace claims it, before the world is sent to them
+			if (auto* const property = PropertyManagementComponent::Instance()) property->OnPlayerArriving(*player);
 
 			// Update the characters xml to ensure the update above is not only saved, but so the client picks up on the changes.
 			c->SaveXMLToDatabase();

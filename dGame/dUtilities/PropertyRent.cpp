@@ -52,6 +52,18 @@ namespace {
 
 	std::string Days(int64_t seconds) { return std::to_string(seconds / PropertyRentRules::DAY) + " days"; }
 
+	// Takes a paid period's rent from the player and moves the property's next rent on, with the mail that says so
+	void Pay(Entity* player, const Character& character, CharacterComponent& characterComponent, const LWOOBJID propertyId, const std::string& propertyName,
+		const PropertyRentRules::Decision& decision, const int64_t periodSeconds) {
+		const auto name = propertyName.empty() ? "your property" : propertyName;
+		characterComponent.SetCoins(characterComponent.GetCoins() - decision.charge, eLootSourceType::PROPERTY);
+		Database::Get()->SetPropertyRent(propertyId, decision.charge, decision.newDue);
+		DashboardNotify::Changed("properties", propertyId);
+		LOG("Charged %lld coins rent for property %llu of %llu:%s", decision.charge, propertyId, character.GetID(), character.GetName().c_str());
+		Mail::SendMail(player, "Rent paid", "You paid " + Coins(decision.charge) + " rent for " + name + ". The next rent is due in " +
+			Days(periodSeconds) + "; it is taken from your coins when you log in.", LOT_NULL, 0);
+	}
+
 	void Charge(LWOOBJID playerId) {
 		auto* player = Game::entityManager->GetEntity(playerId);
 		auto* character = player ? player->GetCharacter() : nullptr;
@@ -68,12 +80,7 @@ namespace {
 			case PropertyRentRules::eOutcome::NOT_DUE:
 				break;
 			case PropertyRentRules::eOutcome::PAID:
-				characterComponent->SetCoins(characterComponent->GetCoins() - decision.charge, eLootSourceType::PROPERTY);
-				Database::Get()->SetPropertyRent(property.id, decision.charge, decision.newDue);
-				DashboardNotify::Changed("properties", property.id);
-				LOG("Charged %lld coins rent for property %llu of %llu:%s", decision.charge, property.id, character->GetID(), character->GetName().c_str());
-				Mail::SendMail(player, "Rent paid", "You paid " + Coins(decision.charge) + " rent for " + name + ". The next rent is due in " +
-					Days(rate->periodSeconds) + "; it is taken from your coins when you log in.", LOT_NULL, 0);
+				Pay(player, *character, *characterComponent, property.id, property.name, decision, rate->periodSeconds);
 				break;
 			case PropertyRentRules::eOutcome::UNPAID: {
 				const bool firstTime = property.rentDue != decision.newDue;
@@ -120,6 +127,21 @@ namespace PropertyRent {
 		if (!player || !Enabled()) return;
 		const auto playerId = player->GetObjectID();
 		player->AddCallbackTimer(5.0f, [playerId]() { Charge(playerId); });
+	}
+
+	PropertyRentRules::Decision DecideClaim(const uint32_t mapId, const int64_t coins) {
+		if (!Enabled()) return { PropertyRentRules::eOutcome::NOT_DUE, 0, 0, false };
+		// Never charged yet: the first period is due now
+		return PropertyRentRules::Decide(RateFor(mapId), 0, Now(), coins, GraceSeconds());
+	}
+
+	void ApplyClaim(Entity& player, const LWOOBJID propertyId, const uint32_t mapId, const std::string& propertyName, const PropertyRentRules::Decision& decision) {
+		if (decision.outcome != PropertyRentRules::eOutcome::PAID) return;
+		const auto* const character = player.GetCharacter();
+		auto* const characterComponent = player.GetComponent<CharacterComponent>();
+		const auto rate = RateFor(mapId);
+		if (!character || !characterComponent || !rate) return;
+		Pay(&player, *character, *characterComponent, propertyId, propertyName, decision, rate->periodSeconds);
 	}
 
 	bool IsOverdue(LWOOBJID propertyId, uint32_t mapId) {

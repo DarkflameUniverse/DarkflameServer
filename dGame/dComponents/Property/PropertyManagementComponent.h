@@ -45,6 +45,19 @@ public:
 	// A player finished loading into this world: looks up whether they are a best friend of the owner
 	void OnPlayerLoaded(Entity& player);
 
+	// Whether this world's property is a Headspace (its PropertyTemplate row has type 3)
+	bool IsHeadspace() const;
+
+	/**
+	 * A player arrives in this world, before it is sent to them. A Headspace has no vendor to rent it from: the first
+	 * entry of the player whose property clone this instance is claims it for them, and the property data they then
+	 * ask for already names them the owner. With rent on, the claim pays the first rent of the template (its
+	 * minimumPrice, for rentDuration x durationType) as PropertyRent charges it; a player who can't pay claims
+	 * nothing. Nothing happens on any other property, on a Headspace that has an owner, or for a player on someone
+	 * else's clone.
+	 */
+	void OnPlayerArriving(Entity& player);
+
 	// A player left this world: ends their building and updates who else can build
 	void OnPlayerRemoved(Entity& player);
 	bool MsgPlayerExit(GameMessages::PlayerExit& msg);
