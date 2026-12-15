@@ -18,6 +18,7 @@
 #include "PropertyManagementComponent.h"
 #include "PropertyMessages.h"
 #include "PropertyRentRules.h"
+#include "PropertyVendorComponent.h"
 #include "User.h"
 #include "dConfig.h"
 #include "eLootSourceType.h"
@@ -295,5 +296,75 @@ TEST_F(HeadspaceOwnershipTests, RentOffTheClaimIsFree) {
 	property->OnPlayerArriving(player);
 	EXPECT_EQ(property->GetOwnerId(), PLAYER_ID);
 	EXPECT_EQ(Coins(player), 0);
+	EXPECT_TRUE(db->rents.empty());
+}
+
+// Renting a normal property at its vendor pays the first rent then, as a Headspace claim does
+class PropertyRentalTests : public HeadspaceOwnershipTests {
+protected:
+	static constexpr LWOOBJID VENDOR = 0x0000400000112233LL;
+	std::unique_ptr<Entity> vendorEntity;
+	PropertyVendorComponent* vendor{};
+
+	void SetUp() override {
+		HeadspaceOwnershipTests::SetUp();
+		info.lot = 9628;
+		vendorEntity = std::make_unique<Entity>(VENDOR, info);
+		vendor = vendorEntity->AddComponent<PropertyVendorComponent>(-1);
+	}
+
+	void TearDown() override {
+		vendorEntity.reset();
+		HeadspaceOwnershipTests::TearDown();
+	}
+};
+
+TEST_F(PropertyRentalTests, TheFirstRentIsPaidAtTheVendor) {
+	SetRent(true);
+	SetTemplateType(0);
+	auto* const property = MakePlaque();
+	auto& player = Join(PLAYER_ID, 0);
+	SetCoins(player, 5);
+
+	Server().ClearSentPackets();
+	vendor->OnBuyFromVendor(&player, true, 0, 1);
+	EXPECT_EQ(property->GetOwnerId(), PLAYER_ID);
+	EXPECT_EQ(Coins(player), 4);
+	ASSERT_EQ(db->rents.count(property->GetId()), 1u);
+	EXPECT_EQ(db->rents.at(property->GetId()).first, 1);
+	const auto responses = SentGameMessages<GameMessages::PropertyRentalResponse>(Server().GetSentPackets());
+	ASSERT_EQ(responses.size(), 1u);
+	EXPECT_EQ(responses[0].code, 0u);
+}
+
+// Short of the first rent: code 6, which the vendor shows as "you failed to rent" and UGG_PROPRENT_You_cant_afford_it:
+// clone u32 0, code u32 6, property u64 0, rent due i64 0
+TEST_F(PropertyRentalTests, APlayerWhoCantPayIsToldAtTheVendor) {
+	SetRent(true);
+	SetTemplateType(0);
+	auto* const property = MakePlaque();
+	auto& player = Join(PLAYER_ID, 0);
+	SetCoins(player, 0);
+
+	const auto packets = Capture([&] { vendor->OnBuyFromVendor(&player, true, 0, 1); });
+	ASSERT_EQ(packets.size(), 1u);
+	EXPECT_PACKET_EQ(FromHex(
+		"53 05 00 0c 00 00 00 00 33 22 11 00 00 40 00 00 ee 02 "
+		"00 00 00 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00", 336), FromCapture(packets[0]));
+	EXPECT_EQ(property->GetOwnerId(), LWOOBJID_EMPTY);
+	EXPECT_TRUE(db->properties.empty());
+	EXPECT_EQ(Coins(player), 0);
+}
+
+// Rent off: renting is free, as before
+TEST_F(PropertyRentalTests, RentOffRentingIsFree) {
+	SetRent(false);
+	SetTemplateType(0);
+	auto* const property = MakePlaque();
+	auto& player = Join(PLAYER_ID, 0);
+	SetCoins(player, 0);
+
+	vendor->OnBuyFromVendor(&player, true, 0, 1);
+	EXPECT_EQ(property->GetOwnerId(), PLAYER_ID);
 	EXPECT_TRUE(db->rents.empty());
 }

@@ -11,6 +11,8 @@
 #include "Game.h"
 #include "Logger.h"
 #include "PropertyManagementComponent.h"
+#include "PropertyRent.h"
+#include "CharacterComponent.h"
 #include "UserManager.h"
 #include "Mission.h"
 #include "MissionComponent.h"
@@ -88,10 +90,25 @@ void PropertyVendorComponent::OnBuyFromVendor(Entity* originator, const bool con
 
 	if (PropertyManagementComponent::Instance() == nullptr) return;
 
+	// The first rent is paid when the property is rented
+	const auto* const characterComponent = originator->GetComponent<CharacterComponent>();
+	const auto mapId = Game::zoneManager->GetZoneID().GetMapID();
+	const auto cost = PropertyRent::DecideClaim(mapId, characterComponent ? characterComponent->GetCoins() : 0);
+	if (cost.outcome == PropertyRentRules::eOutcome::UNPAID) {
+		LOG("Player %llu can't pay the rent of %lld coins to rent property %u", originator->GetObjectID(), PropertyRent::RateFor(mapId)->price, mapId);
+		GameMessages::PropertyRentalResponse refused;
+		refused.target = m_Parent->GetObjectID();
+		refused.code = RENTAL_CANT_AFFORD;
+		refused.Send(originator->GetSystemAddress());
+		return;
+	}
+
 	if (PropertyManagementComponent::Instance()->Claim(originator->GetObjectID()) == false) {
 		LOG("FAILED TO CLAIM PROPERTY.  PLAYER ID IS %llu", originator->GetObjectID());
 		return;
 	}
+
+	PropertyRent::ApplyClaim(*originator, PropertyManagementComponent::Instance()->GetId(), mapId, "", cost);
 
 	GameMessages::PropertyRentalResponse msg;
 	msg.target = m_Parent->GetObjectID();
@@ -103,7 +120,7 @@ void PropertyVendorComponent::OnBuyFromVendor(Entity* originator, const bool con
 
 	auto* controller = Game::zoneManager->GetZoneControlObject();
 
-	controller->OnFireEventServerSide(m_Parent, "propertyRented");
+	if (controller) controller->OnFireEventServerSide(m_Parent, "propertyRented");
 
 	PropertyManagementComponent::Instance()->SetOwner(originator);
 

@@ -50,6 +50,8 @@ public:
 	// PropertyRentalResponse code the client shows as "you failed to rent" with UGG_PROPRENT_Dont_have_achievement
 	// (LWOPropertyVendorComponent::onPropertyRentalResponse; 0 is a rented property)
 	static constexpr uint32_t RENTAL_MISSING_ACHIEVEMENT = 9;
+	// The code the client shows with UGG_PROPRENT_You_cant_afford_it: the player can't pay the first rent
+	static constexpr uint32_t RENTAL_CANT_AFFORD = 6;
 
 	// The level's property_required_mission (LWOPropertyVendorComponent::LoadConfigData), 0 without one
 	uint32_t GetRequiredMission() const;
