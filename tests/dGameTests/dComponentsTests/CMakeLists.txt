@@ -1,5 +1,6 @@
 set(DCOMPONENTS_TESTS
 	"WithinBoundsAnswerTests.cpp"
+	"MusicCueTests.cpp"
 	"DeletionRestrictionTests.cpp"
 	"BuffComponentTests.cpp"
 	"ComponentSaveDataTests.cpp"

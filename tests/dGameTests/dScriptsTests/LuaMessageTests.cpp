@@ -28,6 +28,7 @@
 #include "CombatMessages.h"
 #include "MissionMessages.h"
 #include "ObjectMessages.h"
+#include "SoundTriggerComponent.h"
 #include "Spawner.h"
 #include "SpawnerMessages.h"
 #include "dZoneManager.h"
@@ -4400,4 +4401,20 @@ end
 	EXPECT_TRUE(bounds.wasAbleToCheckBounds);
 	EXPECT_EQ(bounds.altMessage, u"MINGAME_LOBBY_DOUBLE_CLICK_MESSAGE");
 	EXPECT_EQ(object->GetVar<std::string>(u"asked"), "1152921504606847074");
+}
+
+// A server script turns music cues on and off at a sound trigger (the NS concert's repeaters and triggers)
+TEST_F(LuaMessageTests, MusicCuesReachTheSoundTrigger) {
+	auto* const sound = other->AddComponent<SoundTriggerComponent>(-1);
+	auto* const script = Attach("L_MusicCue", "");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local trigger = GAMEOBJ:GetObjectByID('1152921504606847074')
+trigger:ActivateNDAudioMusicCue{ m_NDAudioMusicCueName = "Concert_1" }
+trigger:ActivateNDAudioMusicCue{ m_NDAudioMusicCueName = "Concert_2" }
+trigger:DeactivateNDAudioMusicCue{ m_NDAudioMusicCueName = "Concert_1" }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(sound->GetMusicCues().size(), 1u);
+	EXPECT_EQ(sound->GetMusicCues()[0].name, "Concert_2");
 }

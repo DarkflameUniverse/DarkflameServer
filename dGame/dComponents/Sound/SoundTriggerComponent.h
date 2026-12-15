@@ -8,6 +8,11 @@
 
 struct ObjectLoadState;
 
+namespace GameMessages {
+	struct ActivateNDAudioMusicCue;
+	struct DeactivateNDAudioMusicCue;
+}
+
 struct MusicCue {
 	std::string name;
 	uint32_t result;
@@ -70,8 +75,15 @@ public:
 
 	void LoadConfigData() override;
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
+	// A cue turned on again counts up; turning it off takes it out. Either change is serialized.
 	void ActivateMusicCue(const std::string& name, float bordemTime = -1.0);
 	void DeactivateMusicCue(const std::string& name);
+
+	// Scripts' music cue messages to the trigger
+	bool MsgActivateNDAudioMusicCue(GameMessages::ActivateNDAudioMusicCue& msg);
+	bool MsgDeactivateNDAudioMusicCue(GameMessages::DeactivateNDAudioMusicCue& msg);
+
+	const std::vector<MusicCue>& GetMusicCues() const { return m_MusicCues; }
 
 private:
 

@@ -583,6 +583,20 @@ namespace {
 		lua_setfield(L, -2, "time");
 		return 1;
 	}
+	void ReadActivateNDAudioMusicCue(lua_State* L, int32_t table, GameMessages::ActivateNDAudioMusicCue& m) {
+		Lua::Glue::Read(L, table, "m_NDAudioMusicCueName", m.m_NDAudioMusicCueName);
+	}
+	int SendActivateNDAudioMusicCue(lua_State* L) {
+		GameMessages::ActivateNDAudioMusicCue m;
+		return Lua::Messages::SendFromLua(L, m, &ReadActivateNDAudioMusicCue, Lua::Messages::Route::SERVER);
+	}
+	void ReadDeactivateNDAudioMusicCue(lua_State* L, int32_t table, GameMessages::DeactivateNDAudioMusicCue& m) {
+		Lua::Glue::Read(L, table, "m_NDAudioMusicCueName", m.m_NDAudioMusicCueName);
+	}
+	int SendDeactivateNDAudioMusicCue(lua_State* L) {
+		GameMessages::DeactivateNDAudioMusicCue m;
+		return Lua::Messages::SendFromLua(L, m, &ReadDeactivateNDAudioMusicCue, Lua::Messages::Route::SERVER);
+	}
 	void ReadSetFlag(lua_State* L, int32_t table, GameMessages::SetFlag& m) {
 		Lua::Glue::Read(L, table, "iFlagID", m.iFlagID);
 		Lua::Glue::Read(L, table, "bFlag", m.bFlag);
@@ -3951,6 +3965,8 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetMaxHealth", &SendSetMaxHealth },
 		{ "GetMaxHealth", &RequestGetMaxHealth },
 		{ "GetAnimationTime", &RequestGetAnimationTime },
+		{ "ActivateNDAudioMusicCue", &SendActivateNDAudioMusicCue },
+		{ "DeactivateNDAudioMusicCue", &SendDeactivateNDAudioMusicCue },
 		{ "SetFlag", &SendSetFlag },
 		{ "Die", &SendDie },
 		{ "RequestDie", &SendRequestDie },
