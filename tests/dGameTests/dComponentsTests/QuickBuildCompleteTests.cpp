@@ -306,6 +306,7 @@ TEST_F(QuickBuildCompleteTests, DisplayRebuildActivatorHidesAndShowsIt) {
 // quickbuild_single_build (the AG monument, flag 33): finishing it sets the builder's flag, and a player with the flag
 // can't start it again (the client removes the activator for them)
 TEST_F(QuickBuildCompleteTests, ASingleBuildSetsTheFlagAndIsNotBuiltAgain) {
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS PlayerFlags (id INTEGER, SessionOnly INTEGER, OnlySetByServer INTEGER, SessionZoneOnly INTEGER);");
 	auto* const flags = player->AddComponent<FlagComponent>(-1);
 	build->SetVar<bool>(u"quickbuild_single_build", true);
 	build->SetVar<int32_t>(u"quickbuild_single_build_player_flag", 33);
@@ -323,6 +324,7 @@ TEST_F(QuickBuildCompleteTests, ASingleBuildSetsTheFlagAndIsNotBuiltAgain) {
 
 // Without quickbuild_single_build its player flag key is not read
 TEST_F(QuickBuildCompleteTests, AFlagWithoutSingleBuildIsNotSet) {
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS PlayerFlags (id INTEGER, SessionOnly INTEGER, OnlySetByServer INTEGER, SessionZoneOnly INTEGER);");
 	auto* const flags = player->AddComponent<FlagComponent>(-1);
 	build->SetVar<int32_t>(u"quickbuild_single_build_player_flag", 33);
 	quickBuild->LoadConfigData();
