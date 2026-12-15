@@ -29,6 +29,7 @@
 #include "MissionMessages.h"
 #include "ObjectMessages.h"
 #include "SoundTriggerComponent.h"
+#include "FactionTriggerComponent.h"
 #include "Spawner.h"
 #include "SpawnerMessages.h"
 #include "dZoneManager.h"
@@ -4417,4 +4418,62 @@ trigger:DeactivateNDAudioMusicCue{ m_NDAudioMusicCueName = "Concert_1" }
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	ASSERT_EQ(sound->GetMusicCues().size(), 1u);
 	EXPECT_EQ(sound->GetMusicCues()[0].name, "Concert_2");
+}
+
+// An item script on an item object: told of the equip by the faction trigger, it adds a stat trigger, and reads the
+// stat event the trigger posts
+TEST_F(LuaMessageTests, ItemScriptsHearTheirFactionTriggerAndStatEvents) {
+	player->AddComponent<FactionTriggerComponent>(-1)->Startup();
+	auto* const trigger = object->AddComponent<FactionTriggerComponent>(-1);
+	trigger->Startup();
+	object->SetOwnerOverride(PLAYER);
+	auto* const script = Attach("L_ItemTrigger", R"(
+function onFactionTriggerItemEquipped(self)
+	self:AddStatTrigger{ Name = "Low Imagination", Stat = "IMAGINATION", Operator = "LESS", Value = 1 }
+	self:SetVar("equipped", "yes")
+end
+function onFactionTriggerItemUnequipped(self)
+	self:SetVar("equipped", "no")
+end
+function onItemEquipped(self, msg)
+	self:SetVar("item", tostring(msg.bIsEquipped) .. "," .. msg.playerID:GetID())
+end
+function onStatEventTriggered(self, msg)
+	self:SetVar("event", msg.Name .. "," .. msg.Stat .. "," .. msg.OldValue .. "," .. msg.StatValue .. "," ..
+		msg.TotalValue .. "," .. msg.Parent:GetID() .. "," .. msg.Sender:GetID())
+end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::ItemEquipped equipped;
+	equipped.target = OBJECT;
+	equipped.bIsEquipped = true;
+	equipped.playerID = PLAYER;
+	object->HandleMsg(equipped);
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"equipped"), u"yes");
+	EXPECT_EQ(object->GetVar<std::u16string>(u"item"), u"true,1152921504606847072");
+	ASSERT_EQ(trigger->GetStatTriggers().size(), 1u);
+	EXPECT_EQ(trigger->GetStatTriggers()[0].name, "Low Imagination");
+	EXPECT_EQ(trigger->GetStatTriggers()[0].stat, eStatTriggerStat::IMAGINATION);
+	EXPECT_EQ(trigger->GetStatTriggers()[0].op, eStatTriggerOperator::LESS);
+	EXPECT_EQ(trigger->GetStatTriggers()[0].value, 1);
+	EXPECT_FALSE(trigger->GetStatTriggers()[0].isPercent);
+	const std::vector<LWOOBJID> children = { OBJECT };
+	EXPECT_EQ(player->GetComponent<FactionTriggerComponent>()->GetStatTriggerChildren(), children);
+
+	GameMessages::StatEventTriggered event;
+	event.target = OBJECT;
+	event.Sender = OBJECT;
+	event.Parent = PLAYER;
+	event.Name = "Low Imagination";
+	event.Stat = eStatTriggerStat::IMAGINATION;
+	event.OldValue = 2;
+	event.StatValue = 0;
+	event.TotalValue = 6;
+	object->HandleMsg(event);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"event"), u"Low Imagination,IMAGINATION,2,0,6,1152921504606847072,1152921504606847073");
+
+	equipped.bIsEquipped = false;
+	object->HandleMsg(equipped);
+	EXPECT_EQ(object->GetVar<std::u16string>(u"equipped"), u"no");
 }
