@@ -12,6 +12,7 @@
 #include "dZoneManager.h"
 #include "GameDatabase/TestSQL/TestSQLDatabase.h"
 #include "Database.h"
+#include "PropertyRent.h"
 #include <gtest/gtest.h>
 #include <vector>
 
@@ -86,8 +87,10 @@ protected:
 		}
 		delete Game::config;
 		Game::config = nullptr;
-		// A CDClient a test opened (often an in-memory one with only the tables it needs) isn't the next test's
+		// A CDClient a test opened (often an in-memory one with only the tables it needs) isn't the next test's, nor are
+		// the rows read from it
 		CDClientDatabase::Disconnect();
+		PropertyRent::ClearTemplates();
 	}
 
 	EntityInfo info{};

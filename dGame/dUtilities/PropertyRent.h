@@ -18,6 +18,9 @@ class Entity;
 namespace PropertyRent {
 	bool Enabled();
 
+	// Forgets the PropertyTemplate rows read for rent, so the next use reads them again (a new CDClient)
+	void ClearTemplates();
+
 	// The PropertyTemplate row a property world uses (see HotPropertySlots::WorldTemplate); nullptr when it has none
 	const HotPropertySlots::TemplateRow* WorldTemplate(uint32_t mapId);
 

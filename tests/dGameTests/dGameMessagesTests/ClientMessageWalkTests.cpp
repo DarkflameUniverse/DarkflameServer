@@ -125,12 +125,16 @@ protected:
 		else path = std::string(PROJECT_SOURCE_DIR) + "/build/resServer/CDServer.sqlite";
 		if (!std::filesystem::exists(path)) GTEST_SKIP() << "No CDServer.sqlite at " << path;
 		SetUpDependencies();
+		setUp = true;
 		CDClientDatabase::Connect(path);
 		CDClientDatabase::ExecuteDML("PRAGMA query_only = ON;");
 		CDClientManager::LoadValuesFromDatabase();
 	}
 
-	void TearDown() override { TearDownDependencies(); }
+	// A skipped test set nothing up, so it has nothing to tear down (the last test's pointers are gone)
+	void TearDown() override { if (setUp) TearDownDependencies(); }
+
+	bool setUp = false;
 };
 
 // Every message a client may send reaches a handler: some object of the real object table (or the player) registers

@@ -25,8 +25,14 @@ namespace {
 		std::vector<HotPropertySlots::EntranceRow> entrances;
 	};
 
+	std::optional<Templates>& CachedTemplates() {
+		static std::optional<Templates> templates;
+		return templates;
+	}
+
 	const Templates& GetTemplates() {
-		static const auto templates = [] {
+		auto& cached = CachedTemplates();
+		if (!cached) cached = [] {
 			Templates t;
 			auto rows = CDClientDatabase::ExecuteQuery("SELECT id, mapID, spawnName, minimumPrice, rentDuration, durationType, reputationPerMinute FROM PropertyTemplate;");
 			for (; !rows.eof(); rows.nextRow()) {
@@ -39,7 +45,7 @@ namespace {
 			}
 			return t;
 		}();
-		return templates;
+		return *cached;
 	}
 
 	int64_t Now() { return static_cast<int64_t>(std::time(nullptr)); }
@@ -106,6 +112,10 @@ namespace {
 }
 
 namespace PropertyRent {
+	void ClearTemplates() {
+		CachedTemplates().reset();
+	}
+
 	bool Enabled() {
 		return Game::config && Game::config->GetValue("property_rent_enabled") == "1";
 	}
