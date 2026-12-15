@@ -20,6 +20,7 @@
 #include "MovementMessages.h"
 #include "RacingMessages.h"
 #include "PropertyMessages.h"
+#include "ProjectilePhysicsComponent.h"
 #include "CDCurrencyTableTable.h"
 #include "MovementAIComponent.h"
 #include "CombatMessages.h"
@@ -1186,6 +1187,22 @@ self:CastSkill{ skillID = 305 }
 	EXPECT_EQ(tether.tetherPt, NiPoint3(4.0f, 5.0f, 6.0f));
 	EXPECT_FLOAT_EQ(tether.radius, 12.0f);
 	EXPECT_DOUBLE_EQ(object->GetVar<double>(u"cooldown"), 1.5);
+}
+
+// SetProjectileParams sets the flight on the object's projectile physics
+TEST_F(LuaMessageTests, SetProjectileParamsReachesTheProjectilePhysics) {
+	auto* const projectile = object->AddComponent<ProjectilePhysicsComponent>(1);
+	auto* const script = Attach("L_Ball", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local owner = GAMEOBJ:GetObjectByID("1152921504606847072")
+self:SetProjectileParams{ initVel = { x = 1, y = 2, z = 3 }, iProjectileType = 1, fLifeTime = 10.0, owner = owner }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(projectile->GetOwner(), PLAYER);
+	EXPECT_EQ(projectile->GetProjectileType(), 1);
+	EXPECT_EQ(projectile->GetVelocity(), NiPoint3(1.0f, 2.0f, 3.0f));
+	EXPECT_FLOAT_EQ(projectile->GetLifeTime(), 10.0f);
 }
 
 // GetSkillInfo reads the skill's SkillBehavior row (an unknown skill leaves 0); CastSkill casts it through the

@@ -37,6 +37,7 @@
 #include "PetComponent.h"
 #include "PhantomPhysicsComponent.h"
 #include "PhysicsSystemComponent.h"
+#include "ProjectilePhysicsComponent.h"
 #include "PlayerForcedMovementComponent.h"
 #include "PossessableComponent.h"
 #include "PossessorComponent.h"
@@ -574,6 +575,7 @@ TEST_F(ReplicaComponentOrderTest, EveryListedComponent) {
 		entity.AddComponent<PossessableComponent>(-1);
 		entity.AddComponent<ModuleAssemblyComponent>(-1);
 		entity.AddComponent<ControllablePhysicsComponent>(-1);
+		entity.AddComponent<ProjectilePhysicsComponent>(-1);
 		entity.AddComponent<SimplePhysicsComponent>(-1);
 		entity.AddComponent<RigidbodyPhantomPhysicsComponent>(-1);
 		entity.AddComponent<HavokVehiclePhysicsComponent>(-1);
@@ -594,7 +596,7 @@ TEST_F(ReplicaComponentOrderTest, EveryListedComponent) {
 		entity.AddComponent<ModelComponent>(-1);
 		entity.AddComponent<RenderComponent>(-1);
 		entity.AddComponent<MiniGameControlComponent>(-1);
-	}, { POSSESSABLE, MODULE_ASSEMBLY, CONTROLLABLE_PHYSICS, HAVOK_VEHICLE_PHYSICS, RIGID_BODY_PHANTOM_PHYSICS, SIMPLE_PHYSICS,
+	}, { POSSESSABLE, MODULE_ASSEMBLY, CONTROLLABLE_PHYSICS, PROJECTILE_PHYSICS, HAVOK_VEHICLE_PHYSICS, RIGID_BODY_PHANTOM_PHYSICS, SIMPLE_PHYSICS,
 		PHANTOM_PHYSICS, BUFF, DESTROYABLE, INVENTORY, SCRIPT, SKILL, ITEM, QUICK_BUILD, SCRIPTED_ACTIVITY, COLLECTIBLE, LUP_EXHIBIT,
 		MODEL, BOUNCER, SWITCH, MINI_GAME_CONTROL, RENDER, SOUND_TRIGGER });
 }

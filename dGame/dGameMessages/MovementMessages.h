@@ -158,6 +158,17 @@ namespace GameMessages {
 		NiQuaternion rot{ QuatUtils::IDENTITY };
 	};
 
+	// A projectile's flight, set by the script that spawned it (handled on the server's projectile physics component,
+	// which sends it in its serialization). Not networked.
+	struct SetProjectileParams : public GameMsg {
+		SetProjectileParams() : GameMsg(MessageType::Game::SET_PROJECTILE_PARAMS) {}
+		LWOOBJID owner{ LWOOBJID_EMPTY };
+		NiPoint3 initVel{};
+		float fLifeTime{};
+		int32_t iProjectileType{};
+		bool bOrientToVelocity{};
+	};
+
 	// Asked of a rail activator: the rail it starts players on (its level config's rail_path, rail_path_start and
 	// rail_path_direction). The camera fields are not filled.
 	struct GetRailInfo : public GameMsg {

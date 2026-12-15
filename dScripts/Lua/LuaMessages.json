@@ -458,6 +458,16 @@
 			}
 		},
 		{
+			"lua": "SetProjectileParams", "struct": "SetProjectileParams", "send": true,
+			"keys": {
+				"owner": { "member": "owner", "object": true },
+				"initVel": { "member": "initVel" },
+				"fLifeTime": { "member": "fLifeTime" },
+				"iProjectileType": { "member": "iProjectileType" },
+				"bOrientToVelocity": { "member": "bOrientToVelocity" }
+			}
+		},
+		{
 			"lua": "SetTetherPoint", "struct": "SetTetherPoint", "send": true,
 			"keys": {
 				"tetherPt": { "member": "tetherPt" },

@@ -860,7 +860,7 @@ namespace {
 	constexpr auto SERIALIZATION_ORDER = [] {
 		using enum eReplicaComponentType;
 		return std::array{
-			POSSESSABLE, MODULE_ASSEMBLY, CONTROLLABLE_PHYSICS, PHYSICS_SYSTEM, HAVOK_VEHICLE_PHYSICS, RIGID_BODY_PHANTOM_PHYSICS, SIMPLE_PHYSICS,
+			POSSESSABLE, MODULE_ASSEMBLY, CONTROLLABLE_PHYSICS, PROJECTILE_PHYSICS, PHYSICS_SYSTEM, HAVOK_VEHICLE_PHYSICS, RIGID_BODY_PHANTOM_PHYSICS, SIMPLE_PHYSICS,
 			PHANTOM_PHYSICS, BUFF, DESTROYABLE, CHARACTER, PLAYER_FORCED_MOVEMENT, PET, INVENTORY, SCRIPT, SKILL, BASE_COMBAT_AI, ITEM,
 			QUICK_BUILD, VENDOR, DONATION_VENDOR, ACHIEVEMENT_VENDOR, SHOOTING_GALLERY, ROLLER, SCRIPTED_ACTIVITY, COLLECTIBLE,
 			MOVING_PLATFORM, CHOICE_BUILD, LUP_EXHIBIT, MODEL, BOUNCER, SWITCH, MINI_GAME_CONTROL, CHEST, RENDER, SOUND_TRIGGER,
@@ -1469,6 +1469,8 @@ const NiQuaternion& Entity::GetRotation() const {
 		return rigidBodyPhantomPhysicsComponent->GetRotation();
 	}
 
+	if (const auto* const projectile = GetComponent<ProjectilePhysicsComponent>()) return projectile->GetRotation();
+
 	return QuatUtils::IDENTITY;
 }
 
@@ -1503,6 +1505,8 @@ void Entity::SetPosition(const NiPoint3& position) {
 		rigidBodyPhantomPhysicsComponent->SetPosition(position);
 	}
 
+	if (auto* const projectile = GetComponent<ProjectilePhysicsComponent>()) projectile->SetPosition(position);
+
 	Game::entityManager->SerializeEntity(this);
 }
 
@@ -1536,6 +1540,8 @@ void Entity::SetRotation(const NiQuaternion& rotation) {
 	if (rigidBodyPhantomPhysicsComponent != nullptr) {
 		rigidBodyPhantomPhysicsComponent->SetRotation(rotation);
 	}
+
+	if (auto* const projectile = GetComponent<ProjectilePhysicsComponent>()) projectile->SetRotation(rotation);
 
 	Game::entityManager->SerializeEntity(this);
 }

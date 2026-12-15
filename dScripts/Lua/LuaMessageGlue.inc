@@ -844,6 +844,17 @@ namespace {
 		GameMessages::FollowWaypoints m;
 		return Lua::Messages::SendFromLua(L, m, &ReadFollowWaypoints, Lua::Messages::Route::BROADCAST);
 	}
+	void ReadSetProjectileParams(lua_State* L, int32_t table, GameMessages::SetProjectileParams& m) {
+		Lua::Glue::ReadObject(L, table, "owner", m.owner);
+		Lua::Glue::Read(L, table, "initVel", m.initVel);
+		Lua::Glue::Read(L, table, "fLifeTime", m.fLifeTime);
+		Lua::Glue::Read(L, table, "iProjectileType", m.iProjectileType);
+		Lua::Glue::Read(L, table, "bOrientToVelocity", m.bOrientToVelocity);
+	}
+	int SendSetProjectileParams(lua_State* L) {
+		GameMessages::SetProjectileParams m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetProjectileParams, Lua::Messages::Route::BROADCAST);
+	}
 	void ReadSetTetherPoint(lua_State* L, int32_t table, GameMessages::SetTetherPoint& m) {
 		Lua::Glue::Read(L, table, "tetherPt", m.tetherPt);
 		Lua::Glue::Read(L, table, "radius", m.radius);
@@ -3765,6 +3776,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "TeamNotifyUpdateMissionTask", &SendTeamNotifyUpdateMissionTask },
 		{ "CastSkill", &SendCastSkill },
 		{ "FollowWaypoints", &SendFollowWaypoints },
+		{ "SetProjectileParams", &SendSetProjectileParams },
 		{ "SetTetherPoint", &SendSetTetherPoint },
 		{ "GetSkillInfo", &RequestGetSkillInfo },
 		{ "AddActivityUser", &SendAddActivityUser },

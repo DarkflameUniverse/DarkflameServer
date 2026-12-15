@@ -50,6 +50,7 @@ set(DGAME_DCOMPONENTS_SOURCES
 	"ChoiceBuildComponent.cpp"
 	"Activity/QuickBuildComponent.cpp"
 	"RenderComponent.cpp"
+	"Physics/ProjectilePhysicsComponent.cpp"
 	"Physics/RigidbodyPhantomPhysicsComponent.cpp"
 	"MultiZoneEntranceComponent.cpp"
 	"RocketLaunchpadControlComponent.cpp"

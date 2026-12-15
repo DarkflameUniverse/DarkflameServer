@@ -80,6 +80,7 @@ set(DCOMPONENTS_TESTS
 	"ClientOnlyComponentTests.cpp"
 	"PetComponentTests.cpp"
 	"SimplePhysicsComponentTests.cpp"
+	"ProjectilePhysicsComponentTests.cpp"
 	"MovementAIPathTests.cpp"
 	"MovementBlockerScenarioTests.cpp"
 	"PhantomShapeOffsetTests.cpp"
