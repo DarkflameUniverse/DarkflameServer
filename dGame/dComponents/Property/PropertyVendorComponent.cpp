@@ -14,6 +14,9 @@
 #include "PropertyRent.h"
 #include "CharacterComponent.h"
 #include "UserManager.h"
+#include "PropertyTemplateRules.h"
+#include "CDPropertyTemplateTable.h"
+#include "CDClientManager.h"
 #include "Mission.h"
 #include "MissionComponent.h"
 
@@ -28,13 +31,20 @@ uint32_t PropertyVendorComponent::GetRequiredMission() const {
 }
 
 bool PropertyVendorComponent::MayRent(Entity& player) const {
-	const auto required = GetRequiredMission();
-	if (required == 0) return true;
-
 	const auto* const missions = player.GetComponent<MissionComponent>();
-	const auto* const mission = missions ? missions->GetMission(required) : nullptr;
-	// The client asks its list of finished missions: one that was completed and is repeated counts as well
-	return mission != nullptr && (mission->IsComplete() || mission->GetCompletions() > 0);
+	const auto finished = [missions](const uint32_t required) {
+		const auto* const mission = missions ? missions->GetMission(required) : nullptr;
+		// The client asks its list of finished missions: one that was completed and is repeated counts as well
+		return mission != nullptr && (mission->IsComplete() || mission->GetCompletions() > 0);
+	};
+
+	const auto required = GetRequiredMission();
+	if (required != 0 && !finished(required)) return false;
+
+	// The property's builder achievement (PropertyTemplate achievementRequired), which the vendor shows
+	const auto mapId = Game::zoneManager->GetZoneID().GetMapID();
+	const auto achievement = PropertyTemplateRules::AchievementMission(CDClientManager::GetTable<CDPropertyTemplateTable>()->GetByMapID(mapId).achievementRequired);
+	return !achievement || finished(*achievement);
 }
 
 bool PropertyVendorComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {

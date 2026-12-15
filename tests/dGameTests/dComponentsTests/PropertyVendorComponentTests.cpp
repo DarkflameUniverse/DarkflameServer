@@ -6,6 +6,7 @@
 #include "CDClientDatabase.h"
 #include "CDClientManager.h"
 #include "CDMissionsTable.h"
+#include "CDPropertyTemplateTable.h"
 #include "Entity.h"
 #include "MissionComponent.h"
 #include "PropertyMessages.h"
@@ -21,6 +22,7 @@ namespace {
 	// Mission IDs only these tests use
 	constexpr uint32_t REQUIRED = 993001;
 	constexpr uint32_t REPEATED = 993002;
+	constexpr uint32_t BUILDER = 268; // achievementRequired 1
 }
 
 class PropertyVendorComponentTests : public GameDependenciesTest {
@@ -30,7 +32,7 @@ protected:
 		CDClientDatabase::Connect(":memory:"); // MissionComponent counts the achievements
 		CDClientDatabase::ExecuteDML("CREATE TABLE Missions (id INTEGER, isMission INTEGER);");
 		auto& missions = CDClientManager::GetEntriesMutable<CDMissionsTable>();
-		for (const auto id : { REQUIRED, REPEATED }) {
+		for (const auto id : { REQUIRED, REPEATED, BUILDER }) {
 			CDMissions row{};
 			row.id = id;
 			row.isMission = true;
@@ -47,6 +49,7 @@ protected:
 		player.reset();
 		guard.reset();
 		CDClientManager::GetEntriesMutable<CDMissionsTable>().clear();
+		CDClientManager::GetEntriesMutable<CDPropertyTemplateTable>().clear();
 		TearDownDependencies();
 	}
 
@@ -110,4 +113,17 @@ TEST_F(PropertyVendorComponentTests, RentingWithTheMissionIsNotRefused) {
 	Load(R"(<m id="993001" cct="1" cts="1000"/>)", "");
 	const auto packets = Capture([&] { vendor->OnBuyFromVendor(player.get(), true, 0, 1); });
 	EXPECT_TRUE(packets.empty());
+}
+
+// The property's PropertyTemplate achievementRequired (1: mission 268) must be finished too
+TEST_F(PropertyVendorComponentTests, TheTemplatesBuilderAchievementMustBeFinished) {
+	CDPropertyTemplate row{};
+	row.id = 25999;
+	row.mapID = Game::zoneManager->GetZoneID().GetMapID();
+	row.achievementRequired = 1;
+	CDClientManager::GetEntriesMutable<CDPropertyTemplateTable>().push_back(row);
+	EXPECT_FALSE(vendor->MayRent(*player));
+
+	Load(R"(<m id="268" cct="1" cts="1000"/>)", "");
+	EXPECT_TRUE(vendor->MayRent(*player));
 }
