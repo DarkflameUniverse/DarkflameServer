@@ -517,6 +517,7 @@ void Entity::LoadConfigData() {
 
 void Entity::Initialize() {
 	RegisterMsg(&Entity::MsgRequestServerObjectInfo);
+	RegisterMsg(&Entity::MsgUse);
 	RegisterMsg(&Entity::MsgReportOffensiveModel);
 	RegisterMsg(&Entity::MsgReportOffensiveProperty);
 	RegisterMsg(&Entity::MsgModularBuildMoveAndEquip);
@@ -1999,6 +2000,25 @@ bool Entity::MsgRequestServerObjectInfo(GameMessages::RequestServerObjectInfoEve
 		uiMessage.args = std::move(response);
 		uiMessage.SendToClient(client->GetSystemAddress());
 	}
+	return true;
+}
+
+bool Entity::MsgUse(GameMessages::Use& msg) {
+	auto* const user = Game::entityManager->GetEntity(msg.user);
+	if (!user) {
+		LOG("Object %llu: a Use without a user (%llu)", m_ObjectID, msg.user);
+		return true;
+	}
+	auto* const used = msg.targetObject == LWOOBJID_EMPTY || msg.targetObject == m_ObjectID ? this : Game::entityManager->GetEntity(msg.targetObject);
+	if (!used) return true;
+	GameMessages::RequestUse use;
+	use.target = user->GetObjectID();
+	use.object = used->GetObjectID();
+	use.secondary = msg.secondary;
+	use.bIsMultiInteractUse = msg.bIsMultiInteractUse;
+	use.multiInteractID = msg.multiInteractID;
+	use.multiInteractType = msg.multiInteractType;
+	used->RequestUse(use, *user);
 	return true;
 }
 

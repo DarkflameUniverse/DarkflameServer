@@ -4329,3 +4329,20 @@ TEST_F(LuaMessageTests, ActivatePhysicsSwitchesThePhantom) {
 	Call(*script, "self:ActivatePhysics{ bActive = false }\nself:ActivatePhysics{}\n");
 	EXPECT_TRUE(phantom->GetPhysicsActive());
 }
+
+// obj:Use{ user = ... }: the server makes the user use the object, and its script hears onUse as from a client's use
+TEST_F(LuaMessageTests, UseMakesTheUserUseTheObject) {
+	auto* const script = Attach("L_ServerUse", R"(
+function onUse(self, msg)
+	self:SetVar("used", (self:GetVar("used") or "") .. tostring(msg.user:GetID() == '1152921504606847072') .. tostring(msg.targetObject:GetID() == self:GetID()) .. tostring(msg.originalTarget:GetID() == self:GetID()) .. ";")
+end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+self:Use{ user = GAMEOBJ:GetObjectByID('1152921504606847072') }
+self:Use{}
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	// The second has no user: nothing is used
+	EXPECT_EQ(object->GetVar<std::u16string>(u"used"), u"truetruetrue;");
+}

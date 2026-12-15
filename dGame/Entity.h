@@ -22,6 +22,7 @@
 namespace GameMessages {
 	struct GameMsg;
 	template<typename Msg> struct NetGameMsgEvent;
+	struct Use;
 	struct ActivityNotify;
 	struct ShootingGalleryFire;
 	struct MessageBoxRespond;
@@ -228,6 +229,8 @@ public:
 
 	void AddComponent(eReplicaComponentType componentId, Component* component);
 
+	// A server Use: targetObject (this object when empty) is used by user, as a client's RequestUse uses it
+	bool MsgUse(GameMessages::Use& msg);
 	bool MsgRequestServerObjectInfo(GameMessages::NetGameMsgEvent<GameMessages::RequestServerObjectInfo>& event);
 	// A player reports a model or a property (the Report Abuse window). Any object may be addressed (the client names the
 	// reported object in the message); the reporter is always the player that sent it, so a client cannot report as another.

@@ -182,6 +182,20 @@ namespace GameMessages {
 		Entity* user{};
 	};
 
+	// Server only: the server makes user use an object (a script's obj:Use{...}). The object that hears it uses
+	// targetObject (itself when empty) for user, as a client's RequestUse would; originalTarget is the object first
+	// used when the use was passed on.
+	struct Use : public GameMsg {
+		Use() : GameMsg(MessageType::Game::USE) {}
+		LWOOBJID user{};
+		LWOOBJID targetObject{};
+		LWOOBJID originalTarget{};
+		bool secondary{ false };
+		bool bIsMultiInteractUse{};
+		uint32_t multiInteractID{};
+		int32_t multiInteractType{};
+	};
+
 	// Client -> server. Developer only.
 	struct RequestServerObjectInfo : public NetGameMsg {
 		RequestServerObjectInfo() : NetGameMsg(MessageType::Game::REQUEST_SERVER_OBJECT_INFO, eGameMasterLevel::DEVELOPER) {}

@@ -2712,11 +2712,13 @@ namespace {
 		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::RequestUse>&>(base);
 		const auto& m = e.msg;
 		(void)e;
-		lua_createtable(L, 0, 6);
+		lua_createtable(L, 0, 7);
 		Lua::Glue::PushObject(L, m.target);
 		lua_setfield(L, -2, "user");
 		Lua::Glue::PushObject(L, m.object);
 		lua_setfield(L, -2, "targetObject");
+		Lua::Glue::PushObject(L, m.object);
+		lua_setfield(L, -2, "originalTarget");
 		Lua::Glue::Push(L, m.secondary);
 		lua_setfield(L, -2, "secondary");
 		Lua::Glue::Push(L, m.bIsMultiInteractUse);
@@ -2725,6 +2727,19 @@ namespace {
 		lua_setfield(L, -2, "multiInteractID");
 		Lua::Glue::Push(L, m.multiInteractType);
 		lua_setfield(L, -2, "multiInteractType");
+	}
+	void ReadUse(lua_State* L, int32_t table, GameMessages::Use& m) {
+		Lua::Glue::ReadObject(L, table, "user", m.user);
+		Lua::Glue::ReadObject(L, table, "targetObject", m.targetObject);
+		Lua::Glue::ReadObject(L, table, "originalTarget", m.originalTarget);
+		Lua::Glue::Read(L, table, "secondary", m.secondary);
+		Lua::Glue::Read(L, table, "bIsMultiInteractUse", m.bIsMultiInteractUse);
+		Lua::Glue::Read(L, table, "multiInteractID", m.multiInteractID);
+		Lua::Glue::Read(L, table, "multiInteractType", m.multiInteractType);
+	}
+	int SendUse(lua_State* L) {
+		GameMessages::Use m;
+		return Lua::Messages::SendFromLua(L, m, &ReadUse, Lua::Messages::Route::SERVER);
 	}
 	void PushRebuildNotifyState(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& e = static_cast<const GameMessages::NetGameMsgEvent<GameMessages::RebuildNotifyState>&>(base);
@@ -4007,6 +4022,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "GetInteractionDistance", &RequestGetInteractionDistance },
 		{ "GetItemOwner", &RequestGetItemOwner },
 		{ "RequestActivityExit", &SendRequestActivityExit },
+		{ "Use", &SendUse },
 		{ "GetFaction", &RequestGetFaction },
 		{ "SetPosition", &SendSetPosition },
 		{ "GetLinearVelocity", &RequestGetLinearVelocity },
