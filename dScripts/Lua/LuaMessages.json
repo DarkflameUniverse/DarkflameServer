@@ -1769,6 +1769,19 @@
 			}
 		},
 		{
+			"lua": "CheckWithinBounds", "struct": "CheckWithinBounds", "get": true, "callback": true,
+			"keys": {
+				"point": { "member": "point" },
+				"requestingObj": { "member": "requestingObj", "object": true },
+				"bInBounds": { "member": "bInBounds" },
+				"altMessage": { "member": "altMessage" },
+				"halfExtents": { "member": "halfExtents" },
+				"wasAbleToCheckBounds": { "member": "wasAbleToCheckBounds" },
+				"bIncludeHeight": { "member": "bIncludeHeight" },
+				"fDistance": { "member": "fDistance" }
+			}
+		},
+		{
 			"lua": "MatchGetDataForPlayer", "struct": "MatchGetDataForPlayer", "get": true, "callback": true,
 			"keys": {
 				"bOK": { "member": "bOK" },

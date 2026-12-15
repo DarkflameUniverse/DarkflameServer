@@ -196,6 +196,22 @@ namespace GameMessages {
 		int32_t multiInteractType{};
 	};
 
+	// Server only, a request: whether point (a player's position) is inside the object's bounds for requestingObj (the
+	// item a precondition is checked for). Asked by the "within shape" precondition of every object of its LOTs. An
+	// object that answers bInBounds approves; otherwise altMessage of the nearest one that could check
+	// (wasAbleToCheckBounds) is the failure's reason.
+	struct CheckWithinBounds : public GameMsg {
+		CheckWithinBounds() : GameMsg(MessageType::Game::CHECK_WITHIN_BOUNDS) {}
+		NiPoint3 point{};
+		LWOOBJID requestingObj{};
+		bool bInBounds{}; // returned
+		std::u16string altMessage{}; // returned
+		NiPoint3 halfExtents{};
+		bool wasAbleToCheckBounds{ true }; // returned
+		bool bIncludeHeight{};
+		float fDistance{}; // returned
+	};
+
 	// Client -> server. Developer only.
 	struct RequestServerObjectInfo : public NetGameMsg {
 		RequestServerObjectInfo() : NetGameMsg(MessageType::Game::REQUEST_SERVER_OBJECT_INFO, eGameMasterLevel::DEVELOPER) {}

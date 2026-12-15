@@ -56,7 +56,17 @@ class Precondition final
 public:
 	explicit Precondition(uint32_t condition);
 
-	bool Check(Entity* player, PreconditionContext context = PreconditionContext::None) const;
+	// requestingID: the object the check is for (the item being used); reason, when given, gets why it failed (a
+	// "within shape" precondition's altMessage, else empty)
+	bool Check(Entity* player, PreconditionContext context = PreconditionContext::None, LWOOBJID requestingID = LWOOBJID_EMPTY, std::u16string* reason = nullptr) const;
+
+	// The "within shape" check: every object of each LOT is asked CheckWithinBounds for the player's position
+	// (requestingObj = requestingID, halfExtents 1,1,1). The first in bounds passes; otherwise the reason is the
+	// altMessage of the nearest object that could check.
+	static bool CheckWithinShape(Entity* player, const std::vector<uint32_t>& lots, LWOOBJID requestingID, std::u16string* reason);
+
+	// The failure reason the client does not show
+	static constexpr const char16_t* DONT_DISPLAY_REASON = u"__DONT_DISPLAY_DIALOG__";
 
 	// Whether a row with these validContexts is checked in a context; where it is not, the precondition passes.
 	// With a context, its bit has to be set. Without one, rows that only name the two vendor contexts or the bound
@@ -91,7 +101,7 @@ public:
 	static bool ItemCountPasses(PreconditionType type, uint32_t held, uint32_t count);
 
 private:
-	bool CheckValue(Entity* player, uint32_t value) const;
+	bool CheckValue(Entity* player, uint32_t value, LWOOBJID requestingID, std::u16string* reason) const;
 
 	PreconditionType type;
 
@@ -111,7 +121,8 @@ public:
 
 	// Whether every group passes. With showTooltip, the player is told which preconditions of a failed group they do
 	// not meet (NotifyClientFailedPrecondition); the client's CheckUseRequirements has the same flag (bShowTooltip).
-	bool Check(Entity* player, PreconditionContext context = PreconditionContext::None, bool showTooltip = true) const;
+	// requestingID: the object the check is for (the item being used), given to "within shape" checks
+	bool Check(Entity* player, PreconditionContext context = PreconditionContext::None, bool showTooltip = true, LWOOBJID requestingID = LWOOBJID_EMPTY) const;
 
 	// The item costs of the HasItem preconditions in this expression that the player meets
 	std::vector<ItemCost> GetItemCosts(Entity* player) const;
@@ -129,7 +140,7 @@ private:
 class Preconditions final
 {
 public:
-	static bool Check(Entity* player, uint32_t condition, PreconditionContext context = PreconditionContext::None);
+	static bool Check(Entity* player, uint32_t condition, PreconditionContext context = PreconditionContext::None, LWOOBJID requestingID = LWOOBJID_EMPTY, std::u16string* reason = nullptr);
 
 	static const Precondition& Get(uint32_t condition);
 

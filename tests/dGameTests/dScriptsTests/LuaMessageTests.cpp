@@ -4376,3 +4376,28 @@ end
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"pad"), u"truetrue");
 }
+
+// CheckWithinBounds: an instancer answers for the item asking (the race car's precondition) with bPassedCheck and its
+// own message
+TEST_F(LuaMessageTests, CheckWithinBoundsIsAnsweredByTheScript) {
+	auto* const script = Attach("L_WithinBounds", R"(
+function onCheckWithinBounds(self, msg)
+	self:SetVar("asked", msg.requestingObj:GetID())
+	msg.bInBounds = msg.point.x < 5
+	msg.altMessage = "MINGAME_LOBBY_DOUBLE_CLICK_MESSAGE"
+	return msg
+end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::CheckWithinBounds bounds;
+	bounds.target = OBJECT;
+	bounds.point = NiPoint3(1.0f, 2.0f, 3.0f);
+	bounds.requestingObj = 0x1000000000000062LL;
+	bounds.halfExtents = NiPoint3(1.0f, 1.0f, 1.0f);
+	EXPECT_TRUE(object->HandleMsg(bounds));
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(bounds.bInBounds);
+	EXPECT_TRUE(bounds.wasAbleToCheckBounds);
+	EXPECT_EQ(bounds.altMessage, u"MINGAME_LOBBY_DOUBLE_CLICK_MESSAGE");
+	EXPECT_EQ(object->GetVar<std::string>(u"asked"), "1152921504606847074");
+}

@@ -6,6 +6,8 @@
 #include "Logger.h"
 
 #include <sstream>
+#include <limits>
+#include "EntityManager.h"
 
 #include "InventoryComponent.h"
 #include "MissionComponent.h"
@@ -71,7 +73,7 @@ bool Precondition::AppliesIn(const uint64_t validContexts, const PreconditionCon
 	return (validContexts & static_cast<uint64_t>(static_cast<int64_t>(flag))) != 0;
 }
 
-bool Precondition::Check(Entity* player, const PreconditionContext context) const {
+bool Precondition::Check(Entity* player, const PreconditionContext context, const LWOOBJID requestingID, std::u16string* reason) const {
 	// LWOPreconditionComponent::CheckPrecondition: a row with no context at all fails ("Must be set
 	// greater than zero"), and a row that is not for this context passes without being looked at
 	if (validContexts == 0) return false;
@@ -81,12 +83,15 @@ bool Precondition::Check(Entity* player, const PreconditionContext context) cons
 		return true; // There are very few of these
 	}
 
+	// Every object of every LOT is asked at once: the nearest of all gives the reason
+	if (type == PreconditionType::WithinShape) return CheckWithinShape(player, values, requestingID, reason);
+
 	const bool any = MetByAnyValue(type);
 
 	auto passedAny = false;
 
 	for (const auto value : values) {
-		const auto passed = CheckValue(player, value);
+		const auto passed = CheckValue(player, value, requestingID, reason);
 
 		if (passed && any) {
 			return true;
@@ -136,7 +141,28 @@ bool Precondition::ItemCountPasses(const PreconditionType type, const uint32_t h
 	return type == PreconditionType::DoesNotHaveItem ? held < count : held >= count;
 }
 
-bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
+bool Precondition::CheckWithinShape(Entity* player, const std::vector<uint32_t>& lots, const LWOOBJID requestingID, std::u16string* reason) {
+	const auto position = player->GetPosition();
+	float nearest = std::numeric_limits<float>::max();
+	for (const auto lot : lots) for (auto* const object : Game::entityManager->GetEntitiesByLOT(static_cast<LOT>(lot))) {
+		GameMessages::CheckWithinBounds bounds;
+		bounds.target = object->GetObjectID();
+		bounds.point = position;
+		bounds.requestingObj = requestingID;
+		bounds.halfExtents = NiPoint3(1.0f, 1.0f, 1.0f);
+		if (!object->HandleMsg(bounds)) continue;
+		if (bounds.bInBounds) return true;
+		if (!bounds.wasAbleToCheckBounds) continue;
+		const float distance = NiPoint3::DistanceSquared(object->GetPosition(), position);
+		if (distance < nearest) {
+			nearest = distance;
+			if (reason) *reason = bounds.altMessage;
+		}
+	}
+	return false;
+}
+
+bool Precondition::CheckValue(Entity* player, const uint32_t value, const LWOOBJID requestingID, std::u16string* reason) const {
 	auto* character = player->GetCharacter();
 	auto* const flagComponent = player->GetComponent<FlagComponent>();
 	auto [missionComponent, inventoryComponent, destroyableComponent, levelComponent] =
@@ -181,7 +207,7 @@ bool Precondition::CheckValue(Entity* player, const uint32_t value) const {
 	case PreconditionType::HasFlag:
 		return flagComponent && flagComponent->GetFlag(value);
 	case PreconditionType::WithinShape:
-		return true; // Client checks this one
+		return CheckWithinShape(player, { value }, requestingID, reason);
 	case PreconditionType::InBuild:
 		return PropertyEditorComponent::InBuildMode(player);
 	case PreconditionType::TeamCheck:
@@ -304,23 +330,25 @@ std::vector<ItemCost> PreconditionExpression::GetItemCosts(Entity* player) const
 	return costs;
 }
 
-bool PreconditionExpression::Check(Entity* player, const PreconditionContext context, const bool showTooltip) const {
+bool PreconditionExpression::Check(Entity* player, const PreconditionContext context, const bool showTooltip, const LWOOBJID requestingID) const {
 	// LWOPreconditionComponent::msgCheckAllPreconditions: every group has to pass, a group passes with
-	// any of its alternatives, and only the alternatives of a failed group are reported
+	// any of its alternatives, and only the alternatives of a failed group are reported, each with its reason
 	bool pass = true;
 	for (const auto& group : m_Groups) {
 		bool groupPasses = false;
-		for (const auto condition : group) {
-			if (Preconditions::Check(player, condition, context)) groupPasses = true;
+		std::vector<std::u16string> reasons(group.size());
+		for (size_t i = 0; i < group.size(); i++) {
+			if (Preconditions::Check(player, group[i], context, requestingID, &reasons[i])) groupPasses = true;
 		}
 		if (groupPasses) continue;
 
 		pass = false;
 		if (!showTooltip) continue;
-		for (const auto condition : group) {
+		for (size_t i = 0; i < group.size(); i++) {
+			const auto condition = group[i];
 			GameMessages::NotifyClientFailedPrecondition failedPrecondition;
 			failedPrecondition.target = player->GetObjectID();
-			failedPrecondition.failedReason = u"";
+			failedPrecondition.failedReason = reasons[i];
 			failedPrecondition.preconditionID = condition;
 			failedPrecondition.Send(player->GetSystemAddress());
 		}
@@ -338,8 +366,8 @@ const Precondition& Preconditions::Get(const uint32_t condition) {
 	return *precondition;
 }
 
-bool Preconditions::Check(Entity* player, const uint32_t condition, const PreconditionContext context) {
-	return Get(condition).Check(player, context);
+bool Preconditions::Check(Entity* player, const uint32_t condition, const PreconditionContext context, const LWOOBJID requestingID, std::u16string* reason) {
+	return Get(condition).Check(player, context, requestingID, reason);
 }
 
 

@@ -3193,6 +3193,72 @@ namespace {
 		Lua::Glue::PushObject(L, m.playerID);
 		lua_setfield(L, -2, "playerID");
 	}
+	void PushCheckWithinBounds(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::CheckWithinBounds&>(base);
+		lua_createtable(L, 0, 8);
+		Lua::Glue::Push(L, m.point);
+		lua_setfield(L, -2, "point");
+		Lua::Glue::PushObject(L, m.requestingObj);
+		lua_setfield(L, -2, "requestingObj");
+		Lua::Glue::Push(L, m.bInBounds);
+		lua_setfield(L, -2, "bInBounds");
+		Lua::Glue::Push(L, m.altMessage);
+		lua_setfield(L, -2, "altMessage");
+		Lua::Glue::Push(L, m.halfExtents);
+		lua_setfield(L, -2, "halfExtents");
+		Lua::Glue::Push(L, m.wasAbleToCheckBounds);
+		lua_setfield(L, -2, "wasAbleToCheckBounds");
+		Lua::Glue::Push(L, m.bIncludeHeight);
+		lua_setfield(L, -2, "bIncludeHeight");
+		Lua::Glue::Push(L, m.fDistance);
+		lua_setfield(L, -2, "fDistance");
+	}
+	void AnswerCheckWithinBounds(lua_State* L, int32_t table, GameMessages::GameMsg& base) {
+		auto& m = static_cast<GameMessages::CheckWithinBounds&>(base);
+		Lua::Glue::Read(L, table, "point", m.point);
+		Lua::Glue::ReadObject(L, table, "requestingObj", m.requestingObj);
+		Lua::Glue::Read(L, table, "bInBounds", m.bInBounds);
+		Lua::Glue::Read(L, table, "altMessage", m.altMessage);
+		Lua::Glue::Read(L, table, "halfExtents", m.halfExtents);
+		Lua::Glue::Read(L, table, "wasAbleToCheckBounds", m.wasAbleToCheckBounds);
+		Lua::Glue::Read(L, table, "bIncludeHeight", m.bIncludeHeight);
+		Lua::Glue::Read(L, table, "fDistance", m.fDistance);
+	}
+	int RequestCheckWithinBounds(lua_State* L) {
+		GameMessages::CheckWithinBounds m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "point", m.point);
+			Lua::Glue::ReadObject(L, 2, "requestingObj", m.requestingObj);
+			Lua::Glue::Read(L, 2, "bInBounds", m.bInBounds);
+			Lua::Glue::Read(L, 2, "altMessage", m.altMessage);
+			Lua::Glue::Read(L, 2, "halfExtents", m.halfExtents);
+			Lua::Glue::Read(L, 2, "wasAbleToCheckBounds", m.wasAbleToCheckBounds);
+			Lua::Glue::Read(L, 2, "bIncludeHeight", m.bIncludeHeight);
+			Lua::Glue::Read(L, 2, "fDistance", m.fDistance);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 8);
+		Lua::Glue::Push(L, m.point);
+		lua_setfield(L, -2, "point");
+		Lua::Glue::PushObject(L, m.requestingObj);
+		lua_setfield(L, -2, "requestingObj");
+		Lua::Glue::Push(L, m.bInBounds);
+		lua_setfield(L, -2, "bInBounds");
+		Lua::Glue::Push(L, m.altMessage);
+		lua_setfield(L, -2, "altMessage");
+		Lua::Glue::Push(L, m.halfExtents);
+		lua_setfield(L, -2, "halfExtents");
+		Lua::Glue::Push(L, m.wasAbleToCheckBounds);
+		lua_setfield(L, -2, "wasAbleToCheckBounds");
+		Lua::Glue::Push(L, m.bIncludeHeight);
+		lua_setfield(L, -2, "bIncludeHeight");
+		Lua::Glue::Push(L, m.fDistance);
+		lua_setfield(L, -2, "fDistance");
+		return 1;
+	}
 	void PushMatchGetDataForPlayer(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& m = static_cast<const GameMessages::MatchGetDataForPlayer&>(base);
 		lua_createtable(L, 0, 6);
@@ -3820,6 +3886,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::CHECK_USE_REQUIREMENTS, "onCheckUseRequirements", &PushCheckUseRequirements, &AnswerCheckUseRequirements },
 		{ MessageType::Game::CELEBRATION_COMPLETED, "onCelebrationCompleted", &PushCelebrationCompleted },
 		{ MessageType::Game::MODULE_ASSEMBLY_DB_DATA_TO_LUA, "onModuleAssemblyDBDataToLua", &PushModuleAssemblyDBDataToLua },
+		{ MessageType::Game::CHECK_WITHIN_BOUNDS, "onCheckWithinBounds", &PushCheckWithinBounds, &AnswerCheckWithinBounds },
 		{ MessageType::Game::MATCH_GET_DATA_FOR_PLAYER, "onMatchGetDataForPlayer", &PushMatchGetDataForPlayer, &AnswerMatchGetDataForPlayer },
 		{ MessageType::Game::DO_CALCULATE_ACTIVITY_RATING, "onDoCalculateActivityRating", &PushDoCalculateActivityRating, &AnswerDoCalculateActivityRating },
 		{ MessageType::Game::DO_COMPLETE_ACTIVITY_EVENTS, "onDoCompleteActivityEvents", &PushDoCompleteActivityEvents },
@@ -4050,6 +4117,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "CheckUseRequirements", &RequestCheckUseRequirements },
 		{ "ActivatePhysics", &SendActivatePhysics },
 		{ "CheckPlayerAssemblyForUniqueModuleByLOT", &SendCheckPlayerAssemblyForUniqueModuleByLOT },
+		{ "CheckWithinBounds", &RequestCheckWithinBounds },
 		{ "MatchGetDataForPlayer", &RequestMatchGetDataForPlayer },
 		{ "DoCalculateActivityRating", &RequestDoCalculateActivityRating },
 		{ "IsPetWild", &RequestIsPetWild },
