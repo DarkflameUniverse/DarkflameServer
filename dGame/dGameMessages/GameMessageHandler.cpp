@@ -590,9 +590,12 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 		GameMessages::HandleEnterProperty(inStream, entity, sysAddr);
 		break;
 
-	case MessageType::Game::ZONE_PROPERTY_MODEL_ROTATED:
-		Game::entityManager->GetZoneControlEntity()->OnZonePropertyModelRotated(usr->GetLastUsedChar()->GetEntity());
+	case MessageType::Game::ZONE_PROPERTY_MODEL_ROTATED: {
+		auto* const player = Game::entityManager->GetEntity(usr->GetLoggedInChar());
+		auto* const zoneControl = Game::entityManager->GetZoneControlEntity();
+		if (player && zoneControl) zoneControl->OnZonePropertyModelRotated(player);
 		break;
+	}
 
 	case MessageType::Game::UPDATE_PROPERTY_OR_MODEL_FOR_FILTER_CHECK:
 		GameMessages::HandleUpdatePropertyOrModelForFilterCheck(inStream, entity, sysAddr);

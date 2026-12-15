@@ -2366,8 +2366,10 @@ void GameMessages::HandlePropertyContentsFromClient(RakNet::BitStream& inStream,
 	if (!PropertyManagementComponent::Instance()) return;
 
 	User* user = UserManager::Instance()->GetUser(sysAddr);
+	if (!user) return;
 
 	Entity* player = Game::entityManager->GetEntity(user->GetLoggedInChar());
+	if (!player) return;
 
 	SendGetModelsOnProperty(player->GetObjectID(), PropertyManagementComponent::Instance()->GetModels(), UNASSIGNED_SYSTEM_ADDRESS);
 }
