@@ -320,6 +320,12 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   who can't pay claims nothing. With rent off it is free, as every rental is. The plot's path and build height the
   server checks are the loaded map's, not the zone file's world ID. The maps and their template rows are not in the
   client, so a server only has these zones with them installed.
+* **Property rent follows the data (2026-12-14):** a PropertyTemplate row's durationType is the unit of its
+  rentDuration: 0 (forever) is no rent whatever the price, 1 is days, 6 is calendar months (due on the same day of the
+  month, or a shorter month's last day); units no data uses (2-5, 7) stay 30-day months. With property_rent_enabled the
+  first rent is paid when a property is rented at its vendor (a player who can't pay is answered with the client's
+  "can't afford it", PropertyRentalResponse code 6, and rents nothing), as a Headspace claim pays it. The plaque's
+  Renew (RenewProperty) is not answered yet.
 * **Headspace picker (2026-12-14):** the client's HomeSpaceCustomizationConfirm window (five slots of a Headspace's
   name and picture) is opened by the server with the UI message StartHomeSpaceCustomization: by a Headspace's launcher
   for a player who has no Headspace yet (others get the property menu). It lists the Headspace maps of the PropertyTemplate rows (type 3) the server can load, in template order,
