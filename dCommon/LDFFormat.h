@@ -55,6 +55,9 @@ public:
 	 */
 	static std::unique_ptr<LDFBaseData> DataFromString(const std::string_view& format);
 
+	// A type 1 (S32) value as the client reads it: the leading integer ("8.50" is 8), 0 when there is none
+	static int32_t ParseLeadingS32(const std::string_view value);
+
 };
 
 template<typename T>

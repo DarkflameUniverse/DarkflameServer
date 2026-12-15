@@ -73,6 +73,8 @@ PropertyManagementComponent::PropertyManagementComponent(Entity* parent, const i
 	const auto zoneId = worldId.GetMapID();
 	const auto cloneId = worldId.GetCloneID();
 
+	LogPropertyPathMismatches(zoneId);
+
 	auto query = CDClientDatabase::CreatePreppedStmt("SELECT id FROM PropertyTemplate WHERE mapID = ?;");
 
 	query.bind(1, static_cast<int32_t>(zoneId));
@@ -141,6 +143,21 @@ bool PropertyManagementComponent::CanBuild(const Entity& player) const {
 	// Only a best friend needs the lookup
 	if (bestFriendsBuild && state.id != owner) state.isBestFriend = IsBestFriend(state.id);
 	return PropertyBuilders::CanBuild(state, owner, builders.contains(owner), bestFriendsBuild);
+}
+
+void PropertyManagementComponent::LogPropertyPathMismatches(const uint32_t mapId) {
+	const auto row = CDClientManager::GetTable<CDPropertyTemplateTable>()->GetByMapID(mapId);
+	if (row.mapID != mapId) return;
+	const PropertyTemplateRules::TemplateValues values{
+		row.sizecode, row.type, row.minimumPrice, row.rentDuration, row.durationType, row.cloneLimit,
+		row.achievementRequired, row.zoneX, row.zoneY, row.zoneZ, row.maxBuildHeight,
+	};
+	for (const auto& path : Game::zoneManager->GetZone()->GetPaths()) {
+		if (path.pathType != PathType::Property) continue;
+		for (const auto& field : PropertyTemplateRules::Mismatches(path.property, path.pathVersion, values)) {
+			LOG("Property path %s differs from PropertyTemplate %u in its %s; the template's value is used", path.pathName.c_str(), row.id, field.c_str());
+		}
+	}
 }
 
 void PropertyManagementComponent::OnPlayerLoaded(Entity& player) {
@@ -1272,7 +1289,7 @@ void PropertyManagementComponent::OnQueryPropertyData(Entity* originator, const 
 	else message.moderationStatus = GameMessages::DownloadPropertyData::REJECTION_STATUS_PENDING;
 	message.lastLogoutTime = 0;
 	message.dueDateOfMonth = PropertyRentRules::DayOfMonth(rentDue);
-	message.repAchievementReq = 1;
+	message.repAchievementReq = propertyTemplate.achievementRequired;
 	message.zonePosition = { propertyTemplate.zoneX, propertyTemplate.zoneY, propertyTemplate.zoneZ };
 	message.maxBuildHeight = propertyTemplate.maxBuildHeight;
 	message.rentalDate = claimed;

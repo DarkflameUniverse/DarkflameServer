@@ -284,8 +284,8 @@ bool ZoneFile::ReadPath(std::istream& file) {
 		if (path.pathVersion >= 7) {
 			BinaryIO::BinaryRead(file, path.property.cloneLimit);
 			BinaryIO::BinaryRead(file, path.property.repMultiplier);
-			// The client takes a multiplier outside 0-1000 as 0 (LevelPath::FromBuffer)
-			if (path.property.repMultiplier < 0.0f || path.property.repMultiplier > 1000.0f) path.property.repMultiplier = 0.0f;
+			// The client takes a multiplier outside 0-1000 as 1
+			if (path.property.repMultiplier < 0.0f || path.property.repMultiplier > 1000.0f) path.property.repMultiplier = 1.0f;
 			BinaryIO::BinaryRead(file, path.property.rentalPeriod);
 		}
 

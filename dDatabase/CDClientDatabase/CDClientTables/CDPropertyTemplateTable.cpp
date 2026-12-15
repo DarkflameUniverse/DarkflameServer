@@ -31,7 +31,12 @@ void CDPropertyTemplateTable::LoadValuesFromDatabase() {
 				tableData.getFloatField("zoneZ", 178.0f),
 				tableData.getFloatField("maxBuildHeight", 128.0f),
 				static_cast<uint32_t>(tableData.getIntField("type", 0)),
-				static_cast<uint32_t>(tableData.getIntField("sizecode", 0))
+				static_cast<uint32_t>(tableData.getIntField("sizecode", 0)),
+				static_cast<uint32_t>(tableData.getIntField("cloneLimit", 0)),
+				static_cast<uint32_t>(tableData.getIntField("achievementRequired", 0)),
+				static_cast<int64_t>(tableData.getInt64Field("minimumPrice", 0)),
+				static_cast<int32_t>(tableData.getIntField("rentDuration", 0)),
+				static_cast<int32_t>(tableData.getIntField("durationType", 0))
 		};
 
 		entries.push_back(entry);

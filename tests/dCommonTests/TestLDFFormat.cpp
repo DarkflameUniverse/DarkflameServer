@@ -69,6 +69,27 @@ TEST_F(LDFTests, LDFS32Test) {
 	ASSERT_EQ(static_cast<LDFData<int32_t>*>(data.get())->GetValue(), -15);
 	ASSERT_EQ(data->GetString(), "KEY=1:-15");
 }
+// A type 1 value with a decimal is kept, as the client reads it: the leading integer, the rest ignored
+TEST_F(LDFTests, LDFS32TruncatesLikeTheClient) {
+	const std::vector<std::pair<std::string, int32_t>> cases = {
+		{ "cinemaTime=1:8.50", 8 }, { "cinemaTime=1:9.9", 9 }, { "cinemaTime=1:-3.7", -3 },
+		{ "cinemaTime=1:banana", 0 }, { "cinemaTime=1:.5", 0 }, { "cinemaTime=1:12abc", 12 },
+	};
+	for (const auto& [text, expected] : cases) {
+		LdfUniquePtr data(LDFBaseData::DataFromString(text));
+		ASSERT_NE(data, nullptr) << text;
+		ASSERT_EQ(data->GetValueType(), eLDFType::LDF_TYPE_S32) << text;
+		EXPECT_EQ(static_cast<LDFData<int32_t>*>(data.get())->GetValue(), expected) << text;
+		// Round trip: written back as the integer, which reads the same
+		const auto written = data->GetString();
+		EXPECT_EQ(written, "cinemaTime=1:" + std::to_string(expected));
+		LdfUniquePtr again(LDFBaseData::DataFromString(written));
+		ASSERT_NE(again, nullptr);
+		EXPECT_EQ(static_cast<LDFData<int32_t>*>(again.get())->GetValue(), expected);
+	}
+	EXPECT_EQ(LDFBaseData::ParseLeadingS32("2147483647"), 2147483647);
+}
+
 TEST_F(LDFTests, LDFU32Test) {
 	LdfUniquePtr data(LDFBaseData::DataFromString("KEY=5:15"));
 	ASSERT_NE(data, nullptr);

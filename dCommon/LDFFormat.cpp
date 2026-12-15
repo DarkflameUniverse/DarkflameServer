@@ -1,4 +1,6 @@
 #include "LDFFormat.h"
+#include <limits>
+#include <sstream>
 
 // Custom Classes
 #include "GeneralUtils.h"
@@ -11,6 +13,13 @@
 #include <vector>
 
 //! Returns a pointer to a LDFData value based on string format
+int32_t LDFBaseData::ParseLeadingS32(const std::string_view value) {
+	std::istringstream stream{ std::string(value) };
+	int32_t result = 0;
+	stream >> result;
+	return stream.fail() && result != std::numeric_limits<int32_t>::max() && result != std::numeric_limits<int32_t>::min() ? 0 : result;
+}
+
 std::unique_ptr<LDFBaseData> LDFBaseData::DataFromString(const std::string_view& format) {
 	std::unique_ptr<LDFBaseData> toReturn;
 	// A valid LDF must be at least 3 characters long (=0:) is the shortest valid LDF (empty UTF-16 key with no initial value)
@@ -43,13 +52,9 @@ std::unique_ptr<LDFBaseData> LDFBaseData::DataFromString(const std::string_view&
 					}
 
 					case LDF_TYPE_S32: {
-						const auto data = GeneralUtils::TryParse<int32_t>(ldfValue);
-						if (data) {
-							toReturn.reset(new LDFData<int32_t>(key, data.value()));
-						} else {
-							LOG("Warning: Attempted to process invalid int32 value (%s) from string (%s)", ldfValue.data(), format.data());
-						}
-
+						// As the client reads it: the leading integer, the rest ignored ("8.50" is 8, "9.9" is 9) and 0
+						// when there is none. The entry is always kept.
+						toReturn.reset(new LDFData<int32_t>(key, ParseLeadingS32(ldfValue)));
 						break;
 					}
 
