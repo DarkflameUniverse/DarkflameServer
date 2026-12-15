@@ -700,8 +700,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   Wave 10b: scripts can send Use (the user uses the object, as a player would), using a launchpad tells the player
   PlayerLaunchpadInteract, a match join with an activator needs its MatchGetDataForPlayer approval (refused joins
   get a MatchResponse and stay out of the lobby), the module check looks only at the rocket of the given subkey, and
-  a within shape precondition asks the target objects CheckWithinBounds (a race car double-click reaches the
-  instancer).
+  a within shape precondition asks the target objects CheckWithinBounds. The race activators answer it (a car
+  double-clicked in range starts the lobby) and approve a dragged car; a check no object answers passes as before.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and
