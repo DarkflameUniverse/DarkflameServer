@@ -1726,6 +1726,25 @@
 			"keys": {}
 		},
 		{
+			"lua": "CheckPlayerAssemblyForUniqueModuleByLOT", "struct": "CheckPlayerAssemblyForUniqueModuleByLOT", "send": true, "route": "server",
+			"keys": {
+				"iObjTemplate": { "member": "iObjTemplate" },
+				"iAssemblyTemplate": { "member": "iAssemblyTemplate" },
+				"i64modelSubkey": { "member": "i64modelSubkey" },
+				"callbackTarget": { "member": "callbackTarget", "object": true },
+				"playerID": { "member": "playerID", "object": true }
+			}
+		},
+		{
+			"lua": "ModuleAssemblyDBDataToLua", "struct": "ModuleAssemblyDBDataToLua", "callback": true,
+			"keys": {
+				"bModuleFound": { "member": "bModuleFound" },
+				"bAssemblyFound": { "member": "bAssemblyFound" },
+				"bDataReady": { "member": "bDataReady" },
+				"playerID": { "member": "playerID", "object": true }
+			}
+		},
+		{
 			"lua": "MatchGetDataForPlayer", "struct": "MatchGetDataForPlayer", "get": true, "callback": true,
 			"keys": {
 				"bOK": { "member": "bOK" },

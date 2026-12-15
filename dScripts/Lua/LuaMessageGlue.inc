@@ -3140,6 +3140,29 @@ namespace {
 		(void)e;
 		lua_createtable(L, 0, 0);
 	}
+	void ReadCheckPlayerAssemblyForUniqueModuleByLOT(lua_State* L, int32_t table, GameMessages::CheckPlayerAssemblyForUniqueModuleByLOT& m) {
+		Lua::Glue::Read(L, table, "iObjTemplate", m.iObjTemplate);
+		Lua::Glue::Read(L, table, "iAssemblyTemplate", m.iAssemblyTemplate);
+		Lua::Glue::Read(L, table, "i64modelSubkey", m.i64modelSubkey);
+		Lua::Glue::ReadObject(L, table, "callbackTarget", m.callbackTarget);
+		Lua::Glue::ReadObject(L, table, "playerID", m.playerID);
+	}
+	int SendCheckPlayerAssemblyForUniqueModuleByLOT(lua_State* L) {
+		GameMessages::CheckPlayerAssemblyForUniqueModuleByLOT m;
+		return Lua::Messages::SendFromLua(L, m, &ReadCheckPlayerAssemblyForUniqueModuleByLOT, Lua::Messages::Route::SERVER);
+	}
+	void PushModuleAssemblyDBDataToLua(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::ModuleAssemblyDBDataToLua&>(base);
+		lua_createtable(L, 0, 4);
+		Lua::Glue::Push(L, m.bModuleFound);
+		lua_setfield(L, -2, "bModuleFound");
+		Lua::Glue::Push(L, m.bAssemblyFound);
+		lua_setfield(L, -2, "bAssemblyFound");
+		Lua::Glue::Push(L, m.bDataReady);
+		lua_setfield(L, -2, "bDataReady");
+		Lua::Glue::PushObject(L, m.playerID);
+		lua_setfield(L, -2, "playerID");
+	}
 	void PushMatchGetDataForPlayer(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& m = static_cast<const GameMessages::MatchGetDataForPlayer&>(base);
 		lua_createtable(L, 0, 6);
@@ -3765,6 +3788,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::ZONE_LOADED_INFO, "onZoneLoadedInfo", &PushZoneLoadedInfo },
 		{ MessageType::Game::CHECK_USE_REQUIREMENTS, "onCheckUseRequirements", &PushCheckUseRequirements, &AnswerCheckUseRequirements },
 		{ MessageType::Game::CELEBRATION_COMPLETED, "onCelebrationCompleted", &PushCelebrationCompleted },
+		{ MessageType::Game::MODULE_ASSEMBLY_DB_DATA_TO_LUA, "onModuleAssemblyDBDataToLua", &PushModuleAssemblyDBDataToLua },
 		{ MessageType::Game::MATCH_GET_DATA_FOR_PLAYER, "onMatchGetDataForPlayer", &PushMatchGetDataForPlayer, &AnswerMatchGetDataForPlayer },
 		{ MessageType::Game::DO_CALCULATE_ACTIVITY_RATING, "onDoCalculateActivityRating", &PushDoCalculateActivityRating, &AnswerDoCalculateActivityRating },
 		{ MessageType::Game::DO_COMPLETE_ACTIVITY_EVENTS, "onDoCompleteActivityEvents", &PushDoCompleteActivityEvents },
@@ -3992,6 +4016,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetCurrency", &SendSetCurrency },
 		{ "ShootingGalleryFire", &SendShootingGalleryFire },
 		{ "CheckUseRequirements", &RequestCheckUseRequirements },
+		{ "CheckPlayerAssemblyForUniqueModuleByLOT", &SendCheckPlayerAssemblyForUniqueModuleByLOT },
 		{ "MatchGetDataForPlayer", &RequestMatchGetDataForPlayer },
 		{ "DoCalculateActivityRating", &RequestDoCalculateActivityRating },
 		{ "IsPetWild", &RequestIsPetWild },

@@ -4273,3 +4273,37 @@ function notifyCelebrationCompleted(self, other, msg) self:SetVar("celebrated", 
 	EXPECT_EQ(object->GetVar<std::string>(u"celebrated"), "1152921504606847072");
 }
 
+// CheckPlayerAssemblyForUniqueModuleByLOT: the NS modular build asks the player whether a rocket of the build has one
+// of its parts; the answer comes back to the script as ModuleAssemblyDBDataToLua
+TEST_F(LuaMessageTests, ModuleAssemblyCheckAnswersTheCallbackTarget) {
+	constexpr LOT ROCKET = 6416;
+	auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+	registry.insert_or_assign(static_cast<uint64_t>(other->GetLOT()), 0);
+	registry.insert_or_assign(static_cast<uint64_t>(ROCKET), 98300u);
+	registry.insert_or_assign(static_cast<uint64_t>(eReplicaComponentType::ITEM) << 32 | static_cast<uint64_t>(ROCKET), 98300u);
+	CDItemComponent rocket{};
+	rocket.id = 98300;
+	CDClientManager::GetEntriesMutable<CDItemComponentTable>().insert_or_assign(98300u, rocket);
+	// The player is the object without a character save here (its inventory loads none)
+	auto* const inventory = other->AddComponent<InventoryComponent>(-1);
+	LwoNameValue parts;
+	parts.Insert<std::u16string>(u"assemblyPartLOTs", u"1:9515+1:9517+1:9519");
+	new Item(0x1000000000009301LL, ROCKET, inventory->GetInventory(eInventoryType::MODELS), 0, 1, false, parts, LWOOBJID_EMPTY, LWOOBJID_EMPTY, eLootSourceType::NONE);
+	auto* const script = Attach("L_ModularCheck", R"(
+function onModuleAssemblyDBDataToLua(self, msg)
+	self:SetVar("answers", (self:GetVar("answers") or "") .. tostring(msg.bDataReady) .. tostring(msg.bAssemblyFound) .. tostring(msg.bModuleFound) .. msg.playerID:GetID() .. ";")
+end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847074')
+for _, lot in ipairs({9516, 9517}) do
+	player:CheckPlayerAssemblyForUniqueModuleByLOT{ iObjTemplate = lot, iAssemblyTemplate = 6416, i64modelSubkey = "1", callbackTarget = self, playerID = player }
+end
+player:CheckPlayerAssemblyForUniqueModuleByLOT{ iObjTemplate = 9517, iAssemblyTemplate = 6417, i64modelSubkey = "1", callbackTarget = self, playerID = player }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"answers"),
+		u"truetruefalse1152921504606847074;truetruetrue1152921504606847074;truefalsefalse1152921504606847074;");
+}
+
