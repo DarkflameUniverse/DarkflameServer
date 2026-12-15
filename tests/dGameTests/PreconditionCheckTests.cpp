@@ -4,6 +4,7 @@
 #include "CDClientDatabase.h"
 #include "CDComponentsRegistryTable.h"
 #include "CDItemComponentTable.h"
+#include "CDPackageComponentTable.h"
 #include "BaseVendorComponent.h"
 #include "Character.h"
 #include "DestroyableComponent.h"
@@ -360,4 +361,33 @@ TEST_F(PreconditionCheckTests, WithinShapeTakesTheObjectThatHasThePlayerInBounds
 	EXPECT_EQ(reason, u"TOO_FAR");
 	make(0x1000000000009202LL, NiPoint3(0.5f, 0.0f, -0.5f));
 	EXPECT_TRUE(Preconditions::Check(player.get(), withinShape, PreconditionContext::None, LWOOBJID_EMPTY));
+}
+
+// A non-equipment item whose preconditions fail: the failed precondition notice is all that is sent (no use result,
+// no requirements response)
+TEST_F(PreconditionCheckTests, AFailedItemUseSendsOnlyTheNotice) {
+	constexpr LOT TOKEN = 6195;
+	const auto needsBricks = Row(PreconditionType::HasItem, "6194", 5, 255);
+	const auto componentID = static_cast<uint32_t>(96000 + TOKEN);
+	auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+	registry.insert_or_assign(static_cast<uint64_t>(TOKEN), componentID);
+	registry.insert_or_assign(static_cast<uint64_t>(eReplicaComponentType::ITEM) << 32 | static_cast<uint64_t>(TOKEN), componentID);
+	CDItemComponent component{};
+	component.id = componentID;
+	component.stackSize = 10;
+	component.reqPrecondition = std::to_string(needsBricks);
+	CDClientManager::GetEntriesMutable<CDItemComponentTable>().insert_or_assign(componentID, component);
+	// A package, which would be opened
+	registry.insert_or_assign(static_cast<uint64_t>(eReplicaComponentType::PACKAGE) << 32 | static_cast<uint64_t>(TOKEN), componentID);
+	auto& packages = CDClientManager::GetEntriesMutable<CDPackageComponentTable>();
+	packages.push_back({ componentID, 0, 0 });
+	auto* const bag = inventory->GetInventory(eInventoryType::ITEMS);
+	auto* const token = new Item(nextId++, TOKEN, bag, static_cast<uint32_t>(bag->GetItems().size()), 1, false, {}, LWOOBJID_EMPTY, LWOOBJID_EMPTY, eLootSourceType::NONE);
+
+	const auto packets = Capture([&] { token->UseNonEquip(token); });
+	const auto ids = SentGameMessageIds(packets);
+	ASSERT_EQ(ids.size(), 1u);
+	EXPECT_EQ(ids[0], MessageType::Game::NOTIFY_CLIENT_FAILED_PRECONDITION);
+	EXPECT_EQ(token->GetCount(), 1u);
+	packages.pop_back();
 }
