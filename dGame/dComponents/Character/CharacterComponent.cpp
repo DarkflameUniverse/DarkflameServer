@@ -1649,7 +1649,7 @@ bool CharacterComponent::MsgMatchRequest(GameMessages::NetGameMsgEvent<GameMessa
 				auto* comp = scriptedAct->GetComponent<ScriptedActivityComponent>();
 				if (!comp) continue;
 				if (comp->GetActivityID() == msg.value) {
-					comp->PlayerJoin(m_Parent, msg.playerChoices);
+					comp->MatchJoin(m_Parent, msg.playerChoices);
 				}
 			}
 		}

@@ -3134,6 +3134,60 @@ namespace {
 		lua_setfield(L, -2, "PreconditionContext");
 		return 1;
 	}
+	void PushMatchGetDataForPlayer(lua_State* L, const GameMessages::GameMsg& base) {
+		const auto& m = static_cast<const GameMessages::MatchGetDataForPlayer&>(base);
+		lua_createtable(L, 0, 6);
+		Lua::Glue::Push(L, m.bOK);
+		lua_setfield(L, -2, "bOK");
+		Lua::Glue::Push(L, m.points);
+		lua_setfield(L, -2, "points");
+		Lua::Glue::PushObject(L, m.player);
+		lua_setfield(L, -2, "player");
+		Lua::Glue::Push(L, m.activityID);
+		lua_setfield(L, -2, "activityID");
+		Lua::Glue::Push(L, m.playerChoices);
+		lua_setfield(L, -2, "playerChoices");
+		Lua::Glue::Push(L, m.finalValues);
+		lua_setfield(L, -2, "finalValues");
+	}
+	void AnswerMatchGetDataForPlayer(lua_State* L, int32_t table, GameMessages::GameMsg& base) {
+		auto& m = static_cast<GameMessages::MatchGetDataForPlayer&>(base);
+		Lua::Glue::Read(L, table, "bOK", m.bOK);
+		Lua::Glue::Read(L, table, "points", m.points);
+		Lua::Glue::ReadObject(L, table, "player", m.player);
+		Lua::Glue::Read(L, table, "activityID", m.activityID);
+		Lua::Glue::Read(L, table, "playerChoices", m.playerChoices);
+		Lua::Glue::Read(L, table, "finalValues", m.finalValues);
+	}
+	int RequestMatchGetDataForPlayer(lua_State* L) {
+		GameMessages::MatchGetDataForPlayer m;
+		int64_t target = 0;
+		if (!Lua::Messages::ReadTarget(L, target)) return 0;
+		m.target = target;
+		if (lua_istable(L, 2)) {
+			Lua::Glue::Read(L, 2, "bOK", m.bOK);
+			Lua::Glue::Read(L, 2, "points", m.points);
+			Lua::Glue::ReadObject(L, 2, "player", m.player);
+			Lua::Glue::Read(L, 2, "activityID", m.activityID);
+			Lua::Glue::Read(L, 2, "playerChoices", m.playerChoices);
+			Lua::Glue::Read(L, 2, "finalValues", m.finalValues);
+		}
+		Lua::Messages::SendGet(m);
+		lua_createtable(L, 0, 6);
+		Lua::Glue::Push(L, m.bOK);
+		lua_setfield(L, -2, "bOK");
+		Lua::Glue::Push(L, m.points);
+		lua_setfield(L, -2, "points");
+		Lua::Glue::PushObject(L, m.player);
+		lua_setfield(L, -2, "player");
+		Lua::Glue::Push(L, m.activityID);
+		lua_setfield(L, -2, "activityID");
+		Lua::Glue::Push(L, m.playerChoices);
+		lua_setfield(L, -2, "playerChoices");
+		Lua::Glue::Push(L, m.finalValues);
+		lua_setfield(L, -2, "finalValues");
+		return 1;
+	}
 	void PushDoCalculateActivityRating(lua_State* L, const GameMessages::GameMsg& base) {
 		const auto& m = static_cast<const GameMessages::DoCalculateActivityRating&>(base);
 		lua_createtable(L, 0, 7);
@@ -3704,6 +3758,7 @@ const std::vector<Lua::Messages::Callback>& Lua::Messages::GetCallbacks() {
 		{ MessageType::Game::PLAYER_READY, "onPlayerReady", &PushPlayerReady },
 		{ MessageType::Game::ZONE_LOADED_INFO, "onZoneLoadedInfo", &PushZoneLoadedInfo },
 		{ MessageType::Game::CHECK_USE_REQUIREMENTS, "onCheckUseRequirements", &PushCheckUseRequirements, &AnswerCheckUseRequirements },
+		{ MessageType::Game::MATCH_GET_DATA_FOR_PLAYER, "onMatchGetDataForPlayer", &PushMatchGetDataForPlayer, &AnswerMatchGetDataForPlayer },
 		{ MessageType::Game::DO_CALCULATE_ACTIVITY_RATING, "onDoCalculateActivityRating", &PushDoCalculateActivityRating, &AnswerDoCalculateActivityRating },
 		{ MessageType::Game::DO_COMPLETE_ACTIVITY_EVENTS, "onDoCompleteActivityEvents", &PushDoCompleteActivityEvents },
 		{ MessageType::Game::ACTIVITY_LEADERBOARD_UPDATED, "onActivityLeaderboardUpdated", &PushActivityLeaderboardUpdated },
@@ -3930,6 +3985,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "SetCurrency", &SendSetCurrency },
 		{ "ShootingGalleryFire", &SendShootingGalleryFire },
 		{ "CheckUseRequirements", &RequestCheckUseRequirements },
+		{ "MatchGetDataForPlayer", &RequestMatchGetDataForPlayer },
 		{ "DoCalculateActivityRating", &RequestDoCalculateActivityRating },
 		{ "IsPetWild", &RequestIsPetWild },
 		{ "GetInventorySize", &RequestGetInventorySize },

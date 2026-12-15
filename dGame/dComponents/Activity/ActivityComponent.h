@@ -168,6 +168,11 @@ public:
 	 */
 	void PlayerJoin(Entity* player, const std::string& playerChoices = "");
 
+	// A player's MatchRequest join: the activity's object is asked MatchGetDataForPlayer with the player's choices
+	// first. A script that answers without bOK refuses the join; otherwise the player joins, and the finalValues it
+	// gave go with the player to the match's map (StartMatch).
+	void MatchJoin(Entity* player, const std::string& playerChoices);
+
 	/**
 	 * Makes an entity join the lobby for this minigame. The lobbies are the chat server's, across every world
 	 * (docs/Matchmaking.md).
@@ -415,6 +420,9 @@ private:
 		bool given{};
 	};
 	std::map<LWOOBJID, RolledReward> m_RolledRewards;
+
+	// Each player's MatchGetDataForPlayer finalValues, from their join until the match starts or they leave
+	std::map<LWOOBJID, LwoNameValue> m_MatchingValues;
 	// The user's rolled reward, rolled now for the user's rating when there is none
 	RolledReward& GetRolledReward(LWOOBJID userID);
 

@@ -45,6 +45,7 @@ set(DCOMPONENTS_TESTS
 	"ActivityReceivedTests.cpp"
 	"ActivityRewardTests.cpp"
 	"MatchingConfigTests.cpp"
+	"MatchingTests.cpp"
 	"BoxReceivedTests.cpp"
 	"ScriptMessageTests.cpp"
 	"PossessionReceivedTests.cpp"

@@ -168,6 +168,25 @@ void ActivityComponent::PlayerJoin(Entity* player, const std::string& playerChoi
 	}
 }
 
+void ActivityComponent::MatchJoin(Entity* player, const std::string& playerChoices) {
+	GameMessages::MatchGetDataForPlayer data;
+	data.target = m_Parent->GetObjectID();
+	data.player = player->GetObjectID();
+	data.activityID = GetActivityID();
+	for (const auto& line : GeneralUtils::SplitString(playerChoices, '\n')) {
+		if (line.empty()) continue;
+		LwoNameValue::LDFPtr choice(LDFBaseData::DataFromString(line));
+		if (choice) data.playerChoices.values.insert_or_assign(choice->GetKey(), std::move(choice));
+	}
+	if (m_Parent->HandleMsg(data) && !data.bOK) {
+		LOG("Object %llu refused player %llu's match choices", m_Parent->GetObjectID(), player->GetObjectID());
+		return;
+	}
+	if (data.finalValues.values.empty()) m_MatchingValues.erase(player->GetObjectID());
+	else m_MatchingValues.insert_or_assign(player->GetObjectID(), data.finalValues);
+	PlayerJoin(player, playerChoices);
+}
+
 namespace {
 	void SendMatchRequest(const LWOOBJID playerID, const ChatPackets::eMatchRequestType type, const int32_t value) {
 		ChatPackets::MatchRequest request;
@@ -211,6 +230,7 @@ void ActivityComponent::PlayerJoinLobby(Entity* player, const std::string& playe
 void ActivityComponent::PlayerLeave(LWOOBJID playerID) {
 	// Not applicable for non-lobby instances
 	if (!HasLobby()) return;
+	m_MatchingValues.erase(playerID);
 	SendMatchRequest(playerID, ChatPackets::eMatchRequestType::LEAVE, 0);
 }
 
@@ -223,6 +243,12 @@ void ActivityComponent::StartMatch(const ChatPackets::MatchTransfer& transfer) {
 		}
 
 		instance.AddParticipant(entity);
+		// What the activity's script kept for the match's map goes with the player
+		const auto matching = m_MatchingValues.find(playerID);
+		if (matching != m_MatchingValues.end()) {
+			if (auto* const character = entity->GetCharacter()) character->SetMatchingConfig(transfer.zoneID.GetMapID(), matching->second);
+			m_MatchingValues.erase(matching);
+		}
 	}
 	instance.TransferParticipants(transfer);
 }

@@ -1722,6 +1722,17 @@
 			}
 		},
 		{
+			"lua": "MatchGetDataForPlayer", "struct": "MatchGetDataForPlayer", "get": true, "callback": true,
+			"keys": {
+				"bOK": { "member": "bOK" },
+				"points": { "member": "points" },
+				"player": { "member": "player", "object": true },
+				"activityID": { "member": "activityID" },
+				"playerChoices": { "member": "playerChoices" },
+				"finalValues": { "member": "finalValues" }
+			}
+		},
+		{
 			"lua": "DoCalculateActivityRating", "struct": "DoCalculateActivityRating", "get": true, "callback": true,
 			"keys": {
 				"userID": { "member": "userID", "object": true },

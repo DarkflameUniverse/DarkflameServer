@@ -4216,3 +4216,42 @@ end
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"factions"), u"1 16");
 }
+
+// MatchGetDataForPlayer: the instancer scripts read the player's choices, keep the dropped item for the destination map
+// and approve; a script that returns nothing leaves bOK false
+TEST_F(LuaMessageTests, MatchGetDataForPlayerIsAnsweredByTheScript) {
+	auto* const script = Attach("L_MatchData", R"(
+function onMatchGetDataForPlayer(self, msg)
+	msg.bOK = false
+	if msg.playerChoices.droppedItem == nil or msg.activityID ~= 52 then
+		return
+	end
+	msg.finalValues.droppedItem = msg.playerChoices.droppedItem
+	msg.bOK = true
+	msg.points = 1
+	return msg
+end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::MatchGetDataForPlayer data;
+	data.target = OBJECT;
+	data.player = PLAYER;
+	data.activityID = 52;
+	data.playerChoices.Insert<std::u16string>(u"droppedItem", u"1152921504606847100");
+	EXPECT_TRUE(object->HandleMsg(data));
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(data.bOK);
+	EXPECT_EQ(data.points, 1);
+	ASSERT_TRUE(data.finalValues.values.contains(u"droppedItem"));
+	// An ID too big for 32 bits stays text, as SetVar keeps it
+	EXPECT_EQ(data.finalValues.values.at(u"droppedItem")->GetValueAsString(), "1152921504606847100");
+
+	GameMessages::MatchGetDataForPlayer other;
+	other.target = OBJECT;
+	other.activityID = 7;
+	other.playerChoices.Insert<std::u16string>(u"droppedItem", u"5");
+	EXPECT_TRUE(object->HandleMsg(other));
+	EXPECT_FALSE(other.bOK);
+	EXPECT_TRUE(other.finalValues.values.empty());
+}
+
