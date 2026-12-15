@@ -27,6 +27,8 @@ public:
 	void OnChatMessageReceived(const std::string& sMessage, const LWOOBJID sender);
 	void OnHit(const LWOOBJID attacker);
 private:
+	// The most strips a state can hold, so a client can't make the server allocate an absurd number of them.
+	static constexpr StripId MAX_STRIPS = 500;
 
 	// The strips contained within this state.
 	std::vector<Strip> m_Strips;

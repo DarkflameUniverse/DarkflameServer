@@ -7,6 +7,7 @@
 template <>
 void State::HandleMsg(AddStripMessage& msg) {
 	if (m_Strips.size() <= msg.GetActionContext().GetStripId()) {
+		if (msg.GetActionContext().GetStripId() >= MAX_STRIPS) return;
 		m_Strips.resize(msg.GetActionContext().GetStripId() + 1);
 	}
 	m_Strips.at(msg.GetActionContext().GetStripId()).HandleMsg(msg);
@@ -76,6 +77,7 @@ void State::HandleMsg(SplitStripMessage& msg) {
 		m_Strips.at(msg.GetSourceActionContext().GetStripId()).HandleMsg(msg);
 	} else {
 		if (m_Strips.size() <= msg.GetDestinationActionContext().GetStripId()) {
+			if (msg.GetDestinationActionContext().GetStripId() >= MAX_STRIPS) return;
 			m_Strips.resize(msg.GetDestinationActionContext().GetStripId() + 1);
 		}
 
@@ -93,6 +95,7 @@ void State::HandleMsg(MergeStripsMessage& msg) {
 		m_Strips.at(msg.GetSourceActionContext().GetStripId()).HandleMsg(msg);
 	} else {
 		if (m_Strips.size() <= msg.GetDestinationActionContext().GetStripId()) {
+			if (msg.GetDestinationActionContext().GetStripId() >= MAX_STRIPS) return;
 			m_Strips.resize(msg.GetDestinationActionContext().GetStripId() + 1);
 		}
 
@@ -110,6 +113,7 @@ void State::HandleMsg(MigrateActionsMessage& msg) {
 		m_Strips.at(msg.GetSourceActionContext().GetStripId()).HandleMsg(msg);
 	} else {
 		if (m_Strips.size() <= msg.GetDestinationActionContext().GetStripId()) {
+			if (msg.GetDestinationActionContext().GetStripId() >= MAX_STRIPS) return;
 			m_Strips.resize(msg.GetDestinationActionContext().GetStripId() + 1);
 		}
 
