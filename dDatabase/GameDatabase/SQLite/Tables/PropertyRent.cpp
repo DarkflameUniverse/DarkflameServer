@@ -23,10 +23,10 @@ bool SQLiteDatabase::DeletePropertyRentRate(uint32_t mapId) {
 
 std::vector<IPropertyRent::OwnedProperty> SQLiteDatabase::GetPropertiesOfOwner(LWOOBJID ownerId) {
 	std::vector<OwnedProperty> properties;
-	auto [_, result] = ExecuteSelect("SELECT id, zone_id, privacy_option, rent_due, name FROM properties WHERE owner_id = ? ORDER BY id;", ownerId);
+	auto [_, result] = ExecuteSelect("SELECT id, zone_id, privacy_option, rent_due, name, rent_expired_at FROM properties WHERE owner_id = ? ORDER BY id;", ownerId);
 	for (; !result.eof(); result.nextRow()) {
 		properties.push_back({ result.getInt64Field("id"), static_cast<uint32_t>(result.getIntField("zone_id")), result.getIntField("privacy_option"),
-			result.getInt64Field("rent_due"), result.getStringField("name") });
+			result.getInt64Field("rent_due"), result.getStringField("name"), result.getInt64Field("rent_expired_at") });
 	}
 	return properties;
 }
@@ -37,7 +37,11 @@ int64_t SQLiteDatabase::GetPropertyRentDue(LWOOBJID propertyId) {
 }
 
 void SQLiteDatabase::SetPropertyRent(LWOOBJID propertyId, int64_t amount, int64_t due) {
-	ExecuteUpdate("UPDATE properties SET rent_amount = ?, rent_due = ? WHERE id = ?;", amount, due, propertyId);
+	ExecuteUpdate("UPDATE properties SET rent_amount = ?, rent_due = ?, rent_expired_at = 0 WHERE id = ?;", amount, due, propertyId);
+}
+
+void SQLiteDatabase::SetPropertyRentExpired(LWOOBJID propertyId, int64_t expiredAt) {
+	ExecuteUpdate("UPDATE properties SET rent_expired_at = ? WHERE id = ?;", expiredAt, propertyId);
 }
 
 void SQLiteDatabase::SetPropertyPrivacy(LWOOBJID propertyId, int32_t privacyOption) {

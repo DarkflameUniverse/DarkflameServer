@@ -349,6 +349,7 @@ private:
 	std::vector<OwnedProperty> GetPropertiesOfOwner(LWOOBJID ownerId) override { return {}; }
 	int64_t GetPropertyRentDue(LWOOBJID propertyId) override { return 0; }
 	void SetPropertyRent(LWOOBJID propertyId, int64_t amount, int64_t due) override {}
+	void SetPropertyRentExpired(LWOOBJID propertyId, int64_t expiredAt) override {}
 	void SetPropertyPrivacy(LWOOBJID propertyId, int32_t privacyOption) override {}
 
 	// IZoneEditing: kept in memory, so tests can use the locks and editors

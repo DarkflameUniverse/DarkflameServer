@@ -26,6 +26,7 @@ public:
 		int32_t privacyOption{};
 		int64_t rentDue{};      // 0: never charged
 		std::string name;
+		int64_t rentExpiredAt{}; // the due date its lease expired at once that was handled; 0 while it runs
 	};
 
 	virtual std::vector<RentRate> GetPropertyRentRates() = 0;
@@ -37,8 +38,10 @@ public:
 	virtual std::vector<OwnedProperty> GetPropertiesOfOwner(LWOOBJID ownerId) = 0;
 	// The property's rent_due (0 when there is no such property)
 	virtual int64_t GetPropertyRentDue(LWOOBJID propertyId) = 0;
-	// Record a payment (or where the grace period starts): rent_amount and rent_due
+	// Record a payment: rent_amount and rent_due, and the lease runs again (rent_expired_at 0)
 	virtual void SetPropertyRent(LWOOBJID propertyId, int64_t amount, int64_t due) = 0;
+	// The lease's expiry at the due date `expiredAt` was handled (rent_expired_at)
+	virtual void SetPropertyRentExpired(LWOOBJID propertyId, int64_t expiredAt) = 0;
 	virtual void SetPropertyPrivacy(LWOOBJID propertyId, int32_t privacyOption) = 0;
 };
 

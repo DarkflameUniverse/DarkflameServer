@@ -22,9 +22,9 @@ bool MySQLDatabase::DeletePropertyRentRate(uint32_t mapId) {
 
 std::vector<IPropertyRent::OwnedProperty> MySQLDatabase::GetPropertiesOfOwner(LWOOBJID ownerId) {
 	std::vector<OwnedProperty> properties;
-	auto result = ExecuteSelect("SELECT id, zone_id, privacy_option, rent_due, name FROM properties WHERE owner_id = ? ORDER BY id;", ownerId);
+	auto result = ExecuteSelect("SELECT id, zone_id, privacy_option, rent_due, name, rent_expired_at FROM properties WHERE owner_id = ? ORDER BY id;", ownerId);
 	while (result->next()) {
-		properties.push_back({ result->getInt64("id"), result->getUInt("zone_id"), result->getInt("privacy_option"), result->getInt64("rent_due"), result->getString("name").c_str() });
+		properties.push_back({ result->getInt64("id"), result->getUInt("zone_id"), result->getInt("privacy_option"), result->getInt64("rent_due"), result->getString("name").c_str(), result->getInt64("rent_expired_at") });
 	}
 	return properties;
 }
@@ -35,7 +35,11 @@ int64_t MySQLDatabase::GetPropertyRentDue(LWOOBJID propertyId) {
 }
 
 void MySQLDatabase::SetPropertyRent(LWOOBJID propertyId, int64_t amount, int64_t due) {
-	ExecuteUpdate("UPDATE properties SET rent_amount = ?, rent_due = ? WHERE id = ?;", amount, due, propertyId);
+	ExecuteUpdate("UPDATE properties SET rent_amount = ?, rent_due = ?, rent_expired_at = 0 WHERE id = ?;", amount, due, propertyId);
+}
+
+void MySQLDatabase::SetPropertyRentExpired(LWOOBJID propertyId, int64_t expiredAt) {
+	ExecuteUpdate("UPDATE properties SET rent_expired_at = ? WHERE id = ?;", expiredAt, propertyId);
 }
 
 void MySQLDatabase::SetPropertyPrivacy(LWOOBJID propertyId, int32_t privacyOption) {
