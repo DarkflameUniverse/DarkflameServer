@@ -102,6 +102,7 @@
 #include "RollerComponent.h"
 #include "GateRushComponent.h"
 #include "FactionTriggerComponent.h"
+#include "RacingStatsComponent.h"
 #include "RocketLandingComponent.h"
 #include "MountControlComponent.h"
 #include "PetCreatorComponent.h"
@@ -287,9 +288,10 @@ void Entity::Preshutdown() {
 
 namespace {
 	// The order the client makes an object's components in (ComponentOrderVector::Initialize, walked by
-	// ObjectLoader2::DoObjectComponentLoad; crafting 107 only for game versions above 999)
+	// ObjectLoader2::DoObjectComponentLoad; crafting 107 only for game versions above 999). Racing stats 74 has an
+	// allocator there but is not in the order list read so far; it is made last until its place is known)
 	constexpr auto ClientComponentLoadOrder = [] {
-		constexpr std::array<uint32_t, 79> types{ 108, 24, 61, 1, 18, 47, 46, 30, 20, 3, 40, 7, 35, 4, 106, 110, 111, 26, 17, 78, 31, 5, 9, 60, 10, 11, 12, 114, 28, 13, 14, 48, 73, 16, 100, 102, 19, 105, 39, 23, 25, 51, 52, 53, 27, 66, 116, 32, 75, 36, 113, 42, 43, 97, 45, 104, 6, 41, 49, 50, 38, 54, 22, 62, 29, 2, 55, 56, 77, 79, 59, 64, 65, 67, 68, 72, 71, 103, 76 };
+		constexpr std::array<uint32_t, 80> types{ 108, 24, 61, 1, 18, 47, 46, 30, 20, 3, 40, 7, 35, 4, 106, 110, 111, 26, 17, 78, 31, 5, 9, 60, 10, 11, 12, 114, 28, 13, 14, 48, 73, 16, 100, 102, 19, 105, 39, 23, 25, 51, 52, 53, 27, 66, 116, 32, 75, 36, 113, 42, 43, 97, 45, 104, 6, 41, 49, 50, 38, 54, 22, 62, 29, 2, 55, 56, 77, 79, 59, 64, 65, 67, 68, 72, 71, 103, 76, 74 };
 		std::array<eReplicaComponentType, types.size()> order{};
 		for (size_t i = 0; i < types.size(); i++) order[i] = static_cast<eReplicaComponentType>(types[i]);
 		return order;
@@ -382,6 +384,7 @@ namespace {
 		{ eReplicaComponentType::GATE_RUSH_CONTROL, &RegistryAllocator<GateRushComponent, eReplicaComponentType::GATE_RUSH_CONTROL, 0> },
 		{ eReplicaComponentType::ROLLER, &RegistryAllocator<RollerComponent, eReplicaComponentType::ROLLER, 0> },
 		{ eReplicaComponentType::PROPERTY_PLAQUE, &RegistryAllocator<PropertyPlaqueComponent, eReplicaComponentType::PROPERTY_PLAQUE, 0> },
+		{ eReplicaComponentType::RACING_STATS, &RegistryAllocator<RacingStatsComponent, eReplicaComponentType::RACING_STATS, 0> },
 		{ eReplicaComponentType::CRAFTING, &RegistryAllocator<CraftingComponent, eReplicaComponentType::CRAFTING, 0> },
 	};
 }

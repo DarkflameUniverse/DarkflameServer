@@ -14,6 +14,7 @@ set(DGAME_DCOMPONENTS_SOURCES
 	"Vendor/DonationVendorComponent.cpp"
 	"Character/FlagComponent.cpp"
 	"FactionTriggerComponent.cpp"
+	"RacingStatsComponent.cpp"
 	"Character/PetControlComponent.cpp"
 	"Character/PlayerPetTamingComponent.cpp"
 	"Character/TeamsComponent.cpp"

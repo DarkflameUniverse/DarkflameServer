@@ -54,6 +54,7 @@ set(DCOMPONENTS_TESTS
 	"PossessionReceivedTests.cpp"
 	"GateRushTests.cpp"
 	"RacingReceivedTests.cpp"
+	"RacingStatsComponentTests.cpp"
 	"VehicleReceivedTests.cpp"
 	"DestroyableLevelConfigTests.cpp"
 	"ProximityMonitorComponentTests.cpp"
