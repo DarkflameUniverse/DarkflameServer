@@ -333,6 +333,7 @@ namespace MessageType {
 		ATTEMPT_INTERACTION = 362,
 		HANDLE_INTERACTION_CAMERA = 363,
 		REQUEST_USE = 364,
+		USE = 365, // server only: never sent (the server's use of an object, to its scripts)
 		CLIENT_USE = 366,
 		GET_PLAYER_MULTI_INTERACTION = 367,
 		GET_MULTI_INTERACTION_STATE = 368,
@@ -1616,6 +1617,7 @@ namespace MessageType {
 		CANCEL_QUEUE = 1749,
 		UPDATE_PROJECTILE_LAUNCHER_ROTATION = 1750,
 		GET_CHARACTER_VERSION_INFO = 1751,
+		PLAYER_LAUNCHPAD_INTERACT = 1752, // server only: never sent (to the player, from a launchpad)
 		GET_CON_INFO = 1753,
 		GET_SKILLS_FOR_LOT = 1755,
 		DISMOUNT_COMPLETE = 1756,
