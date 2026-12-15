@@ -2172,6 +2172,8 @@ void GameMessages::HandleUnUseModel(RakNet::BitStream& inStream, Entity* entity,
 }
 
 void GameMessages::HandleUpdatePropertyOrModelForFilterCheck(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
+	if (!PropertyManagementComponent::Instance()) return;
+
 	bool isProperty{};
 	LWOOBJID objectId{};
 	LWOOBJID playerId{};
@@ -2345,18 +2347,24 @@ void GameMessages::HandleStartBuildingWithItem(RakNet::BitStream& inStream, Enti
 }
 
 void GameMessages::HandlePropertyEditorBegin(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
+	if (!PropertyManagementComponent::Instance()) return;
+
 	PropertyManagementComponent::Instance()->OnStartBuilding();
 
 	Game::zoneManager->GetZoneControlObject()->OnZonePropertyEditBegin();
 }
 
 void GameMessages::HandlePropertyEditorEnd(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
+	if (!PropertyManagementComponent::Instance()) return;
+
 	PropertyManagementComponent::Instance()->OnFinishBuilding();
 
 	Game::zoneManager->GetZoneControlObject()->OnZonePropertyEditEnd();
 }
 
 void GameMessages::HandlePropertyContentsFromClient(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
+	if (!PropertyManagementComponent::Instance()) return;
+
 	User* user = UserManager::Instance()->GetUser(sysAddr);
 
 	Entity* player = Game::entityManager->GetEntity(user->GetLoggedInChar());
@@ -2369,6 +2377,8 @@ void GameMessages::HandlePropertyModelEquipped(RakNet::BitStream& inStream, Enti
 }
 
 void GameMessages::HandlePlacePropertyModel(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
+	if (!PropertyManagementComponent::Instance()) return;
+
 	LWOOBJID model;
 
 	inStream.Read(model);
@@ -2377,6 +2387,8 @@ void GameMessages::HandlePlacePropertyModel(RakNet::BitStream& inStream, Entity*
 }
 
 void GameMessages::HandleUpdatePropertyModel(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
+	if (!PropertyManagementComponent::Instance()) return;
+
 	LWOOBJID model;
 	NiPoint3 position;
 	NiQuaternion rotation = QuatUtils::IDENTITY;
@@ -2394,6 +2406,8 @@ void GameMessages::HandleUpdatePropertyModel(RakNet::BitStream& inStream, Entity
 }
 
 void GameMessages::HandleDeletePropertyModel(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
+	if (!PropertyManagementComponent::Instance()) return;
+
 	LWOOBJID model = LWOOBJID_EMPTY;
 	int deleteReason = 0;
 
@@ -2483,6 +2497,8 @@ void GameMessages::SendUnSmash(Entity* entity, LWOOBJID builderID, float duratio
 }
 
 void GameMessages::HandleControlBehaviors(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
+	if (!PropertyManagementComponent::Instance()) return;
+
 	AMFDeserialize reader;
 	std::unique_ptr<AMFArrayValue> amfArguments;
 	try {
@@ -2552,6 +2568,9 @@ void GameMessages::HandleBBBSaveRequest(RakNet::BitStream& inStream, Entity* ent
 												______/ /
 												'------'
 	*/
+	// Models can only be saved on a property, and the save below adds the new model to it.
+	if (!PropertyManagementComponent::Instance()) return;
+
 	LWOOBJID localId;
 
 	inStream.Read(localId);
