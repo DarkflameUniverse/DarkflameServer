@@ -3,9 +3,6 @@
  */
 
 #include "RacingControlComponent.h"
-#include "RacingStatsComponent.h"
-#include "HavokVehiclePhysicsComponent.h"
-#include <cmath>
 #include "Character.h"
 #include "EffectsMessages.h"
 #include "GeneralUtils.h"
@@ -193,6 +190,14 @@ void RacingControlComponent::LoadPlayerVehicle(Entity* player,
 	// Make the vehicle a child of the racing controller.
 	m_Parent->AddChild(carEntity);
 
+	auto* destroyableComponent =
+		carEntity->GetComponent<DestroyableComponent>();
+
+	// Setup the vehicle stats.
+	if (destroyableComponent != nullptr) {
+		destroyableComponent->SetMaxImagination(60);
+		destroyableComponent->SetImagination(0);
+	}
 
 	// Setup the vehicle as being possessed by the player.
 	auto* possessableComponent =
@@ -215,17 +220,6 @@ void RacingControlComponent::LoadPlayerVehicle(Entity* player,
 		if (itr != lnv.end()) {
 			moduleAssemblyComponent->SetAssemblyPartsLOTs(GeneralUtils::ASCIIToUTF16(itr->second->GetValueAsString()));
 		}
-	}
-
-	// The car's racing stats are its parts' (the client sums them from the same part list), and its imagination tank
-	// is the vehicle physics' fImaginationTankSize with them applied (60 + 10 per point of the parts' imagination)
-	if (auto* const racingStats = carEntity->GetComponent<RacingStatsComponent>()) racingStats->LoadDataFromTemplate();
-	auto* destroyableComponent = carEntity->GetComponent<DestroyableComponent>();
-	if (destroyableComponent != nullptr) {
-		if (const auto* const vehiclePhysics = carEntity->GetComponent<HavokVehiclePhysicsComponent>()) {
-			destroyableComponent->SetMaxImagination(static_cast<int32_t>(std::lround(vehiclePhysics->GetVehicleStat("fImaginationTankSize"))));
-		}
-		destroyableComponent->SetImagination(0);
 	}
 
 	// Setup the player as possessing the vehicle.
