@@ -5,27 +5,53 @@
 
 using namespace PropertyRentRules;
 
+// Each kind of PropertyTemplate row in the data (minimumPrice, rentDuration, durationType)
 TEST(PropertyRentRulesTests, TemplateRates) {
-	// Block Yard: free
+	// Block Yard and the free AG small rows: 0 or 1 coin, forever
 	EXPECT_EQ(TemplateRate(0, 1, 0), std::nullopt);
-	// Property worlds: 1 month
-	EXPECT_EQ(TemplateRate(1000, 1, 6), (Rate{ 1000, 30 * DAY }));
-	// The test templates: 7 days
-	EXPECT_EQ(TemplateRate(10000, 7, 1), (Rate{ 10000, 7 * DAY }));
+	EXPECT_EQ(TemplateRate(1, 1, 0), std::nullopt);
+	// "Property1": forever, for the longest count
+	EXPECT_EQ(TemplateRate(1, 2147483647, 0), std::nullopt);
+	// Every property world and racing track: 1 calendar month
+	EXPECT_EQ(TemplateRate(1000, 1, 6), (Rate{ 1000, 30 * DAY, 1 }));
+	EXPECT_EQ(TemplateRate(500, 1, 6), (Rate{ 500, 30 * DAY, 1 }));
+	// The test templates and new paths: 7 days
+	EXPECT_EQ(TemplateRate(10000, 7, 1), (Rate{ 10000, 7 * DAY, 0 }));
+	// The Headspaces: 29999 days
+	EXPECT_EQ(TemplateRate(1, 29999, 1), (Rate{ 1, 29999 * DAY, 0 }));
+	// No count or no price: free
 	EXPECT_EQ(TemplateRate(500, 0, 6), std::nullopt);
+	EXPECT_EQ(TemplateRate(-858993460, 98, 4), std::nullopt);
+	// Units no data uses and nothing names (2-5, 7): 30-day months
+	for (const int32_t unit : { 2, 3, 4, 5, 7 }) EXPECT_EQ(TemplateRate(100, 2, unit), (Rate{ 100, 60 * DAY, 0 })) << unit;
+}
+
+// A calendar month falls on the same day and time, or the last day of a shorter month
+TEST(PropertyRentRulesTests, CalendarMonths) {
+	// 2027-01-31 12:34:56 UTC
+	constexpr int64_t jan31 = 1801398896;
+	EXPECT_EQ(AddMonths(jan31, 1), jan31 + 28 * DAY);            // 2027-02-28
+	EXPECT_EQ(AddMonths(jan31, 2), jan31 + (28 + 31) * DAY);     // 2027-03-31
+	EXPECT_EQ(AddMonths(jan31, 12), jan31 + 365 * DAY);          // 2028-01-31
+	EXPECT_EQ(AddMonths(jan31, 13), jan31 + (365 + 29) * DAY);   // 2028-02-29, a leap year
+	// 2026-12-15 00:00:00 UTC: over the year's end
+	constexpr int64_t dec15 = 1797292800;
+	EXPECT_EQ(AddMonths(dec15, 1), dec15 + 31 * DAY);
+	EXPECT_EQ(NextDue(Rate{ 1000, 30 * DAY, 1 }, jan31), jan31 + 28 * DAY);
+	EXPECT_EQ(NextDue(Rate{ 1, 29999 * DAY, 0 }, jan31), jan31 + 29999 * DAY);
 }
 
 TEST(PropertyRentRulesTests, OverridesWin) {
 	const auto month = TemplateRate(1000, 1, 6);
 	EXPECT_EQ(Resolve(month, std::nullopt, std::nullopt), month);
 	EXPECT_EQ(Resolve(month, 0, 0), std::nullopt);                          // made free
-	EXPECT_EQ(Resolve(month, 250, 0), (Rate{ 250, 30 * DAY }));             // the template's period
-	EXPECT_EQ(Resolve(month, 250, 7), (Rate{ 250, 7 * DAY }));
-	EXPECT_EQ(Resolve(std::nullopt, 100, 0), (Rate{ 100, 30 * DAY }));      // a free world given a price
+	EXPECT_EQ(Resolve(month, 250, 0), (Rate{ 250, 30 * DAY, 1 }));          // the template's period, a calendar month
+	EXPECT_EQ(Resolve(month, 250, 7), (Rate{ 250, 7 * DAY, 0 }));
+	EXPECT_EQ(Resolve(std::nullopt, 100, 0), (Rate{ 100, 30 * DAY, 0 }));   // a free world given a price
 }
 
 TEST(PropertyRentRulesTests, Charging) {
-	const Rate rate{ 1000, 30 * DAY };
+	const Rate rate{ 1000, 30 * DAY, 0 };
 	const int64_t now = 1'800'000'000, grace = 3 * DAY;
 	// Free and not yet due
 	EXPECT_EQ(Decide(std::nullopt, 0, now, 0, grace).outcome, eOutcome::NOT_DUE);
@@ -39,10 +65,12 @@ TEST(PropertyRentRulesTests, Charging) {
 	EXPECT_EQ(Decide(rate, now - DAY, now, 0, grace), (Decision{ eOutcome::UNPAID, 0, now - DAY, false }));
 	EXPECT_EQ(Decide(rate, now - 3 * DAY, now, 0, grace), (Decision{ eOutcome::UNPAID, 0, now - 3 * DAY, true }));
 	EXPECT_TRUE(Decide(rate, 0, now, 0, 0).overdue);
+	// A calendar month is paid up to the same day next month
+	EXPECT_EQ(Decide(Rate{ 1000, 30 * DAY, 1 }, 0, now, 5000, grace), (Decision{ eOutcome::PAID, 1000, AddMonths(now, 1), false }));
 }
 
 TEST(PropertyRentRulesTests, Overdue) {
-	const Rate rate{ 1000, 30 * DAY };
+	const Rate rate{ 1000, 30 * DAY, 0 };
 	const int64_t now = 1'800'000'000, grace = 3 * DAY;
 	EXPECT_FALSE(IsOverdue(std::nullopt, now - 90 * DAY, now, grace));
 	EXPECT_FALSE(IsOverdue(rate, 0, now, grace));              // never charged

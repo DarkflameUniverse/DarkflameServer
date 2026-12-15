@@ -29,9 +29,9 @@ namespace PropertyRent {
 	void OnOwnerLoaded(Entity* player);
 
 	/**
-	 * What claiming a property of this world costs a player with `coins` now, as their first rent: PAID with the first
-	 * period's charge and the next due date, UNPAID when they can't pay it, NOT_DUE when the world is free or rent is
-	 * off.
+	 * What renting (or claiming) a property of this world costs a player with `coins` now, as their first rent: PAID
+	 * with the first period's charge and the next due date, UNPAID when they can't pay it, NOT_DUE when the world is
+	 * free or rent is off.
 	 */
 	PropertyRentRules::Decision DecideClaim(uint32_t mapId, int64_t coins);
 
