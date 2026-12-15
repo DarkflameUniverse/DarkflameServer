@@ -1,4 +1,6 @@
 #include "SoundTriggerComponent.h"
+#include "EffectsMessages.h"
+#include "EntityManager.h"
 #include "Game.h"
 #include "Logger.h"
 #include "Entity.h"
@@ -29,6 +31,18 @@ void MixerProgram::Serialize(RakNet::BitStream& outBitStream){
 	outBitStream.Write(result);
 }
 SoundTriggerComponent::SoundTriggerComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
+	RegisterMsg(&SoundTriggerComponent::MsgActivateNDAudioMusicCue);
+	RegisterMsg(&SoundTriggerComponent::MsgDeactivateNDAudioMusicCue);
+}
+
+bool SoundTriggerComponent::MsgActivateNDAudioMusicCue(GameMessages::ActivateNDAudioMusicCue& msg) {
+	ActivateMusicCue(msg.m_NDAudioMusicCueName);
+	return true;
+}
+
+bool SoundTriggerComponent::MsgDeactivateNDAudioMusicCue(GameMessages::DeactivateNDAudioMusicCue& msg) {
+	DeactivateMusicCue(msg.m_NDAudioMusicCueName);
+	return true;
 }
 
 // The level config: music cues and parameters, ambient sounds and mixer programs
@@ -101,9 +115,11 @@ void SoundTriggerComponent::ActivateMusicCue(const std::string& name, float bord
 
 	if (musicCue == this->m_MusicCues.end()) {
 		this->m_MusicCues.push_back(MusicCue(name, bordemTime));
-		this->m_Dirty = true;
-		Game::entityManager->SerializeEntity(m_Parent);
+	} else {
+		musicCue->result++;
 	}
+	this->m_Dirty = true;
+	Game::entityManager->SerializeEntity(m_Parent);
 }
 
 void SoundTriggerComponent::DeactivateMusicCue(const std::string& name) {

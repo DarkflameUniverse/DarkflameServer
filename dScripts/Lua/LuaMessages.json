@@ -300,6 +300,18 @@
 			}
 		},
 		{
+			"lua": "ActivateNDAudioMusicCue", "struct": "ActivateNDAudioMusicCue", "send": true, "route": "server",
+			"keys": {
+				"m_NDAudioMusicCueName": { "member": "m_NDAudioMusicCueName" }
+			}
+		},
+		{
+			"lua": "DeactivateNDAudioMusicCue", "struct": "DeactivateNDAudioMusicCue", "send": true, "route": "server",
+			"keys": {
+				"m_NDAudioMusicCueName": { "member": "m_NDAudioMusicCueName" }
+			}
+		},
+		{
 			"lua": "SetFlag", "struct": "SetFlag", "send": true, "route": "server",
 			"keys": {
 				"iFlagID": { "member": "iFlagID" },

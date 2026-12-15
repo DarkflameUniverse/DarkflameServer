@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "GeneralUtils.h"
+
 #include <regex>
 #include <string>
 
@@ -16,6 +18,23 @@ namespace {
 
 void CDModularBuildComponentTable::ParseXml(const std::string_view xmlView, CDModularBuildComponent& build) {
 	const std::string xml(xmlView);
+	// The build area's corners
+	std::smatch borderMatch;
+	if (std::regex_search(xml, borderMatch, std::regex(R"(<Border\b[\s\S]*?</Border>)"))) {
+		const auto border = borderMatch.str();
+		const std::regex point(R"re(<Point\b([^>]*)>)re");
+		const auto attribute = [](const std::string& attributes, const char* name) {
+			std::smatch value;
+			const std::regex pattern(std::string(R"re(\b)re") + name + R"re(\s*=\s*"([^"]*)")re");
+			if (!std::regex_search(attributes, value, pattern)) return 0.0f;
+			return GeneralUtils::TryParse<float>(value[1].str()).value_or(0.0f);
+		};
+		for (auto it = std::sregex_iterator(border.begin(), border.end(), point); it != std::sregex_iterator(); ++it) {
+			const auto attributes = (*it)[1].str();
+			build.border.emplace_back(attribute(attributes, "x"), attribute(attributes, "y"), attribute(attributes, "z"));
+		}
+	}
+
 	build.numberOfParts = static_cast<uint32_t>(ValueOf(xml, "numberOfParts").value_or(0));
 
 	const auto rootPart = ValueOf(xml, "rootPart");
@@ -61,4 +80,10 @@ std::optional<CDModularBuildComponent> CDModularBuildComponentTable::GetByNumber
 bool CDModularBuildComponentTable::IsCreatedLot(LOT lot) const {
 	const auto& entries = GetEntries();
 	return std::any_of(entries.begin(), entries.end(), [lot](const CDModularBuildComponent& build) { return build.createdLOT == lot; });
+}
+
+const CDModularBuildComponent* CDModularBuildComponentTable::GetByID(const uint32_t id) const {
+	const auto& entries = GetEntries();
+	const auto it = std::find_if(entries.begin(), entries.end(), [id](const CDModularBuildComponent& build) { return build.id == id; });
+	return it == entries.end() ? nullptr : &*it;
 }

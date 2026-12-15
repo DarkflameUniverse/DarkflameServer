@@ -378,8 +378,9 @@ void Item::UseNonEquip(Item* item) {
 		// This precondition response is taken care of in SpawnPet().
 	} else {
 		// The item's preconditions are checked for it (a "within shape" one asks the objects around with the item as
-		// requestingObj; a race car's tells the race instancer)
-		const bool preconditionsMet = GetPreconditionExpression()->Check(playerEntity, PreconditionContext::None, true, GetId());
+		// requestingObj; a race car's tells the race instancer). A failed check sends its own notice and nothing
+		// else: no use result
+		if (!GetPreconditionExpression()->Check(playerEntity, PreconditionContext::None, true, GetId())) return;
 		bool success = false;
 		auto inventory = item->GetInventory();
 		if (inventory && inventory->GetType() == eInventoryType::ITEMS) {
@@ -393,35 +394,27 @@ void Item::UseNonEquip(Item* item) {
 
 			success = !packages.empty();
 			if (success) {
-				if (preconditionsMet) {
-					auto* entityParent = playerInventoryComponent->GetParent();
-					// Roll the loot for all the packages then see if it all fits.  If it fits, give it to the player, otherwise don't.
-					Loot::Return rolledLoot{};
-					for (auto& pack : packages) {
-						const auto thisPackage = Loot::RollLootMatrix(entityParent, pack.LootMatrixIndex);
-						for (auto& loot : thisPackage) {
-							// If we already rolled this lot, add it to the existing one, otherwise create a new entry.
-							auto existingLoot = rolledLoot.find(loot.first);
-							if (existingLoot == rolledLoot.end()) {
-								rolledLoot.insert(loot);
-							} else {
-								existingLoot->second += loot.second;
-							}
+				auto* entityParent = playerInventoryComponent->GetParent();
+				// Roll the loot for all the packages then see if it all fits.  If it fits, give it to the player, otherwise don't.
+				Loot::Return rolledLoot{};
+				for (auto& pack : packages) {
+					const auto thisPackage = Loot::RollLootMatrix(entityParent, pack.LootMatrixIndex);
+					for (auto& loot : thisPackage) {
+						// If we already rolled this lot, add it to the existing one, otherwise create a new entry.
+						auto existingLoot = rolledLoot.find(loot.first);
+						if (existingLoot == rolledLoot.end()) {
+							rolledLoot.insert(loot);
+						} else {
+							existingLoot->second += loot.second;
 						}
 					}
+				}
 
-					if (playerInventoryComponent->HasSpaceForLoot(rolledLoot)) {
-						// Live added package contents with the loot source Pickup (all 98 items added after a live UseNonEquipmentItem)
-						Loot::GiveLoot(playerInventoryComponent->GetParent(), rolledLoot, eLootSourceType::PICKUP);
-						item->SetCount(item->GetCount() - 1);
-					} else {
-						success = false;
-					}
+				if (playerInventoryComponent->HasSpaceForLoot(rolledLoot)) {
+					// Live added package contents with the loot source Pickup (all 98 items added after a live UseNonEquipmentItem)
+					Loot::GiveLoot(playerInventoryComponent->GetParent(), rolledLoot, eLootSourceType::PICKUP);
+					item->SetCount(item->GetCount() - 1);
 				} else {
-					GameMessages::UseItemRequirementsResponse requirementsResponse;
-					requirementsResponse.target = playerInventoryComponent->GetParent()->GetObjectID();
-					requirementsResponse.eUseResponse = eUseItemResponse::FailedPrecondition;
-					requirementsResponse.SendToClient(playerInventoryComponent->GetParent()->GetSystemAddress());
 					success = false;
 				}
 			}

@@ -386,6 +386,19 @@ namespace GameMessages {
 		int32_t emoteID;
 		LWOOBJID targetID;
 	};
+
+	// Server only, not networked: a script turns a music cue on at a sound trigger, which changes its cue list for
+	// the players inside through serialization
+	struct ActivateNDAudioMusicCue : public GameMsg {
+		ActivateNDAudioMusicCue() : GameMsg(MessageType::Game::ACTIVATE_ND_AUDIO_MUSIC_CUE) {}
+		std::string m_NDAudioMusicCueName;
+	};
+
+	// Server only, not networked: a script turns a music cue off at a sound trigger
+	struct DeactivateNDAudioMusicCue : public GameMsg {
+		DeactivateNDAudioMusicCue() : GameMsg(MessageType::Game::DEACTIVATE_ND_AUDIO_MUSIC_CUE) {}
+		std::string m_NDAudioMusicCueName;
+	};
 };
 
 #endif // EFFECTSMESSAGES_H

@@ -36,6 +36,7 @@ set(DGAME_DCOMPONENTS_SOURCES
 	"Character/PlayerForcedMovementComponent.cpp"
 	"PossessableComponent.cpp"
 	"Character/PossessorComponent.cpp"
+	"Property/PropertyComponent.cpp"
 	"Property/PropertyEditorComponent.cpp"
 	"Property/PropertyEntranceComponent.cpp"
 	"Property/PropertyManagementComponent.cpp"

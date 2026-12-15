@@ -144,26 +144,24 @@ bool Precondition::ItemCountPasses(const PreconditionType type, const uint32_t h
 bool Precondition::CheckWithinShape(Entity* player, const std::vector<uint32_t>& lots, const LWOOBJID requestingID, std::u16string* reason) {
 	const auto position = player->GetPosition();
 	float nearest = std::numeric_limits<float>::max();
-	bool anyAnswer = false;
 	for (const auto lot : lots) for (auto* const object : Game::entityManager->GetEntitiesByLOT(static_cast<LOT>(lot))) {
 		GameMessages::CheckWithinBounds bounds;
 		bounds.target = object->GetObjectID();
 		bounds.point = position;
 		bounds.requestingObj = requestingID;
 		bounds.halfExtents = NiPoint3(1.0f, 1.0f, 1.0f);
-		if (!object->HandleMsg(bounds)) continue;
+		// An object that doesn't answer still takes part: it could check (the default) and gives no reason, so the
+		// client shows the row's own failure text
+		object->HandleMsg(bounds);
 		if (bounds.bInBounds) return true;
 		if (!bounds.wasAbleToCheckBounds) continue;
-		anyAnswer = true;
 		const float distance = NiPoint3::DistanceSquared(object->GetPosition(), position);
 		if (distance < nearest) {
 			nearest = distance;
 			if (reason) *reason = bounds.altMessage;
 		}
 	}
-	// Not every target answers in DLU yet (rows 20 and 43: wave 10b open question 1 in the task 21 notes). With no
-	// object to answer, the check passes as it did before the objects were asked
-	return !anyAnswer;
+	return false;
 }
 
 bool Precondition::CheckValue(Entity* player, const uint32_t value, const LWOOBJID requestingID, std::u16string* reason) const {
