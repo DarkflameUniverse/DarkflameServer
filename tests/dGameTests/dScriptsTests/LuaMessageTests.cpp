@@ -4216,3 +4216,116 @@ end
 	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
 	EXPECT_EQ(object->GetVar<std::u16string>(u"factions"), u"1 16");
 }
+
+// MatchGetDataForPlayer: the instancer scripts read the player's choices, keep the dropped item for the destination map
+// and approve; a script that returns nothing leaves bOK false
+TEST_F(LuaMessageTests, MatchGetDataForPlayerIsAnsweredByTheScript) {
+	auto* const script = Attach("L_MatchData", R"(
+function onMatchGetDataForPlayer(self, msg)
+	msg.bOK = false
+	if msg.playerChoices.droppedItem == nil or msg.activityID ~= 52 then
+		return
+	end
+	msg.finalValues.droppedItem = msg.playerChoices.droppedItem
+	msg.bOK = true
+	msg.points = 1
+	return msg
+end
+)");
+	ASSERT_NE(script, nullptr);
+	GameMessages::MatchGetDataForPlayer data;
+	data.target = OBJECT;
+	data.player = PLAYER;
+	data.activityID = 52;
+	data.playerChoices.Insert<std::u16string>(u"droppedItem", u"1152921504606847100");
+	EXPECT_TRUE(object->HandleMsg(data));
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_TRUE(data.bOK);
+	EXPECT_EQ(data.points, 1);
+	ASSERT_TRUE(data.finalValues.values.contains(u"droppedItem"));
+	// An ID too big for 32 bits stays text, as SetVar keeps it
+	EXPECT_EQ(data.finalValues.values.at(u"droppedItem")->GetValueAsString(), "1152921504606847100");
+
+	GameMessages::MatchGetDataForPlayer other;
+	other.target = OBJECT;
+	other.activityID = 7;
+	other.playerChoices.Insert<std::u16string>(u"droppedItem", u"5");
+	EXPECT_TRUE(object->HandleMsg(other));
+	EXPECT_FALSE(other.bOK);
+	EXPECT_TRUE(other.finalValues.values.empty());
+}
+
+// CelebrationCompleted: a script that asked to hear it of the player (the waves zone and NPC scripts do) is told
+// when the player's client says the celebration ended
+TEST_F(LuaMessageTests, CelebrationCompletedReachesNotificationRequests) {
+	auto* const script = Attach("L_Celebration", R"(
+function notifyCelebrationCompleted(self, other, msg) self:SetVar("celebrated", other:GetID()) end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, "self:SendLuaNotificationRequest{ requestTarget = GAMEOBJ:GetObjectByID('1152921504606847072'), messageName = \"CelebrationCompleted\" }\n");
+	GameMessages::CelebrationCompleted message;
+	message.target = PLAYER;
+	GameMessages::CelebrationCompletedEvent event(message);
+	event.sysAddr = ClientAddress();
+	event.sender = player.get();
+	EXPECT_TRUE(player->HandleMsg(event));
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::string>(u"celebrated"), "1152921504606847072");
+}
+
+// CheckPlayerAssemblyForUniqueModuleByLOT: the NS modular build asks the player whether a rocket of the build has one
+// of its parts; the answer comes back to the script as ModuleAssemblyDBDataToLua
+TEST_F(LuaMessageTests, ModuleAssemblyCheckAnswersTheCallbackTarget) {
+	constexpr LOT ROCKET = 6416;
+	auto& registry = CDClientManager::GetEntriesMutable<CDComponentsRegistryTable>();
+	registry.insert_or_assign(static_cast<uint64_t>(other->GetLOT()), 0);
+	registry.insert_or_assign(static_cast<uint64_t>(ROCKET), 98300u);
+	registry.insert_or_assign(static_cast<uint64_t>(eReplicaComponentType::ITEM) << 32 | static_cast<uint64_t>(ROCKET), 98300u);
+	CDItemComponent rocket{};
+	rocket.id = 98300;
+	CDClientManager::GetEntriesMutable<CDItemComponentTable>().insert_or_assign(98300u, rocket);
+	// The player is the object without a character save here (its inventory loads none)
+	auto* const inventory = other->AddComponent<InventoryComponent>(-1);
+	LwoNameValue parts;
+	parts.Insert<std::u16string>(u"assemblyPartLOTs", u"1:9515+1:9517+1:9519");
+	new Item(0x1000000000009301LL, ROCKET, inventory->GetInventory(eInventoryType::MODELS), 0, 1, false, parts, LWOOBJID_EMPTY, LWOOBJID_EMPTY, eLootSourceType::NONE);
+	auto* const script = Attach("L_ModularCheck", R"(
+function onModuleAssemblyDBDataToLua(self, msg)
+	self:SetVar("answers", (self:GetVar("answers") or "") .. tostring(msg.bDataReady) .. tostring(msg.bAssemblyFound) .. tostring(msg.bModuleFound) .. msg.playerID:GetID() .. ";")
+end
+)");
+	ASSERT_NE(script, nullptr);
+	Call(*script, R"(
+local player = GAMEOBJ:GetObjectByID('1152921504606847074')
+for _, lot in ipairs({9516, 9517}) do
+	player:CheckPlayerAssemblyForUniqueModuleByLOT{ iObjTemplate = lot, iAssemblyTemplate = 6416, i64modelSubkey = "1", callbackTarget = self, playerID = player }
+end
+player:CheckPlayerAssemblyForUniqueModuleByLOT{ iObjTemplate = 9517, iAssemblyTemplate = 6417, i64modelSubkey = "1", callbackTarget = self, playerID = player }
+)");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_EQ(object->GetVar<std::u16string>(u"answers"),
+		u"truetruefalse1152921504606847074;truetruetrue1152921504606847074;truefalsefalse1152921504606847074;");
+}
+
+// ActivatePhysics: a script switches its phantom volume off and on
+TEST_F(LuaMessageTests, ActivatePhysicsSwitchesThePhantom) {
+	object->SetVar<bool>(u"create_physics", true);
+	object->SetVar<int32_t>(u"primitiveModelType", 1);
+	object->SetVar<float>(u"primitiveModelValueX", 4.0f);
+	object->SetVar<float>(u"primitiveModelValueY", 4.0f);
+	object->SetVar<float>(u"primitiveModelValueZ", 4.0f);
+	auto* const phantom = object->AddComponent<PhantomPhysicsComponent>(-1);
+	phantom->LoadConfigData();
+	ASSERT_NE(phantom->GetdpEntity(), nullptr);
+	dpWorld::AddEntity(phantom->GetdpEntity());
+	auto* const script = Attach("L_ActivatePhysics", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	Call(*script, "self:ActivatePhysics{ bActive = false }\n");
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	EXPECT_FALSE(phantom->GetPhysicsActive());
+	Call(*script, "self:ActivatePhysics{ bActive = true }\n");
+	EXPECT_TRUE(phantom->GetPhysicsActive());
+	// Left out, it is on
+	Call(*script, "self:ActivatePhysics{ bActive = false }\nself:ActivatePhysics{}\n");
+	EXPECT_TRUE(phantom->GetPhysicsActive());
+}

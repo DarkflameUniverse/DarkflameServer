@@ -11,6 +11,8 @@
 #include "NiQuaternion.h"
 #include "ePermissionMap.h"
 
+struct LwoNameValue;
+
 class User;
 struct Packet;
 class Entity;
@@ -387,6 +389,13 @@ public:
 	const std::vector<LOT>& GetEquippedItems() const { return m_EquippedItems; }
 
 	User* GetParentUser() const { return m_ParentUser; }
+
+	// The values a match's activity kept for its destination map (MatchGetDataForPlayer finalValues): saved with the
+	// character (<mtch m="map">, name/value lines) until it loads into that map
+	void SetMatchingConfig(LWOMAPID mapID, const LwoNameValue& config);
+	// Takes the saved matching values: they are given when the character loads into their map, and gone from the
+	// save either way
+	LwoNameValue TakeMatchingConfig(LWOMAPID mapID);
 
 	void _doQuickXMLDataParse() { DoQuickXMLDataParse(); }
 

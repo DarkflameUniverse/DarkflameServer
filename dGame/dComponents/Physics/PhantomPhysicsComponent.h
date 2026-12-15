@@ -19,6 +19,7 @@ class dpEntity;
 
 namespace GameMessages {
 	struct GetObjectsInPhysicsBounds;
+	struct ActivatePhysics;
 }
 enum class ePhysicsEffectType : uint32_t ;
 enum class eReplicaComponentType : uint32_t;
@@ -151,6 +152,8 @@ private:
 
 	// The objects inside the volume now, in ascending object ID order
 	bool MsgGetObjectsInPhysicsBounds(GameMessages::GetObjectsInPhysicsBounds& msg);
+	// ActivatePhysics: the volume on or off (SetPhysicsActive)
+	bool MsgActivatePhysics(GameMessages::ActivatePhysics& msg);
 
 	/**
 	 * A scale to apply to the size of the physics object

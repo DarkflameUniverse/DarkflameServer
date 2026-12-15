@@ -1722,6 +1722,44 @@
 			}
 		},
 		{
+			"lua": "ActivatePhysics", "struct": "ActivatePhysics", "send": true, "route": "server",
+			"keys": { "bActive": { "member": "bActive" } }
+		},
+		{
+			"lua": "CelebrationCompleted", "struct": "CelebrationCompleted", "callback": true,
+			"keys": {}
+		},
+		{
+			"lua": "CheckPlayerAssemblyForUniqueModuleByLOT", "struct": "CheckPlayerAssemblyForUniqueModuleByLOT", "send": true, "route": "server",
+			"keys": {
+				"iObjTemplate": { "member": "iObjTemplate" },
+				"iAssemblyTemplate": { "member": "iAssemblyTemplate" },
+				"i64modelSubkey": { "member": "i64modelSubkey" },
+				"callbackTarget": { "member": "callbackTarget", "object": true },
+				"playerID": { "member": "playerID", "object": true }
+			}
+		},
+		{
+			"lua": "ModuleAssemblyDBDataToLua", "struct": "ModuleAssemblyDBDataToLua", "callback": true,
+			"keys": {
+				"bModuleFound": { "member": "bModuleFound" },
+				"bAssemblyFound": { "member": "bAssemblyFound" },
+				"bDataReady": { "member": "bDataReady" },
+				"playerID": { "member": "playerID", "object": true }
+			}
+		},
+		{
+			"lua": "MatchGetDataForPlayer", "struct": "MatchGetDataForPlayer", "get": true, "callback": true,
+			"keys": {
+				"bOK": { "member": "bOK" },
+				"points": { "member": "points" },
+				"player": { "member": "player", "object": true },
+				"activityID": { "member": "activityID" },
+				"playerChoices": { "member": "playerChoices" },
+				"finalValues": { "member": "finalValues" }
+			}
+		},
+		{
 			"lua": "DoCalculateActivityRating", "struct": "DoCalculateActivityRating", "get": true, "callback": true,
 			"keys": {
 				"userID": { "member": "userID", "object": true },

@@ -358,9 +358,23 @@ namespace GameMessages {
 		std::vector<LWOOBJID> objects; // returned
 	};
 
-	// Server only: the player's activity reward, as text for the scripts (money, then two items with their name, icon
-	// and count). Nothing the original scripts send uses it; the server's answer is not known, so it is left at
-	// nothing (0 and empty), which the scripts take.
+	// Server only: asked of each object of the activity when a player asks to join its match (MatchRequest join).
+	// The object's script approves the player's choices (bOK; the join is refused when a script answers without it),
+	// gives the player's worth (points) and the values kept for the destination map (finalValues, stored on the
+	// player there as "matching.<key>").
+	struct MatchGetDataForPlayer : public GameMsg {
+		MatchGetDataForPlayer() : GameMsg(MessageType::Game::MATCH_GET_DATA_FOR_PLAYER) {}
+		bool bOK{}; // returned
+		int32_t points{ 1 }; // returned
+		LWOOBJID player{};
+		int32_t activityID{};
+		LwoNameValue playerChoices{};
+		LwoNameValue finalValues{}; // returned
+	};
+
+	// Server only: the player's activity reward, as text for the scripts: the coins, then the first two items with
+	// their name, icon and count (0 and empty when there are fewer). It is the reward DistributeActivityRewards gives
+	// (or gave) the player for the activity's rating.
 	struct GetActivityReward : public GameMsg {
 		GetActivityReward() : GameMsg(MessageType::Game::GET_ACTIVITY_REWARD) {}
 		LWOOBJID playerID{};

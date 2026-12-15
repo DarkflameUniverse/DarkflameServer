@@ -32,6 +32,9 @@
 #include "MessageType/Chat.h"
 
 #include "CDActivityRewardsTable.h"
+#include "CDComponentsRegistryTable.h"
+#include "CDObjectsTable.h"
+#include "CDClientDatabase.h"
 #include "CDActivitiesTable.h"
 #include "LeaderboardManager.h"
 #include "CharacterComponent.h"
@@ -55,6 +58,7 @@ ActivityComponent::ActivityComponent(Entity* parent, int32_t componentID) : Comp
 	RegisterMsg(&ActivityComponent::MsgGetActivityUserData);
 	RegisterMsg(&ActivityComponent::MsgGetActivityID);
 	RegisterMsg(&ActivityComponent::MsgDistributeActivityRewards);
+	RegisterMsg(&ActivityComponent::MsgGetActivityReward);
 	RegisterMsg(&ActivityComponent::MsgActivityTimerSet);
 	RegisterMsg(&ActivityComponent::MsgActivityTimerGet);
 	RegisterMsg(&ActivityComponent::MsgActivityTimerStop);
@@ -127,7 +131,9 @@ void ActivityComponent::WriteActivityPlayers(RakNet::BitStream& outBitStream) co
 }
 
 void ActivityComponent::AddActivityPlayerData(const LWOOBJID playerID) {
-	if (m_ActivityPlayers.try_emplace(playerID).second) m_DirtyActivityInfo = true;
+	if (!m_ActivityPlayers.try_emplace(playerID).second) return;
+	m_RolledRewards.erase(playerID);
+	m_DirtyActivityInfo = true;
 }
 
 void ActivityComponent::ReloadConfig() {
@@ -160,6 +166,25 @@ void ActivityComponent::PlayerJoin(Entity* player, const std::string& playerChoi
 	} else if (!IsPlayedBy(player)) {
 		NewInstance().AddParticipant(player);
 	}
+}
+
+void ActivityComponent::MatchJoin(Entity* player, const std::string& playerChoices) {
+	GameMessages::MatchGetDataForPlayer data;
+	data.target = m_Parent->GetObjectID();
+	data.player = player->GetObjectID();
+	data.activityID = GetActivityID();
+	for (const auto& line : GeneralUtils::SplitString(playerChoices, '\n')) {
+		if (line.empty()) continue;
+		LwoNameValue::LDFPtr choice(LDFBaseData::DataFromString(line));
+		if (choice) data.playerChoices.values.insert_or_assign(choice->GetKey(), std::move(choice));
+	}
+	if (m_Parent->HandleMsg(data) && !data.bOK) {
+		LOG("Object %llu refused player %llu's match choices", m_Parent->GetObjectID(), player->GetObjectID());
+		return;
+	}
+	if (data.finalValues.values.empty()) m_MatchingValues.erase(player->GetObjectID());
+	else m_MatchingValues.insert_or_assign(player->GetObjectID(), data.finalValues);
+	PlayerJoin(player, playerChoices);
 }
 
 namespace {
@@ -205,6 +230,7 @@ void ActivityComponent::PlayerJoinLobby(Entity* player, const std::string& playe
 void ActivityComponent::PlayerLeave(LWOOBJID playerID) {
 	// Not applicable for non-lobby instances
 	if (!HasLobby()) return;
+	m_MatchingValues.erase(playerID);
 	SendMatchRequest(playerID, ChatPackets::eMatchRequestType::LEAVE, 0);
 }
 
@@ -217,6 +243,12 @@ void ActivityComponent::StartMatch(const ChatPackets::MatchTransfer& transfer) {
 		}
 
 		instance.AddParticipant(entity);
+		// What the activity's script kept for the match's map goes with the player
+		const auto matching = m_MatchingValues.find(playerID);
+		if (matching != m_MatchingValues.end()) {
+			if (auto* const character = entity->GetCharacter()) character->SetMatchingConfig(transfer.zoneID.GetMapID(), matching->second);
+			m_MatchingValues.erase(matching);
+		}
 	}
 	instance.TransferParticipants(transfer);
 }
@@ -296,6 +328,7 @@ bool ActivityComponent::PlayerHasActivityData(LWOOBJID playerID) const {
 
 void ActivityComponent::RemoveActivityPlayerData(LWOOBJID playerID) {
 	m_ActivityPlayers.erase(playerID);
+	m_RolledRewards.erase(playerID);
 	m_DirtyActivityInfo = true;
 }
 
@@ -583,10 +616,49 @@ int32_t ActivityComponent::CalculateActivityRating(const LWOOBJID userID) {
 	return rating.outActivityRating;
 }
 
+ActivityComponent::RolledReward& ActivityComponent::GetRolledReward(const LWOOBJID userID) {
+	const auto it = m_RolledRewards.find(userID);
+	if (it != m_RolledRewards.end()) return it->second;
+	auto& rolled = m_RolledRewards[userID];
+	const auto reward = Loot::RollActivityReward(Game::entityManager->GetEntity(userID), GetActivityID(), CalculateActivityRating(userID));
+	if (reward) rolled.reward = *reward;
+	return rolled;
+}
+
 bool ActivityComponent::MsgDistributeActivityRewards(GameMessages::DistributeActivityRewards& msg) {
 	auto* const player = Game::entityManager->GetEntity(msg.userID);
 	if (!player) return true;
-	Loot::GiveActivityLoot(player, m_Parent->GetObjectID(), GetActivityID(), CalculateActivityRating(msg.userID));
+	// A reward already given is not given again: a new one is rolled
+	const auto it = m_RolledRewards.find(msg.userID);
+	if (it != m_RolledRewards.end() && it->second.given) m_RolledRewards.erase(it);
+	auto& rolled = GetRolledReward(msg.userID);
+	rolled.given = true;
+	Loot::GiveActivityReward(player, m_Parent->GetObjectID(), GetActivityID(), rolled.reward);
+	return true;
+}
+
+bool ActivityComponent::MsgGetActivityReward(GameMessages::GetActivityReward& msg) {
+	const auto& reward = GetRolledReward(msg.playerID).reward;
+	msg.rewardMoney = static_cast<int32_t>(reward.coins);
+	auto* const objects = CDClientManager::GetTable<CDObjectsTable>();
+	auto* const registry = CDClientManager::GetTable<CDComponentsRegistryTable>();
+	const auto describe = [&](const LOT lot, const int32_t count, std::u16string& name, std::u16string& image, int32_t& stackSize) {
+		name = GeneralUtils::ASCIIToUTF16(objects->GetByID(lot).name);
+		const auto renderID = registry->GetByIDAndType(lot, eReplicaComponentType::RENDER, -1);
+		if (renderID != -1) {
+			auto query = CDClientDatabase::CreatePreppedStmt("SELECT icon_asset FROM RenderComponent WHERE id = ?;");
+			query.bind(1, static_cast<int32_t>(renderID));
+			auto result = query.execQuery();
+			if (!result.eof() && !result.fieldIsNull(0)) image = GeneralUtils::ASCIIToUTF16(result.getStringField(0));
+		}
+		stackSize = count;
+	};
+	auto item = reward.items.begin();
+	if (item != reward.items.end()) {
+		describe(item->first, item->second, msg.rewardItem1Name, msg.rewardItem1Image, msg.rewardItem1StackSize);
+		++item;
+	}
+	if (item != reward.items.end()) describe(item->first, item->second, msg.rewardItem2Name, msg.rewardItem2Image, msg.rewardItem2StackSize);
 	return true;
 }
 

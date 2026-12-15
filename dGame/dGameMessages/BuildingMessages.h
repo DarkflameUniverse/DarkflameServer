@@ -333,6 +333,27 @@ namespace GameMessages {
 		float amount{ 0.0f };
 		NiPoint3 position{ NiPoint3Constant::ZERO };
 	};
+
+	// Server only, a script's request to the player: whether any of the player's rockets of iAssemblyTemplate has the
+	// part iObjTemplate. The answer comes back to callbackTarget as ModuleAssemblyDBDataToLua.
+	struct CheckPlayerAssemblyForUniqueModuleByLOT : public GameMsg {
+		CheckPlayerAssemblyForUniqueModuleByLOT() : GameMsg(MessageType::Game::CHECK_PLAYER_ASSEMBLY_FOR_UNIQUE_MODULE_BY_LOT) {}
+		LOT iObjTemplate{ LOT_NULL };
+		LOT iAssemblyTemplate{ LOT_NULL };
+		std::u16string i64modelSubkey; // the built model's subkey as text (scripts pass its GetID)
+		LWOOBJID callbackTarget{};
+		LWOOBJID playerID{};
+	};
+
+	// Server only, to a script: the answer to CheckPlayerAssemblyForUniqueModuleByLOT. bDataReady is false when the
+	// player's rockets could not be read.
+	struct ModuleAssemblyDBDataToLua : public GameMsg {
+		ModuleAssemblyDBDataToLua() : GameMsg(MessageType::Game::MODULE_ASSEMBLY_DB_DATA_TO_LUA) {}
+		bool bModuleFound{};
+		bool bAssemblyFound{};
+		bool bDataReady{};
+		LWOOBJID playerID{};
+	};
 };
 
 #endif // BUILDINGMESSAGES_H

@@ -692,6 +692,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   ends; a follow outside its tether (SetTetherPoint) is dropped with LeftTetherRadius; projectile physics is sent
   (owner, type, velocity, target) and set by SetProjectileParams; zone scripts hear models equipped, rotated or
   removed while equipped; SetShootingGalleryReticuleEffect reaches the clients.
+  Tenth wave: GetActivityReward shows the reward the player is given (one roll per player, shown and given in
+  either order); a match join asks the activity's script MatchGetDataForPlayer (no bOK refuses it) and its
+  finalValues go with the player to the match's map as stored config matching.<key>; scripts hear
+  CelebrationCompleted of a player, get ModuleAssemblyDBDataToLua back from CheckPlayerAssemblyForUniqueModuleByLOT,
+  and ActivatePhysics switches a phantom volume off and on.
 * **Shared Lua AI (merged 2026-11-27):** the state machine the original server scripts share (State, o_StateCreate,
   o_Main, o_mis) ported as `dScripts/ai/LuaAI`: wander, aggro radius, chase, attack heartbeat, tether and GoHome,
   fed by a script's Set table through `LuaAIScript`. The Medusa and its snake parts run on it. Waypoint paths and

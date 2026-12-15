@@ -217,6 +217,7 @@ Entity::Entity(const LWOOBJID& objectID, const EntityInfo& info, User* parentUse
 		m_GMLevel = m_Character->GetGMLevel();
 
 		m_Character->SetEntity(this);
+		if (Game::server) ApplyMatchingConfig(m_Character->TakeMatchingConfig(Game::server->GetZoneID()));
 
 		PlayerManager::AddPlayer(this);
 	}
@@ -1280,6 +1281,14 @@ void Entity::RemoveChild(Entity* child) {
 void Entity::RemoveParent() {
 	this->m_ParentEntity = nullptr;
 	m_IsParentChildDirty = true;
+}
+
+void Entity::ApplyMatchingConfig(const LwoNameValue& config) {
+	for (const auto& value : config.values | std::views::values) {
+		// Each value again under "matching.<key>", read back from its own text
+		LwoNameValue::LDFPtr renamed(value ? LDFBaseData::DataFromString("matching." + value->GetString()) : nullptr);
+		if (renamed) m_StoredConfig.values.insert_or_assign(renamed->GetKey(), std::move(renamed));
+	}
 }
 
 void Entity::SetStoredConfigData(const LwoNameValue& config) {

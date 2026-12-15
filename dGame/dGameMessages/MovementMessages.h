@@ -169,6 +169,13 @@ namespace GameMessages {
 		bool bOrientToVelocity{};
 	};
 
+	// Switches the object's physics on or off; a phantom volume is added to or taken out of the world. Not networked:
+	// each client's own scripts send it to their copy.
+	struct ActivatePhysics : public GameMsg {
+		ActivatePhysics() : GameMsg(MessageType::Game::ACTIVATE_PHYSICS) {}
+		bool bActive{ true };
+	};
+
 	// Asked of a rail activator: the rail it starts players on (its level config's rail_path, rail_path_start and
 	// rail_path_direction). The camera fields are not filled.
 	struct GetRailInfo : public GameMsg {

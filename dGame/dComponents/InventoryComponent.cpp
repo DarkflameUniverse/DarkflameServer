@@ -26,6 +26,7 @@
 #include "MissionComponent.h"
 #include "GameMessages.h"
 #include "InventoryMessages.h"
+#include "BuildingMessages.h"
 #include "Database.h"
 #include "CDModularBuildComponentTable.h"
 #include "SkillMessages.h"
@@ -129,6 +130,7 @@ InventoryComponent::InventoryComponent(Entity* parent, const int32_t componentID
 	RegisterMsg(&InventoryComponent::MsgUpdateInventoryGroup);
 	RegisterMsg(&InventoryComponent::MsgUpdateInventoryGroupContents);
 	RegisterMsg(&InventoryComponent::MsgPickupItem);
+	RegisterMsg(&InventoryComponent::MsgCheckPlayerAssemblyForUniqueModuleByLOT);
 	this->m_Dirty = true;
 	this->m_Equipped = {};
 	this->m_Pushed = {};
@@ -2903,5 +2905,29 @@ bool InventoryComponent::MsgGetEquippedItemInfo(GameMessages::GetEquippedItemInf
 	if (it == m_Equipped.end()) return true;
 	msg.lotID = it->second.lot;
 	msg.objectID = it->second.id;
+	return true;
+}
+
+bool InventoryComponent::MsgCheckPlayerAssemblyForUniqueModuleByLOT(GameMessages::CheckPlayerAssemblyForUniqueModuleByLOT& msg) {
+	GameMessages::ModuleAssemblyDBDataToLua answer;
+	answer.target = msg.callbackTarget;
+	answer.playerID = msg.playerID;
+	// The parts are read from the items here, so the data is always there
+	answer.bDataReady = true;
+	// The parts are "<type>:<LOT>" joined by '+'
+	const auto partText = ":" + std::to_string(msg.iObjTemplate);
+	for (auto* const inventory : m_Inventories | std::views::values) {
+		for (const auto* const item : inventory->GetItems() | std::views::values) {
+			if (item->GetLot() != msg.iAssemblyTemplate) continue;
+			answer.bAssemblyFound = true;
+			const auto parts = item->GetConfig().values.find(u"assemblyPartLOTs");
+			if (parts == item->GetConfig().values.end() || !parts->second) continue;
+			for (const auto& part : GeneralUtils::SplitString(parts->second->GetValueAsString(), '+')) {
+				const auto colon = part.find(':');
+				if (colon != std::string::npos && part.substr(colon) == partText) answer.bModuleFound = true;
+			}
+		}
+	}
+	if (auto* const callback = Game::entityManager->GetEntity(msg.callbackTarget)) callback->HandleMsg(answer);
 	return true;
 }
