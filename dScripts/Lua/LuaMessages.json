@@ -671,6 +671,13 @@
 			"keys": {}
 		},
 		{
+			"lua": "SetShootingGalleryReticuleEffect", "struct": "SetShootingGalleryReticuleEffect", "send": true,
+			"keys": {
+				"inRangeType": { "member": "inRangeType" },
+				"cooldownType": { "member": "cooldownType" }
+			}
+		},
+		{
 			"lua": "CompleteMission", "struct": "CompleteMission", "send": true,
 			"keys": {
 				"missionID": { "member": "missionID" },

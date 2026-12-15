@@ -190,6 +190,17 @@ namespace GameMessages {
 		return true;
 	}
 
+	void SetShootingGalleryReticuleEffect::Serialize(RakNet::BitStream& bitStream) const {
+		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, cooldownType);
+		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, inRangeType);
+	}
+
+	bool SetShootingGalleryReticuleEffect::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, cooldownType));
+		VALIDATE_READ(BitStreamUtils::ReadLengthPrefixed<uint32_t>(bitStream, inRangeType));
+		return true;
+	}
+
 	void UpdateShootingGalleryRotation::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(angle);
 		WritePoint(bitStream, facing);

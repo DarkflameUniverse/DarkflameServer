@@ -19,6 +19,7 @@ json ToJson(const GameMessages::RequestActivitySummaryLeaderboardData& m);
 json ToJson(const GameMessages::SendActivitySummaryLeaderboardData& m);
 json ToJson(const GameMessages::NotifyClientShootingGalleryScore& m);
 json ToJson(const GameMessages::UpdateShootingGalleryRotation& m);
+json ToJson(const GameMessages::SetShootingGalleryReticuleEffect& m);
 json ToJson(const GameMessages::ShootingGalleryFire& m);
 json ToJson(const GameMessages::UseLauncher& m);
 json ToJson(const GameMessages::StartLauncher& m);
@@ -446,6 +447,12 @@ json ToJson(const GameMessages::UpdateShootingGalleryRotation& m) {
 	j["angle"] = ToJson(m.angle);
 	j["facing"] = ToJson(m.facing);
 	j["muzzlePos"] = ToJson(m.muzzlePos);
+	return j;
+}
+json ToJson(const GameMessages::SetShootingGalleryReticuleEffect& m) {
+	json j = json::object();
+	j["cooldownType"] = ToJson(m.cooldownType);
+	j["inRangeType"] = ToJson(m.inRangeType);
 	return j;
 }
 json ToJson(const GameMessages::ShootingGalleryFire& m) {
@@ -2749,6 +2756,7 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::SEND_ACTIVITY_SUMMARY_LEADERBOARD_DATA, eDirection::TO_SERVER, "SendActivitySummaryLeaderboardData", &ReadWith<GameMessages::SendActivitySummaryLeaderboardData> },
 		{ MessageType::Game::NOTIFY_CLIENT_SHOOTING_GALLERY_SCORE, eDirection::TO_CLIENT, "NotifyClientShootingGalleryScore", &ReadWith<GameMessages::NotifyClientShootingGalleryScore> },
 		{ MessageType::Game::UPDATE_SHOOTING_GALLERY_ROTATION, eDirection::TO_SERVER, "UpdateShootingGalleryRotation", &ReadWith<GameMessages::UpdateShootingGalleryRotation> },
+		{ MessageType::Game::SET_SHOOTING_GALLERY_RETICULE_EFFECT, eDirection::TO_CLIENT, "SetShootingGalleryReticuleEffect", &ReadWith<GameMessages::SetShootingGalleryReticuleEffect> },
 		{ MessageType::Game::SHOOTING_GALLERY_FIRE, eDirection::TO_SERVER, "ShootingGalleryFire", &ReadWith<GameMessages::ShootingGalleryFire> },
 		{ MessageType::Game::USE_LAUNCHER, eDirection::TO_CLIENT, "UseLauncher", &ReadWith<GameMessages::UseLauncher> },
 		{ MessageType::Game::START_LAUNCHER, eDirection::TO_CLIENT, "StartLauncher", &ReadWith<GameMessages::StartLauncher> },

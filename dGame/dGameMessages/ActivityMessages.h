@@ -222,6 +222,17 @@ namespace GameMessages {
 		NiPoint3 outVelVector{}; // returned
 	};
 
+	// Server -> every client, to a shooting gallery cannon: the reticule effects the client shows when a target is in
+	// range and while the cannon cools down (the effect type names).
+	struct SetShootingGalleryReticuleEffect : public NetGameMsg {
+		SetShootingGalleryReticuleEffect() : NetGameMsg(MessageType::Game::SET_SHOOTING_GALLERY_RETICULE_EFFECT) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		std::u16string cooldownType{};
+		std::u16string inRangeType{};
+	};
+
 	// Client -> server.
 	struct ShootingGalleryFire : public NetGameMsg {
 		ShootingGalleryFire() : NetGameMsg(MessageType::Game::SHOOTING_GALLERY_FIRE) {}

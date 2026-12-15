@@ -4132,3 +4132,20 @@ function onZonePropertyModelRemovedWhileEquipped(self, msg) self:SetVar("removed
 	EXPECT_EQ(object->GetVar<std::u16string>(u"equipped"), u"p 1152921504606847072");
 	EXPECT_EQ(object->GetVar<std::u16string>(u"removed"), u"p 1152921504606847072");
 }
+
+// SetShootingGalleryReticuleEffect: the NS gallery's zone script sets its cannon's reticule; every client hears it
+TEST_F(LuaMessageTests, SetShootingGalleryReticuleEffectReachesTheClients) {
+	auto* const script = Attach("L_SgReticule", "x = 1\n");
+	ASSERT_NE(script, nullptr);
+	const auto sent = PacketTestUtils::Capture([&] {
+		Call(*script, R"(self:SetShootingGalleryReticuleEffect{ inRangeType = "inRange3", cooldownType = "sgCoolDownSmall" })");
+	});
+	EXPECT_FALSE(script->IsDisabled()) << script->GetDisabledReason();
+	ASSERT_EQ(sent.size(), 1u);
+	GameMessages::SetShootingGalleryReticuleEffect effect;
+	effect.target = OBJECT;
+	effect.inRangeType = u"inRange3";
+	effect.cooldownType = u"sgCoolDownSmall";
+	EXPECT_PACKET_EQ(StructPacket(effect), PacketTestUtils::FromCapture(sent[0]));
+	EXPECT_EQ(sent[0].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
+}

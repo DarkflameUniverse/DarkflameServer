@@ -1201,6 +1201,14 @@ namespace {
 		const auto& m = static_cast<const GameMessages::ResetScriptedAIState&>(base);
 		lua_createtable(L, 0, 0);
 	}
+	void ReadSetShootingGalleryReticuleEffect(lua_State* L, int32_t table, GameMessages::SetShootingGalleryReticuleEffect& m) {
+		Lua::Glue::Read(L, table, "inRangeType", m.inRangeType);
+		Lua::Glue::Read(L, table, "cooldownType", m.cooldownType);
+	}
+	int SendSetShootingGalleryReticuleEffect(lua_State* L) {
+		GameMessages::SetShootingGalleryReticuleEffect m;
+		return Lua::Messages::SendFromLua(L, m, &ReadSetShootingGalleryReticuleEffect, Lua::Messages::Route::BROADCAST);
+	}
 	void ReadCompleteMission(lua_State* L, int32_t table, GameMessages::CompleteMission& m) {
 		Lua::Glue::Read(L, table, "missionID", m.missionID);
 		Lua::Glue::Read(L, table, "bShouldGiveRewards", m.bShouldGiveRewards);
@@ -3769,6 +3777,7 @@ const std::vector<Lua::Messages::Method>& Lua::Messages::GetMethods() {
 		{ "DisplayRebuildActivator", &SendDisplayRebuildActivator },
 		{ "GetEnemyLootTag", &RequestGetEnemyLootTag },
 		{ "RequestActivityStartStop", &SendRequestActivityStartStop },
+		{ "SetShootingGalleryReticuleEffect", &SendSetShootingGalleryReticuleEffect },
 		{ "CompleteMission", &SendCompleteMission },
 		{ "CompleteActivity", &SendCompleteActivity },
 		{ "RacingPlayerEvent", &SendRacingPlayerEvent },

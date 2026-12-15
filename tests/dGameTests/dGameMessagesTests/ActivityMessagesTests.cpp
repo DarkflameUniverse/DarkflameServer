@@ -1,4 +1,5 @@
 #include "ActivityMessages.h"
+#include <cstring>
 #include "GameDependencies.h"
 #include "GameMessageTestUtils.h"
 #include "Legacy/ActivityMessagesLegacy.h"
@@ -222,4 +223,25 @@ TEST_F(ActivityMessagesTests, ChoiceBuildSelectionConfirmedBytes) {
 	truncated.Write<uint32_t>(1);
 	GameMessages::ChoiceBuildSelectionConfirmed msg;
 	EXPECT_FALSE(msg.Deserialize(truncated));
+}
+
+// SetShootingGalleryReticuleEffect: the cooldown type, then the in-range type, each a u32 count and wide characters
+TEST_F(ActivityMessagesTests, SetShootingGalleryReticuleEffectWireAndRoundTrip) {
+	GameMessages::SetShootingGalleryReticuleEffect msg;
+	msg.cooldownType = u"sgCoolDownSmall";
+	msg.inRangeType = u"inRange3";
+	RakNet::BitStream written;
+	msg.Serialize(written);
+	RakNet::BitStream expected;
+	expected.Write<uint32_t>(15);
+	for (const char16_t c : std::u16string(u"sgCoolDownSmall")) expected.Write<uint16_t>(c);
+	expected.Write<uint32_t>(8);
+	for (const char16_t c : std::u16string(u"inRange3")) expected.Write<uint16_t>(c);
+	ASSERT_EQ(written.GetNumberOfBitsUsed(), expected.GetNumberOfBitsUsed());
+	EXPECT_EQ(std::memcmp(written.GetData(), expected.GetData(), expected.GetNumberOfBytesUsed()), 0);
+
+	GameMessages::SetShootingGalleryReticuleEffect read;
+	ASSERT_TRUE(read.Deserialize(written));
+	EXPECT_EQ(read.cooldownType, msg.cooldownType);
+	EXPECT_EQ(read.inRangeType, msg.inRangeType);
 }
