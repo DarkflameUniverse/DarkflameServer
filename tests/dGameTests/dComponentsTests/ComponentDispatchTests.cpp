@@ -281,6 +281,19 @@ protected:
 	}
 };
 
+// No BaseCombatAIComponent row: the client's defaults (hard tether 50, soft 25, aggro 30, both speeds 15)
+TEST_F(PhantomTargetsTests, NoRowGetsTheClientsDefaults) {
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS BaseCombatAIComponent (id INTEGER, aggroRadius REAL, tetherSpeed REAL, pursuitSpeed REAL, "
+		"softTetherRadius REAL, hardTetherRadius REAL, minRoundLength REAL, maxRoundLength REAL, combatRoundLength REAL);");
+	combat->LoadDataFromTemplate();
+	EXPECT_FLOAT_EQ(combat->GetHardTetherRadius(), 50.0f);
+	EXPECT_FLOAT_EQ(combat->GetSoftTetherRadius(), 25.0f);
+	EXPECT_FLOAT_EQ(combat->GetAggroRadius(), 30.0f);
+	EXPECT_FLOAT_EQ(combat->GetPursuitSpeed(), 15.0f);
+	EXPECT_FLOAT_EQ(combat->GetTetherSpeed(), 15.0f);
+	EXPECT_FLOAT_EQ(BaseCombatAIComponent::TetherSpeedOf(-1), 15.0f);
+}
+
 // A script's SetTetherPoint moves the leash point; a radius above 0 becomes the hard tether radius, 0 keeps it
 TEST_F(PhantomTargetsTests, SetTetherPointMovesTheLeash) {
 	const auto radius = combat->GetHardTetherRadius();

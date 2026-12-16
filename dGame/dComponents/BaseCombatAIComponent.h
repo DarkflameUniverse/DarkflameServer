@@ -86,6 +86,13 @@ public:
 	// The tether speed a BaseCombatAIComponent row gives (4 without one), before the component exists
 	static float TetherSpeedOf(int32_t componentID);
 
+	// The client's values for what no BaseCombatAIComponent row (or an empty column) sets
+	static constexpr float DEFAULT_HARD_TETHER_RADIUS = 50.0f;
+	static constexpr float DEFAULT_SOFT_TETHER_RADIUS = 25.0f;
+	static constexpr float DEFAULT_AGGRO_RADIUS = 30.0f;
+	static constexpr float DEFAULT_PURSUIT_SPEED = 15.0f;
+	static constexpr float DEFAULT_TETHER_SPEED = 15.0f;
+
 	// The aggro and tether radii, resolved as the client's LWOBaseCombatAiComponent does
 	struct Radii {
 		float aggro{};
@@ -259,6 +266,7 @@ public:
 	// speed it chases at
 	void SetHardTetherRadius(const float value) { m_HardTetherRadius = value; }
 	float GetHardTetherRadius() const { return m_HardTetherRadius; }
+	float GetSoftTetherRadius() const { return m_SoftTetherRadius; }
 	void SetAttackRadius(const float value) { m_AttackRadius = value; }
 	float GetAttackRadius() const { return m_AttackRadius; }
 	void SetPursuitSpeed(const float value) { m_PursuitSpeed = value; }
@@ -371,27 +379,27 @@ private:
 	/**
 	 * The max radius of this entity to an enemy allowing it to be chased
 	 */
-	float m_HardTetherRadius = 100;
+	float m_HardTetherRadius = DEFAULT_HARD_TETHER_RADIUS;
 
 	/**
 	 * A soft radius for the tether, currently unused
 	 */
-	float m_SoftTetherRadius = 25;
+	float m_SoftTetherRadius = DEFAULT_SOFT_TETHER_RADIUS;
 
 	/**
 	 * The speed at which this entity chases enemies
 	 */
-	float m_PursuitSpeed = 2;
+	float m_PursuitSpeed = DEFAULT_PURSUIT_SPEED;
 
 	/**
 	 * The radius that can cause enemies to aggro this entity
 	 */
-	float m_AggroRadius = 25;
+	float m_AggroRadius = DEFAULT_AGGRO_RADIUS;
 
 	/**
 	 * The speed at which an enemy wanders around
 	 */
-	float m_TetherSpeed = 4;
+	float m_TetherSpeed = DEFAULT_TETHER_SPEED;
 
 	/**
 	 * How close this entity needs to be to an enemy to allow attacks
