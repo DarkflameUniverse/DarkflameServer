@@ -1896,13 +1896,25 @@ bool Entity::MsgFireEventServerSide(GameMessages::NetGameMsgEvent<GameMessages::
 	// sent to that client (live: every one of 514 captured sends went to an object constructed for the sender, none
 	// to a player). Its scripts name as sender nobody, the object, another object or the client's own player, never
 	// another player (none of the 514).
-	if (this != &player && (IsPlayer() || !EntityManager::IsSentTo(*this, player))) return false;
-	if (sender && sender != &player && sender->IsPlayer()) return false;
+	const bool zonePlayer = msg.args == u"ZonePlayer";
+	if (this != &player && (IsPlayer() || !EntityManager::IsSentTo(*this, player))) {
+		// A refused launch strands the player in the rocket; say why
+		if (zonePlayer) LOG("ZonePlayer from %llu at %llu (LOT %i) refused: the object was not sent to them (network id %u)", player.GetObjectID(), GetObjectID(), GetLOT(), GetNetworkId());
+		return false;
+	}
+	if (sender && sender != &player && sender->IsPlayer()) {
+		if (zonePlayer) LOG("ZonePlayer from %llu at %llu refused: its sender %llu is another player", player.GetObjectID(), GetObjectID(), sender->GetObjectID());
+		return false;
+	}
 
-	if (msg.args == u"ZonePlayer") {
+	if (zonePlayer) {
 		auto* const rocketPad = GetComponent<RocketLaunchpadControlComponent>();
 		// Only the player the pad launched: a client cannot send itself (or anyone) to another zone from any object
-		if (!rocketPad || !rocketPad->HasLaunched(player) || !rocketPad->ZonePlayer(player, event.sysAddr)) return false;
+		if (!rocketPad || !rocketPad->HasLaunched(player)) {
+			LOG("ZonePlayer from %llu at %llu (LOT %i) refused: %s", player.GetObjectID(), GetObjectID(), GetLOT(), rocketPad ? "the pad did not launch them" : "no launchpad");
+			return false;
+		}
+		if (!rocketPad->ZonePlayer(player, event.sysAddr)) return false;
 	}
 
 	// The property browser or the multi-zone menu was closed without a launch, or the player died with it open
