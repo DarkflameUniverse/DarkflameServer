@@ -49,6 +49,7 @@ set(DGAME_DCOMPONENTS_SOURCES
 	"Activity/RacingControlComponent.cpp"
 	"RailActivatorComponent.cpp"
 	"RollerComponent.cpp"
+	"ArcadeComponent.cpp"
 	"ChoiceBuildComponent.cpp"
 	"Activity/QuickBuildComponent.cpp"
 	"RenderComponent.cpp"
