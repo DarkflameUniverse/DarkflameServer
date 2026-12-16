@@ -482,6 +482,10 @@ namespace ClientPackets {
 		LWOOBJID senderID{};
 
 		TeamInvite() : LUBitStream(ServiceType::CLIENT, MessageType::Client::TEAM_INVITE) {}
+		TeamInvite(const LUWString& senderName, const LWOOBJID senderID) : TeamInvite() {
+			this->senderName = senderName;
+			this->senderID = senderID;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -520,6 +524,16 @@ namespace ClientPackets {
 		std::u16string wsLeaderName; // u32 length
 
 		TeamInviteConfirm() : TeamGameMsg(MessageType::Game::TEAM_INVITE_CONFIRM) {}
+		TeamInviteConfirm(const bool leaderIsFreeTrial, const LWOOBJID leaderID, const LWOZONEID& leaderZoneID, const uint8_t lootFlag, const uint8_t numOfOtherPlayers, const uint8_t responseCode, const std::u16string& leaderName)
+			: TeamInviteConfirm() {
+			bLeaderIsFreeTrial = leaderIsFreeTrial;
+			i64LeaderID = leaderID;
+			i64LeaderZoneID = leaderZoneID;
+			ucLootFlag = lootFlag;
+			ucNumOfOtherPlayers = numOfOtherPlayers;
+			ucResponseCode = responseCode;
+			wsLeaderName = leaderName;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -533,6 +547,14 @@ namespace ClientPackets {
 		std::u16string wsLeaderName; // u32 length
 
 		TeamGetStatusResponse() : TeamGameMsg(MessageType::Game::TEAM_GET_STATUS_RESPONSE) {}
+		TeamGetStatusResponse(const LWOOBJID leaderID, const LWOZONEID& leaderZoneID, const uint8_t lootFlag, const uint8_t numOfOtherPlayers, const std::u16string& leaderName)
+			: TeamGetStatusResponse() {
+			i64LeaderID = leaderID;
+			i64LeaderZoneID = leaderZoneID;
+			ucLootFlag = lootFlag;
+			ucNumOfOtherPlayers = numOfOtherPlayers;
+			wsLeaderName = leaderName;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -541,6 +563,7 @@ namespace ClientPackets {
 		LWOOBJID i64PlayerID{};
 
 		TeamSetLeader() : TeamGameMsg(MessageType::Game::TEAM_SET_LEADER) {}
+		explicit TeamSetLeader(const LWOOBJID playerID) : TeamSetLeader() { i64PlayerID = playerID; }
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -556,6 +579,15 @@ namespace ClientPackets {
 		LWOZONEID zoneID{ 0, 0, 0 };
 
 		TeamAddPlayer() : TeamGameMsg(MessageType::Game::TEAM_ADD_PLAYER) {}
+		TeamAddPlayer(const bool isFreeTrial, const bool local, const bool noLootOnDeath, const LWOOBJID playerID, const std::u16string& playerName, const LWOZONEID& zoneID)
+			: TeamAddPlayer() {
+			bIsFreeTrial = isFreeTrial;
+			bLocal = local;
+			bNoLootOnDeath = noLootOnDeath;
+			i64PlayerID = playerID;
+			wsPlayerName = playerName;
+			this->zoneID = zoneID;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -570,6 +602,16 @@ namespace ClientPackets {
 		std::u16string wsPlayerName; // u32 length
 
 		TeamRemovePlayer() : TeamGameMsg(MessageType::Game::TEAM_REMOVE_PLAYER) {}
+		TeamRemovePlayer(const bool disband, const bool isKicked, const bool isLeaving, const bool local, const LWOOBJID leaderID, const LWOOBJID playerID, const std::u16string& playerName)
+			: TeamRemovePlayer() {
+			bDisband = disband;
+			bIsKicked = isKicked;
+			bIsLeaving = isLeaving;
+			bLocal = local;
+			i64LeaderID = leaderID;
+			i64PlayerID = playerID;
+			wsPlayerName = playerName;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -598,6 +640,10 @@ namespace ClientPackets {
 		LWOZONEID zoneID{}; // clone 0 when it's the receiver's clone
 
 		TeamSetOffWorldFlag() : TeamGameMsg(MessageType::Game::TEAM_SET_OFF_WORLD_FLAG) {}
+		TeamSetOffWorldFlag(const LWOOBJID playerID, const LWOZONEID& zoneID) : TeamSetOffWorldFlag() {
+			i64PlayerID = playerID;
+			this->zoneID = zoneID;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
