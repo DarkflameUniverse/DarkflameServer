@@ -220,6 +220,24 @@ TEST_F(WorldPacketsTests, TransferToWorldMatchesLegacy) {
 	ExpectTruncatedFails(packet);
 }
 
+TEST_F(WorldPacketsTests, TransferToWorldNoInstanceMatchesLegacy) {
+	// What the transfer failure helper sent: no address, the reason in the port, no mythran shift
+	for (const uint32_t reason : { 0u, 1u, 2u, 7u, 0xFFFFu, 0x12345u }) {
+		const auto packet = ClientPackets::TransferToWorld::NoInstance(reason);
+		ExpectSameSend([&](const SystemAddress& a) { LegacyWorldPackets::SendTransferToWorld(a, "", reason, false); }, packet);
+		const auto copy = RoundTrip(packet);
+		EXPECT_EQ(copy.serverIP.string, "");
+		EXPECT_EQ(copy.serverPort, static_cast<uint16_t>(reason));
+		EXPECT_FALSE(copy.mythranShift);
+	}
+	RakNet::BitStream bytes;
+	ClientPackets::TransferToWorld::NoInstance(3).WritePacket(bytes);
+	std::string zeros;
+	for (int i = 0; i < 33; i++) zeros += " 00";
+	EXPECT_PACKET_EQ(FromHex("53 05 00 0e 00 00 00 00" + zeros + " 03 00 00"), FromBitStream(bytes));
+	ExpectTruncatedFails(ClientPackets::TransferToWorld::NoInstance(3));
+}
+
 TEST_F(WorldPacketsTests, MakeGMResponseMatchesLegacy) {
 	const auto levels = magic_enum::enum_values<eGameMasterLevel>();
 	for (const bool success : { false, true }) {

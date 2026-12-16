@@ -1173,7 +1173,10 @@ namespace DEVGMCommands {
 
 				const auto sysAddr = entity->GetSystemAddress();
 
-				if (WorldPackets::SendIfTransferFailed(sysAddr, serverIP, serverPort)) return;
+				if (serverIP.empty()) {
+					ClientPackets::TransferToWorld::NoInstance(serverPort).Send(sysAddr);
+					return;
+				}
 
 				ChatPackets::Client::SystemMessage(u"Transfering map...").Send(sysAddr);
 

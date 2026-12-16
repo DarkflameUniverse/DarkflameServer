@@ -332,7 +332,10 @@ namespace {
 				[objectId](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
 					auto* const entity = Game::entityManager->GetEntity(objectId);
 					if (!entity || !entity->GetCharacter()) return;
-					if (WorldPackets::SendIfTransferFailed(entity->GetSystemAddress(), serverIP, serverPort)) return;
+					if (serverIP.empty()) {
+						ClientPackets::TransferToWorld::NoInstance(serverPort).Send(entity->GetSystemAddress());
+						return;
+					}
 					auto* const character = entity->GetCharacter();
 					character->SetZoneID(zoneID);
 					character->SetZoneInstance(zoneInstance);

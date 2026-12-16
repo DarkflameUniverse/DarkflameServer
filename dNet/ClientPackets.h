@@ -168,6 +168,15 @@ namespace ClientPackets {
 		TransferToWorld() : LUBitStream(ServiceType::CLIENT, MessageType::Client::TRANSFER_TO_WORLD) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		// The answer when a transfer got no instance (the master server's answer had no address): no address, and
+		// the reason in the port, which the client reads as the reason and tells the player.
+		static TransferToWorld NoInstance(const uint32_t reason) {
+			TransferToWorld transfer;
+			transfer.serverIP = LUString("");
+			transfer.serverPort = static_cast<uint16_t>(reason);
+			return transfer;
+		}
 	};
 
 	// Server -> client.

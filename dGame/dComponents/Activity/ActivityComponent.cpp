@@ -390,7 +390,10 @@ void ActivityInstance::TransferParticipants(const ChatPackets::MatchTransfer& tr
 	const auto zoneClone = transfer.zoneID.GetCloneID();
 	for (Entity* player : GetParticipants()) {
 		// The match got no instance: the players stay, and each is told the map change failed
-		if (WorldPackets::SendIfTransferFailed(player->GetSystemAddress(), transfer.serverIP, transfer.serverPort)) continue;
+		if (transfer.serverIP.empty()) {
+			ClientPackets::TransferToWorld::NoInstance(transfer.serverPort).Send(player->GetSystemAddress());
+			continue;
+		}
 
 		LOG("Transferring %s to Zone %i (Instance %i | Clone %i | Mythran Shift: %s) with IP %s and Port %i", player->GetCharacter()->GetName().c_str(), zoneID, zoneInstance, zoneClone, transfer.mythranShift == true ? "true" : "false", transfer.serverIP.c_str(), transfer.serverPort);
 		if (player->GetCharacter()) {

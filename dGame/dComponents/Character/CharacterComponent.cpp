@@ -1243,7 +1243,10 @@ void CharacterComponent::SendToZone(LWOMAPID zoneId, LWOCLONEID cloneId) const {
 
 		const auto sysAddr = entity->GetSystemAddress();
 
-		if (WorldPackets::SendIfTransferFailed(sysAddr, serverIP, serverPort)) return;
+		if (serverIP.empty()) {
+			ClientPackets::TransferToWorld::NoInstance(serverPort).Send(sysAddr);
+			return;
+		}
 
 		auto* character = entity->GetCharacter();
 		auto* characterComponent = entity->GetComponent<CharacterComponent>();
