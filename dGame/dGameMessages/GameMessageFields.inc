@@ -158,6 +158,11 @@ json ToJson(const GameMessages::OrientToAngle& m);
 json ToJson(const GameMessages::LockNodeRotation& m);
 json ToJson(const GameMessages::SetGravityScale& m);
 json ToJson(const GameMessages::SetJetPackMode& m);
+json ToJson(const GameMessages::CanUseJetPack& m);
+json ToJson(const GameMessages::TurnOffJetPack& m);
+json ToJson(const GameMessages::AddPlayerJetPackPad& m);
+json ToJson(const GameMessages::JetPackPadEntered& m);
+json ToJson(const GameMessages::JetPackFlying& m);
 json ToJson(const GameMessages::SetPlayerControlScheme& m);
 json ToJson(const GameMessages::PlayerReachedRespawnCheckpoint& m);
 json ToJson(const GameMessages::SetRailMovement& m);
@@ -1528,6 +1533,31 @@ json ToJson(const GameMessages::SetJetPackMode& m) {
 	j["fMaxAirspeed"] = ToJson(m.fMaxAirspeed);
 	j["fVertVel"] = ToJson(m.fVertVel);
 	j["iWarningEffectID"] = ToJson(m.iWarningEffectID);
+	return j;
+}
+json ToJson(const GameMessages::CanUseJetPack& m) {
+	json j = json::object();
+	j["bCanUse"] = ToJson(m.bCanUse);
+	j["ownerID"] = ToJson(m.ownerID);
+	return j;
+}
+json ToJson(const GameMessages::TurnOffJetPack& m) {
+	return json::object();
+}
+json ToJson(const GameMessages::AddPlayerJetPackPad& m) {
+	json j = json::object();
+	j["playerID"] = ToJson(m.playerID);
+	return j;
+}
+json ToJson(const GameMessages::JetPackPadEntered& m) {
+	json j = json::object();
+	j["padID"] = ToJson(m.padID);
+	j["playerID"] = ToJson(m.playerID);
+	return j;
+}
+json ToJson(const GameMessages::JetPackFlying& m) {
+	json j = json::object();
+	j["bFlying"] = ToJson(m.bFlying);
 	return j;
 }
 json ToJson(const GameMessages::SetPlayerControlScheme& m) {
@@ -2906,6 +2936,11 @@ const std::vector<Entry>& Entries() {
 		{ MessageType::Game::LOCK_NODE_ROTATION, eDirection::TO_CLIENT, "LockNodeRotation", &ReadWith<GameMessages::LockNodeRotation> },
 		{ MessageType::Game::SET_GRAVITY_SCALE, eDirection::TO_CLIENT, "SetGravityScale", &ReadWith<GameMessages::SetGravityScale> },
 		{ MessageType::Game::SET_JET_PACK_MODE, eDirection::TO_CLIENT, "SetJetPackMode", &ReadWith<GameMessages::SetJetPackMode> },
+		{ MessageType::Game::CAN_USE_JET_PACK, eDirection::TO_CLIENT, "CanUseJetPack", &ReadWith<GameMessages::CanUseJetPack> },
+		{ MessageType::Game::TURN_OFF_JET_PACK, eDirection::TO_CLIENT, "TurnOffJetPack", &ReadWith<GameMessages::TurnOffJetPack> },
+		{ MessageType::Game::ADD_PLAYER_JET_PACK_PAD, eDirection::TO_CLIENT, "AddPlayerJetPackPad", &ReadWith<GameMessages::AddPlayerJetPackPad> },
+		{ MessageType::Game::JET_PACK_PAD_ENTERED, eDirection::TO_CLIENT, "JetPackPadEntered", &ReadWith<GameMessages::JetPackPadEntered> },
+		{ MessageType::Game::JET_PACK_FLYING, eDirection::TO_SERVER, "JetPackFlying", &ReadWith<GameMessages::JetPackFlying> },
 		{ MessageType::Game::SET_PLAYER_CONTROL_SCHEME, eDirection::TO_CLIENT, "SetPlayerControlScheme", &ReadWith<GameMessages::SetPlayerControlScheme> },
 		{ MessageType::Game::PLAYER_REACHED_RESPAWN_CHECKPOINT, eDirection::TO_CLIENT, "PlayerReachedRespawnCheckpoint", &ReadWith<GameMessages::PlayerReachedRespawnCheckpoint> },
 		{ MessageType::Game::SET_RAIL_MOVEMENT, eDirection::TO_CLIENT, "SetRailMovement", &ReadWith<GameMessages::SetRailMovement> },

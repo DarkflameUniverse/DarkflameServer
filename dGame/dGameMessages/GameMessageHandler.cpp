@@ -227,6 +227,7 @@ namespace {
 
 		// Movement: platforms, rails, mounts, ghosting
 		{ REQUEST_PLATFORM_RESYNC, Receive<RequestPlatformResync>() },
+		{ JET_PACK_FLYING, Receive<JetPackFlying>() },
 		{ CLIENT_RAIL_MOVEMENT_READY, Receive<ClientRailMovementReady>() },
 		{ CANCEL_RAIL_MOVEMENT, Receive<CancelRailMovement>() },
 		{ PLAYER_RAIL_ARRIVED_NOTIFICATION, Receive<PlayerRailArrivedNotification>() },

@@ -41,12 +41,13 @@ void JetPackBehavior::Calculate(BehaviorContext* context, RakNet::BitStream& bit
 }
 
 void JetPackBehavior::Load() {
-	this->m_WarningEffectID = GetInt("warning_effect_id", -1);
+	// Without a warning effect the jetpack keeps its own effect while the pad's warning is on, as live sent it
+	this->m_WarningEffectID = GetInt("warning_effect_id", static_cast<int32_t>(m_effectId));
 	this->m_Airspeed = GetFloat("airspeed", 10);
 	this->m_MaxAirspeed = GetFloat("max_airspeed", 15);
 	this->m_VerticalVelocity = GetFloat("vertical_velocity", 1);
 	this->m_EnableHover = GetBoolean("enable_hover", false);
 
-	// TODO: Implement proper jetpack checks, so we can set this default to false
-	this->m_BypassChecks = GetBoolean("bypass_checks", true); 
+	// Live sent the checks bypassed unless the behavior turns them off (only the jetpack pads' test jetpack does)
+	this->m_BypassChecks = GetBoolean("bypass_checks", true);
 }

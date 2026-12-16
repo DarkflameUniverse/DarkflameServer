@@ -66,6 +66,8 @@ set(DCOMPONENTS_TESTS
 	"MountUseTests.cpp"
 	"ConstructionOnlyComponentTests.cpp"
 	"ChoiceBuildComponentTests.cpp"
+	"JetPackBehaviorTests.cpp"
+	"JetPackPadComponentTests.cpp"
 	"ComponentListOrderTests.cpp"
 	"PropertyEntranceComponentTests.cpp"
 	"BuildingReceivedTests.cpp"
