@@ -34,7 +34,7 @@ State: **done** = fixed on this branch, needs an in-game check; **partial** = pa
 | 917 | Everlasting items refill twice | done | `45f9ffdf` fix(combat): area attacks handle each target once, in the client's order (issues 917, 1189) |
 | 928 | WSL CMake packages | done | `6335c87f` docs: CMake from Kitware's repository without apt-key (issue 928) |
 | 943 | ENH: Add config option for charging property rent | done | `680615ba` feat: optional property rent |
-| 957 | Username approved popup | partial | `57925d1e` feat(moderation): a name decision shows as a popup to the player, as live did (issue 957) (online players; offline players not told at next login). Offline: an approval shows at the next character list (name set, pending name cleared); whether a rejection asks for a new name is a decision |
+| 957 | Username approved popup | partial | `57925d1e` feat(moderation): a name decision shows as a popup to the player, as live did (issue 957) (online players; offline players not told at next login). Offline: an approval shows at the next character list (name set, pending name cleared)<br>`0b1bdcc0` feat(moderation): a rejected name asks the player for a new one at the next login (issue 957) |
 | 960 | ENH: Make use of `minNumRequired` when deleting items | done | `02108055` feat(inventory): enforce DeletionRestrictions when deleting items |
 | 964 | Monument tall elevator rises too soon | done | `6ff42bf3` fix(moving platform): a mover started at a waypoint waits there first (issue 964); `83f321be` movers run on the server as live did |
 | 1021 | BUG: Crux Prime daily mission objectives for smashables don't always complete | partial | `b9d5ef99` fix: Skullkin drill credits the player who breaks it |
