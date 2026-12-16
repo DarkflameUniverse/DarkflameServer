@@ -24,7 +24,6 @@ set(DCOMMON_SOURCES
 		"FdbReader.cpp"
 		"FdbSnapshot.cpp"
 		"ZoneFileLog.cpp"
-		"JSONUtils.cpp"
 		"TinyXmlUtils.cpp"
 		"Sd0.cpp"
 		"Lxfml.cpp"
