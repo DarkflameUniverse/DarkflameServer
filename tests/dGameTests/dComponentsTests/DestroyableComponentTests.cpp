@@ -3,6 +3,8 @@
 
 #include "BitStream.h"
 #include "DestroyableComponent.h"
+#include "EntityManager.h"
+#include "MiniGameControlComponent.h"
 #include "ScriptMessages.h"
 #include "ReceivedMsg.h"
 #include "Entity.h"
@@ -707,6 +709,49 @@ TEST_F(DestroyableTest, APlayerWithPvpIsNotItsOwnEnemy) {
 	otherCharacterComponent->SetPvpEnabled(true);
 	EXPECT_TRUE(destroyable->IsEnemy(&other));
 	EXPECT_FALSE(destroyable->IsEnemy(&player));
+
+	player.SetCharacter(nullptr);
+	other.SetCharacter(nullptr);
+}
+
+// IsValidPVPTarget: players with PvP on in the same team of the zone's minigame are not enemies; other teams are
+TEST_F(DestroyableTest, PvpPlayersOnOneMinigameTeamAreNotEnemies) {
+	auto playerInfo = info;
+	playerInfo.lot = 1;
+	SystemAddress address;
+	address.binaryAddress = 0x0100007f;
+	address.port = 2003;
+
+	Entity player(0x1000000000000001LL, playerInfo);
+	Character character(1, nullptr);
+	player.SetCharacter(&character);
+	character.SetEntity(&player);
+	player.AddComponent<CharacterComponent>(-1, &character, address)->SetPvpEnabled(true);
+	auto* destroyable = player.AddComponent<DestroyableComponent>(-1);
+
+	Entity other(0x1000000000000002LL, playerInfo);
+	Character otherCharacter(2, nullptr);
+	other.SetCharacter(&otherCharacter);
+	otherCharacter.SetEntity(&other);
+	other.AddComponent<CharacterComponent>(-1, &otherCharacter, address)->SetPvpEnabled(true);
+	other.AddComponent<DestroyableComponent>(-1);
+
+	if (!CDClientDatabase::isConnected) CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	EntityInfo zoneInfo = info;
+	zoneInfo.lot = 999;
+	auto* const zone = Game::entityManager->CreateEntity(zoneInfo, nullptr, nullptr, true, 0x3FFF'FFFFFFFELL);
+	ASSERT_EQ(Game::entityManager->GetZoneControlEntity(), zone);
+	auto* const minigame = zone->AddComponent<MiniGameControlComponent>(0);
+	minigame->SetParameters(2, 4);
+	// No teams yet: enemies
+	EXPECT_TRUE(destroyable->IsEnemy(&other));
+	minigame->SetPlayerTeam(player.GetObjectID(), 1);
+	minigame->SetPlayerTeam(other.GetObjectID(), 1);
+	EXPECT_FALSE(destroyable->IsEnemy(&other));
+	minigame->SetPlayerTeam(other.GetObjectID(), 2);
+	EXPECT_TRUE(destroyable->IsEnemy(&other));
 
 	player.SetCharacter(nullptr);
 	other.SetCharacter(nullptr);

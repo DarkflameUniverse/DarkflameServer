@@ -321,6 +321,14 @@ bool CharacterComponent::GetPvpEnabled() const {
 	return m_PvpEnabled;
 }
 
+bool CharacterComponent::IsPvpTarget(const Entity& other) const {
+	if (&other == m_Parent) return false;
+	const auto* const otherCharacter = other.GetComponent<CharacterComponent>();
+	if (!otherCharacter || !m_PvpEnabled || !otherCharacter->GetPvpEnabled()) return false;
+	const auto team = MiniGameControlComponent::GetZoneTeam(m_Parent->GetObjectID());
+	return team == 0 || team != MiniGameControlComponent::GetZoneTeam(other.GetObjectID());
+}
+
 void CharacterComponent::SetPvpEnabled(const bool value) {
 	m_DirtyGMInfo = true;
 

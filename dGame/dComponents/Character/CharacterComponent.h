@@ -214,6 +214,12 @@ public:
 	bool GetPvpEnabled() const;
 
 	/**
+	 * Whether another player is a PvP target for this one: never itself; otherwise both have PvP on and they are not
+	 * on the same minigame team (team 0 is none)
+	 */
+	bool IsPvpTarget(const Entity& other) const;
+
+	/**
 	 * The character's guild as other players see it (docs/Guilds.md): guildName is empty while the name waits for
 	 * moderation, and guildID 0 is no guild. Serializes again when it changed.
 	 */
