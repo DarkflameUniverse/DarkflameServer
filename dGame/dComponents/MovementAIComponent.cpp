@@ -1227,6 +1227,16 @@ bool MovementAIComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInf
 
 	auto& pullPointInfo = movementInfo.PushDebug("Pull Point").PushDebug(m_PullPoint);
 
+	auto& crowdInfo = movementInfo.PushDebug("Crowd");
+	crowdInfo.PushDebug<AMFIntValue>("Agent") = GetCrowdNavMesh() ? m_CrowdAgent : -1;
+	crowdInfo.PushDebug<AMFBoolValue>("Walking") = m_CrowdMoving;
+	crowdInfo.PushDebug<AMFBoolValue>("Final Approach") = m_CrowdFinalApproach;
+	crowdInfo.PushDebug<AMFDoubleValue>("Speed") = m_CrowdSpeed;
+	crowdInfo.PushDebug("Target").PushDebug(m_CrowdTarget);
+	if (auto* const navMesh = dpWorld::GetNavMesh(); navMesh && navMesh->HasCrowd()) {
+		crowdInfo.PushDebug<AMFIntValue>("Zone Agents") = navMesh->GetCrowdAgentCount();
+	}
+
 	// movementInfo.PushDebug<AMFDoubleValue>("Delay") = m_Delay;
 
 	auto& waypoints = movementInfo.PushDebug("Interpolated Waypoints");
