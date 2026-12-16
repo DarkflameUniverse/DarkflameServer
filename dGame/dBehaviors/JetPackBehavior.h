@@ -9,7 +9,7 @@ public:
 	float m_MaxAirspeed;
 	float m_VerticalVelocity;
 	bool m_EnableHover;
-	bool m_BypassChecks = true; // from what I can tell this defaulted true in live
+	bool m_BypassChecks = true; // live's default when the behavior has no bypass_checks
 
 	/*
 	 * Inherited
