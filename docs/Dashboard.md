@@ -1446,7 +1446,7 @@ Properties**, and the showcase. Live first gave 1 point per minute a visitor spe
 PropertyTemplate's `reputationPerMinute` is 1) and later replaced that with an unpublished algorithm because it was
 easy to farm. The client only displays the number the server sends, so the server decides. This one keeps "time
 other people spend on the property" as the signal and makes farming it expensive (settings under Gameplay, Property
-reputation; the code is `dCommon/PropertyReputationRules.h`):
+reputation; the code is `dGame/dComponents/Property/PropertyReputationRules.h`):
 
 1. **Only other people.** Visitors are counted per account, so the owner's characters never count and one account
    with several characters on the property is one visitor. Accounts linked to the owner's (same play key, email or

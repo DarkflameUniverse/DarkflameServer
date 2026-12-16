@@ -12,10 +12,10 @@ target_link_libraries(dZoneManager
 
 target_include_directories(dZoneManager PUBLIC "."
 	"${PROJECT_SOURCE_DIR}/dGame" # Entity.h
+	"${PROJECT_SOURCE_DIR}/dGame/dEnums" # via Entity.h
 	"${PROJECT_SOURCE_DIR}/dGame/dEntity" # EntityInfo.h
 	PRIVATE
 	${DLU_COMPONENT_INCLUDE_DIRS} #InventoryComponent.h
-	"${PROJECT_SOURCE_DIR}/dCommon/dClient" # SceneColor.h
 	"${PROJECT_SOURCE_DIR}/dGame/dInventory" #InventoryComponent.h (transitive)
 	"${PROJECT_SOURCE_DIR}/dGame/dBehaviors" #BehaviorSlot.h
 	"${PROJECT_SOURCE_DIR}/dGame/dGameMessages" #GameMessages.h

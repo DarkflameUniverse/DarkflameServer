@@ -1,31 +1,25 @@
 set(DCOMMON_SOURCES
 		"AMFDeserialize.cpp"
-		"ClientSysInfo.cpp"
 		"AmfSerialize.cpp"
 		"BinaryIO.cpp"
 		"dConfig.cpp"
 		"Diagnostics.cpp"
 		"TrafficStats.cpp"
 		"Profiler.cpp"
-		"Locale.cpp"
 		"Logger.cpp"
 		"Game.cpp"
 		"GeneralUtils.cpp"
 		"LDFFormat.cpp"
-		"Metrics.cpp"
 		"NiPoint3.cpp"
 		"NiQuaternion.cpp"
 		"Demangler.cpp"
 		"ZCompression.cpp"
 		"Zip.cpp"
-		"BrickByBrickFix.cpp"
 		"BinaryPathFinder.cpp"
-		"FdbToSqlite.cpp"
 		"FdbMappedFile.cpp"
 		"FdbReader.cpp"
 		"FdbSnapshot.cpp"
 		"ZoneFileLog.cpp"
-		"JSONUtils.cpp"
 		"TinyXmlUtils.cpp"
 		"Sd0.cpp"
 		"Lxfml.cpp"
@@ -49,12 +43,6 @@ set(DCOMMON_SOURCES
 		"${PROJECT_SOURCE_DIR}/dZoneManager/Raw.cpp"
 )
 
-# Workaround for compiler bug where the optimized code could result in a memcpy of 0 bytes, even though that isnt possible.
-# https://gcc.gnu.org/bugzilla/show_bug.cgi?id=97185
-if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-	set_source_files_properties("FdbToSqlite.cpp" PROPERTIES COMPILE_FLAGS "-Wno-stringop-overflow")
-endif()
-
 add_subdirectory(dClient)
 
 foreach(file ${DCOMMON_DCLIENT_SOURCES})
@@ -65,10 +53,6 @@ add_library(dCommon STATIC ${DCOMMON_SOURCES})
 target_include_directories(dCommon
 	PUBLIC "." "dClient" "dEnums"
 	"${PROJECT_SOURCE_DIR}/dZoneManager" # Raw.h and its reader
-	PRIVATE
-	"${PROJECT_SOURCE_DIR}/dDatabase/GameDatabase"
-	"${PROJECT_SOURCE_DIR}/dDatabase/GameDatabase/ITables"
-	"${PROJECT_SOURCE_DIR}/dDatabase/CDClientDatabase"
 )
 
 if (UNIX)

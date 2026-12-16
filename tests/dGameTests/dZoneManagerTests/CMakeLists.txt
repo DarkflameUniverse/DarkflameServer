@@ -1,4 +1,5 @@
 SET(DZONEMANAGER_TESTS
+	"FeatureGatingRulesTests.cpp"
 	"LevelTests.cpp"
 	"RawTests.cpp"
 	"ZoneFileVersionTests.cpp"

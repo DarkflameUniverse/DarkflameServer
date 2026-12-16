@@ -1,7 +1,8 @@
 set(DWEB_SOURCES
 	"Web.cpp"
 	"DeferredReply.cpp"
-	"MultipartFile.cpp")
+	"MultipartFile.cpp"
+	"JSONUtils.cpp")
 
 add_library(dWeb STATIC ${DWEB_SOURCES})
 

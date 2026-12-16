@@ -40,6 +40,7 @@ set(DWEBTESTS_SOURCES
 	"ClientSysInfoViewTests.cpp"
 	"GameTextTests.cpp"
 	"${PROJECT_SOURCE_DIR}/dDashboardServer/routes/GameText.cpp"
+	"${PROJECT_SOURCE_DIR}/dDashboardServer/routes/Locale.cpp"
 	"${PROJECT_SOURCE_DIR}/dDashboardServer/routes/ClientSysInfoView.cpp"
 	"${PROJECT_SOURCE_DIR}/dDashboardServer/routes/ChatHistory.cpp"
 	"${PROJECT_SOURCE_DIR}/dDashboardServer/ai/ClaudeClient.cpp"
@@ -94,6 +95,8 @@ target_include_directories(dWebTests PRIVATE
 	"${PROJECT_SOURCE_DIR}/dDashboardServer/ai"
 	"${PROJECT_SOURCE_DIR}/dDatabase/GameDatabase/ITables"
 	"${PROJECT_SOURCE_DIR}/dNet"
+	"${PROJECT_SOURCE_DIR}/dGame/dEnums" # StatisticID.h, BehaviorStates.h
+	"${PROJECT_SOURCE_DIR}/dGame/dPropertyBehaviors" # PropertyBehaviorActions.h
 	"${PROJECT_SOURCE_DIR}/thirdparty/nlohmann"
 )
 
