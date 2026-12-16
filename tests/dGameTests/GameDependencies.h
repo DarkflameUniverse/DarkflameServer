@@ -50,6 +50,11 @@ public:
 		mostRecent.Reset();
 		mostRecent.WriteBits(packet.bytes.data(), packet.bits, false);
 	};
+	// What was sent to the master (tests have no master)
+	void SendToMaster(RakNet::BitStream& bitStream) override {
+		masterPackets.emplace_back(bitStream.GetData(), bitStream.GetData() + bitStream.GetNumberOfBytesUsed());
+	}
+	std::vector<std::vector<uint8_t>> masterPackets;
 	void SetZoneId(unsigned int zoneId) { mZoneID = zoneId; }
 };
 

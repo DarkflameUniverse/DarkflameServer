@@ -199,11 +199,15 @@ TEST_F(FireEventReceivedTests, ZonePlayerAtASceneLauncherTheServerNeverSent) {
 
 	// not before the pad launched the player
 	EXPECT_FALSE(Deliver(launcher, Event(u"ZonePlayer", PLAYER), player.get()));
+	auto& master = static_cast<dServerMock*>(Game::server)->masterPackets;
+	master.clear();
 	pad->SetSelectedMapId(PLAYER, 1150);
 	EXPECT_TRUE(Deliver(launcher, Event(u"ZonePlayer", PLAYER), player.get()));
 	EXPECT_EQ(launcherScript.heard, 1);
+	EXPECT_EQ(master.size(), 1u); // the transfer asked of the master
 	EXPECT_FALSE(Deliver(launcher, Event(u"ZonePlayer", PLAYER + 1), other.get())); // another player, not launched
 	EXPECT_EQ(launcherScript.heard, 1);
+	EXPECT_EQ(master.size(), 1u);
 
 	// An object made at run time with no spawner is not a scene object: never constructed, its events are refused
 	Entity runtime(0x0000400000386A0CLL, info);
@@ -232,9 +236,12 @@ TEST_F(FireEventReceivedTests, ZonePlayerAtAConstructedLauncherOnlyWhileTheClien
 	launcher.SetIsGhostingCandidate(true);
 	auto* const ghost = player->AddComponent<GhostComponent>(-1);
 	EXPECT_FALSE(Deliver(launcher, Event(u"ZonePlayer", PLAYER), player.get())); // not in the player's scope
+	auto& master = static_cast<dServerMock*>(Game::server)->masterPackets;
+	master.clear();
 	ghost->ObserveEntity(launcher.GetObjectID());
 	EXPECT_TRUE(Deliver(launcher, Event(u"ZonePlayer", PLAYER), player.get()));
 	EXPECT_EQ(launcherScript.heard, 1);
+	EXPECT_EQ(master.size(), 1u);
 }
 
 // A client fires events only at what it has: never at another player, never at an object the server did not send it
