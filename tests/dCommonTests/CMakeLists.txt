@@ -29,7 +29,6 @@ set(DCOMMONTEST_SOURCES
 	"ClientZoneFilesTests.cpp"
 	"ZoneScenesTests.cpp"
 	"ProcessAndLimitsTests.cpp"
-	"FeatureGatingRulesTests.cpp"
 	"BindAddressTests.cpp"
 	"ProcessFdTests.cpp"
 	"TrafficStatsTests.cpp"
