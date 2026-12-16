@@ -12,7 +12,6 @@ set(DCOMMON_SOURCES
 		"Game.cpp"
 		"GeneralUtils.cpp"
 		"LDFFormat.cpp"
-		"Metrics.cpp"
 		"NiPoint3.cpp"
 		"NiQuaternion.cpp"
 		"Demangler.cpp"
