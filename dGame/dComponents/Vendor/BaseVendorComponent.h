@@ -93,9 +93,6 @@ public:
 	// Sends this vendor's stock (VendorStatusUpdate) to sysAddr; UNASSIGNED_SYSTEM_ADDRESS broadcasts.
 	void SendStatusUpdate(const SystemAddress& sysAddr, bool bUpdateOnly = false);
 
-	// Sends a VendorTransactionResult targeting target to sysAddr only.
-	static void SendTransactionResult(LWOOBJID target, const SystemAddress& sysAddr, eVendorTransactionResult result);
-
 	// How many items the buyback inventory keeps (the vendor window's buyback page)
 	static constexpr size_t BUYBACK_SIZE = 27;
 

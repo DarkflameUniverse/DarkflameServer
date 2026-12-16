@@ -55,7 +55,7 @@ bool AchievementVendorComponent::SellsItem(Entity* buyer, const LOT lot) {
 void AchievementVendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 	if (!VendorPricing::IsValidBuyCount(count)) {
 		LOG("Player %llu tried to buy %u of item %i from vendor %i", buyer->GetObjectID(), count, lot, m_Parent->GetLOT());
-		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
+		GameMessages::VendorTransactionResult(buyer->GetObjectID(), eVendorTransactionResult::PURCHASE_FAIL).SendToClient(buyer->GetSystemAddress());
 		return;
 	}
 
@@ -69,13 +69,13 @@ void AchievementVendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 	if (costLOT == -1 || !SellsItem(buyer, lot)) {
 		auto* user = UserManager::Instance()->GetUser(buyer->GetSystemAddress());
 		CheatDetection::ReportCheat(user, buyer->GetSystemAddress(), "Attempted to buy item %i from achievement vendor %i that is not purchasable", lot, m_Parent->GetLOT());
-		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
+		GameMessages::VendorTransactionResult(buyer->GetObjectID(), eVendorTransactionResult::PURCHASE_FAIL).SendToClient(buyer->GetSystemAddress());
 		return;
 	}
 
 	auto* inventoryComponent = buyer->GetComponent<InventoryComponent>();
 	if (!inventoryComponent || !MeetsBuyRequirements(*buyer, itemComp.reqPrecondition)) {
-		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
+		GameMessages::VendorTransactionResult(buyer->GetObjectID(), eVendorTransactionResult::PURCHASE_FAIL).SendToClient(buyer->GetSystemAddress());
 		return;
 	}
 
@@ -91,12 +91,12 @@ void AchievementVendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 
 	const uint64_t altCurrencyCost = static_cast<uint64_t>(itemComp.commendationCost) * count;
 	if (inventoryComponent->GetLotCount(costLOT) < altCurrencyCost || !inventoryComponent->RemoveItem(costLOT, static_cast<uint32_t>(altCurrencyCost), eInventoryType::ALL)) {
-		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
+		GameMessages::VendorTransactionResult(buyer->GetObjectID(), eVendorTransactionResult::PURCHASE_FAIL).SendToClient(buyer->GetSystemAddress());
 		return;
 	}
 
 	inventoryComponent->AddItem(lot, count, eLootSourceType::VENDOR);
-	SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_SUCCESS);
+	GameMessages::VendorTransactionResult(buyer->GetObjectID(), eVendorTransactionResult::PURCHASE_SUCCESS).SendToClient(buyer->GetSystemAddress());
 
 }
 
