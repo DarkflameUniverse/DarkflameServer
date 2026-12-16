@@ -140,7 +140,7 @@ private:
 	/**
 	 * Currently unused
 	 */
-	LWOMAPID m_DefaultZone;
+	LWOMAPID m_DefaultZone = 0;
 
 	/**
 	 * The clone IDs selected for each player to go to (for properies)

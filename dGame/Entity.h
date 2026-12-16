@@ -196,6 +196,9 @@ public:
 	bool IsInventoryItemObject() const { return m_IsInventoryItemObject; }
 	void SetInventoryItemObject(const bool value) { m_IsInventoryItemObject = value; }
 
+	// Placed in a scene file without a spawner (EntityInfo::sceneObject): every client loads it itself from the scene
+	bool IsSceneObject() const { return m_IsSceneObject; }
+
 	void SetPlayerReadyForUpdates() { m_PlayerIsReadyForUpdates = true; }
 
 	void SetObservers(int8_t value);
@@ -618,6 +621,7 @@ private:
 
 	bool m_IsGhostingCandidate = false;
 	bool m_IsInventoryItemObject = false;
+	bool m_IsSceneObject = false;
 
 	int8_t m_Observers = 0;
 

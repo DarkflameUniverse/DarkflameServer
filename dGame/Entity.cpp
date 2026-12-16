@@ -203,6 +203,7 @@ Entity::Entity(const LWOOBJID& objectID, const EntityInfo& info, User* parentUse
 	m_DefaultRotation = info.rot;
 	m_Scale = info.scale;
 	m_Scene = info.scene;
+	m_IsSceneObject = info.sceneObject;
 	m_Spawner = info.spawner;
 	m_SpawnerID = info.spawnerID;
 	m_HasSpawnerNodeID = info.hasSpawnerNodeID;

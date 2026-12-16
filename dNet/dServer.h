@@ -47,7 +47,7 @@ public:
 	void DeallocatePacket(Packet* packet);
 	void DeallocateMasterPacket(Packet* packet);
 	virtual void Send(RakNet::BitStream& bitStream, const SystemAddress& sysAddr, bool broadcast);
-	void SendToMaster(RakNet::BitStream& bitStream);
+	virtual void SendToMaster(RakNet::BitStream& bitStream);
 
 	// Sees every packet Send sends, before it goes out (the dashboard's message inspector sets it only while it
 	// captures, so sending costs nothing extra otherwise). Pass nullptr to remove it.

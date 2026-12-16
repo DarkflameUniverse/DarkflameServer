@@ -620,6 +620,15 @@ void EntityManager::CheckGhosting(Entity* entity) {
 
 bool EntityManager::IsSentTo(const Entity& entity, const Entity& player) {
 	if (&entity == &player) return true;
+	// The client loads a scene object itself, with the scene it is placed in (as the server streams the scenes when
+	// scene ghosting is on; else every scene)
+	if (entity.IsSceneObject()) {
+		const auto* const zone = Game::entityManager && Game::entityManager->GetSceneGhosting() && Game::zoneManager ? Game::zoneManager->GetZone() : nullptr;
+		const auto* const ghost = player.GetComponent<GhostComponent>();
+		if (!zone || !ghost) return true;
+		const auto& position = entity.GetPosition();
+		return ZoneScenes::InLoadedScene(entity.GetScene(), zone->GetSceneMap().SceneAt(position.x, position.z), ClientScenes(*zone, *ghost));
+	}
 	// Never constructed for anyone
 	if (entity.GetNetworkId() == 0) return false;
 	if (!entity.GetIsGhostingCandidate()) return true;

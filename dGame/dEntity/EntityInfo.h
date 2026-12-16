@@ -41,4 +41,7 @@ struct EntityInfo {
 	float scale;
 	// The zone scene (its scene id) the object was placed in, for scene ghosting; -1: none (spawned at run time)
 	int32_t scene = -1;
+	// An object placed in a scene file and made by the server from it (no spawner): the client loads the same object,
+	// with the same ID, from its own copy of the scene, so the server never constructs it
+	bool sceneObject = false;
 };

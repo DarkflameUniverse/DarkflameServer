@@ -179,6 +179,71 @@ TEST_F(FireEventReceivedTests, ZonePlayerAtAnObjectThatIsNoLaunchpadDoesNothing)
 	EXPECT_EQ(script.heard, 0);
 }
 
+// A launcher placed in a scene file without a spawner (Nimbus Station's property launcher, LOT 14290): the client
+// loads it from its own copy of the scene, so the server never constructs it (network ID 0), and the ZonePlayer its
+// client fires at it after the launch is acted on
+TEST_F(FireEventReceivedTests, ZonePlayerAtASceneLauncherTheServerNeverSent) {
+	CDClientDatabase::ExecuteDML("CREATE TABLE RocketLaunchpadControlComponent (id INTEGER, targetZone INTEGER, defaultZoneID INTEGER, targetScene TEXT, gmLevel INTEGER, useLaunchPrecondition INTEGER, launchPrecondition TEXT, useAltLandingPrecondition INTEGER, altLandingPrecondition TEXT, altLandingSpawnPointName TEXT);");
+	EntityInfo sceneInfo = info;
+	sceneInfo.lot = 14290;
+	sceneInfo.scene = 0;
+	sceneInfo.sceneObject = true;
+	Entity launcher(0x0000400000386A0BLL, sceneInfo);
+	launcher.Initialize();
+	FireEventProbe launcherScript;
+	launcher.AddComponent<ScriptComponent>(-1)->SetScript(&launcherScript);
+	auto* const pad = launcher.AddComponent<RocketLaunchpadControlComponent>(-1);
+	ASSERT_TRUE(launcher.IsSceneObject());
+	ASSERT_EQ(launcher.GetNetworkId(), 0);
+	EXPECT_TRUE(EntityManager::IsSentTo(launcher, *player));
+
+	// not before the pad launched the player
+	EXPECT_FALSE(Deliver(launcher, Event(u"ZonePlayer", PLAYER), player.get()));
+	auto& master = static_cast<dServerMock*>(Game::server)->masterPackets;
+	master.clear();
+	pad->SetSelectedMapId(PLAYER, 1150);
+	EXPECT_TRUE(Deliver(launcher, Event(u"ZonePlayer", PLAYER), player.get()));
+	EXPECT_EQ(launcherScript.heard, 1);
+	EXPECT_EQ(master.size(), 1u); // the transfer asked of the master
+	EXPECT_FALSE(Deliver(launcher, Event(u"ZonePlayer", PLAYER + 1), other.get())); // another player, not launched
+	EXPECT_EQ(launcherScript.heard, 1);
+	EXPECT_EQ(master.size(), 1u);
+
+	// An object made at run time with no spawner is not a scene object: never constructed, its events are refused
+	Entity runtime(0x0000400000386A0CLL, info);
+	runtime.Initialize();
+	EXPECT_FALSE(runtime.IsSceneObject());
+	EXPECT_FALSE(EntityManager::IsSentTo(runtime, *player));
+}
+
+// A launcher added at run time with a spawner (a vanity launcher cloned from a property launcher) is constructed and
+// ghosted: its ZonePlayer is acted on while the player's client has it
+TEST_F(FireEventReceivedTests, ZonePlayerAtAConstructedLauncherOnlyWhileTheClientHasIt) {
+	CDClientDatabase::ExecuteDML("CREATE TABLE RocketLaunchpadControlComponent (id INTEGER, targetZone INTEGER, defaultZoneID INTEGER, targetScene TEXT, gmLevel INTEGER, useLaunchPrecondition INTEGER, launchPrecondition TEXT, useAltLandingPrecondition INTEGER, altLandingPrecondition TEXT, altLandingSpawnPointName TEXT);");
+	EntityInfo spawnedInfo = info;
+	spawnedInfo.lot = 14216;
+	spawnedInfo.spawnerID = 0x0000400000000001LL;
+	Entity launcher(0x0400400000000050LL, spawnedInfo);
+	launcher.Initialize();
+	FireEventProbe launcherScript;
+	launcher.AddComponent<ScriptComponent>(-1)->SetScript(&launcherScript);
+	auto* const pad = launcher.AddComponent<RocketLaunchpadControlComponent>(-1);
+	EXPECT_FALSE(launcher.IsSceneObject());
+	pad->SetSelectedMapId(PLAYER, 1150);
+	EXPECT_FALSE(Deliver(launcher, Event(u"ZonePlayer", PLAYER), player.get())); // never constructed
+
+	launcher.SetNetworkId(50);
+	launcher.SetIsGhostingCandidate(true);
+	auto* const ghost = player->AddComponent<GhostComponent>(-1);
+	EXPECT_FALSE(Deliver(launcher, Event(u"ZonePlayer", PLAYER), player.get())); // not in the player's scope
+	auto& master = static_cast<dServerMock*>(Game::server)->masterPackets;
+	master.clear();
+	ghost->ObserveEntity(launcher.GetObjectID());
+	EXPECT_TRUE(Deliver(launcher, Event(u"ZonePlayer", PLAYER), player.get()));
+	EXPECT_EQ(launcherScript.heard, 1);
+	EXPECT_EQ(master.size(), 1u);
+}
+
 // A client fires events only at what it has: never at another player, never at an object the server did not send it
 TEST_F(FireEventReceivedTests, OnlyObjectsTheClientHasHearIt) {
 	// another player (its own player may be addressed)
