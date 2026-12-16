@@ -235,6 +235,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * Master's failed server starts no longer leave a second master running.
 
 ### Gameplay and world
+* **Card 51 partials (2026-12-16):** objects update in object ID order every frame, and each spawner object runs
+  its own spawner (respawn timing unchanged; spawner objects never sleep). A pet that is out fades when its owner
+  dies and comes back when they do, and follows its owner over a bouncer. A model picked up keeps its model type in
+  the inventory and is placed with it again. Enemies with no combat AI row get the client's defaults (tethers 50/25,
+  aggro 30, speeds 15). A shooting gallery quit in the middle of a game gives nothing, as live.
 * **Lighter and faster server data (2026-12-15):** the behavior parameters take 2 MB instead of 9 MB in every world
   and are looked up about 18 times faster (issue 622); AMF data (UI messages) writes a repeated string once and then by
   reference, as live did (issue 1517); fixed-size strings are written without an extra copy (issue 1197).
