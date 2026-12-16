@@ -1,5 +1,7 @@
 set(DCOMPONENTS_TESTS
 	"WithinBoundsAnswerTests.cpp"
+	"PropertyTemplateRulesTests.cpp"
+	"PropertyReputationRulesTests.cpp"
 	"MusicCueTests.cpp"
 	"DeletionRestrictionTests.cpp"
 	"BuffComponentTests.cpp"

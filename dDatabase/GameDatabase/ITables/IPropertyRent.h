@@ -8,7 +8,7 @@
 #include "dCommonVars.h"
 
 /**
- * Property rent (see dCommon/PropertyRentRules.h): the dashboard's per-world prices and what an owner's properties owe.
+ * Property rent (see dGame/dUtilities/PropertyRentRules.h): the dashboard's per-world prices and what an owner's properties owe.
  */
 class IPropertyRent {
 public:

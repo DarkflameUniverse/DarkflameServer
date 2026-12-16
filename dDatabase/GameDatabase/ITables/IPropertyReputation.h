@@ -7,7 +7,7 @@
 #include "json.hpp"
 
 /**
- * Property reputation (see dCommon/PropertyReputationRules.h): what visitors gave each property per day.
+ * Property reputation (see dGame/dComponents/Property/PropertyReputationRules.h): what visitors gave each property per day.
  */
 class IPropertyReputation {
 public:
