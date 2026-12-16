@@ -17,7 +17,6 @@ set(DCOMMON_SOURCES
 		"Demangler.cpp"
 		"ZCompression.cpp"
 		"Zip.cpp"
-		"BrickByBrickFix.cpp"
 		"BinaryPathFinder.cpp"
 		"FdbToSqlite.cpp"
 		"FdbMappedFile.cpp"
