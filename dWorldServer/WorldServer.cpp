@@ -417,6 +417,8 @@ int main(int argc, char** argv) {
 
 		if (zoneID != 0 && deltaTime > 0.0f) {
 			Metrics::StartMeasurement(MetricVariable::UpdateEntities);
+			// The crowd moves first, so each moving entity reads this frame's position from its agent
+			dpWorld::UpdateCrowd(deltaTime);
 			Game::entityManager->UpdateEntities(deltaTime);
 			Metrics::EndMeasurement(MetricVariable::UpdateEntities);
 
