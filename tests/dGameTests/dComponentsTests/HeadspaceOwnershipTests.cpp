@@ -765,3 +765,30 @@ TEST_F(PropertyLeaseTests, RentOffChangesNothing) {
 	EXPECT_TRUE(db->mail.empty());
 	EXPECT_TRUE(Tooltips().empty());
 }
+
+// A property's models at load: only brick built ones (LOT 14) get their blueprint, so only they load UGC files; a
+// premade model is its own LOT without one (the client draws its own NIF), even when its row has a ugc id
+TEST_F(PropertyLeaseTests, OnlyBrickBuiltModelsLoadWithABlueprint) {
+	// Spawning the models reads these
+	CDClientDatabase::ExecuteDML("CREATE TABLE Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE ObjectSkills (objectTemplate INTEGER, skillID INTEGER, castOnType INTEGER, AICombatWeight INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE SkillBehavior (skillID INTEGER, behaviorID INTEGER);");
+	SetDue(Now() + 100000);
+	auto premade = PlacedModel(0x9002, 4000);
+	premade.ugcId = 0x5555;
+	db->models = { PlacedModel(0x9001, BrickByBrick::MODEL_OBJECT_LOT), premade };
+
+	property = MakePlaque();
+	EXPECT_FALSE(property->IsLeaseExpired());
+	std::map<LOT, Entity*> loaded;
+	for (const auto& [objectId, spawnerId] : property->GetModels()) {
+		auto* const model = Game::entityManager->GetEntity(objectId);
+		ASSERT_NE(model, nullptr);
+		loaded[model->GetLOT()] = model;
+	}
+	ASSERT_EQ(loaded.size(), 2u);
+	ASSERT_TRUE(loaded.contains(BrickByBrick::MODEL_OBJECT_LOT));
+	ASSERT_TRUE(loaded.contains(4000));
+	EXPECT_EQ(loaded[BrickByBrick::MODEL_OBJECT_LOT]->GetVar<LWOOBJID>(u"blueprintid"), 0x7777);
+	EXPECT_FALSE(loaded[4000]->HasVar(u"blueprintid"));
+}
