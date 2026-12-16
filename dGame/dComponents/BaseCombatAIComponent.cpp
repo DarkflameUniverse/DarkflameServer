@@ -44,7 +44,7 @@ float BaseCombatAIComponent::TetherSpeedOf(const int32_t componentID) {
 	auto query = CDClientDatabase::CreatePreppedStmt("SELECT tetherSpeed FROM BaseCombatAIComponent WHERE id = ?;");
 	query.bind(1, static_cast<int>(componentID));
 	auto result = query.execQuery();
-	return !result.eof() && !result.fieldIsNull("tetherSpeed") ? result.getFloatField("tetherSpeed") : 4.0f;
+	return !result.eof() && !result.fieldIsNull("tetherSpeed") ? result.getFloatField("tetherSpeed") : DEFAULT_TETHER_SPEED;
 }
 
 BaseCombatAIComponent::Radii BaseCombatAIComponent::ResolveTemplateRadii(Radii current, const std::optional<float> aggro,

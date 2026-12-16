@@ -47,6 +47,9 @@ public:
 	void SetSpawner(std::unique_ptr<Spawner> spawner);
 	Spawner* GetSpawner() const { return m_Spawner.get(); }
 
+	// The spawner's timers run with its object, once a frame
+	void Run(float deltaTime) override;
+
 private:
 	bool MsgSpawnerActivate(GameMessages::SpawnerActivate& msg);
 	bool MsgSpawnerDeactivate(GameMessages::SpawnerDeactivate& msg);

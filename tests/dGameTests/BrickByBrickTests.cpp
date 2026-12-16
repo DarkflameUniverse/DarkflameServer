@@ -100,6 +100,14 @@ TEST_F(BrickByBrickTests, ModelItemConfigKeepsTheModelsIds) {
 	EXPECT_EQ(BrickByBrick::ConfigObjectId(plain, u"missing"), LWOOBJID_EMPTY);
 }
 
+// A model picked up keeps its model type in its item's userModelPhysicsType (live's `up`)
+TEST_F(BrickByBrickTests, ModelItemConfigKeepsTheModelType) {
+	for (const int32_t type : { -1, 0, 1, 2 }) {
+		const auto config = BrickByBrick::ModelItemConfig(5, 6, "", type);
+		EXPECT_EQ(config.find(u"userModelPhysicsType")->second->GetValueAsString(), std::to_string(type));
+	}
+}
+
 TEST_F(BrickByBrickTests, AutosaveItemsListRoundTrips) {
 	const std::vector<LWOOBJID> items = { 1152921510759098815, 2, 3 };
 	EXPECT_EQ(BbbAutosaveItems::Join(items), "1152921510759098815,2,3");

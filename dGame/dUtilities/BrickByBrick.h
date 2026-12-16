@@ -54,7 +54,7 @@ namespace BrickByBrick {
 	Recovery PlanRecovery(const std::vector<LWOOBJID>& modelsInBbb, const std::optional<IBbbAutosave::Info>& autosave);
 
 	// The config of a brick built model item (6662) and of its placed object (14)
-	LwoNameValue ModelItemConfig(LWOOBJID blueprintId, LWOOBJID userModelId, const std::string& behaviors = "");
+	LwoNameValue ModelItemConfig(LWOOBJID blueprintId, LWOOBJID userModelId, const std::string& behaviors = "", int32_t physicsType = 2);
 
 	// An object id kept in a config (blueprintid, userModelID), or LWOOBJID_EMPTY
 	LWOOBJID ConfigObjectId(const LwoNameValue& config, const std::u16string& key);

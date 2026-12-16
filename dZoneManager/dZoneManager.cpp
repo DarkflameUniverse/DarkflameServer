@@ -112,12 +112,6 @@ const LWOZONEID& dZoneManager::GetZoneID() const {
 	return m_ZoneID;
 }
 
-void dZoneManager::Update(float deltaTime) {
-	for (auto spawner : m_Spawners | std::views::values) {
-		spawner->Update(deltaTime);
-	}
-}
-
 LWOOBJID dZoneManager::MakeSpawner(SpawnerInfo info) {
 	auto objectId = info.spawnerID;
 

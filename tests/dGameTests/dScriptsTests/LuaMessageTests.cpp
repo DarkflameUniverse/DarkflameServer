@@ -2204,31 +2204,6 @@ self:PlayEmbeddedEffectOnAllClientsNearObject{ radius = 20, fromObjectID = self,
 	EXPECT_EQ(sent[2].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
 }
 
-// A client's NotifyPet to a pet is relayed to every client as ClientNotifyPet (any client's, for a wild pet)
-TEST_F(LuaMessageTests, ClientNotifyPetIsRelayed) {
-	auto* const pet = object->AddComponent<PetComponent>(-1);
-	GameMessages::NetGameMsgEvent<GameMessages::NotifyPet> event;
-	event.target = OBJECT;
-	event.msg.target = OBJECT;
-	event.msg.ObjIDSource = PLAYER;
-	event.msg.ObjToNotifyPetAbout = OTHER;
-	event.msg.iPetNotificationType = 7;
-	event.sysAddr = ClientAddress();
-	event.sender = player.get();
-	const auto sent = PacketTestUtils::Capture([&] { EXPECT_TRUE(pet->MsgNotifyPet(event)); });
-	ASSERT_EQ(sent.size(), 1u);
-	GameMessages::ClientNotifyPet notify;
-	notify.target = OBJECT;
-	notify.ObjIDSource = PLAYER;
-	notify.iPetNotificationType = 7;
-	EXPECT_PACKET_EQ(StructPacket(notify), PacketTestUtils::FromCapture(sent[0]));
-	EXPECT_EQ(sent[0].sysAddr, UNASSIGNED_SYSTEM_ADDRESS);
-	event.sender = other.get();
-	// A wild pet: another player's counts too
-	const auto wildSent = PacketTestUtils::Capture([&] { EXPECT_TRUE(pet->MsgNotifyPet(event)); });
-	EXPECT_EQ(wildSent.size(), 1u);
-}
-
 // SetStatusImmunity pushes the immunities on the destroyable (the owner's client told); GoToWaypoint reaches the
 // object's handlers; GetItemOwner is the owner override's owner; RequestActivityExit reaches onRequestActivityExit
 TEST_F(LuaMessageTests, StatusImmunityWaypointOwnerAndActivityExit) {

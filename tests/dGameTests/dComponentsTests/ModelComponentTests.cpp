@@ -221,3 +221,29 @@ TEST_F(ModelComponentTests, SavedModelTypeIsSent) {
 		}
 	}
 }
+
+// Placing a model item: its userModelPhysicsType becomes the placed model's modelType, -1 read as standard (2); an
+// item without one leaves the default
+TEST_F(ModelComponentTests, TheItemsModelTypeIsPlaced) {
+	for (const auto& [kept, placed] : std::vector<std::pair<int32_t, int32_t>>{ { -1, 2 }, { 0, 0 }, { 1, 1 }, { 2, 2 } }) {
+		LwoNameValue item;
+		item.Insert<int32_t>(u"userModelPhysicsType", kept);
+		EXPECT_EQ(PropertyManagementComponent::PlacedModelType(item), placed) << kept;
+	}
+	EXPECT_FALSE(PropertyManagementComponent::PlacedModelType(LwoNameValue{}).has_value());
+	// An item saved and loaded again (the character's `up` as text) reads the same
+	LwoNameValue loaded;
+	loaded.Insert<std::string>(u"userModelPhysicsType", "0");
+	EXPECT_EQ(PropertyManagementComponent::PlacedModelType(loaded), 0);
+}
+
+// Picking a model up: its item keeps the model's type, the default when the behavior editor never gave it one
+TEST_F(ModelComponentTests, APickedUpModelKeepsItsType) {
+	for (const LOT lot : { 14, 12504 }) {
+		info.lot = lot;
+		Entity model(1, info);
+		EXPECT_EQ(PropertyManagementComponent::ItemPhysicsType(model), PropertyManagementComponent::DefaultModelType(lot));
+		model.SetVar<int32_t>(u"modelType", 0);
+		EXPECT_EQ(PropertyManagementComponent::ItemPhysicsType(model), 0);
+	}
+}

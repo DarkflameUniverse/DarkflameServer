@@ -1,4 +1,5 @@
 #include "DestroyableComponent.h"
+#include "PetControlComponent.h"
 #include "ScriptMessages.h"
 #include "CombatMessages.h"
 #include "CheatDetection.h"
@@ -1661,6 +1662,8 @@ void DestroyableComponent::Resurrect() {
 	resurrect.target = entity->GetObjectID();
 	resurrect.bRezImmediately = false;
 	resurrect.Send(UNASSIGNED_SYSTEM_ADDRESS);
+
+	if (auto* const petControl = entity->GetComponent<PetControlComponent>()) petControl->OnOwnerResurrected();
 }
 
 void DestroyableComponent::Allocator(Entity& entity, ObjectLoadState& state) {

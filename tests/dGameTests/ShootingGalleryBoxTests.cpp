@@ -13,11 +13,14 @@
 #include "ScriptComponent.h"
 #include "ScriptMessages.h"
 #include "ShootingGalleryComponent.h"
+#include "ActivityMessages.h"
 #include "ai/MINIGAME/SG_GF/SERVER/SGCannon.h"
 #include "ai/MINIGAME/SG_GF/ZoneSGServer.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
 
 #include <gtest/gtest.h>
+
+#include <algorithm>
 
 class ShootingGalleryBoxTests : public GameDependenciesTest {
 protected:
@@ -172,4 +175,32 @@ TEST_F(ShootingGalleryBoxTests, TheExitBoxRefusedDoesNothing) {
 TEST_F(ShootingGalleryBoxTests, AnotherPlayersExitIsNotHeard) {
 	const auto sent = PacketTestUtils::Capture([&] { Answer(*zoneControl, *otherPlayer, u"Shooting_Gallery_Exit", 1); });
 	EXPECT_TRUE(GameMessageTestUtils::SentGameMessageIds(sent).empty());
+}
+
+// A quit in the middle of a game gives nothing (live's cannon script: its stop routine stores the score, updates the
+// leaderboard, shows the summary and gives the reward models only when the game ended by itself): the score is not
+// kept, no summary is shown, and the activity stops and lets the player go
+TEST_F(ShootingGalleryBoxTests, QuittingMidGameGivesNothing) {
+	auto& state = cannonScript.GetState(cannon.get());
+	state.GameStarted = true;
+	state.m_totalScore = 12345;
+	state.rewards = { 10350 };
+	// (no zone to go back to: the transfer would need a master server)
+	player->SetCharacter(nullptr);
+
+	GameMessages::RequestActivityExit msg;
+	msg.target = CANNON;
+	msg.bUserCancel = true;
+	msg.userID = PLAYER;
+	GameMessages::RequestActivityExitEvent event(msg);
+	event.sysAddr = GameMessageTestUtils::ClientAddress();
+	event.sender = player.get();
+	cannonScript.OnRequestActivityExit(cannon.get(), event);
+
+	EXPECT_EQ(state.Mym_totalScore, 0);
+	EXPECT_TRUE(cannon->GetNetworkVar<std::u16string>(u"UI_Rewards").empty());
+	EXPECT_FALSE(cannon->GetNetworkVar<bool>(u"Audio_Final_Wave_Done"));
+	const auto ids = GameMessageTestUtils::SentGameMessageIds(static_cast<dServerMock*>(Game::server)->GetSentPackets());
+	EXPECT_NE(std::find(ids.begin(), ids.end(), MessageType::Game::ACTIVITY_STOP), ids.end());
+	EXPECT_NE(std::find(ids.begin(), ids.end(), MessageType::Game::ACTIVITY_EXIT), ids.end());
 }

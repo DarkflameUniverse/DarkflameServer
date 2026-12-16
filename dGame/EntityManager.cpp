@@ -1,4 +1,6 @@
 #include "EntityManager.h"
+
+#include <algorithm>
 #include "DestroyableComponent.h"
 #include "Profiler.h"
 #include "RakNetTypes.h"
@@ -250,8 +252,15 @@ void EntityManager::UpdateEntities(const float deltaTime) {
 	m_FrameDelta = deltaTime;
 	{
 		Profiler::Scope profile("Entity updates");
-		for (auto* entity : m_Entities | std::views::values) {
-			entity->Update(deltaTime);
+		// In object ID order, the same every frame. An object made during the pass waits for the next frame; one
+		// deleted during it (by a test or a reused ID) is looked up again, so a stale pointer is never run.
+		m_UpdateOrder.clear();
+		m_UpdateOrder.reserve(m_Entities.size());
+		for (const auto id : m_Entities | std::views::keys) m_UpdateOrder.push_back(id);
+		std::ranges::sort(m_UpdateOrder);
+		for (const auto id : m_UpdateOrder) {
+			auto* const entity = GetEntity(id);
+			if (entity) entity->Update(deltaTime);
 		}
 	}
 
