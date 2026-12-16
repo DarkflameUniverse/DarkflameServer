@@ -30,3 +30,15 @@ void LUBitStream::Send(const SystemAddress& sysAddr) const {
 	this->WritePacket(bitStream);
 	Game::server->Send(bitStream, sysAddr, sysAddr == UNASSIGNED_SYSTEM_ADDRESS);
 }
+
+void LUBitStream::SendOnlyTo(const SystemAddress& sysAddr) const {
+	RakNet::BitStream bitStream;
+	this->WritePacket(bitStream);
+	Game::server->Send(bitStream, sysAddr, false);
+}
+
+void LUBitStream::BroadcastExcept(const SystemAddress& excluded) const {
+	RakNet::BitStream bitStream;
+	this->WritePacket(bitStream);
+	Game::server->Send(bitStream, excluded, true);
+}

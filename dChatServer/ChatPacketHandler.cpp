@@ -33,9 +33,8 @@ void ChatPacketHandler::SendRouted(const LWOOBJID target, const SystemAddress& w
 	route.targetID = target;
 	route.routed = &msg;
 
-	RakNet::BitStream bitStream;
-	route.WritePacket(bitStream);
-	Game::server->Send(bitStream, world, broadcast);
+	if (broadcast) route.BroadcastExcept(world);
+	else route.SendOnlyTo(world);
 }
 
 void ChatPacketHandler::SendTo(const PlayerData& receiver, const LUBitStream& msg) {

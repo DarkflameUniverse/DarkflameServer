@@ -62,8 +62,13 @@ struct LUBitStream {
 
 	void WriteHeader(RakNet::BitStream& bitStream) const;
 	bool ReadHeader(RakNet::BitStream& bitStream);
+	// To sysAddr, or to everyone when it is UNASSIGNED_SYSTEM_ADDRESS
 	void Send(const SystemAddress& sysAddr) const;
 	void Broadcast() const { Send(UNASSIGNED_SYSTEM_ADDRESS); };
+	// To sysAddr only, never a broadcast
+	void SendOnlyTo(const SystemAddress& sysAddr) const;
+	// To everyone but excluded
+	void BroadcastExcept(const SystemAddress& excluded) const;
 
 	// Writes the complete packet (WriteHeader() then Serialize()) into bitStream.
 	// This is exactly what Send puts on the wire; tests use it to compare bytes without a server.

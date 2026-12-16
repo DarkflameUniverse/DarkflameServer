@@ -52,9 +52,7 @@ void ChatGuilds::Initialize() {
 	hooks.sendToWorldOf = [](const LWOOBJID id, const LUBitStream& msg) {
 		const auto& player = Game::playerContainer.GetPlayerData(id);
 		if (!player) return;
-		RakNet::BitStream bitStream;
-		msg.WritePacket(bitStream);
-		Game::server->Send(bitStream, player.worldServerSysAddr, false);
+		msg.SendOnlyTo(player.worldServerSysAddr);
 	};
 	hooks.notify = [](const LWOOBJID id, const std::string& text) {
 		const auto& player = Game::playerContainer.GetPlayerData(id);

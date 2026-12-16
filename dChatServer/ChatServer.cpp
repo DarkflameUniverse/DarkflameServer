@@ -280,9 +280,7 @@ namespace {
 			handlers.On<LoginSessionNotify>(Chat::LOGIN_SESSION_NOTIFY, [](const LoginSessionNotify& notify, const SystemAddress& sysAddr) { Game::playerContainer.InsertPlayer(notify, sysAddr); });
 			// we just forward this packet to every connected server
 			handlers.On<ChatPackets::Announcement>(Chat::GM_ANNOUNCE, [](const ChatPackets::Announcement& announcement, const SystemAddress& sysAddr) {
-				RakNet::BitStream bitStream;
-				announcement.WritePacket(bitStream);
-				Game::server->Send(bitStream, sysAddr, true); // send to everyone except origin
+				announcement.BroadcastExcept(sysAddr);
 			});
 			// Guilds (docs/Guilds.md): the first four come from the client through its world, the rest from worlds
 			handlers.On<GuildInvite>(Chat::GUILD_INVITE, [](const GuildInvite& invite, const SystemAddress&) { ChatGuilds::Get().Invite(invite.playerID, invite.invitedPlayer.GetAsString()); });
@@ -309,9 +307,7 @@ namespace {
 			handlers.On<MailNotify>(Chat::MAIL, [](const MailNotify& notify, const SystemAddress&) {
 				const auto& receiver = Game::playerContainer.GetPlayerData(notify.receiverID);
 				if (!receiver) return;
-				RakNet::BitStream bitStream;
-				notify.WritePacket(bitStream);
-				Game::server->Send(bitStream, receiver.worldServerSysAddr, false);
+				notify.SendOnlyTo(receiver.worldServerSysAddr);
 			});
 			return handlers;
 		}();

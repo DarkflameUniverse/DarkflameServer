@@ -45,11 +45,7 @@ namespace {
 			transfer.players.push_back(playerID);
 		}
 
-		for (const auto& [world, transfer] : perWorld) {
-			RakNet::BitStream bitStream;
-			transfer.WritePacket(bitStream);
-			Game::server->Send(bitStream, world, false);
-		}
+		for (const auto& [world, transfer] : perWorld) transfer.SendOnlyTo(world);
 
 		// No team is made here: the activity's world puts its players on its local team as each arrives (live sent
 		// no team messages as a match started)
