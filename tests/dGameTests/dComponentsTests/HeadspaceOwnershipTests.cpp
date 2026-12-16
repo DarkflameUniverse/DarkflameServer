@@ -241,6 +241,12 @@ TEST_F(HeadspaceOwnershipTests, PropertyDataNamesTheOwner) {
 	EXPECT_EQ(sent[0].rentDueDate, 0);
 	EXPECT_EQ(sent[0].dueDateOfMonth, 0u);
 	EXPECT_TRUE(property->CanBuild(player));
+	// the claimed row as a reload of the world reads it: its clone, name and claim time
+	const auto saved = db->GetPropertyInfo(LWOMAPID{ 1 }, LWOCLONEID{ 0 });
+	ASSERT_TRUE(saved.has_value());
+	EXPECT_EQ(sent[0].cloneId, saved->cloneId);
+	EXPECT_EQ(GeneralUtils::UTF16ToWTF8(sent[0].name), saved->name);
+	EXPECT_GT(sent[0].rentalDate, 0u);
 }
 
 // renew is always 0, whatever the access: the plaque sends 0 and resets anything else to it

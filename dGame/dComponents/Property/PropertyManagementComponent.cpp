@@ -396,6 +396,12 @@ bool PropertyManagementComponent::Claim(const LWOOBJID playerId) {
 	Database::Get()->InsertNewProperty(info, templateId, worldId);
 	DashboardNotify::Changed("properties", propertyId);
 
+	// As loading the new row would have it: the property data names its clone, name and claim time from now on
+	clone_Id = playerCloneId;
+	propertyName = name;
+	propertyDescription = description;
+	claimedTime = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+
 	auto* zoneControlObject = Game::zoneManager->GetZoneControlObject();
 	if (zoneControlObject) zoneControlObject->GetScript()->OnZonePropertyRented(zoneControlObject, entity);
 	return true;
