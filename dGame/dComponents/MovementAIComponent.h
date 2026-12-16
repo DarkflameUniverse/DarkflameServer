@@ -15,9 +15,11 @@
 #include "Component.h"
 #include "eReplicaComponentType.h"
 #include "Zone.h"
+#include <utility>
 #include <vector>
 
 class ControllablePhysicsComponent;
+class dNavMesh;
 class BaseCombatAIComponent;
 
 struct Path;
@@ -63,6 +65,7 @@ public:
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::MOVEMENT_AI;
 
 	MovementAIComponent(Entity* parentEntity, const int32_t componentID, MovementAIInfo info);
+	~MovementAIComponent() override;
 
 	void SetPath(const std::string pathName);
 
@@ -223,7 +226,23 @@ public:
 	bool HasPath() const { return m_Path != nullptr; }
 
 	void FollowTarget(const LWOOBJID target);
+
+	// The entity's agent in its zone's navmesh crowd (-1: none, it moves alone along its own path)
+	int32_t GetCrowdAgent() const { return m_CrowdAgent; }
+
+	// Size of a LOT's crowd agent: the radius and height of its physics (PhysicsComponent playerRadius and
+	// playerHeight, 0.5 and 2 without them)
+	static std::pair<float, float> GetCrowdShape(LOT lot);
 private:
+	// Gives the entity an agent in the zone's crowd when there is one and it has none (not while dead, and not
+	// again for a while after the navmesh had no room or no spot for it); removes it while the entity is dead
+	void UpdateCrowdAgent(float deltaTime);
+
+	// Forgets the agent (the crowd is gone, or the entity died); a crowd move goes on alone
+	void DropCrowdAgent();
+
+	// The crowd's navmesh, when this entity has an agent in it
+	dNavMesh* GetCrowdNavMesh() const;
 
 	/**
 	 * @brief
@@ -348,6 +367,17 @@ private:
 	uint32_t m_CurrentPathWaypointCount{ 0 };
 
 	LWOOBJID m_FollowedTarget{ LWOOBJID_EMPTY };
+
+	// The agent in the zone's crowd, and which crowd it is in (-1: none)
+	int32_t m_CrowdAgent{ -1 };
+	uint32_t m_CrowdId{ 0 };
+
+	// Waits before trying to add an agent again after the navmesh had no room or no spot for it
+	float m_CrowdRetryTimer{ 0.0f };
+
+	// The crowd walks the entity to m_CrowdTarget (false: it stands, or moves alone)
+	bool m_CrowdMoving{ false };
+	NiPoint3 m_CrowdTarget{};
 };
 
 #endif // MOVEMENTAICOMPONENT_H
