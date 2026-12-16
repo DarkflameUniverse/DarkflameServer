@@ -259,6 +259,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   * The CanUseJetPack, TurnOffJetPack, AddPlayerJetPackPad, JetPackPadEntered and JetPackFlying messages are read and
     written as the client does.
   * A jetpack behavior without a warning effect uses its own effect, as live sent it.
+* **dCommon cleanup (2026-12-16):** enums and headers used by only one module moved out of dCommon to the module that
+  uses them (dGame/dEnums, dNet/dEnums, dWeb, the dashboard, dMasterServer, dPhysics, the game database). dCommon keeps
+  what several modules share and no longer includes dDatabase headers. No enum value or message ID changed.
 * **Spaces in the server folder (issue 815, 2026-12-15):** the server builds and starts from a folder with spaces in
   its path (on Windows master now quotes the paths of the servers it starts).
 * **NS concert stage steps move (issue 760, 2026-12-15):** when all four stage quick builds match, the two platforms up to
