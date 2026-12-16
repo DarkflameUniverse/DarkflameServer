@@ -317,7 +317,7 @@ namespace ZoneEditor {
 		if (!zone || !requester) return;
 		const auto refuse = [&](const std::string& why) {
 			Audit(*requester, zone->zoneId, "push", "refused (" + why + "); nothing was written");
-			ChatPackets::SendSystemMessage(sysAddr, u"The map files were not taken: " + GeneralUtils::UTF8ToUTF16(why));
+			ChatPackets::Client::SystemMessage(u"The map files were not taken: " + GeneralUtils::UTF8ToUTF16(why)).Send(sysAddr);
 		};
 
 		// Only what was asked for and allowed just before, and everything is looked at again now
@@ -365,7 +365,7 @@ namespace ZoneEditor {
 				g_Changing = false;
 				if (!result.applied) {
 					Audit(who, zoneId, "push (file type " + std::to_string(fileType) + ")", "refused (" + result.problem + "); nothing was written");
-					ChatPackets::SendSystemMessage(sysAddr, u"The map files were not taken: " + GeneralUtils::UTF8ToUTF16(result.problem));
+					ChatPackets::Client::SystemMessage(u"The map files were not taken: " + GeneralUtils::UTF8ToUTF16(result.problem)).Send(sysAddr);
 					return;
 				}
 				Audit(who, zoneId, "push (file type " + std::to_string(fileType) + ")", "applied as " + id + " (" + std::to_string(result.files) + " files" +
@@ -381,7 +381,7 @@ namespace ZoneEditor {
 		if (!zone || !requester) return;
 		const auto refuse = [&](const std::string& why) {
 			Audit(*requester, zone->zoneId, "pull", "refused (" + why + ")");
-			ChatPackets::SendSystemMessage(sysAddr, u"The map files were not sent: " + GeneralUtils::UTF8ToUTF16(why));
+			ChatPackets::Client::SystemMessage(u"The map files were not sent: " + GeneralUtils::UTF8ToUTF16(why)).Send(sysAddr);
 		};
 		if (!ZoneFilePack::ValidType(fileType)) return refuse("unknown file type");
 		const auto result = ZoneEditLock::Read(requester->actor, Levels());
@@ -450,7 +450,7 @@ namespace ZoneEditor {
 		const auto result = ZoneEditLock::Read(requester->actor, Levels());
 		if (result != eResult::OK) {
 			Audit(*requester, zone->zoneId, "reload", "refused (result " + std::to_string(static_cast<uint8_t>(result)) + ")");
-			ChatPackets::SendSystemMessage(sysAddr, u"You may not reload this map.");
+			ChatPackets::Client::SystemMessage(u"You may not reload this map.").Send(sysAddr);
 			return;
 		}
 		Audit(*requester, zone->zoneId, "reload", "reload started");

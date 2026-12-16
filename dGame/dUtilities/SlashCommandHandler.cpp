@@ -184,7 +184,7 @@ bool SlashCommandHandler::MayActOn(Entity* actor, const SystemAddress& sysAddr, 
 	if (!actor) return false;
 	const auto denial = TargetDenial(static_cast<uint8_t>(actor->GetGMLevel()), AccountOf(actor), target.gmLevel, target.accountId, rule, GrantsOf(actor));
 	if (denial == AccountRules::eManageDenial::NONE) return true;
-	ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::UTF8ToUTF16(TargetRefusal(denial, rule, command)));
+	ChatPackets::Client::SystemMessage(GeneralUtils::UTF8ToUTF16(TargetRefusal(denial, rule, command))).Send(sysAddr);
 	return false;
 }
 
@@ -1853,7 +1853,7 @@ void SlashCommandHandler::Startup() {
 			CDClientReload request;
 			request.requesterId = entity->GetObjectID();
 			MasterPackets::SendToMaster(request);
-			ChatPackets::SendSystemMessage(sysAddr, u"Asked master to check the client's cdclient.fdb; the server logs say what changed.");
+			ChatPackets::Client::SystemMessage(u"Asked master to check the client's cdclient.fdb; the server logs say what changed.").Send(sysAddr);
 		},
 		.requiredLevel = eGameMasterLevel::OPERATOR,
 		.dashboardPermission = "cdclient_reload"
@@ -1870,7 +1870,7 @@ void SlashCommandHandler::Startup() {
 			if (!words.empty() && !words[0].empty()) {
 				const auto zone = GeneralUtils::TryParse<uint32_t>(words[0]);
 				if (!zone || *zone == 0) {
-					ChatPackets::SendSystemMessage(sysAddr, u"Usage: /reloadworld [zone] [warn seconds, 0-300]");
+					ChatPackets::Client::SystemMessage(u"Usage: /reloadworld [zone] [warn seconds, 0-300]").Send(sysAddr);
 					return;
 				}
 				request.zoneId = *zone;
@@ -1878,20 +1878,20 @@ void SlashCommandHandler::Startup() {
 			if (words.size() > 1) {
 				const auto warn = GeneralUtils::TryParse<uint16_t>(words[1]);
 				if (!warn || *warn > InstanceMigrationRequest::MAX_WARN_SECONDS) {
-					ChatPackets::SendSystemMessage(sysAddr, u"Usage: /reloadworld [zone] [warn seconds, 0-300]");
+					ChatPackets::Client::SystemMessage(u"Usage: /reloadworld [zone] [warn seconds, 0-300]").Send(sysAddr);
 					return;
 				}
 				request.warnSeconds = *warn;
 			}
 			if (request.zoneId == 0) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Character selection loads no zone; name one: /reloadworld <zone>");
+				ChatPackets::Client::SystemMessage(u"Character selection loads no zone; name one: /reloadworld <zone>").Send(sysAddr);
 				return;
 			}
 			request.requesterId = entity->GetObjectID();
 			if (auto* character = entity->GetCharacter()) request.requestedBy = character->GetName();
 			MasterPackets::SendToMaster(request);
-			ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::ASCIIToUTF16("Asked master to reload zone " + std::to_string(request.zoneId) +
-				"; you are told how each instance's move goes, and the server log says what was stopped."));
+			ChatPackets::Client::SystemMessage(GeneralUtils::ASCIIToUTF16("Asked master to reload zone " + std::to_string(request.zoneId) +
+				"; you are told how each instance's move goes, and the server log says what was stopped.")).Send(sysAddr);
 		},
 		.requiredLevel = eGameMasterLevel::OPERATOR,
 		.dashboardPermission = "world_reload"

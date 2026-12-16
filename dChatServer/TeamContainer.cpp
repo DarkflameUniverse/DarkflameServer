@@ -410,7 +410,7 @@ void TeamContainer::AddMember(TeamData* team, LWOOBJID playerID) {
 		LOG("Tried to add player to team that already had 4 players");
 		const auto& player = Game::playerContainer.GetPlayerData(playerID);
 		if (!player) return;
-		ChatPackets::SendSystemMessage(player.worldServerSysAddr, u"The teams is full! You have not been added to a team!");
+		ChatPackets::Client::SystemMessage(u"The teams is full! You have not been added to a team!").Send(player.worldServerSysAddr);
 		return;
 	}
 

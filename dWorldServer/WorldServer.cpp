@@ -1553,10 +1553,7 @@ namespace {
 
 			if (character->HasPermission(ePermissionMap::RestrictedChatAccess)) {
 				// Send a message to the player
-				ChatPackets::SendSystemMessage(
-					sysAddr,
-					u"This character has restricted chat access."
-				);
+				ChatPackets::Client::SystemMessage(u"This character has restricted chat access.").Send(sysAddr);
 
 				return;
 			}

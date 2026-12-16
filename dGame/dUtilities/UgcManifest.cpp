@@ -326,7 +326,7 @@ namespace {
 				const auto checksum = Database::Get()->GetUgcFileChecksum(id, "model.nif");
 				if (checksum && checksum->md5.size() == 32) Send(sysAddr, id, eUgcResourceType::NIF, checksum);
 			}
-			ChatPackets::SendSystemMessage(sysAddr, u"The property's models were made again: loading the property again.");
+			ChatPackets::Client::SystemMessage(u"The property's models were made again: loading the property again.").Send(sysAddr);
 			const auto objectId = player->GetObjectID();
 			ZoneInstanceManager::Instance()->RequestZoneTransfer(Game::server, zoneId.GetMapID(), zoneId.GetCloneID(), false,
 				[objectId](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {

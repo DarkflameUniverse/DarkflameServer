@@ -557,6 +557,16 @@ namespace ChatPackets {
 			bool Deserialize(RakNet::BitStream& bitStream) override;
 		};
 
+		// A system message: a GeneralChatMessage on chat channel 4 with no sender. Send(sysAddr) gives it to that
+		// client, or to everyone when sysAddr is UNASSIGNED_SYSTEM_ADDRESS.
+		struct SystemMessage : public GeneralChatMessage {
+			static constexpr uint8_t CHANNEL = 4;
+
+			SystemMessage() { chatChannel = CHANNEL; }
+			explicit SystemMessage(const std::u16string& text) : SystemMessage() { message = text; }
+			explicit SystemMessage(const std::string& text) : SystemMessage(GeneralUtils::ASCIIToUTF16(text)) {}
+		};
+
 		// A whisper, or team chat, or why a whisper didn't go out
 		struct PrivateChatMessage : public LUBitStream {
 			LWOOBJID playerID{}; // the sender again
@@ -578,10 +588,6 @@ namespace ChatPackets {
 		};
 	}
 
-	// A system message (chat channel 4) to one client, or everyone when sysAddr is UNASSIGNED_SYSTEM_ADDRESS.
-	// `broadcast` is not used: a message with an address only goes to that client.
-	void SendSystemMessage(const SystemAddress& sysAddr, const std::string& message, bool broadcast = false);
-	void SendSystemMessage(const SystemAddress& sysAddr, const std::u16string& message, bool broadcast = false);
 };
 
 #endif // CHATPACKETS_H

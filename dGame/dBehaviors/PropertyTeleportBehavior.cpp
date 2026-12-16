@@ -40,8 +40,8 @@ void PropertyTeleportBehavior::Handle(BehaviorContext* context, RakNet::BitStrea
 
 		if (WorldPackets::SendIfTransferFailed(sysAddr, serverIP, serverPort)) return;
 
-		if (zoneClone != 0) ChatPackets::SendSystemMessage(sysAddr, u"Transfering to your property!");
-		else ChatPackets::SendSystemMessage(sysAddr, u"Transfering back to previous world!");
+		if (zoneClone != 0) ChatPackets::Client::SystemMessage(u"Transfering to your property!").Send(sysAddr);
+		else ChatPackets::Client::SystemMessage(u"Transfering back to previous world!").Send(sysAddr);
 
 		LOG("Transferring %s to Zone %i (Instance %i | Clone %i | Mythran Shift: %s) with IP %s and Port %i", sysAddr.ToString(), zoneID, zoneInstance, zoneClone, mythranShift == true ? "true" : "false", serverIP.c_str(), serverPort);
 		if (entity->GetCharacter()) {

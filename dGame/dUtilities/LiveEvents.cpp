@@ -114,11 +114,11 @@ namespace {
 	}
 
 	void TellAll(const std::string& text) {
-		ChatPackets::SendSystemMessage(UNASSIGNED_SYSTEM_ADDRESS, GeneralUtils::UTF8ToUTF16(text), true);
+		ChatPackets::Client::SystemMessage(GeneralUtils::UTF8ToUTF16(text)).Send(UNASSIGNED_SYSTEM_ADDRESS);
 	}
 
 	void Tell(const SystemAddress& sysAddr, const std::string& text) {
-		ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::UTF8ToUTF16(text));
+		ChatPackets::Client::SystemMessage(GeneralUtils::UTF8ToUTF16(text)).Send(sysAddr);
 	}
 
 	// 2 -> "2", 1.5 -> "1.5"

@@ -165,7 +165,7 @@ namespace DEVGMCommands {
 
 		const auto missionId = GeneralUtils::TryParse<uint32_t>(splitArgs[0]);
 		if (!missionId) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid mission ID.");
+			ChatPackets::Client::SystemMessage(u"Invalid mission ID.").Send(sysAddr);
 			return;
 		}
 
@@ -180,7 +180,7 @@ namespace DEVGMCommands {
 
 		const auto minifigItemIdExists = GeneralUtils::TryParse<int32_t>(splitArgs[1]);
 		if (!minifigItemIdExists) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid Minifig Item Id ID.");
+			ChatPackets::Client::SystemMessage(u"Invalid Minifig Item Id ID.").Send(sysAddr);
 			return;
 		}
 		const int32_t minifigItemId = minifigItemIdExists.value();
@@ -213,13 +213,13 @@ namespace DEVGMCommands {
 		} else {
 			Game::entityManager->ConstructEntity(entity);
 			Game::entityManager->ConstructEntity(entity, entity->GetSystemAddress());
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid Minifig item to change, try one of the following: Eyebrows, Eyes, HairColor, HairStyle, Pants, LeftHand, Mouth, RightHand, Shirt, Hands");
+			ChatPackets::Client::SystemMessage(u"Invalid Minifig item to change, try one of the following: Eyebrows, Eyes, HairColor, HairStyle, Pants, LeftHand, Mouth, RightHand, Shirt, Hands").Send(sysAddr);
 			return;
 		}
 
 		Game::entityManager->ConstructEntity(entity);
 		Game::entityManager->ConstructEntity(entity, entity->GetSystemAddress());
-		ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::ASCIIToUTF16(lowerName) + u" set to " + (GeneralUtils::to_u16string(minifigItemId)));
+		ChatPackets::Client::SystemMessage(GeneralUtils::ASCIIToUTF16(lowerName) + u" set to " + (GeneralUtils::to_u16string(minifigItemId))).Send(sysAddr);
 
 	}
 
@@ -238,10 +238,10 @@ namespace DEVGMCommands {
 
 	void ListSpawns(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 		for (const auto& pair : Game::entityManager->GetSpawnPointEntities()) {
-			ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::ASCIIToUTF16(pair.first));
+			ChatPackets::Client::SystemMessage(GeneralUtils::ASCIIToUTF16(pair.first)).Send(sysAddr);
 		}
 
-		ChatPackets::SendSystemMessage(sysAddr, u"Current: " + GeneralUtils::ASCIIToUTF16(entity->GetCharacter()->GetTargetScene()));
+		ChatPackets::Client::SystemMessage(u"Current: " + GeneralUtils::ASCIIToUTF16(entity->GetCharacter()->GetTargetScene())).Send(sysAddr);
 	}
 
 	void UnlockEmote(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -251,7 +251,7 @@ namespace DEVGMCommands {
 		const auto emoteID = GeneralUtils::TryParse<int32_t>(splitArgs[0]);
 
 		if (!emoteID) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid emote ID.");
+			ChatPackets::Client::SystemMessage(u"Invalid emote ID.").Send(sysAddr);
 			return;
 		}
 
@@ -266,18 +266,18 @@ namespace DEVGMCommands {
 		const auto splitArgs = GeneralUtils::SplitString(args, ' ');
 		if (splitArgs.empty()) return;
 
-		ChatPackets::SendSystemMessage(sysAddr, u"Brutally murdering that player, if online on this server.");
+		ChatPackets::Client::SystemMessage(u"Brutally murdering that player, if online on this server.").Send(sysAddr);
 
 		auto* player = PlayerManager::GetPlayer(splitArgs[0]);
 		if (player) {
 			const auto target = SlashCommandHandler::TargetOf(player);
 			if (!target || !SlashCommandHandler::MayActOn(entity, sysAddr, *target, SlashCommandLevels::eTargetRule::TOOLS, "kill")) return;
 			player->Smash(entity->GetObjectID());
-			ChatPackets::SendSystemMessage(sysAddr, u"It has been done, do you feel good about yourself now?");
+			ChatPackets::Client::SystemMessage(u"It has been done, do you feel good about yourself now?").Send(sysAddr);
 			return;
 		}
 
-		ChatPackets::SendSystemMessage(sysAddr, u"They were saved from your carnage.");
+		ChatPackets::Client::SystemMessage(u"They were saved from your carnage.").Send(sysAddr);
 		return;
 	}
 
@@ -287,7 +287,7 @@ namespace DEVGMCommands {
 
 		const auto boostOptional = GeneralUtils::TryParse<float>(splitArgs[0]);
 		if (!boostOptional) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid boost.");
+			ChatPackets::Client::SystemMessage(u"Invalid boost.").Send(sysAddr);
 			return;
 		}
 		const float boost = boostOptional.value();
@@ -324,7 +324,7 @@ namespace DEVGMCommands {
 		controlScheme.iScheme = static_cast<eControlScheme>(state ? 9 : 1);
 		controlScheme.SendToClient(entity->GetSystemAddress());
 
-		ChatPackets::SendSystemMessage(sysAddr, u"Toggled freecam.");
+		ChatPackets::Client::SystemMessage(u"Toggled freecam.").Send(sysAddr);
 	}
 
 	void SetControlScheme(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -334,7 +334,7 @@ namespace DEVGMCommands {
 		const auto scheme = GeneralUtils::TryParse<uint32_t>(splitArgs[0]);
 
 		if (!scheme) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid control scheme.");
+			ChatPackets::Client::SystemMessage(u"Invalid control scheme.").Send(sysAddr);
 			return;
 		}
 
@@ -343,7 +343,7 @@ namespace DEVGMCommands {
 		controlScheme.iScheme = static_cast<eControlScheme>(scheme.value());
 		controlScheme.SendToClient(entity->GetSystemAddress());
 
-		ChatPackets::SendSystemMessage(sysAddr, u"Switched control scheme.");
+		ChatPackets::Client::SystemMessage(u"Switched control scheme.").Send(sysAddr);
 	}
 
 	void SetUiState(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -360,7 +360,7 @@ namespace DEVGMCommands {
 		uiMessage.args = std::move(uiState);
 		uiMessage.SendToClient(sysAddr);
 
-		ChatPackets::SendSystemMessage(sysAddr, u"Switched UI state.");
+		ChatPackets::Client::SystemMessage(u"Switched UI state.").Send(sysAddr);
 	}
 
 	void Toggle(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -377,7 +377,7 @@ namespace DEVGMCommands {
 		uiMessage.args = std::move(amfArgs);
 		uiMessage.SendToClient(sysAddr);
 
-		ChatPackets::SendSystemMessage(sysAddr, u"Toggled UI state.");
+		ChatPackets::Client::SystemMessage(u"Toggled UI state.").Send(sysAddr);
 	}
 
 	void SetInventorySize(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -386,7 +386,7 @@ namespace DEVGMCommands {
 
 		const auto sizeOptional = GeneralUtils::TryParse<uint32_t>(splitArgs[0]);
 		if (!sizeOptional) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid size.");
+			ChatPackets::Client::SystemMessage(u"Invalid size.").Send(sysAddr);
 			return;
 		}
 		const uint32_t size = sizeOptional.value();
@@ -397,7 +397,7 @@ namespace DEVGMCommands {
 		if (splitArgs.size() >= 2) {
 			selectedInventory = GeneralUtils::TryParse<eInventoryType>(splitArgs.at(1)).value_or(eInventoryType::INVALID);
 			if (selectedInventory == eInventoryType::INVALID) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Invalid inventory.");
+				ChatPackets::Client::SystemMessage(u"Invalid inventory.").Send(sysAddr);
 				return;
 			} else {
 				// In this case, we treat the input as a string and try to find it in the reflection list
@@ -407,11 +407,11 @@ namespace DEVGMCommands {
 				}
 			}
 
-			ChatPackets::SendSystemMessage(sysAddr, u"Setting inventory " +
+			ChatPackets::Client::SystemMessage(u"Setting inventory " +
 				GeneralUtils::ASCIIToUTF16(splitArgs.at(1)) +
 				u" to size " +
-				GeneralUtils::to_u16string(size));
-		} else ChatPackets::SendSystemMessage(sysAddr, u"Setting inventory ITEMS to size " + GeneralUtils::to_u16string(size));
+				GeneralUtils::to_u16string(size)).Send(sysAddr);
+		} else ChatPackets::Client::SystemMessage(u"Setting inventory ITEMS to size " + GeneralUtils::to_u16string(size)).Send(sysAddr);
 
 		auto* inventoryComponent = entity->GetComponent<InventoryComponent>();
 		if (inventoryComponent) {
@@ -445,7 +445,7 @@ namespace DEVGMCommands {
 		auto infile = Game::assetManager->GetFile("macros/" + splitArgs[0] + ".scm");
 		auto resServerInFile = std::ifstream(resServerPath / "macros" / (splitArgs[0] + ".scm"));
 		if (!infile.good() && !resServerInFile.good()) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Unknown macro! Is the filename right?");
+			ChatPackets::Client::SystemMessage(u"Unknown macro! Is the filename right?").Send(sysAddr);
 			return;
 		}
 
@@ -460,7 +460,7 @@ namespace DEVGMCommands {
 		const auto missionID = GeneralUtils::TryParse<uint32_t>(splitArgs.at(0));
 
 		if (!missionID) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid mission id.");
+			ChatPackets::Client::SystemMessage(u"Invalid mission id.").Send(sysAddr);
 			return;
 		}
 
@@ -475,7 +475,7 @@ namespace DEVGMCommands {
 		const auto missionID = GeneralUtils::TryParse<uint32_t>(splitArgs.at(0));
 
 		if (!missionID) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid mission id.");
+			ChatPackets::Client::SystemMessage(u"Invalid mission id.").Send(sysAddr);
 			return;
 		}
 
@@ -489,7 +489,7 @@ namespace DEVGMCommands {
 			const auto flagId = GeneralUtils::TryParse<int32_t>(splitArgs.at(0));
 
 			if (!flagId) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Invalid flag id.");
+				ChatPackets::Client::SystemMessage(u"Invalid flag id.").Send(sysAddr);
 				return;
 			}
 
@@ -498,12 +498,12 @@ namespace DEVGMCommands {
 			const auto flagId = GeneralUtils::TryParse<int32_t>(splitArgs.at(1));
 			std::string onOffFlag = splitArgs.at(0);
 			if (!flagId) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Invalid flag id.");
+				ChatPackets::Client::SystemMessage(u"Invalid flag id.").Send(sysAddr);
 				return;
 			}
 
 			if (onOffFlag != "off" && onOffFlag != "on") {
-				ChatPackets::SendSystemMessage(sysAddr, u"Invalid flag type.");
+				ChatPackets::Client::SystemMessage(u"Invalid flag type.").Send(sysAddr);
 				return;
 			}
 
@@ -518,7 +518,7 @@ namespace DEVGMCommands {
 		const auto flagId = GeneralUtils::TryParse<int32_t>(splitArgs.at(0));
 
 		if (!flagId) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid flag id.");
+			ChatPackets::Client::SystemMessage(u"Invalid flag id.").Send(sysAddr);
 			return;
 		}
 
@@ -554,7 +554,7 @@ namespace DEVGMCommands {
 
 	void Announce(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 		if (entity->GetCharacter()->GetAnnouncementTitle().empty() || entity->GetCharacter()->GetAnnouncementMessage().empty()) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Use /setanntitle <title> & /setannmsg <msg> first!");
+			ChatPackets::Client::SystemMessage(u"Use /setanntitle <title> & /setannmsg <msg> first!").Send(sysAddr);
 			return;
 		}
 
@@ -564,7 +564,7 @@ namespace DEVGMCommands {
 	void ShutdownUniverse(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 		//Tell the master server that we're going to be shutting down whole "universe":
 		MasterPackets::SendToMaster(MasterPackets::ShutdownUniverse());
-		ChatPackets::SendSystemMessage(sysAddr, u"Sent universe shutdown notification to master.");
+		ChatPackets::Client::SystemMessage(u"Sent universe shutdown notification to master.").Send(sysAddr);
 
 		//Tell chat to send an announcement to all servers
 		SlashCommandHandler::SendAnnouncement("Servers Closing Soon!", "DLU servers will close for maintenance in 10 minutes from now.");
@@ -576,7 +576,7 @@ namespace DEVGMCommands {
 
 		float y = dpWorld::GetNavMesh()->GetHeightAtPoint(control->GetPosition());
 		std::u16string msg = u"Navmesh height: " + (GeneralUtils::to_u16string(y));
-		ChatPackets::SendSystemMessage(sysAddr, msg);
+		ChatPackets::Client::SystemMessage(msg).Send(sysAddr);
 	}
 
 	void GmAddItem(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -586,7 +586,7 @@ namespace DEVGMCommands {
 			const auto itemLOT = GeneralUtils::TryParse<uint32_t>(splitArgs.at(0));
 
 			if (!itemLOT) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Invalid item LOT.");
+				ChatPackets::Client::SystemMessage(u"Invalid item LOT.").Send(sysAddr);
 				return;
 			}
 
@@ -596,13 +596,13 @@ namespace DEVGMCommands {
 		} else if (splitArgs.size() == 2) {
 			const auto itemLOT = GeneralUtils::TryParse<uint32_t>(splitArgs.at(0));
 			if (!itemLOT) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Invalid item LOT.");
+				ChatPackets::Client::SystemMessage(u"Invalid item LOT.").Send(sysAddr);
 				return;
 			}
 
 			const auto count = GeneralUtils::TryParse<uint32_t>(splitArgs.at(1));
 			if (!count) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Invalid item count.");
+				ChatPackets::Client::SystemMessage(u"Invalid item count.").Send(sysAddr);
 				return;
 			}
 
@@ -610,7 +610,7 @@ namespace DEVGMCommands {
 
 			inventory->AddItem(itemLOT.value(), count.value(), eLootSourceType::MODERATION);
 		} else {
-			ChatPackets::SendSystemMessage(sysAddr, u"Correct usage: /gmadditem <lot>");
+			ChatPackets::Client::SystemMessage(u"Correct usage: /gmadditem <lot>").Send(sysAddr);
 		}
 	}
 
@@ -644,19 +644,19 @@ namespace DEVGMCommands {
 		if (splitArgs.size() == 3) {
 			const auto x = ParseRelativeAxis(sourcePos.x, splitArgs[0]);
 			if (!x) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Invalid x.");
+				ChatPackets::Client::SystemMessage(u"Invalid x.").Send(sysAddr);
 				return;
 			}
 
 			const auto y = ParseRelativeAxis(sourcePos.y, splitArgs[1]);
 			if (!y) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Invalid y.");
+				ChatPackets::Client::SystemMessage(u"Invalid y.").Send(sysAddr);
 				return;
 			}
 
 			const auto z = ParseRelativeAxis(sourcePos.z, splitArgs[2]);
 			if (!z) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Invalid z.");
+				ChatPackets::Client::SystemMessage(u"Invalid z.").Send(sysAddr);
 				return;
 			}
 
@@ -669,7 +669,7 @@ namespace DEVGMCommands {
 			const auto x = ParseRelativeAxis(sourcePos.x, splitArgs[0]);
 			auto* sourcePlayer = PlayerManager::GetPlayer(splitArgs[0]);
 			if (!x && !sourcePlayer) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Invalid x or source player not found.");
+				ChatPackets::Client::SystemMessage(u"Invalid x or source player not found.").Send(sysAddr);
 				return;
 			}
 			if (sourcePlayer && sourcePlayer != entity) {
@@ -682,7 +682,7 @@ namespace DEVGMCommands {
 			const auto z = ParseRelativeAxis(sourcePos.z, splitArgs[1]);
 			const auto* const targetPlayer = PlayerManager::GetPlayer(splitArgs[1]);
 			if (!z && !targetPlayer) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Invalid z or target player not found.");
+				ChatPackets::Client::SystemMessage(u"Invalid z or target player not found.").Send(sysAddr);
 				return;
 			}
 
@@ -693,12 +693,12 @@ namespace DEVGMCommands {
 			} else if (sourcePlayer && targetPlayer) {
 				pos = targetPlayer->GetPosition();
 			} else {
-				ChatPackets::SendSystemMessage(sysAddr, u"Unable to teleport.");
+				ChatPackets::Client::SystemMessage(u"Unable to teleport.").Send(sysAddr);
 				return;
 			}
 			LOG("Teleporting objectID: %llu to X: %f, Z: %f", entity->GetObjectID(), pos.x, pos.z);
 		} else {
-			ChatPackets::SendSystemMessage(sysAddr, u"Correct usage: /teleport <x> (<y>) <z> - if no Y given, will teleport to the height of the terrain (or any physics object).");
+			ChatPackets::Client::SystemMessage(u"Correct usage: /teleport <x> (<y>) <z> - if no Y given, will teleport to the height of the terrain (or any physics object).").Send(sysAddr);
 		}
 		GameMessages::Teleport(sourceEntity->GetObjectID(), pos, sourceEntity->GetRotation()).SendToClient(sourceEntity->GetSystemAddress());
 
@@ -734,8 +734,8 @@ namespace DEVGMCommands {
 			GameMessages::Teleport(character->GetObjectID(), pos, QuatUtils::IDENTITY).SendToClient(character->GetSystemAddress());
 		}
 		if (skipped > 0) {
-			ChatPackets::SendSystemMessage(sysAddr, u"/tpall: left " + GeneralUtils::to_u16string(skipped) +
-				u" player(s) where they are: you cannot move players with a higher GM level, or your own without the manage_equal_rank permission");
+			ChatPackets::Client::SystemMessage(u"/tpall: left " + GeneralUtils::to_u16string(skipped) +
+				u" player(s) where they are: you cannot move players with a higher GM level, or your own without the manage_equal_rank permission").Send(sysAddr);
 		}
 	}
 
@@ -770,7 +770,7 @@ namespace DEVGMCommands {
 		const auto celebration = GeneralUtils::TryParse<int32_t>(splitArgs.at(0));
 
 		if (!celebration) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid celebration.");
+			ChatPackets::Client::SystemMessage(u"Invalid celebration.").Send(sysAddr);
 			return;
 		}
 
@@ -830,7 +830,7 @@ namespace DEVGMCommands {
 			for (const auto& [lot, name] : lotToName) {
 				ss << "\nLOT: " << lot << " - Name: " << name;
 			}
-			ChatPackets::SendSystemMessage(sysAddr, ss.str());
+			ChatPackets::Client::SystemMessage(ss.str()).Send(sysAddr);
 		} else {
 			AMFArrayValue response;
 			response.Insert("visible", true);
@@ -862,7 +862,7 @@ namespace DEVGMCommands {
 		const auto lot = GeneralUtils::TryParse<uint32_t>(splitArgs[0]);
 
 		if (!lot) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid lot.");
+			ChatPackets::Client::SystemMessage(u"Invalid lot.").Send(sysAddr);
 			return;
 		}
 
@@ -878,7 +878,7 @@ namespace DEVGMCommands {
 		Entity* newEntity = Game::entityManager->CreateEntity(info, nullptr);
 
 		if (newEntity == nullptr) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Failed to spawn entity.");
+			ChatPackets::Client::SystemMessage(u"Failed to spawn entity.").Send(sysAddr);
 			return;
 		}
 
@@ -891,13 +891,13 @@ namespace DEVGMCommands {
 
 		const auto lot = GeneralUtils::TryParse<uint32_t>(splitArgs[0]);
 		if (!lot) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid lot.");
+			ChatPackets::Client::SystemMessage(u"Invalid lot.").Send(sysAddr);
 			return;
 		}
 
 		const auto numberToSpawnOptional = GeneralUtils::TryParse<uint32_t>(splitArgs[1]);
 		if (!numberToSpawnOptional) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid number of enemies to spawn.");
+			ChatPackets::Client::SystemMessage(u"Invalid number of enemies to spawn.").Send(sysAddr);
 			return;
 		}
 		uint32_t numberToSpawn = numberToSpawnOptional.value();
@@ -905,7 +905,7 @@ namespace DEVGMCommands {
 		// Must spawn within a radius of at least 0.0f
 		const auto radiusToSpawnWithinOptional = GeneralUtils::TryParse<float>(splitArgs[2]);
 		if (!radiusToSpawnWithinOptional || radiusToSpawnWithinOptional.value() < 0.0f) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid radius to spawn within.");
+			ChatPackets::Client::SystemMessage(u"Invalid radius to spawn within.").Send(sysAddr);
 			return;
 		}
 		const float radiusToSpawnWithin = radiusToSpawnWithinOptional.value();
@@ -929,7 +929,7 @@ namespace DEVGMCommands {
 
 			auto newEntity = Game::entityManager->CreateEntity(info);
 			if (newEntity == nullptr) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Failed to spawn entity.");
+				ChatPackets::Client::SystemMessage(u"Failed to spawn entity.").Send(sysAddr);
 				return;
 			}
 
@@ -944,7 +944,7 @@ namespace DEVGMCommands {
 
 		const auto uscoreOptional = GeneralUtils::TryParse<int32_t>(splitArgs[0]);
 		if (!uscoreOptional) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid uscore.");
+			ChatPackets::Client::SystemMessage(u"Invalid uscore.").Send(sysAddr);
 			return;
 		}
 		const int32_t uscore = uscoreOptional.value();
@@ -979,12 +979,12 @@ namespace DEVGMCommands {
 			auto requestedPlayer = PlayerManager::GetPlayer(requestedPlayerToSetLevelOf);
 
 			if (!requestedPlayer) {
-				ChatPackets::SendSystemMessage(sysAddr, u"No player found with username: (" + GeneralUtils::UTF8ToUTF16(requestedPlayerToSetLevelOf) + u").");
+				ChatPackets::Client::SystemMessage(u"No player found with username: (" + GeneralUtils::UTF8ToUTF16(requestedPlayerToSetLevelOf) + u").").Send(sysAddr);
 				return;
 			}
 
 			if (!requestedPlayer->GetOwner()) {
-				ChatPackets::SendSystemMessage(sysAddr, u"No entity found with username: (" + GeneralUtils::UTF8ToUTF16(requestedPlayerToSetLevelOf) + u").");
+				ChatPackets::Client::SystemMessage(u"No entity found with username: (" + GeneralUtils::UTF8ToUTF16(requestedPlayerToSetLevelOf) + u").").Send(sysAddr);
 				return;
 			}
 
@@ -999,7 +999,7 @@ namespace DEVGMCommands {
 
 		// first check the level is valid
 		if (!requestedLevelOptional) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid level.");
+			ChatPackets::Client::SystemMessage(u"Invalid level.").Send(sysAddr);
 			return;
 		}
 		uint32_t requestedLevel = requestedLevelOptional.value();
@@ -1030,22 +1030,20 @@ namespace DEVGMCommands {
 		}
 
 		if (requestedPlayerToSetLevelOf != "") {
-			ChatPackets::SendSystemMessage(
-				sysAddr, u"Set " + GeneralUtils::UTF8ToUTF16(requestedPlayerToSetLevelOf) + u"'s level to " + GeneralUtils::to_u16string(requestedLevel) +
+			ChatPackets::Client::SystemMessage(u"Set " + GeneralUtils::UTF8ToUTF16(requestedPlayerToSetLevelOf) + u"'s level to " + GeneralUtils::to_u16string(requestedLevel) +
 				u" and UScore to " + GeneralUtils::to_u16string(characterComponent->GetUScore()) +
-				u". Relog to see changes.");
+				u". Relog to see changes.").Send(sysAddr);
 		} else {
-			ChatPackets::SendSystemMessage(
-				sysAddr, u"Set your level to " + GeneralUtils::to_u16string(requestedLevel) +
+			ChatPackets::Client::SystemMessage(u"Set your level to " + GeneralUtils::to_u16string(requestedLevel) +
 				u" and UScore to " + GeneralUtils::to_u16string(characterComponent->GetUScore()) +
-				u". Relog to see changes.");
+				u". Relog to see changes.").Send(sysAddr);
 		}
 	}
 
 	void Pos(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 		const auto position = entity->GetPosition();
 
-		ChatPackets::SendSystemMessage(sysAddr, u"<" + (GeneralUtils::to_u16string(position.x)) + u", " + (GeneralUtils::to_u16string(position.y)) + u", " + (GeneralUtils::to_u16string(position.z)) + u">");
+		ChatPackets::Client::SystemMessage(u"<" + (GeneralUtils::to_u16string(position.x)) + u", " + (GeneralUtils::to_u16string(position.y)) + u", " + (GeneralUtils::to_u16string(position.z)) + u">").Send(sysAddr);
 
 		LOG("Position: %f, %f, %f", position.x, position.y, position.z);
 	}
@@ -1053,7 +1051,7 @@ namespace DEVGMCommands {
 	void Rot(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 		const auto rotation = entity->GetRotation();
 
-		ChatPackets::SendSystemMessage(sysAddr, u"<" + (GeneralUtils::to_u16string(rotation.w)) + u", " + (GeneralUtils::to_u16string(rotation.x)) + u", " + (GeneralUtils::to_u16string(rotation.y)) + u", " + (GeneralUtils::to_u16string(rotation.z)) + u">");
+		ChatPackets::Client::SystemMessage(u"<" + (GeneralUtils::to_u16string(rotation.w)) + u", " + (GeneralUtils::to_u16string(rotation.x)) + u", " + (GeneralUtils::to_u16string(rotation.y)) + u", " + (GeneralUtils::to_u16string(rotation.z)) + u">").Send(sysAddr);
 
 		LOG("Rotation: %f, %f, %f, %f", rotation.w, rotation.x, rotation.y, rotation.z);
 	}
@@ -1080,7 +1078,7 @@ namespace DEVGMCommands {
 		const auto money = GeneralUtils::TryParse<int64_t>(splitArgs[0]);
 
 		if (!money) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid money.");
+			ChatPackets::Client::SystemMessage(u"Invalid money.").Send(sysAddr);
 			return;
 		}
 
@@ -1095,7 +1093,7 @@ namespace DEVGMCommands {
 		const auto money = GeneralUtils::TryParse<int64_t>(splitArgs[0]);
 
 		if (!money) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid money.");
+			ChatPackets::Client::SystemMessage(u"Invalid money.").Send(sysAddr);
 			return;
 		}
 
@@ -1111,13 +1109,13 @@ namespace DEVGMCommands {
 
 		const auto id = GeneralUtils::TryParse<int32_t>(splitArgs[0]);
 		if (!id) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid buff id.");
+			ChatPackets::Client::SystemMessage(u"Invalid buff id.").Send(sysAddr);
 			return;
 		}
 
 		const auto duration = GeneralUtils::TryParse<int32_t>(splitArgs[1]);
 		if (!duration) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid buff duration.");
+			ChatPackets::Client::SystemMessage(u"Invalid buff duration.").Send(sysAddr);
 			return;
 		}
 
@@ -1128,14 +1126,14 @@ namespace DEVGMCommands {
 		const auto splitArgs = GeneralUtils::SplitString(args, ' ');
 		if (splitArgs.empty()) return;
 
-		ChatPackets::SendSystemMessage(sysAddr, u"Requesting map change...");
+		ChatPackets::Client::SystemMessage(u"Requesting map change...").Send(sysAddr);
 		LWOCLONEID cloneId = 0;
 		LWOINSTANCEID instanceID{};
 		std::string targetScene;
 
 		const auto reqZoneOptional = GeneralUtils::TryParse<LWOMAPID>(splitArgs[0]);
 		if (!reqZoneOptional) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid zone.");
+			ChatPackets::Client::SystemMessage(u"Invalid zone.").Send(sysAddr);
 			return;
 		}
 		const LWOMAPID reqZone = reqZoneOptional.value();
@@ -1143,7 +1141,7 @@ namespace DEVGMCommands {
 		if (splitArgs.size() > 1) {
 			const auto cloneIdOptional = GeneralUtils::TryParse<LWOCLONEID>(splitArgs[1]);
 			if (!cloneIdOptional) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Invalid clone id.");
+				ChatPackets::Client::SystemMessage(u"Invalid clone id.").Send(sysAddr);
 				return;
 			}
 
@@ -1152,7 +1150,7 @@ namespace DEVGMCommands {
 			if (splitArgs.size() > 2) {
 				const auto instanceIDVal = GeneralUtils::TryParse<LWOINSTANCEID>(splitArgs[2]);
 				if (!instanceIDVal) {
-					ChatPackets::SendSystemMessage(sysAddr, u"Invalid instance id.");
+					ChatPackets::Client::SystemMessage(u"Invalid instance id.").Send(sysAddr);
 					return;
 				}
 
@@ -1177,7 +1175,7 @@ namespace DEVGMCommands {
 
 				if (WorldPackets::SendIfTransferFailed(sysAddr, serverIP, serverPort)) return;
 
-				ChatPackets::SendSystemMessage(sysAddr, u"Transfering map...");
+				ChatPackets::Client::SystemMessage(u"Transfering map...").Send(sysAddr);
 
 				LOG("Transferring %s to Zone %i (Instance %i | Clone %i | Mythran Shift: %s) with IP %s and Port %i", sysAddr.ToString(), zoneID, zoneInstance, zoneClone, mythranShift == true ? "true" : "false", serverIP.c_str(), serverPort);
 				if (entity->GetCharacter()) {
@@ -1204,7 +1202,7 @@ namespace DEVGMCommands {
 		} else {
 			std::string msg = "ZoneID not found or allowed: ";
 			msg.append(splitArgs[0]); // FIXME: unnecessary utf16 re-encoding just for error
-			ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::UTF8ToUTF16(msg, msg.size()));
+			ChatPackets::Client::SystemMessage(GeneralUtils::UTF8ToUTF16(msg, msg.size())).Send(sysAddr);
 		}
 	}
 
@@ -1214,29 +1212,29 @@ namespace DEVGMCommands {
 
 		const auto zone = GeneralUtils::TryParse<uint32_t>(splitArgs[0]);
 		if (!zone) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid zone.");
+			ChatPackets::Client::SystemMessage(u"Invalid zone.").Send(sysAddr);
 			return;
 		}
 
 		const auto clone = GeneralUtils::TryParse<uint32_t>(splitArgs[1]);
 		if (!clone) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid clone.");
+			ChatPackets::Client::SystemMessage(u"Invalid clone.").Send(sysAddr);
 			return;
 		}
 
 		const auto& password = splitArgs[2];
 		if (password.length() >= 50) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Password is too long.");
+			ChatPackets::Client::SystemMessage(u"Password is too long.").Send(sysAddr);
 			return;
 		}
 
 		ZoneInstanceManager::Instance()->CreatePrivateZone(Game::server, zone.value(), clone.value(), password);
 
-		ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::ASCIIToUTF16("Sent request for private zone with password: " + password));
+		ChatPackets::Client::SystemMessage(GeneralUtils::ASCIIToUTF16("Sent request for private zone with password: " + password)).Send(sysAddr);
 	}
 
 	void DebugUi(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
-		ChatPackets::SendSystemMessage(sysAddr, u"Opening UIDebugger...");
+		ChatPackets::Client::SystemMessage(u"Opening UIDebugger...").Send(sysAddr);
 	}
 
 	void Boost(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -1258,7 +1256,7 @@ namespace DEVGMCommands {
 			const auto time = GeneralUtils::TryParse<float>(splitArgs[0]);
 
 			if (!time) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Invalid boost time.");
+				ChatPackets::Client::SystemMessage(u"Invalid boost time.").Send(sysAddr);
 				return;
 			} else {
 				GameMessages::VehicleAddPassiveBoostAction addBoost;
@@ -1366,7 +1364,7 @@ namespace DEVGMCommands {
 	}
 
 	void Crash(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
-		ChatPackets::SendSystemMessage(sysAddr, u"Crashing...");
+		ChatPackets::Client::SystemMessage(u"Crashing...").Send(sysAddr);
 
 		int* badPtr = nullptr;
 		*badPtr = 0;
@@ -1411,7 +1409,7 @@ namespace DEVGMCommands {
 		}
 		Game::server->UpdateMaximumMtuSize();
 		Game::server->UpdateBandwidthLimit();
-		ChatPackets::SendSystemMessage(sysAddr, u"Successfully reloaded config for world!");
+		ChatPackets::Client::SystemMessage(u"Successfully reloaded config for world!").Send(sysAddr);
 	}
 
 	void RollLoot(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -1440,7 +1438,7 @@ namespace DEVGMCommands {
 		if (!found) {
 			std::stringstream ss;
 			ss << "Target LOT " << targetLot.value() << " not found in loot matrix " << lootMatrixIndex.value() << ".";
-			ChatPackets::SendSystemMessage(sysAddr, ss.str());
+			ChatPackets::Client::SystemMessage(ss.str()).Send(sysAddr);
 			return;
 		}
 
@@ -1463,7 +1461,7 @@ namespace DEVGMCommands {
 			+ u" times. Averaging out at "
 			+ GeneralUtils::to_u16string(static_cast<float>(totalRuns) / loops.value());
 
-		ChatPackets::SendSystemMessage(sysAddr, message);
+		ChatPackets::Client::SystemMessage(message).Send(sysAddr);
 	}
 
 	void DeleteInven(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -1485,7 +1483,7 @@ namespace DEVGMCommands {
 		}
 
 		if (inventoryType == eInventoryType::INVALID || inventoryType >= NUMBER_OF_INVENTORIES) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid inventory provided.");
+			ChatPackets::Client::SystemMessage(u"Invalid inventory provided.").Send(sysAddr);
 			return;
 		}
 
@@ -1497,7 +1495,7 @@ namespace DEVGMCommands {
 
 		inventoryToDelete->DeleteAllItems();
 		LOG("Deleted inventory %s for user %llu", splitArgs[0].c_str(), entity->GetObjectID());
-		ChatPackets::SendSystemMessage(sysAddr, u"Deleted inventory " + GeneralUtils::UTF8ToUTF16(splitArgs[0]));
+		ChatPackets::Client::SystemMessage(u"Deleted inventory " + GeneralUtils::UTF8ToUTF16(splitArgs[0])).Send(sysAddr);
 	}
 
 	void CastSkill(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -1509,11 +1507,11 @@ namespace DEVGMCommands {
 			const auto skillId = GeneralUtils::TryParse<uint32_t>(splitArgs[0]);
 
 			if (!skillId) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Error getting skill ID.");
+				ChatPackets::Client::SystemMessage(u"Error getting skill ID.").Send(sysAddr);
 				return;
 			} else {
 				skillComponent->CastSkill(skillId.value(), entity->GetObjectID(), entity->GetObjectID());
-				ChatPackets::SendSystemMessage(sysAddr, u"Cast skill");
+				ChatPackets::Client::SystemMessage(u"Cast skill").Send(sysAddr);
 			}
 		}
 	}
@@ -1526,16 +1524,16 @@ namespace DEVGMCommands {
 		if (inventoryComponent) {
 			const auto slot = GeneralUtils::TryParse<BehaviorSlot>(splitArgs[0]);
 			if (!slot) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Error getting slot.");
+				ChatPackets::Client::SystemMessage(u"Error getting slot.").Send(sysAddr);
 				return;
 			} else {
 				const auto skillId = GeneralUtils::TryParse<uint32_t>(splitArgs[1]);
 				if (!skillId) {
-					ChatPackets::SendSystemMessage(sysAddr, u"Error getting skill.");
+					ChatPackets::Client::SystemMessage(u"Error getting skill.").Send(sysAddr);
 					return;
 				} else {
-					if (inventoryComponent->SetSkill(slot.value(), skillId.value())) ChatPackets::SendSystemMessage(sysAddr, u"Set skill to slot successfully");
-					else ChatPackets::SendSystemMessage(sysAddr, u"Set skill to slot failed");
+					if (inventoryComponent->SetSkill(slot.value(), skillId.value())) ChatPackets::Client::SystemMessage(u"Set skill to slot successfully").Send(sysAddr);
+					else ChatPackets::Client::SystemMessage(u"Set skill to slot failed").Send(sysAddr);
 				}
 			}
 		}
@@ -1550,11 +1548,11 @@ namespace DEVGMCommands {
 			const auto faction = GeneralUtils::TryParse<int32_t>(splitArgs[0]);
 
 			if (!faction) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Error getting faction.");
+				ChatPackets::Client::SystemMessage(u"Error getting faction.").Send(sysAddr);
 				return;
 			} else {
 				destroyableComponent->SetFaction(faction.value());
-				ChatPackets::SendSystemMessage(sysAddr, u"Set faction and updated enemies list");
+				ChatPackets::Client::SystemMessage(u"Set faction and updated enemies list").Send(sysAddr);
 			}
 		}
 	}
@@ -1568,11 +1566,11 @@ namespace DEVGMCommands {
 			const auto faction = GeneralUtils::TryParse<int32_t>(splitArgs[0]);
 
 			if (!faction) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Error getting faction.");
+				ChatPackets::Client::SystemMessage(u"Error getting faction.").Send(sysAddr);
 				return;
 			} else {
 				destroyableComponent->AddFaction(faction.value());
-				ChatPackets::SendSystemMessage(sysAddr, u"Added faction and updated enemies list");
+				ChatPackets::Client::SystemMessage(u"Added faction and updated enemies list").Send(sysAddr);
 			}
 		}
 	}
@@ -1580,14 +1578,14 @@ namespace DEVGMCommands {
 	void GetFactions(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 		auto* destroyableComponent = entity->GetComponent<DestroyableComponent>();
 		if (destroyableComponent) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Friendly factions:");
+			ChatPackets::Client::SystemMessage(u"Friendly factions:").Send(sysAddr);
 			for (const auto entry : destroyableComponent->GetFactionIDs()) {
-				ChatPackets::SendSystemMessage(sysAddr, (GeneralUtils::to_u16string(entry)));
+				ChatPackets::Client::SystemMessage((GeneralUtils::to_u16string(entry))).Send(sysAddr);
 			}
 
-			ChatPackets::SendSystemMessage(sysAddr, u"Enemy factions:");
+			ChatPackets::Client::SystemMessage(u"Enemy factions:").Send(sysAddr);
 			for (const auto entry : destroyableComponent->GetEnemyFactionsIDs()) {
-				ChatPackets::SendSystemMessage(sysAddr, (GeneralUtils::to_u16string(entry)));
+				ChatPackets::Client::SystemMessage((GeneralUtils::to_u16string(entry))).Send(sysAddr);
 			}
 		}
 	}
@@ -1607,21 +1605,21 @@ namespace DEVGMCommands {
 	void LuaMissing(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 		if (args == "clear") {
 			Lua::Missing::Clear();
-			ChatPackets::SendSystemMessage(sysAddr, u"Cleared the list of missing Lua script API.");
+			ChatPackets::Client::SystemMessage(u"Cleared the list of missing Lua script API.").Send(sysAddr);
 			return;
 		}
 		if (args == "log") {
 			Lua::Missing::LogAll();
-			ChatPackets::SendSystemMessage(sysAddr, u"Wrote the missing Lua script API to the world's log.");
+			ChatPackets::Client::SystemMessage(u"Wrote the missing Lua script API to the world's log.").Send(sysAddr);
 			return;
 		}
 		const auto list = Lua::Missing::List();
 		if (list.empty()) {
-			ChatPackets::SendSystemMessage(sysAddr, u"No Lua script asked for anything missing.");
+			ChatPackets::Client::SystemMessage(u"No Lua script asked for anything missing.").Send(sysAddr);
 			return;
 		}
 		for (const auto& missing : list) {
-			ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::ASCIIToUTF16(missing.kind + " " + missing.name + ": " + std::to_string(missing.count) + "x, first " + missing.script));
+			ChatPackets::Client::SystemMessage(GeneralUtils::ASCIIToUTF16(missing.kind + " " + missing.name + ": " + std::to_string(missing.count) + "x, first " + missing.script)).Send(sysAddr);
 		}
 	}
 
@@ -1714,7 +1712,7 @@ namespace DEVGMCommands {
 
 		header << info.name << " [" << std::to_string(info.id) << "]" << " " << std::to_string(closestDistance) << " " << std::to_string(closest->IsSleeping());
 
-		ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::ASCIIToUTF16(header.str()));
+		ChatPackets::Client::SystemMessage(GeneralUtils::ASCIIToUTF16(header.str())).Send(sysAddr);
 
 		if (splitArgs.size() >= 2) {
 			if (splitArgs[1] == "-m" && splitArgs.size() >= 3) {
@@ -1738,28 +1736,25 @@ namespace DEVGMCommands {
 			} else if (splitArgs[1] == "-p") {
 				const auto postion = closest->GetPosition();
 
-				ChatPackets::SendSystemMessage(
-					sysAddr,
-					GeneralUtils::ASCIIToUTF16("< " + std::to_string(postion.x) + ", " + std::to_string(postion.y) + ", " + std::to_string(postion.z) + " >")
-				);
+				ChatPackets::Client::SystemMessage(GeneralUtils::ASCIIToUTF16("< " + std::to_string(postion.x) + ", " + std::to_string(postion.y) + ", " + std::to_string(postion.z) + " >")).Send(sysAddr);
 			} else if (splitArgs[1] == "-f") {
 				auto* destuctable = closest->GetComponent<DestroyableComponent>();
 
 				if (destuctable == nullptr) {
-					ChatPackets::SendSystemMessage(sysAddr, u"No destroyable component on this entity!");
+					ChatPackets::Client::SystemMessage(u"No destroyable component on this entity!").Send(sysAddr);
 					return;
 				}
 
-				ChatPackets::SendSystemMessage(sysAddr, u"Smashable: " + (GeneralUtils::to_u16string(destuctable->GetIsSmashable())));
+				ChatPackets::Client::SystemMessage(u"Smashable: " + (GeneralUtils::to_u16string(destuctable->GetIsSmashable()))).Send(sysAddr);
 
-				ChatPackets::SendSystemMessage(sysAddr, u"Friendly factions:");
+				ChatPackets::Client::SystemMessage(u"Friendly factions:").Send(sysAddr);
 				for (const auto entry : destuctable->GetFactionIDs()) {
-					ChatPackets::SendSystemMessage(sysAddr, (GeneralUtils::to_u16string(entry)));
+					ChatPackets::Client::SystemMessage((GeneralUtils::to_u16string(entry))).Send(sysAddr);
 				}
 
-				ChatPackets::SendSystemMessage(sysAddr, u"Enemy factions:");
+				ChatPackets::Client::SystemMessage(u"Enemy factions:").Send(sysAddr);
 				for (const auto entry : destuctable->GetEnemyFactionsIDs()) {
-					ChatPackets::SendSystemMessage(sysAddr, (GeneralUtils::to_u16string(entry)));
+					ChatPackets::Client::SystemMessage((GeneralUtils::to_u16string(entry))).Send(sysAddr);
 				}
 
 				if (splitArgs.size() >= 3) {
@@ -1772,27 +1767,27 @@ namespace DEVGMCommands {
 			} else if (splitArgs[1] == "-cf") {
 				auto* destuctable = entity->GetComponent<DestroyableComponent>();
 				if (!destuctable) {
-					ChatPackets::SendSystemMessage(sysAddr, u"No destroyable component on this entity!");
+					ChatPackets::Client::SystemMessage(u"No destroyable component on this entity!").Send(sysAddr);
 					return;
 				}
-				if (destuctable->IsEnemy(closest)) ChatPackets::SendSystemMessage(sysAddr, u"They are our enemy");
-				else ChatPackets::SendSystemMessage(sysAddr, u"They are NOT our enemy");
+				if (destuctable->IsEnemy(closest)) ChatPackets::Client::SystemMessage(u"They are our enemy").Send(sysAddr);
+				else ChatPackets::Client::SystemMessage(u"They are NOT our enemy").Send(sysAddr);
 			} else if (splitArgs[1] == "-t") {
 				auto* phantomPhysicsComponent = closest->GetComponent<PhantomPhysicsComponent>();
 
 				if (phantomPhysicsComponent != nullptr) {
-					ChatPackets::SendSystemMessage(sysAddr, u"Type: " + (GeneralUtils::to_u16string(static_cast<uint32_t>(phantomPhysicsComponent->GetEffectType()))));
+					ChatPackets::Client::SystemMessage(u"Type: " + (GeneralUtils::to_u16string(static_cast<uint32_t>(phantomPhysicsComponent->GetEffectType())))).Send(sysAddr);
 					const auto dir = phantomPhysicsComponent->GetDirection();
-					ChatPackets::SendSystemMessage(sysAddr, u"Direction: <" + (GeneralUtils::to_u16string(dir.x)) + u", " + (GeneralUtils::to_u16string(dir.y)) + u", " + (GeneralUtils::to_u16string(dir.z)) + u">");
-					ChatPackets::SendSystemMessage(sysAddr, u"Multiplier: " + (GeneralUtils::to_u16string(phantomPhysicsComponent->GetDirectionalMultiplier())));
-					ChatPackets::SendSystemMessage(sysAddr, u"Active: " + (GeneralUtils::to_u16string(phantomPhysicsComponent->GetPhysicsEffectActive())));
+					ChatPackets::Client::SystemMessage(u"Direction: <" + (GeneralUtils::to_u16string(dir.x)) + u", " + (GeneralUtils::to_u16string(dir.y)) + u", " + (GeneralUtils::to_u16string(dir.z)) + u">").Send(sysAddr);
+					ChatPackets::Client::SystemMessage(u"Multiplier: " + (GeneralUtils::to_u16string(phantomPhysicsComponent->GetDirectionalMultiplier()))).Send(sysAddr);
+					ChatPackets::Client::SystemMessage(u"Active: " + (GeneralUtils::to_u16string(phantomPhysicsComponent->GetPhysicsEffectActive()))).Send(sysAddr);
 				}
 
 				auto* triggerComponent = closest->GetComponent<TriggerComponent>();
 				if (triggerComponent) {
 					auto trigger = triggerComponent->GetTrigger();
 					if (trigger) {
-						ChatPackets::SendSystemMessage(sysAddr, u"Trigger: " + (GeneralUtils::to_u16string(trigger->id)));
+						ChatPackets::Client::SystemMessage(u"Trigger: " + (GeneralUtils::to_u16string(trigger->id))).Send(sysAddr);
 					}
 				}
 			}
@@ -1815,7 +1810,7 @@ namespace DEVGMCommands {
 			Game::entityManager->SerializeEntity(player);
 		}
 		const auto msg = u"Pvp has been turned on for all players by " + GeneralUtils::ASCIIToUTF16(characterComponent->GetName());
-		ChatPackets::SendSystemMessage(UNASSIGNED_SYSTEM_ADDRESS, msg, true);
+		ChatPackets::Client::SystemMessage(msg).Send(UNASSIGNED_SYSTEM_ADDRESS);
 	}
 
 	void Despawn(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -1827,24 +1822,23 @@ namespace DEVGMCommands {
 
 		auto* const target = Game::entityManager->GetEntity(*objId);
 		if (!target) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Entity not found: " + GeneralUtils::UTF8ToUTF16(splitArgs[0]));
+			ChatPackets::Client::SystemMessage(u"Entity not found: " + GeneralUtils::UTF8ToUTF16(splitArgs[0])).Send(sysAddr);
 			return;
 		}
 
 		if (!target->GetVar<bool>(u"SpawnedFromSlashCommand")) {
-			ChatPackets::SendSystemMessage(sysAddr, u"You cannot despawn this entity as it was not despawned from a slash command.");
+			ChatPackets::Client::SystemMessage(u"You cannot despawn this entity as it was not despawned from a slash command.").Send(sysAddr);
 			return;
 		}
 
 		target->Smash(LWOOBJID_EMPTY, eKillType::SILENT);
 		LOG("Despawned entity (%llu)", target->GetObjectID());
-		ChatPackets::SendSystemMessage(sysAddr, u"Despawned entity: " + GeneralUtils::to_u16string(target->GetObjectID()));
+		ChatPackets::Client::SystemMessage(u"Despawned entity: " + GeneralUtils::to_u16string(target->GetObjectID())).Send(sysAddr);
 	}
 
 	void Execute(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 		if (args.empty()) {
-			ChatPackets::SendSystemMessage(sysAddr,
-				u"Usage: /execute <subcommand> ... run <command>\n"
+			ChatPackets::Client::SystemMessage(u"Usage: /execute <subcommand> ... run <command>\n"
 				u"Subcommands:\n"
 				u"  as <playername> - Execute as different player\n"
 				u"  at <playername> - Execute from player's position\n"
@@ -1852,8 +1846,7 @@ namespace DEVGMCommands {
 				u"Examples:\n"
 				u"  /execute as Player1 run pos\n"
 				u"  /execute at Player2 positioned 100 200 300 run spawn 1234\n"
-				u"  /execute positioned ~5 ~10 ~ run spawn 1234"
-			);
+				u"  /execute positioned ~5 ~10 ~ run spawn 1234").Send(sysAddr);
 			return;
 		}
 
@@ -1862,7 +1855,7 @@ namespace DEVGMCommands {
 		// Prevent execute command recursion by checking if this is already an execute command
 		for (const auto& arg : splitArgs) {
 			if (arg == "execute" || arg == "exec") {
-				ChatPackets::SendSystemMessage(sysAddr, u"Error: Recursive execute commands are not allowed");
+				ChatPackets::Client::SystemMessage(u"Error: Recursive execute commands are not allowed").Send(sysAddr);
 				return;
 			}
 		}
@@ -1880,14 +1873,14 @@ namespace DEVGMCommands {
 
 			if (subcommand == "as") {
 				if (i + 1 >= splitArgs.size()) {
-					ChatPackets::SendSystemMessage(sysAddr, u"Error: 'as' requires a player name");
+					ChatPackets::Client::SystemMessage(u"Error: 'as' requires a player name").Send(sysAddr);
 					return;
 				}
 
 				const std::string& targetName = splitArgs[i + 1];
 				auto* targetPlayer = PlayerManager::GetPlayer(targetName);
 				if (!targetPlayer) {
-					ChatPackets::SendSystemMessage(sysAddr, u"Error: Player '" + GeneralUtils::ASCIIToUTF16(targetName) + u"' not found");
+					ChatPackets::Client::SystemMessage(u"Error: Player '" + GeneralUtils::ASCIIToUTF16(targetName) + u"' not found").Send(sysAddr);
 					return;
 				}
 
@@ -1901,14 +1894,14 @@ namespace DEVGMCommands {
 
 			} else if (subcommand == "at") {
 				if (i + 1 >= splitArgs.size()) {
-					ChatPackets::SendSystemMessage(sysAddr, u"Error: 'at' requires a player name");
+					ChatPackets::Client::SystemMessage(u"Error: 'at' requires a player name").Send(sysAddr);
 					return;
 				}
 
 				const std::string& targetName = splitArgs[i + 1];
 				auto* targetPlayer = PlayerManager::GetPlayer(targetName);
 				if (!targetPlayer) {
-					ChatPackets::SendSystemMessage(sysAddr, u"Error: Player '" + GeneralUtils::ASCIIToUTF16(targetName) + u"' not found");
+					ChatPackets::Client::SystemMessage(u"Error: Player '" + GeneralUtils::ASCIIToUTF16(targetName) + u"' not found").Send(sysAddr);
 					return;
 				}
 
@@ -1918,7 +1911,7 @@ namespace DEVGMCommands {
 
 			} else if (subcommand == "positioned") {
 				if (i + 3 >= splitArgs.size()) {
-					ChatPackets::SendSystemMessage(sysAddr, u"Error: 'positioned' requires x, y, z coordinates");
+					ChatPackets::Client::SystemMessage(u"Error: 'positioned' requires x, y, z coordinates").Send(sysAddr);
 					return;
 				}
 
@@ -1927,7 +1920,7 @@ namespace DEVGMCommands {
 				auto zOpt = ParseRelativeAxis(execPosition.z, splitArgs[i + 3]);
 
 				if (!xOpt || !yOpt || !zOpt) {
-					ChatPackets::SendSystemMessage(sysAddr, u"Error: Invalid coordinates for 'positioned'. Use numeric values or relative coordinates with ~.");
+					ChatPackets::Client::SystemMessage(u"Error: Invalid coordinates for 'positioned'. Use numeric values or relative coordinates with ~.").Send(sysAddr);
 					return;
 				}
 
@@ -1939,7 +1932,7 @@ namespace DEVGMCommands {
 			} else if (subcommand == "run") {
 				// Everything after "run" is the command to execute
 				if (i + 1 >= splitArgs.size()) {
-					ChatPackets::SendSystemMessage(sysAddr, u"Error: 'run' requires a command");
+					ChatPackets::Client::SystemMessage(u"Error: 'run' requires a command").Send(sysAddr);
 					return;
 				}
 
@@ -1951,20 +1944,20 @@ namespace DEVGMCommands {
 				break;
 
 			} else {
-				ChatPackets::SendSystemMessage(sysAddr, u"Error: Unknown subcommand '" + GeneralUtils::ASCIIToUTF16(subcommand) + u"'");
-				ChatPackets::SendSystemMessage(sysAddr, u"Valid subcommands: as, at, positioned, run");
+				ChatPackets::Client::SystemMessage(u"Error: Unknown subcommand '" + GeneralUtils::ASCIIToUTF16(subcommand) + u"'").Send(sysAddr);
+				ChatPackets::Client::SystemMessage(u"Valid subcommands: as, at, positioned, run").Send(sysAddr);
 				return;
 			}
 		}
 
 		if (finalCommand.empty()) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Error: No command specified to run. Use 'run <command>' at the end.");
+			ChatPackets::Client::SystemMessage(u"Error: No command specified to run. Use 'run <command>' at the end.").Send(sysAddr);
 			return;
 		}
 
 		// Validate that the command starts with a valid character
 		if (finalCommand.empty() || finalCommand[0] == '/') {
-			ChatPackets::SendSystemMessage(sysAddr, u"Error: Command should not start with '/'. Just specify the command name.");
+			ChatPackets::Client::SystemMessage(u"Error: Command should not start with '/'. Just specify the command name.").Send(sysAddr);
 			return;
 		}
 
@@ -1987,11 +1980,11 @@ namespace DEVGMCommands {
 
 		// Provide feedback about what we're executing
 		std::string execAsName = execEntity->GetCharacter() ? execEntity->GetCharacter()->GetName() : "Unknown";
-		ChatPackets::SendSystemMessage(sysAddr, u"[Execute] Running as '" + GeneralUtils::ASCIIToUTF16(execAsName) +
+		ChatPackets::Client::SystemMessage(u"[Execute] Running as '" + GeneralUtils::ASCIIToUTF16(execAsName) +
 			u"' from <" + GeneralUtils::to_u16string(execPosition.x) + u", " +
 			GeneralUtils::to_u16string(execPosition.y) + u", " +
 			GeneralUtils::to_u16string(execPosition.z) + u">: /" +
-			GeneralUtils::ASCIIToUTF16(finalCommand));
+			GeneralUtils::ASCIIToUTF16(finalCommand)).Send(sysAddr);
 
 		// Execute the command through the slash command handler
 		SlashCommandHandler::HandleChatCommand(GeneralUtils::ASCIIToUTF16("/" + finalCommand), execEntity, sysAddr);
@@ -2008,23 +2001,23 @@ namespace DEVGMCommands {
 	void ReprocessProperty(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 		auto* const property = PropertyManagementComponent::Instance();
 		if (!property || property->GetId() == LWOOBJID_EMPTY) {
-			ChatPackets::SendSystemMessage(sysAddr, u"You aren't on a property.");
+			ChatPackets::Client::SystemMessage(u"You aren't on a property.").Send(sysAddr);
 			return;
 		}
 		// Optional processing options for this make: ray backend, denoising and processor, in any order
 		UgcProcessOptions::Choice choice;
 		if (!UgcProcessOptions::Parse(args, choice)) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Usage: /reprocessproperty [embree|hiprt|embree-gpu] [off|oidn] [native|toolbox-blender] (left out: the UGC settings')");
+			ChatPackets::Client::SystemMessage(u"Usage: /reprocessproperty [embree|hiprt|embree-gpu] [off|oidn] [native|toolbox-blender] (left out: the UGC settings')").Send(sysAddr);
 			return;
 		}
 		const auto options = UgcProcessOptions::ToString(choice);
 		const auto queued = UgcManifest::ReprocessProperty(property->GetId(), options);
 		if (queued == 0) {
-			ChatPackets::SendSystemMessage(sysAddr, u"This property has no brick built models.");
+			ChatPackets::Client::SystemMessage(u"This property has no brick built models.").Send(sysAddr);
 			return;
 		}
-		ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::UTF8ToUTF16("Making " + std::to_string(queued) + " model(s) again" +
-			(options.empty() ? "" : " with " + options) + ". Everyone on the property is reloaded when they're made."));
+		ChatPackets::Client::SystemMessage(GeneralUtils::UTF8ToUTF16("Making " + std::to_string(queued) + " model(s) again" +
+			(options.empty() ? "" : " with " + options) + ". Everyone on the property is reloaded when they're made.")).Send(sysAddr);
 	}
 
 	void GetScene(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -2034,14 +2027,14 @@ namespace DEVGMCommands {
 		const auto sceneID = Game::zoneManager->GetSceneIDFromPosition(position);
 		
 		if (sceneID == LWOSCENEID_INVALID) {
-			ChatPackets::SendSystemMessage(sysAddr, u"No scene found at current position.");
+			ChatPackets::Client::SystemMessage(u"No scene found at current position.").Send(sysAddr);
 			return;
 		}
 		
 		// Get the scene reference from the zone to get the name
 		const auto* zone = Game::zoneManager->GetZone();
 		if (!zone) {
-			ChatPackets::SendSystemMessage(sysAddr, u"No zone loaded.");
+			ChatPackets::Client::SystemMessage(u"No zone loaded.").Send(sysAddr);
 			return;
 		}
 		
@@ -2056,7 +2049,7 @@ namespace DEVGMCommands {
 			feedback << " - Name: " << sceneRef->name;
 		}
 		
-		ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::ASCIIToUTF16(feedback.str()));
+		ChatPackets::Client::SystemMessage(GeneralUtils::ASCIIToUTF16(feedback.str())).Send(sysAddr);
 	}
 
 	void GetAdjacentScenes(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -2066,14 +2059,14 @@ namespace DEVGMCommands {
 		const auto sceneID = Game::zoneManager->GetSceneIDFromPosition(position);
 		
 		if (sceneID == LWOSCENEID_INVALID) {
-			ChatPackets::SendSystemMessage(sysAddr, u"No scene found at current position.");
+			ChatPackets::Client::SystemMessage(u"No scene found at current position.").Send(sysAddr);
 			return;
 		}
 		
 		// Get the zone reference
 		const auto* zone = Game::zoneManager->GetZone();
 		if (!zone) {
-			ChatPackets::SendSystemMessage(sysAddr, u"No zone loaded.");
+			ChatPackets::Client::SystemMessage(u"No zone loaded.").Send(sysAddr);
 			return;
 		}
 		
@@ -2101,6 +2094,6 @@ namespace DEVGMCommands {
 			}
 		}
 
-		ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::ASCIIToUTF16(feedback.str()));
+		ChatPackets::Client::SystemMessage(GeneralUtils::ASCIIToUTF16(feedback.str())).Send(sysAddr);
 	}
 };

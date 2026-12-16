@@ -113,21 +113,36 @@ TEST_F(ChatPacketsTests, GeneralChatMessageMatchesLegacySendChatMessage) {
 	}
 }
 
-TEST_F(ChatPacketsTests, SendSystemMessageMatchesLegacy) {
+TEST_F(ChatPacketsTests, SystemMessageMatchesLegacy) {
+	// The old helper's broadcast flag was never used; the struct is sent the way the helper sent it
 	for (const auto& address : { WorldAddress(), UNASSIGNED_SYSTEM_ADDRESS }) {
 		for (const bool broadcast : { false, true }) {
 			for (const auto& message : g_Messages) {
 				const auto legacy = LegacyPacket([&] { LegacyChat::SendSystemMessage(address, message, broadcast); });
-				const auto sent = LegacyPacket([&] { ChatPackets::SendSystemMessage(address, message, broadcast); });
+				const auto sent = LegacyPacket([&] { ChatPackets::Client::SystemMessage(message).Send(address); });
 				EXPECT_PACKET_EQ(FromCapture(legacy), FromCapture(sent));
 				EXPECT_EQ(legacy.broadcast, sent.broadcast);
 				EXPECT_EQ(legacy.sysAddr, sent.sysAddr);
 			}
 			const auto legacy = LegacyPacket([&] { LegacyChat::SendSystemMessage(address, std::string("ascii text"), broadcast); });
-			const auto sent = LegacyPacket([&] { ChatPackets::SendSystemMessage(address, std::string("ascii text"), broadcast); });
+			const auto sent = LegacyPacket([&] { ChatPackets::Client::SystemMessage(std::string("ascii text")).Send(address); });
 			EXPECT_PACKET_EQ(FromCapture(legacy), FromCapture(sent));
+			EXPECT_EQ(legacy.broadcast, sent.broadcast);
+			EXPECT_EQ(legacy.sysAddr, sent.sysAddr);
 		}
 	}
+}
+
+TEST_F(ChatPacketsTests, SystemMessageRoundTrip) {
+	for (const auto& message : g_Messages) {
+		const ChatPackets::Client::SystemMessage system(message);
+		const auto copy = RoundTrip<ChatPackets::Client::GeneralChatMessage>(system);
+		EXPECT_EQ(copy.chatChannel, ChatPackets::Client::SystemMessage::CHANNEL);
+		EXPECT_EQ(copy.message, message);
+		EXPECT_EQ(copy.senderID, LWOOBJID_EMPTY);
+		EXPECT_EQ(copy.senderName.string, u"");
+	}
+	ExpectTruncatedFails(ChatPackets::Client::SystemMessage(u"hello"));
 }
 
 TEST_F(ChatPacketsTests, GeneralChatMessageGolden) {

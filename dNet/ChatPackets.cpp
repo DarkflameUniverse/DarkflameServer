@@ -519,22 +519,6 @@ namespace ChatPackets::Client {
 	}
 }
 
-void ChatPackets::SendSystemMessage(const SystemAddress& sysAddr, const std::string& message, const bool broadcast) {
-	ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::ASCIIToUTF16(message), broadcast);
-}
-
-void ChatPackets::SendSystemMessage(const SystemAddress& sysAddr, const std::u16string& message, const bool broadcast) {
-	Client::GeneralChatMessage chatMessage;
-	chatMessage.chatChannel = 4;
-	chatMessage.senderName = LUWString("", 33);
-	chatMessage.message = message;
-
-	RakNet::BitStream bitStream;
-	chatMessage.WritePacket(bitStream);
-	// A message with an address goes only to that client (so Wincent's announcement works)
-	Game::server->Send(bitStream, sysAddr, sysAddr == UNASSIGNED_SYSTEM_ADDRESS);
-}
-
 void ChatPackets::RoutedFromClient::Serialize(RakNet::BitStream& bitStream) const {
 	bitStream.Write(senderID);
 	for (const auto byte : data) bitStream.Write(byte);

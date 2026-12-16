@@ -373,7 +373,7 @@ void Item::UseNonEquip(Item* item) {
 				petControl->SpawnPet(this);
 			}
 		} else {
-			ChatPackets::SendSystemMessage(playerEntity->GetSystemAddress(), u"Pets are not allowed in this zone");
+			ChatPackets::Client::SystemMessage(u"Pets are not allowed in this zone").Send(playerEntity->GetSystemAddress());
 		}
 		// This precondition response is taken care of in SpawnPet().
 	} else {

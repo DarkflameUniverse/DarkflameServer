@@ -52,7 +52,7 @@ void GuildCommands::Chat(Entity* entity, const SystemAddress& sysAddr, const std
 	}
 	// The same filter as the zone's chat
 	if (!Game::chatFilter->IsSentenceOkay(message, character->GetGMLevel()).empty()) {
-		ChatPackets::SendSystemMessage(sysAddr, u"Your message was not sent to your guild.");
+		ChatPackets::Client::SystemMessage(u"Your message was not sent to your guild.").Send(sysAddr);
 		return;
 	}
 
@@ -79,7 +79,7 @@ void GuildCommands::OpenCreateBox(Entity* entity, const SystemAddress& sysAddr, 
 void GuildCommands::Kick(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 	const auto name = Trimmed(args);
 	if (name.empty()) {
-		ChatPackets::SendSystemMessage(sysAddr, u"Usage: /gkick <name>");
+		ChatPackets::Client::SystemMessage(u"Usage: /gkick <name>").Send(sysAddr);
 		return;
 	}
 	ChatPackets::GuildKick request;
@@ -96,7 +96,7 @@ void GuildCommands::Rank(Entity* entity, const SystemAddress& sysAddr, const std
 	else if (rankName == "veteran") rank = eGuildRank::VETERAN;
 	else if (rankName == "recruit") rank = eGuildRank::RECRUIT;
 	if (rank == eGuildRank::NONE) {
-		ChatPackets::SendSystemMessage(sysAddr, u"Usage: /grank <name> <officer|veteran|recruit>");
+		ChatPackets::Client::SystemMessage(u"Usage: /grank <name> <officer|veteran|recruit>").Send(sysAddr);
 		return;
 	}
 	SendRank(entity, split[0], rank);
@@ -105,7 +105,7 @@ void GuildCommands::Rank(Entity* entity, const SystemAddress& sysAddr, const std
 void GuildCommands::Leader(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 	const auto name = Trimmed(args);
 	if (name.empty()) {
-		ChatPackets::SendSystemMessage(sysAddr, u"Usage: /gleader <name>");
+		ChatPackets::Client::SystemMessage(u"Usage: /gleader <name>").Send(sysAddr);
 		return;
 	}
 	SendRank(entity, name, eGuildRank::LEADER);
@@ -113,7 +113,7 @@ void GuildCommands::Leader(Entity* entity, const SystemAddress& sysAddr, const s
 
 void GuildCommands::Disband(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 	if (Trimmed(args) != "confirm") {
-		ChatPackets::SendSystemMessage(sysAddr, u"This removes every member and the guild itself. To do it, type /gdisband confirm");
+		ChatPackets::Client::SystemMessage(u"This removes every member and the guild itself. To do it, type /gdisband confirm").Send(sysAddr);
 		return;
 	}
 	ChatPackets::GuildDisband request;
