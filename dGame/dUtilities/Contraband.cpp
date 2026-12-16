@@ -177,8 +177,8 @@ namespace Contraband {
 			Database::Get()->InsertAuditLog(0, ACTOR, "contraband_removed", character->GetName() + ": removed " + std::to_string(removed) + " of item " +
 				std::to_string(lot) + " right after receiving it" + Where() + ": " + entry.reason, accountId, character->GetID());
 			if (NotifyPlayers()) {
-				ChatPackets::SendSystemMessage(owner->GetSystemAddress(), "An item you received (" + std::to_string(lot) + ") is not allowed on this server and was removed" +
-					(entry.reason.empty() ? "." : ": " + entry.reason));
+				ChatPackets::Client::SystemMessage("An item you received (" + std::to_string(lot) + ") is not allowed on this server and was removed" +
+					(entry.reason.empty() ? "." : ": " + entry.reason)).Send(owner->GetSystemAddress());
 			}
 		});
 	}

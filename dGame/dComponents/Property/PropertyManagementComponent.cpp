@@ -10,6 +10,7 @@
 #include "MissionComponent.h"
 #include "EntityManager.h"
 #include "PropertyMessages.h"
+#include "EffectsMessages.h"
 #include "CDClientManager.h"
 #include "CDPropertyTemplateTable.h"
 #include "UserManager.h"
@@ -227,7 +228,7 @@ void PropertyManagementComponent::UpdateBuildRights() {
 			if (auto* const editor = player->GetComponent<PropertyEditorComponent>()) editor->SetBuildMode(false);
 			EndBuilding(*player);
 			Game::zoneManager->GetZoneControlObject()->OnZonePropertyEditEnd();
-			ChatPackets::SendSystemMessage(player->GetSystemAddress(), u"You can't build on this property any more.");
+			ChatPackets::Client::SystemMessage(u"You can't build on this property any more.").Send(player->GetSystemAddress());
 		}
 
 		OnQueryPropertyData(player, player->GetSystemAddress());
@@ -300,7 +301,7 @@ void PropertyManagementComponent::SetPrivacyOption(PropertyPrivacyOption value) 
 	if (value != PropertyPrivacyOption::Private && leaseExpired) {
 		value = PropertyPrivacyOption::Private;
 		auto* ownerEntity = GetOwner();
-		if (ownerEntity) PropertyRent::SendTooltip(*ownerEntity, "PRECONDITION_CANT_EDIT_PROPERTY_EXPIRED", {});
+		if (ownerEntity) GameMessages::DisplayTooltip::PropertyNotice(ownerEntity->GetObjectID(), "PRECONDITION_CANT_EDIT_PROPERTY_EXPIRED", {}).Send(ownerEntity->GetSystemAddress());
 	}
 
 	if (value == PropertyPrivacyOption::Public && privacyOption != PropertyPrivacyOption::Public) {
@@ -537,7 +538,7 @@ void PropertyManagementComponent::OnRenewProperty(Entity& player) {
 
 bool PropertyManagementComponent::RefuseExpiredEdit(const Entity& player) const {
 	if (!leaseExpired || player.GetObjectID() != owner) return false;
-	PropertyRent::SendTooltip(player, "PRECONDITION_CANT_EDIT_PROPERTY_EXPIRED", {});
+	GameMessages::DisplayTooltip::PropertyNotice(player.GetObjectID(), "PRECONDITION_CANT_EDIT_PROPERTY_EXPIRED", {}).Send(player.GetSystemAddress());
 	return true;
 }
 
@@ -965,10 +966,10 @@ void PropertyManagementComponent::DeleteModel(Entity& builder, const LWOOBJID id
 	switch (PropertyBuilders::PlanModelReturn(builder.GetObjectID(), placer, placerEntity != nullptr, deleteReason)) {
 	case PropertyBuilders::eModelReturn::PLACER_AWAY:
 		LOG("%llu picked up model %llu placed by %llu, who isn't here; leaving it on the property", builder.GetObjectID(), modelId, placer);
-		ChatPackets::SendSystemMessage(builder.GetSystemAddress(), "This model is " + placerName() + "'s. It stays on the property until they are here to get it back.");
+		ChatPackets::Client::SystemMessage("This model is " + placerName() + "'s. It stays on the property until they are here to get it back.").Send(builder.GetSystemAddress());
 		return;
 	case PropertyBuilders::eModelReturn::NOT_THEIRS:
-		ChatPackets::SendSystemMessage(builder.GetSystemAddress(), "This model is " + placerName() + "'s. Only they can take it apart.");
+		ChatPackets::Client::SystemMessage("This model is " + placerName() + "'s. Only they can take it apart.").Send(builder.GetSystemAddress());
 		return;
 	default:
 		break;
@@ -999,7 +1000,7 @@ void PropertyManagementComponent::DeleteModel(Entity& builder, const LWOOBJID id
 		{ .inventory = eInventoryType::MODELS, .showFlyingLoot = false, .equip = toBuilder && removal.equip });
 	if (received.id == LWOOBJID_EMPTY) {
 		LOG("Could not give model %llu back to %llu, leaving it on the property", modelId, receiver.GetObjectID());
-		if (!toBuilder) ChatPackets::SendSystemMessage(builder.GetSystemAddress(), "This model is " + placerName() + "'s, and they have no room for it. It stays on the property.");
+		if (!toBuilder) ChatPackets::Client::SystemMessage("This model is " + placerName() + "'s, and they have no room for it. It stays on the property.").Send(builder.GetSystemAddress());
 		return;
 	}
 
@@ -1027,8 +1028,8 @@ void PropertyManagementComponent::DeleteModel(Entity& builder, const LWOOBJID id
 
 	if (!toBuilder) {
 		const auto builderName = builder.GetCharacter() ? builder.GetCharacter()->GetName() : "Another player";
-		ChatPackets::SendSystemMessage(builder.GetSystemAddress(), "This model is " + placerName() + "'s, so it went back to them.");
-		ChatPackets::SendSystemMessage(receiver.GetSystemAddress(), builderName + " picked up one of your models. It is back in your models.");
+		ChatPackets::Client::SystemMessage("This model is " + placerName() + "'s, so it went back to them.").Send(builder.GetSystemAddress());
+		ChatPackets::Client::SystemMessage(builderName + " picked up one of your models. It is back in your models.").Send(receiver.GetSystemAddress());
 	}
 
 	SendModelsOnProperty();

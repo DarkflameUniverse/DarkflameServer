@@ -224,15 +224,6 @@ namespace {
 		g_Wake.notify_one();
 	}
 
-	void SendPushResponse(const SystemAddress& sysAddr, eResult result, uint8_t fileType, int32_t levelFileId, const std::u16string& lockedBy = {}) {
-		ClientPackets::SlashPushMapResponse response;
-		response.result = static_cast<uint8_t>(result);
-		response.fileType = fileType;
-		response.levelFileId = levelFileId;
-		response.lockedBy = lockedBy;
-		response.Send(sysAddr);
-	}
-
 	// The zone's instances are replaced by master, as for /reloadworld; every client here is told first
 	void StartReload(uint32_t zoneId, const std::string& who) {
 		ClientPackets::ImpendingReloadNotify notify;
@@ -298,7 +289,7 @@ namespace ZoneEditor {
 		g_Grants.erase(sysAddr);
 		if (!ZoneFilePack::ValidType(fileType) || Root().empty()) {
 			// Nothing a client can be told with the results there are: the nearest is that it may not
-			SendPushResponse(sysAddr, eResult::NOT_ASSIGNED, fileType, levelFileId);
+			ClientPackets::SlashPushMapResponse(static_cast<uint8_t>(eResult::NOT_ASSIGNED), fileType, levelFileId).Send(sysAddr);
 			Audit(*requester, zone->zoneId, "push request", Root().empty() ? "refused (edited zone files are turned off)" : "refused (unknown file type)");
 			return;
 		}
@@ -307,7 +298,7 @@ namespace ZoneEditor {
 		std::u16string lockedBy;
 		if (result == eResult::LOCKED_BY_OTHER) lockedBy = held ? GeneralUtils::UTF8ToUTF16(AccountName(held->accountId)) : std::u16string(NOBODY);
 		if (result == eResult::OK) g_Grants[sysAddr] = { fileType, levelFileId, Now() + PUSH_GRANT_SECONDS };
-		SendPushResponse(sysAddr, result, fileType, levelFileId, lockedBy);
+		ClientPackets::SlashPushMapResponse(static_cast<uint8_t>(result), fileType, levelFileId, lockedBy).Send(sysAddr);
 		Audit(*requester, zone->zoneId, "push request (file type " + std::to_string(fileType) + ")", "result " + std::to_string(static_cast<uint8_t>(result)));
 	}
 
@@ -317,7 +308,7 @@ namespace ZoneEditor {
 		if (!zone || !requester) return;
 		const auto refuse = [&](const std::string& why) {
 			Audit(*requester, zone->zoneId, "push", "refused (" + why + "); nothing was written");
-			ChatPackets::SendSystemMessage(sysAddr, u"The map files were not taken: " + GeneralUtils::UTF8ToUTF16(why));
+			ChatPackets::Client::SystemMessage(u"The map files were not taken: " + GeneralUtils::UTF8ToUTF16(why)).Send(sysAddr);
 		};
 
 		// Only what was asked for and allowed just before, and everything is looked at again now
@@ -365,7 +356,7 @@ namespace ZoneEditor {
 				g_Changing = false;
 				if (!result.applied) {
 					Audit(who, zoneId, "push (file type " + std::to_string(fileType) + ")", "refused (" + result.problem + "); nothing was written");
-					ChatPackets::SendSystemMessage(sysAddr, u"The map files were not taken: " + GeneralUtils::UTF8ToUTF16(result.problem));
+					ChatPackets::Client::SystemMessage(u"The map files were not taken: " + GeneralUtils::UTF8ToUTF16(result.problem)).Send(sysAddr);
 					return;
 				}
 				Audit(who, zoneId, "push (file type " + std::to_string(fileType) + ")", "applied as " + id + " (" + std::to_string(result.files) + " files" +
@@ -381,7 +372,7 @@ namespace ZoneEditor {
 		if (!zone || !requester) return;
 		const auto refuse = [&](const std::string& why) {
 			Audit(*requester, zone->zoneId, "pull", "refused (" + why + ")");
-			ChatPackets::SendSystemMessage(sysAddr, u"The map files were not sent: " + GeneralUtils::UTF8ToUTF16(why));
+			ChatPackets::Client::SystemMessage(u"The map files were not sent: " + GeneralUtils::UTF8ToUTF16(why)).Send(sysAddr);
 		};
 		if (!ZoneFilePack::ValidType(fileType)) return refuse("unknown file type");
 		const auto result = ZoneEditLock::Read(requester->actor, Levels());
@@ -450,7 +441,7 @@ namespace ZoneEditor {
 		const auto result = ZoneEditLock::Read(requester->actor, Levels());
 		if (result != eResult::OK) {
 			Audit(*requester, zone->zoneId, "reload", "refused (result " + std::to_string(static_cast<uint8_t>(result)) + ")");
-			ChatPackets::SendSystemMessage(sysAddr, u"You may not reload this map.");
+			ChatPackets::Client::SystemMessage(u"You may not reload this map.").Send(sysAddr);
 			return;
 		}
 		Audit(*requester, zone->zoneId, "reload", "reload started");

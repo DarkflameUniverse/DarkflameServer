@@ -454,6 +454,11 @@ namespace ChatPackets {
 		uint8_t rank{};
 
 		GuildSetRank() : LUBitStream(ServiceType::CHAT, MessageType::Chat::GUILD_SET_RANK) {}
+		GuildSetRank(const LWOOBJID playerID, const LUWString& targetPlayer, const uint8_t rank) : GuildSetRank() {
+			this->playerID = playerID;
+			this->targetPlayer = targetPlayer;
+			this->rank = rank;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -507,6 +512,12 @@ namespace ChatPackets {
 		int32_t startDelay{}; // milliseconds
 
 		MatchRequest() : LUBitStream(ServiceType::CHAT, MessageType::Chat::MATCH_REQUEST) {}
+		// A lobby step of playerID's that carries nothing but the type and value (LEAVE, READY)
+		MatchRequest(const LWOOBJID playerID, const eMatchRequestType type, const int32_t value) : MatchRequest() {
+			this->playerID = playerID;
+			this->type = type;
+			this->value = value;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -557,6 +568,16 @@ namespace ChatPackets {
 			bool Deserialize(RakNet::BitStream& bitStream) override;
 		};
 
+		// A system message: a GeneralChatMessage on chat channel 4 with no sender. Send(sysAddr) gives it to that
+		// client, or to everyone when sysAddr is UNASSIGNED_SYSTEM_ADDRESS.
+		struct SystemMessage : public GeneralChatMessage {
+			static constexpr uint8_t CHANNEL = 4;
+
+			SystemMessage() { chatChannel = CHANNEL; }
+			explicit SystemMessage(const std::u16string& text) : SystemMessage() { message = text; }
+			explicit SystemMessage(const std::string& text) : SystemMessage(GeneralUtils::ASCIIToUTF16(text)) {}
+		};
+
 		// A whisper, or team chat, or why a whisper didn't go out
 		struct PrivateChatMessage : public LUBitStream {
 			LWOOBJID playerID{}; // the sender again
@@ -573,15 +594,24 @@ namespace ChatPackets {
 			LUWString message{ 0u };
 
 			PrivateChatMessage() : LUBitStream(ServiceType::CHAT, MessageType::Chat::PRIVATE_CHAT_MESSAGE) {}
+			PrivateChatMessage(const LWOOBJID senderID, const std::string& senderName, const eGameMasterLevel senderGMLevel, const std::string& receiverName,
+				const eGameMasterLevel receiverGMLevel, const eChatChannel chatChannel, const eChatMessageResponseCode responseCode, const LUWString& message)
+				: PrivateChatMessage() {
+				playerID = senderID;
+				this->chatChannel = chatChannel;
+				this->senderName = LUWString(senderName);
+				this->senderID = senderID;
+				this->senderGMLevel = senderGMLevel;
+				this->receiverName = LUWString(receiverName);
+				this->receiverGMLevel = receiverGMLevel;
+				this->responseCode = responseCode;
+				this->message = message;
+			}
 			void Serialize(RakNet::BitStream& bitStream) const override;
 			bool Deserialize(RakNet::BitStream& bitStream) override;
 		};
 	}
 
-	// A system message (chat channel 4) to one client, or everyone when sysAddr is UNASSIGNED_SYSTEM_ADDRESS.
-	// `broadcast` is not used: a message with an address only goes to that client.
-	void SendSystemMessage(const SystemAddress& sysAddr, const std::string& message, bool broadcast = false);
-	void SendSystemMessage(const SystemAddress& sysAddr, const std::u16string& message, bool broadcast = false);
 };
 
 #endif // CHATPACKETS_H

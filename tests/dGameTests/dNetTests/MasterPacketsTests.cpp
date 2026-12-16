@@ -18,6 +18,8 @@
 #include <functional>
 #include <limits>
 
+#include <ctime>
+
 #include <gtest/gtest.h>
 
 using namespace PacketTestUtils;
@@ -55,6 +57,40 @@ namespace {
 		msg.Serialize(old);
 		EXPECT_PACKET_EQ(FromBitStream(old), StructPacket(msg));
 		RoundTrip(msg);
+	}
+}
+
+// The answers master sends to a transfer request, as the helpers it had filled them in
+TEST(MasterPacketsTests, ZoneTransferAnswersMatchLegacy) {
+	Stamps someStamps;
+	someStamps.list.emplace_back(eStamps::PASSPORT_AUTH_START, 0, 1700000000);
+	for (const auto& stamps : { Stamps{}, someStamps }) {
+		for (const auto requestID : g_RequestIds) {
+			for (const bool mythranShift : { false, true }) {
+				for (const auto& ip : g_Strings) {
+					for (const uint32_t port : { 0u, 2001u, 70000u }) {
+						const LWOZONEID zone(1100, 7, 545173);
+						const auto before = std::time(nullptr);
+						const MasterPackets::RequestZoneTransferResponse response(requestID, mythranShift, zone, ip, port, stamps);
+						ASSERT_EQ(response.stamps.list.size(), stamps.list.size() + 1);
+						const auto& confirm = response.stamps.list.back();
+						EXPECT_EQ(confirm.type, eStamps::PASSPORT_AUTH_WORLD_SESSION_CONFIRM_TO_AUTH);
+						EXPECT_EQ(confirm.value, 7);
+						EXPECT_GE(confirm.timestamp, static_cast<uint64_t>(before));
+						EXPECT_PACKET_EQ(Written([&](RakNet::BitStream& b) { LegacyMaster::SendZoneTransferResponse(b, requestID, mythranShift, 1100, 7, 545173, ip, port, response.stamps); }), StructPacket(response));
+					}
+				}
+				for (const uint16_t reason : { 0, 1, 3, 0xFFFF }) {
+					const auto failure = MasterPackets::RequestZoneTransferResponse::NoInstance(requestID, mythranShift, 1200, 9, reason, stamps);
+					EXPECT_PACKET_EQ(Written([&](RakNet::BitStream& b) { LegacyMaster::SendZoneTransferResponse(b, requestID, mythranShift, 1200, 0, 9, "", reason, stamps); }), StructPacket(failure));
+					const auto copy = RoundTrip(failure);
+					EXPECT_EQ(copy.serverIP.string, "");
+					EXPECT_EQ(copy.serverPort, reason);
+					EXPECT_EQ(copy.zoneID, 1200);
+					EXPECT_EQ(copy.zoneClone, 9);
+				}
+			}
+		}
 	}
 }
 

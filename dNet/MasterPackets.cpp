@@ -32,9 +32,7 @@ void MasterPackets::SendToMaster(const LUBitStream& msg, dServer* server) {
 }
 
 void MasterPackets::SendTo(const SystemAddress& sysAddr, const LUBitStream& msg) {
-	RakNet::BitStream bitStream;
-	msg.WritePacket(bitStream);
-	Game::server->Send(bitStream, sysAddr, false);
+	msg.SendOnlyTo(sysAddr);
 }
 
 namespace MasterPackets {

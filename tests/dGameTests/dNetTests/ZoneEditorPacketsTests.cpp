@@ -106,11 +106,7 @@ TEST(ZoneEditorPacketsTests, ServerToClientLayouts) {
 	EXPECT_PACKET_EQ(FromHex("53 05 00 0f 00 00 00 00"), FromBitStream(notifyBytes));
 
 	// The result, the file type and level file ID as asked, the holder's name as UTF-16 with its null
-	ClientPackets::SlashPushMapResponse push;
-	push.result = 3;
-	push.fileType = 1;
-	push.levelFileId = 5;
-	push.lockedBy = u"bob";
+	const ClientPackets::SlashPushMapResponse push(3, 1, 5, u"bob");
 	RakNet::BitStream pushBytes;
 	push.WritePacket(pushBytes);
 	EXPECT_PACKET_EQ(FromHex("53 05 00 12 00 00 00 00 03 01 05 00 00 00 62 00 6f 00 62 00 00 00"), FromBitStream(pushBytes));
@@ -120,6 +116,11 @@ TEST(ZoneEditorPacketsTests, ServerToClientLayouts) {
 	RakNet::BitStream allowedBytes;
 	allowed.WritePacket(allowedBytes);
 	EXPECT_PACKET_EQ(FromHex("53 05 00 12 00 00 00 00 00 00 00 00 00 00 00 00"), FromBitStream(allowedBytes));
+	// What the editor sends when it may not push: the result, the file type and level file ID asked for, no name
+	RakNet::BitStream refusedBytes;
+	ClientPackets::SlashPushMapResponse(2, 4, 0x01020304).WritePacket(refusedBytes);
+	EXPECT_PACKET_EQ(FromHex("53 05 00 12 00 00 00 00 02 04 04 03 02 01 00 00"), FromBitStream(refusedBytes));
+	ExpectTruncatedFails(push);
 
 	ClientPackets::SlashPullMapResponse pull;
 	pull.fileType = 2;

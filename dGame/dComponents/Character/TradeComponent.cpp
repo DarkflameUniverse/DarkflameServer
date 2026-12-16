@@ -395,10 +395,7 @@ bool TradeComponent::MsgClientTradeRequest(GameMessages::NetGameMsgEvent<GameMes
 
 	if (character->HasPermission(ePermissionMap::RestrictedTradeAccess) || (restrictTradeOnMute && character->GetParentUser()->GetIsMuted())) {
 		// Send a message to the player
-		ChatPackets::SendSystemMessage(
-			sysAddr,
-			u"Your character has restricted trade access."
-		);
+		ChatPackets::Client::SystemMessage(u"Your character has restricted trade access.").Send(sysAddr);
 
 		return true;
 	}
@@ -427,10 +424,7 @@ bool TradeComponent::MsgClientTradeRequest(GameMessages::NetGameMsgEvent<GameMes
 
 		if (character->HasPermission(ePermissionMap::RestrictedTradeAccess) || (restrictTradeOnMute && character->GetParentUser()->GetIsMuted())) {
 			// Send a message to the player
-			ChatPackets::SendSystemMessage(
-				sysAddr,
-				u"The character you are trying to trade with has restricted trade access."
-			);
+			ChatPackets::Client::SystemMessage(u"The character you are trying to trade with has restricted trade access.").Send(sysAddr);
 
 			return true;
 		}

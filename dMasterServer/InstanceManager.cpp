@@ -25,33 +25,6 @@ using std::make_unique;
 
 namespace {
 	const InstancePtr g_Empty{ nullptr };
-
-	// Where the player of request goes: instance
-	void SendZoneTransferResponse(const PendingInstanceRequest& request, const Instance& instance) {
-		const auto& zoneId = instance.GetZoneID();
-		MasterPackets::RequestZoneTransferResponse response;
-		response.requestID = request.id;
-		response.mythranShift = request.mythranShift;
-		response.zoneID = zoneId.GetMapID();
-		response.zoneInstance = zoneId.GetInstanceID();
-		response.zoneClone = zoneId.GetCloneID();
-		response.serverPort = static_cast<uint16_t>(instance.GetPort());
-		response.serverIP = LUString(instance.GetIP(), 255);
-		response.stamps = request.stamps;
-		response.stamps.Add(eStamps::PASSPORT_AUTH_WORLD_SESSION_CONFIRM_TO_AUTH, zoneId.GetInstanceID());
-		MasterPackets::SendTo(request.sysAddr, response);
-	}
-}
-
-void InstanceManager::SendTransferFailure(const PendingInstanceRequest& request, const LWOMAPID mapID, const LWOCLONEID cloneID, const eTransferFailure failure) {
-	MasterPackets::RequestZoneTransferResponse response;
-	response.requestID = request.id;
-	response.mythranShift = request.mythranShift;
-	response.zoneID = mapID;
-	response.zoneClone = cloneID;
-	response.serverPort = static_cast<uint16_t>(failure);
-	response.stamps = request.stamps;
-	MasterPackets::SendTo(request.sysAddr, response);
 }
 
 InstanceManager::InstanceManager(const std::string& externalIP) : mExternalIP{ externalIP } {
@@ -289,7 +262,7 @@ void InstanceManager::ReadyInstance(const InstancePtr& instance) {
 
 		LOG("Responding to pending request %llu -> %i (%i)", request, zoneId.GetMapID(), zoneId.GetCloneID());
 
-		SendZoneTransferResponse(request, *instance);
+		MasterPackets::SendTo(request.sysAddr, MasterPackets::RequestZoneTransferResponse(request.id, request.mythranShift, instance->GetZoneID(), instance->GetIP(), instance->GetPort(), request.stamps));
 	}
 
 	pending.clear();
@@ -316,7 +289,7 @@ void InstanceManager::AffirmTransfer(const InstancePtr& instance, const uint64_t
 
 		if (request.id != transferID) continue;
 
-		SendZoneTransferResponse(request, *instance);
+		MasterPackets::SendTo(request.sysAddr, MasterPackets::RequestZoneTransferResponse(request.id, request.mythranShift, instance->GetZoneID(), instance->GetIP(), instance->GetPort(), request.stamps));
 
 		pending.erase(pending.begin() + i);
 
@@ -334,7 +307,7 @@ void InstanceManager::RedirectPendingRequests(const InstancePtr& instance) {
 		if (!in) {
 			// No instance takes the place of the one that is gone, so the transfer fails
 			const auto failure = InstanceLimits::TransferFailure(CheckNewInstance(zoneId.GetMapID()));
-			SendTransferFailure(request, zoneId.GetMapID(), zoneId.GetCloneID(), failure);
+			MasterPackets::SendTo(request.sysAddr, MasterPackets::RequestZoneTransferResponse::NoInstance(request.id, request.mythranShift, zoneId.GetMapID(), zoneId.GetCloneID(), static_cast<uint16_t>(failure), request.stamps));
 			continue;
 		}
 

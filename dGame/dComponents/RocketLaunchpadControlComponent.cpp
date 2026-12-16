@@ -169,7 +169,10 @@ bool RocketLaunchpadControlComponent::ZonePlayer(Entity& player, const SystemAdd
 
 	auto* const transferred = &player;
 	ZoneInstanceManager::Instance()->RequestZoneTransfer(Game::server, mapId, cloneId, false, [=](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
-		if (WorldPackets::SendIfTransferFailed(sysAddr, serverIP, serverPort)) return;
+		if (serverIP.empty()) {
+			ClientPackets::TransferToWorld::NoInstance(serverPort).Send(sysAddr);
+			return;
+		}
 
 		LOG("Transferring %s to Zone %i (Instance %i | Clone %i | Mythran Shift: %s) with IP %s and Port %i", character->GetName().c_str(), zoneID, zoneInstance, zoneClone, mythranShift == true ? "true" : "false", serverIP.c_str(), serverPort);
 

@@ -101,16 +101,6 @@ namespace {
 		if (g_Active) SendStatus(g_Active->order.migrationId, g_Active->order.targetInstance, state, g_Active->moved, g_Active->failed, remaining, message);
 	}
 
-	// LocalizedAnnouncementServerToSingleClient: the client looks both strings up in its locale (falling back to
-	// the text itself) and shows the announcement popup, like its own instance-lock warning did in live
-	void SendLocalizedAnnouncement(Entity* player, const std::u16string& body, const std::u16string& title) {
-		GameMessages::LocalizedAnnouncementServerToSingleClient announcement;
-		announcement.target = player->GetObjectID();
-		announcement.body = body;
-		announcement.title = title;
-		announcement.SendToClient(player->GetSystemAddress());
-	}
-
 	// Character selection has users but no player entities
 	bool IsCharacterSelect() {
 		return Game::server->GetZoneID() == 0;
@@ -292,8 +282,15 @@ void WorldMigration::HandleOrder(const MigratePlayersOrder& order) {
 	LOG("Migration %u: moving everyone to %s:%u (zone %u instance %u) in %u s", order.migrationId, order.targetIp.c_str(), order.targetPort,
 		order.targetZone, order.targetInstance, order.warnSeconds);
 	if (order.warnSeconds > 0) {
+		// The client looks both strings up in its locale (falling back to the text itself) and shows the
+		// announcement popup, like its own instance-lock warning did in live
+		GameMessages::LocalizedAnnouncementServerToSingleClient announcement;
+		announcement.body = u"UI_INSTANCE_LOCKED_ANNOUNCE_BODY";
+		announcement.title = u"UI_INSTANCE_LOCKED_ANNOUNCE_TITLE";
 		for (auto* player : PlayerManager::GetAllPlayers()) {
-			if (player) SendLocalizedAnnouncement(player, u"UI_INSTANCE_LOCKED_ANNOUNCE_BODY", u"UI_INSTANCE_LOCKED_ANNOUNCE_TITLE");
+			if (!player) continue;
+			announcement.target = player->GetObjectID();
+			announcement.SendToClient(player->GetSystemAddress());
 		}
 	}
 }
@@ -339,8 +336,7 @@ void WorldMigration::Update(float deltaTime) {
 				g_Preparing->told = true;
 				const auto seconds = std::to_string(static_cast<int>(g_Preparing->waitLeft));
 				for (auto* player : PlayerManager::GetAllPlayers()) {
-					if (player) ChatPackets::SendSystemMessage(player->GetSystemAddress(),
-						GeneralUtils::ASCIIToUTF16("The server is being updated: building on this property ends in " + seconds + " seconds."));
+					if (player) ChatPackets::Client::SystemMessage(GeneralUtils::ASCIIToUTF16("The server is being updated: building on this property ends in " + seconds + " seconds.")).Send(player->GetSystemAddress());
 				}
 			}
 			g_Preparing->waitLeft -= deltaTime;
@@ -409,12 +405,6 @@ void WorldMigration::KeepClientPlayer(Entity* player, const bool keep) {
 	if (auto* characterComponent = player->GetComponent<CharacterComponent>()) characterComponent->SetKeepClientScene(keep);
 }
 
-void WorldMigration::WritePlayerLoaded(RakNet::BitStream& stream, const LWOOBJID playerId) {
-	GameMessages::PlayerLoaded loaded;
-	loaded.playerID = playerId;
-	loaded.Serialize(stream);
-}
-
 void WorldMigration::OnSeamlessArrival(Entity* player) {
 	if (!player) return;
 	const auto playerId = player->GetObjectID();
@@ -425,8 +415,11 @@ void WorldMigration::OnSeamlessArrival(Entity* player) {
 	player->AddCallbackTimer(SEAMLESS_LOADED_FALLBACK_SECONDS, [playerId, sysAddr]() {
 		if (!g_Carried.contains(playerId) || !Game::entityManager->GetEntity(playerId)) return;
 		LOG("Player %llu sent no PlayerLoaded after arriving without a reload, running it for them", playerId);
+		// The PlayerLoaded the client would have sent
+		GameMessages::PlayerLoaded loaded;
+		loaded.playerID = playerId;
 		RakNet::BitStream stream;
-		WritePlayerLoaded(stream, playerId);
+		loaded.Serialize(stream);
 		GameMessageHandler::HandleMessage(stream, sysAddr, playerId, MessageType::Game::PLAYER_LOADED);
 	});
 }
@@ -461,7 +454,7 @@ void WorldMigration::HandleStatus(const MigrationStatus& status) {
 		std::to_string(status.sourceInstance) + (status.targetInstance ? " -> " + std::to_string(status.targetInstance) : std::string()) + "): " + StateName(status.state);
 	if (status.moved || status.failed) text += ", " + std::to_string(status.moved) + " moved, " + std::to_string(status.failed) + " failed";
 	if (!status.message.empty()) text += ". " + status.message;
-	ChatPackets::SendSystemMessage(requester->GetSystemAddress(), GeneralUtils::ASCIIToUTF16(text));
+	ChatPackets::Client::SystemMessage(GeneralUtils::ASCIIToUTF16(text)).Send(requester->GetSystemAddress());
 }
 
 void WorldMigration::RequestMigration(Entity* requester, eKind kind, uint32_t targetInstance, uint16_t warnSeconds, bool seamless) {
@@ -507,10 +500,10 @@ void WorldMigration::ReplaceInstanceCommand(Entity* entity, const SystemAddress&
 	uint16_t warnSeconds{};
 	bool seamless{};
 	if (!ParseMoveOptions(words, words.size() == 1 && words[0].empty() ? 1 : 0, warnSeconds, seamless)) {
-		ChatPackets::SendSystemMessage(sysAddr, u"Usage: /replaceinstance [warn seconds, 0-300] [seamless]");
+		ChatPackets::Client::SystemMessage(u"Usage: /replaceinstance [warn seconds, 0-300] [seamless]").Send(sysAddr);
 		return;
 	}
-	ChatPackets::SendSystemMessage(sysAddr, u"Asking master to replace this instance with a fresh one.");
+	ChatPackets::Client::SystemMessage(u"Asking master to replace this instance with a fresh one.").Send(sysAddr);
 	RequestMigration(entity, eKind::REPLACE, 0, warnSeconds, seamless);
 }
 
@@ -520,7 +513,7 @@ void WorldMigration::MergeInstanceCommand(Entity* entity, const SystemAddress& s
 	if (!words.empty() && !words[0].empty()) {
 		const auto parsed = GeneralUtils::TryParse<uint32_t>(words[0]);
 		if (!parsed) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Usage: /mergeinstance [target instance, 0 for the best fit] [warn seconds, 0-300] [seamless]");
+			ChatPackets::Client::SystemMessage(u"Usage: /mergeinstance [target instance, 0 for the best fit] [warn seconds, 0-300] [seamless]").Send(sysAddr);
 			return;
 		}
 		target = *parsed;
@@ -528,15 +521,15 @@ void WorldMigration::MergeInstanceCommand(Entity* entity, const SystemAddress& s
 	uint16_t warnSeconds{};
 	bool seamless{};
 	if (!ParseMoveOptions(words, 1, warnSeconds, seamless)) {
-		ChatPackets::SendSystemMessage(sysAddr, u"Usage: /mergeinstance [target instance, 0 for the best fit] [warn seconds, 0-300] [seamless]");
+		ChatPackets::Client::SystemMessage(u"Usage: /mergeinstance [target instance, 0 for the best fit] [warn seconds, 0-300] [seamless]").Send(sysAddr);
 		return;
 	}
 	if (target == static_cast<uint32_t>(Game::server->GetInstanceID())) {
-		ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::ASCIIToUTF16(Describe(eRefusal::TARGET_IS_SOURCE)));
+		ChatPackets::Client::SystemMessage(GeneralUtils::ASCIIToUTF16(Describe(eRefusal::TARGET_IS_SOURCE))).Send(sysAddr);
 		return;
 	}
-	ChatPackets::SendSystemMessage(sysAddr, u"Asking master to merge this instance into " +
-		(target ? u"instance " + GeneralUtils::ASCIIToUTF16(std::to_string(target)) : std::u16string(u"the best fit")) + u".");
+	ChatPackets::Client::SystemMessage(u"Asking master to merge this instance into " +
+		(target ? u"instance " + GeneralUtils::ASCIIToUTF16(std::to_string(target)) : std::u16string(u"the best fit")) + u".").Send(sysAddr);
 	RequestMigration(entity, eKind::MERGE, target, warnSeconds, seamless);
 }
 
@@ -565,7 +558,7 @@ void WorldMigration::LiveUpdateCommand(Entity* entity, const SystemAddress& sysA
 		if (words.size() > 1) {
 			const auto warn = GeneralUtils::TryParse<int32_t>(words[1]);
 			if (!warn || *warn < 0 || *warn > InstanceMigrationRequest::MAX_WARN_SECONDS) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Usage: /liveupdate start [warn seconds, 0-300]");
+				ChatPackets::Client::SystemMessage(u"Usage: /liveupdate start [warn seconds, 0-300]").Send(sysAddr);
 				return;
 			}
 			request.warnSeconds = *warn;
@@ -575,7 +568,7 @@ void WorldMigration::LiveUpdateCommand(Entity* entity, const SystemAddress& sysA
 	} else if (verb == "status") {
 		request.action = LiveUpdate::eAction::STATUS;
 	} else {
-		ChatPackets::SendSystemMessage(sysAddr, u"Usage: /liveupdate [start [warn seconds] | cancel | status]");
+		ChatPackets::Client::SystemMessage(u"Usage: /liveupdate [start [warn seconds] | cancel | status]").Send(sysAddr);
 		return;
 	}
 	if (entity) {
@@ -585,7 +578,7 @@ void WorldMigration::LiveUpdateCommand(Entity* entity, const SystemAddress& sysA
 	g_LiveUpdateTold.clear();
 	LOG("Asking master to %s a live update (requested by %s)", verb.c_str(), request.requestedBy.c_str());
 	MasterPackets::SendToMaster(request);
-	if (request.action == LiveUpdate::eAction::START) ChatPackets::SendSystemMessage(sysAddr, u"Asking master to move everything onto the binaries on disk now.");
+	if (request.action == LiveUpdate::eAction::START) ChatPackets::Client::SystemMessage(u"Asking master to move everything onto the binaries on disk now.").Send(sysAddr);
 }
 
 void WorldMigration::HandleLiveUpdateStatus(const LiveUpdateStatus& status) {
@@ -595,5 +588,5 @@ void WorldMigration::HandleLiveUpdateStatus(const LiveUpdateStatus& status) {
 	const auto text = LiveUpdateSummary(status);
 	if (text == g_LiveUpdateTold) return;
 	g_LiveUpdateTold = text;
-	ChatPackets::SendSystemMessage(requester->GetSystemAddress(), GeneralUtils::ASCIIToUTF16(text));
+	ChatPackets::Client::SystemMessage(GeneralUtils::ASCIIToUTF16(text)).Send(requester->GetSystemAddress());
 }

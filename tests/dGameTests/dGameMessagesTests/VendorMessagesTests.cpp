@@ -88,11 +88,10 @@ TEST_F(VendorMessagesTests, VendorTransactionResultMatchesLegacy) {
 	for (const auto target : g_Targets) {
 		Entity entity(target, info);
 		for (const auto result : { eVendorTransactionResult::SELL_SUCCESS, eVendorTransactionResult::SELL_FAIL, eVendorTransactionResult::PURCHASE_SUCCESS, eVendorTransactionResult::PURCHASE_FAIL, eVendorTransactionResult::DONATION_FAIL, eVendorTransactionResult::DONATION_FULL, static_cast<eVendorTransactionResult>(0xFFFFFFFF) }) {
-			GameMessages::VendorTransactionResult msg;
-			msg.target = target;
-			msg.iResult = result;
+			const GameMessages::VendorTransactionResult msg(target, result);
 			ExpectSameAsLegacy([&](const SystemAddress& a) { LegacyGameMessages::SendVendorTransactionResult(&entity, a, result); }, msg, SendMode::SendToClient);
 			EXPECT_EQ(RoundTrip(msg).iResult, result);
+			ExpectTruncatedFails(msg);
 		}
 	}
 }

@@ -39,6 +39,8 @@ struct PlayerData {
 		return muteExpire == 1 || muteExpire > time(NULL);
 	}
 
+	bool IsOnline() const { return worldServerSysAddr != UNASSIGNED_SYSTEM_ADDRESS; }
+
 	SystemAddress worldServerSysAddr{};
 	LWOZONEID zoneID{};
 	LWOOBJID playerID = LWOOBJID_EMPTY;

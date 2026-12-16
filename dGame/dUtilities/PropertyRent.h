@@ -42,9 +42,6 @@ namespace PropertyRent {
 	 */
 	void CheckOwner(Entity& player);
 
-	// A property notice the client localizes (strText `key`, with %(name) slots from `params`), as a 5 second tooltip
-	void SendTooltip(const Entity& player, const std::string& key, const LwoNameValue& params);
-
 	// The property world's name (ZoneTable DisplayDescription), the notices' TemplateName
 	const std::string& TemplateName(uint32_t mapId);
 

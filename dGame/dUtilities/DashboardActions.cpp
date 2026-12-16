@@ -114,7 +114,7 @@ namespace {
 			uiMessage.strMessageName = "ToggleAnnounce";
 			uiMessage.args = std::move(args);
 			uiMessage.SendToClient(player->GetSystemAddress());
-			ChatPackets::SendSystemMessage(player->GetSystemAddress(), u"Warning from a moderator: " + GeneralUtils::UTF8ToUTF16(text));
+			ChatPackets::Client::SystemMessage(u"Warning from a moderator: " + GeneralUtils::UTF8ToUTF16(text)).Send(player->GetSystemAddress());
 			affected++;
 		}
 		return affected;
@@ -127,7 +127,7 @@ namespace {
 		if (!entity || !target || entity == target) return 0;
 		const auto position = target->GetPosition();
 		GameMessages::Teleport(entity->GetObjectID(), position, entity->GetRotation()).SendToClient(entity->GetSystemAddress());
-		ChatPackets::SendSystemMessage(entity->GetSystemAddress(), u"A moderator moved you to " + GeneralUtils::ASCIIToUTF16(target->GetCharacter() ? target->GetCharacter()->GetName() : "another player") + u".");
+		ChatPackets::Client::SystemMessage(u"A moderator moved you to " + GeneralUtils::ASCIIToUTF16(target->GetCharacter() ? target->GetCharacter()->GetName() : "another player") + u".").Send(entity->GetSystemAddress());
 		LOG("Dashboard teleport of %llu to %llu", characterId, targetId);
 		return 1;
 	}
@@ -140,13 +140,16 @@ namespace {
 			return 0;
 		}
 
-		ChatPackets::SendSystemMessage(entity->GetSystemAddress(), u"A moderator is moving you to safety...");
+		ChatPackets::Client::SystemMessage(u"A moderator is moving you to safety...").Send(entity->GetSystemAddress());
 		const auto objectId = entity->GetObjectID();
 		ZoneInstanceManager::Instance()->RequestZoneTransfer(Game::server, zoneId, 0, false,
 			[objectId, spawnPoint](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
 				auto* entity = Game::entityManager->GetEntity(objectId);
 				if (!entity || !entity->GetCharacter()) return;
-				if (WorldPackets::SendIfTransferFailed(entity->GetSystemAddress(), serverIP, serverPort)) return;
+				if (serverIP.empty()) {
+					ClientPackets::TransferToWorld::NoInstance(serverPort).Send(entity->GetSystemAddress());
+					return;
+				}
 
 				auto* character = entity->GetCharacter();
 				if (auto* characterComponent = entity->GetComponent<CharacterComponent>()) {
@@ -173,7 +176,7 @@ namespace {
 
 namespace {
 	void Tell(Entity* player, const std::string& message) {
-		if (player) ChatPackets::SendSystemMessage(player->GetSystemAddress(), GeneralUtils::UTF8ToUTF16(message));
+		if (player) ChatPackets::Client::SystemMessage(GeneralUtils::UTF8ToUTF16(message)).Send(player->GetSystemAddress());
 	}
 
 	uint32_t NameModerated(LWOOBJID characterId, bool approved, const std::string& name) {

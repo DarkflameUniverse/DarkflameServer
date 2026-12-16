@@ -364,7 +364,10 @@ TEST_F(CommonAuthPacketsTests, LoginResponseMatchesLegacy) {
 						copy.emplace_back(eStamps::PASSPORT_AUTH_IM_LOGIN_START, 1);
 						copy.emplace_back(eStamps::PASSPORT_AUTH_WORLD_COMMUNICATION_FINISH, 1);
 						Stamps loginStamps(copy);
-						AuthPackets::SendLoginResponse(Game::server, sysAddr, code, text, text, 2001, "user", loginStamps);
+						AuthPackets::LoginRequest request;
+						request.sysAddr = sysAddr;
+						request.username = LUWString("user");
+						request.Respond(code, text, text, 2001, loginStamps);
 					});
 			}
 		}
@@ -373,6 +376,27 @@ TEST_F(CommonAuthPacketsTests, LoginResponseMatchesLegacy) {
 	unsetenv("EVENT_1");
 	unsetenv("EVENT_8");
 	unsetenv("VERSION_MINOR");
+}
+
+// What every response from this server carries: event gating and client version from the settings, a new session key
+TEST_F(CommonAuthPacketsTests, LoginResponseServerSettings) {
+	setenv("EVENT_2", "Event Two", 1);
+	setenv("VERSION_CURRENT", "77", 1);
+	ClientPackets::LoginResponse first;
+	first.ApplyServerSettings();
+	ClientPackets::LoginResponse second;
+	second.ApplyServerSettings();
+	unsetenv("EVENT_2");
+	unsetenv("VERSION_CURRENT");
+
+	EXPECT_EQ(first.events[1].string, "Event Two");
+	EXPECT_EQ(first.versionCurrent, 77);
+	// 16 bytes as 32 hex characters, new each time
+	const auto key = first.userKey.GetAsString();
+	EXPECT_EQ(key.size(), 32);
+	EXPECT_EQ(key.find_first_not_of("0123456789abcdefABCDEF"), std::string::npos);
+	EXPECT_NE(key, second.userKey.GetAsString());
+	EXPECT_EQ(first.userKey.size, 33);
 }
 
 TEST_F(CommonAuthPacketsTests, LoginResponseRoundTrip) {
@@ -513,7 +537,10 @@ TEST_F(CommonAuthPacketsTests, LoginStampsRecordStepsAsTheyHappen) {
 	}
 
 	// A failed response carries exactly the stamps of the steps that ran, nothing appended
-	const auto sent = Capture([&] { AuthPackets::SendLoginResponse(Game::server, TestAddress(), eLoginResponse::WRONG_PASS, "", "", 2001, "somebody", stamps); });
+	AuthPackets::LoginRequest request;
+	request.sysAddr = TestAddress();
+	request.username = LUWString("somebody");
+	const auto sent = Capture([&] { request.Respond(eLoginResponse::WRONG_PASS, "", "", 2001, stamps); });
 	ASSERT_EQ(sent.size(), 1);
 	RakNet::BitStream bitStream(const_cast<uint8_t*>(sent[0].bytes.data()), sent[0].bytes.size(), true);
 	ClientPackets::LoginResponse response;

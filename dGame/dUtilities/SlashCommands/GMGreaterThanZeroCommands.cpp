@@ -36,7 +36,7 @@ namespace GMGreaterThanZeroCommands {
 
 			std::u16string username = GeneralUtils::UTF8ToUTF16(splitArgs[0]);
 			if (player == nullptr) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Count not find player of name: " + username);
+				ChatPackets::Client::SystemMessage(u"Count not find player of name: " + username).Send(sysAddr);
 				return;
 			}
 			const auto target = SlashCommandHandler::TargetOf(player);
@@ -44,9 +44,9 @@ namespace GMGreaterThanZeroCommands {
 
 			Game::server->Disconnect(player->GetSystemAddress(), eServerDisconnectIdentifiers::KICK);
 
-			ChatPackets::SendSystemMessage(sysAddr, u"Kicked: " + username);
+			ChatPackets::Client::SystemMessage(u"Kicked: " + username).Send(sysAddr);
 		} else {
-			ChatPackets::SendSystemMessage(sysAddr, u"Correct usage: /kick <username>");
+			ChatPackets::Client::SystemMessage(u"Correct usage: /kick <username>").Send(sysAddr);
 		}
 	}
 
@@ -56,14 +56,14 @@ namespace GMGreaterThanZeroCommands {
 		if (splitArgs.size() == 1) {
 			const auto target = SlashCommandHandler::FindTarget(splitArgs[0]);
 			if (!target) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Count not find player of name: " + GeneralUtils::UTF8ToUTF16(splitArgs[0]));
+				ChatPackets::Client::SystemMessage(u"Count not find player of name: " + GeneralUtils::UTF8ToUTF16(splitArgs[0])).Send(sysAddr);
 				return;
 			}
 			if (!SlashCommandHandler::MayActOn(entity, sysAddr, *target, SlashCommandLevels::eTargetRule::MODERATION, "ban")) return;
 			// The server always keeps a GM 9 account that can sign in
 			if (target->gmLevel >= AccountRules::OPERATOR_LEVEL &&
 				AccountRules::RemovesLastOperator(target->gmLevel, Database::Get()->CountActiveAccountsAtGmLevel(AccountRules::OPERATOR_LEVEL, target->accountId))) {
-				ChatPackets::SendSystemMessage(sysAddr, u"/ban: " + GeneralUtils::UTF8ToUTF16(AccountRules::LastOperatorMessage("banned")));
+				ChatPackets::Client::SystemMessage(u"/ban: " + GeneralUtils::UTF8ToUTF16(AccountRules::LastOperatorMessage("banned"))).Send(sysAddr);
 				return;
 			}
 
@@ -75,9 +75,9 @@ namespace GMGreaterThanZeroCommands {
 				Game::server->Disconnect(target->entity->GetSystemAddress(), eServerDisconnectIdentifiers::FREE_TRIAL_EXPIRED);
 			}
 
-			ChatPackets::SendSystemMessage(sysAddr, u"Banned: " + GeneralUtils::ASCIIToUTF16(splitArgs[0]));
+			ChatPackets::Client::SystemMessage(u"Banned: " + GeneralUtils::ASCIIToUTF16(splitArgs[0])).Send(sysAddr);
 		} else {
-			ChatPackets::SendSystemMessage(sysAddr, u"Correct usage: /ban <username>");
+			ChatPackets::Client::SystemMessage(u"Correct usage: /ban <username>").Send(sysAddr);
 		}
 	}
 
@@ -91,7 +91,7 @@ namespace GMGreaterThanZeroCommands {
 
 		uint32_t receiverID = 0;
 		if (!playerInfo) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Failed to find that player");
+			ChatPackets::Client::SystemMessage(u"Failed to find that player").Send(sysAddr);
 
 			return;
 		}
@@ -104,7 +104,7 @@ namespace GMGreaterThanZeroCommands {
 		const auto lot = GeneralUtils::TryParse<LOT>(splitArgs.at(1));
 
 		if (!lot) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid item lot.");
+			ChatPackets::Client::SystemMessage(u"Invalid item lot.").Send(sysAddr);
 			return;
 		}
 
@@ -122,7 +122,7 @@ namespace GMGreaterThanZeroCommands {
 		Database::Get()->InsertNewMail(mailInsert);
 		DashboardNotify::Changed("mail", mailInsert.receiverId);
 
-		ChatPackets::SendSystemMessage(sysAddr, u"Mail sent");
+		ChatPackets::Client::SystemMessage(u"Mail sent").Send(sysAddr);
 	}
 
 	void ApproveProperty(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -137,7 +137,7 @@ namespace GMGreaterThanZeroCommands {
 		if (splitArgs.size() >= 1) {
 			const auto target = SlashCommandHandler::FindTarget(splitArgs[0]);
 			if (!target) {
-				ChatPackets::SendSystemMessage(sysAddr, u"Count not find player of name: " + GeneralUtils::UTF8ToUTF16(splitArgs[0]));
+				ChatPackets::Client::SystemMessage(u"Count not find player of name: " + GeneralUtils::UTF8ToUTF16(splitArgs[0])).Send(sysAddr);
 				return;
 			}
 			if (!SlashCommandHandler::MayActOn(entity, sysAddr, *target, SlashCommandLevels::eTargetRule::MODERATION, "mute")) return;
@@ -150,7 +150,7 @@ namespace GMGreaterThanZeroCommands {
 			if (splitArgs.size() >= 2) {
 				const auto days = GeneralUtils::TryParse<uint32_t>(splitArgs[1]);
 				if (!days) {
-					ChatPackets::SendSystemMessage(sysAddr, u"Invalid days.");
+					ChatPackets::Client::SystemMessage(u"Invalid days.").Send(sysAddr);
 
 					return;
 				}
@@ -159,7 +159,7 @@ namespace GMGreaterThanZeroCommands {
 				if (splitArgs.size() >= 3) {
 					hours = GeneralUtils::TryParse<uint32_t>(splitArgs[2]);
 					if (!hours) {
-						ChatPackets::SendSystemMessage(sysAddr, u"Invalid hours.");
+						ChatPackets::Client::SystemMessage(u"Invalid hours.").Send(sysAddr);
 
 						return;
 					}
@@ -183,7 +183,7 @@ namespace GMGreaterThanZeroCommands {
 
 			const auto timeStr = GeneralUtils::ASCIIToUTF16(std::string(buffer));
 
-			ChatPackets::SendSystemMessage(sysAddr, u"Muted: " + GeneralUtils::UTF8ToUTF16(splitArgs[0]) + u" until " + timeStr);
+			ChatPackets::Client::SystemMessage(u"Muted: " + GeneralUtils::UTF8ToUTF16(splitArgs[0]) + u" until " + timeStr).Send(sysAddr);
 
 			//Notify chat about it
 			ChatPackets::GMMute mute;
@@ -191,7 +191,7 @@ namespace GMGreaterThanZeroCommands {
 			mute.expire = expire;
 			ChatServerLink::Send(mute);
 		} else {
-			ChatPackets::SendSystemMessage(sysAddr, u"Correct usage: /mute <username> <days (optional)> <hours (optional)>");
+			ChatPackets::Client::SystemMessage(u"Correct usage: /mute <username> <days (optional)> <hours (optional)>").Send(sysAddr);
 		}
 	}
 
@@ -216,7 +216,7 @@ namespace GMGreaterThanZeroCommands {
 				if (tempScaleStore) {
 					speedScale = tempScaleStore.value();
 				} else {
-					ChatPackets::SendSystemMessage(sysAddr, u"Failed to parse speed scale argument.");
+					ChatPackets::Client::SystemMessage(u"Failed to parse speed scale argument.").Send(sysAddr);
 				}
 			}
 
@@ -247,7 +247,7 @@ namespace GMGreaterThanZeroCommands {
 		const auto state = GeneralUtils::TryParse<int32_t>(splitArgs[0]);
 
 		if (!state) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid state.");
+			ChatPackets::Client::SystemMessage(u"Invalid state.").Send(sysAddr);
 			return;
 		}
 
@@ -263,7 +263,7 @@ namespace GMGreaterThanZeroCommands {
 		const auto state = GeneralUtils::TryParse<int32_t>(splitArgs[0]);
 
 		if (!state) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Invalid state.");
+			ChatPackets::Client::SystemMessage(u"Invalid state.").Send(sysAddr);
 			return;
 		}
 

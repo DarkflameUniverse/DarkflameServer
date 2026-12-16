@@ -344,7 +344,7 @@ void Character::SendMuteNotice() const {
 
 	const auto timeStr = GeneralUtils::ASCIIToUTF16(std::string(buffer));
 
-	ChatPackets::SendSystemMessage(GetEntity()->GetSystemAddress(), u"You are muted until " + timeStr);
+	ChatPackets::Client::SystemMessage(u"You are muted until " + timeStr).Send(GetEntity()->GetSystemAddress());
 }
 
 bool Character::SavesLocationInThisZone() {

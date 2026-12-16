@@ -50,7 +50,6 @@
 //World includes:
 #include <csignal>
 
-#include "AuthPackets.h"
 #include "CommonPackets.h"
 #include "BitStreamUtils.h"
 #include "WorldPackets.h"
@@ -220,7 +219,6 @@ void OnChatServerReady() {
 void WorldShutdownSequence();
 void WorldShutdownProcess(uint32_t zoneId);
 void FinalizeShutdown();
-void SendShutdownMessageToMaster();
 
 void HandlePacketChat(Packet* packet);
 void HandleMasterPacket(Packet* packet);
@@ -1326,9 +1324,13 @@ namespace {
 
 						// Using the LoginResponse here since the UI is still in the login screen state
 						// and we have a way to send a message about the client mismatch.
-						AuthPackets::SendLoginResponse(
-							Game::server, sysAddr, eLoginResponse::PERMISSIONS_NOT_HIGH_ENOUGH,
-							Game::config->GetValue("cdclient_mismatch_message"), "", 0, "", stamps);
+						ClientPackets::LoginResponse response;
+						response.responseCode = eLoginResponse::PERMISSIONS_NOT_HIGH_ENOUGH;
+						response.ApplyServerSettings();
+						response.errorMessage = Game::config->GetValue("cdclient_mismatch_message");
+						stamps.Log("Login of ");
+						response.stamps = stamps;
+						response.Send(sysAddr);
 						return;
 					} else {
 						AMFArrayValue args;
@@ -1550,10 +1552,7 @@ namespace {
 
 			if (character->HasPermission(ePermissionMap::RestrictedChatAccess)) {
 				// Send a message to the player
-				ChatPackets::SendSystemMessage(
-					sysAddr,
-					u"This character has restricted chat access."
-				);
+				ChatPackets::Client::SystemMessage(u"This character has restricted chat access.").Send(sysAddr);
 
 				return;
 			}
@@ -1922,7 +1921,7 @@ void WorldShutdownProcess(uint32_t zoneId) {
 	LiveEvents::Shutdown();
 	EconomyLedger::Flush();
 	DashboardNotify::Flush(true);
-	SendShutdownMessageToMaster();
+	MasterPackets::SendToMaster(MasterPackets::ShutdownResponse());
 }
 
 void WorldShutdownSequence() {
@@ -1966,8 +1965,4 @@ void FinalizeShutdown() {
 	g_WorldShutdownSequenceComplete = true;
 
 	exit(EXIT_SUCCESS);
-}
-
-void SendShutdownMessageToMaster() {
-	MasterPackets::SendToMaster(MasterPackets::ShutdownResponse());
 }

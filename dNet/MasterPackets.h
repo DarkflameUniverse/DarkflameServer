@@ -68,6 +68,32 @@ namespace MasterPackets {
 		Stamps stamps{};
 
 		RequestZoneTransferResponse() : LUBitStream(ServiceType::MASTER, MessageType::Master::REQUEST_ZONE_TRANSFER_RESPONSE) {}
+		// The answer to request requestID: the instance of zone, at ip and port. The request's stamps go back with
+		// master's confirmation added.
+		RequestZoneTransferResponse(const uint64_t requestID, const bool mythranShift, const LWOZONEID& zone, const std::string& ip, const uint32_t port, const Stamps& requestStamps)
+			: RequestZoneTransferResponse() {
+			this->requestID = requestID;
+			this->mythranShift = mythranShift;
+			zoneID = zone.GetMapID();
+			zoneInstance = zone.GetInstanceID();
+			zoneClone = zone.GetCloneID();
+			serverPort = static_cast<uint16_t>(port);
+			serverIP = LUString(ip, 255);
+			stamps = requestStamps;
+			stamps.Add(eStamps::PASSPORT_AUTH_WORLD_SESSION_CONFIRM_TO_AUTH, zone.GetInstanceID());
+		}
+		// The answer when there is no instance for request requestID: no address, and the reason (an
+		// eTransferFailure) in place of the port
+		static RequestZoneTransferResponse NoInstance(const uint64_t requestID, const bool mythranShift, const LWOMAPID mapID, const LWOCLONEID cloneID, const uint16_t reason, const Stamps& requestStamps) {
+			RequestZoneTransferResponse response;
+			response.requestID = requestID;
+			response.mythranShift = mythranShift;
+			response.zoneID = mapID;
+			response.zoneClone = cloneID;
+			response.serverPort = reason;
+			response.stamps = requestStamps;
+			return response;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};

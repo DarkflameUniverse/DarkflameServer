@@ -113,21 +113,36 @@ TEST_F(ChatPacketsTests, GeneralChatMessageMatchesLegacySendChatMessage) {
 	}
 }
 
-TEST_F(ChatPacketsTests, SendSystemMessageMatchesLegacy) {
+TEST_F(ChatPacketsTests, SystemMessageMatchesLegacy) {
+	// The old helper's broadcast flag was never used; the struct is sent the way the helper sent it
 	for (const auto& address : { WorldAddress(), UNASSIGNED_SYSTEM_ADDRESS }) {
 		for (const bool broadcast : { false, true }) {
 			for (const auto& message : g_Messages) {
 				const auto legacy = LegacyPacket([&] { LegacyChat::SendSystemMessage(address, message, broadcast); });
-				const auto sent = LegacyPacket([&] { ChatPackets::SendSystemMessage(address, message, broadcast); });
+				const auto sent = LegacyPacket([&] { ChatPackets::Client::SystemMessage(message).Send(address); });
 				EXPECT_PACKET_EQ(FromCapture(legacy), FromCapture(sent));
 				EXPECT_EQ(legacy.broadcast, sent.broadcast);
 				EXPECT_EQ(legacy.sysAddr, sent.sysAddr);
 			}
 			const auto legacy = LegacyPacket([&] { LegacyChat::SendSystemMessage(address, std::string("ascii text"), broadcast); });
-			const auto sent = LegacyPacket([&] { ChatPackets::SendSystemMessage(address, std::string("ascii text"), broadcast); });
+			const auto sent = LegacyPacket([&] { ChatPackets::Client::SystemMessage(std::string("ascii text")).Send(address); });
 			EXPECT_PACKET_EQ(FromCapture(legacy), FromCapture(sent));
+			EXPECT_EQ(legacy.broadcast, sent.broadcast);
+			EXPECT_EQ(legacy.sysAddr, sent.sysAddr);
 		}
 	}
+}
+
+TEST_F(ChatPacketsTests, SystemMessageRoundTrip) {
+	for (const auto& message : g_Messages) {
+		const ChatPackets::Client::SystemMessage system(message);
+		const auto copy = RoundTrip<ChatPackets::Client::GeneralChatMessage>(system);
+		EXPECT_EQ(copy.chatChannel, ChatPackets::Client::SystemMessage::CHANNEL);
+		EXPECT_EQ(copy.message, message);
+		EXPECT_EQ(copy.senderID, LWOOBJID_EMPTY);
+		EXPECT_EQ(copy.senderName.string, u"");
+	}
+	ExpectTruncatedFails(ChatPackets::Client::SystemMessage(u"hello"));
 }
 
 TEST_F(ChatPacketsTests, GeneralChatMessageGolden) {
@@ -307,16 +322,7 @@ TEST_F(ChatPacketsTests, PrivateChatMessageMatchesLegacy) {
 
 						const auto legacy = LegacyPacket([&] { LegacyChat::SendPrivateChatMessage(sender, receiver, receiver, message, channel, responseCode); });
 
-						ChatPackets::Client::PrivateChatMessage chatMessage;
-						chatMessage.playerID = sender.playerID;
-						chatMessage.chatChannel = channel;
-						chatMessage.senderName = LUWString(sender.playerName);
-						chatMessage.senderID = sender.playerID;
-						chatMessage.senderGMLevel = sender.gmLevel;
-						chatMessage.receiverName = LUWString(receiver.playerName);
-						chatMessage.receiverGMLevel = receiver.gmLevel;
-						chatMessage.responseCode = responseCode;
-						chatMessage.message = message;
+						const ChatPackets::Client::PrivateChatMessage chatMessage(sender.playerID, sender.playerName, sender.gmLevel, receiver.playerName, receiver.gmLevel, channel, responseCode, message);
 						EXPECT_PACKET_EQ(FromCapture(legacy), Routed(receiver.playerID, chatMessage));
 
 						const auto copy = RoundTrip(chatMessage);
@@ -339,13 +345,7 @@ TEST_F(ChatPacketsTests, UpdateFriendNotifyMatchesLegacy) {
 
 					const auto legacy = LegacyPacket([&] { LegacyChat::SendFriendUpdate(friendData, playerData, notifyType, isBestFriend); });
 
-					// As ChatPacketHandler::SendFriendUpdate fills it in
-					ClientPackets::UpdateFriendNotify notify;
-					notify.notifyType = notifyType;
-					notify.friendName = LUWString(playerData.playerName);
-					const LWOCLONEID cloneID = zone.GetCloneID() == friendData.zoneID.GetCloneID() ? 0 : zone.GetCloneID();
-					notify.zoneID = LWOZONEID(zone.GetMapID(), zone.GetInstanceID(), cloneID);
-					notify.isBestFriend = isBestFriend;
+					const ClientPackets::UpdateFriendNotify notify(notifyType, playerData.playerName, playerData.zoneID, friendData.zoneID.GetCloneID(), isBestFriend);
 					EXPECT_PACKET_EQ(FromCapture(legacy), Routed(friendData.playerID, notify));
 					RoundTrip(notify);
 					ExpectTruncatedFails(notify);
@@ -361,8 +361,7 @@ TEST_F(ChatPacketsTests, AddFriendRequestAndResponseMatchLegacy) {
 		PlayerData sender = MakePlayer(0x20, name, g_Zones[2]);
 
 		const auto legacy = LegacyPacket([&] { LegacyChat::SendFriendRequest(receiver, sender); });
-		ClientPackets::AddFriendRequest request;
-		request.requestorName = LUWString(sender.playerName);
+		const ClientPackets::AddFriendRequest request(LUWString(sender.playerName));
 		EXPECT_PACKET_EQ(FromCapture(legacy), Routed(receiver.playerID, request));
 		RoundTrip(request);
 
@@ -374,14 +373,7 @@ TEST_F(ChatPacketsTests, AddFriendRequestAndResponseMatchLegacy) {
 						sender.worldServerSysAddr = senderOnline ? WorldAddress() : UNASSIGNED_SYSTEM_ADDRESS;
 						const auto legacyResponse = LegacyPacket([&] { LegacyChat::SendFriendResponse(receiver, sender, responseCode, alreadyBest, bestRequest); });
 
-						// As ChatPacketHandler::SendFriendResponse fills it in
-						ClientPackets::AddFriendResponse response;
-						response.responseCode = responseCode;
-						response.isOnlineOrBestFriend = responseCode != eAddFriendResponseType::ACCEPTED ? alreadyBest : sender.worldServerSysAddr != UNASSIGNED_SYSTEM_ADDRESS;
-						response.friendName = LUWString(sender.playerName);
-						response.friendID = sender.playerID;
-						response.zoneID = sender.zoneID;
-						response.isBestFriend = bestRequest;
+						const ClientPackets::AddFriendResponse response(responseCode, sender.playerName, sender.playerID, sender.zoneID, sender.IsOnline(), alreadyBest, bestRequest);
 						EXPECT_PACKET_EQ(FromCapture(legacyResponse), Routed(receiver.playerID, response));
 						RoundTrip(response);
 						ExpectTruncatedFails(response);
@@ -397,9 +389,7 @@ TEST_F(ChatPacketsTests, RemoveFriendResponseMatchesLegacy) {
 		for (const bool success : { false, true }) {
 			const PlayerData receiver = MakePlayer(0x10, "Receiver", g_Zones[1]);
 			const auto legacy = LegacyPacket([&] { LegacyChat::SendRemoveFriend(receiver, name, success); });
-			ClientPackets::RemoveFriendResponse response;
-			response.isSuccessful = success;
-			response.friendName = LUWString(name);
+			const ClientPackets::RemoveFriendResponse response(success, name);
 			EXPECT_PACKET_EQ(FromCapture(legacy), Routed(receiver.playerID, response));
 			RoundTrip(response);
 		}
@@ -455,9 +445,7 @@ TEST_F(ChatPacketsTests, TeamInviteMatchesLegacy) {
 			const PlayerData receiver = MakePlayer(0x10, "Receiver", g_Zones[1]);
 			const PlayerData sender = MakePlayer(id, name, g_Zones[2]);
 			const auto legacy = LegacyPacket([&] { LegacyChat::SendTeamInvite(receiver, sender); });
-			ClientPackets::TeamInvite invite;
-			invite.senderName = LUWString(sender.playerName.c_str());
-			invite.senderID = sender.playerID;
+			const ClientPackets::TeamInvite invite(LUWString(sender.playerName.c_str()), sender.playerID);
 			EXPECT_PACKET_EQ(FromCapture(legacy), Routed(receiver.playerID, invite));
 			RoundTrip(invite);
 			ExpectTruncatedFails(invite);
@@ -475,28 +463,16 @@ TEST_F(ChatPacketsTests, TeamGameMessagesMatchLegacy) {
 					for (const uint8_t byte : { 0, 1, 255 }) {
 						{
 							const auto legacy = LegacyPacket([&] { LegacyChat::SendTeamInviteConfirm(receiver, flag, 0x42, zone, byte, byte, byte, name); });
-							ClientPackets::TeamInviteConfirm msg;
+							ClientPackets::TeamInviteConfirm msg(flag, 0x42, zone, byte, byte, byte, name);
 							msg.target = receiver.playerID;
-							msg.bLeaderIsFreeTrial = flag;
-							msg.i64LeaderID = 0x42;
-							msg.i64LeaderZoneID = zone;
-							msg.ucLootFlag = byte;
-							msg.ucNumOfOtherPlayers = byte;
-							msg.ucResponseCode = byte;
-							msg.wsLeaderName = name;
 							EXPECT_PACKET_EQ(FromCapture(legacy), Routed(receiver.playerID, msg));
 							RoundTrip(msg);
 							ExpectTruncatedFails(msg);
 						}
 						{
 							const auto legacy = LegacyPacket([&] { LegacyChat::SendTeamStatus(receiver, 0x42, zone, byte, byte, name); });
-							ClientPackets::TeamGetStatusResponse msg;
+							ClientPackets::TeamGetStatusResponse msg(0x42, zone, byte, byte, name);
 							msg.target = receiver.playerID;
-							msg.i64LeaderID = 0x42;
-							msg.i64LeaderZoneID = zone;
-							msg.ucLootFlag = byte;
-							msg.ucNumOfOtherPlayers = byte;
-							msg.wsLeaderName = name;
 							EXPECT_PACKET_EQ(FromCapture(legacy), Routed(receiver.playerID, msg));
 							RoundTrip(msg);
 							ExpectTruncatedFails(msg);
@@ -505,30 +481,18 @@ TEST_F(ChatPacketsTests, TeamGameMessagesMatchLegacy) {
 					for (const bool local : { false, true }) {
 						for (const bool noLoot : { false, true }) {
 							const auto legacy = LegacyPacket([&] { LegacyChat::SendTeamAddPlayer(receiver, flag, local, noLoot, 0x42, name, zone); });
-							// As TeamContainer::SendTeamAddPlayer fills it in
-							ClientPackets::TeamAddPlayer msg;
+							// As TeamContainer sends it: the zone with clone 0 when it's the receiver's clone
+							ClientPackets::TeamAddPlayer msg(flag, local, noLoot, 0x42, name,
+								receiver.zoneID.GetCloneID() == zone.GetCloneID() ? LWOZONEID(zone.GetMapID(), zone.GetInstanceID(), 0) : zone);
 							msg.target = receiver.playerID;
-							msg.bIsFreeTrial = flag;
-							msg.bLocal = local;
-							msg.bNoLootOnDeath = noLoot;
-							msg.i64PlayerID = 0x42;
-							msg.wsPlayerName = name;
-							msg.zoneID = receiver.zoneID.GetCloneID() == zone.GetCloneID() ? LWOZONEID(zone.GetMapID(), zone.GetInstanceID(), 0) : zone;
 							EXPECT_PACKET_EQ(FromCapture(legacy), Routed(receiver.playerID, msg));
 							RoundTrip(msg);
 							ExpectTruncatedFails(msg);
 
 							for (const bool leaving : { false, true }) {
 								const auto legacyRemove = LegacyPacket([&] { LegacyChat::SendTeamRemovePlayer(receiver, flag, noLoot, leaving, local, 0x99, 0x42, name); });
-								ClientPackets::TeamRemovePlayer remove;
+								ClientPackets::TeamRemovePlayer remove(flag, noLoot, leaving, local, 0x99, 0x42, name);
 								remove.target = receiver.playerID;
-								remove.bDisband = flag;
-								remove.bIsKicked = noLoot;
-								remove.bIsLeaving = leaving;
-								remove.bLocal = local;
-								remove.i64LeaderID = 0x99;
-								remove.i64PlayerID = 0x42;
-								remove.wsPlayerName = name;
 								EXPECT_PACKET_EQ(FromCapture(legacyRemove), Routed(receiver.playerID, remove));
 								RoundTrip(remove);
 								ExpectTruncatedFails(remove);
@@ -539,19 +503,16 @@ TEST_F(ChatPacketsTests, TeamGameMessagesMatchLegacy) {
 			}
 			for (const auto playerId : g_Ids) {
 				const auto legacy = LegacyPacket([&] { LegacyChat::SendTeamSetLeader(receiver, playerId); });
-				ClientPackets::TeamSetLeader msg;
+				ClientPackets::TeamSetLeader msg(playerId);
 				msg.target = receiver.playerID;
-				msg.i64PlayerID = playerId;
 				EXPECT_PACKET_EQ(FromCapture(legacy), Routed(receiver.playerID, msg));
 				RoundTrip(msg);
 				ExpectTruncatedFails(msg);
 
 				const auto legacyFlag = LegacyPacket([&] { LegacyChat::SendTeamSetOffWorldFlag(receiver, playerId, zone); });
-				// As TeamContainer::SendTeamSetOffWorldFlag fills it in
-				ClientPackets::TeamSetOffWorldFlag flagMsg;
+				// As TeamContainer sends it: the zone with clone 0 when it's the receiver's clone
+				ClientPackets::TeamSetOffWorldFlag flagMsg(playerId, receiver.zoneID.GetCloneID() == zone.GetCloneID() ? LWOZONEID(zone.GetMapID(), zone.GetInstanceID(), 0) : zone);
 				flagMsg.target = receiver.playerID;
-				flagMsg.i64PlayerID = playerId;
-				flagMsg.zoneID = receiver.zoneID.GetCloneID() == zone.GetCloneID() ? LWOZONEID(zone.GetMapID(), zone.GetInstanceID(), 0) : zone;
 				EXPECT_PACKET_EQ(FromCapture(legacyFlag), Routed(receiver.playerID, flagMsg));
 				RoundTrip(flagMsg);
 				ExpectTruncatedFails(flagMsg);

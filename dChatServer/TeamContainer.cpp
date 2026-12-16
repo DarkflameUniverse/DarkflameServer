@@ -15,6 +15,19 @@ namespace {
 	// Starts from the time the chat server started (in millionths of a second), so a team's ID is not given out again
 	// after a restart: the chat log tells teams apart by it
 	LWOOBJID g_TeamIDCounter = static_cast<LWOOBJID>(std::time(nullptr)) * 1000000;
+
+	// Routes a team game message to receiver's client through their world
+	template<typename Msg>
+	void SendTo(const PlayerData& receiver, Msg msg) {
+		msg.target = receiver.playerID;
+		ChatPacketHandler::SendRouted(receiver.playerID, receiver.worldServerSysAddr, msg);
+	}
+
+	// A zone as receiver's client is told it: clone 0 when it's the receiver's own clone
+	LWOZONEID ZoneSeenBy(const PlayerData& receiver, const LWOZONEID& zoneID) {
+		if (receiver.zoneID.GetCloneID() != zoneID.GetCloneID()) return zoneID;
+		return LWOZONEID(zoneID.GetMapID(), zoneID.GetInstanceID(), 0);
+	}
 }
 
 ChatHandoff TeamContainer::MakeHandoff() {
@@ -95,7 +108,7 @@ void TeamContainer::HandleTeamInvite(const ChatPackets::TeamInvite& invite, cons
 		return;
 	}
 
-	SendTeamInvite(other, player);
+	ChatPacketHandler::SendRouted(other.playerID, other.worldServerSysAddr, ClientPackets::TeamInvite(LUWString(player.playerName.c_str()), player.playerID));
 
 	LOG("Got team invite: %llu -> %s", playerID, invitedPlayer.GetAsString().c_str());
 
@@ -237,9 +250,9 @@ void TeamContainer::HandleTeamStatusRequest(const ChatPackets::TeamGetStatus& re
 		}
 
 		if (!team->local) {
-			SendTeamSetLeader(data, team->leaderID);
+			SendTo(data, ClientPackets::TeamSetLeader(team->leaderID));
 		} else {
-			SendTeamSetLeader(data, LWOOBJID_EMPTY);
+			SendTo(data, ClientPackets::TeamSetLeader(LWOOBJID_EMPTY));
 		}
 
 		TeamStatusUpdate(team);
@@ -254,90 +267,13 @@ void TeamContainer::HandleTeamStatusRequest(const ChatPackets::TeamGetStatus& re
 			const auto memberName = Game::playerContainer.GetName(memberId);
 
 			if (otherMember) {
-				SendTeamSetOffWorldFlag(otherMember, data.playerID, data.zoneID);
+				SendTo(otherMember, ClientPackets::TeamSetOffWorldFlag(data.playerID, ZoneSeenBy(otherMember, data.zoneID)));
 			}
-			SendTeamAddPlayer(data, false, team->local, false, memberId, memberName, otherMember ? otherMember.zoneID : LWOZONEID(0, 0, 0));
+			SendTo(data, ClientPackets::TeamAddPlayer(false, team->local, false, memberId, memberName, ZoneSeenBy(data, otherMember ? otherMember.zoneID : LWOZONEID(0, 0, 0))));
 		}
 
 		UpdateTeamsOnWorld(team, false);
 	}
-}
-
-void TeamContainer::SendTeamInvite(const PlayerData& receiver, const PlayerData& sender) {
-	ClientPackets::TeamInvite invite;
-	invite.senderName = LUWString(sender.playerName.c_str());
-	invite.senderID = sender.playerID;
-	ChatPacketHandler::SendRouted(receiver.playerID, receiver.worldServerSysAddr, invite);
-}
-
-void TeamContainer::SendTeamInviteConfirm(const PlayerData& receiver, bool bLeaderIsFreeTrial, LWOOBJID i64LeaderID, LWOZONEID i64LeaderZoneID, uint8_t ucLootFlag, uint8_t ucNumOfOtherPlayers, uint8_t ucResponseCode, std::u16string wsLeaderName) {
-	ClientPackets::TeamInviteConfirm msg;
-	msg.target = receiver.playerID;
-	msg.bLeaderIsFreeTrial = bLeaderIsFreeTrial;
-	msg.i64LeaderID = i64LeaderID;
-	msg.i64LeaderZoneID = i64LeaderZoneID;
-	msg.ucLootFlag = ucLootFlag;
-	msg.ucNumOfOtherPlayers = ucNumOfOtherPlayers;
-	msg.ucResponseCode = ucResponseCode;
-	msg.wsLeaderName = wsLeaderName;
-	ChatPacketHandler::SendRouted(receiver.playerID, receiver.worldServerSysAddr, msg);
-}
-
-void TeamContainer::SendTeamStatus(const PlayerData& receiver, LWOOBJID i64LeaderID, LWOZONEID i64LeaderZoneID, uint8_t ucLootFlag, uint8_t ucNumOfOtherPlayers, std::u16string wsLeaderName) {
-	ClientPackets::TeamGetStatusResponse msg;
-	msg.target = receiver.playerID;
-	msg.i64LeaderID = i64LeaderID;
-	msg.i64LeaderZoneID = i64LeaderZoneID;
-	msg.ucLootFlag = ucLootFlag;
-	msg.ucNumOfOtherPlayers = ucNumOfOtherPlayers;
-	msg.wsLeaderName = wsLeaderName;
-	ChatPacketHandler::SendRouted(receiver.playerID, receiver.worldServerSysAddr, msg);
-}
-
-void TeamContainer::SendTeamSetLeader(const PlayerData& receiver, LWOOBJID i64PlayerID) {
-	ClientPackets::TeamSetLeader msg;
-	msg.target = receiver.playerID;
-	msg.i64PlayerID = i64PlayerID;
-	ChatPacketHandler::SendRouted(receiver.playerID, receiver.worldServerSysAddr, msg);
-}
-
-void TeamContainer::SendTeamAddPlayer(const PlayerData& receiver, bool bIsFreeTrial, bool bLocal, bool bNoLootOnDeath, LWOOBJID i64PlayerID, std::u16string wsPlayerName, LWOZONEID zoneID) {
-	ClientPackets::TeamAddPlayer msg;
-	msg.target = receiver.playerID;
-	msg.bIsFreeTrial = bIsFreeTrial;
-	msg.bLocal = bLocal;
-	msg.bNoLootOnDeath = bNoLootOnDeath;
-	msg.i64PlayerID = i64PlayerID;
-	msg.wsPlayerName = wsPlayerName;
-	if (receiver.zoneID.GetCloneID() == zoneID.GetCloneID()) {
-		zoneID = LWOZONEID(zoneID.GetMapID(), zoneID.GetInstanceID(), 0);
-	}
-	msg.zoneID = zoneID;
-	ChatPacketHandler::SendRouted(receiver.playerID, receiver.worldServerSysAddr, msg);
-}
-
-void TeamContainer::SendTeamRemovePlayer(const PlayerData& receiver, bool bDisband, bool bIsKicked, bool bIsLeaving, bool bLocal, LWOOBJID i64LeaderID, LWOOBJID i64PlayerID, std::u16string wsPlayerName) {
-	ClientPackets::TeamRemovePlayer msg;
-	msg.target = receiver.playerID;
-	msg.bDisband = bDisband;
-	msg.bIsKicked = bIsKicked;
-	msg.bIsLeaving = bIsLeaving;
-	msg.bLocal = bLocal;
-	msg.i64LeaderID = i64LeaderID;
-	msg.i64PlayerID = i64PlayerID;
-	msg.wsPlayerName = wsPlayerName;
-	ChatPacketHandler::SendRouted(receiver.playerID, receiver.worldServerSysAddr, msg);
-}
-
-void TeamContainer::SendTeamSetOffWorldFlag(const PlayerData& receiver, LWOOBJID i64PlayerID, LWOZONEID zoneID) {
-	ClientPackets::TeamSetOffWorldFlag msg;
-	msg.target = receiver.playerID;
-	msg.i64PlayerID = i64PlayerID;
-	if (receiver.zoneID.GetCloneID() == zoneID.GetCloneID()) {
-		zoneID = LWOZONEID(zoneID.GetMapID(), zoneID.GetInstanceID(), 0);
-	}
-	msg.zoneID = zoneID;
-	ChatPacketHandler::SendRouted(receiver.playerID, receiver.worldServerSysAddr, msg);
 }
 
 void TeamContainer::CreateTeamServer(const ChatPackets::CreateTeam& request, const SystemAddress& sysAddr) {
@@ -410,7 +346,7 @@ void TeamContainer::AddMember(TeamData* team, LWOOBJID playerID) {
 		LOG("Tried to add player to team that already had 4 players");
 		const auto& player = Game::playerContainer.GetPlayerData(playerID);
 		if (!player) return;
-		ChatPackets::SendSystemMessage(player.worldServerSysAddr, u"The teams is full! You have not been added to a team!");
+		ChatPackets::Client::SystemMessage(u"The teams is full! You have not been added to a team!").Send(player.worldServerSysAddr);
 		return;
 	}
 
@@ -428,12 +364,12 @@ void TeamContainer::AddMember(TeamData* team, LWOOBJID playerID) {
 	const auto leaderName = GeneralUtils::UTF8ToUTF16(leader.playerName);
 	const auto memberName = GeneralUtils::UTF8ToUTF16(member.playerName);
 
-	SendTeamInviteConfirm(member, false, leader.playerID, leader.zoneID, team->lootFlag, 0, 0, leaderName);
+	SendTo(member, ClientPackets::TeamInviteConfirm(false, leader.playerID, leader.zoneID, team->lootFlag, 0, 0, leaderName));
 
 	if (!team->local) {
-		SendTeamSetLeader(member, leader.playerID);
+		SendTo(member, ClientPackets::TeamSetLeader(leader.playerID));
 	} else {
-		SendTeamSetLeader(member, LWOOBJID_EMPTY);
+		SendTo(member, ClientPackets::TeamSetLeader(LWOOBJID_EMPTY));
 	}
 
 	UpdateTeamsOnWorld(team, false);
@@ -445,10 +381,10 @@ void TeamContainer::AddMember(TeamData* team, LWOOBJID playerID) {
 
 		const auto otherMemberName = Game::playerContainer.GetName(memberId);
 
-		SendTeamAddPlayer(member, false, team->local, false, memberId, otherMemberName, otherMember ? otherMember.zoneID : LWOZONEID(0, 0, 0));
+		SendTo(member, ClientPackets::TeamAddPlayer(false, team->local, false, memberId, otherMemberName, ZoneSeenBy(member, otherMember ? otherMember.zoneID : LWOZONEID(0, 0, 0))));
 
 		if (otherMember) {
-			SendTeamAddPlayer(otherMember, false, team->local, false, member.playerID, memberName, member.zoneID);
+			SendTo(otherMember, ClientPackets::TeamAddPlayer(false, team->local, false, member.playerID, memberName, ZoneSeenBy(otherMember, member.zoneID)));
 		}
 	}
 }
@@ -466,7 +402,7 @@ void TeamContainer::RemoveMember(TeamData* team, LWOOBJID causingPlayerID, bool 
 	const auto causingMemberName = Game::playerContainer.GetName(causingPlayerID);
 
 	if (member && !silent) {
-		SendTeamRemovePlayer(member, disband, kicked, leaving, team->local, LWOOBJID_EMPTY, causingPlayerID, causingMemberName);
+		SendTo(member, ClientPackets::TeamRemovePlayer(disband, kicked, leaving, team->local, LWOOBJID_EMPTY, causingPlayerID, causingMemberName));
 	}
 
 	if (team->memberIDs.size() <= 1) {
@@ -482,7 +418,7 @@ void TeamContainer::RemoveMember(TeamData* team, LWOOBJID causingPlayerID, bool 
 
 			if (!otherMember) continue;
 
-			SendTeamRemovePlayer(otherMember, disband, kicked, leaving, team->local, team->leaderID, causingPlayerID, causingMemberName);
+			SendTo(otherMember, ClientPackets::TeamRemovePlayer(disband, kicked, leaving, team->local, team->leaderID, causingPlayerID, causingMemberName));
 		}
 
 		UpdateTeamsOnWorld(team, false);
@@ -497,7 +433,7 @@ void TeamContainer::PromoteMember(TeamData* team, LWOOBJID newLeader) {
 
 		if (!otherMember) continue;
 
-		SendTeamSetLeader(otherMember, newLeader);
+		SendTo(otherMember, ClientPackets::TeamSetLeader(newLeader));
 	}
 
 	// The worlds' copies have the new leader too
@@ -523,8 +459,8 @@ void TeamContainer::DisbandTeam(TeamData* team, const LWOOBJID causingPlayerID, 
 
 		if (!otherMember) continue;
 
-		if (withLeader) SendTeamSetLeader(otherMember, LWOOBJID_EMPTY);
-		SendTeamRemovePlayer(otherMember, true, false, false, team->local, withLeader ? team->leaderID : LWOOBJID_EMPTY, causingPlayerID, causingPlayerName);
+		if (withLeader) SendTo(otherMember, ClientPackets::TeamSetLeader(LWOOBJID_EMPTY));
+		SendTo(otherMember, ClientPackets::TeamRemovePlayer(true, false, false, team->local, withLeader ? team->leaderID : LWOOBJID_EMPTY, causingPlayerID, causingPlayerName));
 	}
 
 	UpdateTeamsOnWorld(team, true);
@@ -551,7 +487,7 @@ void TeamContainer::TeamStatusUpdate(TeamData* team) {
 		if (!otherMember) continue;
 
 		if (!team->local) {
-			SendTeamStatus(otherMember, team->leaderID, leader.zoneID, team->lootFlag, 0, leaderName);
+			SendTo(otherMember, ClientPackets::TeamGetStatusResponse(team->leaderID, leader.zoneID, team->lootFlag, 0, leaderName));
 		}
 	}
 

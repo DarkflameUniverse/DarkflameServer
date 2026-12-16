@@ -9,7 +9,6 @@
 #include "dCommonVars.h"
 
 class Entity;
-namespace RakNet { class BitStream; }
 
 /**
  * A world server's side of instance migrations (InstanceMigration.h, docs/SeamlessTransfer.md).
@@ -59,9 +58,6 @@ namespace WorldMigration {
 
 	// Its player entity was created and constructed: the client sends PlayerLoaded itself; a fallback runs it if not
 	void OnSeamlessArrival(Entity* player);
-
-	// The payload of the PlayerLoaded the client would send for playerId, as the fallback above hands it on
-	void WritePlayerLoaded(RakNet::BitStream& stream, LWOOBJID playerId);
 
 	// MIGRATE_STATUS from master: tell the GM who asked, if they are here
 	void HandleStatus(const MigrationStatus& status);

@@ -95,7 +95,7 @@ namespace DashboardNotify {
 		// Also in chat, for anyone who closes the popup without reading it
 		const auto text = GeneralUtils::UTF8ToUTF16(ChatLine(title, message));
 		for (const auto* player : PlayerManager::GetAllPlayers()) {
-			if (player) ChatPackets::SendSystemMessage(player->GetSystemAddress(), text);
+			if (player) ChatPackets::Client::SystemMessage(text).Send(player->GetSystemAddress());
 		}
 	}
 }

@@ -233,11 +233,6 @@ public:
 	 */
 	InstanceLimits::eNewInstance CheckNewInstance(LWOMAPID mapID, bool replacement = false) const;
 
-	/**
-	 * Answers a transfer request no instance was started for: an empty address, and the reason in place of the port
-	 */
-	static void SendTransferFailure(const PendingInstanceRequest& request, LWOMAPID mapID, LWOCLONEID cloneID, eTransferFailure failure);
-
 private:
 	std::string mExternalIP;
 	std::vector<std::unique_ptr<Instance>> m_Instances;

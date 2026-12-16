@@ -15,8 +15,31 @@
 #include <memory>
 #include <ranges>
 #include "eLoginResponse.h"
+#include "Game.h"
+#include "dConfig.h"
+#include "GeneralUtils.h"
+#include "dClient/ClientVersion.h"
 
 namespace ClientPackets {
+	void LoginResponse::ApplyServerSettings() {
+		// Event gating
+		events[0] = LUString(Game::config->GetValue("event_1"));
+		events[1] = LUString(Game::config->GetValue("event_2"));
+		events[2] = LUString(Game::config->GetValue("event_3"));
+		events[3] = LUString(Game::config->GetValue("event_4"));
+		events[4] = LUString(Game::config->GetValue("event_5"));
+		events[5] = LUString(Game::config->GetValue("event_6"));
+		events[6] = LUString(Game::config->GetValue("event_7"));
+		events[7] = LUString(Game::config->GetValue("event_8"));
+
+		versionMajor = GeneralUtils::TryParse<uint16_t>(Game::config->GetValue("version_major")).value_or(ClientVersion::major);
+		versionCurrent = GeneralUtils::TryParse<uint16_t>(Game::config->GetValue("version_current")).value_or(ClientVersion::current);
+		versionMinor = GeneralUtils::TryParse<uint16_t>(Game::config->GetValue("version_minor")).value_or(ClientVersion::minor);
+
+		// 16 bytes as 32 hex characters, which fills the client's key field
+		userKey = LUWString(GeneralUtils::GenerateUnpredictableHexString(16));
+	}
+
 	void LoginResponse::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(responseCode);
 		for (const auto& event : events) bitStream.Write(event);

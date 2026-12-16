@@ -43,6 +43,10 @@ namespace GameMessages {
 	// Server -> client. Sent with SendToClient: the old function never broadcast.
 	struct VendorTransactionResult : public NetGameMsg {
 		VendorTransactionResult() : NetGameMsg(MessageType::Game::VENDOR_TRANSACTION_RESULT) {}
+		VendorTransactionResult(const LWOOBJID target, const eVendorTransactionResult result) : VendorTransactionResult() {
+			this->target = target;
+			iResult = result;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 

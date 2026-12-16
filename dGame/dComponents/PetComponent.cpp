@@ -197,7 +197,7 @@ bool PetComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
 
 	const auto* const entry = CDClientManager::GetTable<CDTamingBuildPuzzleTable>()->GetByLOT(m_Parent->GetLOT());
 	if (!entry) {
-		ChatPackets::SendSystemMessage(originator->GetSystemAddress(), u"Failed to find the puzzle minigame for this pet.");
+		ChatPackets::Client::SystemMessage(u"Failed to find the puzzle minigame for this pet.").Send(originator->GetSystemAddress());
 		return true;
 	}
 
@@ -213,7 +213,7 @@ bool PetComponent::OnRequestUse(GameMessages::RequestUseEvent& event) {
 
 	const auto& bricks = BrickDatabase::GetBricks(entry->validPieces);
 	if (bricks.empty()) {
-		ChatPackets::SendSystemMessage(originator->GetSystemAddress(), u"Failed to load the puzzle minigame for this pet.");
+		ChatPackets::Client::SystemMessage(u"Failed to load the puzzle minigame for this pet.").Send(originator->GetSystemAddress());
 		LOG("Couldn't find %s for minigame!", entry->validPieces.c_str());
 
 		return true;
@@ -1235,7 +1235,7 @@ void PetComponent::Command(const NiPoint3& position, const LWOOBJID source, cons
 	}
 
 	if (owner->GetGMLevel() >= eGameMasterLevel::DEVELOPER) {
-		ChatPackets::SendSystemMessage(owner->GetSystemAddress(), u"Commmand Type: " + (GeneralUtils::to_u16string(commandType)) + u" - Type Id: " + (GeneralUtils::to_u16string(typeId)));
+		ChatPackets::Client::SystemMessage(u"Commmand Type: " + (GeneralUtils::to_u16string(commandType)) + u" - Type Id: " + (GeneralUtils::to_u16string(typeId))).Send(owner->GetSystemAddress());
 	}
 }
 

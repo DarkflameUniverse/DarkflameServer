@@ -136,8 +136,10 @@ TEST_F(LoadSequenceTests, ZoneTransferCarriesThePropertyClone) {
 
 // A seamless arrival's fallback hands on the PlayerLoaded the client would send: it reads as one, naming the player
 TEST_F(LoadSequenceTests, TheSeamlessArrivalFallbackReadsAsTheClientsPlayerLoaded) {
+	GameMessages::PlayerLoaded sent;
+	sent.playerID = PLAYER;
 	RakNet::BitStream stream;
-	WorldMigration::WritePlayerLoaded(stream, PLAYER);
+	sent.Serialize(stream);
 	auto msg = GameMessageHandler::CreateReceived(MessageType::Game::PLAYER_LOADED);
 	ASSERT_NE(msg, nullptr);
 	ASSERT_TRUE(msg->Deserialize(stream));

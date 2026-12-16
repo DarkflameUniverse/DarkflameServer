@@ -60,14 +60,15 @@ namespace AuthPackets {
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 		void Handle() override;
+
+		// Answers this login with a ClientPackets::LoginResponse carrying the server's settings, a new session key and
+		// the login's stamps; on success first registers that session key for this username with the master server.
+		void Respond(eLoginResponse responseCode, const std::string& errorMsg, const std::string& worldServerIP, uint16_t worldServerPort, Stamps& stamps) const;
 	};
 
 	// Handles a ServiceType::AUTH packet whose header has already been read from inStream.
 	void Handle(RakNet::BitStream& inStream, const SystemAddress& sysAddr, uint32_t packetID);
 
-	// Answers a login with a ClientPackets::LoginResponse filled from the server's settings (event gating, client
-	// version) and a new session key; on success also registers that session key with the master server.
-	void SendLoginResponse(dServer* server, const SystemAddress& sysAddr, eLoginResponse responseCode, const std::string& errorMsg, const std::string& wServerIP, uint16_t wServerPort, std::string username, Stamps& stamps);
 	void LoadClaimCodes();
 }
 

@@ -202,20 +202,20 @@ void BaseVendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 	// A count the client did not send as a positive number arrives here as a very large one
 	if (!VendorPricing::IsValidBuyCount(count)) {
 		LOG("Player %llu tried to buy %u of item %i from vendor %i", buyer->GetObjectID(), count, lot, m_Parent->GetLOT());
-		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
+		GameMessages::VendorTransactionResult(buyer->GetObjectID(), eVendorTransactionResult::PURCHASE_FAIL).SendToClient(buyer->GetSystemAddress());
 		return;
 	}
 
 	if (!SellsItem(lot)) {
 		auto* user = UserManager::Instance()->GetUser(buyer->GetSystemAddress());
 		CheatDetection::ReportCheat(user, buyer->GetSystemAddress(), "Attempted to buy item %i from achievement vendor %i that is not purchasable", lot, m_Parent->GetLOT());
-		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
+		GameMessages::VendorTransactionResult(buyer->GetObjectID(), eVendorTransactionResult::PURCHASE_FAIL).SendToClient(buyer->GetSystemAddress());
 		return;
 	}
 
 	auto* inventoryComponent = buyer->GetComponent<InventoryComponent>();
 	if (!inventoryComponent) {
-		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
+		GameMessages::VendorTransactionResult(buyer->GetObjectID(), eVendorTransactionResult::PURCHASE_FAIL).SendToClient(buyer->GetSystemAddress());
 		return;
 	}
 	CDComponentsRegistryTable* compRegistryTable = CDClientManager::GetTable<CDComponentsRegistryTable>();
@@ -224,7 +224,7 @@ void BaseVendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 	CDItemComponent itemComp = itemComponentTable->GetItemComponentByID(itemCompID);
 
 	if (!MeetsBuyRequirements(*buyer, itemComp.reqPrecondition)) {
-		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
+		GameMessages::VendorTransactionResult(buyer->GetObjectID(), eVendorTransactionResult::PURCHASE_FAIL).SendToClient(buyer->GetSystemAddress());
 		return;
 	}
 
@@ -241,7 +241,7 @@ void BaseVendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 
 	auto* const player = buyer->GetComponent<CharacterComponent>();
 	if (!player) {
-		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
+		GameMessages::VendorTransactionResult(buyer->GetObjectID(), eVendorTransactionResult::PURCHASE_FAIL).SendToClient(buyer->GetSystemAddress());
 		return;
 	}
 
@@ -258,7 +258,7 @@ void BaseVendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 		}
 	} payer{ *player, *inventoryComponent, *m_Parent };
 	if (!VendorPricing::TryPay(cost, payer)) {
-		SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
+		GameMessages::VendorTransactionResult(buyer->GetObjectID(), eVendorTransactionResult::PURCHASE_FAIL).SendToClient(buyer->GetSystemAddress());
 		return;
 	}
 	const uint64_t coinCost = cost.coins;
@@ -268,7 +268,7 @@ void BaseVendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 	metrics.sourceLot = m_Parent->GetLOT();
 	if (coinCost > 0) metrics.currencyDelta = -static_cast<int32_t>(coinCost);
 	inventoryComponent->AddItem(lot, count, eLootSourceType::VENDOR, eInventoryType::INVALID, {}, LWOOBJID_EMPTY, true, false, LWOOBJID_EMPTY, eInventoryType::INVALID, 0, false, -1, metrics);
-	SendTransactionResult(buyer->GetObjectID(), buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_SUCCESS);
+	GameMessages::VendorTransactionResult(buyer->GetObjectID(), eVendorTransactionResult::PURCHASE_SUCCESS).SendToClient(buyer->GetSystemAddress());
 }
 
 bool BaseVendorComponent::MeetsBuyRequirements(Entity& buyer, const std::string& reqPrecondition) {
@@ -306,13 +306,6 @@ void BaseVendorComponent::SendStatusUpdate(const SystemAddress& sysAddr, bool bU
 	statusUpdate.Send(sysAddr);
 }
 
-void BaseVendorComponent::SendTransactionResult(LWOOBJID target, const SystemAddress& sysAddr, eVendorTransactionResult result) {
-	GameMessages::VendorTransactionResult transactionResult;
-	transactionResult.target = target;
-	transactionResult.iResult = result;
-	transactionResult.SendToClient(sysAddr);
-}
-
 void BaseVendorComponent::SellToVendor(Entity& player, const SystemAddress& sysAddr, LWOOBJID itemObjID, int32_t count) {
 	auto* const character = player.GetComponent<CharacterComponent>();
 	if (!character) return;
@@ -330,14 +323,14 @@ void BaseVendorComponent::SellToVendor(Entity& player, const SystemAddress& sysA
 
 	// Items with a base value of 0 or max int are special items that should not be sold if they're not sub items
 	if (itemComp.baseValue == 0 || itemComp.baseValue == UINT_MAX) {
-		SendTransactionResult(m_Parent->GetObjectID(), sysAddr, eVendorTransactionResult::SELL_FAIL);
+		GameMessages::VendorTransactionResult(m_Parent->GetObjectID(), eVendorTransactionResult::SELL_FAIL).SendToClient(sysAddr);
 		return;
 	}
 
 	// Only a count the stack holds can be sold, and an item the vendor already has can not be sold again
 	const auto* const itemInventory = item->GetInventory();
 	if (!VendorPricing::IsValidStackCount(count, item->GetCount()) || !itemInventory || itemInventory->GetType() == eInventoryType::VENDOR_BUYBACK) {
-		SendTransactionResult(m_Parent->GetObjectID(), sysAddr, eVendorTransactionResult::SELL_FAIL);
+		GameMessages::VendorTransactionResult(m_Parent->GetObjectID(), eVendorTransactionResult::SELL_FAIL).SendToClient(sysAddr);
 		return;
 	}
 
@@ -352,7 +345,7 @@ void BaseVendorComponent::SellToVendor(Entity& player, const SystemAddress& sysA
 	const uint32_t heldAfter = itemInventory->GetLotCount(soldLot);
 	const uint32_t soldCount = heldBefore > heldAfter ? heldBefore - heldAfter : 0;
 	if (soldCount == 0) {
-		SendTransactionResult(m_Parent->GetObjectID(), sysAddr, eVendorTransactionResult::SELL_FAIL);
+		GameMessages::VendorTransactionResult(m_Parent->GetObjectID(), eVendorTransactionResult::SELL_FAIL).SendToClient(sysAddr);
 		return;
 	}
 
@@ -364,7 +357,7 @@ void BaseVendorComponent::SellToVendor(Entity& player, const SystemAddress& sysA
 
 	const uint64_t coins = VendorPricing::GetPricePerItem(itemComp.baseValue, sellScalar, soldCount);
 	character->AddCoins(static_cast<int64_t>(std::min<uint64_t>(coins, INT64_MAX)), eLootSourceType::VENDOR, CoinSource::Object(*m_Parent));
-	SendTransactionResult(m_Parent->GetObjectID(), sysAddr, eVendorTransactionResult::SELL_SUCCESS);
+	GameMessages::VendorTransactionResult(m_Parent->GetObjectID(), eVendorTransactionResult::SELL_SUCCESS).SendToClient(sysAddr);
 }
 
 void BaseVendorComponent::BuybackFromVendor(Entity& player, const SystemAddress& sysAddr, LWOOBJID itemObjID, int32_t count) {
@@ -385,7 +378,7 @@ void BaseVendorComponent::BuybackFromVendor(Entity& player, const SystemAddress&
 	// Only an item the vendor holds for the player can be bought back, and only as many as there are
 	const auto* const itemInventory = item->GetInventory();
 	if (!VendorPricing::IsValidStackCount(count, item->GetCount()) || !itemInventory || itemInventory->GetType() != eInventoryType::VENDOR_BUYBACK) {
-		SendTransactionResult(m_Parent->GetObjectID(), sysAddr, eVendorTransactionResult::PURCHASE_FAIL);
+		GameMessages::VendorTransactionResult(m_Parent->GetObjectID(), eVendorTransactionResult::PURCHASE_FAIL).SendToClient(sysAddr);
 		return;
 	}
 
@@ -394,14 +387,14 @@ void BaseVendorComponent::BuybackFromVendor(Entity& player, const SystemAddress&
 	const uint64_t cost = VendorPricing::GetPriceTotal(itemComp.baseValue, sellScalar, count);
 
 	if (character->GetCoins() < 0 || static_cast<uint64_t>(character->GetCoins()) < cost) {
-		SendTransactionResult(m_Parent->GetObjectID(), sysAddr, eVendorTransactionResult::PURCHASE_FAIL);
+		GameMessages::VendorTransactionResult(m_Parent->GetObjectID(), eVendorTransactionResult::PURCHASE_FAIL).SendToClient(sysAddr);
 		return;
 	}
 
 	if (Inventory::IsValidItem(itemComp.currencyLOT)) {
 		const uint64_t altCurrencyCost = VendorPricing::GetPricePerItem(itemComp.altCurrencyCost, sellScalar, count);
 		if (inv->GetLotCount(itemComp.currencyLOT) < altCurrencyCost || !inv->RemoveItem(itemComp.currencyLOT, static_cast<uint32_t>(altCurrencyCost), eInventoryType::ALL)) {
-			SendTransactionResult(m_Parent->GetObjectID(), sysAddr, eVendorTransactionResult::PURCHASE_FAIL);
+			GameMessages::VendorTransactionResult(m_Parent->GetObjectID(), eVendorTransactionResult::PURCHASE_FAIL).SendToClient(sysAddr);
 			return;
 		}
 	}
@@ -410,7 +403,7 @@ void BaseVendorComponent::BuybackFromVendor(Entity& player, const SystemAddress&
 	inv->MoveItemToInventory(item, Inventory::FindInventoryTypeForLot(item->GetLot()), count, true, false);
 	character->SetCoins(character->GetCoins() - static_cast<int64_t>(cost), eLootSourceType::VENDOR, CoinSource::Object(*m_Parent));
 	//Game::entityManager->SerializeEntity(player); // so inventory updates
-	SendTransactionResult(m_Parent->GetObjectID(), sysAddr, eVendorTransactionResult::PURCHASE_SUCCESS);
+	GameMessages::VendorTransactionResult(m_Parent->GetObjectID(), eVendorTransactionResult::PURCHASE_SUCCESS).SendToClient(sysAddr);
 }
 
 void BaseVendorComponent::MakeRoomInBuyback(InventoryComponent& inventory, const Item& sold, const uint32_t count) {

@@ -41,22 +41,16 @@ namespace GMZeroCommands {
 		std::stringstream message;
 		message << character->GetName() << " changed their PVP flag to " << std::to_string(character->GetPvpEnabled()) << "!";
 
-		ChatPackets::SendSystemMessage(UNASSIGNED_SYSTEM_ADDRESS, GeneralUtils::UTF8ToUTF16(message.str()), true);
+		ChatPackets::Client::SystemMessage(GeneralUtils::UTF8ToUTF16(message.str())).Send(UNASSIGNED_SYSTEM_ADDRESS);
 	}
 
 	void Who(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
-		ChatPackets::SendSystemMessage(
-			sysAddr,
-			u"Players in this instance: (" + GeneralUtils::to_u16string(PlayerManager::GetAllPlayers().size()) + u")"
-		);
+		ChatPackets::Client::SystemMessage(u"Players in this instance: (" + GeneralUtils::to_u16string(PlayerManager::GetAllPlayers().size()) + u")").Send(sysAddr);
 
 		for (auto* player : PlayerManager::GetAllPlayers()) {
 			const auto& name = player->GetCharacter()->GetName();
 
-			ChatPackets::SendSystemMessage(
-				sysAddr,
-				GeneralUtils::UTF8ToUTF16(player == entity ? name + " (you)" : name)
-			);
+			ChatPackets::Client::SystemMessage(GeneralUtils::UTF8ToUTF16(player == entity ? name + " (you)" : name)).Send(sysAddr);
 		}
 	}
 
@@ -65,12 +59,12 @@ namespace GMZeroCommands {
 			std::stringstream message;
 			message << "Your latest ping: " << std::to_string(Game::server->GetLatestPing(sysAddr)) << "ms";
 
-			ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::ASCIIToUTF16(message.str()));
+			ChatPackets::Client::SystemMessage(GeneralUtils::ASCIIToUTF16(message.str())).Send(sysAddr);
 		} else {
 			std::stringstream message;
 			message << "Your average ping: " << std::to_string(Game::server->GetPing(sysAddr)) << "ms";
 
-			ChatPackets::SendSystemMessage(sysAddr, GeneralUtils::ASCIIToUTF16(message.str()));
+			ChatPackets::Client::SystemMessage(GeneralUtils::ASCIIToUTF16(message.str())).Send(sysAddr);
 		}
 	}
 
@@ -162,7 +156,7 @@ namespace GMZeroCommands {
 		LWOMAPID newZone = 0;
 
 		if (currentZone == 1001 || currentZone % 100 == 0) {
-			ChatPackets::SendSystemMessage(sysAddr, u"You are not in an instanced zone.");
+			ChatPackets::Client::SystemMessage(u"You are not in an instanced zone.").Send(sysAddr);
 			return;
 		} else {
 			newZone = (currentZone / 100) * 100;
@@ -170,7 +164,7 @@ namespace GMZeroCommands {
 		// If new zone would be inaccessible, then default to Avant Gardens.
 		if (!Game::zoneManager->CheckIfAccessibleZone(newZone)) newZone = 1100;
 
-		ChatPackets::SendSystemMessage(sysAddr, u"Leaving zone...");
+		ChatPackets::Client::SystemMessage(u"Leaving zone...").Send(sysAddr);
 
 		const auto objid = entity->GetObjectID();
 
@@ -183,7 +177,10 @@ namespace GMZeroCommands {
 
 			const auto sysAddr = entity->GetSystemAddress();
 
-			if (WorldPackets::SendIfTransferFailed(sysAddr, serverIP, serverPort)) return;
+			if (serverIP.empty()) {
+				ClientPackets::TransferToWorld::NoInstance(serverPort).Send(sysAddr);
+				return;
+			}
 
 			LOG("Transferring %s to Zone %i (Instance %i | Clone %i | Mythran Shift: %s) with IP %s and Port %i", entity->GetCharacter()->GetName().c_str(), zoneID, zoneInstance, zoneClone, mythranShift == true ? "true" : "false", serverIP.c_str(), serverPort);
 
@@ -213,14 +210,17 @@ namespace GMZeroCommands {
 
 		const auto& password = splitArgs[0];
 		if (password.length() >= 50) {
-			ChatPackets::SendSystemMessage(sysAddr, u"Password is too long.");
+			ChatPackets::Client::SystemMessage(u"Password is too long.").Send(sysAddr);
 			return;
 		}
 
-		ChatPackets::SendSystemMessage(sysAddr, u"Requesting private map...");
+		ChatPackets::Client::SystemMessage(u"Requesting private map...").Send(sysAddr);
 
 		ZoneInstanceManager::Instance()->RequestPrivateZone(Game::server, false, password, [=](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
-			if (WorldPackets::SendIfTransferFailed(sysAddr, serverIP, serverPort)) return;
+			if (serverIP.empty()) {
+				ClientPackets::TransferToWorld::NoInstance(serverPort).Send(sysAddr);
+				return;
+			}
 
 			LOG("Transferring %s to Zone %i (Instance %i | Clone %i | Mythran Shift: %s) with IP %s and Port %i", sysAddr.ToString(), zoneID, zoneInstance, zoneClone, mythranShift == true ? "true" : "false", serverIP.c_str(), serverPort);
 
@@ -252,7 +252,7 @@ namespace GMZeroCommands {
 		ScriptedActivityComponent* scriptedActivityComponent = Game::zoneManager->GetZoneControlObject()->GetComponent<ScriptedActivityComponent>();
 
 		if (scriptedActivityComponent) { // check if user is in activity world and if so, they can't resurrect
-			ChatPackets::SendSystemMessage(sysAddr, u"You cannot resurrect in an activity world.");
+			ChatPackets::Client::SystemMessage(u"You cannot resurrect in an activity world.").Send(sysAddr);
 			return;
 		}
 
@@ -269,14 +269,14 @@ namespace GMZeroCommands {
 	void InstanceInfo(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 		const auto zoneId = Game::zoneManager->GetZone()->GetZoneID();
 
-		ChatPackets::SendSystemMessage(sysAddr, u"Map: " + (GeneralUtils::to_u16string(zoneId.GetMapID())) + u"\nClone: " + (GeneralUtils::to_u16string(zoneId.GetCloneID())) + u"\nInstance: " + (GeneralUtils::to_u16string(zoneId.GetInstanceID())));
+		ChatPackets::Client::SystemMessage(u"Map: " + (GeneralUtils::to_u16string(zoneId.GetMapID())) + u"\nClone: " + (GeneralUtils::to_u16string(zoneId.GetCloneID())) + u"\nInstance: " + (GeneralUtils::to_u16string(zoneId.GetInstanceID()))).Send(sysAddr);
 	}
 
 	// Display the server uptime
 	void ServerUptime(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
 		const auto time = Game::server->GetUptime();
 		const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(time).count();
-		ChatPackets::SendSystemMessage(sysAddr, u"Server has been up for " + GeneralUtils::to_u16string(seconds) + u" s");
+		ChatPackets::Client::SystemMessage(u"Server has been up for " + GeneralUtils::to_u16string(seconds) + u" s").Send(sysAddr);
 	}
 
 	//For client side commands

@@ -120,18 +120,6 @@ namespace PropertyRent {
 		return names.emplace(mapId, name).first->second;
 	}
 
-	void SendTooltip(const Entity& player, const std::string& key, const LwoNameValue& params) {
-		GameMessages::DisplayTooltip tooltip;
-		tooltip.target = player.GetObjectID();
-		tooltip.isPropertyTooltip = true;
-		tooltip.show = true;
-		tooltip.translate = true;
-		tooltip.time = 5000;
-		tooltip.text = GeneralUtils::ASCIIToUTF16(key);
-		tooltip.localizeParams = params;
-		tooltip.Send(player.GetSystemAddress());
-	}
-
 	void CheckOwner(Entity& player) {
 		auto* const character = player.GetCharacter();
 		auto* const characterComponent = player.GetComponent<CharacterComponent>();
@@ -160,7 +148,7 @@ namespace PropertyRent {
 				params.Insert<std::u16string>(u"PropertyName", GeneralUtils::UTF8ToUTF16(property.name));
 				params.Insert<std::u16string>(u"TemplateName", GeneralUtils::UTF8ToUTF16(templateName));
 				params.Insert<std::u16string>(u"TimeAmount", GeneralUtils::UTF8ToUTF16(std::string(PropertyRentRules::WARNING_STEPS[*step].time)));
-				SendTooltip(player, "UGG_PM_EXPIRE_WARNING", params);
+				GameMessages::DisplayTooltip::PropertyNotice(player.GetObjectID(), "UGG_PM_EXPIRE_WARNING", params).Send(player.GetSystemAddress());
 				continue;
 			}
 
@@ -179,8 +167,8 @@ namespace PropertyRent {
 			LwoNameValue params;
 			params.Insert<std::u16string>(u"propertyName", GeneralUtils::UTF8ToUTF16(property.name));
 			params.Insert<std::u16string>(u"templateName", GeneralUtils::UTF8ToUTF16(templateName));
-			SendTooltip(player, "UGG_PM_PROPERTY_JUST_EXPIRED", params);
-			if (characterComponent->GetCoins() < rate->price) SendTooltip(player, "UGG_PM_RENEW_NOT_ENOUGH_COINS", {});
+			GameMessages::DisplayTooltip::PropertyNotice(player.GetObjectID(), "UGG_PM_PROPERTY_JUST_EXPIRED", params).Send(player.GetSystemAddress());
+			if (characterComponent->GetCoins() < rate->price) GameMessages::DisplayTooltip::PropertyNotice(player.GetObjectID(), "UGG_PM_RENEW_NOT_ENOUGH_COINS", {}).Send(player.GetSystemAddress());
 		}
 	}
 

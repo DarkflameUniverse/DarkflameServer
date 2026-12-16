@@ -268,6 +268,11 @@ TEST_F(GuildPacketsTests, WorldChatPackets) {
 	rank.rank = 2;
 	EXPECT_EQ(static_cast<uint32_t>(MessageType::Chat::GUILD_SET_RANK), static_cast<uint32_t>(MessageType::Chat::CREATE_TEAM) + 1);
 	RoundTrip(rank);
+	// As /guild rank and /guild leader send it
+	const ChatPackets::GuildSetRank built(PLAYER, LUWString(u"Bob", 33), 2);
+	EXPECT_PACKET_EQ(StructPacket(rank), StructPacket(built));
+	EXPECT_PACKET_EQ(Bytes::Header(CHAT, static_cast<uint32_t>(MessageType::Chat::GUILD_SET_RANK)).U64(PLAYER).WStr(u"Bob", 33).U8(2).Packet(), StructPacket(built));
+	ExpectTruncatedFails(built);
 
 	ChatPackets::GuildDisband disband;
 	disband.playerID = PLAYER;

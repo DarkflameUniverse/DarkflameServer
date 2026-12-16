@@ -73,6 +73,10 @@ namespace ClientPackets {
 		LoginResponse() : LUBitStream(ServiceType::CLIENT, MessageType::Client::LOGIN_RESPONSE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		// Fills in what every response from this server carries: the event gating and client version from the
+		// server's settings, and a new session key in userKey.
+		void ApplyServerSettings();
 	};
 
 	// Server -> client. Tells the client which zone to load (ClientLoadStaticZonePacket in the client).
@@ -164,6 +168,15 @@ namespace ClientPackets {
 		TransferToWorld() : LUBitStream(ServiceType::CLIENT, MessageType::Client::TRANSFER_TO_WORLD) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		// The answer when a transfer got no instance (the master server's answer had no address): no address, and
+		// the reason in the port, which the client reads as the reason and tells the player.
+		static TransferToWorld NoInstance(const uint32_t reason) {
+			TransferToWorld transfer;
+			transfer.serverIP = LUString("");
+			transfer.serverPort = static_cast<uint16_t>(reason);
+			return transfer;
+		}
 	};
 
 	// Server -> client.
@@ -357,6 +370,7 @@ namespace ClientPackets {
 		uint8_t isBestFriendRequest{}; // unused in live, and the client does nothing with it
 
 		AddFriendRequest() : LUBitStream(ServiceType::CLIENT, MessageType::Client::ADD_FRIEND_REQUEST) {}
+		explicit AddFriendRequest(const LUWString& requestorName) : AddFriendRequest() { this->requestorName = requestorName; }
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -373,6 +387,16 @@ namespace ClientPackets {
 		uint8_t isFreeTrial{};
 
 		AddFriendResponse() : LUBitStream(ServiceType::CLIENT, MessageType::Client::ADD_FRIEND_RESPONSE) {}
+		// About the friend friendName; isOnlineOrBestFriend is friendOnline for ACCEPTED, isBestFriendsAlready otherwise
+		AddFriendResponse(const eAddFriendResponseType responseCode, const std::string& friendName, const LWOOBJID friendID, const LWOZONEID& zoneID,
+			const bool friendOnline, const uint8_t isBestFriendsAlready = 0, const uint8_t isBestFriendRequest = 0) : AddFriendResponse() {
+			this->responseCode = responseCode;
+			isOnlineOrBestFriend = responseCode != eAddFriendResponseType::ACCEPTED ? isBestFriendsAlready : friendOnline;
+			this->friendName = LUWString(friendName);
+			this->friendID = friendID;
+			this->zoneID = zoneID;
+			isBestFriend = isBestFriendRequest;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -382,6 +406,10 @@ namespace ClientPackets {
 		LUWString friendName;
 
 		RemoveFriendResponse() : LUBitStream(ServiceType::CLIENT, MessageType::Client::REMOVE_FRIEND_RESPONSE) {}
+		RemoveFriendResponse(const bool isSuccessful, const std::string& friendName) : RemoveFriendResponse() {
+			this->isSuccessful = isSuccessful;
+			this->friendName = LUWString(friendName);
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -395,6 +423,14 @@ namespace ClientPackets {
 		uint8_t isFreeTrial{};
 
 		UpdateFriendNotify() : LUBitStream(ServiceType::CLIENT, MessageType::Client::UPDATE_FRIEND_NOTIFY) {}
+		// The friend friendName is in friendZone; receiverClone is the clone the receiver is in
+		UpdateFriendNotify(const uint8_t notifyType, const std::string& friendName, const LWOZONEID& friendZone, const LWOCLONEID receiverClone, const uint8_t isBestFriend)
+			: UpdateFriendNotify() {
+			this->notifyType = notifyType;
+			this->friendName = LUWString(friendName);
+			zoneID = LWOZONEID(friendZone.GetMapID(), friendZone.GetInstanceID(), friendZone.GetCloneID() == receiverClone ? 0 : friendZone.GetCloneID());
+			this->isBestFriend = isBestFriend;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -469,6 +505,10 @@ namespace ClientPackets {
 		LWOOBJID senderID{};
 
 		TeamInvite() : LUBitStream(ServiceType::CLIENT, MessageType::Client::TEAM_INVITE) {}
+		TeamInvite(const LUWString& senderName, const LWOOBJID senderID) : TeamInvite() {
+			this->senderName = senderName;
+			this->senderID = senderID;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -507,6 +547,16 @@ namespace ClientPackets {
 		std::u16string wsLeaderName; // u32 length
 
 		TeamInviteConfirm() : TeamGameMsg(MessageType::Game::TEAM_INVITE_CONFIRM) {}
+		TeamInviteConfirm(const bool leaderIsFreeTrial, const LWOOBJID leaderID, const LWOZONEID& leaderZoneID, const uint8_t lootFlag, const uint8_t numOfOtherPlayers, const uint8_t responseCode, const std::u16string& leaderName)
+			: TeamInviteConfirm() {
+			bLeaderIsFreeTrial = leaderIsFreeTrial;
+			i64LeaderID = leaderID;
+			i64LeaderZoneID = leaderZoneID;
+			ucLootFlag = lootFlag;
+			ucNumOfOtherPlayers = numOfOtherPlayers;
+			ucResponseCode = responseCode;
+			wsLeaderName = leaderName;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -520,6 +570,14 @@ namespace ClientPackets {
 		std::u16string wsLeaderName; // u32 length
 
 		TeamGetStatusResponse() : TeamGameMsg(MessageType::Game::TEAM_GET_STATUS_RESPONSE) {}
+		TeamGetStatusResponse(const LWOOBJID leaderID, const LWOZONEID& leaderZoneID, const uint8_t lootFlag, const uint8_t numOfOtherPlayers, const std::u16string& leaderName)
+			: TeamGetStatusResponse() {
+			i64LeaderID = leaderID;
+			i64LeaderZoneID = leaderZoneID;
+			ucLootFlag = lootFlag;
+			ucNumOfOtherPlayers = numOfOtherPlayers;
+			wsLeaderName = leaderName;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -528,6 +586,7 @@ namespace ClientPackets {
 		LWOOBJID i64PlayerID{};
 
 		TeamSetLeader() : TeamGameMsg(MessageType::Game::TEAM_SET_LEADER) {}
+		explicit TeamSetLeader(const LWOOBJID playerID) : TeamSetLeader() { i64PlayerID = playerID; }
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -543,6 +602,15 @@ namespace ClientPackets {
 		LWOZONEID zoneID{ 0, 0, 0 };
 
 		TeamAddPlayer() : TeamGameMsg(MessageType::Game::TEAM_ADD_PLAYER) {}
+		TeamAddPlayer(const bool isFreeTrial, const bool local, const bool noLootOnDeath, const LWOOBJID playerID, const std::u16string& playerName, const LWOZONEID& zoneID)
+			: TeamAddPlayer() {
+			bIsFreeTrial = isFreeTrial;
+			bLocal = local;
+			bNoLootOnDeath = noLootOnDeath;
+			i64PlayerID = playerID;
+			wsPlayerName = playerName;
+			this->zoneID = zoneID;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -557,6 +625,16 @@ namespace ClientPackets {
 		std::u16string wsPlayerName; // u32 length
 
 		TeamRemovePlayer() : TeamGameMsg(MessageType::Game::TEAM_REMOVE_PLAYER) {}
+		TeamRemovePlayer(const bool disband, const bool isKicked, const bool isLeaving, const bool local, const LWOOBJID leaderID, const LWOOBJID playerID, const std::u16string& playerName)
+			: TeamRemovePlayer() {
+			bDisband = disband;
+			bIsKicked = isKicked;
+			bIsLeaving = isLeaving;
+			bLocal = local;
+			i64LeaderID = leaderID;
+			i64PlayerID = playerID;
+			wsPlayerName = playerName;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -585,6 +663,10 @@ namespace ClientPackets {
 		LWOZONEID zoneID{}; // clone 0 when it's the receiver's clone
 
 		TeamSetOffWorldFlag() : TeamGameMsg(MessageType::Game::TEAM_SET_OFF_WORLD_FLAG) {}
+		TeamSetOffWorldFlag(const LWOOBJID playerID, const LWOZONEID& zoneID) : TeamSetOffWorldFlag() {
+			i64PlayerID = playerID;
+			this->zoneID = zoneID;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -747,6 +829,12 @@ namespace ClientPackets {
 		std::u16string lockedBy{};
 
 		SlashPushMapResponse() : LUBitStream(ServiceType::CLIENT, MessageType::Client::SLASH_PUSH_MAP_RESPONSE) {}
+		SlashPushMapResponse(const uint8_t result, const uint8_t fileType, const int32_t levelFileId, const std::u16string& lockedBy = {}) : SlashPushMapResponse() {
+			this->result = result;
+			this->fileType = fileType;
+			this->levelFileId = levelFileId;
+			this->lockedBy = lockedBy;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};

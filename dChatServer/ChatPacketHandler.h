@@ -16,6 +16,8 @@ enum class eAddFriendResponseType : uint8_t;
 namespace ChatPacketHandler {
 	// Sends msg to the world server `world`, which passes it on to the client of `target`
 	void SendRouted(const LWOOBJID target, const SystemAddress& world, const LUBitStream& msg, const bool broadcast = false);
+	// Sends msg to receiver's client, through their world server
+	void SendTo(const PlayerData& receiver, const LUBitStream& msg);
 
 	// Reads a player's friends from the database into their data, noting which are online; nothing is sent
 	void LoadFriends(PlayerData& player);
@@ -32,11 +34,4 @@ namespace ChatPacketHandler {
 	void HandleChatMessage(const ChatPackets::GeneralChatMessage& chatMessage, const SystemAddress& sysAddr);
 	void HandlePrivateChatMessage(const ChatPackets::PrivateChatMessage& chatMessage, const SystemAddress& sysAddr);
 	void OnAchievementNotify(ChatPackets::AchievementNotify& notify, const SystemAddress& sysAddr);
-
-	//FriendData is the player we're SENDING this stuff to. Player is the friend that changed state.
-	void SendFriendUpdate(const PlayerData& friendData, const PlayerData& playerData, uint8_t notifyType, uint8_t isBestFriend);
-	void SendPrivateChatMessage(const PlayerData& sender, const PlayerData& receiver, const PlayerData& routeTo, const LUWString& message, const eChatChannel channel, const eChatMessageResponseCode responseCode);
-	void SendFriendRequest(const PlayerData& receiver, const PlayerData& sender);
-	void SendFriendResponse(const PlayerData& receiver, const PlayerData& sender, eAddFriendResponseType responseCode, uint8_t isBestFriendsAlready = 0U, uint8_t isBestFriendRequest = 0U);
-	void SendRemoveFriend(const PlayerData& receiver, std::string& personToRemove, bool isSuccessful);
 };

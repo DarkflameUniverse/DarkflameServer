@@ -752,7 +752,7 @@ namespace {
 			// An empty address tells the world server there is no instance, the port is the reason
 			const auto failure = InstanceLimits::TransferFailure(Game::im->CheckNewInstance(zoneID));
 			LOG("No instance for transfer request %llu to zone %i %i", requestID, zoneID, zoneClone);
-			InstanceManager::SendTransferFailure({ requestID, static_cast<bool>(mythranShift), sysAddr, stamps }, zoneID, zoneClone, failure);
+			MasterPackets::SendTo(sysAddr, MasterPackets::RequestZoneTransferResponse::NoInstance(requestID, static_cast<bool>(mythranShift), zoneID, zoneClone, static_cast<uint16_t>(failure), stamps));
 			return;
 		}
 
@@ -914,7 +914,7 @@ namespace {
 
 		if (instance == nullptr) {
 			// No private zone has this password, the player is told the transfer failed
-			InstanceManager::SendTransferFailure({ requestID, static_cast<bool>(mythranShift), sysAddr, {} }, 0, 0, eTransferFailure::Other);
+			MasterPackets::SendTo(sysAddr, MasterPackets::RequestZoneTransferResponse::NoInstance(requestID, static_cast<bool>(mythranShift), 0, 0, static_cast<uint16_t>(eTransferFailure::Other), {}));
 			return;
 		}
 
