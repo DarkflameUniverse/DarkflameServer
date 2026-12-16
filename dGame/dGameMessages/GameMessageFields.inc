@@ -1542,7 +1542,8 @@ json ToJson(const GameMessages::CanUseJetPack& m) {
 	return j;
 }
 json ToJson(const GameMessages::TurnOffJetPack& m) {
-	return json::object();
+	json j = json::object();
+	return j;
 }
 json ToJson(const GameMessages::AddPlayerJetPackPad& m) {
 	json j = json::object();

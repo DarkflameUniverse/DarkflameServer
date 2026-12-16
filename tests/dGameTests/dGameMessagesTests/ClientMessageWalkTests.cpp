@@ -70,13 +70,14 @@ namespace {
 		REQUEST_PLATFORM_RESYNC, CLIENT_RAIL_MOVEMENT_READY, CANCEL_RAIL_MOVEMENT, PLAYER_RAIL_ARRIVED_NOTIFICATION,
 		REQUEST_RAIL_ACTIVATOR_STATE, DISMOUNT_COMPLETE, ACKNOWLEDGE_POSSESSION, TOGGLE_GHOST_REFERENCE_OVERRIDE,
 		SET_GHOST_REFERENCE_POSITION, MODIFY_GHOSTING_DISTANCE, GATE_RUSH_VEHICLE_HIT_GATE,
-		CHOICE_BUILD_SELECTION_CONFIRMED,
+		CHOICE_BUILD_SELECTION_CONFIRMED, JET_PACK_FLYING,
 	};
 
 	// Client messages the server reads and deliberately does nothing with: no component registers a handler, so
 	// they are taken (deserialized, checked) and dropped.
 	const std::set<MessageType::Game> kDeliberatelyDropped = {
 		MODIFY_GHOSTING_DISTANCE,
+		JET_PACK_FLYING, // the jetpack flight state: nothing on the server uses it
 	};
 
 	constexpr uint32_t kIdRange = 1u << 16;
