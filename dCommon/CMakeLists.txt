@@ -7,7 +7,6 @@ set(DCOMMON_SOURCES
 		"Diagnostics.cpp"
 		"TrafficStats.cpp"
 		"Profiler.cpp"
-		"Locale.cpp"
 		"Logger.cpp"
 		"Game.cpp"
 		"GeneralUtils.cpp"

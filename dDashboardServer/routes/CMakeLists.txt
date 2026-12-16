@@ -12,6 +12,7 @@ set(DASHBOARDROUTES_SOURCES
 	"AccountRoutes.cpp"
 	"ClientAssets.cpp"
 	"GameText.cpp"
+	"Locale.cpp"
 	"MaintenanceRoutes.cpp"
 	"ReportRoutes.cpp"
 	"EconomyPlaces.cpp"

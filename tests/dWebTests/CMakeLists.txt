@@ -40,6 +40,7 @@ set(DWEBTESTS_SOURCES
 	"ClientSysInfoViewTests.cpp"
 	"GameTextTests.cpp"
 	"${PROJECT_SOURCE_DIR}/dDashboardServer/routes/GameText.cpp"
+	"${PROJECT_SOURCE_DIR}/dDashboardServer/routes/Locale.cpp"
 	"${PROJECT_SOURCE_DIR}/dDashboardServer/routes/ClientSysInfoView.cpp"
 	"${PROJECT_SOURCE_DIR}/dDashboardServer/routes/ChatHistory.cpp"
 	"${PROJECT_SOURCE_DIR}/dDashboardServer/ai/ClaudeClient.cpp"
