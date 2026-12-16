@@ -28,6 +28,13 @@ namespace dpWorld {
 	void DetachEntity(dpEntity* entity);
 
 	dNavMesh* GetNavMesh();
+	// Replaces the zone's navmesh, which the world then owns (tests)
+	void SetNavMesh(dNavMesh* navMesh);
+
+	// use_detour_crowd (default on): the zone's navmesh gets a crowd the server-moved objects walk in
+	bool IsCrowdEnabled();
+	// Steps the zone's crowd (the world loop, before the objects update)
+	void UpdateCrowd(float deltaTime);
 
 	/**
 	 * A wall the server's movers (MovementAI) cannot walk through (see dpMovementBlocker). The entity stays owned by

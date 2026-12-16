@@ -566,6 +566,8 @@ int main(int argc, char** argv) {
 			Metrics::StartMeasurement(MetricVariable::UpdateEntities);
 			{
 				Profiler::Scope scope("Entities", Profiler::Phase::ENTITIES);
+				// The crowd moves first, so each moving object takes this frame's spot from its agent
+				dpWorld::UpdateCrowd(deltaTime);
 				Game::entityManager->UpdateEntities(deltaTime);
 			}
 			Metrics::EndMeasurement(MetricVariable::UpdateEntities);
