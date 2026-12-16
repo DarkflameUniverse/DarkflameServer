@@ -176,12 +176,12 @@ namespace RakNet {
 	}
 
 	template <>
-	inline void RakNet::BitStream::Write<std::string>(std::string value) {
+	inline void RakNet::BitStream::Write<std::string>(const std::string& value) {
 		this->WriteBits(reinterpret_cast<const unsigned char*>(value.data()), BYTES_TO_BITS(value.size()));
 	}
 
 	template <>
-	inline void RakNet::BitStream::Write<std::u16string>(std::u16string value) {
+	inline void RakNet::BitStream::Write<std::u16string>(const std::u16string& value) {
 		this->WriteBits(reinterpret_cast<const unsigned char*>(value.data()), BYTES_TO_BITS(value.size()) * sizeof(std::u16string::value_type));
 	}
 
@@ -198,14 +198,14 @@ namespace RakNet {
 	// A fixed-size string: its characters (cut at the size) and then zeros up to the size, written straight from the
 	// string without copying it again
 	template <>
-	inline void RakNet::BitStream::Write<LUString>(LUString value) {
+	inline void RakNet::BitStream::Write<LUString>(const LUString& value) {
 		const auto length = std::min<size_t>(value.string.size(), value.size);
 		this->WriteBits(reinterpret_cast<const unsigned char*>(value.string.data()), BYTES_TO_BITS(length));
 		WriteZeroBytes(*this, value.size - length);
 	}
 
 	template <>
-	inline void RakNet::BitStream::Write<LUWString>(LUWString value) {
+	inline void RakNet::BitStream::Write<LUWString>(const LUWString& value) {
 		const auto length = std::min<size_t>(value.string.size(), value.size);
 		this->WriteBits(reinterpret_cast<const unsigned char*>(value.string.data()), BYTES_TO_BITS(length) * sizeof(std::u16string::value_type));
 		WriteZeroBytes(*this, (value.size - length) * sizeof(std::u16string::value_type));
