@@ -101,16 +101,6 @@ namespace {
 		if (g_Active) SendStatus(g_Active->order.migrationId, g_Active->order.targetInstance, state, g_Active->moved, g_Active->failed, remaining, message);
 	}
 
-	// LocalizedAnnouncementServerToSingleClient: the client looks both strings up in its locale (falling back to
-	// the text itself) and shows the announcement popup, like its own instance-lock warning did in live
-	void SendLocalizedAnnouncement(Entity* player, const std::u16string& body, const std::u16string& title) {
-		GameMessages::LocalizedAnnouncementServerToSingleClient announcement;
-		announcement.target = player->GetObjectID();
-		announcement.body = body;
-		announcement.title = title;
-		announcement.SendToClient(player->GetSystemAddress());
-	}
-
 	// Character selection has users but no player entities
 	bool IsCharacterSelect() {
 		return Game::server->GetZoneID() == 0;
@@ -292,8 +282,15 @@ void WorldMigration::HandleOrder(const MigratePlayersOrder& order) {
 	LOG("Migration %u: moving everyone to %s:%u (zone %u instance %u) in %u s", order.migrationId, order.targetIp.c_str(), order.targetPort,
 		order.targetZone, order.targetInstance, order.warnSeconds);
 	if (order.warnSeconds > 0) {
+		// The client looks both strings up in its locale (falling back to the text itself) and shows the
+		// announcement popup, like its own instance-lock warning did in live
+		GameMessages::LocalizedAnnouncementServerToSingleClient announcement;
+		announcement.body = u"UI_INSTANCE_LOCKED_ANNOUNCE_BODY";
+		announcement.title = u"UI_INSTANCE_LOCKED_ANNOUNCE_TITLE";
 		for (auto* player : PlayerManager::GetAllPlayers()) {
-			if (player) SendLocalizedAnnouncement(player, u"UI_INSTANCE_LOCKED_ANNOUNCE_BODY", u"UI_INSTANCE_LOCKED_ANNOUNCE_TITLE");
+			if (!player) continue;
+			announcement.target = player->GetObjectID();
+			announcement.SendToClient(player->GetSystemAddress());
 		}
 	}
 }
@@ -408,12 +405,6 @@ void WorldMigration::KeepClientPlayer(Entity* player, const bool keep) {
 	if (auto* characterComponent = player->GetComponent<CharacterComponent>()) characterComponent->SetKeepClientScene(keep);
 }
 
-void WorldMigration::WritePlayerLoaded(RakNet::BitStream& stream, const LWOOBJID playerId) {
-	GameMessages::PlayerLoaded loaded;
-	loaded.playerID = playerId;
-	loaded.Serialize(stream);
-}
-
 void WorldMigration::OnSeamlessArrival(Entity* player) {
 	if (!player) return;
 	const auto playerId = player->GetObjectID();
@@ -424,8 +415,11 @@ void WorldMigration::OnSeamlessArrival(Entity* player) {
 	player->AddCallbackTimer(SEAMLESS_LOADED_FALLBACK_SECONDS, [playerId, sysAddr]() {
 		if (!g_Carried.contains(playerId) || !Game::entityManager->GetEntity(playerId)) return;
 		LOG("Player %llu sent no PlayerLoaded after arriving without a reload, running it for them", playerId);
+		// The PlayerLoaded the client would have sent
+		GameMessages::PlayerLoaded loaded;
+		loaded.playerID = playerId;
 		RakNet::BitStream stream;
-		WritePlayerLoaded(stream, playerId);
+		loaded.Serialize(stream);
 		GameMessageHandler::HandleMessage(stream, sysAddr, playerId, MessageType::Game::PLAYER_LOADED);
 	});
 }
