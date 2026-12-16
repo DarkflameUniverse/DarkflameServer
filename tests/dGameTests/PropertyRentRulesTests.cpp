@@ -146,3 +146,44 @@ TEST(PropertyRentRulesTests, DayOfMonth) {
 	EXPECT_EQ(DayOfMonth(0), 0u);
 	EXPECT_EQ(DayOfMonth(-5), 0u);
 }
+
+namespace {
+	// How the 1.10.64 client reads the plaque's rent: a periodType of 1 to 7 is lapsed once rentDueDate has passed,
+	// one above 7 always, and 0 never
+	bool ClientShowsLapsed(const PlaqueRent& plaque, const int64_t now) {
+		if (plaque.periodType == 0) return false;
+		if (plaque.periodType < 0 || plaque.periodType > 7) return true;
+		return plaque.rentDueDate < now;
+	}
+}
+
+// Rent off or a free world: the plaque gets a free property, which the client never shows as lapsed (a rented
+// Headspace and an NS property were shown as not rented when their template's period went with no due date)
+TEST(PropertyRentRulesTests, PlaqueRentWithoutRentIsFree) {
+	constexpr int64_t now = 1797445864;
+	EXPECT_EQ(ForPlaque(std::nullopt, true, 0), PlaqueRent{});
+	EXPECT_EQ(ForPlaque(std::nullopt, false, 0), PlaqueRent{});
+	EXPECT_EQ(ForPlaque(Rate{ 0, 30 * DAY, 0 }, true, 0), PlaqueRent{});
+	EXPECT_FALSE(ClientShowsLapsed(ForPlaque(std::nullopt, true, 0), now));
+}
+
+TEST(PropertyRentRulesTests, PlaqueRentUnderRent) {
+	constexpr int64_t now = 1797445864;
+	// Headspace: 1 coin each 29999 days
+	const auto headspace = TemplateRate(1, 29999, 1);
+	EXPECT_EQ(ForPlaque(headspace, false, 0), (PlaqueRent{ 1, 29999, 1, 0 }));
+	EXPECT_EQ(ForPlaque(headspace, true, now + DAY), (PlaqueRent{ 1, 29999, 1, now + DAY }));
+	EXPECT_FALSE(ClientShowsLapsed(ForPlaque(headspace, true, now + DAY), now));
+	// A property world: 1000 coins a month
+	const auto monthly = TemplateRate(1000, 1, 6);
+	EXPECT_EQ(ForPlaque(monthly, true, now + DAY), (PlaqueRent{ 1000, 1, 6, now + DAY }));
+	// Its due date has passed: lapsed, as the server's own rule has it
+	EXPECT_TRUE(ClientShowsLapsed(ForPlaque(monthly, true, now - 1), now));
+	EXPECT_TRUE(IsExpired(monthly, now - 1, now));
+	// Rented while rent was off: no due date yet, so not lapsed (the server doesn't expire it either)
+	EXPECT_EQ(ForPlaque(monthly, true, 0), (PlaqueRent{ 1000, 1, 0, 0 }));
+	EXPECT_FALSE(ClientShowsLapsed(ForPlaque(monthly, true, 0), now));
+	EXPECT_FALSE(IsExpired(monthly, 0, now));
+	// The dashboard's period, in days
+	EXPECT_EQ(ForPlaque(Rate{ 50, 7 * DAY, 0 }, false, 0), (PlaqueRent{ 50, 7, 1, 0 }));
+}
