@@ -836,9 +836,11 @@ bool SkillComponent::MsgStartSkill(GameMessages::NetGameMsgEvent<GameMessages::S
 	if (Game::server->GetZoneID() == 1302) return true;
 
 	if (success) {
-		// Echo the cast to every other client
+		// Echo the cast to every other client. A mount's cast (e.g. one its animation fires) comes from its rider's
+		// client, which already plays it: leave out the client that sent it, not the caster's own address (a mount has
+		// none), as the sync echo does
 		auto echoStartSkill = cast.MakeEcho(m_Parent->GetObjectID());
-		echoStartSkill.BroadcastExcept(m_Parent->GetSystemAddress());
+		echoStartSkill.BroadcastExcept(event.IsFromClient() ? event.sysAddr : m_Parent->GetSystemAddress());
 	}
 	return true;
 }

@@ -229,6 +229,19 @@ TEST_F(SkillReceivedTests, StartSkillForTheVehicleThePlayerPossessesIsHandled) {
 	EXPECT_TRUE(vehicle->GetComponent<SkillComponent>()->IsSkillPending(5));
 }
 
+// A cast by the mount the player rides comes from the rider's client, so its echo goes to every client but that one
+TEST_F(SkillReceivedTests, AMountsCastIsEchoedToEveryClientButItsRiders) {
+	const auto sent = Capture([&] { EXPECT_TRUE(Deliver(Start(5), *vehicle, player.get())); });
+	size_t echoes = 0;
+	for (const auto& packet : sent) {
+		if (SentGameMessages<GameMessages::EchoStartSkill>({ packet }).empty()) continue;
+		++echoes;
+		EXPECT_TRUE(packet.broadcast);
+		EXPECT_EQ(packet.sysAddr, ClientAddress());
+	}
+	EXPECT_EQ(echoes, 1u);
+}
+
 TEST_F(SkillReceivedTests, StartSkillFromAnotherPlayerOrForAnotherObjectDoesNothing) {
 	auto sent = Capture([&] { EXPECT_FALSE(Deliver(Start(5), *player, other.get())); });
 	EXPECT_FALSE(skills->IsSkillPending(5));
