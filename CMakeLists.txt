@@ -248,6 +248,7 @@ include_directories(
 	"dNavigation"
 
 	"dNet"
+	"dNet/dEnums"
 
 	"dWeb"
 
