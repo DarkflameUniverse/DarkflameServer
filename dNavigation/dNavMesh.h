@@ -35,6 +35,8 @@ public:
 	static constexpr float CROWD_MAX_AGENT_RADIUS = 6.0f;
 	bool InitCrowd(int32_t maxAgents = CROWD_MAX_AGENTS, float maxAgentRadius = CROWD_MAX_AGENT_RADIUS);
 	bool HasCrowd() const { return m_Crowd != nullptr; }
+	// Tells this crowd from earlier ones (0: none), so an agent index is never used in a crowd it is not in
+	uint32_t GetCrowdId() const { return m_CrowdId; }
 	// Moves every agent one step (the zone's update, before the objects read their agents)
 	void UpdateCrowd(float deltaTime);
 	int32_t GetCrowdAgentCount() const;
@@ -77,5 +79,6 @@ private:
 	dtNavMeshQuery* m_NavQuery = nullptr;
 	dtCrowd* m_Crowd = nullptr;
 	float m_CrowdMaxRadius = CROWD_MAX_AGENT_RADIUS;
+	uint32_t m_CrowdId = 0;
 	uint8_t m_NavMeshDrawFlags;
 };

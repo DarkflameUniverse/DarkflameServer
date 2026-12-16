@@ -51,6 +51,21 @@ namespace {
 
 	// The client's gravity when WorldConfig has none
 	constexpr float DEFAULT_GRAVITY = 9.8f;
+
+	// Each LOT's crowd agent radius and height
+	std::map<LOT, std::pair<float, float>> m_CrowdShapeCache;
+	constexpr float DEFAULT_CROWD_RADIUS = 0.5f;
+	constexpr float DEFAULT_CROWD_HEIGHT = 2.0f;
+	// How long an object waits before asking the crowd for an agent again when the navmesh had no room or no spot
+	constexpr float CROWD_RETRY_DELAY = 5.0f;
+	// A standing object's agent further than this from it (pushed, or the object was moved) is put back on it
+	constexpr float CROWD_RESYNC_DISTANCE = 0.1f;
+
+	float Distance2D(const NiPoint3& a, const NiPoint3& b) {
+		const float dx = a.x - b.x;
+		const float dz = a.z - b.z;
+		return std::sqrt(dx * dx + dz * dz);
+	}
 }
 
 MovementAIComponent::MovementAIComponent(Entity* parent, const int32_t componentID, MovementAIInfo info) : Component(parent, componentID) {
@@ -87,6 +102,91 @@ MovementAIComponent::MovementAIComponent(Entity* parent, const int32_t component
 	m_IsBounced = false;
 
 	RegisterMsg(&MovementAIComponent::OnGetObjectReportInfo);
+}
+
+MovementAIComponent::~MovementAIComponent() {
+	if (auto* const navMesh = GetCrowdNavMesh()) navMesh->RemoveAgent(m_CrowdAgent);
+}
+
+dNavMesh* MovementAIComponent::GetCrowdNavMesh() const {
+	if (m_CrowdAgent < 0) return nullptr;
+	auto* const navMesh = dpWorld::GetNavMesh();
+	if (!navMesh || !navMesh->HasCrowd() || navMesh->GetCrowdId() != m_CrowdId) return nullptr;
+	return navMesh;
+}
+
+void MovementAIComponent::DropCrowdAgent() {
+	if (auto* const navMesh = GetCrowdNavMesh()) navMesh->RemoveAgent(m_CrowdAgent);
+	m_CrowdAgent = -1;
+	m_CrowdId = 0;
+	if (!m_CrowdMoving) return;
+	// Walks the rest alone
+	m_CrowdMoving = false;
+	SetDestination(m_CrowdTarget);
+}
+
+void MovementAIComponent::UpdateCrowdAgent(const float deltaTime) {
+	auto* const navMesh = dpWorld::GetNavMesh();
+	const bool hasCrowd = navMesh && navMesh->HasCrowd();
+	// The agent's crowd is gone (another navmesh): it went with it
+	if (m_CrowdAgent >= 0 && !GetCrowdNavMesh()) {
+		m_CrowdAgent = -1;
+		DropCrowdAgent();
+	}
+	if (!hasCrowd) return;
+
+	// A smashed object is no obstacle; it gets an agent again once it is back
+	const auto* const destroyable = m_Parent->GetComponent<DestroyableComponent>();
+	if (destroyable && destroyable->GetIsDead()) {
+		if (m_CrowdAgent >= 0) DropCrowdAgent();
+		return;
+	}
+
+	const auto& position = m_Parent->GetPosition();
+	if (m_CrowdAgent < 0) {
+		if (m_CrowdRetryTimer > 0.0f) {
+			m_CrowdRetryTimer -= deltaTime;
+			return;
+		}
+		const auto [radius, height] = GetCrowdShape(m_Parent->GetLOT());
+		dNavAgentParams params;
+		params.radius = radius;
+		params.height = height;
+		params.maxSpeed = 0.0f;
+		params.maxAcceleration = 0.0f;
+		m_CrowdAgent = navMesh->AddAgent(position, params);
+		if (m_CrowdAgent < 0) {
+			m_CrowdRetryTimer = CROWD_RETRY_DELAY;
+			return;
+		}
+		m_CrowdId = navMesh->GetCrowdId();
+	}
+
+	// Standing, or moved by something else than the crowd: the agent stays where the object is
+	if (!m_CrowdMoving || m_Paused || IsKnockedBack() || m_PullingToPoint) {
+		if (Distance2D(navMesh->GetAgentPosition(m_CrowdAgent), position) > CROWD_RESYNC_DISTANCE && !navMesh->TeleportAgent(m_CrowdAgent, position)) {
+			// Off the navmesh: no agent until it is back on it
+			DropCrowdAgent();
+			m_CrowdRetryTimer = CROWD_RETRY_DELAY;
+		}
+	}
+}
+
+std::pair<float, float> MovementAIComponent::GetCrowdShape(const LOT lot) {
+	const auto it = m_CrowdShapeCache.find(lot);
+	if (it != m_CrowdShapeCache.end()) return it->second;
+
+	auto* const componentRegistryTable = CDClientManager::GetTable<CDComponentsRegistryTable>();
+	auto* const physicsComponentTable = CDClientManager::GetTable<CDPhysicsComponentTable>();
+	auto componentID = componentRegistryTable->GetByIDAndType(lot, eReplicaComponentType::CONTROLLABLE_PHYSICS, -1);
+	if (componentID == -1) componentID = componentRegistryTable->GetByIDAndType(lot, eReplicaComponentType::SIMPLE_PHYSICS, -1);
+	const auto* const physicsComponent = componentID == -1 ? nullptr : physicsComponentTable->GetByID(componentID);
+
+	std::pair<float, float> shape{ DEFAULT_CROWD_RADIUS, DEFAULT_CROWD_HEIGHT };
+	if (physicsComponent && physicsComponent->playerRadius > 0.0f) shape.first = physicsComponent->playerRadius;
+	if (physicsComponent && physicsComponent->playerHeight > 0.0f) shape.second = physicsComponent->playerHeight;
+	m_CrowdShapeCache[lot] = shape;
+	return shape;
 }
 
 // The level config: the attached path
@@ -172,6 +272,8 @@ void MovementAIComponent::Resume() {
 }
 
 void MovementAIComponent::Run(const float deltaTime) {
+	UpdateCrowdAgent(deltaTime);
+
 	if (IsKnockedBack()) {
 		UpdateKnockback(deltaTime);
 		return;

@@ -310,9 +310,12 @@ bool dNavMesh::InitCrowd(const int32_t maxAgents, const float maxAgentRadius) {
 	if (!m_NavMesh || m_Crowd) return m_Crowd != nullptr;
 	m_Crowd = dtAllocCrowd();
 	m_CrowdMaxRadius = maxAgentRadius;
+	static uint32_t lastCrowdId = 0;
+	m_CrowdId = ++lastCrowdId;
 	if (!m_Crowd || !m_Crowd->init(maxAgents, maxAgentRadius, m_NavMesh)) {
 		if (m_Crowd) dtFreeCrowd(m_Crowd);
 		m_Crowd = nullptr;
+		m_CrowdId = 0;
 		LOG("Failed to make the navmesh crowd");
 		return false;
 	}

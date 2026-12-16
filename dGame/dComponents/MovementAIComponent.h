@@ -35,6 +35,7 @@ namespace GameMessages {
 }
 
 class ControllablePhysicsComponent;
+class dNavMesh;
 class BaseCombatAIComponent;
 
 struct Path;
@@ -83,6 +84,7 @@ public:
 	static void Allocator(Entity& entity, ObjectLoadState& state);
 
 	MovementAIComponent(Entity* parentEntity, const int32_t componentID, MovementAIInfo info);
+	~MovementAIComponent() override;
 
 	void LoadDataFromTemplate() override;
 	void LoadConfigData() override;
@@ -346,7 +348,20 @@ public:
 	 * Returns whether this entity is flying from a knockback
 	 */
 	bool IsKnockedBack() const { return m_Knockback.IsActive(); }
+
+	// The object's agent in its zone's navmesh crowd (-1: none, it moves alone along its own path)
+	int32_t GetCrowdAgent() const { return m_CrowdAgent; }
+	// Size of the object's crowd agent: the radius and height of its physics (PhysicsComponent playerRadius and
+	// playerHeight, 0.5 and 2 without them)
+	static std::pair<float, float> GetCrowdShape(LOT lot);
 private:
+	// Gives the object an agent in the zone's crowd when there is one and it has none (not while dead, and not
+	// again for a while after the navmesh had no room or no spot for it); removes it while the object is dead
+	void UpdateCrowdAgent(float deltaTime);
+	// Forgets the agent (the crowd is gone, or the object died); a crowd move goes on alone
+	void DropCrowdAgent();
+	// The crowd's navmesh, when this object has an agent in it
+	dNavMesh* GetCrowdNavMesh() const;
 
 	/**
 	 * Moves the entity along its knockback arc, landing it when it reaches the ground
@@ -543,6 +558,15 @@ private:
 	 * A destination set while flying, walked to after landing
 	 */
 	std::optional<NiPoint3> m_DestinationAfterKnockback;
+
+	// The agent in the zone's crowd, and which crowd it is in (-1: none)
+	int32_t m_CrowdAgent{ -1 };
+	uint32_t m_CrowdId{ 0 };
+	// Waits before trying to add an agent again after the navmesh had no room or no spot for it
+	float m_CrowdRetryTimer{ 0.0f };
+	// The crowd walks the object to m_CrowdTarget (false: it stands, or moves alone)
+	bool m_CrowdMoving{ false };
+	NiPoint3 m_CrowdTarget{};
 };
 
 #endif // MOVEMENTAICOMPONENT_H
