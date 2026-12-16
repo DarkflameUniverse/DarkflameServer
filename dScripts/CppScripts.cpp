@@ -107,6 +107,8 @@
 #include "PetFromDigServer.h"
 #include "PetFromObjectServer.h"
 #include "DamagingPets.h"
+#include "YrkNpcOnTimer.h"
+#include "NpDirtDropObject.h"
 #include "SpawnGryphonServer.h"
 
 // GF Scripts
@@ -578,6 +580,8 @@ namespace {
 		{"scripts\\02_server\\Pets\\L_PET_FROM_DIG_SERVER.lua", []() {return new PetFromDigServer();}},
 		{"scripts\\02_server\\Pets\\L_PET_FROM_OBJECT_SERVER.lua", []() {return new PetFromObjectServer();}},
 		{"scripts\\02_server\\Pets\\L_DAMAGING_PET.lua", []() {return new DamagingPets();}},
+		{"scripts\\ai\\YRK\\L_YRK_NPC_ON_TIMER.lua", []() {return new YrkNpcOnTimer();}},
+		{"scripts\\ai\\NP\\L_NP_DIRTDROP_OBJECT.lua", []() {return new NpDirtDropObject();}},
 		{"scripts\\02_server\\Map\\PR\\L_SPAWN_GRYPHON_SERVER.lua", []() {return new SpawnGryphonServer();}},
 
 		//FV

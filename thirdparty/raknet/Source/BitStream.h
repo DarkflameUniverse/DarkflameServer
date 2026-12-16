@@ -31,6 +31,7 @@
 #include <assert.h>
 #include <math.h>
 #include <float.h>
+#include <type_traits>
 
 #ifdef _MSC_VER
 #pragma warning( push )
@@ -184,8 +185,9 @@ namespace RakNet
 
 		/// Write any integral type to a bitstream.  Undefine __BITSTREAM_NATIVE_END if you need endian swapping.
 		/// \param[in] var The value to write
+		/// Takes the value by reference (DLU): writing a string or another large value does not copy it first
 		template <class templateType>
-			void Write(templateType var);
+			void Write(const templateType& var);
 
 		/// Write the dereferenced pointer to any integral type to a bitstream.  Undefine __BITSTREAM_NATIVE_END if you need endian swapping.
 		/// \param[in] var The value to write
@@ -521,30 +523,30 @@ namespace RakNet
 		/// Write a bool to a bitstream
 		/// \param[in] var The value to write
 		template <>
-			void Write(bool var);
+			void Write(const bool& var);
 
 		/// Write a systemAddress to a bitstream
 		/// \param[in] var The value to write
 		template <>
-			void Write(SystemAddress var);
+			void Write(const SystemAddress& var);
 
 		/// Write an networkID to a bitstream
 		/// \param[in] var The value to write
 		template <>
-			void Write(NetworkID var);
+			void Write(const NetworkID& var);
 
 		/// Write a string to a bitstream
 		/// \param[in] var The value to write
 		template <>
-			void Write(const char* var);
+			void Write(const char* const& var);
 		template <>
-			void Write(const unsigned char* var);
+			void Write(const unsigned char* const& var);
 		template <>
-			void Write(char* var);
+			void Write(char* const& var);
 		template <>
-			void Write(unsigned char* var);
+			void Write(unsigned char* const& var);
 		template <>
-			void Write(RakString var);
+			void Write(const RakString& var);
 
 		/// Write a systemAddress.  If the current value is different from the last value
 		/// the current value will be written.  Otherwise, a single bit will be written
@@ -821,8 +823,10 @@ namespace RakNet
 		}
 
 	template <class templateType>
-		inline void BitStream::Write(templateType var)
+		inline void BitStream::Write(const templateType& var)
 	{
+		// An array would be written as its bytes; by value it was a pointer (a string). Write a pointer explicitly.
+		static_assert(!std::is_array<templateType>::value, "BitStream::Write of an array: pass a pointer or a size");
 #ifdef _MSC_VER
 #pragma warning(disable:4127)   // conditional expression is constant
 #endif
@@ -869,7 +873,7 @@ namespace RakNet
 	/// Write a bool to a bitstream
 	/// \param[in] var The value to write
 	template <>
-		inline void BitStream::Write(bool var)
+		inline void BitStream::Write(const bool& var)
 	{
 		if ( var )
 			Write1();
@@ -880,7 +884,7 @@ namespace RakNet
 	/// Write a systemAddress to a bitstream
 	/// \param[in] var The value to write
 	template <>
-		inline void BitStream::Write(SystemAddress var)
+		inline void BitStream::Write(const SystemAddress& var)
 	{
 	//	Write(var.binaryAddress);
 		WriteBits( ( unsigned char* ) & var.binaryAddress, sizeof(var.binaryAddress) * 8, true ); 
@@ -890,7 +894,7 @@ namespace RakNet
 	/// Write an networkID to a bitstream
 	/// \param[in] var The value to write
 	template <>
-		inline void BitStream::Write(NetworkID var)
+		inline void BitStream::Write(const NetworkID& var)
 	{
 		if (NetworkID::IsPeerToPeerMode()) // Use the function rather than directly access the member or DLL users will get an undefined external error
 			Write(var.systemAddress);
@@ -900,27 +904,27 @@ namespace RakNet
 	/// Write a string to a bitstream
 	/// \param[in] var The value to write
 	template <>
-		inline void BitStream::Write(RakString var)
+		inline void BitStream::Write(const RakString& var)
 	{
-		var.Serialize(this);
+		const_cast<RakString&>(var).Serialize(this);
 	}
 	template <>
-		inline void BitStream::Write(const char * var)
+		inline void BitStream::Write(const char * const& var)
 	{
 		RakString::Serialize(var, this);
 	}
 	template <>
-		inline void BitStream::Write(const unsigned char * var)
+		inline void BitStream::Write(const unsigned char * const& var)
 	{
 		Write((const char*)var);
 	}
 	template <>
-		inline void BitStream::Write(char * var)
+		inline void BitStream::Write(char * const& var)
 	{
 		Write((const char*)var);
 	}
 	template <>
-		inline void BitStream::Write(unsigned char * var)
+		inline void BitStream::Write(unsigned char * const& var)
 	{
 		Write((const char*)var);
 	}

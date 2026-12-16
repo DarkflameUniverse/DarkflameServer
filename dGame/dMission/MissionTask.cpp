@@ -1,6 +1,7 @@
 #include <sstream>
 
 #include "MissionTask.h"
+#include "FlagComponent.h"
 
 #include "Game.h"
 #include "Logger.h"
@@ -140,6 +141,17 @@ std::vector<uint32_t> MissionTask::GetAllTargets() const {
 	targets.push_back(GetTarget());
 
 	return targets;
+}
+
+void MissionTask::RecountFlags(const FlagComponent& flags) {
+	uint32_t count = 0;
+	// Each flag once: a target that is also in the target group is one flag
+	for (const auto flag : GetDistinctTargets()) {
+		if (flags.GetFlag(flag)) count++;
+	}
+	// A first parameter of 1 keeps the progress already made: the count can raise it but not lower it
+	if (!parameters.empty() && parameters[0] == 1) count = std::max(count, progress);
+	SetProgress(count, false);
 }
 
 std::vector<uint32_t> MissionTask::GetDistinctTargets() const {

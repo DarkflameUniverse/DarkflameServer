@@ -75,7 +75,11 @@ namespace ChatFilterWords {
 		uint32_t position{};
 		uint32_t length{};
 		std::string word;
+		// The length without the punctuation (! ? ; . ,) at its end: live's rejected spans left that out
+		uint32_t spanLength{};
 	};
+
+	inline bool IsStrippedPunctuation(char c) { return c == '!' || c == '?' || c == ';' || c == '.' || c == ','; }
 
 	// A message split at each space, the way the filter checks it: two spaces in a row give an empty piece, a trailing space none
 	inline std::vector<Token> Tokenize(std::string_view message) {
@@ -84,7 +88,9 @@ namespace ChatFilterWords {
 		while (start < message.size()) {
 			auto end = message.find(' ', start);
 			if (end == std::string_view::npos) end = message.size();
-			tokens.push_back({ static_cast<uint32_t>(start), static_cast<uint32_t>(end - start), NormalizeWord(std::string(message.substr(start, end - start))) });
+			auto spanEnd = end;
+			while (spanEnd > start && IsStrippedPunctuation(message[spanEnd - 1])) spanEnd--;
+			tokens.push_back({ static_cast<uint32_t>(start), static_cast<uint32_t>(end - start), NormalizeWord(std::string(message.substr(start, end - start))), static_cast<uint32_t>(spanEnd - start) });
 			start = end + 1;
 		}
 		return tokens;
@@ -175,7 +181,7 @@ namespace ChatFilterWords {
 		for (const auto& match : matches) {
 			const auto& first = tokens[match.first];
 			const auto& last = tokens[match.last];
-			bad.emplace(static_cast<uint8_t>(first.position), static_cast<uint8_t>(last.position + last.length - first.position));
+			bad.emplace(static_cast<uint8_t>(first.position), static_cast<uint8_t>(last.position + last.spanLength - first.position));
 			for (size_t i = match.first; i <= match.last; i++) covered[i] = true;
 		}
 
@@ -192,10 +198,11 @@ namespace ChatFilterWords {
 				for (const auto& match : allowed) for (size_t i = match.first; i <= match.last; i++) covered[i] = true;
 			}
 			for (size_t i = 0; i < tokens.size(); i++) {
-				if (covered[i]) continue;
+				// A piece with no word (only punctuation, or the gap of two spaces) has nothing to reject
+				if (covered[i] || tokens[i].word.empty()) continue;
 				const auto hash = Hash(tokens[i].word);
 				if (!lists.approved.hashes.contains(hash) && !lists.customAllowed.hashes.contains(hash)) {
-					bad.emplace(static_cast<uint8_t>(tokens[i].position), static_cast<uint8_t>(tokens[i].length));
+					bad.emplace(static_cast<uint8_t>(tokens[i].position), static_cast<uint8_t>(tokens[i].spanLength));
 				}
 			}
 		}

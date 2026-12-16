@@ -62,6 +62,7 @@ private:
 	void DeleteCharacter(const LWOOBJID characterId) override;
 	void SetCharacterName(const LWOOBJID characterId, const std::string_view name) override;
 	void SetPendingCharacterName(const LWOOBJID characterId, const std::string_view name) override;
+	void RejectPendingCharacterName(const LWOOBJID characterId) override;
 	void UpdateLastLoggedInCharacter(const LWOOBJID characterId) override;
 	void SetPetNameModerationStatus(const LWOOBJID& petId, const IPetNames::Info& info) override;
 	std::optional<IPetNames::Info> GetPetNameInfo(const LWOOBJID& petId) override;

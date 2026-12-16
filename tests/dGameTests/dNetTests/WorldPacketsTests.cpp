@@ -477,6 +477,29 @@ TEST_F(WorldPacketsTests, CharacterListMatchesLegacy) {
 	}
 }
 
+// A rejected name: the character list entry's requires-rename byte is 1, and it is the only byte that changes, so the
+// client asks for a new name at character select
+TEST_F(WorldPacketsTests, CharacterListMarksARejectedName) {
+	const auto bytes = [](const bool rejected) {
+		ClientPackets::CharacterListResponse packet;
+		auto& entry = packet.characters.emplace_back();
+		entry.objectID = 1152921508901814000;
+		entry.name = LUWString(std::string("RandomName"));
+		entry.nameRejected = rejected;
+		RakNet::BitStream stream;
+		packet.WritePacket(stream);
+		return std::vector<uint8_t>(stream.GetData(), stream.GetData() + stream.GetNumberOfBytesUsed());
+	};
+	const auto accepted = bytes(false);
+	const auto rejected = bytes(true);
+	ASSERT_EQ(accepted.size(), rejected.size());
+	std::vector<size_t> changed;
+	for (size_t i = 0; i < accepted.size(); i++) if (accepted[i] != rejected[i]) changed.push_back(i);
+	ASSERT_EQ(changed.size(), 1u);
+	EXPECT_EQ(accepted[changed[0]], 0);
+	EXPECT_EQ(rejected[changed[0]], 1);
+}
+
 // ---- Client -> server ----
 
 TEST_F(WorldPacketsTests, ValidationMatchesLegacy) {

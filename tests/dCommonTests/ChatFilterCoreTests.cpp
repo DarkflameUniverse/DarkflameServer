@@ -97,7 +97,7 @@ namespace {
 TEST(ChatFilterCoreTest, BlockedWordFromFileIsStopped) {
 	const auto lists = FreeChatLists("badword\n");
 	EXPECT_EQ(CheckMessage("hello badword there", false, lists), (Spans{ { 6, 7 } }));
-	EXPECT_EQ(CheckMessage("hello BadWord!", false, lists), (Spans{ { 6, 8 } }));
+	EXPECT_EQ(CheckMessage("hello BadWord!", false, lists), (Spans{ { 6, 7 } }));
 	EXPECT_TRUE(CheckMessage("hello there", false, lists).empty());
 	// Whitelist chat doesn't use the block list: the word is simply not allowed there
 	EXPECT_EQ(CheckMessage("hello badword", true, lists), (Spans{ { 6, 7 } }));
@@ -117,11 +117,11 @@ TEST(ChatFilterCoreTest, PhrasesAtStartMiddleEnd) {
 
 TEST(ChatFilterCoreTest, PhrasesWithExtraSpacesAndPunctuation) {
 	const auto lists = FreeChatLists("bad phrase\n");
-	// Two spaces: the span covers both words and the gap
-	EXPECT_EQ(CheckMessage("hi  Bad  Phrase!", false, lists), (Spans{ { 4, 12 } }));
+	// Two spaces: the span covers both words and the gap, not the punctuation at the end (as live's spans)
+	EXPECT_EQ(CheckMessage("hi  Bad  Phrase!", false, lists), (Spans{ { 4, 11 } }));
 	// A piece that is only punctuation is skipped
 	EXPECT_EQ(CheckMessage("bad ... phrase", false, lists), (Spans{ { 0, 14 } }));
-	EXPECT_EQ(CheckMessage("bad, phrase.", false, lists), (Spans{ { 0, 12 } }));
+	EXPECT_EQ(CheckMessage("bad, phrase.", false, lists), (Spans{ { 0, 11 } }));
 }
 
 TEST(ChatFilterCoreTest, PhrasesOverlapWithWords) {
@@ -185,4 +185,19 @@ TEST(ChatFilterCoreTest, ShippedBlockListIsPortable) {
 	lists.denied = parsed.list;
 	EXPECT_EQ(CheckMessage("what crap", false, lists), (Spans{ { 5, 4 } }));
 	EXPECT_TRUE(CheckMessage("hello there", false, lists).empty());
+}
+
+// Live's rejected spans in whitelist chat: the word only, not the punctuation after it; a piece with no word (only
+// punctuation, or two spaces) is not rejected; any case
+TEST(ChatFilterCoreTest, WhitelistSpansLeaveOutTrailingPunctuation) {
+	Lists lists;
+	lists.approved = dChatFilterDCF::AllowListFromText("hello\nsorry\nwhat's\n");
+	EXPECT_TRUE(CheckMessage("SORRY.", true, lists).empty());
+	EXPECT_TRUE(CheckMessage("what's", true, lists).empty());
+	EXPECT_EQ(CheckMessage("hello thoug.", true, lists), (Spans{ { 6, 5 } }));
+	EXPECT_EQ(CheckMessage("helo?!", true, lists), (Spans{ { 0, 4 } }));
+	EXPECT_TRUE(CheckMessage("hello ... sorry", true, lists).empty());
+	EXPECT_TRUE(CheckMessage("hello  sorry", true, lists).empty());
+	// Repeated letters are not collapsed
+	EXPECT_EQ(CheckMessage("hellooo", true, lists), (Spans{ { 0, 7 } }));
 }

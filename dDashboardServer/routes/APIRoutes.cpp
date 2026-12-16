@@ -1070,7 +1070,8 @@ namespace {
 				if (!strike) return;
 				if (*strike && !AuthorizeAccountAction(context, info->accountId, reply, eAccountAction::MODERATION)) return;
 
-				Database::Get()->SetPendingCharacterName(*charId, "");
+				// The player is asked for a new name at the next login
+				Database::Get()->RejectPendingCharacterName(*charId);
 				Audit(context, "reject_character_name", info->name + " (rejected " + info->pendingName + ")", AuditTarget::Character(*charId));
 				Decide(context, "name", *charId, info->pendingName, false);
 				BroadcastTableChanged("pending_names");

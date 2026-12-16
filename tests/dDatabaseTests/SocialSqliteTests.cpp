@@ -199,6 +199,21 @@ TEST_F(SocialSqlite, RenamingClearsThePendingName) {
 	db->SetCharacterName(CAL, "SocialCal");
 }
 
+// A rejected name: the pending name is cleared and the character must be renamed; the player's next name clears that
+TEST_F(SocialSqlite, ARejectedNameAsksForANewOne) {
+	db->SetPendingCharacterName(CAL, "SocialCalBad");
+	db->RejectPendingCharacterName(CAL);
+	const auto rejected = db->GetCharacterInfo(CAL);
+	ASSERT_TRUE(rejected);
+	EXPECT_EQ(rejected->name, "SocialCal");
+	EXPECT_TRUE(rejected->pendingName.empty());
+	EXPECT_TRUE(rejected->needsRename);
+	db->SetPendingCharacterName(CAL, "SocialCalGood");
+	EXPECT_FALSE(db->GetCharacterInfo(CAL)->needsRename);
+	EXPECT_EQ(db->GetCharacterInfo(CAL)->pendingName, "SocialCalGood");
+	db->SetPendingCharacterName(CAL, "");
+}
+
 TEST_F(SocialSqlite, MasterInfoIsReplacedNotAdded) {
 	db->SetMasterInfo({ "10.0.0.1", 1000, "first" });
 	db->SetMasterInfo({ "10.0.0.2", 2000, "second" });

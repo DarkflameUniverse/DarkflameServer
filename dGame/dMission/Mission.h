@@ -19,6 +19,7 @@ namespace tinyxml2 {
 enum class eMissionState : int;
 enum class eMissionLockState : int;
 class MissionComponent;
+class FlagComponent;
 class Character;
 
 /**
@@ -36,6 +37,14 @@ public:
 
 	// XML functions to load and save current mission state and task data to xml
 	void LoadFromXmlCur(const tinyxml2::XMLElement& element);
+
+	/**
+	 * When the player is added to the world, as the client does for every mission it has: each flag task counts
+	 * the flags it names that are set now (see MissionTask::RecountFlags), then a mission with a flag task is ready
+	 * to complete only when every task is done.
+	 * @param flags the player's flags
+	 */
+	void RecountFlagTasks(const FlagComponent& flags);
 	void UpdateXmlCur(tinyxml2::XMLElement& element);
 
 	/**

@@ -39,6 +39,10 @@ namespace {
 	// A task whose target is also in its target group (as some live tasks are): two flags, 710 and 711
 	constexpr uint32_t REPEATED_TARGET_MISSION = 993002;
 	constexpr uint32_t REPEATED_TARGET = 710;
+	// Like Frostburgh's mission 997: one task on a session-only flag, taskParam1 empty; and the same task with
+	// taskParam1 "1", which keeps the progress already made
+	constexpr uint32_t SESSION_FLAG_MISSION = 993003;
+	constexpr uint32_t STICKY_SESSION_FLAG_MISSION = 993004;
 }
 
 class FlagComponentTests : public GameDependenciesTest {
@@ -54,7 +58,7 @@ protected:
 		CDClientDatabase::ExecuteDML("INSERT INTO PlayerFlags VALUES (9101, 1, 0, 0);");
 		CDClientDatabase::ExecuteDML("CREATE TABLE Missions (id INTEGER, isMission INTEGER);");
 		auto& missions = CDClientManager::GetEntriesMutable<CDMissionsTable>();
-		for (const auto id : { FLAG_MISSION, 319u, REPEATED_TARGET_MISSION }) {
+		for (const auto id : { FLAG_MISSION, 319u, REPEATED_TARGET_MISSION, SESSION_FLAG_MISSION, STICKY_SESSION_FLAG_MISSION }) {
 			CDMissions row{};
 			row.id = id;
 			row.isMission = true;
@@ -73,6 +77,15 @@ protected:
 		task.target = REPEATED_TARGET;
 		task.targetGroup = "710,711";
 		task.targetValue = 2;
+		CDClientManager::GetEntriesMutable<CDMissionTasksTable>().push_back(task);
+		task.id = SESSION_FLAG_MISSION;
+		task.target = 0;
+		task.targetGroup = std::to_string(SESSION_FLAG);
+		task.targetValue = 1;
+		task.taskParam1 = "";
+		CDClientManager::GetEntriesMutable<CDMissionTasksTable>().push_back(task);
+		task.id = STICKY_SESSION_FLAG_MISSION;
+		task.taskParam1 = "1";
 		CDClientManager::GetEntriesMutable<CDMissionTasksTable>().push_back(task);
 
 		player = std::make_unique<Entity>(PLAYER, info);
@@ -345,4 +358,85 @@ TEST_F(FlagComponentTests, ClearSessionFlags) {
 	tinyxml2::XMLDocument noFlags;
 	ASSERT_EQ(noFlags.Parse(R"(<obj v="1"/>)"), tinyxml2::XML_SUCCESS);
 	EXPECT_FALSE(FlagComponent::ClearSessionFlags(noFlags, "name", 1));
+}
+
+// Frostburgh's race mission across a relog: the task was done (flag set) and the mission ready to turn in, then the
+// session flag was cleared at the character list. The client counts the task again on load (0 of 1, the mission
+// active), so the server does the same, saves that, and the next time the flag is set the mission is ready again.
+TEST_F(FlagComponentTests, ASessionFlagTaskIsCountedAgainOnLoad) {
+	const auto readyToComplete = std::to_string(static_cast<int32_t>(eMissionState::READY_TO_COMPLETE));
+	const auto xml = R"(<obj v="1"><flag/><mis><done/><cur><m id="993003" state=")" + readyToComplete + R"("><sv v="1"/></m></cur></mis></obj>)";
+	tinyxml2::XMLDocument doc;
+	Load(doc, xml);
+	auto* const missions = player->AddComponent<MissionComponent>(-1);
+	missions->LoadFromSaveData(doc);
+	auto* const mission = missions->GetMission(SESSION_FLAG_MISSION);
+	ASSERT_NE(mission, nullptr);
+	EXPECT_EQ(mission->GetTasks()[0]->GetProgress(), 0u);
+	EXPECT_EQ(mission->GetMissionState(), eMissionState::ACTIVE);
+
+	// Saved as counted: the client is sent 0 of 1
+	missions->WriteSaveData(doc);
+	const auto* const savedMission = doc.FirstChildElement("obj")->FirstChildElement("mis")->FirstChildElement("cur")->FirstChildElement("m");
+	ASSERT_NE(savedMission, nullptr) << Print(doc);
+	EXPECT_EQ(savedMission->UnsignedAttribute("id"), SESSION_FLAG_MISSION);
+	EXPECT_EQ(savedMission->IntAttribute("state"), static_cast<int32_t>(eMissionState::ACTIVE));
+	ASSERT_NE(savedMission->FirstChildElement("sv"), nullptr);
+	EXPECT_EQ(savedMission->FirstChildElement("sv")->UnsignedAttribute("v"), 0u);
+
+	// and loads the same way again
+	auto reloaded = std::make_unique<Entity>(PLAYER + 1, info);
+	auto* const reloadedFlags = reloaded->AddComponent<FlagComponent>(-1);
+	reloadedFlags->LoadFromSaveData(doc);
+	auto* const reloadedMissions = reloaded->AddComponent<MissionComponent>(-1);
+	reloadedMissions->LoadFromSaveData(doc);
+	ASSERT_NE(reloadedMissions->GetMission(SESSION_FLAG_MISSION), nullptr);
+	EXPECT_EQ(reloadedMissions->GetMission(SESSION_FLAG_MISSION)->GetTasks()[0]->GetProgress(), 0u);
+	EXPECT_EQ(reloadedMissions->GetMission(SESSION_FLAG_MISSION)->GetMissionState(), eMissionState::ACTIVE);
+
+	// Winning the race again sets the flag: the task is done and the mission ready to turn in
+	flags->SetFlag(SESSION_FLAG, true);
+	EXPECT_EQ(mission->GetTasks()[0]->GetProgress(), 1u);
+	EXPECT_EQ(mission->GetMissionState(), eMissionState::READY_TO_COMPLETE);
+}
+
+// With the session flag still set (a world change, not a relog) the task stays done and the mission ready
+TEST_F(FlagComponentTests, ASessionFlagTaskStaysDoneWhileTheFlagIsSet) {
+	const auto readyToComplete = std::to_string(static_cast<int32_t>(eMissionState::READY_TO_COMPLETE));
+	tinyxml2::XMLDocument doc;
+	Load(doc, R"(<obj v="1"><flag><s si="9101"/></flag><mis><done/><cur><m id="993003" state=")" + readyToComplete + R"("><sv v="1"/></m></cur></mis></obj>)");
+	auto* const missions = player->AddComponent<MissionComponent>(-1);
+	missions->LoadFromSaveData(doc);
+	auto* const mission = missions->GetMission(SESSION_FLAG_MISSION);
+	ASSERT_NE(mission, nullptr);
+	EXPECT_EQ(mission->GetTasks()[0]->GetProgress(), 1u);
+	EXPECT_EQ(mission->GetMissionState(), eMissionState::READY_TO_COMPLETE);
+}
+
+// taskParam1 "1": the count can raise the saved progress but not lower it, so the cleared flag keeps the task done
+TEST_F(FlagComponentTests, ATaskWithParameterOneKeepsItsProgress) {
+	const auto readyToComplete = std::to_string(static_cast<int32_t>(eMissionState::READY_TO_COMPLETE));
+	tinyxml2::XMLDocument doc;
+	Load(doc, R"(<obj v="1"><flag/><mis><done/><cur><m id="993004" state=")" + readyToComplete + R"("><sv v="1"/></m></cur></mis></obj>)");
+	auto* const missions = player->AddComponent<MissionComponent>(-1);
+	missions->LoadFromSaveData(doc);
+	auto* const mission = missions->GetMission(STICKY_SESSION_FLAG_MISSION);
+	ASSERT_NE(mission, nullptr);
+	EXPECT_EQ(mission->GetTasks()[0]->GetProgress(), 1u);
+	EXPECT_EQ(mission->GetMissionState(), eMissionState::READY_TO_COMPLETE);
+
+	missions->WriteSaveData(doc);
+	EXPECT_NE(Print(doc).find(R"(id="993004"><sv v="1"/></m>)"), std::string::npos) << Print(doc);
+
+	// An active one with no progress saved is raised by a flag that is set
+	tinyxml2::XMLDocument active;
+	auto other = std::make_unique<Entity>(PLAYER + 2, info);
+	auto* const otherFlags = other->AddComponent<FlagComponent>(-1);
+	ASSERT_EQ(active.Parse(R"(<obj v="1"><flag><s si="9101"/></flag><mis><done/><cur><m id="993004" state="2"><sv v="0"/></m></cur></mis></obj>)"), tinyxml2::XML_SUCCESS);
+	otherFlags->LoadFromSaveData(active);
+	auto* const otherMissions = other->AddComponent<MissionComponent>(-1);
+	otherMissions->LoadFromSaveData(active);
+	ASSERT_NE(otherMissions->GetMission(STICKY_SESSION_FLAG_MISSION), nullptr);
+	EXPECT_EQ(otherMissions->GetMission(STICKY_SESSION_FLAG_MISSION)->GetTasks()[0]->GetProgress(), 1u);
+	EXPECT_EQ(otherMissions->GetMission(STICKY_SESSION_FLAG_MISSION)->GetMissionState(), eMissionState::READY_TO_COMPLETE);
 }
