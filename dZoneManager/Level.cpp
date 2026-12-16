@@ -211,6 +211,7 @@ void Level::LoadSceneObjects(const std::vector<SceneObject>& objects) {
 			for (const auto* const key : { u"gatingValidInternal", u"gatingMajorReleaseID", u"gatingGameReleaseID", u"gatingHolidayEventID" }) info.settings.Erase(key);
 			info.scale = obj.scale;
 			info.scene = m_SceneID;
+			info.sceneObject = true;
 			Game::entityManager->CreateEntity(info);
 		}
 	}

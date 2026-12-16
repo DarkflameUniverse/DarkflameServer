@@ -75,8 +75,9 @@ public:
 	void CheckGhosting(Entity* entity);
 	Entity* GetGhostCandidate(LWOOBJID id) const;
 
-	// Whether entity was sent to player's client and is still there: constructed for it (a ghosting candidate the
-	// player observes, or another object constructed for everyone)
+	// Whether player's client has entity: a scene object of a scene its client has loaded (the client loads those
+	// itself), or one constructed for it and still there (a ghosting candidate the player observes, or another object
+	// constructed for everyone)
 	static bool IsSentTo(const Entity& entity, const Entity& player);
 	bool GetGhostingEnabled() const;
 	bool GetSceneGhosting() const { return m_SceneGhosting; }
