@@ -56,6 +56,27 @@ TEST(MatchmakingPacketsTests, MatchRequestRoundTrip) {
 	}
 }
 
+// LEAVE and READY as the activity sends them: only the player, type and value set
+TEST(MatchmakingPacketsTests, MatchRequestStepConstructor) {
+	for (const auto type : { ChatPackets::eMatchRequestType::LEAVE, ChatPackets::eMatchRequestType::READY }) {
+		for (const int32_t value : { 0, 1 }) {
+			ChatPackets::MatchRequest filled;
+			filled.playerID = 0x1000000012345678LL;
+			filled.type = type;
+			filled.value = value;
+			const ChatPackets::MatchRequest built(0x1000000012345678LL, type, value);
+			RakNet::BitStream a, b;
+			filled.WritePacket(a);
+			built.WritePacket(b);
+			EXPECT_PACKET_EQ(FromBitStream(a), FromBitStream(b));
+			const auto copy = RoundTrip(built);
+			EXPECT_EQ(copy.type, type);
+			EXPECT_EQ(copy.value, value);
+			ExpectTruncatedFails(built);
+		}
+	}
+}
+
 TEST(MatchmakingPacketsTests, MatchRequestRejectsUnknownTypeAndLongName) {
 	ChatPackets::MatchRequest request;
 	request.type = static_cast<ChatPackets::eMatchRequestType>(7);

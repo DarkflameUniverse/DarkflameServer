@@ -30,14 +30,6 @@ namespace {
 	LUWString PlayerName(const std::string& name) {
 		return LUWString(GeneralUtils::UTF8ToUTF16(name), 33);
 	}
-
-	void SendRank(Entity* entity, const std::string& name, const eGuildRank rank) {
-		ChatPackets::GuildSetRank request;
-		request.playerID = entity->GetObjectID();
-		request.targetPlayer = PlayerName(name);
-		request.rank = static_cast<uint8_t>(rank);
-		ChatServerLink::Send(request);
-	}
 }
 
 void GuildCommands::Chat(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -99,7 +91,7 @@ void GuildCommands::Rank(Entity* entity, const SystemAddress& sysAddr, const std
 		ChatPackets::Client::SystemMessage(u"Usage: /grank <name> <officer|veteran|recruit>").Send(sysAddr);
 		return;
 	}
-	SendRank(entity, split[0], rank);
+	ChatServerLink::Send(ChatPackets::GuildSetRank(entity->GetObjectID(), PlayerName(split[0]), static_cast<uint8_t>(rank)));
 }
 
 void GuildCommands::Leader(Entity* entity, const SystemAddress& sysAddr, const std::string args) {
@@ -108,7 +100,7 @@ void GuildCommands::Leader(Entity* entity, const SystemAddress& sysAddr, const s
 		ChatPackets::Client::SystemMessage(u"Usage: /gleader <name>").Send(sysAddr);
 		return;
 	}
-	SendRank(entity, name, eGuildRank::LEADER);
+	ChatServerLink::Send(ChatPackets::GuildSetRank(entity->GetObjectID(), PlayerName(name), static_cast<uint8_t>(eGuildRank::LEADER)));
 }
 
 void GuildCommands::Disband(Entity* entity, const SystemAddress& sysAddr, const std::string args) {

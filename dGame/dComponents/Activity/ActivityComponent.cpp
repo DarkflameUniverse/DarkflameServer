@@ -197,16 +197,6 @@ void ActivityComponent::MatchJoin(Entity* player, const std::string& playerChoic
 	PlayerJoin(player, playerChoices);
 }
 
-namespace {
-	void SendMatchRequest(const LWOOBJID playerID, const ChatPackets::eMatchRequestType type, const int32_t value) {
-		ChatPackets::MatchRequest request;
-		request.playerID = playerID;
-		request.type = type;
-		request.value = value;
-		ChatServerLink::Send(request);
-	}
-}
-
 void ActivityComponent::PlayerJoinLobby(Entity* player, const std::string& playerChoices) {
 	if (!m_Parent->HasComponent(eReplicaComponentType::QUICK_BUILD)) {
 		GameMessages::MatchResponse matchResponse;
@@ -241,7 +231,7 @@ void ActivityComponent::PlayerLeave(LWOOBJID playerID) {
 	// Not applicable for non-lobby instances
 	if (!HasLobby()) return;
 	m_MatchingValues.erase(playerID);
-	SendMatchRequest(playerID, ChatPackets::eMatchRequestType::LEAVE, 0);
+	ChatServerLink::Send(ChatPackets::MatchRequest(playerID, ChatPackets::eMatchRequestType::LEAVE, 0));
 }
 
 void ActivityComponent::StartMatch(const ChatPackets::MatchTransfer& transfer) {
@@ -313,7 +303,7 @@ bool ActivityComponent::TakeCost(Entity* player) const {
 }
 
 void ActivityComponent::PlayerReady(Entity* player, bool bReady) {
-	SendMatchRequest(player->GetObjectID(), ChatPackets::eMatchRequestType::READY, bReady ? 1 : 0);
+	ChatServerLink::Send(ChatPackets::MatchRequest(player->GetObjectID(), ChatPackets::eMatchRequestType::READY, bReady ? 1 : 0));
 }
 
 ActivityInstance& ActivityComponent::NewInstance() {

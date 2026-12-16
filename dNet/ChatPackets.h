@@ -454,6 +454,11 @@ namespace ChatPackets {
 		uint8_t rank{};
 
 		GuildSetRank() : LUBitStream(ServiceType::CHAT, MessageType::Chat::GUILD_SET_RANK) {}
+		GuildSetRank(const LWOOBJID playerID, const LUWString& targetPlayer, const uint8_t rank) : GuildSetRank() {
+			this->playerID = playerID;
+			this->targetPlayer = targetPlayer;
+			this->rank = rank;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -507,6 +512,12 @@ namespace ChatPackets {
 		int32_t startDelay{}; // milliseconds
 
 		MatchRequest() : LUBitStream(ServiceType::CHAT, MessageType::Chat::MATCH_REQUEST) {}
+		// A lobby step of playerID's that carries nothing but the type and value (LEAVE, READY)
+		MatchRequest(const LWOOBJID playerID, const eMatchRequestType type, const int32_t value) : MatchRequest() {
+			this->playerID = playerID;
+			this->type = type;
+			this->value = value;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
