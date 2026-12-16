@@ -73,6 +73,10 @@ namespace ClientPackets {
 		LoginResponse() : LUBitStream(ServiceType::CLIENT, MessageType::Client::LOGIN_RESPONSE) {}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		// Fills in what every response from this server carries: the event gating and client version from the
+		// server's settings, and a new session key in userKey.
+		void ApplyServerSettings();
 	};
 
 	// Server -> client. Tells the client which zone to load (ClientLoadStaticZonePacket in the client).

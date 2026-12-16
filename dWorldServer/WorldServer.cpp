@@ -50,7 +50,6 @@
 //World includes:
 #include <csignal>
 
-#include "AuthPackets.h"
 #include "CommonPackets.h"
 #include "BitStreamUtils.h"
 #include "WorldPackets.h"
@@ -1326,9 +1325,13 @@ namespace {
 
 						// Using the LoginResponse here since the UI is still in the login screen state
 						// and we have a way to send a message about the client mismatch.
-						AuthPackets::SendLoginResponse(
-							Game::server, sysAddr, eLoginResponse::PERMISSIONS_NOT_HIGH_ENOUGH,
-							Game::config->GetValue("cdclient_mismatch_message"), "", 0, "", stamps);
+						ClientPackets::LoginResponse response;
+						response.responseCode = eLoginResponse::PERMISSIONS_NOT_HIGH_ENOUGH;
+						response.ApplyServerSettings();
+						response.errorMessage = Game::config->GetValue("cdclient_mismatch_message");
+						stamps.Log("Login of ");
+						response.stamps = stamps;
+						response.Send(sysAddr);
 						return;
 					} else {
 						AMFArrayValue args;

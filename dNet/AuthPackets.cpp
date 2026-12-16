@@ -151,7 +151,7 @@ void AuthPackets::LoginRequest::Handle() {
 	if (!accountInfo) {
 		LOG("No user by name %s found!", username.c_str());
 		stamps.Add(eStamps::PASSPORT_AUTH_ERROR, 1);
-		AuthPackets::SendLoginResponse(server, sysAddr, eLoginResponse::INVALID_USER, "", "", 2001, username, stamps);
+		Respond(eLoginResponse::INVALID_USER, "", "", 2001, stamps);
 		return;
 	}
 
@@ -162,7 +162,7 @@ void AuthPackets::LoginRequest::Handle() {
 	stamps.Add(eStamps::PASSPORT_AUTH_LEGOINT_WEBSERVICE_FINISH, passwordMatches ? 1 : 0);
 	if (!passwordMatches) {
 		stamps.Add(eStamps::PASSPORT_AUTH_ERROR, 1);
-		AuthPackets::SendLoginResponse(server, sysAddr, eLoginResponse::WRONG_PASS, "", "", 2001, username, stamps);
+		Respond(eLoginResponse::WRONG_PASS, "", "", 2001, stamps);
 		LOG("Wrong password used");
 		return;
 	}
@@ -170,7 +170,7 @@ void AuthPackets::LoginRequest::Handle() {
 	//If we aren't running in live mode, then only GMs are allowed to enter:
 	if (Game::config->GetValue<bool>("closed_to_non_devs", false) && accountInfo->maxGmLevel == eGameMasterLevel::CIVILIAN) {
 		stamps.Add(eStamps::GM_REQUIRED, 1);
-		AuthPackets::SendLoginResponse(server, sysAddr, eLoginResponse::PERMISSIONS_NOT_HIGH_ENOUGH, "The server is currently only open to developers.", "", 2001, username, stamps);
+		Respond(eLoginResponse::PERMISSIONS_NOT_HIGH_ENOUGH, "The server is currently only open to developers.", "", 2001, stamps);
 		return;
 	}
 
@@ -178,7 +178,7 @@ void AuthPackets::LoginRequest::Handle() {
 		//Check to see if we have a play key:
 		if (accountInfo->playKeyId == 0) {
 			stamps.Add(eStamps::PASSPORT_AUTH_ERROR, 1);
-			AuthPackets::SendLoginResponse(server, sysAddr, eLoginResponse::PERMISSIONS_NOT_HIGH_ENOUGH, "Your account doesn't have a play key associated with it!", "", 2001, username, stamps);
+			Respond(eLoginResponse::PERMISSIONS_NOT_HIGH_ENOUGH, "Your account doesn't have a play key associated with it!", "", 2001, stamps);
 			LOG("User %s tried to log in, but they don't have a play key.", username.c_str());
 			return;
 		}
@@ -188,13 +188,13 @@ void AuthPackets::LoginRequest::Handle() {
 
 		if (!playKeyStatus) {
 			stamps.Add(eStamps::PASSPORT_AUTH_ERROR, 1);
-			AuthPackets::SendLoginResponse(server, sysAddr, eLoginResponse::PERMISSIONS_NOT_HIGH_ENOUGH, "Your account doesn't have a valid play key associated with it!", "", 2001, username, stamps);
+			Respond(eLoginResponse::PERMISSIONS_NOT_HIGH_ENOUGH, "Your account doesn't have a valid play key associated with it!", "", 2001, stamps);
 			return;
 		}
 
 		if (!playKeyStatus.value()) {
 			stamps.Add(eStamps::PASSPORT_AUTH_ERROR, 1);
-			AuthPackets::SendLoginResponse(server, sysAddr, eLoginResponse::PERMISSIONS_NOT_HIGH_ENOUGH, "Your play key has been disabled.", "", 2001, username, stamps);
+			Respond(eLoginResponse::PERMISSIONS_NOT_HIGH_ENOUGH, "Your play key has been disabled.", "", 2001, stamps);
 			LOG("User %s tried to log in, but their play key was disabled", username.c_str());
 			return;
 		}
@@ -222,13 +222,13 @@ void AuthPackets::LoginRequest::Handle() {
 			message = std::string("You are banned until ") + until + ".";
 		}
 		if (!accountInfo->banReason.empty()) message += (message.empty() ? "" : " ") + std::string("Reason: ") + accountInfo->banReason;
-		AuthPackets::SendLoginResponse(server, sysAddr, eLoginResponse::BANNED, message, "", 2001, username, stamps);
+		Respond(eLoginResponse::BANNED, message, "", 2001, stamps);
 		return;
 	}
 
 	if (accountInfo->locked) {
 		stamps.Add(eStamps::PASSPORT_AUTH_ERROR, 1);
-		AuthPackets::SendLoginResponse(server, sysAddr, eLoginResponse::ACCOUNT_LOCKED, "", "", 2001, username, stamps);
+		Respond(eLoginResponse::ACCOUNT_LOCKED, "", "", 2001, stamps);
 		return;
 	}
 
@@ -269,19 +269,19 @@ void AuthPackets::LoginRequest::Handle() {
 
 		if (!server->GetIsConnectedToMaster()) {
 			stamps.Add(eStamps::PASSPORT_AUTH_WORLD_DISCONNECT, 1);
-			AuthPackets::SendLoginResponse(server, system, eLoginResponse::GENERAL_FAILED, "", "", 0, username, stamps);
+			Respond(eLoginResponse::GENERAL_FAILED, "", "", 0, stamps);
 			return;
 		}
 		// Ask master for a world server to send the player to
 		stamps.Add(eStamps::PASSPORT_AUTH_WORLD_COMMUNICATION_START);
 		// The stamps go along: master adds its steps and sends them back with the world server
-		ZoneInstanceManager::Instance()->RequestZoneTransfer(server, 0, 0, false, stamps, [system, server, username](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string zoneIP, uint16_t zonePort, Stamps stamps) mutable {
+		ZoneInstanceManager::Instance()->RequestZoneTransfer(server, 0, 0, false, stamps, [request = *this](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string zoneIP, uint16_t zonePort, Stamps stamps) mutable {
 			// An empty address is the master server's answer when no character select runs
 			if (zoneIP.empty()) {
-				AuthPackets::SendLoginResponse(server, system, eLoginResponse::GENERAL_FAILED, "", "", 0, username, stamps);
+				request.Respond(eLoginResponse::GENERAL_FAILED, "", "", 0, stamps);
 				return;
 			}
-			AuthPackets::SendLoginResponse(server, system, eLoginResponse::SUCCESS, "", zoneIP, zonePort, username, stamps);
+			request.Respond(eLoginResponse::SUCCESS, "", zoneIP, zonePort, stamps);
 			});
 	}
 
@@ -290,54 +290,29 @@ void AuthPackets::LoginRequest::Handle() {
 	}
 }
 
-void AuthPackets::SendLoginResponse(dServer* server, const SystemAddress& sysAddr, eLoginResponse responseCode, const std::string& errorMsg, const std::string& wServerIP, uint16_t wServerPort, std::string username, Stamps& stamps) {
+void AuthPackets::LoginRequest::Respond(const eLoginResponse responseCode, const std::string& errorMsg, const std::string& worldServerIP, const uint16_t worldServerPort, Stamps& stamps) const {
+	const auto username = this->username.GetAsString();
+
 	ClientPackets::LoginResponse loginResponse;
-
 	loginResponse.responseCode = responseCode;
-
-	// Event Gating
-	loginResponse.events[0] = LUString(Game::config->GetValue("event_1"));
-	loginResponse.events[1] = LUString(Game::config->GetValue("event_2"));
-	loginResponse.events[2] = LUString(Game::config->GetValue("event_3"));
-	loginResponse.events[3] = LUString(Game::config->GetValue("event_4"));
-	loginResponse.events[4] = LUString(Game::config->GetValue("event_5"));
-	loginResponse.events[5] = LUString(Game::config->GetValue("event_6"));
-	loginResponse.events[6] = LUString(Game::config->GetValue("event_7"));
-	loginResponse.events[7] = LUString(Game::config->GetValue("event_8"));
-
-	loginResponse.versionMajor =
-		GeneralUtils::TryParse<uint16_t>(Game::config->GetValue("version_major")).value_or(ClientVersion::major);
-	loginResponse.versionCurrent =
-		GeneralUtils::TryParse<uint16_t>(Game::config->GetValue("version_current")).value_or(ClientVersion::current);
-	loginResponse.versionMinor =
-		GeneralUtils::TryParse<uint16_t>(Game::config->GetValue("version_minor")).value_or(ClientVersion::minor);
-
-	// The user key
-	// 16 bytes as 32 hex characters, which fills the client's key field
-	const std::string sessionKey = GeneralUtils::GenerateUnpredictableHexString(16);
-	loginResponse.userKey = LUWString(sessionKey);
-
-	// World Server IP
-	loginResponse.worldServerIP = LUString(wServerIP);
-	// World Server Redirect port
-	loginResponse.worldServerPort = wServerPort;
-
-	// Custom error message
+	loginResponse.ApplyServerSettings();
+	loginResponse.worldServerIP = LUString(worldServerIP);
+	loginResponse.worldServerPort = worldServerPort;
 	loginResponse.errorMessage = errorMsg;
 
 	//Inform the master server that we've created a session for this user, before the client can reach the world server:
 	if (responseCode == eLoginResponse::SUCCESS) {
 		stamps.Add(eStamps::PASSPORT_AUTH_IM_COMMUNICATION_START);
 		MasterPackets::SetSessionKey setSessionKey;
-		setSessionKey.sessionKey = LUString(sessionKey);
+		setSessionKey.sessionKey = LUString(loginResponse.userKey.GetAsString());
 		setSessionKey.username = LUString(username);
 		stamps.Add(eStamps::PASSPORT_AUTH_IM_LOGIN_START);
-		MasterPackets::SendToMaster(setSessionKey, server);
+		MasterPackets::SendToMaster(setSessionKey);
 		stamps.Add(eStamps::PASSPORT_AUTH_IM_COMMUNICATION_END, 1);
 
 		LOG("Set session key for user %s", username.c_str());
 
-		stamps.Add(eStamps::PASSPORT_AUTH_WORLD_COMMUNICATION_FINISH, wServerPort);
+		stamps.Add(eStamps::PASSPORT_AUTH_WORLD_COMMUNICATION_FINISH, worldServerPort);
 	}
 
 	stamps.Log("Login of " + username);
