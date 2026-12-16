@@ -30,6 +30,7 @@
 #include "CDPhysicsComponentTable.h"
 #include "CDRebuildComponentTable.h"
 #include "CDChoiceBuildComponentTable.h"
+#include "CDJetPackPadComponentTable.h"
 #include "CDCollectibleComponentTable.h"
 #include "CDEventGatingTable.h"
 #include "CDScriptComponentTable.h"
@@ -136,6 +137,7 @@ DEFINE_TABLE_STORAGE(CDVehicleStatMapTable);
 DEFINE_TABLE_STORAGE(CDVehiclePhysicsTable);
 DEFINE_TABLE_STORAGE(CDRebuildComponentTable);
 DEFINE_TABLE_STORAGE(CDChoiceBuildComponentTable);
+DEFINE_TABLE_STORAGE(CDJetPackPadComponentTable);
 DEFINE_TABLE_STORAGE(CDCollectibleComponentTable);
 DEFINE_TABLE_STORAGE(CDEventGatingTable);
 DEFINE_TABLE_STORAGE(CDRewardCodesTable);
@@ -208,6 +210,7 @@ void CDClientManager::LoadValuesFromDatabase(const std::filesystem::path& fdbPat
 	CDRarityTableTable::Instance().LoadValuesFromDatabase();
 	CDRebuildComponentTable::Instance().LoadValuesFromDatabase();
 	CDChoiceBuildComponentTable::Instance().LoadValuesFromDatabase();
+	CDJetPackPadComponentTable::Instance().LoadValuesFromDatabase();
 	CDRewardCodesTable::Instance().LoadValuesFromDatabase();
 	CDRewardsTable::Instance().LoadValuesFromDatabase();
 	CDSceneTableTable::LoadValuesFromDatabase();
