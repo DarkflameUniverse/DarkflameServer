@@ -362,6 +362,14 @@ private:
 	void DropCrowdAgent();
 	// The crowd's navmesh, when this object has an agent in it
 	dNavMesh* GetCrowdNavMesh() const;
+	// Hands the walk to m_InterpolatedWaypoints' end to the crowd; false when it can't (it walks alone then)
+	bool StartCrowdMove();
+	// The speed it walks at: the speed ramp's current speed, the base speed and the speed multiplier
+	float GetWalkSpeed(float currentSpeed) const;
+	// Takes the agent's position and velocity this frame and tells the clients when their guess is off; true once it
+	// arrived (or can get no closer)
+	bool StepCrowdMove(float deltaTime);
+	void StopCrowdMove();
 
 	/**
 	 * Moves the entity along its knockback arc, landing it when it reaches the ground
@@ -567,6 +575,19 @@ private:
 	// The crowd walks the object to m_CrowdTarget (false: it stands, or moves alone)
 	bool m_CrowdMoving{ false };
 	NiPoint3 m_CrowdTarget{};
+	float m_CrowdSpeed{ 0.0f };
+	// The last stretch is walked at full speed straight at the target (the crowd would slow down there)
+	bool m_CrowdFinalApproach{ false };
+	NiPoint3 m_CrowdApproachDirection{};
+	// Hardly moved for a while: as close as it gets
+	NiPoint3 m_CrowdProgressPosition{};
+	float m_CrowdNoProgressTime{ 0.0f };
+	// What the clients last got (they carry the object along that velocity), and how long ago
+	NiPoint3 m_CrowdSentPosition{};
+	NiPoint3 m_CrowdSentVelocity{};
+	float m_CrowdTimeSinceSent{ 0.0f };
+	// A new crowd walk: sent as soon as it is up to speed
+	bool m_CrowdSendStart{ false };
 };
 
 #endif // MOVEMENTAICOMPONENT_H
