@@ -243,6 +243,14 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * **Lighter and faster server data (2026-12-15):** the behavior parameters take 2 MB instead of 9 MB in every world
   and are looked up about 18 times faster (issue 622); AMF data (UI messages) writes a repeated string once and then by
   reference, as live did (issue 1517); fixed-size strings are written without an extra copy (issue 1197).
+* **Card 54 third pass (2026-12-15):**
+  * A mission whose task waits on a session-only flag (Frostburgh's race, flag 116) is counted again on every load as
+    the client counts it, so after a relog it shows 0/1 and the next win makes it ready to turn in (task 150).
+  * Portabello's citizens walk their paths, wave at players and run when panicked; the construction dirt drop works (issue 746).
+  * The chat filter marks a rejected word without the punctuation after it, and lone punctuation passes in whitelist chat (issue 215).
+  * Players on the same minigame team are not PvP targets (issue 916).
+  * BitStream writes take their value by reference: a string is no longer copied before it is written (issue 1197).
+  * A rejected character name asks the player for a new one at the next login (issue 957).
 * **Spaces in the server folder (issue 815, 2026-12-15):** the server builds and starts from a folder with spaces in
   its path (on Windows master now quotes the paths of the servers it starts).
 * **NS concert stage steps move (issue 760, 2026-12-15):** when all four stage quick builds match, the two platforms up to
