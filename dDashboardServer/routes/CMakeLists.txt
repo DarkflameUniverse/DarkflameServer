@@ -114,6 +114,7 @@ target_include_directories(DashboardRoutes PRIVATE
 	"${PROJECT_SOURCE_DIR}/dDashboardServer/ai"
 	"${PROJECT_SOURCE_DIR}/dChatFilter" # word rules for the chat filter page
 	"${PROJECT_SOURCE_DIR}/dGame/dUtilities" # ObjectIDManager.h
+	"${PROJECT_SOURCE_DIR}/dGame/dEnums" # mission, statistic and report enums
 )
 
 execute_process(COMMAND git rev-parse --short HEAD WORKING_DIRECTORY ${PROJECT_SOURCE_DIR} OUTPUT_VARIABLE DLU_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)

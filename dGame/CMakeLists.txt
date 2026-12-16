@@ -9,11 +9,12 @@ set(DGAME_SOURCES "Character.cpp"
 include_directories(
 	${PROJECT_SOURCE_DIR}/dScripts
 	${PROJECT_SOURCE_DIR}/dGame
+	${PROJECT_SOURCE_DIR}/dGame/dEnums # the game's enums
 )
 
 add_library(dGameBase OBJECT ${DGAME_SOURCES})
 target_precompile_headers(dGameBase PRIVATE ${HEADERS_DGAME})
-target_include_directories(dGameBase PUBLIC "." "dEntity"
+target_include_directories(dGameBase PUBLIC "." "dEntity" "dEnums"
 	PRIVATE "dComponents" "dGameMessages" "dBehaviors" "dMission" "dUtilities" "dInventory"
 	$<TARGET_PROPERTY:dPropertyBehaviors,INTERFACE_INCLUDE_DIRECTORIES>
 	"${PROJECT_SOURCE_DIR}/dCommon"

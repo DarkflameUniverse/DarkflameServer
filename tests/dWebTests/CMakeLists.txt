@@ -94,6 +94,7 @@ target_include_directories(dWebTests PRIVATE
 	"${PROJECT_SOURCE_DIR}/dDashboardServer/ai"
 	"${PROJECT_SOURCE_DIR}/dDatabase/GameDatabase/ITables"
 	"${PROJECT_SOURCE_DIR}/dNet"
+	"${PROJECT_SOURCE_DIR}/dGame/dEnums" # StatisticID.h
 	"${PROJECT_SOURCE_DIR}/thirdparty/nlohmann"
 )
 
