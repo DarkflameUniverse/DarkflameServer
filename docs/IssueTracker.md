@@ -26,7 +26,7 @@ State: **done** = fixed on this branch, needs an in-game check; **partial** = pa
 | 637 | BUG: Today's Top Properties not showing any properties | done | `d95eab12` feat: property reputation from visitors, resistant to farming |
 | 639 | ENH: Implement saving checks to prevent overwriting of saves | done | `341ce89a` feat: refuse stale character saves with a save generation |
 | 691 | Tracking Issue: Hardcoded Content | partial | `fec4159e` refactor: modular build items and root part come from ModularBuildComponent<br>`d4a1a993` refactor: power-up statistics come from the power-up's pickup skill<br>`e44eaf18` refactor: item set passive abilities come from the CDClient and item scripts |
-| 746 | Tracking Issue: Missing Scripts | partial | `4ad7ddd9` feat: add missing force field, jetpack NPC and Skullkin volume scripts |
+| 746 | Tracking Issue: Missing Scripts | partial | `4ad7ddd9` feat: add missing force field, jetpack NPC and Skullkin volume scripts<br>`5a71b43c` feat(scripts): Portabello citizens and the construction dirt drop (issue 746). The released zones have no script left without a C++ version; the unreleased ones (NS shooting gallery 1202, battlefield 1802 bubble statue, GF survival, FV siege) wait |
 | 760 | BUG: Steps to Nimbus Station Imagination brick show no animation | done | `6327b03a` fix(scripts): NS concert stage platforms slide out and back on their path (issue 760) |
 | 764 | BUG: Driving the wrong way does not warp you back | done | `6febb6d6` fix(racing): put racers going the wrong way back on the track |
 | 815 | BUILD: Cannot use spaces in install path | done | `9fe98e22` fix(build): the server builds and starts from a folder with spaces in its path (issue 815) |
@@ -58,6 +58,28 @@ State: **done** = fixed on this branch, needs an in-game check; **partial** = pa
 | 1971 | BUG: Avant Gardens Survival boundary incorrectly triggers | partial | `5d3c2e6f` fix: filter physics volumes like the client's collision groups |
 | 2016 | Spider Queen multi-shot broken | done | `300932c6` fix(scripts): Spider Queen rapid fire sweeps the three zone target groups around a player (issue 2016)<br>`5dba7d51` fix(scripts): Spider Queen rain of fire hits two spots in each outer ring (issue 2016) |
 | 2035 | BUG: Unbounded AMF3 associative-array entries use predictable hashing (potential HashDoS) | done | `8a2ccb1a` fix: bound AMF3 decoding and stop hashing client keys |
+
+## Unconfirmed, no cause found
+
+Tried without a repro; the code below was read and nothing wrong was found. Each needs steps or a capture.
+
+- 745 (mermaid heads with a siren mission active): missions 701 to 704 are GATHER tasks for the head (6912) and the
+  headless mannequin (8566), added by the jailkeep; the siren missions (383, 541) are quick build tasks for 6685/6686
+  and touch no items. GATHER counting on pick up and removal reads right.
+- 971 (Portabello bouncer into a death plane): the only kill volume in the map is the shark trigger (LOT 4734, a
+  scaled 10x1x5 box); its top is at y 198 and every bouncer target is above y 207.
+- 981 (armor charge up lowers armor): Repair adds the armor, capped at the maximum, and serializes; nothing lowers it.
+  The drop is the client taking the server's value; area attacks now handle each target once (`45f9ffdf`).
+- 988 (Monastery sound): the Monastery scripts' audio emitters (falling tiles, spinners, catapults, arrows) are stopped
+  the way the live scripts stop them; no music cues are sent from the server.
+- 1609 (stuck in faction skills): a spawn under a duration ends at that duration; the fortress pushes and pops the same
+  stun and immunities as live.
+- 1971 (AGS boundary): the fog pushes are SetPhysicsVolumeEffect Push volumes, which the client applies with its own
+  shapes; the server only sends the effect. The volume filter (`5d3c2e6f`) and turning boxes (`edb35e75`) are in.
+- 166 (untamed pets' skills): see "Waiting on other work".
+- 1033 (shield stays): the absorb ends on its timer and the server echoes the skill sync for the whole delay.
+- 1021 (quarry dailies): accepting sends NotifyMission; task updates are absolute with the client's mask.
+- 776 (attackable fireballs): the server builds no projectile objects, and nothing references the fireball LOT.
 
 ## Waiting on other work
 
