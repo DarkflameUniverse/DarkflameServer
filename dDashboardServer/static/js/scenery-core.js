@@ -560,6 +560,14 @@ export function cellsOf(instances, size) {
 	return cells;
 }
 
+// Whether a cell (centre {x, y, z} and radius) is within the draw distance. Measured from the point the models load
+// around (the orbit target), not the camera: orbiting moves the camera round the target, and measuring from it hid
+// and showed the cells on the far side as the view turned
+export function cellInRange(cell, from, distance) {
+	const dx = cell.center.x - from.x, dy = cell.center.y - from.y, dz = cell.center.z - from.z;
+	return Math.sqrt(dx * dx + dy * dy + dz * dz) - cell.radius < distance;
+}
+
 // ---- Scenes, as the game client streams them (ZoneScenes on the server) ----
 
 export const GLOBAL_SCENE = 0;

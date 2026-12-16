@@ -159,6 +159,15 @@ if (sceneryRoutes) {
 // The near plane grows with the distance, within limits
 same([S.nearPlaneFor(10), S.nearPlaneFor(2000), S.nearPlaneFor(100000)], [0.5, 5, 20], 'near plane');
 
+// Draw distance is measured from the orbit target: a cell's visibility doesn't change as the camera turns round it
+{
+	const target = { x: 0, y: 0, z: 0 }, cell = { center: { x: 400, y: 0, z: 0 }, radius: 20 };
+	const range = (from) => S.cellInRange(cell, from, 450);
+	same(range(target), true, 'cell within the draw distance of the target');
+	same(S.cellInRange(cell, { x: -400, y: 0, z: 0 }, 450), false, 'a cell past the draw distance of the target is hidden');
+	same(S.cellInRange({ center: { x: 465, y: 0, z: 0 }, radius: 20 }, target, 450), true, 'the radius counts: an edge inside the distance draws');
+}
+
 if (failures) {
 	console.error(`${failures} failed`);
 	process.exit(1);
