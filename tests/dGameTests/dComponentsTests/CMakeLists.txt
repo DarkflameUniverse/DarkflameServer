@@ -95,6 +95,7 @@ set(DCOMPONENTS_TESTS
 	"SimplePhysicsComponentTests.cpp"
 	"ProjectilePhysicsComponentTests.cpp"
 	"MovementAIPathTests.cpp"
+	"MovementAICrowdTests.cpp"
 	"MovementBlockerScenarioTests.cpp"
 	"PhantomShapeOffsetTests.cpp"
 	"SavingTests.cpp"
