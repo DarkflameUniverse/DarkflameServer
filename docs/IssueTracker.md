@@ -10,7 +10,7 @@ State: **done** = fixed on this branch, needs an in-game check; **partial** = pa
 |---|---|---|---|
 | 159 | BUG: Brick-by-brick models are deleted instead of put away | done | `6ce261c5` fix: brick by brick and model placement work the way the client expects |
 | 185 | BUG: Assembly Engineer Fortress Knockback | partial | `2d76c81b` feat: server side knockback for AI moved objects |
-| 215 | ENH: Bring chat filter closer to Live | partial | `c1bcda8d` fix(chat-filter): portable .dcf hashing, block list phrases; `b279d187` shipped blocklist.dcf in the portable format; `cef170ae` dashboard phrases. The block list works on every platform and takes phrases; the rest of the issue is open |
+| 215 | ENH: Bring chat filter closer to Live | partial | `c1bcda8d` fix(chat-filter): portable .dcf hashing, block list phrases; `b279d187` shipped blocklist.dcf in the portable format; `cef170ae` dashboard phrases. The block list works on every platform and takes phrases; the rest of the issue is open<br>`99847f05` fix(chat-filter): rejected spans leave out the punctuation after a word, as live's did (issue 215). Symbol-only pieces, numbers and abbreviations: no live evidence yet |
 | 225 | ENH: "bind_ip" config option | done | `e36f894f` feat: bind_ip setting for the server sockets |
 | 257 | EH: Crux Prime shields stun instead of knockback | done | `2d76c81b` feat: server side knockback for AI moved objects |
 | 307 | Spider Queen scream on spiderling death | done | `4900f11c` fix(scripts): the Spider Queen screams from the mountain when a spiderling dies (issue 307) |
@@ -30,10 +30,11 @@ State: **done** = fixed on this branch, needs an in-game check; **partial** = pa
 | 760 | BUG: Steps to Nimbus Station Imagination brick show no animation | done | `6327b03a` fix(scripts): NS concert stage platforms slide out and back on their path (issue 760) |
 | 764 | BUG: Driving the wrong way does not warp you back | done | `6febb6d6` fix(racing): put racers going the wrong way back on the track |
 | 815 | BUILD: Cannot use spaces in install path | done | `9fe98e22` fix(build): the server builds and starts from a folder with spaces in its path (issue 815) |
+| 916 | BUG: Player PvP flag Checks are inconsistent | partial | `1619979b` fix(pvp): players on the same minigame team are not PvP targets (issue 916). Absorb blocking damage is the absorb working |
 | 917 | Everlasting items refill twice | done | `45f9ffdf` fix(combat): area attacks handle each target once, in the client's order (issues 917, 1189) |
 | 928 | WSL CMake packages | done | `6335c87f` docs: CMake from Kitware's repository without apt-key (issue 928) |
 | 943 | ENH: Add config option for charging property rent | done | `680615ba` feat: optional property rent |
-| 957 | Username approved popup | partial | `57925d1e` feat(moderation): a name decision shows as a popup to the player, as live did (issue 957) (online players; offline players not told at next login) |
+| 957 | Username approved popup | partial | `57925d1e` feat(moderation): a name decision shows as a popup to the player, as live did (issue 957) (online players; offline players not told at next login). Offline: an approval shows at the next character list (name set, pending name cleared); whether a rejection asks for a new name is a decision |
 | 960 | ENH: Make use of `minNumRequired` when deleting items | done | `02108055` feat(inventory): enforce DeletionRestrictions when deleting items |
 | 964 | Monument tall elevator rises too soon | done | `6ff42bf3` fix(moving platform): a mover started at a waypoint waits there first (issue 964); `83f321be` movers run on the server as live did |
 | 1021 | BUG: Crux Prime daily mission objectives for smashables don't always complete | partial | `b9d5ef99` fix: Skullkin drill credits the player who breaks it |
@@ -43,7 +44,7 @@ State: **done** = fixed on this branch, needs an in-game check; **partial** = pa
 | 1129 | BUG: Vendor selling window does not replicate live behavior | done | `c759bd1a` fix(vendor): keep 27 buyback items and drop the oldest |
 | 1179 | BUG: enemies aren't affected by speed alterations | done | `86ee6de5` fix: slows and speed buffs change enemy movement speed |
 | 1189 | Shinobi charge double imagination with a magnet | done | `45f9ffdf` fix(combat): area attacks handle each target once, in the client's order (issues 917, 1189) |
-| 1197 | ENH: Change Raknet::BitStream::Write() to not deep copy when writing | partial | `d8d68cd3` perf(net): fixed-size strings are written without a second copy (issue 1197). Write<std::string> still copies (needs RakNet's template to take a reference) |
+| 1197 | ENH: Change Raknet::BitStream::Write() to not deep copy when writing | done | `d8d68cd3` perf(net): fixed-size strings are written without a second copy (issue 1197)<br>`31372f46` perf(net): BitStream::Write takes its value by reference (issue 1197) |
 | 1230 | ENH: Logging fixes | done | Already on `main`: `59421824` feat: Abstract Logger and simplify code (printing in `Writer::Log`, setup in `Logger::vLog`) |
 | 1256 | Red Blocks piano position | done | `c120be0b` fix(scripts): concert instruments place the player as live did (issue 1256) |
 | 1332 | ENH: make saving code safer | partial | `4443d981` fix: read character flags the way they are written again<br>`d671d266` fix: character xml load and save no longer crash on bad data |
