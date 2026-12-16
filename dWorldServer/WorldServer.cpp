@@ -219,7 +219,6 @@ void OnChatServerReady() {
 void WorldShutdownSequence();
 void WorldShutdownProcess(uint32_t zoneId);
 void FinalizeShutdown();
-void SendShutdownMessageToMaster();
 
 void HandlePacketChat(Packet* packet);
 void HandleMasterPacket(Packet* packet);
@@ -1922,7 +1921,7 @@ void WorldShutdownProcess(uint32_t zoneId) {
 	LiveEvents::Shutdown();
 	EconomyLedger::Flush();
 	DashboardNotify::Flush(true);
-	SendShutdownMessageToMaster();
+	MasterPackets::SendToMaster(MasterPackets::ShutdownResponse());
 }
 
 void WorldShutdownSequence() {
@@ -1966,8 +1965,4 @@ void FinalizeShutdown() {
 	g_WorldShutdownSequenceComplete = true;
 
 	exit(EXIT_SUCCESS);
-}
-
-void SendShutdownMessageToMaster() {
-	MasterPackets::SendToMaster(MasterPackets::ShutdownResponse());
 }
