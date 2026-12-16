@@ -179,7 +179,7 @@ def game_messages():
 def packets():
 	directory = ROOT / "dNet"
 	structs = []
-	for path in sorted(directory.glob("*Packets.h")) + [directory / "WorldRoutePacket.h"] + sorted((directory / "master").glob("*.h")) + [ROOT / "dCommon" / name for name in ("PositionUpdate.h", "Profiler.h", "TrafficStats.h", "ZoneFileLog.h", "dEnums/dCommonVars.h")]:
+	for path in sorted(directory.glob("*Packets.h")) + [directory / "WorldRoutePacket.h"] + sorted((directory / "master").glob("*.h")) + [ROOT / "dNet" / "PositionUpdate.h"] + [ROOT / "dCommon" / name for name in ("Profiler.h", "TrafficStats.h", "ZoneFileLog.h", "dEnums/dCommonVars.h")]:
 		structs += [s for s in parse(path) if s["name"] not in SKIP_STRUCTS]
 	wire = [s for s in structs if s["enum"] in SERVICES and s["id"]]
 	lines = member_lines(reachable(structs, wire))
