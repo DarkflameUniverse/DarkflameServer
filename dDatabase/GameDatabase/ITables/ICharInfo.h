@@ -56,6 +56,10 @@ public:
 	// Set the pending name of the given character.
 	virtual void SetPendingCharacterName(const LWOOBJID characterId, const std::string_view name) = 0;
 
+	// A moderator rejected the pending name: it is cleared and the character must be renamed (the character list's
+	// requires-rename flag asks the player for a new name at the next login)
+	virtual void RejectPendingCharacterName(const LWOOBJID characterId) = 0;
+
 	// Updates the given character ids last login to be right now.
 	virtual void UpdateLastLoggedInCharacter(const LWOOBJID characterId) = 0;
 

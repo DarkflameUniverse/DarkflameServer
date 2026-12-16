@@ -78,6 +78,10 @@ void MySQLDatabase::SetPendingCharacterName(const LWOOBJID characterId, const st
 	ExecuteUpdate("UPDATE charinfo SET pending_name = ?, needs_rename = 0, last_login = ? WHERE id = ? LIMIT 1", name, static_cast<uint32_t>(time(NULL)), characterId);
 }
 
+void MySQLDatabase::RejectPendingCharacterName(const LWOOBJID characterId) {
+	ExecuteUpdate("UPDATE charinfo SET pending_name = '', needs_rename = 1 WHERE id = ? LIMIT 1;", characterId);
+}
+
 void MySQLDatabase::UpdateLastLoggedInCharacter(const LWOOBJID characterId) {
 	ExecuteUpdate("UPDATE charinfo SET last_login = ? WHERE id = ? LIMIT 1", static_cast<uint32_t>(time(NULL)), characterId);
 }

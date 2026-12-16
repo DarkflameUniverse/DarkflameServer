@@ -83,6 +83,10 @@ void SQLiteDatabase::SetPendingCharacterName(const LWOOBJID characterId, const s
 	ExecuteUpdate("UPDATE charinfo SET pending_name = ?, needs_rename = 0, last_login = ? WHERE id = ?;", name, static_cast<uint32_t>(time(NULL)), characterId);
 }
 
+void SQLiteDatabase::RejectPendingCharacterName(const LWOOBJID characterId) {
+	ExecuteUpdate("UPDATE charinfo SET pending_name = '', needs_rename = 1 WHERE id = ?;", characterId);
+}
+
 void SQLiteDatabase::UpdateLastLoggedInCharacter(const LWOOBJID characterId) {
 	ExecuteUpdate("UPDATE charinfo SET last_login = ? WHERE id = ?;", static_cast<uint32_t>(time(NULL)), characterId);
 }

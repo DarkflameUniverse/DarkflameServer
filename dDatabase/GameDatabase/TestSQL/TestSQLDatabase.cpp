@@ -124,6 +124,10 @@ void TestSQLDatabase::SetPendingCharacterName(const LWOOBJID characterId, const 
 
 }
 
+void TestSQLDatabase::RejectPendingCharacterName(const LWOOBJID characterId) {
+
+}
+
 void TestSQLDatabase::UpdateLastLoggedInCharacter(const LWOOBJID characterId) {
 
 }
