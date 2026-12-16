@@ -1,6 +1,7 @@
 #ifndef ENTITYMANAGER_H
 #define ENTITYMANAGER_H
 
+#include <algorithm>
 #include <map>
 #include <stack>
 #include <vector>
@@ -50,6 +51,9 @@ public:
 	void DestructEntity(Entity* entity, const SystemAddress& sysAddr = UNASSIGNED_SYSTEM_ADDRESS);
 	void SerializeEntity(Entity* entity);
 	void SerializeEntity(const Entity& entity);
+	// Whether the entity waits for the next serialization; Take also takes it off the queue (tests counting updates)
+	bool IsQueuedForSerialization(const LWOOBJID id) const { return std::find(m_EntitiesToSerialize.cbegin(), m_EntitiesToSerialize.cend(), id) != m_EntitiesToSerialize.cend(); }
+	bool TakeQueuedSerialization(const LWOOBJID id) { return std::erase(m_EntitiesToSerialize, id) > 0; }
 
 	void ConstructAllEntities(const SystemAddress& sysAddr);
 	void DestructAllEntities(const SystemAddress& sysAddr);
