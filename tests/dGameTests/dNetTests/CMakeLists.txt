@@ -1,5 +1,6 @@
 SET(DNET_TESTS
 	"ChatPacketsTests.cpp"
+	"ClientSysInfoTests.cpp"
 	"GuildPacketsTests.cpp"
 	"CommonAuthPacketsTests.cpp"
 	"MasterPacketsTests.cpp"
