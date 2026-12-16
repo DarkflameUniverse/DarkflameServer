@@ -12,6 +12,33 @@
 #include "DluAssert.h"
 #include "DetourExtensions.h"
 #include "ZoneFileLog.h"
+#include "DetourCrowd.h"
+
+#include <algorithm>
+
+namespace {
+	// How far from the navmesh a point may be to still find it (the paths use the same)
+	constexpr float NAVMESH_SEARCH_EXTENT = 32.0f;
+	// How strongly agents keep apart
+	constexpr float CROWD_SEPARATION_WEIGHT = 2.0f;
+	// Turns stay sharp corners (no ANTICIPATE_TURNS), as the object's movement always was
+	constexpr unsigned char CROWD_UPDATE_FLAGS = DT_CROWD_OBSTACLE_AVOIDANCE | DT_CROWD_SEPARATION | DT_CROWD_OPTIMIZE_VIS | DT_CROWD_OPTIMIZE_TOPO;
+
+	dtCrowdAgentParams ToCrowdParams(const dNavAgentParams& params, const float maxRadius) {
+		dtCrowdAgentParams out{};
+		out.radius = std::clamp(params.radius, 0.1f, maxRadius);
+		out.height = std::max(params.height, 0.1f);
+		out.maxSpeed = std::max(params.maxSpeed, 0.0f);
+		out.maxAcceleration = std::max(params.maxAcceleration, 0.0f);
+		out.collisionQueryRange = out.radius * 12.0f;
+		out.pathOptimizationRange = out.radius * 30.0f;
+		out.updateFlags = CROWD_UPDATE_FLAGS;
+		out.obstacleAvoidanceType = 0;
+		out.queryFilterType = 0;
+		out.separationWeight = CROWD_SEPARATION_WEIGHT;
+		return out;
+	}
+}
 
 dNavMesh::dNavMesh(uint32_t zoneId) {
 	m_ZoneId = zoneId;
@@ -28,9 +55,20 @@ dNavMesh::dNavMesh(uint32_t zoneId) {
 	}
 }
 
+dNavMesh::dNavMesh(dtNavMesh* mesh) {
+	m_ZoneId = 0;
+	m_NavMesh = mesh;
+	if (m_NavMesh) {
+		m_NavQuery = dtAllocNavMeshQuery();
+		m_NavQuery->init(m_NavMesh, 2048);
+	}
+}
+
 dNavMesh::~dNavMesh() {
 	// Clean up Recast information
 
+	// The crowd uses the mesh: it goes first
+	if (m_Crowd) dtFreeCrowd(m_Crowd);
 	if (m_NavMesh) dtFreeNavMesh(m_NavMesh);
 	if (m_NavQuery) dtFreeNavMeshQuery(m_NavQuery);
 }
@@ -266,4 +304,127 @@ std::vector<NiPoint3> dNavMesh::GetPath(const NiPoint3& startPos, const NiPoint3
 	}
 
 	return path;
+}
+
+bool dNavMesh::InitCrowd(const int32_t maxAgents, const float maxAgentRadius) {
+	if (!m_NavMesh || m_Crowd) return m_Crowd != nullptr;
+	m_Crowd = dtAllocCrowd();
+	m_CrowdMaxRadius = maxAgentRadius;
+	if (!m_Crowd || !m_Crowd->init(maxAgents, maxAgentRadius, m_NavMesh)) {
+		if (m_Crowd) dtFreeCrowd(m_Crowd);
+		m_Crowd = nullptr;
+		LOG("Failed to make the navmesh crowd");
+		return false;
+	}
+	return true;
+}
+
+void dNavMesh::UpdateCrowd(const float deltaTime) {
+	if (m_Crowd && deltaTime > 0.0f) m_Crowd->update(deltaTime, nullptr);
+}
+
+int32_t dNavMesh::GetCrowdAgentCount() const {
+	if (!m_Crowd) return 0;
+	int32_t count = 0;
+	for (int32_t i = 0; i < m_Crowd->getAgentCount(); i++) {
+		if (m_Crowd->getAgent(i)->active) count++;
+	}
+	return count;
+}
+
+bool dNavMesh::IsAgentActive(const int32_t agent) const {
+	if (!m_Crowd || agent < 0 || agent >= m_Crowd->getAgentCount()) return false;
+	return m_Crowd->getAgent(agent)->active;
+}
+
+int32_t dNavMesh::AddAgent(const NiPoint3& position, const dNavAgentParams& params) {
+	if (!m_Crowd) return -1;
+	const auto crowdParams = ToCrowdParams(params, m_CrowdMaxRadius);
+	const float pos[3] = { position.x, position.y, position.z };
+	const int32_t agent = m_Crowd->addAgent(pos, &crowdParams);
+	if (agent < 0) return -1;
+	// The crowd only looks close by; anything the paths find is fine too
+	if (m_Crowd->getAgent(agent)->state == DT_CROWDAGENT_STATE_INVALID && !TeleportAgent(agent, position)) {
+		m_Crowd->removeAgent(agent);
+		return -1;
+	}
+	return agent;
+}
+
+void dNavMesh::RemoveAgent(const int32_t agent) {
+	if (IsAgentActive(agent)) m_Crowd->removeAgent(agent);
+}
+
+void dNavMesh::SetAgentParams(const int32_t agent, const dNavAgentParams& params) {
+	if (!IsAgentActive(agent)) return;
+	const auto crowdParams = ToCrowdParams(params, m_CrowdMaxRadius);
+	m_Crowd->updateAgentParameters(agent, &crowdParams);
+}
+
+bool dNavMesh::SetAgentTarget(const int32_t agent, const NiPoint3& target) {
+	if (!IsAgentActive(agent)) return false;
+	const float pos[3] = { target.x, target.y, target.z };
+	const float extents[3] = { NAVMESH_SEARCH_EXTENT, NAVMESH_SEARCH_EXTENT, NAVMESH_SEARCH_EXTENT };
+	dtPolyRef ref = 0;
+	float nearest[3] = { target.x, target.y, target.z };
+	const auto status = m_NavQuery->findNearestPoly(pos, extents, m_Crowd->getFilter(0), &ref, nearest);
+	if (dtStatusFailed(status) || !ref) return false;
+	return m_Crowd->requestMoveTarget(agent, ref, nearest);
+}
+
+bool dNavMesh::SetAgentVelocity(const int32_t agent, const NiPoint3& velocity) {
+	if (!IsAgentActive(agent)) return false;
+	const float vel[3] = { velocity.x, velocity.y, velocity.z };
+	return m_Crowd->requestMoveVelocity(agent, vel);
+}
+
+void dNavMesh::StopAgent(const int32_t agent) {
+	if (!IsAgentActive(agent)) return;
+	m_Crowd->resetMoveTarget(agent);
+	auto* const ag = m_Crowd->getEditableAgent(agent);
+	dtVset(ag->dvel, 0, 0, 0);
+	dtVset(ag->nvel, 0, 0, 0);
+	dtVset(ag->vel, 0, 0, 0);
+}
+
+bool dNavMesh::TeleportAgent(const int32_t agent, const NiPoint3& position) {
+	if (!IsAgentActive(agent)) return false;
+	auto* const ag = m_Crowd->getEditableAgent(agent);
+	const float pos[3] = { position.x, position.y, position.z };
+	const float extents[3] = { NAVMESH_SEARCH_EXTENT, NAVMESH_SEARCH_EXTENT, NAVMESH_SEARCH_EXTENT };
+	dtPolyRef ref = 0;
+	float nearest[3] = { position.x, position.y, position.z };
+	const auto status = m_NavQuery->findNearestPoly(pos, extents, m_Crowd->getFilter(ag->params.queryFilterType), &ref, nearest);
+	if (dtStatusFailed(status) || !ref) {
+		ag->state = DT_CROWDAGENT_STATE_INVALID;
+		return false;
+	}
+	// As the crowd places a new agent
+	ag->corridor.reset(ref, nearest);
+	ag->boundary.reset();
+	ag->partial = false;
+	ag->topologyOptTime = 0;
+	ag->targetReplanTime = 0;
+	ag->nneis = 0;
+	ag->ncorners = 0;
+	dtVset(ag->dvel, 0, 0, 0);
+	dtVset(ag->nvel, 0, 0, 0);
+	dtVset(ag->vel, 0, 0, 0);
+	dtVcopy(ag->npos, nearest);
+	ag->desiredSpeed = 0;
+	ag->state = DT_CROWDAGENT_STATE_WALKING;
+	ag->targetState = DT_CROWDAGENT_TARGET_NONE;
+	return true;
+}
+
+NiPoint3 dNavMesh::GetAgentPosition(const int32_t agent) const {
+	if (!IsAgentActive(agent)) return NiPoint3Constant::ZERO;
+	const auto* const pos = m_Crowd->getAgent(agent)->npos;
+	return NiPoint3{ pos[0], pos[1], pos[2] };
+}
+
+NiPoint3 dNavMesh::GetAgentVelocity(const int32_t agent) const {
+	if (!IsAgentActive(agent)) return NiPoint3Constant::ZERO;
+	const auto* const vel = m_Crowd->getAgent(agent)->vel;
+	return NiPoint3{ vel[0], vel[1], vel[2] };
 }
