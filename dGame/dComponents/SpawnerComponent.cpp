@@ -37,6 +37,13 @@ SpawnerComponent::~SpawnerComponent() {
 
 void SpawnerComponent::SetSpawner(std::unique_ptr<Spawner> spawner) {
 	m_Spawner = std::move(spawner);
+	// A spawner object is never sent to anyone and runs its spawner every frame: it must never sleep (ghosting puts an
+	// object no player sees to sleep)
+	m_Parent->SetIsGhostingCandidate(false);
+}
+
+void SpawnerComponent::Run(const float deltaTime) {
+	if (m_Spawner) m_Spawner->Update(deltaTime);
 }
 
 // bUseRespawnTime is not acted on: the spawner's pending timers start over either way

@@ -88,6 +88,8 @@ protected:
 		spawnerInfo.name = name;
 		spawnerInfo.groups = groups;
 		spawnerInfo.noAutoSpawn = true;
+		// The spawner runs with the frames the tests step: inactive, it spawns only when a test asks it to
+		spawnerInfo.activeOnLoad = false;
 		spawnerInfo.nodes.push_back(nodes.emplace_back(std::make_unique<SpawnerNode>()).get());
 		return Game::zoneManager->GetSpawner(Game::zoneManager->MakeSpawner(spawnerInfo));
 	}

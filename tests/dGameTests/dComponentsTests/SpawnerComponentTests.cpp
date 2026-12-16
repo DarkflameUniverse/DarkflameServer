@@ -271,3 +271,47 @@ TEST_F(SpawnerComponentTests, ASpawnedObjectTalksToItsSpawner) {
 
 	Game::zoneManager->RemoveSpawner(spawnerID);
 }
+
+// The spawner object runs its spawner in its own update: the first frame fills it, a killed object comes back after
+// the respawn time (the same frames as when the zone ran its spawners), and the object never sleeps
+TEST_F(SpawnerComponentTests, TheSpawnerRunsWithItsObject) {
+	CDClientDatabase::Connect(":memory:");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS ComponentsRegistry (id INTEGER, component_type INTEGER, component_id INTEGER);");
+	CDClientDatabase::ExecuteDML("CREATE TABLE IF NOT EXISTS Objects (id INTEGER, name TEXT, type TEXT, interactionDistance REAL);");
+	SpawnerInfo spawnerInfo{};
+	spawnerInfo.spawnerID = 4500;
+	spawnerInfo.templateID = info.lot;
+	spawnerInfo.amountMaintained = 1;
+	spawnerInfo.respawnTime = 2.0f;
+	auto* const node = new SpawnerNode();
+	spawnerInfo.nodes = { node };
+	const auto spawnerID = Game::zoneManager->MakeSpawner(spawnerInfo);
+	auto* const spawnerObject = Game::entityManager->GetEntity(spawnerID);
+	ASSERT_NE(spawnerObject, nullptr);
+	EXPECT_FALSE(spawnerObject->GetIsGhostingCandidate());
+	EXPECT_FALSE(spawnerObject->IsSleeping());
+
+	const auto current = [spawnerID] {
+		GameMessages::SpawnerGetCurrentSpawned msg;
+		msg.Send(spawnerID);
+		return msg.iSpawned;
+	};
+	const auto frame = [] { Game::entityManager->UpdateEntities(0.5f); };
+
+	EXPECT_EQ(current(), 0);
+	frame();
+	ASSERT_EQ(current(), 1);
+
+	const auto spawned = Game::zoneManager->GetSpawner(spawnerID)->GetSpawnedObjectIDs();
+	ASSERT_EQ(spawned.size(), 1u);
+	Game::entityManager->GetEntity(spawned[0])->Kill();
+	EXPECT_EQ(current(), 0);
+	for (int i = 0; i < 3; i++) {
+		frame();
+		EXPECT_EQ(current(), 0) << "frame " << i;
+	}
+	frame();
+	EXPECT_EQ(current(), 1);
+
+	Game::zoneManager->RemoveSpawner(spawnerID);
+}

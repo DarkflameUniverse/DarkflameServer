@@ -59,7 +59,6 @@ public:
 	std::vector<LWOOBJID> GetSpawnerIDsInGroup(const std::string& group) const;
 	// Every spawner in the zone (live events pick walkable places from their nodes)
 	const std::map<LWOOBJID, Spawner*>& GetSpawners() const { return m_Spawners; }
-	void Update(float deltaTime);
 	Entity* GetZoneControlObject() { return m_ZoneControlObject; }
 	bool GetPlayerLoseCoinOnDeath() { return m_PlayerLoseCoinsOnDeath; }
 	// Tests only: the zone table's PlayerLoseCoinsOnDeath and the WorldConfig row without the CDClient

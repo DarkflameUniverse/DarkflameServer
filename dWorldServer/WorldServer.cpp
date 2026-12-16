@@ -597,13 +597,6 @@ int main(int argc, char** argv) {
 			ZoneEditor::Update();
 			UgcManifest::Update();
 
-			Metrics::StartMeasurement(MetricVariable::UpdateSpawners);
-			{
-				Profiler::Scope scope("Spawners", Profiler::Phase::ENTITIES);
-				Game::zoneManager->Update(deltaTime);
-			}
-			Metrics::EndMeasurement(MetricVariable::UpdateSpawners);
-
 			WorldMigration::Update(deltaTime);
 		}
 		// Character selection has no entities, but its users are moved in a live update
