@@ -8,6 +8,7 @@
 
 enum class eMissionTaskType : int;
 class Mission;
+class FlagComponent;
 
 /**
  * A task that can be progressed and completed for a mission.
@@ -111,6 +112,13 @@ public:
 
 	// The target group and the target, each value once: a target that is also in the group is one target
 	std::vector<uint32_t> GetDistinctTargets() const;
+
+	/**
+	 * A PLAYER_FLAG task's progress becomes the number of its flags that are set now. When its first parameter
+	 * (taskParam1) is 1 the progress already made is kept if it is higher. Nothing is sent: the client counts too.
+	 * @param flags the player's flags
+	 */
+	void RecountFlags(const FlagComponent& flags);
 
 	/**
 	 * Returns whether the value is in the list of target values of this task

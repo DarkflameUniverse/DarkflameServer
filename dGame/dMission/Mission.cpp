@@ -124,7 +124,6 @@ void Mission::LoadFromXmlDone(const tinyxml2::XMLElement& element) {
 void Mission::LoadFromXmlCur(const tinyxml2::XMLElement& element) {
 	if (m_Unknown) m_SavedCur = CopyElement(element);
 
-	const auto* const flagComponent = GetAssociate()->GetComponent<FlagComponent>();
 	// Start custom XML
 	if (element.Attribute("state") != nullptr) {
 		m_State = static_cast<eMissionState>(element.IntAttribute("state", -1));
@@ -167,17 +166,27 @@ void Mission::LoadFromXmlCur(const tinyxml2::XMLElement& element) {
 			}
 
 			curTask->SetUnique(uniques);
-		} else if (type == eMissionTaskType::PLAYER_FLAG && flagComponent) {
-			int32_t progress = 0; // Update the progress to not include session flags which are unset between logins
-			// Each flag once: a target that is also in the target group is one flag
-			for (const auto flag : curTask->GetDistinctTargets()) {
-				if (flagComponent->GetFlag(flag)) progress++;
-			}
-			curTask->SetProgress(progress, false);
 		}
 
 		index++;
 	}
+}
+
+void Mission::RecountFlagTasks(const FlagComponent& flags) {
+	auto hasFlagTask = false;
+	for (auto* const task : m_Tasks) {
+		if (task->GetType() != eMissionTaskType::PLAYER_FLAG) continue;
+		hasFlagTask = true;
+		task->RecountFlags(flags);
+	}
+	if (!hasFlagTask || IsAchievement()) return;
+	if (!IsActive() && !IsReadyToComplete()) return;
+
+	// The client works the state out again from its tasks: ready to complete only when every task is done.
+	// It does this on its own, so nothing is sent.
+	const auto allDone = std::all_of(m_Tasks.begin(), m_Tasks.end(), [](const MissionTask* task) { return task->IsComplete(); });
+	if (allDone) m_State = m_Completions == 0 ? eMissionState::READY_TO_COMPLETE : eMissionState::COMPLETE_READY_TO_COMPLETE;
+	else m_State = m_Completions == 0 ? eMissionState::ACTIVE : eMissionState::COMPLETE_ACTIVE;
 }
 
 void Mission::UpdateXmlDone(tinyxml2::XMLElement& element) {

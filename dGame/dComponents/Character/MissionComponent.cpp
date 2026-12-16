@@ -11,6 +11,7 @@
 #include <string>
 
 #include "MissionComponent.h"
+#include "FlagComponent.h"
 #include "eMissionLockState.h"
 #include "Logger.h"
 #include "CDClientManager.h"
@@ -524,6 +525,15 @@ void MissionComponent::LoadFromSaveData(const tinyxml2::XMLDocument& doc) {
 			currentM = currentM->NextSiblingElement();
 
 			m_Missions.insert_or_assign(missionId, mission);
+		}
+	}
+
+	// The client recounts each mission it has when the player is added to the world (every world load): a flag
+	// task counts the flags set now, so a session flag cleared since the last save takes its progress back.
+	// Doing the same here keeps the server's progress and state, and the <sv> the client is sent, the same as the client's.
+	if (const auto* const flagComponent = m_Parent->GetComponent<FlagComponent>()) {
+		for (const auto& [id, mission] : m_Missions) {
+			if (mission && !mission->IsComplete()) mission->RecountFlagTasks(*flagComponent);
 		}
 	}
 
