@@ -734,6 +734,18 @@ void PropertyManagementComponent::InsertModelConfig(LwoNameValue& config, const 
 	else config.Erase(u"modelBehaviors");
 }
 
+std::optional<int32_t> PropertyManagementComponent::PlacedModelType(const LwoNameValue& itemConfig) {
+	const auto it = itemConfig.find(u"userModelPhysicsType");
+	if (it == itemConfig.end() || !it->second) return std::nullopt;
+	const auto type = GeneralUtils::TryParse<int32_t>(it->second->GetValueAsString());
+	if (!type) return std::nullopt;
+	return *type == -1 ? 2 : *type;
+}
+
+int32_t PropertyManagementComponent::ItemPhysicsType(const Entity& model) {
+	return model.HasVar(u"modelType") ? model.GetVarAs<int32_t>(u"modelType") : DefaultModelType(model.GetLOT());
+}
+
 void PropertyManagementComponent::SetModelType(Entity& model, const int32_t modelType) {
 	model.SetVar<int32_t>(u"modelType", modelType);
 	// Handed off to a new instance (live update): nothing is saved here any more
@@ -756,7 +768,11 @@ Entity* PropertyManagementComponent::SpawnModel(const LOT lot, const LWOOBJID mo
 	node->position = position;
 	node->rotation = rotation;
 	node->config = config;
-	InsertModelConfig(node->config, lot, modelId);
+	// A model placed from an item has the type its item kept
+	std::optional<int32_t> modelType;
+	const auto typeIt = config.find(u"modelType");
+	if (typeIt != config.end() && typeIt->second) modelType = GeneralUtils::TryParse<int32_t>(typeIt->second->GetValueAsString());
+	InsertModelConfig(node->config, lot, modelId, modelType);
 
 	SpawnerInfo info{};
 	info.templateID = lot;
@@ -807,13 +823,17 @@ LWOOBJID PropertyManagementComponent::PlaceModelFromItem(const Entity& builder, 
 		modelConfig.Insert<LWOOBJID>(u"blueprintid", blueprintId);
 		const auto behaviors = config.find(u"userModelBehaviors");
 		if (behaviors != config.end() && behaviors->second) modelConfig.Insert<std::string>(u"userModelBehaviors", behaviors->second->GetValueAsString());
+		if (const auto modelType = PlacedModelType(config)) modelConfig.Insert<int32_t>(u"modelType", *modelType);
 		model = SpawnModel(BrickByBrick::MODEL_OBJECT_LOT, modelId, position, rotation, modelConfig, builder.GetObjectID());
 	} else {
 		// A premade model gets a new UGID each time it is placed (live: the placed model's id, then a new item id
 		// when it is picked up)
 		modelId = ObjectIDManager::GetPersistentID();
 		GeneralUtils::SetBit(modelId, eObjectBits::CLIENT);
-		model = SpawnModel(item.GetLot(), modelId, position, rotation, {}, builder.GetObjectID());
+		// It needs only its model type (and the UGID every placed model gets)
+		LwoNameValue modelConfig;
+		if (const auto modelType = PlacedModelType(item.GetConfig())) modelConfig.Insert<int32_t>(u"modelType", *modelType);
+		model = SpawnModel(item.GetLot(), modelId, position, rotation, modelConfig, builder.GetObjectID());
 	}
 
 	if (!model) return LWOOBJID_EMPTY;
@@ -961,8 +981,11 @@ void PropertyManagementComponent::DeleteModel(Entity& builder, const LWOOBJID id
 	LWOOBJID subKey = LWOOBJID_EMPTY;
 	if (model->GetLOT() == BrickByBrick::MODEL_OBJECT_LOT) {
 		itemLot = BrickByBrick::MODEL_ITEM_LOT;
-		config = BrickByBrick::ModelItemConfig(model->GetVar<LWOOBJID>(u"blueprintid"), modelId, model->GetVar<std::string>(u"userModelBehaviors"));
+		config = BrickByBrick::ModelItemConfig(model->GetVar<LWOOBJID>(u"blueprintid"), modelId, model->GetVar<std::string>(u"userModelBehaviors"), ItemPhysicsType(*model));
 		subKey = modelId;
+	} else {
+		// Live kept a premade model item's type too (2, or -1 for a premade never given one)
+		config.Insert<int32_t>(u"userModelPhysicsType", ItemPhysicsType(*model));
 	}
 
 	// Only the player picking it up carries it

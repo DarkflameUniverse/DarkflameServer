@@ -29,7 +29,7 @@ BrickByBrick::Recovery BrickByBrick::PlanRecovery(const std::vector<LWOOBJID>& m
 	return recovery;
 }
 
-LwoNameValue BrickByBrick::ModelItemConfig(const LWOOBJID blueprintId, const LWOOBJID userModelId, const std::string& behaviors) {
+LwoNameValue BrickByBrick::ModelItemConfig(const LWOOBJID blueprintId, const LWOOBJID userModelId, const std::string& behaviors, const int32_t physicsType) {
 	// The keys a live server gave a brick built model item (AddItemToInventoryClientSync when picking one up)
 	LwoNameValue config;
 	config.Insert<LWOOBJID>(u"blueprintid", blueprintId);
@@ -41,7 +41,7 @@ LwoNameValue BrickByBrick::ModelItemConfig(const LWOOBJID blueprintId, const LWO
 	config.Insert<std::string>(u"userModelBehaviorSourceIDs", "0,0,0,0,0");
 	config.Insert<bool>(u"userModelOpt", true);
 	config.Insert<int32_t>(u"userModelMod", 1);
-	config.Insert<int32_t>(u"userModelPhysicsType", 2);
+	config.Insert<int32_t>(u"userModelPhysicsType", physicsType);
 	return config;
 }
 

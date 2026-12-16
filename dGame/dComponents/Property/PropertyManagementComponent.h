@@ -267,6 +267,13 @@ public:
 	// brick built ones); the client turns animation on for any type but standard
 	static int32_t DefaultModelType(LOT lot);
 
+	// The model type a model item is placed with: its userModelPhysicsType (live kept the placed model's type there),
+	// -1 read as standard (2), as the client reads a placed model's -1; none when the item has none
+	static std::optional<int32_t> PlacedModelType(const LwoNameValue& itemConfig);
+
+	// The userModelPhysicsType a model picked up keeps in its item: its model type (the saved one, else the default)
+	static int32_t ItemPhysicsType(const Entity& model);
+
 	// The behaviors in a userModelBehaviors list (ids other than 0, as ModelComponent::LoadBehaviors loads them)
 	static uint32_t BehaviorCount(const std::string& userModelBehaviors);
 
