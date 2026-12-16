@@ -1003,3 +1003,37 @@ TEST_F(BBBSessionTests, AnOpenBuildIsSavedAndLoadsBackIntoModelsAndBricks) {
 	EXPECT_EQ(reloaded->FindItemById(modelId)->GetSubKey(), ugId);
 	EXPECT_EQ(reloaded->FindItemById(bricksId)->GetCount(), 7u);
 }
+
+// ---- Which models the UGC server makes ----
+// The client draws an object from its blueprint's UGC files only when its config has a blueprintid (the
+// BlueprintComponent then asks for the blueprint's NIF); every other model is drawn from its LOT's RenderComponent,
+// the NIF the client ships with. So a premade model is placed as its own LOT without a blueprint, and nothing about
+// it is given to the UGC server.
+
+// A premade model item placed on the property: its own LOT, no blueprint, no ugc row
+TEST_F(BBBSessionTests, APlacedPremadeModelUsesTheClientsOwnModel) {
+	auto* const premade = Give(PREMADE, 1, eInventoryType::MODELS);
+	const auto modelId = property->PlaceModelFromItem(*player, *premade, NiPoint3(1.0f, 2.0f, 3.0f), QuatUtils::IDENTITY);
+	ASSERT_NE(modelId, LWOOBJID_EMPTY);
+
+	const auto models = PlacedModels();
+	ASSERT_EQ(models.size(), 1u);
+	EXPECT_EQ(models[0].lot, PREMADE);
+	EXPECT_EQ(models[0].blueprintId, LWOOBJID_EMPTY);
+	EXPECT_TRUE(db->ugc.empty());
+	EXPECT_TRUE(db->unsplit.empty());
+}
+
+// A brick built model item placed on the property: LOT 14 with its blueprint (the client loads the UGC NIF), and
+// placing it makes no new ugc row (the one its save made is used)
+TEST_F(BBBSessionTests, APlacedBrickBuiltModelUsesItsBlueprint) {
+	auto* const model = GiveModel(eInventoryType::MODELS, 0x1000000000000444LL);
+	const auto modelId = property->PlaceModelFromItem(*player, *model, NiPoint3(1.0f, 2.0f, 3.0f), QuatUtils::IDENTITY);
+	ASSERT_NE(modelId, LWOOBJID_EMPTY);
+
+	const auto models = PlacedModels();
+	ASSERT_EQ(models.size(), 1u);
+	EXPECT_EQ(models[0].lot, BrickByBrick::MODEL_OBJECT_LOT);
+	EXPECT_EQ(models[0].blueprintId, 0x1000000000000444LL);
+	EXPECT_TRUE(db->ugc.empty());
+}
