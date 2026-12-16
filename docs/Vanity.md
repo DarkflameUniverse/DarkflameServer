@@ -47,7 +47,7 @@ The minimun data needed to define and ojbect to spawn is as follows:
 
 Everything else is is optional.
 
-* LEGO Name Value (LNV) configs can control almost all functionality of the objects in the game, they are defined like `name=type:value`. types can be found in `dCommon/LDFFromat.h`
+* LEGO Name Value (LNV) configs can control almost all functionality of the objects in the game, they are defined like `name=type:value`. types can be found in `dCommon/LDFFormat.h`
 
 ```xml
 <config>
