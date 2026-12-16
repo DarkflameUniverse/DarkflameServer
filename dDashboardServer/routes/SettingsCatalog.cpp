@@ -193,6 +193,7 @@ namespace {
 		c.Add(Bool(WORLD, "phys_spatial_partitioning", "Spatial partitioning", "Faster collision checks. Leave on unless debugging physics.", true, true));
 		c.Add(When(Int(WORLD, "phys_sp_tilesize", "Tile size", "Keep tile size / tile count at 205/12 (1:1 with LU's terrain); 102/24 or 154/18 are faster.", "205", 1, 10000, true), WORLD, "phys_spatial_partitioning", { "1" }));
 		c.Add(When(Int(WORLD, "phys_sp_tilecount", "Tile count", "", "12", 1, 1000, true), WORLD, "phys_spatial_partitioning", { "1" }));
+		c.Add(Bool(WORLD, "use_detour_crowd", "Navmesh crowd", "Enemies, pets and NPCs the server moves walk as a crowd on the zone's navmesh and avoid each other. Off: each walks its own path alone.", true, true));
 
 		// ================= Gameplay =================
 		c.AddCategory("gameplay", "Gameplay", "What players can do in game.");

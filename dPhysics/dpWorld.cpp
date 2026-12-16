@@ -49,7 +49,10 @@ void dpWorld::Initialize(unsigned int zoneID, bool generateNewNavMesh) {
 		m_Grid = new dpGrid(phys_sp_tilecount, phys_sp_tilesize);
 	}
 
-	if (generateNewNavMesh) m_NavMesh = new dNavMesh(zoneID);
+	if (generateNewNavMesh) {
+		m_NavMesh = new dNavMesh(zoneID);
+		if (m_NavMesh->IsNavmeshLoaded() && IsCrowdEnabled() && m_NavMesh->InitCrowd()) LOG("Navmesh crowd made");
+	}
 
 	LOG("Physics world initialized!");
 	m_ZoneID = zoneID;
@@ -125,6 +128,22 @@ void dpWorld::StepWorld(float deltaTime) {
 
 dNavMesh* dpWorld::GetNavMesh() {
 	return m_NavMesh;
+}
+
+void dpWorld::SetNavMesh(dNavMesh* navMesh) {
+	if (m_NavMesh == navMesh) return;
+	delete m_NavMesh;
+	m_NavMesh = navMesh;
+}
+
+bool dpWorld::IsCrowdEnabled() {
+	if (!Game::config) return true;
+	const auto& value = Game::config->GetValue("use_detour_crowd");
+	return value.empty() || value != "0";
+}
+
+void dpWorld::UpdateCrowd(const float deltaTime) {
+	if (m_NavMesh) m_NavMesh->UpdateCrowd(deltaTime);
 }
 
 void dpWorld::AddEntity(dpEntity* entity) {

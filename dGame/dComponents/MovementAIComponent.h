@@ -35,6 +35,7 @@ namespace GameMessages {
 }
 
 class ControllablePhysicsComponent;
+class dNavMesh;
 class BaseCombatAIComponent;
 
 struct Path;
@@ -83,6 +84,7 @@ public:
 	static void Allocator(Entity& entity, ObjectLoadState& state);
 
 	MovementAIComponent(Entity* parentEntity, const int32_t componentID, MovementAIInfo info);
+	~MovementAIComponent() override;
 
 	void LoadDataFromTemplate() override;
 	void LoadConfigData() override;
@@ -346,7 +348,28 @@ public:
 	 * Returns whether this entity is flying from a knockback
 	 */
 	bool IsKnockedBack() const { return m_Knockback.IsActive(); }
+
+	// The object's agent in its zone's navmesh crowd (-1: none, it moves alone along its own path)
+	int32_t GetCrowdAgent() const { return m_CrowdAgent; }
+	// Size of the object's crowd agent: the radius and height of its physics (PhysicsComponent playerRadius and
+	// playerHeight, 0.5 and 2 without them)
+	static std::pair<float, float> GetCrowdShape(LOT lot);
 private:
+	// Gives the object an agent in the zone's crowd when there is one and it has none (not while dead, and not
+	// again for a while after the navmesh had no room or no spot for it); removes it while the object is dead
+	void UpdateCrowdAgent(float deltaTime);
+	// Forgets the agent (the crowd is gone, or the object died); a crowd move goes on alone
+	void DropCrowdAgent();
+	// The crowd's navmesh, when this object has an agent in it
+	dNavMesh* GetCrowdNavMesh() const;
+	// Hands the walk to m_InterpolatedWaypoints' end to the crowd; false when it can't (it walks alone then)
+	bool StartCrowdMove();
+	// The speed it walks at: the speed ramp's current speed, the base speed and the speed multiplier
+	float GetWalkSpeed(float currentSpeed) const;
+	// Takes the agent's position and velocity this frame and tells the clients when their guess is off; true once it
+	// arrived (or can get no closer)
+	bool StepCrowdMove(float deltaTime);
+	void StopCrowdMove();
 
 	/**
 	 * Moves the entity along its knockback arc, landing it when it reaches the ground
@@ -543,6 +566,28 @@ private:
 	 * A destination set while flying, walked to after landing
 	 */
 	std::optional<NiPoint3> m_DestinationAfterKnockback;
+
+	// The agent in the zone's crowd, and which crowd it is in (-1: none)
+	int32_t m_CrowdAgent{ -1 };
+	uint32_t m_CrowdId{ 0 };
+	// Waits before trying to add an agent again after the navmesh had no room or no spot for it
+	float m_CrowdRetryTimer{ 0.0f };
+	// The crowd walks the object to m_CrowdTarget (false: it stands, or moves alone)
+	bool m_CrowdMoving{ false };
+	NiPoint3 m_CrowdTarget{};
+	float m_CrowdSpeed{ 0.0f };
+	// The last stretch is walked at full speed straight at the target (the crowd would slow down there)
+	bool m_CrowdFinalApproach{ false };
+	NiPoint3 m_CrowdApproachDirection{};
+	// Hardly moved for a while: as close as it gets
+	NiPoint3 m_CrowdProgressPosition{};
+	float m_CrowdNoProgressTime{ 0.0f };
+	// What the clients last got (they carry the object along that velocity), and how long ago
+	NiPoint3 m_CrowdSentPosition{};
+	NiPoint3 m_CrowdSentVelocity{};
+	float m_CrowdTimeSinceSent{ 0.0f };
+	// A new crowd walk: sent as soon as it is up to speed
+	bool m_CrowdSendStart{ false };
 };
 
 #endif // MOVEMENTAICOMPONENT_H
