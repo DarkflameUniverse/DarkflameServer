@@ -829,6 +829,12 @@ namespace ClientPackets {
 		std::u16string lockedBy{};
 
 		SlashPushMapResponse() : LUBitStream(ServiceType::CLIENT, MessageType::Client::SLASH_PUSH_MAP_RESPONSE) {}
+		SlashPushMapResponse(const uint8_t result, const uint8_t fileType, const int32_t levelFileId, const std::u16string& lockedBy = {}) : SlashPushMapResponse() {
+			this->result = result;
+			this->fileType = fileType;
+			this->levelFileId = levelFileId;
+			this->lockedBy = lockedBy;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};

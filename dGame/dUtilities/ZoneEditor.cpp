@@ -224,15 +224,6 @@ namespace {
 		g_Wake.notify_one();
 	}
 
-	void SendPushResponse(const SystemAddress& sysAddr, eResult result, uint8_t fileType, int32_t levelFileId, const std::u16string& lockedBy = {}) {
-		ClientPackets::SlashPushMapResponse response;
-		response.result = static_cast<uint8_t>(result);
-		response.fileType = fileType;
-		response.levelFileId = levelFileId;
-		response.lockedBy = lockedBy;
-		response.Send(sysAddr);
-	}
-
 	// The zone's instances are replaced by master, as for /reloadworld; every client here is told first
 	void StartReload(uint32_t zoneId, const std::string& who) {
 		ClientPackets::ImpendingReloadNotify notify;
@@ -298,7 +289,7 @@ namespace ZoneEditor {
 		g_Grants.erase(sysAddr);
 		if (!ZoneFilePack::ValidType(fileType) || Root().empty()) {
 			// Nothing a client can be told with the results there are: the nearest is that it may not
-			SendPushResponse(sysAddr, eResult::NOT_ASSIGNED, fileType, levelFileId);
+			ClientPackets::SlashPushMapResponse(static_cast<uint8_t>(eResult::NOT_ASSIGNED), fileType, levelFileId).Send(sysAddr);
 			Audit(*requester, zone->zoneId, "push request", Root().empty() ? "refused (edited zone files are turned off)" : "refused (unknown file type)");
 			return;
 		}
@@ -307,7 +298,7 @@ namespace ZoneEditor {
 		std::u16string lockedBy;
 		if (result == eResult::LOCKED_BY_OTHER) lockedBy = held ? GeneralUtils::UTF8ToUTF16(AccountName(held->accountId)) : std::u16string(NOBODY);
 		if (result == eResult::OK) g_Grants[sysAddr] = { fileType, levelFileId, Now() + PUSH_GRANT_SECONDS };
-		SendPushResponse(sysAddr, result, fileType, levelFileId, lockedBy);
+		ClientPackets::SlashPushMapResponse(static_cast<uint8_t>(result), fileType, levelFileId, lockedBy).Send(sysAddr);
 		Audit(*requester, zone->zoneId, "push request (file type " + std::to_string(fileType) + ")", "result " + std::to_string(static_cast<uint8_t>(result)));
 	}
 
