@@ -12,6 +12,7 @@ set(DGAMETEST_SOURCES
 	"MailPacketTests.cpp"
 	"MatchmakingTests.cpp"
 	"EconomyLedgerTests.cpp"
+	"EntityUpdateOrderTests.cpp"
 	"PlayerReportsLimitTests.cpp"
 	"SlashCommandPermissionTests.cpp"
 	"StaleSaveGuardTests.cpp"

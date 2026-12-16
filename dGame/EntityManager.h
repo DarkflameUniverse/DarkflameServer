@@ -100,6 +100,8 @@ private:
 	static std::vector<LOT> m_GhostingExcludedLOTs;
 
 	std::unordered_map<LWOOBJID, Entity*> m_Entities;
+	// The objects one UpdateEntities pass runs, in object ID order (kept to reuse its memory)
+	std::vector<LWOOBJID> m_UpdateOrder;
 	std::vector<LWOOBJID> m_EntitiesToKill;
 	std::vector<LWOOBJID> m_EntitiesToDelete;
 	std::vector<LWOOBJID> m_EntitiesToSerialize;
