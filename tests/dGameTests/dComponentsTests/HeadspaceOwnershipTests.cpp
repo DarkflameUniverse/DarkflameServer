@@ -231,11 +231,12 @@ TEST_F(HeadspaceOwnershipTests, PropertyDataNamesTheOwner) {
 	EXPECT_EQ(sent[0].ownerId, PLAYER_ID);
 	EXPECT_EQ(sent[0].propertyType, 3u);
 	EXPECT_EQ(sent[0].accessType, static_cast<uint8_t>(PropertyPrivacyOption::Private));
-	// the template's rent as it is: 1 coin each 29999 periods of durationType 1; rent off, so nothing is due
-	EXPECT_EQ(sent[0].minPrice, 1);
-	EXPECT_EQ(sent[0].rentalPeriod, 29999);
-	EXPECT_EQ(sent[0].rentAmount, 1);
-	EXPECT_EQ(sent[0].periodType, 1);
+	// rent off: free, with no period. The template's (1 coin each 29999 days) with no due date made the client show
+	// the claimed Headspace as lapsed, as if never rented
+	EXPECT_EQ(sent[0].minPrice, 0);
+	EXPECT_EQ(sent[0].rentalPeriod, 0);
+	EXPECT_EQ(sent[0].rentAmount, 0);
+	EXPECT_EQ(sent[0].periodType, 0);
 	EXPECT_EQ(sent[0].reputationPerMin, 1);
 	EXPECT_EQ(sent[0].rentDueDate, 0);
 	EXPECT_EQ(sent[0].dueDateOfMonth, 0u);
@@ -275,6 +276,10 @@ TEST_F(HeadspaceOwnershipTests, PropertyDataCarriesTheRentDue) {
 	ASSERT_EQ(sent.size(), 1u);
 	EXPECT_EQ(sent[0].rentDueDate, due);
 	EXPECT_EQ(sent[0].dueDateOfMonth, PropertyRentRules::DayOfMonth(due));
+	// the template's rent: 1 coin each 29999 days
+	EXPECT_EQ(sent[0].minPrice, 1);
+	EXPECT_EQ(sent[0].rentalPeriod, 29999);
+	EXPECT_EQ(sent[0].periodType, 1);
 }
 
 // Only the owner gets the real due date: the client warns whoever has one an hour before it
@@ -298,8 +303,10 @@ TEST_F(HeadspaceOwnershipTests, OnlyTheOwnerGetsTheRentDue) {
 	EXPECT_EQ(dues, (std::vector<int64_t>{ 0, due }));
 	for (const auto& msg : sent) {
 		EXPECT_EQ(msg.dueDateOfMonth, msg.rentDueDate == 0 ? 0u : PropertyRentRules::DayOfMonth(due));
-		// the rent itself is the same for everyone
+		// the rent itself is the same for everyone; without the due date the period goes too, or the client would
+		// take the property as lapsed
 		EXPECT_EQ(msg.minPrice, 1);
+		EXPECT_EQ(msg.periodType, msg.rentDueDate == 0 ? 0 : 1);
 	}
 }
 

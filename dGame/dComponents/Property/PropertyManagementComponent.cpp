@@ -1291,16 +1291,19 @@ void PropertyManagementComponent::OnQueryPropertyData(Entity* originator, const 
 	message.ownerId = ownerId;
 	message.propertyType = propertyTemplate.type;
 	message.sizeCode = propertyTemplate.sizecode;
-	// The rent as the template has it: the price each term, the count and the unit (0: free, with no Renew button)
+	// The rent charged: the price each term, the count and the unit (0: free, with no Renew button). With rent off every
+	// property is free, and the client would show one with a period but no due date as lapsed
 	const auto* const rentTemplate = PropertyRent::WorldTemplate(zoneId);
 	const int64_t rentDue = isClaimed && propertyId != LWOOBJID_EMPTY ? Database::Get()->GetPropertyRentDue(propertyId) : 0;
-	message.minPrice = rentTemplate ? static_cast<int32_t>(rentTemplate->minimumPrice) : 0;
-	message.rentalPeriod = rentTemplate ? rentTemplate->rentDuration : 0;
-	message.rentDueDate = rentDue;
+	const auto rate = PropertyRent::Enabled() ? PropertyRent::RateFor(zoneId) : std::nullopt;
+	const auto plaqueRent = PropertyRentRules::ForPlaque(rate, isClaimed, rentDue);
+	message.minPrice = plaqueRent.minPrice;
+	message.rentalPeriod = plaqueRent.rentalPeriod;
+	message.rentDueDate = plaqueRent.rentDueDate;
 	message.rentAmount = message.minPrice;
 	message.reputation = reputation;
 	message.spawnName = GeneralUtils::ASCIIToUTF16(propertyTemplate.spawnName);
-	message.periodType = rentTemplate ? rentTemplate->durationType : 0;
+	message.periodType = plaqueRent.periodType;
 	message.votes = 1;
 	message.reputationPerMin = rentTemplate ? rentTemplate->reputationPerMinute : 0;
 	// The end-of-lease choice (0 lets it lapse, 2 renews). The 1.10.64 plaque always sends 0 and resets anything else
@@ -1311,7 +1314,7 @@ void PropertyManagementComponent::OnQueryPropertyData(Entity* originator, const 
 	else if (moderatorRequested == true && rejectionReason == "") message.moderationStatus = GameMessages::DownloadPropertyData::REJECTION_STATUS_APPROVED;
 	else message.moderationStatus = GameMessages::DownloadPropertyData::REJECTION_STATUS_PENDING;
 	message.lastLogoutTime = 0;
-	message.dueDateOfMonth = PropertyRentRules::DayOfMonth(rentDue);
+	message.dueDateOfMonth = PropertyRentRules::DayOfMonth(plaqueRent.rentDueDate);
 	message.repAchievementReq = propertyTemplate.achievementRequired;
 	message.zonePosition = { propertyTemplate.zoneX, propertyTemplate.zoneY, propertyTemplate.zoneZ };
 	message.maxBuildHeight = propertyTemplate.maxBuildHeight;
@@ -1340,10 +1343,12 @@ void PropertyManagementComponent::SendPropertyData(const Entity& player, const G
 	// they own it, while ownerName stays the owner's
 	auto forPlayer = message;
 	if (canBuild) forPlayer.ownerId = player.GetObjectID();
-	// The client warns whoever gets a due date an hour before it, so only the owner gets the real one
+	// The client warns whoever gets a due date an hour before it, so only the owner gets the real one. Without it the
+	// period goes too, or the client would take the property as lapsed
 	if (player.GetObjectID() != owner) {
 		forPlayer.rentDueDate = 0;
 		forPlayer.dueDateOfMonth = 0;
+		forPlayer.periodType = 0;
 	}
 	forPlayer.Send(player.GetSystemAddress());
 }

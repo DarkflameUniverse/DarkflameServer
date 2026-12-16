@@ -137,6 +137,38 @@ namespace PropertyRentRules {
 		return static_cast<uint32_t>(date.day());
 	}
 
+	/**
+	 * The rent the plaque gets in DownloadPropertyData: minPrice, rentalPeriod and periodType, and the rentDueDate.
+	 * The 1.10.64 client counts a property as disabled (lapsed) when its periodType is 1 to 7 and its rentDueDate has
+	 * passed (always when it is above 7), never when it is 0. So a property without rent (rent off, or a free world)
+	 * is sent as free, and a rented one with no due date yet (rented while rent was off) without its period, as
+	 * nothing is due.
+	 */
+	struct PlaqueRent {
+		int32_t minPrice{};
+		int32_t rentalPeriod{};
+		int32_t periodType{};
+		int64_t rentDueDate{};
+		bool operator==(const PlaqueRent&) const = default;
+	};
+
+	inline PlaqueRent ForPlaque(const std::optional<Rate>& rate, const bool rented, const int64_t due) {
+		if (!rate || rate->price <= 0) return {};
+		PlaqueRent plaque{};
+		plaque.minPrice = static_cast<int32_t>(std::min<int64_t>(rate->price, INT32_MAX));
+		if (rate->months > 0) {
+			plaque.rentalPeriod = rate->months;
+			plaque.periodType = static_cast<int32_t>(eDurationType::Months);
+		} else {
+			plaque.rentalPeriod = static_cast<int32_t>(std::min<int64_t>(rate->periodSeconds / DAY, INT32_MAX));
+			plaque.periodType = static_cast<int32_t>(eDurationType::Days);
+		}
+		if (!rented) return plaque;
+		if (due <= 0) plaque.periodType = 0;
+		else plaque.rentDueDate = due;
+		return plaque;
+	}
+
 	// Whether a property's lease has expired: it has rent, a due date, and the due date has come
 	inline bool IsExpired(const std::optional<Rate>& rate, int64_t due, int64_t now) {
 		return rate && rate->price > 0 && due > 0 && now >= due;
