@@ -14,7 +14,10 @@ class Item;
 namespace GameMessages {
 	struct DespawnPet;
 	struct GetPetID;
+	struct Die;
 }
+
+enum class ePetNotificationType : int32_t;
 
 namespace tinyxml2 {
 	class XMLDocument;
@@ -77,10 +80,20 @@ public:
 	// Sends the pet that is out back to the inventory, if one is
 	void DespawnPet();
 
+	// The player came back to life: the pet that is out is shown again on every client
+	void OnOwnerResurrected();
+
 	// Summons the pet of the item (the pet that is out goes back first; the same pet's item only sends it back)
 	void SpawnPet(Item* item);
 
 private:
+	// The player died: the pet that is out is hidden on every client
+	bool MsgDie(GameMessages::NetGameMsgEvent<GameMessages::Die>& event);
+
+	// Live's ClientNotifyPet from the pet that is out, to every client (the only ones in the captures: 1 and 11, next to
+	// the owner's Die and Resurrect)
+	void NotifyActivePet(ePetNotificationType type) const;
+
 	// The object ID of the pet that is out
 	LWOOBJID m_ActivePet = LWOOBJID_EMPTY;
 

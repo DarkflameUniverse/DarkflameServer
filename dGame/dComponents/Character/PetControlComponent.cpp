@@ -4,6 +4,7 @@
 #include "GameMessages.h"
 #include "PetComponent.h"
 #include "PetMessages.h"
+#include "CombatMessages.h"
 #include "ScriptMessages.h"
 #include "Database.h"
 #include "EntityManager.h"
@@ -14,12 +15,33 @@
 #include "InventoryComponent.h"
 #include "GeneralUtils.h"
 #include "dConfig.h"
+#include "ePetNotificationType.h"
 
 #include "tinyxml2.h"
 
 PetControlComponent::PetControlComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	RegisterMsg(&PetControlComponent::MsgDespawnPet);
 	RegisterMsg(&PetControlComponent::MsgGetPetID);
+	RegisterMsg(&PetControlComponent::MsgDie);
+}
+
+bool PetControlComponent::MsgDie(GameMessages::NetGameMsgEvent<GameMessages::Die>& event) {
+	if (event.IsFromClient()) return false;
+	NotifyActivePet(ePetNotificationType::OWNER_DIED);
+	return false;
+}
+
+void PetControlComponent::OnOwnerResurrected() {
+	NotifyActivePet(ePetNotificationType::OWNER_RESURRECTED);
+}
+
+void PetControlComponent::NotifyActivePet(const ePetNotificationType type) const {
+	if (m_ActivePet == LWOOBJID_EMPTY || !Game::entityManager->GetEntity(m_ActivePet)) return;
+	GameMessages::ClientNotifyPet notify;
+	notify.target = m_ActivePet;
+	notify.ObjIDSource = m_Parent->GetObjectID();
+	notify.iPetNotificationType = static_cast<int32_t>(type);
+	notify.Send(UNASSIGNED_SYSTEM_ADDRESS);
 }
 
 bool PetControlComponent::MsgDespawnPet(GameMessages::NetGameMsgEvent<GameMessages::DespawnPet>& event) {

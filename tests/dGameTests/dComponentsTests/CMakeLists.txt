@@ -9,6 +9,7 @@ set(DCOMPONENTS_TESTS
 	"CharacterComponentSaveTests.cpp"
 	"CharacterXmlParseTests.cpp"
 	"VendorReplicaTests.cpp"
+	"PetNotifyTests.cpp"
 	"SmallReplicaBlockTests.cpp"
 	"ReplicaLiveCombatTests.cpp"
 	"ReplicaLivePhysicsTests.cpp"

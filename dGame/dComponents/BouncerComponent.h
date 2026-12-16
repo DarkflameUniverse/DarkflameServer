@@ -10,6 +10,7 @@
 namespace GameMessages {
 	struct CollisionPhantom;
 	struct OffCollisionPhantom;
+	struct GetObjectReportInfo;
 }
 
 /**
@@ -29,6 +30,9 @@ public:
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
 
 	Entity* GetParentEntity() const;
+
+	// Where the bouncer sends a player (bouncer_destination), zero when it has none
+	const NiPoint3& GetDestination() const { return m_Destination; }
 
 	/**
 	 * Sets whether or not this bouncer needs to be activated by a pet

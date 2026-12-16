@@ -89,8 +89,9 @@ public:
 	// way, which is started by using the pet).
 	bool MsgCommandPet(GameMessages::NetGameMsgEvent<GameMessages::CommandPet>& event);
 
-	// The pet is told something (a client's or a script's NotifyPet): every client gets ClientNotifyPet from the pet.
-	// From a client only the owner's counts, and any client's for a wild pet.
+	// The pet is told something. A client sends only OWNER_USED_BOUNCER, from its player's bounce with the pet out: the
+	// pet goes to the bouncer's destination, with no message to the clients (live sent none). A script's notice goes to
+	// every client as ClientNotifyPet from the pet.
 	bool MsgNotifyPet(GameMessages::NetGameMsgEvent<GameMessages::NotifyPet>& event);
 
 	// The object the pet uses its ability on, if any
@@ -285,6 +286,7 @@ private:
 
 	friend class PlayerPetReceivedTests; // the tests put pets in the taming and out states directly
 	friend class ReplicaLiveObjectTest; // the live byte tests give a pet its owner directly
+	friend class PetNotifyTests; // the notice tests give a pet its owner directly
 
 	/**
 	 * Sets the object the pet goes to use its ability on (a pet switch or a dig), or none. The pet first goes to it; once it is there

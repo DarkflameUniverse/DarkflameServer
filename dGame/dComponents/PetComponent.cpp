@@ -1,4 +1,6 @@
 #include "PetComponent.h"
+#include "BouncerComponent.h"
+#include "ePetNotificationType.h"
 #include "FlagComponent.h"
 #include "DashboardNotify.h"
 #include "GameMessages.h"
@@ -1573,8 +1575,14 @@ bool PetComponent::MsgRemovePetState(GameMessages::RemovePetState& msg) {
 
 bool PetComponent::MsgNotifyPet(GameMessages::NetGameMsgEvent<GameMessages::NotifyPet>& event) {
 	if (event.IsFromClient()) {
-		if (!event.sender) return false;
-		if (m_Owner != LWOOBJID_EMPTY && event.sender->GetObjectID() != m_Owner) return false;
+		if (!event.sender || m_Owner == LWOOBJID_EMPTY || event.sender->GetObjectID() != m_Owner) return false;
+		if (event.msg.iPetNotificationType != static_cast<int32_t>(ePetNotificationType::OWNER_USED_BOUNCER)) return true;
+		auto* const bouncerObject = Game::entityManager->GetEntity(event.msg.ObjToNotifyPetAbout);
+		auto* const bouncer = bouncerObject ? bouncerObject->GetComponent<BouncerComponent>() : nullptr;
+		if (!bouncer || bouncer->GetDestination() == NiPoint3Constant::ZERO) return true;
+		if (m_MovementAI) m_MovementAI->Warp(bouncer->GetDestination());
+		else m_Parent->SetPosition(bouncer->GetDestination());
+		return true;
 	}
 	GameMessages::ClientNotifyPet notify;
 	notify.target = m_Parent->GetObjectID();
