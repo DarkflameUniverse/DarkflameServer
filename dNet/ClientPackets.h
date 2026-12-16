@@ -370,6 +370,7 @@ namespace ClientPackets {
 		uint8_t isBestFriendRequest{}; // unused in live, and the client does nothing with it
 
 		AddFriendRequest() : LUBitStream(ServiceType::CLIENT, MessageType::Client::ADD_FRIEND_REQUEST) {}
+		explicit AddFriendRequest(const LUWString& requestorName) : AddFriendRequest() { this->requestorName = requestorName; }
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -386,6 +387,16 @@ namespace ClientPackets {
 		uint8_t isFreeTrial{};
 
 		AddFriendResponse() : LUBitStream(ServiceType::CLIENT, MessageType::Client::ADD_FRIEND_RESPONSE) {}
+		// About the friend friendName; isOnlineOrBestFriend is friendOnline for ACCEPTED, isBestFriendsAlready otherwise
+		AddFriendResponse(const eAddFriendResponseType responseCode, const std::string& friendName, const LWOOBJID friendID, const LWOZONEID& zoneID,
+			const bool friendOnline, const uint8_t isBestFriendsAlready = 0, const uint8_t isBestFriendRequest = 0) : AddFriendResponse() {
+			this->responseCode = responseCode;
+			isOnlineOrBestFriend = responseCode != eAddFriendResponseType::ACCEPTED ? isBestFriendsAlready : friendOnline;
+			this->friendName = LUWString(friendName);
+			this->friendID = friendID;
+			this->zoneID = zoneID;
+			isBestFriend = isBestFriendRequest;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -395,6 +406,10 @@ namespace ClientPackets {
 		LUWString friendName;
 
 		RemoveFriendResponse() : LUBitStream(ServiceType::CLIENT, MessageType::Client::REMOVE_FRIEND_RESPONSE) {}
+		RemoveFriendResponse(const bool isSuccessful, const std::string& friendName) : RemoveFriendResponse() {
+			this->isSuccessful = isSuccessful;
+			this->friendName = LUWString(friendName);
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};
@@ -408,6 +423,14 @@ namespace ClientPackets {
 		uint8_t isFreeTrial{};
 
 		UpdateFriendNotify() : LUBitStream(ServiceType::CLIENT, MessageType::Client::UPDATE_FRIEND_NOTIFY) {}
+		// The friend friendName is in friendZone; receiverClone is the clone the receiver is in
+		UpdateFriendNotify(const uint8_t notifyType, const std::string& friendName, const LWOZONEID& friendZone, const LWOCLONEID receiverClone, const uint8_t isBestFriend)
+			: UpdateFriendNotify() {
+			this->notifyType = notifyType;
+			this->friendName = LUWString(friendName);
+			zoneID = LWOZONEID(friendZone.GetMapID(), friendZone.GetInstanceID(), friendZone.GetCloneID() == receiverClone ? 0 : friendZone.GetCloneID());
+			this->isBestFriend = isBestFriend;
+		}
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
 	};

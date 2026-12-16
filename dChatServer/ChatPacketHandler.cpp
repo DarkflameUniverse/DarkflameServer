@@ -1,4 +1,6 @@
 #include "ChatPacketHandler.h"
+
+#include <algorithm>
 #include "ChatGuilds.h"
 #include "GuildManager.h"
 #include "PlayerContainer.h"
@@ -34,6 +36,10 @@ void ChatPacketHandler::SendRouted(const LWOOBJID target, const SystemAddress& w
 	RakNet::BitStream bitStream;
 	route.WritePacket(bitStream);
 	Game::server->Send(bitStream, world, broadcast);
+}
+
+void ChatPacketHandler::SendTo(const PlayerData& receiver, const LUBitStream& msg) {
+	SendRouted(receiver.playerID, receiver.worldServerSysAddr, msg);
 }
 
 void ChatPacketHandler::LoadFriends(PlayerData& player) {
@@ -80,7 +86,7 @@ void ChatPacketHandler::HandleFriendlistRequest(const ChatPackets::GetFriendsLis
 			fd.zoneID = fr.zoneID;
 
 			//Since this friend is online, we need to update them on the fact that we've just logged in:
-			if (player.isLogin) SendFriendUpdate(fr, player, 1, fd.isBestFriend);
+			if (player.isLogin) SendTo(fr, ClientPackets::UpdateFriendNotify(1, player.playerName, player.zoneID, fr.zoneID.GetCloneID(), fd.isBestFriend));
 		} else {
 			fd.isOnline = false;
 			fd.zoneID = LWOZONEID();
@@ -109,7 +115,7 @@ void ChatPacketHandler::HandleFriendRequest(const ChatPackets::AddFriendRequest&
 
 	// you cannot friend yourself
 	if (requestor.playerName == playerName) {
-		SendFriendResponse(requestor, requestor, eAddFriendResponseType::GENERALERROR);
+		SendTo(requestor, ClientPackets::AddFriendResponse(eAddFriendResponseType::GENERALERROR, requestor.playerName, requestor.playerID, requestor.zoneID, requestor.IsOnline()));
 		return;
 	};
 
@@ -145,14 +151,14 @@ void ChatPacketHandler::HandleFriendRequest(const ChatPackets::AddFriendRequest&
 			? eAddFriendResponseType::NOTONLINE
 			: eAddFriendResponseType::INVALIDCHARACTER;
 
-		SendFriendResponse(requestor, requestee, responseType);
+		SendTo(requestor, ClientPackets::AddFriendResponse(responseType, requestee.playerName, requestee.playerID, requestee.zoneID, requestee.IsOnline()));
 		return;
 	}
 
 	// Prevent GM friend spam
 	// If the player we are trying to be friends with is not a civilian and we are a civilian, abort the process
 	if (requestee.gmLevel > eGameMasterLevel::CIVILIAN && requestor.gmLevel == eGameMasterLevel::CIVILIAN) {
-		SendFriendResponse(requestor, requestee, eAddFriendResponseType::MYTHRAN);
+		SendTo(requestor, ClientPackets::AddFriendResponse(eAddFriendResponseType::MYTHRAN, requestee.playerName, requestee.playerID, requestee.zoneID, requestee.IsOnline()));
 		return;
 	}
 
@@ -187,18 +193,18 @@ void ChatPacketHandler::HandleFriendRequest(const ChatPackets::AddFriendRequest&
 			auto maxBestFriends = Game::playerContainer.GetMaxNumberOfBestFriends();
 			if (requestee.countOfBestFriends >= maxBestFriends || requestor.countOfBestFriends >= maxBestFriends) {
 				if (requestee.countOfBestFriends >= maxBestFriends) {
-					SendFriendResponse(requestor, requestee, eAddFriendResponseType::THEIRFRIENDLISTFULL, false);
+					SendTo(requestor, ClientPackets::AddFriendResponse(eAddFriendResponseType::THEIRFRIENDLISTFULL, requestee.playerName, requestee.playerID, requestee.zoneID, requestee.IsOnline(), false));
 				}
 				if (requestor.countOfBestFriends >= maxBestFriends) {
-					SendFriendResponse(requestor, requestee, eAddFriendResponseType::YOURFRIENDSLISTFULL, false);
+					SendTo(requestor, ClientPackets::AddFriendResponse(eAddFriendResponseType::YOURFRIENDSLISTFULL, requestee.playerName, requestee.playerID, requestee.zoneID, requestee.IsOnline(), false));
 				}
 			} else {
 				// Then update the database with this new info.
 				Database::Get()->SetBestFriendStatus(requestorPlayerID, requestee.playerID, bestFriendStatus);
 				// Sent the best friend update here if the value is 3
 				if (bestFriendStatus == 3U) {
-					if (requestee.worldServerSysAddr != UNASSIGNED_SYSTEM_ADDRESS) SendFriendResponse(requestee, requestor, eAddFriendResponseType::ACCEPTED, false, true);
-					if (requestor.worldServerSysAddr != UNASSIGNED_SYSTEM_ADDRESS) SendFriendResponse(requestor, requestee, eAddFriendResponseType::ACCEPTED, false, true);
+					if (requestee.worldServerSysAddr != UNASSIGNED_SYSTEM_ADDRESS) SendTo(requestee, ClientPackets::AddFriendResponse(eAddFriendResponseType::ACCEPTED, requestor.playerName, requestor.playerID, requestor.zoneID, requestor.IsOnline(), false, true));
+					if (requestor.worldServerSysAddr != UNASSIGNED_SYSTEM_ADDRESS) SendTo(requestor, ClientPackets::AddFriendResponse(eAddFriendResponseType::ACCEPTED, requestee.playerName, requestee.playerID, requestee.zoneID, requestee.IsOnline(), false, true));
 
 					for (auto& friendData : requestor.friends) {
 						if (friendData.friendID == requestee.playerID) {
@@ -219,17 +225,23 @@ void ChatPacketHandler::HandleFriendRequest(const ChatPackets::AddFriendRequest&
 				}
 			}
 		} else {
-			if (requestor.worldServerSysAddr != UNASSIGNED_SYSTEM_ADDRESS) SendFriendResponse(requestor, requestee, eAddFriendResponseType::WAITINGAPPROVAL, true, true);
+			if (requestor.worldServerSysAddr != UNASSIGNED_SYSTEM_ADDRESS) SendTo(requestor, ClientPackets::AddFriendResponse(eAddFriendResponseType::WAITINGAPPROVAL, requestee.playerName, requestee.playerID, requestee.zoneID, requestee.IsOnline(), true, true));
 		}
 	} else {
 		auto maxFriends = Game::playerContainer.GetMaxNumberOfFriends();
 		if (requestee.friends.size() >= maxFriends) {
-			SendFriendResponse(requestor, requestee, eAddFriendResponseType::THEIRFRIENDLISTFULL, false);
+			SendTo(requestor, ClientPackets::AddFriendResponse(eAddFriendResponseType::THEIRFRIENDLISTFULL, requestee.playerName, requestee.playerID, requestee.zoneID, requestee.IsOnline(), false));
 		} else if (requestor.friends.size() >= maxFriends) {
-			SendFriendResponse(requestor, requestee, eAddFriendResponseType::YOURFRIENDSLISTFULL, false);
+			SendTo(requestor, ClientPackets::AddFriendResponse(eAddFriendResponseType::YOURFRIENDSLISTFULL, requestee.playerName, requestee.playerID, requestee.zoneID, requestee.IsOnline(), false));
 		} else {
 			// Do not send this if we are requesting to be a best friend.
-			SendFriendRequest(requestee, requestor);
+			// Not to someone who has them as a friend already: the requestor hears that instead
+			const auto alreadyFriend = std::ranges::find(requestee.friends, requestor.playerID, &FriendData::friendID);
+			if (alreadyFriend != requestee.friends.end()) {
+				SendTo(requestor, ClientPackets::AddFriendResponse(eAddFriendResponseType::ALREADYFRIEND, requestee.playerName, requestee.playerID, requestee.zoneID, requestee.IsOnline(), alreadyFriend->isBestFriend));
+			} else {
+				SendTo(requestee, ClientPackets::AddFriendRequest(LUWString(requestor.playerName)));
+			}
 		}
 	}
 }
@@ -296,8 +308,8 @@ void ChatPacketHandler::HandleFriendResponse(const ChatPackets::AddFriendRespons
 		Database::Get()->AddFriend(requestor.playerID, requestee.playerID);
 	}
 
-	if (serverResponseCode != eAddFriendResponseType::DECLINED) SendFriendResponse(requestor, requestee, serverResponseCode, isAlreadyBestFriends);
-	if (serverResponseCode != eAddFriendResponseType::ALREADYFRIEND) SendFriendResponse(requestee, requestor, serverResponseCode, isAlreadyBestFriends);
+	if (serverResponseCode != eAddFriendResponseType::DECLINED) SendTo(requestor, ClientPackets::AddFriendResponse(serverResponseCode, requestee.playerName, requestee.playerID, requestee.zoneID, requestee.IsOnline(), isAlreadyBestFriends));
+	if (serverResponseCode != eAddFriendResponseType::ALREADYFRIEND) SendTo(requestee, ClientPackets::AddFriendResponse(serverResponseCode, requestor.playerName, requestor.playerID, requestor.zoneID, requestor.IsOnline(), isAlreadyBestFriends));
 }
 
 void ChatPacketHandler::HandleRemoveFriend(const ChatPackets::RemoveFriend& request, const SystemAddress& sysAddr) {
@@ -328,7 +340,7 @@ void ChatPacketHandler::HandleRemoveFriend(const ChatPackets::RemoveFriend& requ
 				break;
 			}
 		}
-		SendRemoveFriend(goonA, friendName, true);
+		SendTo(goonA, ClientPackets::RemoveFriendResponse(true, friendName));
 	}
 
 	auto& goonB = Game::playerContainer.GetPlayerDataMutable(friendID);
@@ -344,7 +356,7 @@ void ChatPacketHandler::HandleRemoveFriend(const ChatPackets::RemoveFriend& requ
 	}
 
 	std::string goonAName = GeneralUtils::UTF16ToWTF8(Game::playerContainer.GetName(playerID));
-	SendRemoveFriend(goonB, goonAName, true);
+	SendTo(goonB, ClientPackets::RemoveFriendResponse(true, goonAName));
 }
 
 void ChatPacketHandler::HandleGMLevelUpdate(const ChatPackets::GMLevelUpdate& update, const SystemAddress& sysAddr) {
@@ -443,17 +455,14 @@ namespace {
 	}
 
 	// What zone chat tells a muted player, sent for the chat this server delivers
-	void SendMuteNotice(const PlayerData& sender) {
+	// "You are muted until ..." to a muted player who tried to chat
+	ChatPackets::Client::SystemMessage MuteNotice(const PlayerData& sender) {
 		char buffer[32] = "brought up for review.";
 		if (sender.muteExpire != 1) {
 			const time_t expire = sender.muteExpire;
 			if (const std::tm* ptm = std::localtime(&expire)) std::strftime(buffer, sizeof(buffer), "%a, %d.%m.%Y %H:%M:%S", ptm);
 		}
-		ChatPackets::Client::GeneralChatMessage notice;
-		notice.chatChannel = 4; // system
-		notice.senderName = LUWString("", 33);
-		notice.message = u"You are muted until " + GeneralUtils::ASCIIToUTF16(buffer);
-		ChatPacketHandler::SendRouted(sender.playerID, sender.worldServerSysAddr, notice);
+		return ChatPackets::Client::SystemMessage(u"You are muted until " + GeneralUtils::ASCIIToUTF16(buffer));
 	}
 
 	// Whispers, team and guild chat, for moderation (log_chat=0 turns chat logging off, log_private_chat=0 just these).
@@ -490,7 +499,7 @@ void ChatPacketHandler::HandleChatMessage(const ChatPackets::GeneralChatMessage&
 	const auto& sender = Game::playerContainer.GetPlayerData(playerID);
 	if (!sender) return;
 	if (sender.GetIsMuted()) {
-		SendMuteNotice(sender);
+		ChatPacketHandler::SendTo(sender, MuteNotice(sender));
 		return;
 	}
 
@@ -511,7 +520,7 @@ void ChatPacketHandler::HandleChatMessage(const ChatPackets::GeneralChatMessage&
 		for (const auto memberId : team->memberIDs) {
 			const auto& otherMember = Game::playerContainer.GetPlayerData(memberId);
 			if (!otherMember) return;
-			SendPrivateChatMessage(sender, otherMember, otherMember, message, eChatChannel::TEAM, eChatMessageResponseCode::SENT);
+			SendTo(otherMember, ChatPackets::Client::PrivateChatMessage(sender.playerID, sender.playerName, sender.gmLevel, otherMember.playerName, otherMember.gmLevel, eChatChannel::TEAM, eChatMessageResponseCode::SENT, message));
 		}
 		break;
 	}
@@ -525,7 +534,7 @@ void ChatPacketHandler::HandleChatMessage(const ChatPackets::GeneralChatMessage&
 		if (!passed) return;
 		for (const auto memberId : members) {
 			const auto& member = Game::playerContainer.GetPlayerData(memberId);
-			if (member) SendPrivateChatMessage(sender, member, member, message, eChatChannel::GUILD, eChatMessageResponseCode::SENT);
+			if (member) SendTo(member, ChatPackets::Client::PrivateChatMessage(sender.playerID, sender.playerName, sender.gmLevel, member.playerName, member.gmLevel, eChatChannel::GUILD, eChatMessageResponseCode::SENT, message));
 		}
 		break;
 	}
@@ -543,7 +552,7 @@ void ChatPacketHandler::HandlePrivateChatMessage(const ChatPackets::PrivateChatM
 	const auto& sender = Game::playerContainer.GetPlayerData(playerID);
 	if (!sender) return;
 	if (sender.GetIsMuted()) {
-		SendMuteNotice(sender);
+		ChatPacketHandler::SendTo(sender, MuteNotice(sender));
 		return;
 	}
 
@@ -564,7 +573,7 @@ void ChatPacketHandler::HandlePrivateChatMessage(const ChatPackets::PrivateChatM
 			? eChatMessageResponseCode::NOTONLINE
 			: eChatMessageResponseCode::GENERALERROR;
 
-		SendPrivateChatMessage(sender, otherPlayer, sender, message, eChatChannel::GENERAL, responseType);
+		SendTo(sender, ChatPackets::Client::PrivateChatMessage(sender.playerID, sender.playerName, sender.gmLevel, otherPlayer.playerName, otherPlayer.gmLevel, eChatChannel::GENERAL, responseType, message));
 		return;
 	}
 
@@ -576,13 +585,13 @@ void ChatPacketHandler::HandlePrivateChatMessage(const ChatPackets::PrivateChatM
 			LogChat(sender, "whisper", message.GetAsString(), passed, { .recipientId = receiver.playerID, .recipientName = receiver.playerName });
 			if (!passed) return;
 			//To the sender:
-			SendPrivateChatMessage(sender, receiver, sender, message, eChatChannel::PRIVATE_CHAT, eChatMessageResponseCode::SENT);
+			SendTo(sender, ChatPackets::Client::PrivateChatMessage(sender.playerID, sender.playerName, sender.gmLevel, receiver.playerName, receiver.gmLevel, eChatChannel::PRIVATE_CHAT, eChatMessageResponseCode::SENT, message));
 			//To the receiver:
-			SendPrivateChatMessage(sender, receiver, receiver, message, eChatChannel::PRIVATE_CHAT, eChatMessageResponseCode::RECEIVEDNEWWHISPER);
+			SendTo(receiver, ChatPackets::Client::PrivateChatMessage(sender.playerID, sender.playerName, sender.gmLevel, receiver.playerName, receiver.gmLevel, eChatChannel::PRIVATE_CHAT, eChatMessageResponseCode::RECEIVEDNEWWHISPER, message));
 			return;
 		}
 	}
-	SendPrivateChatMessage(sender, receiver, sender, message, eChatChannel::GENERAL, eChatMessageResponseCode::NOTFRIENDS);
+	SendTo(sender, ChatPackets::Client::PrivateChatMessage(sender.playerID, sender.playerName, sender.gmLevel, receiver.playerName, receiver.gmLevel, eChatChannel::GENERAL, eChatMessageResponseCode::NOTFRIENDS, message));
 }
 
 void ChatPacketHandler::OnAchievementNotify(ChatPackets::AchievementNotify& notify, const SystemAddress& sysAddr) {
@@ -598,86 +607,4 @@ void ChatPacketHandler::OnAchievementNotify(ChatPackets::AchievementNotify& noti
 			SendRouted(friendData.playerID, friendData.worldServerSysAddr, notify);
 		}
 	}
-}
-
-void ChatPacketHandler::SendPrivateChatMessage(const PlayerData& sender, const PlayerData& receiver, const PlayerData& routeTo, const LUWString& message, const eChatChannel channel, const eChatMessageResponseCode responseCode) {
-	ChatPackets::Client::PrivateChatMessage chatMessage;
-	chatMessage.playerID = sender.playerID;
-	chatMessage.chatChannel = channel;
-	chatMessage.senderName = LUWString(sender.playerName);
-	chatMessage.senderID = sender.playerID;
-	chatMessage.senderGMLevel = sender.gmLevel;
-	chatMessage.receiverName = LUWString(receiver.playerName);
-	chatMessage.receiverGMLevel = receiver.gmLevel;
-	chatMessage.responseCode = responseCode;
-	chatMessage.message = message;
-	SendRouted(routeTo.playerID, routeTo.worldServerSysAddr, chatMessage);
-}
-
-void ChatPacketHandler::SendFriendUpdate(const PlayerData& friendData, const PlayerData& playerData, uint8_t notifyType, uint8_t isBestFriend) {
-	/*chat notification is displayed if log in / out and friend is updated in friends list
-		[u8] - update type
-		Update types
-		0 - friend logged out
-		1 - friend logged in
-		2 - friend changed world / updated
-		[wstring] - Name of friend
-		[u16] - World ID
-		[u16] - World Instance
-		[u32] - World Clone
-		[bool] - is best friend
-		[bool] - is FTP*/
-
-	ClientPackets::UpdateFriendNotify notify;
-	notify.notifyType = notifyType;
-
-	std::string playerName = playerData.playerName.c_str();
-
-	notify.friendName = LUWString(playerName);
-
-	const auto& zoneID = playerData.zoneID;
-	const LWOCLONEID cloneID = zoneID.GetCloneID() == friendData.zoneID.GetCloneID() ? 0 : zoneID.GetCloneID();
-	notify.zoneID = LWOZONEID(zoneID.GetMapID(), zoneID.GetInstanceID(), cloneID);
-
-	notify.isBestFriend = isBestFriend; //isBFF
-	notify.isFreeTrial = 0; //isFTP
-
-	SendRouted(friendData.playerID, friendData.worldServerSysAddr, notify);
-}
-
-void ChatPacketHandler::SendFriendRequest(const PlayerData& receiver, const PlayerData& sender) {
-	//Make sure people aren't requesting people that they're already friends with:
-	for (const auto& fr : receiver.friends) {
-		if (fr.friendID == sender.playerID) {
-			SendFriendResponse(sender, receiver, eAddFriendResponseType::ALREADYFRIEND, fr.isBestFriend);
-			return; //we have this player as a friend, yeet this function so it doesn't send another request.
-		}
-	}
-
-	ClientPackets::AddFriendRequest request;
-	request.requestorName = LUWString(sender.playerName);
-	request.isBestFriendRequest = 0; // This is a BFF flag however this is unused in live and does not have an implementation client side.
-	SendRouted(receiver.playerID, receiver.worldServerSysAddr, request);
-}
-
-void ChatPacketHandler::SendFriendResponse(const PlayerData& receiver, const PlayerData& sender, eAddFriendResponseType responseCode, uint8_t isBestFriendsAlready, uint8_t isBestFriendRequest) {
-	ClientPackets::AddFriendResponse response;
-	response.responseCode = responseCode;
-	// For all requests besides accepted, write a flag that says whether or not we are already best friends with the receiver.
-	response.isOnlineOrBestFriend = responseCode != eAddFriendResponseType::ACCEPTED ? isBestFriendsAlready : sender.worldServerSysAddr != UNASSIGNED_SYSTEM_ADDRESS;
-	// Then write the player name
-	response.friendName = LUWString(sender.playerName);
-	// Then if this is an acceptance code, write the following extra info.
-	response.friendID = sender.playerID;
-	response.zoneID = sender.zoneID;
-	response.isBestFriend = isBestFriendRequest; //isBFF
-	response.isFreeTrial = 0; //isFTP
-	SendRouted(receiver.playerID, receiver.worldServerSysAddr, response);
-}
-
-void ChatPacketHandler::SendRemoveFriend(const PlayerData& receiver, std::string& personToRemove, bool isSuccessful) {
-	ClientPackets::RemoveFriendResponse response;
-	response.isSuccessful = isSuccessful; //isOnline
-	response.friendName = LUWString(personToRemove);
-	SendRouted(receiver.playerID, receiver.worldServerSysAddr, response);
 }

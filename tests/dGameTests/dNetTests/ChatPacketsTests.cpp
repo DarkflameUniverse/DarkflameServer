@@ -322,16 +322,7 @@ TEST_F(ChatPacketsTests, PrivateChatMessageMatchesLegacy) {
 
 						const auto legacy = LegacyPacket([&] { LegacyChat::SendPrivateChatMessage(sender, receiver, receiver, message, channel, responseCode); });
 
-						ChatPackets::Client::PrivateChatMessage chatMessage;
-						chatMessage.playerID = sender.playerID;
-						chatMessage.chatChannel = channel;
-						chatMessage.senderName = LUWString(sender.playerName);
-						chatMessage.senderID = sender.playerID;
-						chatMessage.senderGMLevel = sender.gmLevel;
-						chatMessage.receiverName = LUWString(receiver.playerName);
-						chatMessage.receiverGMLevel = receiver.gmLevel;
-						chatMessage.responseCode = responseCode;
-						chatMessage.message = message;
+						const ChatPackets::Client::PrivateChatMessage chatMessage(sender.playerID, sender.playerName, sender.gmLevel, receiver.playerName, receiver.gmLevel, channel, responseCode, message);
 						EXPECT_PACKET_EQ(FromCapture(legacy), Routed(receiver.playerID, chatMessage));
 
 						const auto copy = RoundTrip(chatMessage);
@@ -354,13 +345,7 @@ TEST_F(ChatPacketsTests, UpdateFriendNotifyMatchesLegacy) {
 
 					const auto legacy = LegacyPacket([&] { LegacyChat::SendFriendUpdate(friendData, playerData, notifyType, isBestFriend); });
 
-					// As ChatPacketHandler::SendFriendUpdate fills it in
-					ClientPackets::UpdateFriendNotify notify;
-					notify.notifyType = notifyType;
-					notify.friendName = LUWString(playerData.playerName);
-					const LWOCLONEID cloneID = zone.GetCloneID() == friendData.zoneID.GetCloneID() ? 0 : zone.GetCloneID();
-					notify.zoneID = LWOZONEID(zone.GetMapID(), zone.GetInstanceID(), cloneID);
-					notify.isBestFriend = isBestFriend;
+					const ClientPackets::UpdateFriendNotify notify(notifyType, playerData.playerName, playerData.zoneID, friendData.zoneID.GetCloneID(), isBestFriend);
 					EXPECT_PACKET_EQ(FromCapture(legacy), Routed(friendData.playerID, notify));
 					RoundTrip(notify);
 					ExpectTruncatedFails(notify);
@@ -376,8 +361,7 @@ TEST_F(ChatPacketsTests, AddFriendRequestAndResponseMatchLegacy) {
 		PlayerData sender = MakePlayer(0x20, name, g_Zones[2]);
 
 		const auto legacy = LegacyPacket([&] { LegacyChat::SendFriendRequest(receiver, sender); });
-		ClientPackets::AddFriendRequest request;
-		request.requestorName = LUWString(sender.playerName);
+		const ClientPackets::AddFriendRequest request(LUWString(sender.playerName));
 		EXPECT_PACKET_EQ(FromCapture(legacy), Routed(receiver.playerID, request));
 		RoundTrip(request);
 
@@ -389,14 +373,7 @@ TEST_F(ChatPacketsTests, AddFriendRequestAndResponseMatchLegacy) {
 						sender.worldServerSysAddr = senderOnline ? WorldAddress() : UNASSIGNED_SYSTEM_ADDRESS;
 						const auto legacyResponse = LegacyPacket([&] { LegacyChat::SendFriendResponse(receiver, sender, responseCode, alreadyBest, bestRequest); });
 
-						// As ChatPacketHandler::SendFriendResponse fills it in
-						ClientPackets::AddFriendResponse response;
-						response.responseCode = responseCode;
-						response.isOnlineOrBestFriend = responseCode != eAddFriendResponseType::ACCEPTED ? alreadyBest : sender.worldServerSysAddr != UNASSIGNED_SYSTEM_ADDRESS;
-						response.friendName = LUWString(sender.playerName);
-						response.friendID = sender.playerID;
-						response.zoneID = sender.zoneID;
-						response.isBestFriend = bestRequest;
+						const ClientPackets::AddFriendResponse response(responseCode, sender.playerName, sender.playerID, sender.zoneID, sender.IsOnline(), alreadyBest, bestRequest);
 						EXPECT_PACKET_EQ(FromCapture(legacyResponse), Routed(receiver.playerID, response));
 						RoundTrip(response);
 						ExpectTruncatedFails(response);
@@ -412,9 +389,7 @@ TEST_F(ChatPacketsTests, RemoveFriendResponseMatchesLegacy) {
 		for (const bool success : { false, true }) {
 			const PlayerData receiver = MakePlayer(0x10, "Receiver", g_Zones[1]);
 			const auto legacy = LegacyPacket([&] { LegacyChat::SendRemoveFriend(receiver, name, success); });
-			ClientPackets::RemoveFriendResponse response;
-			response.isSuccessful = success;
-			response.friendName = LUWString(name);
+			const ClientPackets::RemoveFriendResponse response(success, name);
 			EXPECT_PACKET_EQ(FromCapture(legacy), Routed(receiver.playerID, response));
 			RoundTrip(response);
 		}

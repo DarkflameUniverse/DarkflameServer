@@ -122,7 +122,7 @@ void PlayerContainer::RemovePlayer(const LWOOBJID playerID) {
 
 	for (const auto& fr : player.friends) {
 		const auto& fd = this->GetPlayerData(fr.friendID);
-		if (fd) ChatPacketHandler::SendFriendUpdate(fd, player, 0, fr.isBestFriend);
+		if (fd) ChatPacketHandler::SendTo(fd, ClientPackets::UpdateFriendNotify(0, player.playerName, player.zoneID, fd.zoneID.GetCloneID(), fr.isBestFriend));
 	}
 
 	auto* team = TeamContainer::GetTeam(playerID);

@@ -583,6 +583,19 @@ namespace ChatPackets {
 			LUWString message{ 0u };
 
 			PrivateChatMessage() : LUBitStream(ServiceType::CHAT, MessageType::Chat::PRIVATE_CHAT_MESSAGE) {}
+			PrivateChatMessage(const LWOOBJID senderID, const std::string& senderName, const eGameMasterLevel senderGMLevel, const std::string& receiverName,
+				const eGameMasterLevel receiverGMLevel, const eChatChannel chatChannel, const eChatMessageResponseCode responseCode, const LUWString& message)
+				: PrivateChatMessage() {
+				playerID = senderID;
+				this->chatChannel = chatChannel;
+				this->senderName = LUWString(senderName);
+				this->senderID = senderID;
+				this->senderGMLevel = senderGMLevel;
+				this->receiverName = LUWString(receiverName);
+				this->receiverGMLevel = receiverGMLevel;
+				this->responseCode = responseCode;
+				this->message = message;
+			}
 			void Serialize(RakNet::BitStream& bitStream) const override;
 			bool Deserialize(RakNet::BitStream& bitStream) override;
 		};
