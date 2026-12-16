@@ -52,6 +52,8 @@ set(DGAMETEST_SOURCES
 	"NewsHotPropertiesTests.cpp"
 	"PropertyRentRulesTests.cpp"
 	"HotPropertySlotsTests.cpp"
+	"LiveOpsRulesTests.cpp"
+	"SlashCommandLevelsTests.cpp"
 	"ModularBuildIdMigrationTests.cpp"
 	"UgcManifestTests.cpp"
 	"SceneGhostingTests.cpp"
