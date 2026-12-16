@@ -262,6 +262,13 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * **dCommon cleanup (2026-12-16):** enums and headers used by only one module moved out of dCommon to the module that
   uses them (dGame/dEnums, dNet/dEnums, dWeb, the dashboard, dMasterServer, dPhysics, the game database). dCommon keeps
   what several modules share and no longer includes dDatabase headers. No enum value or message ID changed.
+* **DetourCrowd movement (2026-12-16):** enemies, pets and NPCs the server moves walk through one DetourCrowd per zone
+  and steer round each other instead of stacking. The crowd agent lives in the movement AI component; zones without a
+  navmesh, knockback and pulls keep the old movement. `use_detour_crowd=0` in worldconfig switches back to the old
+  movement everywhere.
+* **Property plaque with rent off (2026-12-16):** with rent turned off the property data marks the property free, so a
+  claimed headspace or property no longer shows as lapsed; a claim keeps its clone, name and claim time at once, and a
+  refused ZonePlayer launch is logged with its reason.
 * **Spaces in the server folder (issue 815, 2026-12-15):** the server builds and starts from a folder with spaces in
   its path (on Windows master now quotes the paths of the servers it starts).
 * **NS concert stage steps move (issue 760, 2026-12-15):** when all four stage quick builds match, the two platforms up to
