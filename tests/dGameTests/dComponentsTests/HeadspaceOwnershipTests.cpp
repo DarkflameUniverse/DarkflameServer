@@ -624,7 +624,7 @@ protected:
 // The notices are DisplayTooltips the client localizes: bIsPropertyTooltip, bShow, bTranslate, 5 seconds, the key as
 // strText. UGG_PM_RENEW_NOT_ENOUGH_COINS has no parameters
 TEST_F(PropertyLeaseTests, NoticesAreTranslatedPropertyTooltips) {
-	const auto packets = Capture([&] { PropertyRent::SendTooltip(*owner, "UGG_PM_RENEW_NOT_ENOUGH_COINS", {}); });
+	const auto packets = Capture([&] { GameMessages::DisplayTooltip::PropertyNotice(owner->GetObjectID(), "UGG_PM_RENEW_NOT_ENOUGH_COINS", {}).Send(owner->GetSystemAddress()); });
 	ASSERT_EQ(packets.size(), 1u);
 	EXPECT_PACKET_EQ(FromHex(
 		"53 05 00 0c 00 00 00 00 01 00 00 00 00 00 00 10 39 02 "

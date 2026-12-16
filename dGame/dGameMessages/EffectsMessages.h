@@ -375,6 +375,20 @@ namespace GameMessages {
 		std::u16string text{};
 		void Serialize(RakNet::BitStream& bitStream) const override;
 		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		// A property notice to target's client, which localizes it (strText `key`, with %(name) slots from params):
+		// a 5 second property tooltip
+		static DisplayTooltip PropertyNotice(const LWOOBJID target, const std::string& key, const LwoNameValue& params) {
+			DisplayTooltip tooltip;
+			tooltip.target = target;
+			tooltip.isPropertyTooltip = true;
+			tooltip.show = true;
+			tooltip.translate = true;
+			tooltip.time = 5000;
+			tooltip.text = GeneralUtils::ASCIIToUTF16(key);
+			tooltip.localizeParams = params;
+			return tooltip;
+		}
 	};
 
 	struct EmotePlayed : public NetGameMsg {

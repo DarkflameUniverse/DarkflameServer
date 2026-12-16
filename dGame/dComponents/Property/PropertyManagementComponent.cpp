@@ -10,6 +10,7 @@
 #include "MissionComponent.h"
 #include "EntityManager.h"
 #include "PropertyMessages.h"
+#include "EffectsMessages.h"
 #include "CDClientManager.h"
 #include "CDPropertyTemplateTable.h"
 #include "UserManager.h"
@@ -300,7 +301,7 @@ void PropertyManagementComponent::SetPrivacyOption(PropertyPrivacyOption value) 
 	if (value != PropertyPrivacyOption::Private && leaseExpired) {
 		value = PropertyPrivacyOption::Private;
 		auto* ownerEntity = GetOwner();
-		if (ownerEntity) PropertyRent::SendTooltip(*ownerEntity, "PRECONDITION_CANT_EDIT_PROPERTY_EXPIRED", {});
+		if (ownerEntity) GameMessages::DisplayTooltip::PropertyNotice(ownerEntity->GetObjectID(), "PRECONDITION_CANT_EDIT_PROPERTY_EXPIRED", {}).Send(ownerEntity->GetSystemAddress());
 	}
 
 	if (value == PropertyPrivacyOption::Public && privacyOption != PropertyPrivacyOption::Public) {
@@ -537,7 +538,7 @@ void PropertyManagementComponent::OnRenewProperty(Entity& player) {
 
 bool PropertyManagementComponent::RefuseExpiredEdit(const Entity& player) const {
 	if (!leaseExpired || player.GetObjectID() != owner) return false;
-	PropertyRent::SendTooltip(player, "PRECONDITION_CANT_EDIT_PROPERTY_EXPIRED", {});
+	GameMessages::DisplayTooltip::PropertyNotice(player.GetObjectID(), "PRECONDITION_CANT_EDIT_PROPERTY_EXPIRED", {}).Send(player.GetSystemAddress());
 	return true;
 }
 
