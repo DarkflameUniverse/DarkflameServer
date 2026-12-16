@@ -136,6 +136,49 @@ namespace GameMessages {
 		int32_t iWarningEffectID{ -1 }; // optional
 	};
 
+	// Server -> client, broadcast: whether the player may use the jetpack, and the jetpack pad that owns it
+	struct CanUseJetPack : public NetGameMsg {
+		CanUseJetPack() : NetGameMsg(MessageType::Game::CAN_USE_JET_PACK) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		bool bCanUse{};
+		LWOOBJID ownerID{ LWOOBJID_EMPTY }; // optional
+	};
+
+	// Server -> client, broadcast: turns the player's jetpack off. No payload.
+	struct TurnOffJetPack : public NetGameMsg {
+		TurnOffJetPack() : NetGameMsg(MessageType::Game::TURN_OFF_JET_PACK) {}
+	};
+
+	// Server -> client, to the player's own client, targeting the jetpack pad: the pad starts watching the player
+	struct AddPlayerJetPackPad : public NetGameMsg {
+		AddPlayerJetPackPad() : NetGameMsg(MessageType::Game::ADD_PLAYER_JET_PACK_PAD) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		LWOOBJID playerID{ LWOOBJID_EMPTY };
+	};
+
+	// Server -> client, broadcast, targeting the player: the player took a new jetpack pad, the other pads let go
+	struct JetPackPadEntered : public NetGameMsg {
+		JetPackPadEntered() : NetGameMsg(MessageType::Game::JET_PACK_PAD_ENTERED) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		LWOOBJID padID{ LWOOBJID_EMPTY }; // optional
+		LWOOBJID playerID{ LWOOBJID_EMPTY }; // optional
+	};
+
+	// Client -> server: the player started or stopped jetpack flight (sent only when the checks aren't bypassed)
+	struct JetPackFlying : public NetGameMsg {
+		JetPackFlying() : NetGameMsg(MessageType::Game::JET_PACK_FLYING) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+
+		bool bFlying{};
+	};
+
 	// Server -> client, to one client.
 	struct SetPlayerControlScheme : public NetGameMsg {
 		SetPlayerControlScheme() : NetGameMsg(MessageType::Game::SET_PLAYER_CONTROL_SCHEME) {}

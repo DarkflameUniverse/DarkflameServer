@@ -150,6 +150,46 @@ namespace GameMessages {
 		return true;
 	}
 
+	void CanUseJetPack::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(bCanUse);
+		BitStreamUtils::WriteOptional(bitStream, ownerID, LWOOBJID_EMPTY);
+	}
+
+	bool CanUseJetPack::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(bCanUse));
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, ownerID, LWOOBJID_EMPTY));
+		return true;
+	}
+
+	void AddPlayerJetPackPad::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(playerID);
+	}
+
+	bool AddPlayerJetPackPad::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(playerID));
+		return true;
+	}
+
+	void JetPackPadEntered::Serialize(RakNet::BitStream& bitStream) const {
+		BitStreamUtils::WriteOptional(bitStream, padID, LWOOBJID_EMPTY);
+		BitStreamUtils::WriteOptional(bitStream, playerID, LWOOBJID_EMPTY);
+	}
+
+	bool JetPackPadEntered::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, padID, LWOOBJID_EMPTY));
+		VALIDATE_READ(BitStreamUtils::ReadOptional(bitStream, playerID, LWOOBJID_EMPTY));
+		return true;
+	}
+
+	void JetPackFlying::Serialize(RakNet::BitStream& bitStream) const {
+		bitStream.Write(bFlying);
+	}
+
+	bool JetPackFlying::Deserialize(RakNet::BitStream& bitStream) {
+		VALIDATE_READ(bitStream.Read(bFlying));
+		return true;
+	}
+
 	void SetPlayerControlScheme::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(bDelayCamSwitchIfInCinematic);
 		bitStream.Write(bSwitchCam);
