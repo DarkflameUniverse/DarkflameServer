@@ -246,6 +246,7 @@
 // DLU Scripts
 #include "DLUVanityTeleportingObject.h"
 #include "DLUVanityZoneTransfer.h"
+#include "ZoneDluProperty.h"
 
 // AM Scripts
 #include "AmConsoleTeleportServer.h"
@@ -779,6 +780,8 @@ namespace {
 		//DLU
 		{"scripts\\02_server\\DLU\\DLUVanityTeleportingObject.lua", []() {return new DLUVanityTeleportingObject();}},
 		{"scripts\\02_server\\DLU\\DLUVanityZoneTransfer.lua", []() {return new DLUVanityZoneTransfer();}},
+		// The zone script of properties the original game has no script for
+		{"scripts\\02_server\\DLU\\L_ZONE_DLU_PROPERTY.lua", []() {return new ZoneDluProperty();}},
 
 		//Survival Minigame
 		{"scripts\\02_server\\Enemy\\Survival\\L_AG_SURVIVAL_STROMBIE.lua", []() {return new AgSurvivalStromling();}},

@@ -52,6 +52,7 @@ set(DGAMETEST_SOURCES
 	"BrickByBrickTests.cpp"
 	"PropertyBoundsTests.cpp"
 	"PropertyPathGroundTests.cpp"
+	"ZoneDluPropertyTests.cpp"
 	"PropertyBuildersTests.cpp"
 	"ModularBuildTableTests.cpp"
 	"NewsHotPropertiesTests.cpp"
