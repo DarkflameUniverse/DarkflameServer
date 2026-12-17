@@ -38,3 +38,7 @@ file(COPY ${LXFMLTESTFILES} DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
 
 # Discover the tests
 gtest_discover_tests(dCommonTests)
+
+# Standalone CLI tool for manually running Lxfml::Split on a model file
+add_executable(LxfmlSplitTool "LxfmlSplitTool.cpp")
+target_link_libraries(LxfmlSplitTool ${COMMON_LIBRARIES})

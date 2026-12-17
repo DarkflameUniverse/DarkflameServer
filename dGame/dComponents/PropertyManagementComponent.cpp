@@ -27,6 +27,7 @@
 #include "CppScripts.h"
 #include <ranges>
 #include "dConfig.h"
+#include "Lxfml.h"
 
 PropertyManagementComponent* PropertyManagementComponent::instance = nullptr;
 
@@ -584,6 +585,12 @@ void PropertyManagementComponent::Load() {
 	auto propertyModels = Database::Get()->GetPropertyModels(propertyId);
 
 	for (const auto& databaseModel : propertyModels) {
+		if (databaseModel.position.y > Lxfml::MAX_VALID_Y) {
+			LOG("ERROR: Not loading model %llu (ugcID %llu) on property %llu, it has an invalid y of %f", databaseModel.id, databaseModel.ugcId, propertyId, databaseModel.position.y);
+			m_SkippedModelIds.insert(databaseModel.id);
+			continue;
+		}
+
 		auto* node = new SpawnerNode();
 
 		node->position = databaseModel.position;
@@ -711,6 +718,8 @@ void PropertyManagementComponent::Save() {
 		if (std::find(modelIds.begin(), modelIds.end(), model.id) != modelIds.end()) {
 			continue;
 		}
+
+		if (m_SkippedModelIds.contains(model.id)) continue;
 
 		Database::Get()->RemoveModel(model.id);
 	}

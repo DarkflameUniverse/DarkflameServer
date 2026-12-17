@@ -44,6 +44,7 @@ Logger::Logger(const std::string& outpath, bool logToConsole, bool logDebugState
 	m_logDebugStatements = logDebugStatements;
 	std::filesystem::path outpathPath(outpath);
 	if (!std::filesystem::exists(outpathPath.parent_path())) std::filesystem::create_directories(outpathPath.parent_path());
+	m_LogDirectory = outpathPath.parent_path();
 	m_Writers.push_back(std::make_unique<FileWriter>(outpath));
 	m_Writers.push_back(std::make_unique<ConsoleWriter>(logToConsole));
 }

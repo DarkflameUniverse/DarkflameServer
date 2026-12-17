@@ -1,0 +1,414 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<LXFML versionMajor="5" versionMinor="0" name="tower prop pylon test">
+  <Meta>
+    <Application name="LEGO Digital Designer" versionMajor="4" versionMinor="3"/>
+    <Brand name="LDDExtended"/>
+    <BrickSet version="2670"/>
+  </Meta>
+  <Cameras>
+    <Camera refID="0" fieldOfView="80" distance="131.66236877441406" transformation="0.72004139423370361,0,-0.69393110275268555,-0.36494666337966919,0.85053908824920654,-0.37867835164070129,0.59021544456481934,0.52591192722320557,0.61242324113845825,84.109169006347656,85.082809448242188,88.633102416992188"/>
+  </Cameras>
+  <Bricks cameraRef="0">
+    <Brick refID="0" designID="30414">
+      <Part refID="0" designID="30414" materials="1">
+        <Bone refID="0" transformation="1,0,0,0,1,0,0,0,1,6.7999982833862305,21.440004348754883,-10.000000953674316">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="1" designID="3460">
+      <Part refID="1" designID="3460" materials="1">
+        <Bone refID="1" transformation="1,0,0,0,1,0,0,0,1,3.5999970436096191,21.120004653930664,-10.000000953674316">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="2" designID="3460">
+      <Part refID="2" designID="3460" materials="1">
+        <Bone refID="2" transformation="1,0,0,0,1,0,0,0,1,3.5999970436096191,20.800004959106445,-10.000000953674316">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="3" designID="30414">
+      <Part refID="3" designID="30414" materials="1">
+        <Bone refID="3" transformation="1,0,0,0,1,0,0,0,1,3.599998950958252,21.44000244140625,-10.000000953674316">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="4" designID="2635">
+      <Part refID="4" designID="2635" materials="199">
+        <Bone refID="4" transformation="0,1,0,0,0,1,1,0,0,9.1999988555908203,10.000005722045898,-9.600001335144043">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="5" designID="6636">
+      <Part refID="5" designID="6636" materials="194,0" decoration="0">
+        <Bone refID="5" transformation="0,-1,0,0,0,1,-1,0,0,9.1999988555908203,18.000003814697266,-0.96000099182128906">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="6" designID="2635">
+      <Part refID="6" designID="2635" materials="199">
+        <Bone refID="6" transformation="0,-1,0,0,0,1,-1,0,0,3.6000001430511475,22.000003814697266,-9.5999994277954102">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="7" designID="6636">
+      <Part refID="7" designID="6636" materials="194,0" decoration="0">
+        <Bone refID="7" transformation="0,-1,0,0,0,1,-1,0,0,3.6000008583068848,18.000003814697266,-0.96000099182128906">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="8" designID="3960">
+      <Part refID="8" designID="3960" materials="42,0" decoration="0">
+        <Bone refID="8" transformation="1,0,0,0,-1,0,0,0,-1,6.3999996185302734,22.399986267089844,8.0000019073486328">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="9" designID="4285">
+      <Part refID="9" designID="4285" materials="199">
+        <Bone refID="9" transformation="1,0,0,0,-1,0,0,0,-1,6,21.759986877441406,7.600001335144043">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="10" designID="4032">
+      <Part refID="10" designID="4032" materials="194">
+        <Bone refID="10" transformation="-1,0,0,0,-1,0,0,0,1,6.8000011444091797,21.439987182617188,8.4000005722045898">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="11" designID="60470">
+      <Part refID="11" designID="60470" materials="194">
+        <Bone refID="11" transformation="0,0,1,0,-1,0,1,0,0,6.8000001907348633,21.119987487792969,7.6000003814697266">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="12" designID="6143">
+      <Part refID="12" designID="6143" materials="194">
+        <Bone refID="12" transformation="-1,0,0,0,-1,0,0,0,1,6.8000001907348633,20.79998779296875,8.4000005722045898">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="13" designID="60470">
+      <Part refID="13" designID="60470" materials="194">
+        <Bone refID="13" transformation="0,0,-1,0,-1,0,-1,0,0,6.0000009536743164,21.119987487792969,8.4000005722045898">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="14" designID="6143">
+      <Part refID="14" designID="6143" materials="194">
+        <Bone refID="14" transformation="-1,0,0,0,-1,0,0,0,1,6.7999992370605469,19.839988708496094,8.4000005722045898">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="15" designID="6143">
+      <Part refID="15" designID="6143" materials="194">
+        <Bone refID="15" transformation="-1,0,0,0,-1,0,0,0,1,6.7999992370605469,18.879989624023437,8.4000005722045898">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="16" designID="6143">
+      <Part refID="16" designID="6143" materials="194">
+        <Bone refID="16" transformation="-1,0,0,0,-1,0,0,0,1,6.7999992370605469,17.919990539550781,8.4000005722045898">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="17" designID="6143">
+      <Part refID="17" designID="6143" materials="194">
+        <Bone refID="17" transformation="-1,0,0,0,-1,0,0,0,1,6.7999997138977051,16.959991455078125,8.4000005722045898">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="18" designID="4150">
+      <Part refID="18" designID="4150" materials="194,0" decoration="0">
+        <Bone refID="18" transformation="1,0,0,0,-1,0,0,0,-1,6,15.999991416931152,7.6000003814697266">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="19" designID="6070">
+      <Part refID="19" designID="6070" materials="199">
+        <Bone refID="19" transformation="-0.96592581272125244,0.25881925225257874,0,-0.25881928205490112,-0.96592575311660767,0,0,0,1,4.4086246490478516,21.009496688842773,8.4000015258789063">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="20" designID="48336">
+      <Part refID="20" designID="48336" materials="194">
+        <Bone refID="20" transformation="0,0,1,-0.25881928205490112,-0.96592575311660767,0,0.96592581272125244,-0.25881925225257874,0,4.4914460182189941,21.318593978881836,7.6000008583068848">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="21" designID="48336">
+      <Part refID="21" designID="48336" materials="194">
+        <Bone refID="21" transformation="0,0,-1,0.25881931185722351,-0.96592581272125244,0,-0.96592575311660767,-0.25881919264793396,0,8.3085546493530273,21.318593978881836,8.4000005722045898">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="22" designID="6070">
+      <Part refID="22" designID="6070" materials="199">
+        <Bone refID="22" transformation="0.96592587232589722,0.25881919264793396,0,0.25881931185722351,-0.96592581272125244,0,0,0,-1,8.3913774490356445,21.009496688842773,7.5999994277954102">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="23" designID="87087">
+      <Part refID="23" designID="87087" materials="199">
+        <Bone refID="23" transformation="1,0,0,0,0,1,0,-1,0,7.6000003814697266,2.7999987602233887,8.6400003433227539">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="24" designID="4150">
+      <Part refID="24" designID="4150" materials="199,0" decoration="0">
+        <Bone refID="24" transformation="1,0,0,0,0,1,0,-1,0,7.5999994277954102,2.7999989986419678,9.6000003814697266">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="25" designID="87087">
+      <Part refID="25" designID="87087" materials="199">
+        <Bone refID="25" transformation="1,0,0,0,0,1,0,-1,0,8.3999996185302734,2.7999987602233887,8.6400003433227539">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="26" designID="3069">
+      <Part refID="26" designID="3069" materials="199,0" decoration="0">
+        <Bone refID="26" transformation="1,0,0,0,-1,0,0,0,-1,7.5997772216796875,1.1199984550476074,9.2000007629394531">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="27" designID="3700">
+      <Part refID="27" designID="3700" materials="199">
+        <Bone refID="27" transformation="1,0,0,0,-1,0,0,0,-1,7.6000003814697266,2.0799984931945801,9.2000007629394531">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="28" designID="3023">
+      <Part refID="28" designID="3023" materials="199">
+        <Bone refID="28" transformation="1,0,0,0,-1,0,0,0,-1,7.6000003814697266,2.3999984264373779,9.2000007629394531">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="29" designID="2780">
+      <Part refID="29" designID="2780" materials="26">
+        <Bone refID="29" transformation="0,-1,0,-1,0,0,0,0,-1,8,1.4999988079071045,8.8000011444091797">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="30" designID="60477">
+      <Part refID="30" designID="60477" materials="199">
+        <Bone refID="30" transformation="-1,0,0,0,-1,0,0,0,1,8,2.079998254776001,10.80000114440918">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="31" designID="3710">
+      <Part refID="31" designID="3710" materials="199">
+        <Bone refID="31" transformation="0,0,-1,0,-1,0,-1,0,0,7.9999995231628418,2.3999981880187988,12.400001525878906">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="32" designID="3024">
+      <Part refID="32" designID="3024" materials="199">
+        <Bone refID="32" transformation="0,0,-1,0,-1,0,-1,0,0,7.9999995231628418,2.3999981880187988,13.20000171661377">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="33" designID="6541">
+      <Part refID="33" designID="6541" materials="199">
+        <Bone refID="33" transformation="1,0,0,0,-1,0,0,0,-1,7.9999990463256836,2.079998254776001,10.000001907348633">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="34" designID="61409">
+      <Part refID="34" designID="61409" materials="194">
+        <Bone refID="34" transformation="-1,0,0,0,-1,0,0,0,1,8,1.1199986934661865,10.000000953674316">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="35" designID="6191">
+      <Part refID="35" designID="6191" materials="199">
+        <Bone refID="35" transformation="0,1,0,0,0,1,1,0,0,9.1999998092651367,0.39999961853027344,8.3200006484985352">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="36" designID="64799">
+      <Part refID="36" designID="64799" materials="199">
+        <Bone refID="36" transformation="1,0,0,0,0,1,0,-1,0,6.8000006675720215,0.39999866485595703,8">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="37" designID="3004">
+      <Part refID="37" designID="3004" materials="199,0,0,0" decoration="0,0,0">
+        <Bone refID="37" transformation="1,0,0,0,0,1,0,-1,0,7.6000008583068848,0.39999961853027344,8.3200006484985352">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="38" designID="3069">
+      <Part refID="38" designID="3069" materials="199,0" decoration="0">
+        <Bone refID="38" transformation="1,0,0,0,0,1,0,-1,0,7.5997776985168457,0.39999961853027344,9.2800006866455078">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="39" designID="3022">
+      <Part refID="39" designID="3022" materials="199">
+        <Bone refID="39" transformation="1,0,0,0,0,1,0,-1,0,7.6000008583068848,2.799999475479126,8.3200006484985352">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="40" designID="64799">
+      <Part refID="40" designID="64799" materials="199">
+        <Bone refID="40" transformation="1,0,0,0,0,1,0,-1,0,6.8000006675720215,3.5999987125396729,8.0000009536743164">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="41" designID="6191">
+      <Part refID="41" designID="6191" materials="199">
+        <Bone refID="41" transformation="0,1,0,0,0,1,1,0,0,9.1999998092651367,3.5999991893768311,8.3200006484985352">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="42" designID="6191">
+      <Part refID="42" designID="6191" materials="199">
+        <Bone refID="42" transformation="0,-1,0,0,0,1,-1,0,0,6.8000006675720215,5.9999980926513672,8.3200006484985352">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="43" designID="6191">
+      <Part refID="43" designID="6191" materials="199">
+        <Bone refID="43" transformation="0,-1,0,0,0,1,-1,0,0,6.8000006675720215,2.7999992370605469,8.3200006484985352">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="44" designID="3069">
+      <Part refID="44" designID="3069" materials="199,0" decoration="0">
+        <Bone refID="44" transformation="1,0,0,0,0,1,0,-1,0,7.5997772216796875,5.9999985694885254,9.2800006866455078">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="45" designID="3004">
+      <Part refID="45" designID="3004" materials="199,0,0,0" decoration="0,0,0">
+        <Bone refID="45" transformation="1,0,0,0,0,1,0,-1,0,7.6000008583068848,5.9999985694885254,8.3200006484985352">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="46" designID="87087">
+      <Part refID="46" designID="87087" materials="199">
+        <Bone refID="46" transformation="-1,0,0,0,0,1,0,1,0,8.4000005722045898,3.599998950958252,8.6400003433227539">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="47" designID="3069">
+      <Part refID="47" designID="3069" materials="194,0" decoration="0">
+        <Bone refID="47" transformation="1,0,0,0,1,0,0,0,1,7.5997762680053711,5.2799992561340332,9.2000007629394531">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="48" designID="2877">
+      <Part refID="48" designID="2877" materials="194">
+        <Bone refID="48" transformation="-1,0,0,0,1,0,0,0,-1,8.3999996185302734,4.3199992179870605,9.2000017166137695">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="49" designID="3023">
+      <Part refID="49" designID="3023" materials="194">
+        <Bone refID="49" transformation="1,0,0,0,1,0,0,0,1,7.599998950958252,3.9999992847442627,9.2000007629394531">
+        </Bone>
+      </Part>
+    </Brick>
+    <Brick refID="50" designID="87087">
+      <Part refID="50" designID="87087" materials="199">
+        <Bone refID="50" transformation="-1,0,0,0,0,1,0,1,0,7.5999994277954102,3.599998950958252,8.6400003433227539">
+        </Bone>
+      </Part>
+    </Brick>
+  </Bricks>
+  <RigidSystems>
+    <RigidSystem>
+      <Rigid refID="0" transformation="1,0,0,0,1,0,0,0,1,6.7999982833862305,21.440004348754883,-10.000000953674316" boneRefs="0,1,2,3,4,5,6,7"/>
+    </RigidSystem>
+    <RigidSystem>
+      <Rigid refID="1" transformation="1,0,0,0,-1,0,0,0,-1,6.3999996185302734,22.399986267089844,8.0000019073486328" boneRefs="8,9,10,11,12,13,14,15,16,17,18"/>
+      <Rigid refID="2" transformation="-0.96592581272125244,0.25881925225257874,0,-0.25881928205490112,-0.96592575311660767,0,0,0,1,4.4086246490478516,21.009496688842773,8.4000015258789063" boneRefs="19,20"/>
+      <Rigid refID="3" transformation="0,0,-1,0.25881931185722351,-0.96592581272125244,0,-0.96592575311660767,-0.25881919264793396,0,8.3085546493530273,21.318593978881836,8.4000005722045898" boneRefs="21,22"/>
+      <Joint type="hinge">
+        <RigidRef rigidRef="3" a="1,0,0" z="0,0,1" t="0.95999991893768311,0.24799995124340057,0.80000001192092896"/>
+        <RigidRef rigidRef="1" a="0,0,1" z="0,-1,0" t="1.200000524520874,1.5279988050460815,0.56000149250030518"/>
+      </Joint>
+      <Joint type="hinge">
+        <RigidRef rigidRef="2" a="0,0,1" z="-1,0,0" t="-0.79999899864196777,-0.072000637650489807,0.15999877452850342"/>
+        <RigidRef rigidRef="1" a="0,0,-1" z="0,-1,0" t="-1.1999986171722412,1.5279988050460815,-0.55999863147735596"/>
+      </Joint>
+    </RigidSystem>
+    <RigidSystem>
+      <Rigid refID="4" transformation="1,0,0,0,0,1,0,-1,0,7.6000003814697266,2.7999987602233887,8.6400003433227539" boneRefs="23"/>
+      <Rigid refID="5" transformation="1,0,0,0,0,1,0,-1,0,7.5999994277954102,2.7999989986419678,9.6000003814697266" boneRefs="24"/>
+      <Rigid refID="6" transformation="1,0,0,0,0,1,0,-1,0,8.3999996185302734,2.7999987602233887,8.6400003433227539" boneRefs="25"/>
+      <Rigid refID="7" transformation="1,0,0,0,-1,0,0,0,-1,7.5997772216796875,1.1199984550476074,9.2000007629394531" boneRefs="26,27,28"/>
+      <Rigid refID="8" transformation="0,-1,0,-1,0,0,0,0,-1,8,1.4999988079071045,8.8000011444091797" boneRefs="29"/>
+      <Rigid refID="9" transformation="-1,0,0,0,-1,0,0,0,1,8,2.079998254776001,10.80000114440918" boneRefs="30,31,32,33,34"/>
+      <Rigid refID="10" transformation="0,1,0,0,0,1,1,0,0,9.1999998092651367,0.39999961853027344,8.3200006484985352" boneRefs="35,36,37,38,39,40,41,42,43,44,45"/>
+      <Rigid refID="11" transformation="-1,0,0,0,0,1,0,1,0,8.4000005722045898,3.599998950958252,8.6400003433227539" boneRefs="46"/>
+      <Rigid refID="12" transformation="1,0,0,0,1,0,0,0,1,7.5997762680053711,5.2799992561340332,9.2000007629394531" boneRefs="47,48,49"/>
+      <Rigid refID="13" transformation="-1,0,0,0,0,1,0,1,0,7.5999994277954102,3.599998950958252,8.6400003433227539" boneRefs="50"/>
+      <Joint type="hinge">
+        <RigidRef rigidRef="5" a="0,1,0" z="0,0,1" t="0,0,0"/>
+        <RigidRef rigidRef="4" a="0,1,0" z="0,0,1" t="0,0.95999997854232788,0"/>
+      </Joint>
+      <Joint type="hinge">
+        <RigidRef rigidRef="10" a="0,1,0" z="-1,0,0" t="2.3999998569488525,0.31999999284744263,-1.599998950958252"/>
+        <RigidRef rigidRef="4" a="0,1,0" z="0,0,1" t="0,0,0"/>
+      </Joint>
+      <Joint type="hinge">
+        <RigidRef rigidRef="7" a="0,1,0" z="0,0,1" t="0.0002231597900390625,-1.2799999713897705,0"/>
+        <RigidRef rigidRef="4" a="0,0,1" z="0,-1,0" t="0,0.55999994277954102,0.39999997615814209"/>
+      </Joint>
+      <Joint type="hinge">
+        <RigidRef rigidRef="13" a="0,1,0" z="0,0,1" t="0,0.95999997854232788,0"/>
+        <RigidRef rigidRef="5" a="0,1,0" z="0,0,1" t="0,0,-0.80000007152557373"/>
+      </Joint>
+      <Joint type="hinge">
+        <RigidRef rigidRef="6" a="0,1,0" z="0,0,1" t="0,0.95999997854232788,0"/>
+        <RigidRef rigidRef="5" a="0,1,0" z="0,0,1" t="0.80000007152557373,0,0"/>
+      </Joint>
+      <Joint type="hinge">
+        <RigidRef rigidRef="11" a="0,1,0" z="0,0,1" t="0,0.95999997854232788,0"/>
+        <RigidRef rigidRef="5" a="0,1,0" z="0,0,1" t="0.80000007152557373,0,-0.80000007152557373"/>
+      </Joint>
+      <Joint type="hinge">
+        <RigidRef rigidRef="10" a="0,1,0" z="-1,0,0" t="2.3999998569488525,0.31999999284744263,-0.79999887943267822"/>
+        <RigidRef rigidRef="6" a="0,1,0" z="0,0,1" t="0,0,0"/>
+      </Joint>
+      <Joint type="hinge">
+        <RigidRef rigidRef="7" a="0,1,0" z="0,0,1" t="0.80022323131561279,-1.2799999713897705,0"/>
+        <RigidRef rigidRef="6" a="0,0,1" z="0,-1,0" t="0,0.55999994277954102,0.39999997615814209"/>
+      </Joint>
+      <Joint type="hinge">
+        <RigidRef rigidRef="8" a="0,0,1" z="1,0,0" t="0,0,0"/>
+        <RigidRef rigidRef="7" a="0,0,1" z="1,0,0" t="0.40022316575050354,-0.38000005483627319,0.40000000596046448"/>
+      </Joint>
+      <Joint type="hinge">
+        <RigidRef rigidRef="9" a="0,0,-1" z="-1,0,0" t="0,0.57999998331069946,-0.39999979734420776"/>
+        <RigidRef rigidRef="8" a="0,0,1" z="1,0,0" t="0,0,-1.6000000238418579"/>
+      </Joint>
+      <Joint type="hinge">
+        <RigidRef rigidRef="13" a="0,1,0" z="0,0,1" t="0,0,0"/>
+        <RigidRef rigidRef="10" a="0,1,0" z="-1,0,0" t="3.1999998092651367,0.31999999284744263,-1.599998950958252"/>
+      </Joint>
+      <Joint type="hinge">
+        <RigidRef rigidRef="11" a="0,1,0" z="0,0,1" t="0,0,0"/>
+        <RigidRef rigidRef="10" a="0,1,0" z="-1,0,0" t="3.1999998092651367,0.31999999284744263,-0.79999887943267822"/>
+      </Joint>
+      <Joint type="hinge">
+        <RigidRef rigidRef="12" a="0,1,0" z="0,0,1" t="0.80022275447845459,-1.2799999713897705,0"/>
+        <RigidRef rigidRef="11" a="0,0,1" z="0,-1,0" t="0,0.55999994277954102,0.39999997615814209"/>
+      </Joint>
+      <Joint type="hinge">
+        <RigidRef rigidRef="13" a="0,0,1" z="0,-1,0" t="0,0.55999994277954102,0.39999997615814209"/>
+        <RigidRef rigidRef="12" a="0,1,0" z="0,0,1" t="0.00022268295288085938,-1.2799999713897705,0"/>
+      </Joint>
+    </RigidSystem>
+  </RigidSystems>
+  <GroupSystems>
+    <GroupSystem>
+      <Group transformation="1,0,0,0,1,0,0,0,1,0,0,0" pivot="0,0,0" partRefs="0,3,2,1"/>
+      <Group transformation="1,0,0,0,1,0,0,0,1,0,0,0" pivot="0,0,0" partRefs="6,7,4,5"/>
+      <Group transformation="1,0,0,0,1,0,0,0,1,0,0,0" pivot="0,0,0" partRefs=""/>
+    </GroupSystem>
+  </GroupSystems>
+  <BuildingInstructions>
+  </BuildingInstructions>
+</LXFML>

@@ -2,6 +2,7 @@
 #include <string>
 #include <ctime>
 #include <chrono>
+#include <map>
 #include <thread>
 
 #include "MD5.h"
@@ -19,6 +20,7 @@
 #include "Diagnostics.h"
 #include "BinaryPathFinder.h"
 #include "dPlatforms.h"
+#include "Lxfml.h"
 
 //RakNet includes:
 #include "RakNetDefines.h"
@@ -1197,12 +1199,22 @@ void HandlePacket(Packet* packet) {
 						goto noBBB;
 					}
 
-					CBITSTREAM;
-					BitStreamUtils::WriteHeader(bitStream, ServiceType::CLIENT, MessageType::Client::BLUEPRINT_SAVE_RESPONSE);
-					bitStream.Write<LWOOBJID>(LWOOBJID_EMPTY); //always zero so that a check on the client passes
-					bitStream.Write(eBlueprintSaveResponseType::EverythingWorked);
-					bitStream.Write<uint32_t>(bbbModels.size());
+					std::map<LWOOBJID, float> invalidModelYs;
+					for (const auto& propertyModel : Database::Get()->GetPropertyModels(propertyId)) {
+						if (propertyModel.position.y > Lxfml::MAX_VALID_Y) invalidModelYs.emplace(propertyModel.id, propertyModel.position.y);
+					}
+
 					for (auto& bbbModel : bbbModels) {
+						if (const auto it = invalidModelYs.find(bbbModel.modelID); it != invalidModelYs.end()) {
+							LOG("ERROR: Skipping lxfml for model %llu (ugcID %llu) on property %llu, it has an invalid y of %f", bbbModel.modelID, bbbModel.id, propertyId, it->second);
+							continue;
+						}
+
+						CBITSTREAM;
+						BitStreamUtils::WriteHeader(bitStream, ServiceType::CLIENT, MessageType::Client::BLUEPRINT_SAVE_RESPONSE);
+						bitStream.Write<LWOOBJID>(LWOOBJID_EMPTY); //always zero so that a check on the client passes
+						bitStream.Write(eBlueprintSaveResponseType::EverythingWorked);
+						bitStream.Write<uint32_t>(1);
 						LOG("Getting lxfml ugcID: %llu", bbbModel.id);
 
 						bbbModel.lxfmlData.seekg(0, std::ios::end);
@@ -1214,9 +1226,10 @@ void HandlePacket(Packet* packet) {
 						bitStream.Write(blueprintID);
 						bitStream.Write<uint32_t>(lxfmlSize);
 						bitStream.WriteAlignedBytes(reinterpret_cast<const unsigned char*>(bbbModel.lxfmlData.str().c_str()), lxfmlSize);
+
+						SystemAddress sysAddr = packet->systemAddress;
+						SEND_PACKET;
 					}
-					SystemAddress sysAddr = packet->systemAddress;
-					SEND_PACKET;
 				}
 
 			noBBB:
