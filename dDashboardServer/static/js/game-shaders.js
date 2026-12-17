@@ -88,7 +88,12 @@ void main() {
 	#ifdef LIGHT_TIMES_COLOR
 	light *= vcol.rgb;
 	#endif
+	#ifdef FAMILY_BRICKWATER
+	// BrickWater lights in its pixel shader: nothing clamps the light before the output
+	vLight = light;
+	#else
 	vLight = clamp( light, 0.0, 1.0 );
+	#endif
 #elif defined( FAMILY_METAL )
 	// g_metalDiffuse * N.L^4 + g_metalAmbient
 	vLight = clamp( vec3( 0.7 ) * pow( vLdn, 4.0 ) + vec3( 0.3 ), 0.0, 1.0 );
@@ -104,9 +109,14 @@ void main() {
 	// the COLOR0 output (not the light alone: a bright light still lifts a dark vertex color)
 	vec3 lit = max( vec3( 0.0 ), gameLightColor * ldn ) + gameAmbient;
 	vLight = clamp( lit, 0.0, 1.0 );
+	#ifdef FAMILY_OCEAN
+	// The Distort shaders pass it on as a TEXCOORD, which nothing clamps (Ocean_FlatSurf's is a COLOR0, clamped)
+	vLit = lit * vcol.rgb;
+	#else
 	vLit = clamp( lit * vcol.rgb, 0.0, 1.0 );
+	#endif
 #endif
-#if !defined( FAMILY_FLAIR ) && !defined( FAMILY_BASIC )
+#if !defined( FAMILY_FLAIR ) && !defined( FAMILY_BASIC ) && !defined( FAMILY_OCEAN ) && !defined( FAMILY_FLAT_SURF )
 	vLit = vLight * vcol.rgb;
 #endif
 	gl_Position = projectionMatrix * viewMatrix * worldPosition;
@@ -290,14 +300,14 @@ void main() {
 	#elif defined( UNLIT )
 	vec4 light = vec4( vc.rgb * 2.0, vc.a );
 	#else
-	vec4 light = vec4( vLight * vc.rgb, vc.a );
+	vec4 light = vec4( vLit, vc.a );
 	#endif
 	result = water * light;
 
 #elif defined( FAMILY_FLAT_SURF )
 	// Ocean_FlatSurf: the texture lit, its alpha from a second (differently moving) lookup
 	vec4 t = tex( map, vUv );
-	result = vec4( t.rgb * vLight * vc.rgb, tex( map, vUv * 0.5 + vec2( gameTime * 0.01 ) ).a );
+	result = vec4( t.rgb * vLit, tex( map, vUv * 0.5 + vec2( gameTime * 0.01 ) ).a );
 
 #elif defined( FAMILY_BRICKWATER )
 	// BrickWater: hemisphere lit, fresnel and specular on the vertex color (the parallax normal map left out)
