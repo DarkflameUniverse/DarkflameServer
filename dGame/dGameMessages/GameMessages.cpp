@@ -118,7 +118,7 @@ namespace {
 
 	// Max size of one saved invalid lxfml. The model arrives compressed, so its uncompressed size isn't bounded by the packet.
 	// Together with the file limit this keeps the saved files under 100MB.
-	constexpr size_t MAX_INVALID_LXFML_SIZE = 1'000'000;
+	constexpr size_t MAX_INVALID_LXFML_SIZE = 10'000'000;
 
 	/**
 	 * Saves an lxfml that failed to split to the log directory, unless it is too large or the directory already holds the max number of them.
