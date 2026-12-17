@@ -6,6 +6,7 @@
 #include "Entity.h"
 #include "GameMessageHandler.h"
 #include "Mail.h"
+#include "MissionMessages.h"
 #include "MovementMessages.h"
 #include "User.h"
 #include "WorldMigration.h"
@@ -134,7 +135,8 @@ TEST_F(LoadSequenceTests, UnreadMailIsAnnouncedOnLoad) {
 // TransferToZone, TransferToZoneCheckedIM, flag 32 off, all to the launching client. Bytes: live with the player ID
 // replaced (the live UpdatePlayerStatistic between the first two is left out).
 TEST_F(LoadSequenceTests, ZoneTransferNoticeMatchesLive) {
-	const auto sent = Capture([&] { GameMessages::SendZoneTransferNotice(PLAYER, 1200, 0, u"MedPropLand", ClientAddress()); });
+	character->SetTargetScene("MedPropLand");
+	const auto sent = Capture([&] { component->SendZoneTransferNotice(1200, 0); });
 	ASSERT_EQ(sent.size(), 4u);
 	EXPECT_PACKET_EQ(FromHex("53 05 00 0c 00 00 00 00 01 00 00 00 00 00 00 10 d8 01 90 00 00 00 00", 177), FromCapture(sent[0]));
 	EXPECT_PACKET_EQ(FromHex(
@@ -152,7 +154,7 @@ TEST_F(LoadSequenceTests, ZoneTransferNoticeMatchesLive) {
 
 // A property launch carries the clone; the messages read back to what was sent.
 TEST_F(LoadSequenceTests, ZoneTransferCarriesThePropertyClone) {
-	const auto sent = Capture([&] { GameMessages::SendZoneTransferNotice(PLAYER, 1250, 545173, u"", ClientAddress()); });
+	const auto sent = Capture([&] { component->SendZoneTransferNotice(1250, 545173); });
 	const auto transfers = SentGameMessages<GameMessages::TransferToZone>(sent);
 	const auto checked = SentGameMessages<GameMessages::TransferToZoneCheckedIM>(sent);
 	ASSERT_EQ(transfers.size(), 1u);
@@ -162,6 +164,8 @@ TEST_F(LoadSequenceTests, ZoneTransferCarriesThePropertyClone) {
 	EXPECT_EQ(transfers[0].zoneID, 1250);
 	EXPECT_FALSE(checked[0].bIsThereaQueue);
 	EXPECT_EQ(checked[0].cloneID, 545173u);
+	EXPECT_TRUE(transfers[0].spawnPoint.empty());
+	EXPECT_TRUE(checked[0].spawnPoint.empty());
 	RoundTrip(transfers[0]);
 	RoundTrip(checked[0]);
 	ExpectTruncatedFails(transfers[0]);
@@ -178,6 +182,26 @@ TEST_F(LoadSequenceTests, AnotherWorldsCheckpointIsNotUsed) {
 	EXPECT_EQ(checkpoints[0].pos, spawn);
 	EXPECT_EQ(checkpoints[0].rot, facing);
 	RoundTrip(checkpoints[0]);
+}
+
+// The spawn point of a launch is the character's target scene, in both transfer messages; they read back as sent
+TEST_F(LoadSequenceTests, ZoneTransferSpawnPointIsTheTargetScene) {
+	character->SetTargetScene("MedPropLand");
+	const auto sent = Capture([&] { component->SendZoneTransferNotice(1200, 0); });
+	const auto flags = SentGameMessages<GameMessages::NotifyClientFlagChange>(sent);
+	const auto transfers = SentGameMessages<GameMessages::TransferToZone>(sent);
+	const auto checked = SentGameMessages<GameMessages::TransferToZoneCheckedIM>(sent);
+	ASSERT_EQ(flags.size(), 2u);
+	ASSERT_EQ(transfers.size(), 1u);
+	ASSERT_EQ(checked.size(), 1u);
+	EXPECT_TRUE(flags[0].bFlag);
+	EXPECT_FALSE(flags[1].bFlag);
+	EXPECT_EQ(transfers[0].spawnPoint, u"MedPropLand");
+	EXPECT_EQ(checked[0].spawnPoint, u"MedPropLand");
+	EXPECT_EQ(transfers[0].target, PLAYER);
+	RoundTrip(flags[0]);
+	RoundTrip(transfers[0]);
+	RoundTrip(checked[0]);
 }
 
 // A seamless arrival's fallback hands on the PlayerLoaded the client would send: it reads as one, naming the player

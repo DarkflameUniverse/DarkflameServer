@@ -424,6 +424,13 @@ public:
 	void SendToZone(LWOMAPID zoneId, LWOCLONEID cloneId = 0) const;
 
 	/**
+	 * What live sent this player right before TRANSFER_TO_WORLD when they launched to another zone (131 captured
+	 * launches): player flag 32 set, TransferToZone (transfer check on), TransferToZoneCheckedIM (no queue), flag 32
+	 * cleared. The spawn point is the character's target scene; no position or rotation; the clone only for properties.
+	 */
+	void SendZoneTransferNotice(LWOMAPID zoneID, LWOCLONEID cloneID) const;
+
+	/**
 	 * Answers the player's PlayerLoaded the way live did (235 of 237 loads): PlayerReady to the player, then to the
 	 * zone control object, whose client scripts wait for it. zoneControl is null when the zone has none.
 	 */

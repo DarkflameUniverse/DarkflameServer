@@ -54,13 +54,6 @@ namespace GameMessages {
 		LWOMAPID zoneID{ 0 }; // optional
 	};
 
-	/**
-	 * What live sent right before TRANSFER_TO_WORLD when a player launched to another zone (131 captured launches):
-	 * player flag 32 set, TransferToZone (transfer check on), TransferToZoneCheckedIM (no queue), flag 32 cleared.
-	 * No position or rotation; the clone only for properties.
-	 */
-	void SendZoneTransferNotice(LWOOBJID player, LWOMAPID zoneID, LWOCLONEID cloneID, const std::u16string& spawnPoint, const SystemAddress& sysAddr);
-
 	// Client -> server. The client finished loading the zone and its player.
 	struct PlayerLoaded : public NetGameMsg {
 		PlayerLoaded() : NetGameMsg(MessageType::Game::PLAYER_LOADED) {}

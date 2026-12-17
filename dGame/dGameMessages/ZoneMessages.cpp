@@ -100,33 +100,6 @@ namespace GameMessages {
 		return ReadTransfer(bitStream, *this, bIsThereaQueue);
 	}
 
-	void SendZoneTransferNotice(const LWOOBJID player, const LWOMAPID zoneID, const LWOCLONEID cloneID, const std::u16string& spawnPoint, const SystemAddress& sysAddr) {
-		NotifyClientFlagChange flag;
-		flag.target = player;
-		flag.iFlagID = static_cast<uint32_t>(ePlayerFlag::BEGINNING_ZONE_SUMMARY_DISPLAYED);
-		flag.bFlag = true;
-		flag.SendToClient(sysAddr);
-
-		TransferToZone transfer;
-		transfer.target = player;
-		transfer.bCheckTransferAllowed = true;
-		transfer.cloneID = cloneID;
-		transfer.spawnPoint = spawnPoint;
-		transfer.zoneID = zoneID;
-		transfer.SendToClient(sysAddr);
-
-		TransferToZoneCheckedIM checked;
-		checked.target = player;
-		checked.bIsThereaQueue = false;
-		checked.cloneID = cloneID;
-		checked.spawnPoint = spawnPoint;
-		checked.zoneID = zoneID;
-		checked.SendToClient(sysAddr);
-
-		flag.bFlag = false;
-		flag.SendToClient(sysAddr);
-	}
-
 	void InvalidZoneTransferList::Serialize(RakNet::BitStream& bitStream) const {
 		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, customerFeedbackURL);
 		BitStreamUtils::WriteLengthPrefixed<uint32_t>(bitStream, invalidMapTransferList);
