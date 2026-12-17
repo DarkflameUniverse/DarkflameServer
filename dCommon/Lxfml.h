@@ -17,6 +17,12 @@ namespace Lxfml {
 	// A stock client cannot place a model above this height.
 	constexpr float MAX_VALID_Y = 5'000.0f;
 
+	// Caps on what Split will do with one file, since the file comes from the client. Split returns no results if any are exceeded.
+	constexpr size_t MAX_SPLIT_MODELS = 5'000;
+	constexpr size_t MAX_SPLIT_GROUPS = 1'000;
+	constexpr size_t MAX_SPLIT_RIGID_SYSTEMS = 5'000; // A rigid system that isn't in a group becomes a model
+	constexpr size_t MAX_SPLIT_OUTPUT_SIZE = 50'000'000;
+
 	struct Result {
 		std::string lxfml;
 		NiPoint3 center;
