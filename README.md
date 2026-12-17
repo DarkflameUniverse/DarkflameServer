@@ -275,6 +275,10 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
 * **Packet leftovers (card 20, 2026-12-16):** the remaining hand-built packets (login answer, system messages, team,
   friend and chat packets, transfer failures, vendor results and others) are built by their own structs where they are
   sent. No bytes or message IDs changed.
+* **Dashboard 3D brightness (2026-12-16):** scene files from before chunks have their lighting read, so their zones use
+  the game's shaders instead of the bright fallback lights; the terrain's fallback light stays within 0..1; ocean, flat
+  surf and brick water are lit as the client clamps them. The world viewer measures draw distance from the orbit
+  target, so objects no longer pop in and out as the camera turns.
 * **Spaces in the server folder (issue 815, 2026-12-15):** the server builds and starts from a folder with spaces in
   its path (on Windows master now quotes the paths of the servers it starts).
 * **NS concert stage steps move (issue 760, 2026-12-15):** when all four stage quick builds match, the two platforms up to
