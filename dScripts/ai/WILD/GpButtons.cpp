@@ -2,7 +2,10 @@
 
 #include "Entity.h"
 #include "EntityManager.h"
+#include "CombatMessages.h"
+#include "MovementMessages.h"
 #include "ObjectMessages.h"
+#include "RenderComponent.h"
 #include "SkillComponent.h"
 #include "eTerminateType.h"
 
@@ -28,7 +31,10 @@ void GpReset::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
 }
 
 void GpReset::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
-	if (event.user) GpUse::End(*event.user, *self);
+	if (event.user) {
+		GpSpeed::End(*event.user);
+		GpUse::End(*event.user, *self);
+	}
 	constexpr std::array<LOT, 7> controlLots = { 5899, 5900, 5901, 5925, 5926, 5927, 5855 };
 	for (auto* const control : Game::entityManager->GetEntitiesInGroup("GP_Control")) {
 		if (std::ranges::find(controlLots, control->GetLOT()) != controlLots.end()) control->NotifyObject(self, "reset");
@@ -48,6 +54,25 @@ void GpSpeed::AllowCast(Entity& user, const Entity& self, const uint32_t skillID
 		for (const auto* const button : Game::entityManager->GetEntitiesByLOT(lot)) buttons.insert(button->GetObjectID());
 	}
 	skills->AllowScriptCast(NORMAL_SKILL, std::move(buttons));
+}
+
+void GpSpeed::End(Entity& user) {
+	auto* const skills = user.GetComponent<SkillComponent>();
+	if (!skills) return;
+	skills->CancelSkillCast();
+	GameMessages::CancelSkillCast cancel;
+	cancel.target = user.GetObjectID();
+	cancel.SendToClient(user.GetSystemAddress());
+}
+
+void GpStopPlay::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&GpStopPlay::OnUse>();
+}
+
+void GpStopPlay::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
+	if (!event.user) return;
+	GpSpeed::End(*event.user);
+	GpUse::End(*event.user, *self);
 }
 
 void GpPlay::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
@@ -70,4 +95,38 @@ void GpEndUse::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
 
 void GpEndUse::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
 	if (event.user) GpUse::End(*event.user, *self);
+}
+
+namespace {
+	void PauseControl(const Entity& player, const bool paused) {
+		GameMessages::SetUserCtrlCompPause pause;
+		pause.target = player.GetObjectID();
+		pause.bPaused = paused;
+		pause.SendToClient(player.GetSystemAddress());
+	}
+}
+
+void GpDeathPlane::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&GpDeathPlane::OnCollisionPhantom>();
+	registrar.Register<&GpDeathPlane::OnTimerDone>();
+}
+
+void GpDeathPlane::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	auto* const player = msg.other;
+	// Players only (the scripts look for the players' faction)
+	if (!player || player->GetLOT() != 1) return;
+	self->SetVar<LWOOBJID>(DROWNING, player->GetObjectID());
+	PauseControl(*player, true);
+	RenderComponent::PlayAnimation(player, u"drown");
+	self->CancelTimer(m_TimerName);
+	self->AddTimer(m_TimerName, DROWN_TIME);
+}
+
+void GpDeathPlane::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	if (msg.name != m_TimerName) return;
+	auto* const player = Game::entityManager->GetEntity(self->GetVar<LWOOBJID>(DROWNING));
+	if (!player) return;
+	player->SetPosition(m_Bank);
+	GameMessages::Teleport(player->GetObjectID(), m_Bank, player->GetRotation()).Send(player->GetSystemAddress());
+	PauseControl(*player, false);
 }

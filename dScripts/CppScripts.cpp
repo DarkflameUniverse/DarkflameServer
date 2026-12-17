@@ -968,12 +968,16 @@ CppScripts::Script* CppScripts::GetCppScript(const std::string& scriptName) {
 CppScripts::Script* CppScripts::GetClientScriptServerPart(const std::string& clientScriptName) {
 	// One instance each, shared by every object with that client script
 	static GpPlay gpPlay;
-	static GpEndUse gpEndUse;
+	static GpStopPlay gpStopPlay;
+	static GpDeathPlane gpDeathLeft = GpDeathPlane::Left();
+	static GpDeathPlane gpDeathRight = GpDeathPlane::Right();
 	static const std::map<std::string, CppScripts::Script*> serverParts = {
 		{ "scripts\\client\\ai\\WILD\\L_GP_play_client.lua", &gpPlay },
 		{ "scripts\\client\\ai\\WILD\\L_GP_play_02_client.lua", &gpPlay },
-		{ "scripts\\client\\ai\\WILD\\L_GP_stop-play_client.lua", &gpEndUse },
-		{ "scripts\\client\\ai\\WILD\\L_GP_stop-play_client_02.lua", &gpEndUse },
+		{ "scripts\\client\\ai\\WILD\\L_GP_stop-play_client.lua", &gpStopPlay },
+		{ "scripts\\client\\ai\\WILD\\L_GP_stop-play_client_02.lua", &gpStopPlay },
+		{ "scripts\\client\\ai\\WILD\\L_GP_death-left_client.lua", &gpDeathLeft },
+		{ "scripts\\client\\ai\\WILD\\L_GP_death-right_client.lua", &gpDeathRight },
 	};
 	const auto it = serverParts.find(clientScriptName);
 	return it != serverParts.end() ? it->second : nullptr;

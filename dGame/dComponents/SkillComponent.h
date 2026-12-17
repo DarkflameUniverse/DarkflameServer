@@ -150,6 +150,12 @@ public:
 	void Interrupt();
 
 	/**
+	 * As the client does on CancelSkillCast: every running duration ends now, undoing its action (a speed, a buff),
+	 * and the skills keep their other timers
+	 */
+	void CancelSkillCast();
+
+	/**
 	 * Ends a skill this entity is running: drops its behaviors (and their pending hits and projectiles) with that
 	 * skill handle
 	 * @param skillUid the skill handle

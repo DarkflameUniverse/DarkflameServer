@@ -158,3 +158,28 @@ TEST_F(PhantomShapeOffsetTest, ReplicaSendsTheObjectPosition) {
 	ASSERT_TRUE(update.Read(sent.z));
 	ExpectNear(sent, { 1.0f, 2.0f, 3.0f });
 }
+
+// The death planes in the platformer's water: thin slabs at the water line, the left one from the start of the level
+// to its middle and the right one on to its end; a player standing on the bank is outside them
+TEST_F(PhantomShapeOffsetTest, DeathPlanesLieInTheWater) {
+	constexpr LOT LEFT_LOT = 5921;
+	constexpr LOT RIGHT_LOT = 5922;
+	AddPhantom(LEFT_LOT, 2449, "miscellaneous\\modular\\modplat_deathplane_left.hkx", 1);
+	AddPhantom(RIGHT_LOT, 2450, "miscellaneous\\modular\\modplat_deathplane_right.hkx", 1);
+	const NiPoint3 level{ -142.04f, 184.23f, -564.19f }; // both planes' place in the level
+
+	auto left = Piece(LEFT_LOT, 305, level);
+	auto* const leftPhantom = left->AddComponent<PhantomPhysicsComponent>(2449);
+	ASSERT_NE(leftPhantom->GetdpEntity(), nullptr);
+	ExpectNear(leftPhantom->GetdpEntity()->GetPosition(), level + NiPoint3(2.4f, -1.1795f, 2.4f));
+	EXPECT_EQ(Box(*leftPhantom).SquaredDistanceTo({ -170.0f, 184.0f, -561.74f }), 0.0f);
+	EXPECT_GT(Box(*leftPhantom).SquaredDistanceTo({ -100.0f, 184.0f, -561.74f }), 0.0f);
+	EXPECT_GT(Box(*leftPhantom).SquaredDistanceTo({ -173.5f, 190.0f, -561.74f }), 0.0f); // its bank
+
+	auto right = Piece(RIGHT_LOT, 306, level);
+	auto* const rightPhantom = right->AddComponent<PhantomPhysicsComponent>(2450);
+	ASSERT_NE(rightPhantom->GetdpEntity(), nullptr);
+	ExpectNear(rightPhantom->GetdpEntity()->GetPosition(), level + NiPoint3(74.4f, -1.1795f, 2.4f));
+	EXPECT_EQ(Box(*rightPhantom).SquaredDistanceTo({ -100.0f, 184.0f, -561.74f }), 0.0f);
+	EXPECT_GT(Box(*rightPhantom).SquaredDistanceTo({ -106.02f, 189.99f, -561.75f }), 0.0f); // its bank
+}

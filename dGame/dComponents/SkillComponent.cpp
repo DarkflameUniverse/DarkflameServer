@@ -336,6 +336,18 @@ void SkillComponent::Interrupt() {
 
 }
 
+void SkillComponent::CancelSkillCast() {
+	for (const auto& [skillUid, context] : m_managedBehaviors) {
+		if (!context) continue;
+		// A timer with a duration is one a duration behavior started for its action
+		std::vector<BehaviorTimerEntry> ended;
+		std::vector<BehaviorTimerEntry> kept;
+		for (const auto& entry : context->timerEntries) (entry.branchContext.duration > 0.0f ? ended : kept).push_back(entry);
+		context->timerEntries = std::move(kept);
+		for (const auto& entry : ended) entry.behavior->Timer(context, entry.branchContext, entry.second);
+	}
+}
+
 void SkillComponent::RegisterCalculatedProjectile(const LWOOBJID projectileId, BehaviorContext* context, const BehaviorBranchContext& branch, const LOT lot, const float maxTime,
 	const NiPoint3& startPosition, const NiPoint3& velocity, const bool trackTarget, const float trackRadius) {
 	ProjectileSyncEntry entry;
