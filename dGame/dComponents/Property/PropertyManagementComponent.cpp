@@ -43,6 +43,8 @@
 #include "PropertyTemplateRules.h"
 #include "PropertyBuilders.h"
 #include "BuildingMessages.h"
+#include "dpWorld.h"
+#include "dNavMesh.h"
 
 PropertyManagementComponent* PropertyManagementComponent::instance = nullptr;
 
@@ -273,7 +275,14 @@ std::vector<NiPoint3> PropertyManagementComponent::GetPaths() const {
 		paths.emplace_back(points[i], points[i + 1], points[i + 2]);
 	}
 
-	return paths;
+	return GroundPath(paths, dpWorld::GetNavMesh());
+}
+
+std::vector<NiPoint3> PropertyManagementComponent::GroundPath(const std::vector<NiPoint3>& path, const dNavMesh* navMesh) {
+	if (!navMesh || !navMesh->IsNavmeshLoaded()) return path;
+	return PropertyBounds::SnapPathToGround(path, [navMesh](const NiPoint3& point) {
+		return navMesh->GetGroundHeight(point, GROUND_SEARCH_HEIGHT);
+	});
 }
 
 bool PropertyManagementComponent::IsInsidePlot(const NiPoint3& position) const {

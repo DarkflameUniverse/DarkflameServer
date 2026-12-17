@@ -11,6 +11,7 @@
 #include "PropertyReputationRules.h"
 
 class Item;
+class dNavMesh;
 
 namespace GameMessages {
 	struct PlayerExit;
@@ -175,7 +176,20 @@ public:
 	bool IsArranging(const Entity& player) const { return arranging.contains(player.GetObjectID()); }
 	void EndArranging(const Entity& player) { arranging.erase(player.GetObjectID()); }
 
+	// The plot's boundary path, each point on the ground under it (GroundPath): what DownloadPropertyData sends and the
+	// bounds checks use
 	std::vector<NiPoint3> GetPaths() const;
+
+	// How far above or below a path point the ground is searched for
+	static constexpr float GROUND_SEARCH_HEIGHT = 512.0f;
+
+	/**
+	 * The path with each point moved to the walkable ground of the navmesh under or over it. The client's build ceiling
+	 * is the path's lowest point plus maxBuildHeight, so a path drawn above or below the terrain moves the whole build
+	 * space. Stock paths already lie on the ground and keep their heights. Points with no ground (or no navmesh) keep
+	 * theirs.
+	 */
+	static std::vector<NiPoint3> GroundPath(const std::vector<NiPoint3>& path, const dNavMesh* navMesh);
 
 	/**
 	 * Whether a model may be put down at this position: inside the plot's boundary path and under its build height, as
