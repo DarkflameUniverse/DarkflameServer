@@ -5,6 +5,8 @@
 #include "EntityInfo.h"
 #include "EntityManager.h"
 #include "GeneralUtils.h"
+#include "ObjectIDManager.h"
+#include "eObjectBits.h"
 
 void GpControl::OnStartup(Entity* self) {
 	self->SetVar<std::vector<LWOOBJID>>(SECTIONS, {});
@@ -49,8 +51,11 @@ void GpControl::LoadNextSpawn(Entity* self) const {
 	else info.pos.z += offset;
 	info.rot = QuatUtils::IDENTITY;
 	if (m_Config.climber) {
-		// The climber's pieces: no owner, the side one a ladder, the others walls
+		// The climber's pieces: no owner, the side one a ladder, the others walls. Still spawned objects: without the
+		// spawned bit in its ID (set for objects with a spawner) the client does not show the object.
 		info.settings.Insert<std::u16string>(u"climbable", info.lot == CLIMB_SIDE ? u"ladder" : u"wall");
+		info.id = ObjectIDManager::GenerateObjectID();
+		GeneralUtils::SetBit(info.id, eObjectBits::SPAWNED);
 	} else {
 		info.spawnerID = self->GetObjectID();
 	}

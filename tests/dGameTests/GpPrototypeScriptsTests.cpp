@@ -18,6 +18,7 @@
 #include "ScriptMessages.h"
 #include "SkillComponent.h"
 #include "ObjectMessages.h"
+#include "eObjectBits.h"
 #include "eTerminateType.h"
 #include "PacketTestUtils.h"
 #include "dGameMessagesTests/GameMessageTestUtils.h"
@@ -381,6 +382,9 @@ TEST_F(GpControlScriptsTest, ClimberPiecesAreClimbable) {
 	ASSERT_EQ(pieces.size(), 16u);
 	for (auto* const piece : pieces) {
 		EXPECT_EQ(piece->GetSpawnerID(), LWOOBJID_EMPTY);
+		// Shown by the client: a spawned object's ID
+		EXPECT_TRUE(GeneralUtils::CheckBit(piece->GetObjectID(), static_cast<uint32_t>(eObjectBits::SPAWNED)));
+		EXPECT_TRUE(GeneralUtils::CheckBit(piece->GetObjectID(), static_cast<uint32_t>(eObjectBits::CLIENT)));
 		EXPECT_EQ(piece->GetVar<std::u16string>(u"climbable"), piece->GetLOT() == 5915 ? u"ladder" : u"wall");
 	}
 	auto* const platforms = MakeControl(CONTROL_CASES[0]);
