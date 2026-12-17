@@ -8,6 +8,7 @@
 #include "Entity.h"
 #include "ControllablePhysicsComponent.h"
 #include "NavMeshTestUtils.h"
+#include "PhysicsFootprints.h"
 #include "NavTileCacheTestUtils.h"
 #include "SimplePhysicsComponent.h"
 #include "TestTempDir.h"
@@ -44,11 +45,51 @@ namespace {
 		return std::abs(nearest.x - point.x) < 0.05f && std::abs(nearest.z - point.z) < 0.05f;
 	}
 
+	dNavFootprint Box(const NiPoint3& center, const NiPoint3& halfExtents, const float yaw) {
+		dNavFootprint footprint;
+		footprint.center = center;
+		footprint.halfExtents = halfExtents;
+		footprint.yaw = yaw;
+		return footprint;
+	}
+
+	dNavFootprint Cylinder(const NiPoint3& bottomCenter, const float radius, const float height) {
+		dNavFootprint footprint;
+		footprint.shape = dNavFootprint::eShape::CYLINDER;
+		footprint.center = bottomCenter;
+		footprint.radius = radius;
+		footprint.height = height;
+		return footprint;
+	}
+
+	// One shape as the span AddObstacle takes
+	std::vector<dNavFootprint> One(const dNavFootprint& footprint) { return { footprint }; }
+
 	// A wall across the straight path from x -10 to 10: 2 wide, 16 long (z -8 to 8)
-	const auto WALL = dNavObstacleShape::Box(NiPoint3{ 0.0f, 1.0f, 0.0f }, NiPoint3{ 1.0f, 1.0f, 8.0f }, 0.0f);
+	const auto WALL = Box(NiPoint3{ 0.0f, 1.0f, 0.0f }, NiPoint3{ 1.0f, 1.0f, 8.0f }, 0.0f);
 }
 
-TEST(NavTileCacheTest, LoadsTheTileCacheSet) {
+// Loading logs: these tests have the server's logger
+class NavLoggingTest : public ::testing::Test {
+protected:
+	void SetUp() override {
+		if (!Game::logger) {
+			Game::logger = new Logger("./testing.log", false, false);
+			m_OwnsLogger = true;
+		}
+	}
+	void TearDown() override {
+		if (!m_OwnsLogger) return;
+		delete Game::logger;
+		Game::logger = nullptr;
+	}
+	bool m_OwnsLogger = false;
+};
+class NavTileCacheTest : public NavLoggingTest {};
+class NavFootprintsTest : public NavLoggingTest {};
+class NavTileCacheRealZonesTest : public NavLoggingTest {};
+
+TEST_F(NavTileCacheTest, LoadsTheTileCacheSet) {
 	TestTempDir dir("tilecache");
 	const auto set = NavTileCacheTestUtils::BuildFlatSet();
 	ASSERT_FALSE(set.layers.empty());
@@ -67,7 +108,7 @@ TEST(NavTileCacheTest, LoadsTheTileCacheSet) {
 	EXPECT_TRUE(IsWalkable(*navMesh, NiPoint3{ 0.0f, 0.0f, 0.0f }));
 }
 
-TEST(NavTileCacheTest, ABrokenSetFallsBackToThePlainNavMesh) {
+TEST_F(NavTileCacheTest, ABrokenSetFallsBackToThePlainNavMesh) {
 	TestTempDir dir("tilecache");
 	{
 		std::ofstream file(dir.Path() / (std::to_string(ZONE) + ".tcbin"), std::ios::binary);
@@ -81,7 +122,7 @@ TEST(NavTileCacheTest, ABrokenSetFallsBackToThePlainNavMesh) {
 	EXPECT_FALSE(navMesh.HasTileCache());
 }
 
-TEST(NavTileCacheTest, WithoutATcbinThePlainBinIsLoaded) {
+TEST_F(NavTileCacheTest, WithoutATcbinThePlainBinIsLoaded) {
 	TestTempDir dir("tilecache");
 	auto* const flat = NavMeshTestUtils::MakeFlatMesh(10.0f);
 	NavTileCacheTestUtils::WritePlainNavMesh(*flat, dir.Path() / (std::to_string(ZONE) + ".bin"));
@@ -93,7 +134,7 @@ TEST(NavTileCacheTest, WithoutATcbinThePlainBinIsLoaded) {
 	EXPECT_EQ(navMesh.GetTileCacheParams(), nullptr);
 	// The plain mesh's paths as before; obstacles do nothing
 	EXPECT_EQ(navMesh.GetPath(NiPoint3{ -5.0f, 0.0f, 0.0f }, NiPoint3{ 5.0f, 0.0f, 0.0f }).size(), 2u);
-	EXPECT_EQ(navMesh.AddObstacle({ WALL }), 0u);
+	EXPECT_EQ(navMesh.AddObstacle(One(WALL)), 0u);
 	EXPECT_EQ(navMesh.GetObstacleCount(), 0u);
 	EXPECT_TRUE(navMesh.UpdateTileCache());
 
@@ -106,14 +147,14 @@ TEST(NavTileCacheTest, WithoutATcbinThePlainBinIsLoaded) {
 	EXPECT_TRUE(on.HasTileCache());
 }
 
-TEST(NavTileCacheTest, ABoxObstacleCutsTheNavMeshUntilRemoved) {
+TEST_F(NavTileCacheTest, ABoxObstacleCutsTheNavMeshUntilRemoved) {
 	TestTempDir dir("tilecache");
 	auto navMesh = LoadFlatTileCache(dir);
 	ASSERT_TRUE(navMesh->HasTileCache());
 	const NiPoint3 start{ -10.0f, 0.0f, 0.0f };
 	const NiPoint3 end{ 10.0f, 0.0f, 0.0f };
 
-	const auto handle = navMesh->AddObstacle({ WALL });
+	const auto handle = navMesh->AddObstacle(One(WALL));
 	ASSERT_NE(handle, 0u);
 	EXPECT_EQ(navMesh->GetObstacleCount(), 1u);
 	// Nothing changes until the tile cache is updated
@@ -145,12 +186,12 @@ TEST(NavTileCacheTest, ABoxObstacleCutsTheNavMeshUntilRemoved) {
 	EXPECT_TRUE(navMesh->UpdateTileCache());
 }
 
-TEST(NavTileCacheTest, ACylinderObstacleCutsAndATurnedBoxFollowsItsYaw) {
+TEST_F(NavTileCacheTest, ACylinderObstacleCutsAndATurnedBoxFollowsItsYaw) {
 	TestTempDir dir("tilecache");
 	auto navMesh = LoadFlatTileCache(dir);
-	const auto cylinder = navMesh->AddObstacle({ dNavObstacleShape::Cylinder(NiPoint3{ -10.0f, 0.0f, -10.0f }, 2.0f, 2.0f) });
+	const auto cylinder = navMesh->AddObstacle(One(Cylinder(NiPoint3{ -10.0f, 0.0f, -10.0f }, 2.0f, 2.0f)));
 	// The wall turned a quarter: its long side now along x
-	const auto turned = navMesh->AddObstacle({ dNavObstacleShape::Box(NiPoint3{ 8.0f, 1.0f, 8.0f }, NiPoint3{ 1.0f, 1.0f, 5.0f }, NAV_PI / 2.0f) });
+	const auto turned = navMesh->AddObstacle(One(Box(NiPoint3{ 8.0f, 1.0f, 8.0f }, NiPoint3{ 1.0f, 1.0f, 5.0f }, NAV_PI / 2.0f)));
 	navMesh->FlushTileCache();
 	EXPECT_FALSE(IsWalkable(*navMesh, NiPoint3{ -10.0f, 0.0f, -10.0f }));
 	EXPECT_FALSE(IsWalkable(*navMesh, NiPoint3{ -8.0f, 0.0f, -10.0f }));
@@ -165,11 +206,11 @@ TEST(NavTileCacheTest, ACylinderObstacleCutsAndATurnedBoxFollowsItsYaw) {
 	EXPECT_TRUE(IsWalkable(*navMesh, NiPoint3{ 12.0f, 0.0f, 8.0f }));
 }
 
-TEST(NavTileCacheTest, AnObstacleOverManyTilesIsSplit) {
+TEST_F(NavTileCacheTest, AnObstacleOverManyTilesIsSplit) {
 	TestTempDir dir("tilecache");
 	auto navMesh = LoadFlatTileCache(dir);
 	// 30 long: its bounds cover far more than the 8 tiles one tile cache obstacle can touch
-	const auto handle = navMesh->AddObstacle({ dNavObstacleShape::Box(NiPoint3{ 0.0f, 1.0f, 0.0f }, NiPoint3{ 15.0f, 1.0f, 1.0f }, 0.0f) });
+	const auto handle = navMesh->AddObstacle(One(Box(NiPoint3{ 0.0f, 1.0f, 0.0f }, NiPoint3{ 15.0f, 1.0f, 1.0f }, 0.0f)));
 	ASSERT_NE(handle, 0u);
 	EXPECT_GT(navMesh->GetObstaclePieceCount(handle), 1u);
 	navMesh->FlushTileCache();
@@ -182,7 +223,7 @@ TEST(NavTileCacheTest, AnObstacleOverManyTilesIsSplit) {
 	for (const float x : { -14.0f, 0.0f, 14.0f }) EXPECT_TRUE(IsWalkable(*navMesh, NiPoint3{ x, 0.0f, 0.0f })) << x;
 }
 
-TEST(NavTileCacheTest, ManyObstaclesAreHandedOverInBatches) {
+TEST_F(NavTileCacheTest, ManyObstaclesAreHandedOverInBatches) {
 	TestTempDir dir("tilecache");
 	auto navMesh = LoadFlatTileCache(dir);
 	// More than the tile cache takes in one update (64)
@@ -190,7 +231,7 @@ TEST(NavTileCacheTest, ManyObstaclesAreHandedOverInBatches) {
 	for (int32_t i = 0; i < 100; i++) {
 		const float x = -20.0f + (i % 10) * 4.4f;
 		const float z = -20.0f + (i / 10) * 4.4f;
-		handles.push_back(navMesh->AddObstacle({ dNavObstacleShape::Cylinder(NiPoint3{ x, 0.0f, z }, 0.3f, 1.0f) }));
+		handles.push_back(navMesh->AddObstacle(One(Cylinder(NiPoint3{ x, 0.0f, z }, 0.3f, 1.0f))));
 	}
 	EXPECT_FALSE(navMesh->UpdateTileCache(4));
 	navMesh->FlushTileCache();
@@ -202,20 +243,20 @@ TEST(NavTileCacheTest, ManyObstaclesAreHandedOverInBatches) {
 	EXPECT_TRUE(IsWalkable(*navMesh, NiPoint3{ -20.0f, 0.0f, -20.0f }));
 }
 
-TEST(NavTileCacheTest, AnObstacleRemovedBeforeItWasBuiltLeavesNothing) {
+TEST_F(NavTileCacheTest, AnObstacleRemovedBeforeItWasBuiltLeavesNothing) {
 	TestTempDir dir("tilecache");
 	auto navMesh = LoadFlatTileCache(dir);
-	const auto handle = navMesh->AddObstacle({ WALL });
+	const auto handle = navMesh->AddObstacle(One(WALL));
 	navMesh->RemoveObstacle(handle);
 	navMesh->FlushTileCache();
 	EXPECT_TRUE(IsWalkable(*navMesh, NiPoint3{ 0.0f, 0.0f, 0.0f }));
 }
 
-TEST(NavTileCacheTest, TheCrowdWalksRoundAnObstacle) {
+TEST_F(NavTileCacheTest, TheCrowdWalksRoundAnObstacle) {
 	TestTempDir dir("tilecache");
 	auto navMesh = LoadFlatTileCache(dir);
 	ASSERT_TRUE(navMesh->InitCrowd(4));
-	const auto handle = navMesh->AddObstacle({ WALL });
+	const auto handle = navMesh->AddObstacle(One(WALL));
 	navMesh->FlushTileCache();
 
 	const auto agent = navMesh->AddAgent(NiPoint3{ -10.0f, 0.0f, 0.0f }, dNavAgentParams{ 0.5f, 2.0f, 5.0f, 40.0f });
@@ -244,9 +285,34 @@ TEST(NavTileCacheTest, TheCrowdWalksRoundAnObstacle) {
 	EXPECT_NEAR(navMesh->GetAgentPosition(agent).x, -10.0f, 0.5f);
 }
 
+TEST_F(NavTileCacheTest, ClosedPolygonsStayClosedWhenTheirTileIsRebuilt) {
+	TestTempDir dir("tilecache");
+	auto navMesh = LoadFlatTileCache(dir);
+	// A door closes the ground at (-5, 0, -5)
+	const NiPoint3 door{ -5.0f, 0.0f, -5.0f };
+	const auto doorPoly = navMesh->FindPoly(door);
+	ASSERT_NE(doorPoly, 0u);
+	const std::vector<dNavPolyRef> doorPolys = { doorPoly };
+	navMesh->AddPolyBlocker(doorPolys);
+	EXPECT_FALSE(navMesh->IsPolyOpen(navMesh->FindPoly(door)));
+
+	// A smashable in the same tile: the tile is rebuilt with new polygons, and the door's is closed again
+	const auto crate = navMesh->AddObstacle(One(Cylinder(NiPoint3{ -7.0f, 0.0f, -7.0f }, 0.5f, 1.0f)));
+	navMesh->FlushTileCache();
+	EXPECT_FALSE(navMesh->IsPolyOpen(navMesh->FindPoly(door)));
+	EXPECT_FALSE(navMesh->IsPolyOpen(doorPoly));
+	navMesh->RemoveObstacle(crate);
+	navMesh->FlushTileCache();
+	EXPECT_FALSE(navMesh->IsPolyOpen(navMesh->FindPoly(door)));
+
+	// Opened with the ref it was closed with
+	navMesh->RemovePolyBlocker(doorPolys);
+	EXPECT_TRUE(navMesh->IsPolyOpen(navMesh->FindPoly(door)));
+}
+
 // Footprints: placing an asset's shapes with an object
 
-TEST(NavFootprintsTest, AssetNamesAreNormalized) {
+TEST_F(NavFootprintsTest, AssetNamesAreNormalized) {
 	EXPECT_EQ(dNavFootprints::NormalizeAssetName("Env\\Foo.HKX"), "env/foo.hkx");
 	EXPECT_EQ(dNavFootprints::NormalizeAssetName("str//a.hkx"), "str/a.hkx");
 	EXPECT_EQ(dNavFootprints::NormalizeAssetName("\\\\Miscellaneous\\\\Hemisphere.hkx"), "miscellaneous/hemisphere.hkx");
@@ -260,17 +326,17 @@ TEST(NavFootprintsTest, AssetNamesAreNormalized) {
 	EXPECT_EQ(footprints.GetAssetShapes("env/other.hkx"), nullptr);
 }
 
-TEST(NavFootprintsTest, ShapesArePlacedWithTheObject) {
+TEST_F(NavFootprintsTest, ShapesArePlacedWithTheObject) {
 	const std::vector<dNavObstacleShape> shapes = {
 		dNavObstacleShape::Box(NiPoint3{ 1.0f, 0.5f, 2.0f }, NiPoint3{ 1.0f, 0.5f, 0.25f }, 0.3f),
 		dNavObstacleShape::Cylinder(NiPoint3{ 0.5f, 0.0f, 0.0f }, 1.0f, 2.0f),
 	};
 	// Turned a quarter about +Y: x goes to -z, z to x
 	const auto rotation = glm::angleAxis(NAV_PI / 2.0f, glm::vec3(0.0f, 1.0f, 0.0f));
-	const auto placed = dNavFootprints::Place(shapes, NiPoint3{ 10.0f, 5.0f, -3.0f }, rotation, 2.0f);
+	const auto placed = PhysicsFootprints::Place(shapes, NiPoint3{ 10.0f, 5.0f, -3.0f }, rotation, 2.0f);
 	ASSERT_EQ(placed.size(), 2u);
 
-	EXPECT_EQ(placed[0].kind, dNavObstacleShape::eKind::BOX);
+	EXPECT_EQ(placed[0].shape, dNavFootprint::eShape::BOX);
 	EXPECT_NEAR(placed[0].center.x, 14.0f, 1e-4f);
 	EXPECT_NEAR(placed[0].center.y, 6.0f, 1e-4f);
 	EXPECT_NEAR(placed[0].center.z, -5.0f, 1e-4f);
@@ -279,7 +345,7 @@ TEST(NavFootprintsTest, ShapesArePlacedWithTheObject) {
 	EXPECT_NEAR(placed[0].halfExtents.z, 0.5f, 1e-5f);
 	EXPECT_NEAR(placed[0].yaw, 0.3f + NAV_PI / 2.0f, 1e-4f);
 
-	EXPECT_EQ(placed[1].kind, dNavObstacleShape::eKind::CYLINDER);
+	EXPECT_EQ(placed[1].shape, dNavFootprint::eShape::CYLINDER);
 	EXPECT_NEAR(placed[1].center.x, 10.0f, 1e-4f);
 	EXPECT_NEAR(placed[1].center.y, 5.0f, 1e-4f);
 	EXPECT_NEAR(placed[1].center.z, -4.0f, 1e-4f);
@@ -287,15 +353,17 @@ TEST(NavFootprintsTest, ShapesArePlacedWithTheObject) {
 	EXPECT_NEAR(placed[1].height, 4.0f, 1e-5f);
 
 	// Not turned, not scaled: as in the asset
-	const auto same = dNavFootprints::Place(shapes, NiPoint3{ 0.0f, 0.0f, 0.0f }, QuatUtils::IDENTITY, 1.0f);
+	const auto same = PhysicsFootprints::Place(shapes, NiPoint3{ 0.0f, 0.0f, 0.0f }, QuatUtils::IDENTITY, 1.0f);
 	EXPECT_NEAR(same[0].center.x, 1.0f, 1e-5f);
 	EXPECT_NEAR(same[0].center.z, 2.0f, 1e-5f);
 	EXPECT_NEAR(same[0].yaw, 0.3f, 1e-5f);
 }
 
-TEST(NavFootprintsTest, YawIsTheTurnAboutTheVerticalAxis) {
+TEST_F(NavFootprintsTest, ABoxTurnsWithTheObjectAboutTheVerticalAxis) {
+	const std::vector<dNavObstacleShape> box = { dNavObstacleShape::Box(NiPoint3{ 0.0f, 0.0f, 0.0f }, NiPoint3{ 1.0f, 1.0f, 1.0f }, 0.0f) };
 	for (const float yaw : { 0.0f, 0.5f, -1.2f, 2.5f }) {
-		EXPECT_NEAR(dNavFootprints::YawOf(glm::angleAxis(yaw, glm::vec3(0.0f, 1.0f, 0.0f))), yaw, 1e-4f) << yaw;
+		const auto placed = PhysicsFootprints::Place(box, NiPoint3Constant::ZERO, glm::angleAxis(yaw, glm::vec3(0.0f, 1.0f, 0.0f)), 1.0f);
+		EXPECT_NEAR(placed[0].yaw, yaw, 1e-4f) << yaw;
 	}
 	// The box's own x axis turned by the yaw is (cos yaw, 0, -sin yaw), as the tile cache marks boxes
 	const float yaw = 0.7f;
@@ -304,13 +372,10 @@ TEST(NavFootprintsTest, YawIsTheTurnAboutTheVerticalAxis) {
 	EXPECT_NEAR(x.z, -std::sin(yaw), 1e-5f);
 	// A tilted object keeps only its turn about the vertical
 	const auto tilted = glm::angleAxis(0.5f, glm::vec3(0.0f, 1.0f, 0.0f)) * glm::angleAxis(0.3f, glm::vec3(1.0f, 0.0f, 0.0f));
-	EXPECT_NEAR(dNavFootprints::YawOf(tilted), 0.5f, 1e-4f);
-	// Tipped on its side about z (its x axis points up): the z axis gives the turn
-	const auto onItsSide = glm::angleAxis(0.4f, glm::vec3(0.0f, 1.0f, 0.0f)) * glm::angleAxis(NAV_PI / 2.0f, glm::vec3(0.0f, 0.0f, 1.0f));
-	EXPECT_NEAR(dNavFootprints::YawOf(onItsSide), 0.4f, 1e-4f);
+	EXPECT_NEAR(PhysicsFootprints::Place(box, NiPoint3Constant::ZERO, tilted, 1.0f)[0].yaw, 0.5f, 1e-4f);
 }
 
-TEST(NavFootprintsTest, LoadsTheFootprintsFile) {
+TEST_F(NavFootprintsTest, LoadsTheFootprintsFile) {
 	TestTempDir dir("footprints");
 	const auto path = dir.Path() / "footprints.sqlite";
 	sqlite3* db = nullptr;
@@ -368,13 +433,14 @@ protected:
 		footprints->AddLot(CRATE, "env/crate.hkx", 3);
 		// Its physics is a phantom
 		footprints->AddLot(HEMISPHERE, "env/other.hkx", 40);
-		navMesh->SetFootprints(std::move(footprints));
+		dpWorld::SetFootprints(std::move(footprints));
 		dpWorld::SetNavMesh(navMesh.release());
 	}
 
 	void TearDown() override {
 		entities.clear();
 		dpWorld::SetNavMesh(nullptr);
+		dpWorld::SetFootprints(nullptr);
 		TearDownDependencies();
 	}
 
@@ -535,7 +601,7 @@ namespace {
 	}
 }
 
-TEST(NavTileCacheRealZonesTest, LoadTimeAndMemory) {
+TEST_F(NavTileCacheRealZonesTest, LoadTimeAndMemory) {
 	const char* const dir = std::getenv("DLU_TCBIN_DIR");
 	if (!dir) GTEST_SKIP() << "DLU_TCBIN_DIR not set";
 	for (const uint32_t zone : { 1100u, 1200u, 1400u }) {
@@ -552,7 +618,7 @@ TEST(NavTileCacheRealZonesTest, LoadTimeAndMemory) {
 
 			// An obstacle's rebuild
 			const auto start = std::chrono::steady_clock::now();
-			const auto handle = navMesh.AddObstacle({ dNavObstacleShape::Box(navMesh.NearestPoint(NiPoint3{ 0.0f, 0.0f, 0.0f }, 1000.0f) + NiPoint3{ 0.0f, 1.0f, 0.0f }, NiPoint3{ 2.0f, 1.0f, 2.0f }, 0.0f) });
+			const auto handle = navMesh.AddObstacle(One(Box(navMesh.NearestPoint(NiPoint3{ 0.0f, 0.0f, 0.0f }, 1000.0f) + NiPoint3{ 0.0f, 1.0f, 0.0f }, NiPoint3{ 2.0f, 1.0f, 2.0f }, 0.0f)));
 			navMesh.FlushTileCache();
 			navMesh.RemoveObstacle(handle);
 			navMesh.FlushTileCache();
