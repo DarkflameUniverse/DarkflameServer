@@ -86,3 +86,26 @@ class GpLevel : public CppScripts::Script {
 public:
 	void OnStartup(Entity* self) override;
 };
+
+/**
+ * The death planes in the water (L_GP_death-left_client and L_GP_death-right_client): a player who falls in is held,
+ * drowns, and 2 s later is put back on its side's bank. The scripts' check for players can never pass in the client,
+ * so the server does it on its own collision with the plane.
+ */
+class GpDeathPlane : public CppScripts::Script {
+public:
+	GpDeathPlane(std::string timerName, const NiPoint3& bank) : m_TimerName{ std::move(timerName) }, m_Bank{ bank } {}
+
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg);
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
+
+	static constexpr const char16_t* DROWNING = u"DrownPlayer";
+	static constexpr float DROWN_TIME = 2.0f;
+
+	static GpDeathPlane Left() { return { "LeftDeathTeleport", { -173.5f, 190.0f, -561.74f } }; }
+	static GpDeathPlane Right() { return { "RightDeathTeleport", { -106.02f, 189.99f, -561.75f } }; }
+private:
+	std::string m_TimerName;
+	NiPoint3 m_Bank;
+};

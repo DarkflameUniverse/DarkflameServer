@@ -7,6 +7,9 @@
 #include "CDClientDatabase.h"
 #include "CombatMessages.h"
 #include "ControllablePhysicsComponent.h"
+#include "EffectsMessages.h"
+#include "MovementMessages.h"
+#include "RenderComponent.h"
 #include "CppScripts.h"
 #include "Entity.h"
 #include "GeneralUtils.h"
@@ -688,4 +691,61 @@ TEST_F(GpButtonScriptsTest, StopResetAndControlsEndTheEarlierSpeeds) {
 		skills->Reset();
 	}
 	Behavior::Cache.erase(PLAY_SPEED);
+}
+
+// A player who falls in the water is held and drowns, and 2 s later is put back on the plane's bank and let go; other
+// objects fall in for nothing. The death planes have only client scripts, so the server runs them as their server part
+TEST_F(GpButtonScriptsTest, DeathPlanesDrownAndPutBack) {
+	struct Case {
+		const char* script;
+		const char* timer;
+		NiPoint3 bank;
+	};
+	const Case cases[] = {
+		{ "scripts\\client\\ai\\WILD\\L_GP_death-left_client.lua", "LeftDeathTeleport", { -173.5f, 190.0f, -561.74f } },
+		{ "scripts\\client\\ai\\WILD\\L_GP_death-right_client.lua", "RightDeathTeleport", { -106.02f, 189.99f, -561.75f } },
+	};
+	for (const auto& [scriptName, timer, bank] : cases) {
+		SCOPED_TRACE(scriptName);
+		auto* const script = CppScripts::GetClientScriptServerPart(scriptName);
+		ASSERT_NE(script, nullptr);
+		auto* const plane = Make(5921, script, { -142.04f, 184.23f, -564.19f });
+		auto* const player = MakePlayer(NiPoint3Constant::ZERO);
+		player->AddComponent<RenderComponent>(-1);
+		player->SetPosition({ -150.0f, 184.0f, -561.74f });
+
+		auto* const crate = Make(5884, nullptr);
+		GameMessages::CollisionPhantom crateIn;
+		crateIn.other = crate;
+		const auto crateSent = PacketTestUtils::Capture([&] { ScriptComponent::Forward(*plane, crateIn); });
+		EXPECT_TRUE(GameMessageTestUtils::SentGameMessages<GameMessages::SetUserCtrlCompPause>(crateSent).empty());
+		EXPECT_EQ(plane->GetVar<LWOOBJID>(GpDeathPlane::DROWNING), LWOOBJID_EMPTY);
+
+		GameMessages::CollisionPhantom in;
+		in.other = player;
+		const auto inSent = PacketTestUtils::Capture([&] { ScriptComponent::Forward(*plane, in); });
+		const auto pauses = GameMessageTestUtils::SentGameMessages<GameMessages::SetUserCtrlCompPause>(inSent);
+		ASSERT_EQ(pauses.size(), 1u);
+		EXPECT_EQ(pauses[0].target, player->GetObjectID());
+		EXPECT_TRUE(pauses[0].bPaused);
+		const auto animations = GameMessageTestUtils::SentGameMessages<GameMessages::PlayAnimation>(inSent);
+		ASSERT_EQ(animations.size(), 1u);
+		EXPECT_EQ(animations[0].target, player->GetObjectID());
+		EXPECT_EQ(animations[0].animationID, u"drown");
+		EXPECT_EQ(plane->GetVar<LWOOBJID>(GpDeathPlane::DROWNING), player->GetObjectID());
+
+		// Another timer does nothing
+		FireTimer(*plane, "Other");
+		EXPECT_EQ(player->GetPosition(), NiPoint3(-150.0f, 184.0f, -561.74f));
+
+		const auto backSent = PacketTestUtils::Capture([&] { FireTimer(*plane, timer); });
+		EXPECT_EQ(player->GetPosition(), bank);
+		const auto teleports = GameMessageTestUtils::SentGameMessages<GameMessages::Teleport>(backSent);
+		ASSERT_EQ(teleports.size(), 1u);
+		EXPECT_EQ(teleports[0].target, player->GetObjectID());
+		EXPECT_EQ(teleports[0].pos, bank);
+		const auto unpauses = GameMessageTestUtils::SentGameMessages<GameMessages::SetUserCtrlCompPause>(backSent);
+		ASSERT_EQ(unpauses.size(), 1u);
+		EXPECT_FALSE(unpauses[0].bPaused);
+	}
 }

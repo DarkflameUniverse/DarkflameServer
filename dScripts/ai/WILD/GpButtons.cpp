@@ -3,7 +3,9 @@
 #include "Entity.h"
 #include "EntityManager.h"
 #include "CombatMessages.h"
+#include "MovementMessages.h"
 #include "ObjectMessages.h"
+#include "RenderComponent.h"
 #include "SkillComponent.h"
 #include "eTerminateType.h"
 
@@ -93,4 +95,38 @@ void GpEndUse::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
 
 void GpEndUse::OnUse(Entity* self, GameMessages::RequestUseEvent& event) {
 	if (event.user) GpUse::End(*event.user, *self);
+}
+
+namespace {
+	void PauseControl(const Entity& player, const bool paused) {
+		GameMessages::SetUserCtrlCompPause pause;
+		pause.target = player.GetObjectID();
+		pause.bPaused = paused;
+		pause.SendToClient(player.GetSystemAddress());
+	}
+}
+
+void GpDeathPlane::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&GpDeathPlane::OnCollisionPhantom>();
+	registrar.Register<&GpDeathPlane::OnTimerDone>();
+}
+
+void GpDeathPlane::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	auto* const player = msg.other;
+	// Players only (the scripts look for the players' faction)
+	if (!player || player->GetLOT() != 1) return;
+	self->SetVar<LWOOBJID>(DROWNING, player->GetObjectID());
+	PauseControl(*player, true);
+	RenderComponent::PlayAnimation(player, u"drown");
+	self->CancelTimer(m_TimerName);
+	self->AddTimer(m_TimerName, DROWN_TIME);
+}
+
+void GpDeathPlane::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	if (msg.name != m_TimerName) return;
+	auto* const player = Game::entityManager->GetEntity(self->GetVar<LWOOBJID>(DROWNING));
+	if (!player) return;
+	player->SetPosition(m_Bank);
+	GameMessages::Teleport(player->GetObjectID(), m_Bank, player->GetRotation()).Send(player->GetSystemAddress());
+	PauseControl(*player, false);
 }
