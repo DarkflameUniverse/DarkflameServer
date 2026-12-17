@@ -173,3 +173,23 @@ int32_t PropertyBounds::CheckBoxAgainstPath(const NiPoint3& boxMin, const NiPoin
 	if (!PointInPolygonXZ({ boxMax.x, boxMin.y, boxMin.z }, path, distance)) return Outside;
 	return Inside;
 }
+
+std::vector<NiPoint3> PropertyBounds::SnapPathToGround(const std::vector<NiPoint3>& path, const std::function<std::optional<float>(const NiPoint3&)>& groundAt) {
+	if (!groundAt) return path;
+	std::vector<std::optional<float>> grounds;
+	grounds.reserve(path.size());
+	bool offGround = false;
+	std::optional<float> lowest;
+	for (const auto& point : path) {
+		const auto ground = groundAt(point);
+		grounds.push_back(ground);
+		if (!ground) continue;
+		if (std::fabs(ground.value() - point.y) > GROUND_TOLERANCE) offGround = true;
+		if (!lowest || ground.value() < lowest.value()) lowest = ground;
+	}
+	if (!offGround) return path;
+
+	std::vector<NiPoint3> snapped = path;
+	for (size_t i = 0; i < snapped.size(); i++) snapped[i].y = grounds[i].value_or(lowest.value());
+	return snapped;
+}

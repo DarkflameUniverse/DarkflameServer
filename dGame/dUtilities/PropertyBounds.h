@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <vector>
 
 #include "NiPoint3.h"
@@ -36,4 +38,14 @@ namespace PropertyBounds {
 		// Nothing to test against is not a refusal
 		return result == Inside || result == NoPath;
 	}
+
+	// How far a path point may be from the ground under it and still count as on it (navmesh error)
+	constexpr float GROUND_TOLERANCE = 3.0f;
+
+	// The client takes the build ceiling from the path's heights (see CheckBoxAgainstPath), so the path must sit on the
+	// ground, as the stock paths do. groundAt gives the ground height under a point, or nothing where there is none.
+	// A path whose points all lie within GROUND_TOLERANCE of their ground (or with no ground at all) is kept as it is.
+	// Otherwise each point takes its ground height, and a point with no ground takes the lowest ground found under the
+	// others, so that no guessed height is left to raise the ceiling.
+	std::vector<NiPoint3> SnapPathToGround(const std::vector<NiPoint3>& path, const std::function<std::optional<float>(const NiPoint3&)>& groundAt);
 }
