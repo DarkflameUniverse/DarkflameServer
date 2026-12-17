@@ -69,6 +69,7 @@ bool shutdownSequenceStarted = false;
 int ShutdownSequence(int32_t signal = -1);
 int32_t FinalizeShutdown(int32_t signal = -1);
 void HandlePacket(Packet* packet);
+void HandlePackets();
 // Session keys by username
 std::map<std::string, std::u16string> activeSessions;
 SystemAddress authServerMasterPeerSysAddr;
@@ -383,7 +384,6 @@ int main(int argc, char** argv) {
 	}
 
 	auto t = std::chrono::high_resolution_clock::now();
-	Packet* packet = nullptr;
 	constexpr uint32_t logFlushTime = 15 * masterFramerate;
 	constexpr uint32_t sqlPingTime = 10 * 60 * masterFramerate;
 	constexpr uint32_t shutdownUniverseTime = 10 * 60 * masterFramerate;
@@ -397,12 +397,7 @@ int main(int argc, char** argv) {
 		//In world we'd update our other systems here.
 
 		//Check for packets here:
-		packet = Game::server->Receive();
-		if (packet) {
-			HandlePacket(packet);
-			Game::server->DeallocatePacket(packet);
-			packet = nullptr;
-		}
+		HandlePackets();
 
 		//Push our log every 15s:
 		if (framesSinceLastFlush >= logFlushTime) {
@@ -481,6 +476,25 @@ int main(int argc, char** argv) {
 		std::this_thread::sleep_until(t);
 	}
 	return ShutdownSequence(EXIT_SUCCESS);
+}
+
+// Handles the packets waiting for this frame, up to the same limits as WorldServer
+void HandlePackets() {
+	constexpr float maxPacketProcessingTime = 1.5f;
+	constexpr uint32_t maxPacketsToProcess = 1024;
+	float timeSpent = 0.0f;
+
+	for (uint32_t curPacket = 0; curPacket < maxPacketsToProcess && timeSpent < maxPacketProcessingTime; curPacket++) {
+		auto* const packet = Game::server->Receive();
+		if (!packet) break;
+
+		const auto t1 = std::chrono::high_resolution_clock::now();
+		HandlePacket(packet);
+		const auto t2 = std::chrono::high_resolution_clock::now();
+
+		timeSpent += std::chrono::duration<float>(t2 - t1).count();
+		Game::server->DeallocatePacket(packet);
+	}
 }
 
 void HandlePacket(Packet* packet) {
@@ -879,14 +893,8 @@ int ShutdownSequence(int32_t signal) {
 	uint32_t framesSinceShutdownStart = 0;
 	constexpr uint32_t maxShutdownTime = 60 * mediumFramerate;
 	bool allInstancesShutdown = false;
-	Packet* packet = nullptr;
 	while (true) {
-		packet = Game::server->Receive();
-		if (packet) {
-			HandlePacket(packet);
-			Game::server->DeallocatePacket(packet);
-			packet = nullptr;
-		}
+		HandlePackets();
 
 		allInstancesShutdown = true;
 
