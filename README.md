@@ -281,6 +281,9 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   target, so objects no longer pop in and out as the camera turns.
 * **Load and transfer sends in the character component (2026-12-16):** PlayerReady, the done-loading pair and the
   zone transfer notice are sent by the character component, as the client handles them there. No bytes changed.
+* **Standing guards keep their facing (2026-12-16):** an object that never walked keeps its placed rotation when a
+  stun ends, and a max speed of 0 holds it in place, so the AG sentinel camp guards face the battlefield and shoot
+  from their spot.
 * **Modular platformer speeds and water (card 129, 2026-12-16):** stop, reset and a control's use end the player's
   earlier timed effects, so play's slow no longer sticks; the water death planes drown the player and put them back.
 * **Closed doors and walls block the navmesh (card 156, 2026-12-16):** navmesh polygons under a closed door, gate,
