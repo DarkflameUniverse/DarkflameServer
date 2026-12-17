@@ -259,14 +259,6 @@ const dtTileCacheParams* dNavMesh::GetTileCacheParams() const {
 	return m_TileCache ? m_TileCache->getParams() : nullptr;
 }
 
-bool dNavMesh::LoadFootprints(const std::filesystem::path& path) {
-	auto footprints = std::make_unique<dNavFootprints>();
-	if (!footprints->Load(path)) return false;
-	LOG("Loaded %zu navmesh obstacle footprints (%zu LOTs) from %s", footprints->GetAssetCount(), footprints->GetLotCount(), path.string().c_str());
-	m_Footprints = std::move(footprints);
-	return true;
-}
-
 namespace {
 	void ObstacleBounds(const dNavObstacleShape& shape, float* bmin, float* bmax) {
 		// As the tile cache bounds them (dtTileCache::getObstacleBounds)
@@ -362,8 +354,8 @@ void dNavMesh::SplitObstacle(const dNavObstacleShape& shape, const int32_t depth
 	SplitObstacle(second, depth + 1, out);
 }
 
-uint32_t dNavMesh::AddObstacle(const std::vector<dNavObstacleShape>& shapes) {
-	if (!m_TileCache || shapes.empty()) return 0;
+uint32_t dNavMesh::AddObstacle(const std::span<const dNavFootprint> footprints) {
+	if (!m_TileCache || footprints.empty()) return 0;
 	static uint32_t lastHandle = 0;
 
 	// The layers were eroded by the agent radius when baked, obstacles are not: grown by it here. Lowered by the climb
@@ -372,7 +364,10 @@ uint32_t dNavMesh::AddObstacle(const std::vector<dNavObstacleShape>& shapes) {
 	const float grow = params->walkableRadius;
 	const float lower = params->walkableClimb;
 	std::vector<ObstaclePiece> pieces;
-	for (auto shape : shapes) {
+	for (const auto& footprint : footprints) {
+		auto shape = footprint.shape == dNavFootprint::eShape::CYLINDER
+			? dNavObstacleShape::Cylinder(footprint.center, footprint.radius, footprint.height)
+			: dNavObstacleShape::Box(footprint.center, footprint.halfExtents, footprint.yaw);
 		if (shape.kind == dNavObstacleShape::eKind::CYLINDER) {
 			if (shape.radius <= 0.0f) continue;
 			shape.radius += grow;
@@ -466,7 +461,11 @@ bool dNavMesh::UpdateTileCache(const int32_t maxTileBuilds) {
 		bool upToDate = false;
 		// Takes the batch on its first call, then rebuilds one tile a call
 		m_TileCache->update(0.0f, m_NavMesh, &upToDate);
-		if (upToDate) m_TileCacheBusy = false;
+		if (upToDate) {
+			m_TileCacheBusy = false;
+			// Rebuilt tiles have new polygons with the plain flags: the doors, gates and quick builds on them close them again
+			RemapPolyUses();
+		}
 	}
 	return !m_TileCacheBusy && m_PendingAdds.empty() && m_PendingRemoves.empty();
 }
@@ -855,29 +854,160 @@ dNavFootprintPolys dNavMesh::FindFootprintPolys(const std::span<const dNavFootpr
 	return found;
 }
 
+void dNavMesh::ResolvePolyRef(const dNavPolyRef ref, std::vector<dNavPolyRef>& out, const int32_t depth) const {
+	// A polygon a tile rebuild replaced is known by the ones that took over its use (a few steps deep at most: refs
+	// are reused once their salt wraps, which must not loop)
+	const auto it = m_PolyAliases.find(ref);
+	if (it == m_PolyAliases.end() || depth >= 8) {
+		if (std::ranges::find(out, ref) == out.end()) out.push_back(ref);
+		return;
+	}
+	for (const auto target : it->second) ResolvePolyRef(target, out, depth + 1);
+}
+
+void dNavMesh::ApplyPolyUse(const dNavPolyRef ref, const PolyUse& polyUse) {
+	if (polyUse.lost) return;
+	PolyUseCounts total;
+	for (const auto& [origin, counts] : polyUse.origins) {
+		total.blockers += counts.blockers;
+		total.surfaces += counts.surfaces;
+		total.supports += counts.supports;
+	}
+	uint16_t newFlags = polyUse.baseFlags;
+	if (total.blockers > 0) newFlags |= dNavPolyFlags::BLOCKED;
+	if (total.surfaces > 0 && total.supports == 0) newFlags |= dNavPolyFlags::UNSUPPORTED;
+	m_NavMesh->setPolyFlags(static_cast<dtPolyRef>(ref), newFlags);
+}
+
+bool dNavMesh::ReadPolyOutline(const dNavPolyRef ref, PolyUse& polyUse) const {
+	const dtMeshTile* tile = nullptr;
+	const dtPoly* poly = nullptr;
+	if (dtStatusFailed(m_NavMesh->getTileAndPolyByRef(static_cast<dtPolyRef>(ref), &tile, &poly)) || poly->vertCount == 0) return false;
+	polyUse.vertCount = poly->vertCount;
+	dtVset(polyUse.middle, 0.0f, 0.0f, 0.0f);
+	for (uint8_t v = 0; v < poly->vertCount; v++) {
+		const float* const vert = &tile->verts[poly->verts[v] * 3];
+		dtVcopy(&polyUse.verts[v * 3], vert);
+		dtVadd(polyUse.middle, polyUse.middle, vert);
+	}
+	dtVscale(polyUse.middle, polyUse.middle, 1.0f / poly->vertCount);
+	return true;
+}
+
 void dNavMesh::ChangePolyUse(const std::span<const dNavPolyRef> polys, const eUse use, const bool add) {
 	if (!m_NavMesh) return;
-	for (const auto ref : polys) {
-		const auto polyRef = static_cast<dtPolyRef>(ref);
-		unsigned short flags = 0;
-		if (dtStatusFailed(m_NavMesh->getPolyFlags(polyRef, &flags))) continue;
+	std::vector<dNavPolyRef> resolved;
+	for (const auto given : polys) {
+		resolved.clear();
+		ResolvePolyRef(given, resolved);
+		for (const auto ref : resolved) {
+			auto it = m_PolyUses.find(ref);
+			if (it == m_PolyUses.end()) {
+				if (!add) continue;
+				unsigned short flags = 0;
+				if (dtStatusFailed(m_NavMesh->getPolyFlags(static_cast<dtPolyRef>(ref), &flags))) continue;
+				PolyUse polyUse{ .baseFlags = static_cast<uint16_t>(flags & ~dNavPolyFlags::EXCLUDED) };
+				// Its outline, to find the polygons that replace it when a tile cache rebuild changes its tile
+				ReadPolyOutline(ref, polyUse);
+				it = m_PolyUses.emplace(ref, polyUse).first;
+			}
+			auto& polyUse = it->second;
+			auto origin = polyUse.origins.find(given);
+			if (origin == polyUse.origins.end()) {
+				if (!add) continue;
+				origin = polyUse.origins.emplace(given, PolyUseCounts{}).first;
+			}
+			uint16_t& count = use == eUse::BLOCKER ? origin->second.blockers : use == eUse::SURFACE ? origin->second.surfaces : origin->second.supports;
+			if (add) count++;
+			else if (count > 0) count--;
+			if (origin->second.Empty()) polyUse.origins.erase(origin);
 
-		auto it = m_PolyUses.find(ref);
-		if (it == m_PolyUses.end()) {
-			if (!add) continue;
-			it = m_PolyUses.emplace(ref, PolyUse{ .baseFlags = static_cast<uint16_t>(flags & ~dNavPolyFlags::EXCLUDED) }).first;
+			ApplyPolyUse(ref, polyUse);
+			if (polyUse.origins.empty()) m_PolyUses.erase(it);
 		}
-		auto& polyUse = it->second;
-		uint16_t& count = use == eUse::BLOCKER ? polyUse.blockers : use == eUse::SURFACE ? polyUse.surfaces : polyUse.supports;
-		if (add) count++;
-		else if (count > 0) count--;
-
-		uint16_t newFlags = polyUse.baseFlags;
-		if (polyUse.blockers > 0) newFlags |= dNavPolyFlags::BLOCKED;
-		if (polyUse.surfaces > 0 && polyUse.supports == 0) newFlags |= dNavPolyFlags::UNSUPPORTED;
-		m_NavMesh->setPolyFlags(polyRef, newFlags);
-		if (polyUse.blockers == 0 && polyUse.surfaces == 0 && polyUse.supports == 0) m_PolyUses.erase(it);
 	}
+}
+
+void dNavMesh::RemapPolyUses() {
+	// Uses whose polygon a tile rebuild replaced (an obstacle added or removed in its tile)
+	std::vector<std::pair<dNavPolyRef, PolyUse>> stale;
+	for (auto it = m_PolyUses.begin(); it != m_PolyUses.end();) {
+		if (m_NavMesh->isValidPolyRef(static_cast<dtPolyRef>(it->first))) {
+			++it;
+			continue;
+		}
+		stale.emplace_back(it->first, it->second);
+		it = m_PolyUses.erase(it);
+	}
+	if (stale.empty()) return;
+
+	dtQueryFilter everything{};
+	everything.setIncludeFlags(0xffff);
+	everything.setExcludeFlags(0);
+	constexpr int32_t MAX_CANDIDATES = 256;
+	// How far above or below the old polygon a new one may lie and still be the same ground
+	constexpr float SAME_GROUND = 1.0f;
+	std::vector<dtPolyRef> candidates(MAX_CANDIDATES);
+	for (auto& [oldRef, polyUse] : stale) {
+		// The new polygons on the same ground: inside the old one's outline, or holding its middle (merged back)
+		float bmin[3];
+		float bmax[3];
+		dtVcopy(bmin, polyUse.middle);
+		dtVcopy(bmax, polyUse.middle);
+		for (uint8_t v = 0; v < polyUse.vertCount; v++) {
+			dtVmin(bmin, &polyUse.verts[v * 3]);
+			dtVmax(bmax, &polyUse.verts[v * 3]);
+		}
+		float center[3];
+		float extents[3];
+		dtVlerp(center, bmin, bmax, 0.5f);
+		dtVsub(extents, bmax, center);
+		extents[1] += SAME_GROUND;
+		int32_t count = 0;
+		m_NavQuery->queryPolygons(center, extents, &everything, candidates.data(), &count, MAX_CANDIDATES);
+
+		std::vector<dNavPolyRef> targets;
+		for (int32_t i = 0; i < count; i++) {
+			PolyUse candidate{};
+			if (!ReadPolyOutline(candidates[i], candidate)) continue;
+			if (std::abs(candidate.middle[1] - polyUse.middle[1]) > SAME_GROUND) continue;
+			if (dtPointInPolygon(candidate.middle, polyUse.verts, polyUse.vertCount) || dtPointInPolygon(polyUse.middle, candidate.verts, candidate.vertCount)) {
+				targets.push_back(candidates[i]);
+			}
+		}
+		if (targets.empty()) {
+			// An obstacle covers it: kept until a polygon is back there
+			polyUse.lost = true;
+			m_PolyUses.emplace(oldRef, polyUse);
+			continue;
+		}
+
+		// Whoever holds the old ref (or one it replaced) reaches the new ones through it
+		m_PolyAliases[oldRef] = targets;
+		for (const auto target : targets) {
+			auto it = m_PolyUses.find(target);
+			if (it == m_PolyUses.end()) {
+				PolyUse moved = polyUse;
+				unsigned short flags = 0;
+				m_NavMesh->getPolyFlags(static_cast<dtPolyRef>(target), &flags);
+				moved.baseFlags = static_cast<uint16_t>(flags & ~dNavPolyFlags::EXCLUDED);
+				moved.lost = false;
+				ReadPolyOutline(target, moved);
+				it = m_PolyUses.emplace(target, moved).first;
+			} else {
+				// One user's use reaches it once, however many of the old polygons it was on
+				for (const auto& [origin, counts] : polyUse.origins) it->second.origins.try_emplace(origin, counts);
+			}
+			ApplyPolyUse(target, it->second);
+		}
+	}
+
+	// Aliases that lead to no use any more are dropped
+	std::erase_if(m_PolyAliases, [this](const auto& alias) {
+		std::vector<dNavPolyRef> resolved;
+		ResolvePolyRef(alias.first, resolved);
+		return std::ranges::none_of(resolved, [this](const dNavPolyRef ref) { return m_PolyUses.contains(ref); });
+	});
 }
 
 void dNavMesh::AddPolyBlocker(const std::span<const dNavPolyRef> polys) { ChangePolyUse(polys, eUse::BLOCKER, true); }
@@ -889,7 +1019,18 @@ void dNavMesh::RemovePolySupport(const std::span<const dNavPolyRef> polys) { Cha
 
 uint16_t dNavMesh::GetPolyFlags(const dNavPolyRef poly) const {
 	unsigned short flags = 0;
-	if (!m_NavMesh || dtStatusFailed(m_NavMesh->getPolyFlags(static_cast<dtPolyRef>(poly), &flags))) return 0;
+	if (!m_NavMesh) return 0;
+	if (dtStatusFailed(m_NavMesh->getPolyFlags(static_cast<dtPolyRef>(poly), &flags))) {
+		// A polygon a tile rebuild replaced: the flags of what took its place
+		std::vector<dNavPolyRef> resolved;
+		ResolvePolyRef(poly, resolved);
+		if (resolved.size() == 1 && resolved.front() == poly) return 0;
+		uint16_t combined = 0;
+		for (const auto ref : resolved) {
+			if (dtStatusSucceed(m_NavMesh->getPolyFlags(static_cast<dtPolyRef>(ref), &flags))) combined |= flags;
+		}
+		return combined;
+	}
 	return flags;
 }
 

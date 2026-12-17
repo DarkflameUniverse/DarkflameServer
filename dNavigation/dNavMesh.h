@@ -165,20 +165,15 @@ public:
 	dNavPolyRef FindPoly(const NiPoint3& location, float halfExtent = 32.0f) const;
 
 	/**
-	 * Obstacles: with a tile cache set loaded, an object that comes and goes (a smashable, a moving platform, a
+	 * Obstacles: with a tile cache set loaded, an object that comes and goes (a smashable, a
 	 * blocker spawned at run time) cuts its shapes out of the navmesh while it stands, so the paths and the crowd go
 	 * round it. Each shape is grown by the agent radius the layers were eroded with, and lowered by the climb height so
 	 * it reaches the floor it stands on. The tiles are rebuilt a few at a time in UpdateCrowd.
 	 */
 	bool HasTileCache() const { return m_TileCache != nullptr; }
 	const dtTileCacheParams* GetTileCacheParams() const;
-	// The obstacle footprints of the physics assets, loaded with LoadFootprints
-	const dNavFootprints* GetFootprints() const { return m_Footprints.get(); }
-	bool LoadFootprints(const std::filesystem::path& path);
-	void SetFootprints(std::unique_ptr<dNavFootprints> footprints) { m_Footprints = std::move(footprints); }
-
 	// Cuts these shapes out until RemoveObstacle; 0 (nothing) without a tile cache or shapes. Handles are never reused.
-	uint32_t AddObstacle(const std::vector<dNavObstacleShape>& shapes);
+	uint32_t AddObstacle(std::span<const dNavFootprint> shapes);
 	// Puts the area back (0 and unknown handles do nothing)
 	void RemoveObstacle(uint32_t handle);
 	// Obstacles added and not removed
@@ -186,8 +181,8 @@ public:
 	// Tile cache obstacles the obstacles are made of (big ones are split so each touches few enough tiles)
 	size_t GetObstaclePieceCount(uint32_t handle) const;
 
-	// Tile rebuilds per UpdateCrowd
-	static constexpr int32_t TILE_BUILDS_PER_UPDATE = 32;
+	// Tile rebuilds per UpdateCrowd (one is about a millisecond in a debug build)
+	static constexpr int32_t TILE_BUILDS_PER_UPDATE = 8;
 	// Hands queued obstacle changes to the tile cache and rebuilds up to maxTileBuilds tiles; true when all are done
 	bool UpdateTileCache(int32_t maxTileBuilds = TILE_BUILDS_PER_UPDATE);
 	// Does every queued obstacle change now (load, tests)
@@ -206,14 +201,32 @@ private:
 	bool LoadTileCache(const std::filesystem::path& path);
 	void InitQuery();
 
-	struct PolyUse {
-		uint16_t baseFlags = 0;
+	struct PolyUseCounts {
 		uint16_t blockers = 0;
 		uint16_t surfaces = 0;
 		uint16_t supports = 0;
+		bool Empty() const { return blockers == 0 && surfaces == 0 && supports == 0; }
+	};
+	struct PolyUse {
+		uint16_t baseFlags = 0;
+		// The uses by the polygon they were made on: a polygon a tile rebuild split or merged keeps each user's once
+		std::unordered_map<dNavPolyRef, PolyUseCounts> origins;
+		// The polygon's outline and middle, to find the ones that replace it when a tile cache rebuild changes its tile
+		float verts[6 * 3]{};
+		uint8_t vertCount = 0;
+		float middle[3]{};
+		// Its tile was rebuilt and nothing is there now (an obstacle covers it): no flags until a polygon is back
+		bool lost = false;
 	};
 	enum class eUse : uint8_t { BLOCKER, SURFACE, SUPPORT };
 	void ChangePolyUse(std::span<const dNavPolyRef> polys, eUse use, bool add);
+	void ApplyPolyUse(dNavPolyRef ref, const PolyUse& polyUse);
+	// The polygons that took over a replaced one's use (the ref itself when none did)
+	void ResolvePolyRef(dNavPolyRef ref, std::vector<dNavPolyRef>& out, int32_t depth = 0) const;
+	bool ReadPolyOutline(dNavPolyRef ref, PolyUse& polyUse) const;
+	// After tile rebuilds: the uses of replaced polygons move to the polygons now in their place
+	void RemapPolyUses();
+	std::unordered_map<dNavPolyRef, std::vector<dNavPolyRef>> m_PolyAliases;
 
 	uint32_t m_Id = 0;
 	std::unordered_map<dNavPolyRef, PolyUse> m_PolyUses;
@@ -246,7 +259,6 @@ private:
 	std::unique_ptr<dNavTileCache::FastLzCompressor> m_TileCacheCompressor;
 	std::unique_ptr<dNavTileCache::LinearAllocator> m_TileCacheAllocator;
 	std::unique_ptr<dNavTileCache::MeshProcess> m_TileCacheMeshProcess;
-	std::unique_ptr<dNavFootprints> m_Footprints;
 	LoadStats m_LoadStats;
 
 	std::unordered_map<uint32_t, std::vector<ObstaclePiece>> m_Obstacles;

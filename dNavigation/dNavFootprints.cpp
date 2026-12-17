@@ -1,9 +1,6 @@
 #include "dNavFootprints.h"
 
 #include <cctype>
-#include <cmath>
-
-#include <glm/gtc/quaternion.hpp>
 
 #include "Game.h"
 #include "Logger.h"
@@ -103,29 +100,4 @@ void dNavFootprints::AddAsset(const std::string_view asset, std::vector<Shape> s
 
 void dNavFootprints::AddLot(const int32_t lot, const std::string_view asset, const int32_t componentType) {
 	m_Lots[lot] = LotEntry{ NormalizeAssetName(asset), componentType };
-}
-
-float dNavFootprints::YawOf(const NiQuaternion& rotation) {
-	// The turned x axis gives the yaw, unless the object is tilted so far that it points up; then the turned z axis
-	const glm::vec3 x = rotation * glm::vec3(1.0f, 0.0f, 0.0f);
-	const glm::vec3 z = rotation * glm::vec3(0.0f, 0.0f, 1.0f);
-	if (x.x * x.x + x.z * x.z >= z.x * z.x + z.z * z.z) return std::atan2(-x.z, x.x);
-	return std::atan2(z.x, z.z);
-}
-
-std::vector<dNavObstacleShape> dNavFootprints::Place(const std::vector<Shape>& shapes, const NiPoint3& position, const NiQuaternion& rotation, const float scale) {
-	std::vector<dNavObstacleShape> placed;
-	placed.reserve(shapes.size());
-	const float yaw = YawOf(rotation);
-	for (const auto& shape : shapes) {
-		const glm::vec3 local{ shape.center.x * scale, shape.center.y * scale, shape.center.z * scale };
-		const glm::vec3 turned = rotation * local;
-		const NiPoint3 center{ position.x + turned.x, position.y + turned.y, position.z + turned.z };
-		if (shape.kind == Shape::eKind::CYLINDER) {
-			placed.push_back(Shape::Cylinder(center, shape.radius * scale, shape.height * scale));
-		} else {
-			placed.push_back(Shape::Box(center, shape.halfExtents * scale, shape.yaw + yaw));
-		}
-	}
-	return placed;
 }

@@ -2,12 +2,14 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <span>
 #include <vector>
 
 #include "dpMovementBlockers.h"
 
 class dNavMesh;
+class dNavFootprints;
 class dpEntity;
 
 namespace dpWorld {
@@ -37,6 +39,10 @@ namespace dpWorld {
 	// navmesh_obstacles (default on): a zone whose navmesh folder has <zone>.tcbin next to <zone>.bin loads that tile
 	// cache set, and objects that come and go cut the navmesh while they stand (dNavMesh::AddObstacle)
 	bool AreNavmeshObstaclesEnabled();
+	// The footprints of the physics assets (footprints.sqlite), loaded with the zone's navmesh; nullptr without them
+	const dNavFootprints* GetFootprints();
+	// Replaces them (tests)
+	void SetFootprints(std::unique_ptr<dNavFootprints> footprints);
 	// navmesh_footprints_path: where footprints.sqlite is (relative to the server's folder); empty: next to the navmeshes
 	std::filesystem::path GetFootprintsPath();
 	// Rebuilds the navmesh tiles obstacle changes touch, then steps the zone's crowd (the world loop, before the

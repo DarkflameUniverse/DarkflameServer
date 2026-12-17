@@ -9,7 +9,7 @@
 #include <vector>
 
 struct LwoNameValue;
-struct dNavObstacleShape;
+struct dNavFootprint;
 class dNavFootprints;
 
 namespace GameMessages {
@@ -80,7 +80,7 @@ public:
 	 * obstacle footprint (the level's hkx_name, else the LOT's asset), placed at this position, rotation and scale.
 	 * Empty when it has no simple physics, is marked as a phantom, or its asset has no footprint.
 	 */
-	[[nodiscard]] static std::vector<dNavObstacleShape> GetNavmeshObstacleShapes(const dNavFootprints& footprints, const Entity& entity, const NiPoint3& position, const NiQuaternion& rotation, float scale);
+	[[nodiscard]] static std::vector<dNavFootprint> GetNavmeshObstacleShapes(const dNavFootprints& footprints, const Entity& entity, const NiPoint3& position, const NiQuaternion& rotation, float scale);
 	/**
 	 * Cuts the object's footprint out of the zone's navmesh (with obstacles, dNavMesh::AddObstacle); the component
 	 * that owns the obstacle keeps the handle (0: none) and removes it with RemoveNavmeshObstacle.
