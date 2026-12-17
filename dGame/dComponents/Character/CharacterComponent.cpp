@@ -1230,6 +1230,15 @@ void CharacterComponent::AwardClaimCodes() {
 	}
 }
 
+void CharacterComponent::SendPlayerReady(const Entity* const zoneControl) const {
+	GameMessages::PlayerReady playerReady;
+	playerReady.target = m_Parent->GetObjectID();
+	playerReady.SendToClient(m_SystemAddress);
+	if (!zoneControl) return;
+	playerReady.target = zoneControl->GetObjectID();
+	playerReady.SendToClient(m_SystemAddress);
+}
+
 void CharacterComponent::SendToZone(LWOMAPID zoneId, LWOCLONEID cloneId) const {
 	const auto objid = m_Parent->GetObjectID();
 
@@ -1491,7 +1500,7 @@ bool CharacterComponent::MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessa
 	// A client that kept its player across a seamless instance move is ready already; PlayerReady would only put
 	// its camera's pitch back to the default (LWOCharacterComponent::iSendMessage)
 	if (!WorldMigration::ArrivesSeamlessly(entity->GetObjectID())) {
-		GameMessages::SendPlayerReady(entity->GetObjectID(), zoneControlEntity ? zoneControlEntity->GetObjectID() : LWOOBJID_EMPTY, sysAddr);
+		SendPlayerReady(zoneControlEntity);
 	}
 	entity->SetPlayerReadyForUpdates();
 

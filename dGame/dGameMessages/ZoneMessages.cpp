@@ -54,15 +54,6 @@ namespace GameMessages {
 		checkpoint.SendToClient(sysAddr);
 	}
 
-	void SendPlayerReady(const LWOOBJID player, const LWOOBJID zoneControl, const SystemAddress& sysAddr) {
-		PlayerReady playerReady;
-		playerReady.target = player;
-		playerReady.SendToClient(sysAddr);
-		if (zoneControl == LWOOBJID_EMPTY) return;
-		playerReady.target = zoneControl;
-		playerReady.SendToClient(sysAddr);
-	}
-
 	void ReadyForUpdates::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(objectID);
 	}

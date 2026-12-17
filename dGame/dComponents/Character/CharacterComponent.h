@@ -423,6 +423,12 @@ public:
 	 */
 	void SendToZone(LWOMAPID zoneId, LWOCLONEID cloneId = 0) const;
 
+	/**
+	 * Answers the player's PlayerLoaded the way live did (235 of 237 loads): PlayerReady to the player, then to the
+	 * zone control object, whose client scripts wait for it. zoneControl is null when the zone has none.
+	 */
+	void SendPlayerReady(const Entity* zoneControl) const;
+
 	const SystemAddress& GetSystemAddress() const;
 
 	const NiPoint3& GetRespawnPosition() const { return m_respawnPos; };

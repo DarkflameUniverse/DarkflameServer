@@ -1,30 +1,62 @@
 #include "GameDependencies.h"
 #include "GameMessageTestUtils.h"
 
+#include "Character.h"
+#include "CharacterComponent.h"
+#include "Entity.h"
 #include "GameMessageHandler.h"
 #include "Mail.h"
 #include "MovementMessages.h"
+#include "User.h"
 #include "WorldMigration.h"
 #include "ZoneMessages.h"
+#include "dZoneManager.h"
 
 #include <gtest/gtest.h>
 
 using namespace GameMessageTestUtils;
 
-// What the world sends while a player loads into a zone, compared with the live captures.
+// What the world sends while a player loads into a zone, compared with the live captures. The player's character
+// component sends them, to its client.
 class LoadSequenceTests : public GameDependenciesTest {
 protected:
-	void SetUp() override { SetUpDependencies(); }
-	void TearDown() override { TearDownDependencies(); }
-
 	static constexpr LWOOBJID PLAYER = 0x1000000000000001LL;
 	static constexpr LWOOBJID ZONE_CONTROL = 0x3FFF'FFFFFFFELL;
+
+	std::unique_ptr<User> user;
+	std::unique_ptr<Character> character;
+	std::unique_ptr<Entity> player;
+	std::unique_ptr<Entity> zoneControl;
+	CharacterComponent* component{};
+
+	void SetUp() override {
+		SetUpDependencies();
+		Game::zoneManager->LoadZone(LWOZONEID(1800, 0, 0));
+		user = std::make_unique<User>(UNASSIGNED_SYSTEM_ADDRESS, "tester", "key");
+		character = std::make_unique<Character>(1, user.get());
+		player = std::make_unique<Entity>(PLAYER, info);
+		player->SetCharacter(character.get());
+		character->SetEntity(player.get());
+		component = player->AddComponent<CharacterComponent>(-1, character.get(), ClientAddress());
+		zoneControl = std::make_unique<Entity>(ZONE_CONTROL, info);
+	}
+
+	void TearDown() override {
+		zoneControl.reset();
+		player->SetCharacter(nullptr);
+		player.reset();
+		character.reset();
+		user.reset();
+		TearDownDependencies();
+	}
+
+	LWOMAPID World() const { return Game::zoneManager->GetZone()->GetWorldID(); }
 };
 
 // Live: PlayerReady to the player, then to the zone control object, both to the loading client only.
 // Bytes: the live pair with the player ID replaced.
 TEST_F(LoadSequenceTests, PlayerReadyGoesToThePlayerThenTheZoneControl) {
-	const auto sent = Capture([&] { GameMessages::SendPlayerReady(PLAYER, ZONE_CONTROL, ClientAddress()); });
+	const auto sent = Capture([&] { component->SendPlayerReady(zoneControl.get()); });
 	ASSERT_EQ(sent.size(), 2u);
 	EXPECT_PACKET_EQ(FromHex("53 05 00 0c 00 00 00 00 01 00 00 00 00 00 00 10 fd 01"), FromCapture(sent[0]));
 	EXPECT_PACKET_EQ(FromHex("53 05 00 0c 00 00 00 00 fe ff ff ff ff 3f 00 00 fd 01"), FromCapture(sent[1]));
@@ -35,7 +67,7 @@ TEST_F(LoadSequenceTests, PlayerReadyGoesToThePlayerThenTheZoneControl) {
 }
 
 TEST_F(LoadSequenceTests, PlayerReadyWithoutZoneControlGoesToThePlayerOnly) {
-	const auto sent = Capture([&] { GameMessages::SendPlayerReady(PLAYER, LWOOBJID_EMPTY, ClientAddress()); });
+	const auto sent = Capture([&] { component->SendPlayerReady(nullptr); });
 	ASSERT_EQ(sent.size(), 1u);
 	EXPECT_PACKET_EQ(FromHex("53 05 00 0c 00 00 00 00 01 00 00 00 00 00 00 10 fd 01"), FromCapture(sent[0]));
 }
