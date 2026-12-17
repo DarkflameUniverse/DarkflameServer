@@ -63,6 +63,14 @@ namespace Game {
 
 namespace {
 	std::string g_ServiceName;
+
+	struct Session {
+		std::u16string key;
+		std::chrono::steady_clock::time_point expiration{};
+	};
+
+	// How long a session key can be used to enter worlds after logging in
+	constexpr std::chrono::hours g_SessionLifetime{ 24 };
 }
 
 bool shutdownSequenceStarted = false;
@@ -70,8 +78,8 @@ int ShutdownSequence(int32_t signal = -1);
 int32_t FinalizeShutdown(int32_t signal = -1);
 void HandlePacket(Packet* packet);
 void HandlePackets();
-// Session keys by username
-std::map<std::string, std::u16string> activeSessions;
+// Sessions by username. Expired ones are kept so the next login still kicks anyone using them.
+std::map<std::string, Session> activeSessions;
 SystemAddress authServerMasterPeerSysAddr;
 SystemAddress chatServerMasterPeerSysAddr;
 
@@ -648,7 +656,7 @@ void HandlePacket(Packet* packet) {
 				SEND_PACKET_BROADCAST;
 			}
 
-			activeSessions[username.string] = sessionKey.string;
+			activeSessions[username.string] = { sessionKey.string, std::chrono::steady_clock::now() + g_SessionLifetime };
 			LOG("Got session key for user %s", username.string.c_str());
 			break;
 		}
@@ -665,11 +673,14 @@ void HandlePacket(Packet* packet) {
 
 			LOG("Requesting session key for %s", username.GetAsString().c_str());
 
-			// Always answer so the world can let go of the client. An empty key means there is no session and is always rejected.
+			// Always answer so the world can let go of the client. An empty key means there is no valid session and is always rejected.
 			const auto session = activeSessions.find(username.GetAsString());
+			const bool isValid = session != activeSessions.end() && std::chrono::steady_clock::now() < session->second.expiration;
+			if (!isValid) LOG("%s has no session or it has expired", username.GetAsString().c_str());
+
 			CBITSTREAM;
 			BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::SESSION_KEY_RESPONSE);
-			bitStream.Write(LUWString(session != activeSessions.end() ? session->second : u""));
+			bitStream.Write(LUWString(isValid ? session->second.key : u""));
 			bitStream.Write(username);
 			bitStream.Write(clientAddress);
 			Game::server->Send(bitStream, packet->systemAddress, false);
