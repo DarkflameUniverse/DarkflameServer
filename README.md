@@ -286,6 +286,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   from their spot.
 * **Modular platformer speeds and water (card 129, 2026-12-16):** stop, reset and a control's use end the player's
   earlier timed effects, so play's slow no longer sticks; the water death planes drown the player and put them back.
+  The climber pillar's pieces show (they get a spawned object ID), and the fire and spike traps burn or shock the
+  player and put them back.
 * **Closed doors and walls block the navmesh (card 156, 2026-12-16):** navmesh polygons under a closed door, gate,
   jail wall or unbuilt quick-build wall are flagged blocked, so enemies path around them until they open.
 * **Spaces in the server folder (issue 815, 2026-12-15):** the server builds and starts from a folder with spaces in
