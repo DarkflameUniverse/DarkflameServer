@@ -643,15 +643,22 @@ void HandlePacket(Packet* packet) {
 			CINSTREAM_SKIP_HEADER;
 			LUWString username;
 			inStream.Read(username);
-			LOG("Requesting session key for %s", username.GetAsString().c_str());
-			const auto session = activeSessions.find(username.GetAsString());
-			if (session != activeSessions.end()) {
-				CBITSTREAM;
-				BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::SESSION_KEY_RESPONSE);
-				bitStream.Write(LUWString(session->second));
-				bitStream.Write(username);
-				Game::server->Send(bitStream, packet->systemAddress, false);
+			SystemAddress clientAddress;
+			if (!inStream.Read(clientAddress)) {
+				LOG("Session key request for %s is missing the client's address", username.GetAsString().c_str());
+				break;
 			}
+
+			LOG("Requesting session key for %s", username.GetAsString().c_str());
+
+			// Always answer so the world can let go of the client. An empty key means there is no session and is always rejected.
+			const auto session = activeSessions.find(username.GetAsString());
+			CBITSTREAM;
+			BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::SESSION_KEY_RESPONSE);
+			bitStream.Write(LUWString(session != activeSessions.end() ? session->second : u""));
+			bitStream.Write(username);
+			bitStream.Write(clientAddress);
+			Game::server->Send(bitStream, packet->systemAddress, false);
 			break;
 		}
 
