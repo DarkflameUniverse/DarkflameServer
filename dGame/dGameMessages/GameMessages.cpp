@@ -2576,6 +2576,16 @@ void GameMessages::HandleBBBSaveRequest(RakNet::BitStream& inStream, Entity* ent
 	// Models can only be saved on a property, and the save below adds the new model to it.
 	if (!PropertyManagementComponent::Instance()) return;
 
+	auto* const owner = PropertyManagementComponent::Instance()->GetOwner();
+	if (!owner) return;
+
+	// Only the property owner can add models to it. Checked before any of the model is read.
+	auto* const sender = PlayerManager::GetPlayer(sysAddr);
+	if (sender != owner) {
+		LOG("Player %llu at (%s) tried to save a model on a property they do not own", sender ? sender->GetObjectID() : LWOOBJID_EMPTY, sysAddr.ToString());
+		return;
+	}
+
 	LWOOBJID localId;
 
 	inStream.Read(localId);
