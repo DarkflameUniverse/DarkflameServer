@@ -14,6 +14,7 @@ set(DCOMPONENTS_TESTS
 	"PetNotifyTests.cpp"
 	"SmallReplicaBlockTests.cpp"
 	"ReplicaLiveCombatTests.cpp"
+	"SentinelGuardCombatTests.cpp"
 	"ReplicaLivePhysicsTests.cpp"
 	"ReplicaLivePlayerTests.cpp"
 	"ReplicaLiveObjectTests.cpp"
