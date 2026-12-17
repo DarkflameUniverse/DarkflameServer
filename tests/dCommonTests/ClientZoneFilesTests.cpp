@@ -193,11 +193,22 @@ TEST_F(ClientZoneFilesTests, PublishChecksTakeEveryClientFile) {
 	for (const auto* extension : { ".luz", ".lvl", ".raw", ".lutriggers" }) {
 		for (const auto& path : FilesWithExtension(extension)) if (isPreLaunch(path)) preLaunchFiles.insert(key(path));
 	}
+	// A .raw is only checked as terrain when a zone names it as its terrain: some clients ship other files with the
+	// same extension (audio data next to a zone's terrain)
+	std::set<std::tuple<std::string, uintmax_t>> terrainFiles;
+	for (const auto& path : FilesWithExtension(".luz")) {
+		std::istringstream stream(Contents(path));
+		ZoneFile zone;
+		try { zone.ReadHeader(stream); } catch (const std::runtime_error&) { continue; }
+		if (zone.zoneRawPath.empty()) continue;
+		if (const auto rawPath = FindFile(path.parent_path(), zone.zoneRawPath)) terrainFiles.insert(key(*rawPath));
+	}
 	size_t checked = 0;
 	for (const auto* extension : { ".luz", ".lvl", ".raw", ".lutriggers" }) {
 		for (const auto& path : FilesWithExtension(extension)) {
 			const auto fileKey = key(path);
 			const auto& name = std::get<0>(fileKey);
+			if (name.ends_with(".raw") && !terrainFiles.contains(fileKey)) continue;
 			if (!seen.insert(fileKey).second || IsDamaged(path)) continue;
 			checked++;
 			uint32_t version = 0;
