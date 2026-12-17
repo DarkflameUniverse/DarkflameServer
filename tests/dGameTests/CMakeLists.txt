@@ -19,6 +19,7 @@ set(DGAMETEST_SOURCES
 	"ContrabandTests.cpp"
 	"KnockbackTests.cpp"
 	"DetourCrowdTests.cpp"
+	"NavMeshPolyFlagsTests.cpp"
 	"ShootingGalleryTests.cpp"
 	"ShootingGalleryBoxTests.cpp"
 	"ScriptStatePerObjectTests.cpp"

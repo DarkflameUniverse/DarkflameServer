@@ -15,6 +15,7 @@
 #include "DetourCrowd.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 	// How far from the navmesh a point may be to still find it (the paths use the same)
@@ -23,6 +24,18 @@ namespace {
 	constexpr float CROWD_SEPARATION_WEIGHT = 2.0f;
 	// Turns stay sharp corners (no ANTICIPATE_TURNS), as the object's movement always was
 	constexpr unsigned char CROWD_UPDATE_FLAGS = DT_CROWD_OBSTACLE_AVOIDANCE | DT_CROWD_SEPARATION | DT_CROWD_OPTIMIZE_VIS | DT_CROWD_OPTIMIZE_TOPO;
+
+	// The filter of every path, height and crowd query: polygons a door, gate or missing quick build closes are left out
+	dtQueryFilter PathFilter() {
+		dtQueryFilter filter{};
+		filter.setExcludeFlags(dNavPolyFlags::EXCLUDED);
+		return filter;
+	}
+
+	uint32_t NextNavMeshId() {
+		static uint32_t lastId = 0;
+		return ++lastId;
+	}
 
 	dtCrowdAgentParams ToCrowdParams(const dNavAgentParams& params, const float maxRadius) {
 		dtCrowdAgentParams out{};
@@ -46,8 +59,7 @@ dNavMesh::dNavMesh(uint32_t zoneId) {
 	this->LoadNavmesh();
 
 	if (m_NavMesh) {
-		m_NavQuery = dtAllocNavMeshQuery();
-		m_NavQuery->init(m_NavMesh, 2048);
+		InitQuery();
 
 		LOG("Navmesh loaded successfully!");
 	} else {
@@ -58,10 +70,13 @@ dNavMesh::dNavMesh(uint32_t zoneId) {
 dNavMesh::dNavMesh(dtNavMesh* mesh) {
 	m_ZoneId = 0;
 	m_NavMesh = mesh;
-	if (m_NavMesh) {
-		m_NavQuery = dtAllocNavMeshQuery();
-		m_NavQuery->init(m_NavMesh, 2048);
-	}
+	if (m_NavMesh) InitQuery();
+}
+
+void dNavMesh::InitQuery() {
+	m_Id = NextNavMeshId();
+	m_NavQuery = dtAllocNavMeshQuery();
+	m_NavQuery->init(m_NavMesh, 2048);
 }
 
 dNavMesh::~dNavMesh() {
@@ -161,7 +176,7 @@ NiPoint3 dNavMesh::NearestPoint(const NiPoint3& location, const float halfExtent
 		dtPolyRef nearestRef = 0;
 		float polyPickExt[3] = { halfExtent, halfExtent, halfExtent };
 		float nearestPoint[3] = { 0.0f, 0.0f, 0.0f };
-		dtQueryFilter filter{};
+		const auto filter = PathFilter();
 
 		auto hasPoly = m_NavQuery->findNearestPoly(pos, polyPickExt, &filter, &nearestRef, nearestPoint);
 		if (hasPoly != DT_SUCCESS) {
@@ -189,7 +204,7 @@ float dNavMesh::GetHeightAtPoint(const NiPoint3& location, const float halfExten
 	dtPolyRef nearestRef = 0;
 	float polyPickExt[3] = { 32.0f, halfExtentsHeight, 32.0f };
 	float nearestPoint[3] = { 0.0f, 0.0f, 0.0f };
-	dtQueryFilter filter{};
+	const auto filter = PathFilter();
 
 	auto hasPoly = m_NavQuery->findNearestPoly(pos, polyPickExt, &filter, &nearestRef, nearestPoint);
 	m_NavQuery->getPolyHeight(nearestRef, pos, &toReturn);
@@ -258,7 +273,7 @@ std::vector<NiPoint3> dNavMesh::GetPath(const NiPoint3& startPos, const NiPoint3
 	dtPolyRef startRef{};
 	dtPolyRef endRef{};
 	float polyPickExt[3] = { 32.0f, 32.0f, 32.0f };
-	dtQueryFilter filter{};
+	const auto filter = PathFilter();
 
 	//Find our start poly
 	const auto startResult = m_NavQuery->findNearestPoly(sPos, polyPickExt, &filter, &startRef, 0);
@@ -319,6 +334,8 @@ bool dNavMesh::InitCrowd(const int32_t maxAgents, const float maxAgentRadius) {
 		LOG("Failed to make the navmesh crowd");
 		return false;
 	}
+	// Agents use filter 0 (ToCrowdParams): the same polygons as the paths
+	m_Crowd->getEditableFilter(0)->setExcludeFlags(dNavPolyFlags::EXCLUDED);
 	return true;
 }
 
@@ -430,4 +447,155 @@ NiPoint3 dNavMesh::GetAgentVelocity(const int32_t agent) const {
 	if (!IsAgentActive(agent)) return NiPoint3Constant::ZERO;
 	const auto* const vel = m_Crowd->getAgent(agent)->vel;
 	return NiPoint3{ vel[0], vel[1], vel[2] };
+}
+
+namespace {
+	// Where a point is across and along a footprint, from its middle, on the ground plane
+	struct FootprintTest {
+		const dNavFootprint& shape;
+		float cosYaw;
+		float sinYaw;
+
+		explicit FootprintTest(const dNavFootprint& footprint) : shape{ footprint }, cosYaw{ std::cos(footprint.yaw) }, sinYaw{ std::sin(footprint.yaw) } {}
+
+		bool Contains(const float x, const float z, const float grow) const {
+			const float dx = x - shape.center.x;
+			const float dz = z - shape.center.z;
+			if (shape.shape == dNavFootprint::eShape::CYLINDER) {
+				const float radius = shape.radius + grow;
+				return dx * dx + dz * dz <= radius * radius;
+			}
+			// Its x axis is (cos, 0, -sin), its z axis (sin, 0, cos)
+			const float across = dx * cosYaw - dz * sinYaw;
+			const float along = dx * sinYaw + dz * cosYaw;
+			return std::abs(across) <= shape.halfExtents.x + grow && std::abs(along) <= shape.halfExtents.z + grow;
+		}
+
+		float Bottom() const { return shape.shape == dNavFootprint::eShape::CYLINDER ? shape.center.y : shape.center.y - shape.halfExtents.y; }
+		float Top() const { return shape.shape == dNavFootprint::eShape::CYLINDER ? shape.center.y + shape.height : shape.center.y + shape.halfExtents.y; }
+
+		// Half its size on the ground plane, as an axis aligned box
+		float HalfX() const { return shape.shape == dNavFootprint::eShape::CYLINDER ? shape.radius : std::abs(cosYaw) * shape.halfExtents.x + std::abs(sinYaw) * shape.halfExtents.z; }
+		float HalfZ() const { return shape.shape == dNavFootprint::eShape::CYLINDER ? shape.radius : std::abs(sinYaw) * shape.halfExtents.x + std::abs(cosYaw) * shape.halfExtents.z; }
+	};
+
+	// How far past a shape polygons are looked for: more than any agent radius or height a mesh is made for
+	constexpr float FOOTPRINT_SEARCH_MARGIN = 8.0f;
+	constexpr int32_t FOOTPRINT_MAX_POLYS = 1024;
+}
+
+dNavFootprintPolys dNavMesh::FindFootprintPolys(const std::span<const dNavFootprint> shapes) const {
+	dNavFootprintPolys found;
+	if (!m_NavMesh || !m_NavQuery) return found;
+
+	// Every polygon, whatever its flags now
+	dtQueryFilter everything{};
+	everything.setIncludeFlags(0xffff);
+	everything.setExcludeFlags(0);
+
+	for (const auto& shape : shapes) {
+		const FootprintTest test(shape);
+		const float bottom = test.Bottom();
+		const float top = test.Top();
+		const float center[3] = { shape.center.x, (bottom + top) * 0.5f, shape.center.z };
+		const float extents[3] = { test.HalfX() + FOOTPRINT_SEARCH_MARGIN, (top - bottom) * 0.5f + FOOTPRINT_SEARCH_MARGIN, test.HalfZ() + FOOTPRINT_SEARCH_MARGIN };
+		std::vector<dtPolyRef> polys(FOOTPRINT_MAX_POLYS);
+		int32_t polyCount = 0;
+		m_NavQuery->queryPolygons(center, extents, &everything, polys.data(), &polyCount, FOOTPRINT_MAX_POLYS);
+
+		for (int32_t i = 0; i < polyCount; i++) {
+			const dtMeshTile* tile = nullptr;
+			const dtPoly* poly = nullptr;
+			if (dtStatusFailed(m_NavMesh->getTileAndPolyByRef(polys[i], &tile, &poly))) continue;
+			if (poly->getType() != DT_POLYTYPE_GROUND || poly->vertCount == 0) continue;
+
+			// The mesh's agent: how far it keeps from walls, how tall it is, how high it steps
+			const float radius = tile->header->walkableRadius;
+			const float height = tile->header->walkableHeight;
+			const float climb = tile->header->walkableClimb;
+
+			float middle[3] = { 0.0f, 0.0f, 0.0f };
+			bool whollyInside = true;
+			for (uint8_t v = 0; v < poly->vertCount; v++) {
+				const float* const vert = &tile->verts[poly->verts[v] * 3];
+				dtVadd(middle, middle, vert);
+				if (!test.Contains(vert[0], vert[2], radius)) whollyInside = false;
+			}
+			dtVscale(middle, middle, 1.0f / poly->vertCount);
+			if (!test.Contains(middle[0], middle[2], radius)) continue;
+
+			const float y = middle[1];
+			if (y <= bottom + climb && y + height > bottom && top > y + climb) {
+				found.blocked.push_back(polys[i]);
+			} else if (whollyInside && y > bottom + climb && y <= top + climb) {
+				found.surface.push_back(polys[i]);
+			}
+		}
+	}
+
+	// Each polygon once; one some shape stands on is blocked, not a surface
+	const auto unique = [](std::vector<dNavPolyRef>& refs) {
+		std::ranges::sort(refs);
+		refs.erase(std::unique(refs.begin(), refs.end()), refs.end());
+	};
+	unique(found.blocked);
+	unique(found.surface);
+	std::erase_if(found.surface, [&found](const dNavPolyRef ref) { return std::ranges::binary_search(found.blocked, ref); });
+	return found;
+}
+
+void dNavMesh::ChangePolyUse(const std::span<const dNavPolyRef> polys, const eUse use, const bool add) {
+	if (!m_NavMesh) return;
+	for (const auto ref : polys) {
+		const auto polyRef = static_cast<dtPolyRef>(ref);
+		unsigned short flags = 0;
+		if (dtStatusFailed(m_NavMesh->getPolyFlags(polyRef, &flags))) continue;
+
+		auto it = m_PolyUses.find(ref);
+		if (it == m_PolyUses.end()) {
+			if (!add) continue;
+			it = m_PolyUses.emplace(ref, PolyUse{ .baseFlags = static_cast<uint16_t>(flags & ~dNavPolyFlags::EXCLUDED) }).first;
+		}
+		auto& polyUse = it->second;
+		uint16_t& count = use == eUse::BLOCKER ? polyUse.blockers : use == eUse::SURFACE ? polyUse.surfaces : polyUse.supports;
+		if (add) count++;
+		else if (count > 0) count--;
+
+		uint16_t newFlags = polyUse.baseFlags;
+		if (polyUse.blockers > 0) newFlags |= dNavPolyFlags::BLOCKED;
+		if (polyUse.surfaces > 0 && polyUse.supports == 0) newFlags |= dNavPolyFlags::UNSUPPORTED;
+		m_NavMesh->setPolyFlags(polyRef, newFlags);
+		if (polyUse.blockers == 0 && polyUse.surfaces == 0 && polyUse.supports == 0) m_PolyUses.erase(it);
+	}
+}
+
+void dNavMesh::AddPolyBlocker(const std::span<const dNavPolyRef> polys) { ChangePolyUse(polys, eUse::BLOCKER, true); }
+void dNavMesh::RemovePolyBlocker(const std::span<const dNavPolyRef> polys) { ChangePolyUse(polys, eUse::BLOCKER, false); }
+void dNavMesh::AddPolySurface(const std::span<const dNavPolyRef> polys) { ChangePolyUse(polys, eUse::SURFACE, true); }
+void dNavMesh::RemovePolySurface(const std::span<const dNavPolyRef> polys) { ChangePolyUse(polys, eUse::SURFACE, false); }
+void dNavMesh::AddPolySupport(const std::span<const dNavPolyRef> polys) { ChangePolyUse(polys, eUse::SUPPORT, true); }
+void dNavMesh::RemovePolySupport(const std::span<const dNavPolyRef> polys) { ChangePolyUse(polys, eUse::SUPPORT, false); }
+
+uint16_t dNavMesh::GetPolyFlags(const dNavPolyRef poly) const {
+	unsigned short flags = 0;
+	if (!m_NavMesh || dtStatusFailed(m_NavMesh->getPolyFlags(static_cast<dtPolyRef>(poly), &flags))) return 0;
+	return flags;
+}
+
+bool dNavMesh::IsPolyOpen(const dNavPolyRef poly) const {
+	const auto flags = GetPolyFlags(poly);
+	return flags != 0 && (flags & dNavPolyFlags::EXCLUDED) == 0;
+}
+
+dNavPolyRef dNavMesh::FindPoly(const NiPoint3& location, const float halfExtent) const {
+	if (!m_NavQuery) return 0;
+	dtQueryFilter everything{};
+	everything.setIncludeFlags(0xffff);
+	everything.setExcludeFlags(0);
+	const float pos[3] = { location.x, location.y, location.z };
+	const float extents[3] = { halfExtent, halfExtent, halfExtent };
+	dtPolyRef ref = 0;
+	float nearest[3]{};
+	if (dtStatusFailed(m_NavQuery->findNearestPoly(pos, extents, &everything, &ref, nearest))) return 0;
+	return ref;
 }
