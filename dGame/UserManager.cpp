@@ -174,7 +174,7 @@ void UserManager::DeletePendingRemovals() {
 }
 
 std::string UserManager::GetPredefinedName(uint32_t firstNameIndex, uint32_t middleNameIndex, uint32_t lastNameIndex) {
-	if (firstNameIndex > m_FirstNames.size() || middleNameIndex > m_MiddleNames.size() || lastNameIndex > m_LastNames.size()) return std::string("INVALID");
+	if (firstNameIndex >= m_FirstNames.size() || middleNameIndex >= m_MiddleNames.size() || lastNameIndex >= m_LastNames.size()) return std::string("INVALID");
 	return std::string(m_FirstNames[firstNameIndex] + m_MiddleNames[middleNameIndex] + m_LastNames[lastNameIndex]);
 }
 
