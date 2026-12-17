@@ -52,6 +52,7 @@ If you would like to use a MariaDB as a database instead of the default of sqlit
 * [Running the server](#running-the-server)
 * [User Guide](#user-guide)
 * [Docker](#docker)
+	* [Pelican Panel](#pelican-panel)
 
 ## Disclaimers
 ### Setup difficulty
@@ -461,6 +462,19 @@ ghcr.io/darkflameuniverse/darkflameserver:latest
 You will need to replace the `/path/to/`'s to reflect the paths on your host.
 
 Any config option in the `.ini`'s can be overridden with environmental variables: Ex: `log_to_console=1` from `shared_config.ini` would be overidden like  `-e LOG_TO_CONSOLE=0`
+
+## Pelican Panel
+
+[`pelican/egg-darkflameserver.json`](pelican/egg-darkflameserver.json) is an egg for [Pelican Panel](https://pelican.dev). Import it under Admin → Eggs → Import.
+
+- It installs the Linux release build from the [releases page](https://github.com/DarkflameUniverse/DarkflameServer/releases) (`DLU_VERSION`, `latest` by default). It runs on `ghcr.io/pelican-eggs/yolks:debian` (Debian 13; the release binaries need glibc 2.38 or newer).
+- The default database is SQLite, stored at `resServer/dlu.sqlite` in the server's files. Set `DATABASE_TYPE` to `mariadb` and fill in the `MYSQL_*` variables to use MariaDB/MySQL instead.
+- The egg's variables are passed as environment variables, so they override the `.ini` files in `configs/`. Edit everything else in `configs/`. A reinstall doesn't overwrite them; the stock files are kept in `default-configs/`.
+- `CLIENT_LOCATION` must point at an unpacked client (the folder that contains `res/`). Upload one to `client/`, or add a read-only Pelican mount (e.g. target `/lu-client`) and set `CLIENT_LOCATION` to it. On the first start the server converts the client's `cdclient.fdb` into `resServer/CDServer.sqlite`.
+- `EXTERNAL_IP` is the address clients reach the server at. It is sent to clients for the world servers.
+- Ports (UDP): the primary allocation is the auth port. Clients connect to 1001 unless they are patched. World servers use `WORLD_PORT_START`, then +3, +6, ... (one allocation for each world instance you want). The master and chat servers only talk inside the container and don't need allocations.
+- While the database has no accounts, the first start asks for the admin account in the console. Type the answers there; the server then exits, so start it again. Set `SKIP_ACCOUNT_CREATION` to `1` to skip the prompt.
+- The server is ready when the console shows `Received AUTH server info`. Stop it from the panel; that sends Ctrl+C, and MasterServer shuts down its child servers.
 
 # Development Documentation
 This is a Work in Progress, but below are some quick links to documentaion for systems and structs in the server

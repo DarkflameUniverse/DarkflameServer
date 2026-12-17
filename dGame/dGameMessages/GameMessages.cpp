@@ -117,13 +117,23 @@ namespace {
 	// Max invalid lxfml files kept in the log directory, so a client spamming bad saves can't fill the disk.
 	constexpr uint32_t MAX_INVALID_LXFML_FILES = 100;
 
+	// Max size of one saved invalid lxfml. The model arrives compressed, so its uncompressed size isn't bounded by the packet.
+	// Together with the file limit this keeps the saved files under 100MB.
+	constexpr size_t MAX_INVALID_LXFML_SIZE = 10'000'000;
+
 	/**
-	 * Saves an lxfml that failed to split to the log directory, unless the directory already holds the max number of them.
+	 * Saves an lxfml that failed to split to the log directory, unless it is too large or the directory already holds the max number of them.
 	 * @param lxfml The pre-split lxfml to save
 	 * @param characterId The character that saved the model
 	 * @param localId The client local id of the model
 	 */
 	void SaveInvalidLxfml(const std::string& lxfml, const LWOOBJID characterId, const LWOOBJID localId) {
+		// A cut off lxfml couldn't be loaded to reproduce the problem, so a file that's too large is skipped rather than truncated
+		if (lxfml.size() > MAX_INVALID_LXFML_SIZE) {
+			LOG("ERROR: Not saving invalid lxfml from character %llu, its size of %zu is over the limit of %zu", characterId, lxfml.size(), MAX_INVALID_LXFML_SIZE);
+			return;
+		}
+
 		const auto& logDirectory = Game::logger->GetLogDirectory();
 		uint32_t existingFiles{};
 		std::error_code ec{};
