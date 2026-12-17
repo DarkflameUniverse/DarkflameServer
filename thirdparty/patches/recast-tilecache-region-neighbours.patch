@@ -1,0 +1,39 @@
+Bound the region neighbour list in dtBuildTileCacheRegions (recastnavigation issue 452)
+
+addUniqueLast() appended to dtLayerMonotoneRegion::neis[DT_LAYER_MAX_NEIS] without a bound, so a region with
+more than 16 neighbours wrote past it. The build now fails with DT_FAILURE | DT_BUFFER_TOO_SMALL instead.
+Applied to a copy of the file at configure time (thirdparty/CMakeLists.txt).
+
+diff --git a/DetourTileCache/Source/DetourTileCacheBuilder.cpp b/DetourTileCache/Source/DetourTileCacheBuilder.cpp
+index dbc09eb..c62b0dc 100644
+--- a/DetourTileCache/Source/DetourTileCacheBuilder.cpp
++++ b/DetourTileCache/Source/DetourTileCacheBuilder.cpp
+@@ -149,12 +149,14 @@ inline bool overlapRangeExl(const unsigned short amin, const unsigned short amax
+ 	return (amin >= bmax || amax <= bmin) ? false : true;
+ }
+ 
+-static void addUniqueLast(unsigned char* a, unsigned char& an, unsigned char v)
++static bool addUniqueLast(unsigned char* a, unsigned char& an, int anMax, unsigned char v)
+ {
+ 	const int n = (int)an;
+-	if (n > 0 && a[n-1] == v) return;
++	if (n > 0 && a[n-1] == v) return true;
++	if (n >= anMax) return false;
+ 	a[an] = v;
+ 	an++;
++	return true;
+ }
+ 
+ inline bool isConnected(const dtTileCacheLayer& layer,
+@@ -321,8 +323,9 @@ dtStatus dtBuildTileCacheRegions(dtTileCacheAlloc* alloc,
+ 				const unsigned char rai = layer.regs[ymi];
+ 				if (rai != 0xff && rai != ri)
+ 				{
+-					addUniqueLast(regs[ri].neis, regs[ri].nneis, rai);
+-					addUniqueLast(regs[rai].neis, regs[rai].nneis, ri);
++					if (!addUniqueLast(regs[ri].neis, regs[ri].nneis, DT_LAYER_MAX_NEIS, rai) ||
++						!addUniqueLast(regs[rai].neis, regs[rai].nneis, DT_LAYER_MAX_NEIS, ri))
++						return DT_FAILURE | DT_BUFFER_TOO_SMALL;
+ 				}
+ 			}
+ 		}

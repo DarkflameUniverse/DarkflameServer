@@ -1,6 +1,70 @@
 # Source Code for recast
 add_subdirectory(recastnavigation)
 
+# Fixes recast still lacks (thirdparty/patches): each patched file is a copy in the build directory, compiled in place
+# of the submodule's, so the submodule stays clean and `git submodule update` keeps working. A file the fix is already
+# in (a newer recast) is used as it is; one the patch fits neither way stops the configure.
+function(dlu_patch_recast_source target relativePath patchFile)
+	set(original "${CMAKE_CURRENT_SOURCE_DIR}/recastnavigation/${relativePath}")
+	set(patchRoot "${CMAKE_CURRENT_BINARY_DIR}/recast-patched")
+	set(staged "${patchRoot}/stage/${relativePath}")
+	set(patched "${patchRoot}/src/${relativePath}")
+	file(REMOVE_RECURSE "${patchRoot}/stage")
+	# configure_file reconfigures when the submodule's file changes
+	configure_file("${original}" "${staged}" COPYONLY)
+	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${patchFile}")
+
+	# git apply outside a repository: the ceiling keeps it from finding the build directory's repository, where it would
+	# skip paths outside the current directory
+	set(gitApply "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${patchRoot}" "${GIT_EXECUTABLE}" apply)
+	execute_process(COMMAND ${gitApply} --reverse --check "${patchFile}"
+		WORKING_DIRECTORY "${patchRoot}/stage" RESULT_VARIABLE alreadyApplied OUTPUT_QUIET ERROR_QUIET)
+	if(alreadyApplied EQUAL 0)
+		message(STATUS "recastnavigation already has ${relativePath} fixed, ${patchFile} skipped")
+	else()
+		execute_process(COMMAND ${gitApply} --check "${patchFile}"
+			WORKING_DIRECTORY "${patchRoot}/stage" RESULT_VARIABLE applies ERROR_VARIABLE checkError)
+		if(NOT applies EQUAL 0)
+			message(FATAL_ERROR "${patchFile} doesn't apply to recastnavigation/${relativePath} (submodule updated?): ${checkError}")
+		endif()
+		execute_process(COMMAND ${gitApply} "${patchFile}"
+			WORKING_DIRECTORY "${patchRoot}/stage" RESULT_VARIABLE applyResult ERROR_VARIABLE applyError)
+		file(READ "${staged}" stagedText)
+		file(READ "${original}" originalText)
+		if(NOT applyResult EQUAL 0 OR stagedText STREQUAL originalText)
+			message(FATAL_ERROR "${patchFile} failed to apply to a copy of recastnavigation/${relativePath}: ${applyError}")
+		endif()
+		message(STATUS "recastnavigation ${relativePath}: ${patchFile} applied")
+	endif()
+	# Only a changed file is rewritten, so a reconfigure doesn't rebuild it
+	get_filename_component(patchedDir "${patched}" DIRECTORY)
+	file(MAKE_DIRECTORY "${patchedDir}")
+	file(COPY_FILE "${staged}" "${patched}" ONLY_IF_DIFFERENT)
+
+	get_target_property(sources ${target} SOURCES)
+	get_target_property(targetDir ${target} SOURCE_DIR)
+	set(replaced FALSE)
+	set(newSources "")
+	foreach(source IN LISTS sources)
+		get_filename_component(absolute "${source}" ABSOLUTE BASE_DIR "${targetDir}")
+		if(absolute STREQUAL original)
+			list(APPEND newSources "${patched}")
+			set(replaced TRUE)
+		else()
+			list(APPEND newSources "${source}")
+		endif()
+	endforeach()
+	if(NOT replaced)
+		message(FATAL_ERROR "${target} doesn't compile recastnavigation/${relativePath}, the patched copy can't replace it")
+	endif()
+	set_property(TARGET ${target} PROPERTY SOURCES "${newSources}")
+endfunction()
+
+find_package(Git REQUIRED)
+# Regions with more than 16 neighbours overran their neighbour list and corrupted the heap (recastnavigation issue 452)
+dlu_patch_recast_source(DetourTileCache "DetourTileCache/Source/DetourTileCacheBuilder.cpp"
+	"${CMAKE_CURRENT_SOURCE_DIR}/patches/recast-tilecache-region-neighbours.patch")
+
 # Turn off tinyxml2 testing
 set(tinyxml2_BUILD_TESTING OFF)
 # Source Code for tinyxml2

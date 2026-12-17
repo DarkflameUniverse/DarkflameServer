@@ -310,6 +310,44 @@ TEST_F(NavTileCacheTest, ClosedPolygonsStayClosedWhenTheirTileIsRebuilt) {
 	EXPECT_TRUE(navMesh->IsPolyOpen(navMesh->FindPoly(door)));
 }
 
+namespace {
+	// A layer whose first row is one region and whose second row is `teeth` single cells, each its own region touching
+	// the first: the first row's region has `teeth` neighbours
+	dtStatus BuildCombRegions(const int32_t teeth) {
+		const int32_t width = teeth * 2;
+		constexpr int32_t HEIGHT = 2;
+		dtTileCacheLayerHeader header{};
+		header.width = static_cast<unsigned char>(width);
+		header.height = HEIGHT;
+		std::vector<unsigned char> heights(width * HEIGHT, 0);
+		std::vector<unsigned char> areas(width * HEIGHT, DT_TILECACHE_NULL_AREA);
+		std::vector<unsigned char> cons(width * HEIGHT, 0);
+		std::vector<unsigned char> regs(width * HEIGHT, 0xff);
+		for (int32_t x = 0; x < width; x++) areas[x] = DT_TILECACHE_WALKABLE_AREA;
+		for (int32_t x = 0; x < width; x += 2) areas[x + width] = DT_TILECACHE_WALKABLE_AREA;
+		dtTileCacheLayer layer{};
+		layer.header = &header;
+		layer.heights = heights.data();
+		layer.areas = areas.data();
+		layer.cons = cons.data();
+		layer.regs = regs.data();
+		dtTileCacheAlloc alloc;
+		return dtBuildTileCacheRegions(&alloc, layer, 1);
+	}
+}
+
+TEST(NavTileCacheRegionsTest, ARegionWithMoreThanSixteenNeighboursFailsTheBuild) {
+	// 16 neighbours fit a region's list
+	EXPECT_TRUE(dtStatusSucceed(BuildCombRegions(16)));
+	// A 17th overran it (recastnavigation issue 452): the build now fails instead
+	const auto status = BuildCombRegions(17);
+	EXPECT_TRUE(dtStatusFailed(status));
+	EXPECT_TRUE(dtStatusDetail(status, DT_BUFFER_TOO_SMALL));
+	const auto many = BuildCombRegions(100);
+	EXPECT_TRUE(dtStatusFailed(many));
+	EXPECT_TRUE(dtStatusDetail(many, DT_BUFFER_TOO_SMALL));
+}
+
 // Footprints: placing an asset's shapes with an object
 
 TEST_F(NavFootprintsTest, AssetNamesAreNormalized) {
