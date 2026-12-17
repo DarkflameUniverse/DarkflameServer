@@ -20,6 +20,7 @@ set(DGAMETEST_SOURCES
 	"KnockbackTests.cpp"
 	"DetourCrowdTests.cpp"
 	"NavMeshPolyFlagsTests.cpp"
+	"NavTileCacheTests.cpp"
 	"ShootingGalleryTests.cpp"
 	"ShootingGalleryBoxTests.cpp"
 	"ScriptStatePerObjectTests.cpp"
@@ -109,7 +110,7 @@ target_include_directories(dGameTests PRIVATE "${PROJECT_SOURCE_DIR}/dMasterServ
 # Local capture fixtures (tests/fixtures-local, never committed) are found from the source folder
 target_compile_definitions(dGameTests PRIVATE DLU_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_link_libraries(dGameTests ${COMMON_LIBRARIES} sqlite3 GTest::gtest_main
-	dGame dScripts dPhysics DetourCrowd Detour Recast tinyxml2 dWorldServer dZoneManager dChatFilter dChatServer dNavigation bcrypt MD5 lua)
+	dGame dScripts dPhysics DetourCrowd DetourTileCache Detour Recast tinyxml2 dWorldServer dZoneManager dChatFilter dChatServer dNavigation bcrypt MD5 lua)
 
 # Discover the tests
 gtest_discover_tests(dGameTests)
