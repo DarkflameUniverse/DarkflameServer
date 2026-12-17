@@ -251,7 +251,8 @@ TEST_F(SkillComponentTests, CancelSkillCastEndsTheDurations) {
 	skills->Run(0.01f);
 	EXPECT_FALSE(skills->HasSkill(1));
 	EXPECT_FALSE(skills->HasSkill(2));
-	EXPECT_TRUE(skills->HasSkill(3));
+	// The other timer runs on its own time (now: a timer without a duration has no time)
+	EXPECT_EQ(other->ended, 1);
 	// Nothing left to end
 	skills->CancelSkillCast();
 	EXPECT_EQ(lasts->ended, 2);
