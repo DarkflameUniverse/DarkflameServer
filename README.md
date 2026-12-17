@@ -281,6 +281,8 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   target, so objects no longer pop in and out as the camera turns.
 * **Load and transfer sends in the character component (2026-12-16):** PlayerReady, the done-loading pair and the
   zone transfer notice are sent by the character component, as the client handles them there. No bytes changed.
+* **Modular platformer speeds and water (card 129, 2026-12-16):** stop, reset and a control's use end the player's
+  earlier timed effects, so play's slow no longer sticks; the water death planes drown the player and put them back.
 * **Closed doors and walls block the navmesh (card 156, 2026-12-16):** navmesh polygons under a closed door, gate,
   jail wall or unbuilt quick-build wall are flagged blocked, so enemies path around them until they open.
 * **Spaces in the server folder (issue 815, 2026-12-15):** the server builds and starts from a folder with spaces in
