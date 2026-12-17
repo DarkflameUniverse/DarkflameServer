@@ -13,11 +13,17 @@
 #include "DetourExtensions.h"
 #include "ZoneFileLog.h"
 #include "DetourCrowd.h"
+#include "dNavTileCache.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <fstream>
+#include <limits>
 
 namespace {
+	// The scratch memory a tile cache tile is built in
+	constexpr size_t TILE_BUILD_MEMORY = 1024 * 1024;
 	// How far from the navmesh a point may be to still find it (the paths use the same)
 	constexpr float NAVMESH_SEARCH_EXTENT = 32.0f;
 	// How strongly agents keep apart
@@ -53,14 +59,17 @@ namespace {
 	}
 }
 
-dNavMesh::dNavMesh(uint32_t zoneId) {
+dNavMesh::dNavMesh(const uint32_t zoneId, const eTileCacheMode mode)
+	: dNavMesh(zoneId, BinaryPathFinder::GetBinaryDir() / "navmeshes", mode) {
+}
+
+dNavMesh::dNavMesh(const uint32_t zoneId, const std::filesystem::path& directory, const eTileCacheMode mode) {
 	m_ZoneId = zoneId;
 
-	this->LoadNavmesh();
+	this->LoadNavmesh(directory, mode);
 
 	if (m_NavMesh) {
 		InitQuery();
-
 		LOG("Navmesh loaded successfully!");
 	} else {
 		LOG("Navmesh loading failed (This may be intended).");
@@ -82,20 +91,29 @@ void dNavMesh::InitQuery() {
 dNavMesh::~dNavMesh() {
 	// Clean up Recast information
 
-	// The crowd uses the mesh: it goes first
+	// The crowd uses the mesh: it goes first; the tile cache builds into the mesh: it goes before it
 	if (m_Crowd) dtFreeCrowd(m_Crowd);
+	if (m_TileCache) dtFreeTileCache(m_TileCache);
 	if (m_NavMesh) dtFreeNavMesh(m_NavMesh);
 	if (m_NavQuery) dtFreeNavMeshQuery(m_NavQuery);
 }
 
+void dNavMesh::LoadNavmesh(const std::filesystem::path& directory, const eTileCacheMode mode) {
+	// The tile cache set next to the plain navmesh, when there is one
+	if (mode == eTileCacheMode::WHEN_PRESENT) {
+		const auto tileCachePath = directory / (std::to_string(m_ZoneId) + ".tcbin");
+		if (BinaryIO::DoesFileExist(tileCachePath.string())) {
+			if (LoadTileCache(tileCachePath)) return;
+			LOG("Couldn't load the navmesh tile cache %s, using the plain navmesh", tileCachePath.string().c_str());
+		}
+	}
 
-void dNavMesh::LoadNavmesh() {
 	struct FPClose {
 		FILE* fp{};
 		~FPClose() { if (fp) fclose(fp); }
 	} fp;
 
-	std::string path = (BinaryPathFinder::GetBinaryDir() / "navmeshes/" / (std::to_string(m_ZoneId) + ".bin")).string();
+	std::string path = (directory / (std::to_string(m_ZoneId) + ".bin")).string();
 
 	if (!BinaryIO::DoesFileExist(path)) {
 		return;
@@ -163,6 +181,297 @@ void dNavMesh::LoadNavmesh() {
 	}
 
 	m_NavMesh = mesh;
+}
+
+bool dNavMesh::LoadTileCache(const std::filesystem::path& path) {
+	const auto start = std::chrono::steady_clock::now();
+	std::ifstream file(path, std::ios::binary);
+	if (!file) return false;
+	// Master watches the files a world loaded (docs/WorldHotReload.md); a broken one too, so fixing it reloads the world
+	ZoneFileLog::RecordFile(ZoneFileLog::eKind::NAVMESH, path.string());
+
+	dNavTileCache::SetHeader header{};
+	if (!file.read(reinterpret_cast<char*>(&header), sizeof(header))) return false;
+	if (header.magic != dNavTileCache::SET_MAGIC || header.version != dNavTileCache::SET_VERSION || header.numTiles < 0) return false;
+
+	dtNavMesh* mesh = dtAllocNavMesh();
+	if (!mesh) return false;
+	if (dtStatusFailed(mesh->init(&header.meshParams))) {
+		dtFreeNavMesh(mesh);
+		return false;
+	}
+
+	auto compressor = std::make_unique<dNavTileCache::FastLzCompressor>();
+	// Enough for any layer of a tile; a build that needs more fails (and logs)
+	auto allocator = std::make_unique<dNavTileCache::LinearAllocator>(TILE_BUILD_MEMORY);
+	auto meshProcess = std::make_unique<dNavTileCache::MeshProcess>();
+	dtTileCache* cache = dtAllocTileCache();
+	if (!cache || dtStatusFailed(cache->init(&header.cacheParams, allocator.get(), compressor.get(), meshProcess.get()))) {
+		if (cache) dtFreeTileCache(cache);
+		dtFreeNavMesh(mesh);
+		return false;
+	}
+
+	// Every layer first, then every tile built from them
+	LoadStats stats;
+	std::vector<dtCompressedTileRef> tiles;
+	tiles.reserve(header.numTiles);
+	for (int32_t i = 0; i < header.numTiles; ++i) {
+		dNavTileCache::TileHeader tileHeader{};
+		if (!file.read(reinterpret_cast<char*>(&tileHeader), sizeof(tileHeader))) break;
+		if (!tileHeader.tileRef || tileHeader.dataSize <= 0) break;
+
+		auto* const data = static_cast<unsigned char*>(dtAlloc(tileHeader.dataSize, DT_ALLOC_PERM));
+		if (!data) break;
+		if (!file.read(reinterpret_cast<char*>(data), tileHeader.dataSize)) {
+			dtFree(data);
+			break;
+		}
+
+		dtCompressedTileRef tile = 0;
+		if (dtStatusFailed(cache->addTile(data, tileHeader.dataSize, DT_COMPRESSEDTILE_FREE_DATA, &tile))) {
+			dtFree(data);
+			continue;
+		}
+		tiles.push_back(tile);
+		stats.compressedBytes += tileHeader.dataSize;
+	}
+
+	int32_t failed = 0;
+	for (const auto tile : tiles) {
+		if (dtStatusFailed(cache->buildNavMeshTile(tile, mesh))) failed++;
+	}
+	if (failed) LOG("%i of %i navmesh tile cache layers of zone %u didn't build", failed, static_cast<int32_t>(tiles.size()), m_ZoneId);
+
+	m_NavMesh = mesh;
+	m_TileCache = cache;
+	m_TileCacheCompressor = std::move(compressor);
+	m_TileCacheAllocator = std::move(allocator);
+	m_TileCacheMeshProcess = std::move(meshProcess);
+	stats.layers = static_cast<int32_t>(tiles.size());
+	stats.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+	m_LoadStats = stats;
+	LOG("Loaded the navmesh tile cache %s: %i layers (%zu KiB compressed) in %.2f s", path.string().c_str(), stats.layers, stats.compressedBytes / 1024, stats.seconds);
+	return true;
+}
+
+const dtTileCacheParams* dNavMesh::GetTileCacheParams() const {
+	return m_TileCache ? m_TileCache->getParams() : nullptr;
+}
+
+namespace {
+	void ObstacleBounds(const dNavObstacleShape& shape, float* bmin, float* bmax) {
+		// As the tile cache bounds them (dtTileCache::getObstacleBounds)
+		if (shape.kind == dNavObstacleShape::eKind::CYLINDER) {
+			bmin[0] = shape.center.x - shape.radius;
+			bmin[1] = shape.center.y;
+			bmin[2] = shape.center.z - shape.radius;
+			bmax[0] = shape.center.x + shape.radius;
+			bmax[1] = shape.center.y + shape.height;
+			bmax[2] = shape.center.z + shape.radius;
+			return;
+		}
+		const float maxr = 1.41f * std::max(shape.halfExtents.x, shape.halfExtents.z);
+		bmin[0] = shape.center.x - maxr;
+		bmin[1] = shape.center.y - shape.halfExtents.y;
+		bmin[2] = shape.center.z - maxr;
+		bmax[0] = shape.center.x + maxr;
+		bmax[1] = shape.center.y + shape.halfExtents.y;
+		bmax[2] = shape.center.z + maxr;
+	}
+
+	// Pieces deeper than this are kept as they are (each split halves a side)
+	constexpr int32_t MAX_SPLIT_DEPTH = 12;
+}
+
+int32_t dNavMesh::CountTouchedTiles(const dNavObstacleShape& shape, int32_t* columns) const {
+	float bmin[3];
+	float bmax[3];
+	ObstacleBounds(shape, bmin, bmax);
+	const auto* const params = m_TileCache->getParams();
+	const float tileWidth = params->width * params->cs;
+	const float tileHeight = params->height * params->cs;
+	if (columns) {
+		const auto tx0 = static_cast<int32_t>(std::floor((bmin[0] - params->orig[0]) / tileWidth));
+		const auto tx1 = static_cast<int32_t>(std::floor((bmax[0] - params->orig[0]) / tileWidth));
+		const auto tz0 = static_cast<int32_t>(std::floor((bmin[2] - params->orig[2]) / tileHeight));
+		const auto tz1 = static_cast<int32_t>(std::floor((bmax[2] - params->orig[2]) / tileHeight));
+		*columns = (tx1 - tx0 + 1) * (tz1 - tz0 + 1);
+	}
+	constexpr int32_t MAX_COUNTED = 512;
+	dtCompressedTileRef results[MAX_COUNTED];
+	int count = 0;
+	m_TileCache->queryTiles(bmin, bmax, results, &count, MAX_COUNTED);
+	return count;
+}
+
+void dNavMesh::SplitObstacle(const dNavObstacleShape& shape, const int32_t depth, std::vector<ObstaclePiece>& out) const {
+	int32_t columns = 0;
+	const auto touched = CountTouchedTiles(shape, &columns);
+	if (touched == 0) return; // over no walkable layer: nothing to cut
+	if (touched <= DT_MAX_TOUCHED_TILES || depth >= MAX_SPLIT_DEPTH) {
+		if (touched > DT_MAX_TOUCHED_TILES) LOG("A navmesh obstacle at %f %f %f touches %i layers; only %i are cut", shape.center.x, shape.center.y, shape.center.z, touched, DT_MAX_TOUCHED_TILES);
+		out.push_back(ObstaclePiece{ shape, 0, std::min(touched, DT_MAX_TOUCHED_TILES) });
+		return;
+	}
+
+	// Over more than one tile column: halved across; in one column: halved in height, so fewer layers overlap each half.
+	// A cylinder halved across becomes the box round it.
+	auto box = shape;
+	if (shape.kind == dNavObstacleShape::eKind::CYLINDER) {
+		if (columns <= 1) {
+			const float half = shape.height * 0.5f;
+			SplitObstacle(dNavObstacleShape::Cylinder(shape.center, shape.radius, half), depth + 1, out);
+			SplitObstacle(dNavObstacleShape::Cylinder(shape.center + NiPoint3{ 0.0f, half, 0.0f }, shape.radius, half), depth + 1, out);
+			return;
+		}
+		const float halfHeight = shape.height * 0.5f;
+		box = dNavObstacleShape::Box(shape.center + NiPoint3{ 0.0f, halfHeight, 0.0f }, NiPoint3{ shape.radius, halfHeight, shape.radius }, 0.0f);
+	}
+
+	auto first = box;
+	auto second = box;
+	if (columns <= 1) {
+		first.halfExtents.y = second.halfExtents.y = box.halfExtents.y * 0.5f;
+		first.center.y -= first.halfExtents.y;
+		second.center.y += second.halfExtents.y;
+	} else {
+		// Along the box's longer side: its own x axis is (cos yaw, 0, -sin yaw), its z axis (sin yaw, 0, cos yaw)
+		const float cosYaw = std::cos(box.yaw);
+		const float sinYaw = std::sin(box.yaw);
+		NiPoint3 offset;
+		if (box.halfExtents.x >= box.halfExtents.z) {
+			first.halfExtents.x = second.halfExtents.x = box.halfExtents.x * 0.5f;
+			offset = NiPoint3{ cosYaw, 0.0f, -sinYaw } * first.halfExtents.x;
+		} else {
+			first.halfExtents.z = second.halfExtents.z = box.halfExtents.z * 0.5f;
+			offset = NiPoint3{ sinYaw, 0.0f, cosYaw } * first.halfExtents.z;
+		}
+		first.center = box.center - offset;
+		second.center = box.center + offset;
+	}
+	SplitObstacle(first, depth + 1, out);
+	SplitObstacle(second, depth + 1, out);
+}
+
+uint32_t dNavMesh::AddObstacle(const std::span<const dNavFootprint> footprints) {
+	if (!m_TileCache || footprints.empty()) return 0;
+	static uint32_t lastHandle = 0;
+
+	// The layers were eroded by the agent radius when baked, obstacles are not: grown by it here. Lowered by the climb
+	// height, so an object standing a little above its floor still cuts it.
+	const auto* const params = m_TileCache->getParams();
+	const float grow = params->walkableRadius;
+	const float lower = params->walkableClimb;
+	std::vector<ObstaclePiece> pieces;
+	for (const auto& footprint : footprints) {
+		auto shape = footprint.shape == dNavFootprint::eShape::CYLINDER
+			? dNavObstacleShape::Cylinder(footprint.center, footprint.radius, footprint.height)
+			: dNavObstacleShape::Box(footprint.center, footprint.halfExtents, footprint.yaw);
+		if (shape.kind == dNavObstacleShape::eKind::CYLINDER) {
+			if (shape.radius <= 0.0f) continue;
+			shape.radius += grow;
+			shape.center.y -= lower;
+			shape.height = std::max(shape.height, 0.0f) + lower;
+		} else {
+			if (shape.halfExtents.x <= 0.0f && shape.halfExtents.z <= 0.0f) continue;
+			shape.halfExtents.x = std::max(shape.halfExtents.x, 0.0f) + grow;
+			shape.halfExtents.z = std::max(shape.halfExtents.z, 0.0f) + grow;
+			const float halfHeight = std::max(shape.halfExtents.y, 0.0f) + lower * 0.5f;
+			shape.center.y -= lower * 0.5f;
+			shape.halfExtents.y = halfHeight;
+		}
+		SplitObstacle(shape, 0, pieces);
+	}
+	if (pieces.empty()) return 0;
+
+	const uint32_t handle = ++lastHandle;
+	for (uint32_t i = 0; i < pieces.size(); i++) m_PendingAdds.emplace_back(handle, i);
+	m_Obstacles.emplace(handle, std::move(pieces));
+	return handle;
+}
+
+void dNavMesh::RemoveObstacle(const uint32_t handle) {
+	const auto it = m_Obstacles.find(handle);
+	if (it == m_Obstacles.end()) return;
+	for (const auto& piece : it->second) {
+		if (piece.ref) m_PendingRemoves.push_back(PendingRemove{ piece.ref, piece.touched });
+	}
+	// Pieces never handed over need nothing undone
+	std::erase_if(m_PendingAdds, [handle](const auto& pending) { return pending.first == handle; });
+	m_Obstacles.erase(it);
+}
+
+size_t dNavMesh::GetObstaclePieceCount(const uint32_t handle) const {
+	const auto it = m_Obstacles.find(handle);
+	return it == m_Obstacles.end() ? 0 : it->second.size();
+}
+
+bool dNavMesh::SubmitObstacleBatch() {
+	// The tile cache takes MAX_REQUESTS (64) changes at a time and rebuilds at most 64 tiles for them: a change whose
+	// tiles don't fit is left without its rebuild, so a batch stops before that
+	constexpr int32_t MAX_BATCH_REQUESTS = 64;
+	constexpr int32_t MAX_BATCH_TILES = 64;
+	int32_t requests = 0;
+	int32_t tiles = 0;
+	while (!m_PendingRemoves.empty() && requests < MAX_BATCH_REQUESTS) {
+		const auto& pending = m_PendingRemoves.front();
+		if (requests > 0 && tiles + pending.touched > MAX_BATCH_TILES) break;
+		if (dtStatusFailed(m_TileCache->removeObstacle(pending.ref))) break;
+		tiles += pending.touched;
+		requests++;
+		m_PendingRemoves.pop_front();
+	}
+	while (!m_PendingAdds.empty() && requests < MAX_BATCH_REQUESTS) {
+		const auto [handle, index] = m_PendingAdds.front();
+		auto& piece = m_Obstacles.at(handle).at(index);
+		if (requests > 0 && tiles + piece.touched > MAX_BATCH_TILES) break;
+		dtObstacleRef ref = 0;
+		dtStatus status;
+		if (piece.shape.kind == dNavObstacleShape::eKind::CYLINDER) {
+			const float pos[3] = { piece.shape.center.x, piece.shape.center.y, piece.shape.center.z };
+			status = m_TileCache->addObstacle(pos, piece.shape.radius, piece.shape.height, &ref);
+		} else {
+			const float center[3] = { piece.shape.center.x, piece.shape.center.y, piece.shape.center.z };
+			const float half[3] = { piece.shape.halfExtents.x, piece.shape.halfExtents.y, piece.shape.halfExtents.z };
+			status = m_TileCache->addBoxObstacle(center, half, piece.shape.yaw, &ref);
+		}
+		if (dtStatusDetail(status, DT_BUFFER_TOO_SMALL)) break;
+		m_PendingAdds.pop_front();
+		if (dtStatusFailed(status)) {
+			static bool warned = false;
+			if (!warned) LOG("The navmesh tile cache has no room for more obstacles (max %i)", m_TileCache->getParams()->maxObstacles);
+			warned = true;
+			continue;
+		}
+		piece.ref = ref;
+		tiles += piece.touched;
+		requests++;
+	}
+	return requests > 0;
+}
+
+bool dNavMesh::UpdateTileCache(const int32_t maxTileBuilds) {
+	if (!m_TileCache) return true;
+	for (int32_t builds = 0; builds < maxTileBuilds; builds++) {
+		if (!m_TileCacheBusy) {
+			if (!SubmitObstacleBatch()) return true;
+			m_TileCacheBusy = true;
+		}
+		bool upToDate = false;
+		// Takes the batch on its first call, then rebuilds one tile a call
+		m_TileCache->update(0.0f, m_NavMesh, &upToDate);
+		if (upToDate) {
+			m_TileCacheBusy = false;
+			// Rebuilt tiles have new polygons with the plain flags: the doors, gates and quick builds on them close them again
+			RemapPolyUses();
+		}
+	}
+	return !m_TileCacheBusy && m_PendingAdds.empty() && m_PendingRemoves.empty();
+}
+
+void dNavMesh::FlushTileCache() {
+	while (!UpdateTileCache(std::numeric_limits<int32_t>::max())) {}
 }
 
 NiPoint3 dNavMesh::NearestPoint(const NiPoint3& location, const float halfExtent) const {
@@ -340,6 +649,7 @@ bool dNavMesh::InitCrowd(const int32_t maxAgents, const float maxAgentRadius) {
 }
 
 void dNavMesh::UpdateCrowd(const float deltaTime) {
+	UpdateTileCache();
 	if (m_Crowd && deltaTime > 0.0f) m_Crowd->update(deltaTime, nullptr);
 }
 
@@ -544,29 +854,160 @@ dNavFootprintPolys dNavMesh::FindFootprintPolys(const std::span<const dNavFootpr
 	return found;
 }
 
+void dNavMesh::ResolvePolyRef(const dNavPolyRef ref, std::vector<dNavPolyRef>& out, const int32_t depth) const {
+	// A polygon a tile rebuild replaced is known by the ones that took over its use (a few steps deep at most: refs
+	// are reused once their salt wraps, which must not loop)
+	const auto it = m_PolyAliases.find(ref);
+	if (it == m_PolyAliases.end() || depth >= 8) {
+		if (std::ranges::find(out, ref) == out.end()) out.push_back(ref);
+		return;
+	}
+	for (const auto target : it->second) ResolvePolyRef(target, out, depth + 1);
+}
+
+void dNavMesh::ApplyPolyUse(const dNavPolyRef ref, const PolyUse& polyUse) {
+	if (polyUse.lost) return;
+	PolyUseCounts total;
+	for (const auto& [origin, counts] : polyUse.origins) {
+		total.blockers += counts.blockers;
+		total.surfaces += counts.surfaces;
+		total.supports += counts.supports;
+	}
+	uint16_t newFlags = polyUse.baseFlags;
+	if (total.blockers > 0) newFlags |= dNavPolyFlags::BLOCKED;
+	if (total.surfaces > 0 && total.supports == 0) newFlags |= dNavPolyFlags::UNSUPPORTED;
+	m_NavMesh->setPolyFlags(static_cast<dtPolyRef>(ref), newFlags);
+}
+
+bool dNavMesh::ReadPolyOutline(const dNavPolyRef ref, PolyUse& polyUse) const {
+	const dtMeshTile* tile = nullptr;
+	const dtPoly* poly = nullptr;
+	if (dtStatusFailed(m_NavMesh->getTileAndPolyByRef(static_cast<dtPolyRef>(ref), &tile, &poly)) || poly->vertCount == 0) return false;
+	polyUse.vertCount = poly->vertCount;
+	dtVset(polyUse.middle, 0.0f, 0.0f, 0.0f);
+	for (uint8_t v = 0; v < poly->vertCount; v++) {
+		const float* const vert = &tile->verts[poly->verts[v] * 3];
+		dtVcopy(&polyUse.verts[v * 3], vert);
+		dtVadd(polyUse.middle, polyUse.middle, vert);
+	}
+	dtVscale(polyUse.middle, polyUse.middle, 1.0f / poly->vertCount);
+	return true;
+}
+
 void dNavMesh::ChangePolyUse(const std::span<const dNavPolyRef> polys, const eUse use, const bool add) {
 	if (!m_NavMesh) return;
-	for (const auto ref : polys) {
-		const auto polyRef = static_cast<dtPolyRef>(ref);
-		unsigned short flags = 0;
-		if (dtStatusFailed(m_NavMesh->getPolyFlags(polyRef, &flags))) continue;
+	std::vector<dNavPolyRef> resolved;
+	for (const auto given : polys) {
+		resolved.clear();
+		ResolvePolyRef(given, resolved);
+		for (const auto ref : resolved) {
+			auto it = m_PolyUses.find(ref);
+			if (it == m_PolyUses.end()) {
+				if (!add) continue;
+				unsigned short flags = 0;
+				if (dtStatusFailed(m_NavMesh->getPolyFlags(static_cast<dtPolyRef>(ref), &flags))) continue;
+				PolyUse polyUse{ .baseFlags = static_cast<uint16_t>(flags & ~dNavPolyFlags::EXCLUDED) };
+				// Its outline, to find the polygons that replace it when a tile cache rebuild changes its tile
+				ReadPolyOutline(ref, polyUse);
+				it = m_PolyUses.emplace(ref, polyUse).first;
+			}
+			auto& polyUse = it->second;
+			auto origin = polyUse.origins.find(given);
+			if (origin == polyUse.origins.end()) {
+				if (!add) continue;
+				origin = polyUse.origins.emplace(given, PolyUseCounts{}).first;
+			}
+			uint16_t& count = use == eUse::BLOCKER ? origin->second.blockers : use == eUse::SURFACE ? origin->second.surfaces : origin->second.supports;
+			if (add) count++;
+			else if (count > 0) count--;
+			if (origin->second.Empty()) polyUse.origins.erase(origin);
 
-		auto it = m_PolyUses.find(ref);
-		if (it == m_PolyUses.end()) {
-			if (!add) continue;
-			it = m_PolyUses.emplace(ref, PolyUse{ .baseFlags = static_cast<uint16_t>(flags & ~dNavPolyFlags::EXCLUDED) }).first;
+			ApplyPolyUse(ref, polyUse);
+			if (polyUse.origins.empty()) m_PolyUses.erase(it);
 		}
-		auto& polyUse = it->second;
-		uint16_t& count = use == eUse::BLOCKER ? polyUse.blockers : use == eUse::SURFACE ? polyUse.surfaces : polyUse.supports;
-		if (add) count++;
-		else if (count > 0) count--;
-
-		uint16_t newFlags = polyUse.baseFlags;
-		if (polyUse.blockers > 0) newFlags |= dNavPolyFlags::BLOCKED;
-		if (polyUse.surfaces > 0 && polyUse.supports == 0) newFlags |= dNavPolyFlags::UNSUPPORTED;
-		m_NavMesh->setPolyFlags(polyRef, newFlags);
-		if (polyUse.blockers == 0 && polyUse.surfaces == 0 && polyUse.supports == 0) m_PolyUses.erase(it);
 	}
+}
+
+void dNavMesh::RemapPolyUses() {
+	// Uses whose polygon a tile rebuild replaced (an obstacle added or removed in its tile)
+	std::vector<std::pair<dNavPolyRef, PolyUse>> stale;
+	for (auto it = m_PolyUses.begin(); it != m_PolyUses.end();) {
+		if (m_NavMesh->isValidPolyRef(static_cast<dtPolyRef>(it->first))) {
+			++it;
+			continue;
+		}
+		stale.emplace_back(it->first, it->second);
+		it = m_PolyUses.erase(it);
+	}
+	if (stale.empty()) return;
+
+	dtQueryFilter everything{};
+	everything.setIncludeFlags(0xffff);
+	everything.setExcludeFlags(0);
+	constexpr int32_t MAX_CANDIDATES = 256;
+	// How far above or below the old polygon a new one may lie and still be the same ground
+	constexpr float SAME_GROUND = 1.0f;
+	std::vector<dtPolyRef> candidates(MAX_CANDIDATES);
+	for (auto& [oldRef, polyUse] : stale) {
+		// The new polygons on the same ground: inside the old one's outline, or holding its middle (merged back)
+		float bmin[3];
+		float bmax[3];
+		dtVcopy(bmin, polyUse.middle);
+		dtVcopy(bmax, polyUse.middle);
+		for (uint8_t v = 0; v < polyUse.vertCount; v++) {
+			dtVmin(bmin, &polyUse.verts[v * 3]);
+			dtVmax(bmax, &polyUse.verts[v * 3]);
+		}
+		float center[3];
+		float extents[3];
+		dtVlerp(center, bmin, bmax, 0.5f);
+		dtVsub(extents, bmax, center);
+		extents[1] += SAME_GROUND;
+		int32_t count = 0;
+		m_NavQuery->queryPolygons(center, extents, &everything, candidates.data(), &count, MAX_CANDIDATES);
+
+		std::vector<dNavPolyRef> targets;
+		for (int32_t i = 0; i < count; i++) {
+			PolyUse candidate{};
+			if (!ReadPolyOutline(candidates[i], candidate)) continue;
+			if (std::abs(candidate.middle[1] - polyUse.middle[1]) > SAME_GROUND) continue;
+			if (dtPointInPolygon(candidate.middle, polyUse.verts, polyUse.vertCount) || dtPointInPolygon(polyUse.middle, candidate.verts, candidate.vertCount)) {
+				targets.push_back(candidates[i]);
+			}
+		}
+		if (targets.empty()) {
+			// An obstacle covers it: kept until a polygon is back there
+			polyUse.lost = true;
+			m_PolyUses.emplace(oldRef, polyUse);
+			continue;
+		}
+
+		// Whoever holds the old ref (or one it replaced) reaches the new ones through it
+		m_PolyAliases[oldRef] = targets;
+		for (const auto target : targets) {
+			auto it = m_PolyUses.find(target);
+			if (it == m_PolyUses.end()) {
+				PolyUse moved = polyUse;
+				unsigned short flags = 0;
+				m_NavMesh->getPolyFlags(static_cast<dtPolyRef>(target), &flags);
+				moved.baseFlags = static_cast<uint16_t>(flags & ~dNavPolyFlags::EXCLUDED);
+				moved.lost = false;
+				ReadPolyOutline(target, moved);
+				it = m_PolyUses.emplace(target, moved).first;
+			} else {
+				// One user's use reaches it once, however many of the old polygons it was on
+				for (const auto& [origin, counts] : polyUse.origins) it->second.origins.try_emplace(origin, counts);
+			}
+			ApplyPolyUse(target, it->second);
+		}
+	}
+
+	// Aliases that lead to no use any more are dropped
+	std::erase_if(m_PolyAliases, [this](const auto& alias) {
+		std::vector<dNavPolyRef> resolved;
+		ResolvePolyRef(alias.first, resolved);
+		return std::ranges::none_of(resolved, [this](const dNavPolyRef ref) { return m_PolyUses.contains(ref); });
+	});
 }
 
 void dNavMesh::AddPolyBlocker(const std::span<const dNavPolyRef> polys) { ChangePolyUse(polys, eUse::BLOCKER, true); }
@@ -578,7 +1019,18 @@ void dNavMesh::RemovePolySupport(const std::span<const dNavPolyRef> polys) { Cha
 
 uint16_t dNavMesh::GetPolyFlags(const dNavPolyRef poly) const {
 	unsigned short flags = 0;
-	if (!m_NavMesh || dtStatusFailed(m_NavMesh->getPolyFlags(static_cast<dtPolyRef>(poly), &flags))) return 0;
+	if (!m_NavMesh) return 0;
+	if (dtStatusFailed(m_NavMesh->getPolyFlags(static_cast<dtPolyRef>(poly), &flags))) {
+		// A polygon a tile rebuild replaced: the flags of what took its place
+		std::vector<dNavPolyRef> resolved;
+		ResolvePolyRef(poly, resolved);
+		if (resolved.size() == 1 && resolved.front() == poly) return 0;
+		uint16_t combined = 0;
+		for (const auto ref : resolved) {
+			if (dtStatusSucceed(m_NavMesh->getPolyFlags(static_cast<dtPolyRef>(ref), &flags))) combined |= flags;
+		}
+		return combined;
+	}
 	return flags;
 }
 

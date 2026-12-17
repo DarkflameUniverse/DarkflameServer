@@ -53,6 +53,7 @@ void SimplePhysicsComponent::LoadConfigData() {
 
 SimplePhysicsComponent::~SimplePhysicsComponent() {
 	ReleaseNavmesh();
+	RemoveNavmeshObstacle(m_NavmeshObstacle);
 }
 
 void SimplePhysicsComponent::SetNavmeshSolid(const bool solid) {
@@ -134,6 +135,19 @@ void SimplePhysicsComponent::ReleaseNavmesh() {
 	m_NavBlockedPlaced = false;
 	m_NavSurface.clear();
 	m_NavSupporting = false;
+}
+
+bool SimplePhysicsComponent::IsSpawnedBlocker(const Entity& entity, const uint32_t motionState) {
+	if (motionState != MOTION_TYPE_FIXED || entity.IsPlayer()) return false;
+	if (entity.GetSpawner() || entity.IsSceneObject() || entity.GetScene() != -1) return false;
+	for (const auto type : { eReplicaComponentType::DESTROYABLE, eReplicaComponentType::CONTROLLABLE_PHYSICS, eReplicaComponentType::MOVEMENT_AI, eReplicaComponentType::MOVING_PLATFORM, eReplicaComponentType::QUICK_BUILD }) {
+		if (entity.HasComponent(type)) return false;
+	}
+	return true;
+}
+
+void SimplePhysicsComponent::Startup() {
+	if (IsSpawnedBlocker(*m_Parent, m_PhysicsMotionState)) m_NavmeshObstacle = AddNavmeshObstacle(*m_Parent, m_Position, m_Rotation);
 }
 
 void SimplePhysicsComponent::Run(const float deltaTime) {

@@ -2,6 +2,7 @@
 #define PHYSICSFOOTPRINTS_H
 
 #include "dNavMesh.h"
+#include "dNavFootprints.h"
 #include "NiPoint3.h"
 #include "NiQuaternion.h"
 
@@ -12,28 +13,18 @@
 
 /**
  * The upright shapes the collision of a physics asset stands in, measured from the client's collision files: up to
- * three boxes turned about the vertical axis, or a cylinder. Used where the navmesh needs to know what an object
- * covers (doors, gates, quick builds, moving platforms); kept to the assets of objects with simple physics and a
- * quick build or moving platform component.
+ * three boxes turned about the vertical axis, or a cylinder. They come from the footprints file the zone's navmesh
+ * loads with (dpWorld::GetFootprints, footprints.sqlite); without it no asset has shapes.
  */
 namespace PhysicsFootprints {
-	struct Shape {
-		enum class eKind : uint8_t { BOX, CYLINDER };
-		eKind kind = eKind::BOX;
-		// A box's center, a cylinder's bottom center, in the asset's own space
-		NiPoint3 center{};
-		// A box's half size along its own axes
-		NiPoint3 halfExtents{};
-		// A box's turn about the vertical axis, in radians: its x axis is (cos yaw, 0, -sin yaw)
-		float yaw = 0.0f;
-		float radius = 0.0f;
-		float height = 0.0f;
-	};
+	// A box's center or a cylinder's bottom center, a box's half size and turn (its x axis is (cos yaw, 0, -sin yaw)),
+	// a cylinder's radius and height, in the asset's own space
+	using Shape = dNavObstacleShape;
 
-	// A physics asset's name as the table keys it: lower case, '/' between folders, no doubled or leading '/'
+	// A physics asset's name as the footprints key it: lower case, '/' between folders, no doubled or leading '/'
 	[[nodiscard]] std::string AssetKey(std::string_view physicsAsset);
 
-	// The shapes of a physics asset (any spelling of its name), none when it isn't in the table
+	// The shapes of a physics asset (any spelling of its name), none when the footprints don't have it
 	[[nodiscard]] std::span<const Shape> Get(std::string_view physicsAsset);
 
 	/**

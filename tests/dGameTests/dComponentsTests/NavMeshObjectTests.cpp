@@ -15,6 +15,7 @@
 #include "MovingPlatformComponent.h"
 #include "NavMeshTestUtils.h"
 #include "PhysicsFootprints.h"
+#include "dNavFootprints.h"
 #include "QuickBuildComponent.h"
 #include "SimplePhysicsComponent.h"
 
@@ -75,6 +76,11 @@ protected:
 		AddSimplePhysics(GAP_PLATFORM_LOT, GAP_PLATFORM_PHYSICS, GAP_PLATFORM_ASSET);
 		AddSimplePhysics(GATE_LOT, GATE_PHYSICS, WALL_ASSET);
 		AddSimplePhysics(UNKNOWN_LOT, UNKNOWN_PHYSICS, "env\\not_a_known_asset.hkx");
+		// The shapes the footprints file has for the wall and the platform
+		auto footprints = std::make_unique<dNavFootprints>();
+		footprints->AddAsset(WALL_ASSET, { dNavObstacleShape::Box(NiPoint3{ 0.0f, 3.84f, 0.0f }, NiPoint3{ 6.4f, 3.84f, 0.4859f }, 0.0f) });
+		footprints->AddAsset(GAP_PLATFORM_ASSET, { dNavObstacleShape::Box(NiPoint3{ -0.0014f, 0.7512f, -0.0281f }, NiPoint3{ 7.2227f, 0.5974f, 12.8535f }, 0.0f) });
+		dpWorld::SetFootprints(std::move(footprints));
 		navMesh = new dNavMesh(NavMeshTestUtils::MakeStripMesh());
 		navMesh->InitCrowd();
 		dpWorld::SetNavMesh(navMesh);

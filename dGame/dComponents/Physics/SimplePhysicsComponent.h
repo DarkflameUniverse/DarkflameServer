@@ -54,7 +54,18 @@ public:
 	SimplePhysicsComponent(Entity* parent, const int32_t componentID);
 
 	void LoadConfigData() override;
+	// A fixed solid object spawned at run time cuts its footprint out of the navmesh while it stands
+	void Startup() override;
 	~SimplePhysicsComponent() override;
+
+	/**
+	 * Whether this object is a blocker the navmesh doesn't have: fixed, spawned at run time (not placed in a scene
+	 * or made by a spawner, which the navmesh is built with), and not a smashable, moving platform, quick build or
+	 * walker (those cut it themselves or not at all).
+	 */
+	[[nodiscard]] static bool IsSpawnedBlocker(const Entity& entity, uint32_t motionState);
+	// The navmesh obstacle it stands as (0: none)
+	uint32_t GetNavmeshObstacle() const { return m_NavmeshObstacle; }
 
 	void Run(const float deltaTime) override;
 
@@ -155,6 +166,9 @@ private:
 	 * The current physics motion state
 	 */
 	uint32_t m_PhysicsMotionState = MOTION_TYPE_FIXED;
+
+	// The navmesh obstacle a spawned blocker stands as (IsSpawnedBlocker)
+	uint32_t m_NavmeshObstacle = 0;
 
 	bool m_DirtyPhysicsMotionState = true;
 
