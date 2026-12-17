@@ -108,16 +108,22 @@ void dNavMesh::LoadNavmesh(const std::filesystem::path& directory, const eTileCa
 		}
 	}
 
-	struct FPClose {
-		FILE* fp{};
-		~FPClose() { if (fp) fclose(fp); }
-	} fp;
-
 	std::string path = (directory / (std::to_string(m_ZoneId) + ".bin")).string();
 
 	if (!BinaryIO::DoesFileExist(path)) {
 		return;
 	}
+
+	// Master watches the files a world loaded (docs/WorldHotReload.md); a broken one too, so fixing it reloads the world
+	ZoneFileLog::RecordFile(ZoneFileLog::eKind::NAVMESH, path);
+	m_NavMesh = ReadFile(path);
+}
+
+dtNavMesh* dNavMesh::ReadFile(const std::string& path) {
+	struct FPClose {
+		FILE* fp{};
+		~FPClose() { if (fp) fclose(fp); }
+	} fp;
 
 #ifdef _WIN32
 	fopen_s(&fp.fp, path.c_str(), "rb");
@@ -129,41 +135,42 @@ void dNavMesh::LoadNavmesh(const std::filesystem::path& directory, const eTileCa
 #endif
 
 	if (!fp.fp) {
-		return;
+		return nullptr;
 	}
-	// Master watches the files a world loaded (docs/WorldHotReload.md); a broken one too, so fixing it reloads the world
-	ZoneFileLog::RecordFile(ZoneFileLog::eKind::NAVMESH, path);
-
 	// Read header.
 	NavMeshSetHeader header;
 	size_t readLen = fread(&header, sizeof(NavMeshSetHeader), 1, fp.fp);
 	if (readLen != 1) {
-		return;
+		return nullptr;
 	}
 
 	if (header.magic != NAVMESHSET_MAGIC) {
-		return;
+		return nullptr;
 	}
 
 	if (header.version != NAVMESHSET_VERSION) {
-		return;
+		return nullptr;
 	}
 
 	dtNavMesh* mesh = dtAllocNavMesh();
 	if (!mesh) {
-		return;
+		return nullptr;
 	}
 
 	dtStatus status = mesh->init(&header.params);
 	if (dtStatusFailed(status)) {
-		return;
+		dtFreeNavMesh(mesh);
+		return nullptr;
 	}
 
 	// Read tiles.
 	for (int i = 0; i < header.numTiles; ++i) {
 		NavMeshTileHeader tileHeader;
 		readLen = fread(&tileHeader, sizeof(tileHeader), 1, fp.fp);
-		if (readLen != 1) return;
+		if (readLen != 1) {
+			dtFreeNavMesh(mesh);
+			return nullptr;
+		}
 
 		if (!tileHeader.tileRef || !tileHeader.dataSize)
 			break;
@@ -174,13 +181,29 @@ void dNavMesh::LoadNavmesh(const std::filesystem::path& directory, const eTileCa
 		readLen = fread(data, tileHeader.dataSize, 1, fp.fp);
 		if (readLen != 1) {
 			dtFree(data);
-			return;
+			dtFreeNavMesh(mesh);
+			return nullptr;
 		}
 
 		mesh->addTile(data, tileHeader.dataSize, DT_TILE_FREE_DATA, tileHeader.tileRef, 0);
 	}
 
-	m_NavMesh = mesh;
+	return mesh;
+}
+
+std::optional<float> dNavMesh::GetGroundHeight(const NiPoint3& location, const float halfExtentsHeight) const {
+	if (!m_NavMesh || !m_NavQuery) return std::nullopt;
+
+	const float pos[3] = { location.x, location.y, location.z };
+	// A narrow column: only polygons over or under the point itself
+	const float extents[3] = { 0.5f, halfExtentsHeight, 0.5f };
+	const auto filter = PathFilter();
+	dtPolyRef ref = 0;
+	float nearest[3]{};
+	if (dtStatusFailed(m_NavQuery->findNearestPoly(pos, extents, &filter, &ref, nearest)) || ref == 0) return std::nullopt;
+	float height = 0.0f;
+	if (dtStatusFailed(m_NavQuery->getPolyHeight(ref, pos, &height))) return std::nullopt;
+	return height;
 }
 
 bool dNavMesh::LoadTileCache(const std::filesystem::path& path) {

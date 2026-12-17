@@ -4,7 +4,9 @@
 #include <deque>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <span>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -92,6 +94,8 @@ public:
 	dNavMesh(uint32_t zoneId, const std::filesystem::path& directory, eTileCacheMode mode);
 	// Takes a mesh built elsewhere (tests)
 	explicit dNavMesh(dtNavMesh* mesh);
+	// Reads a navmesh file; nullptr when it is missing or broken
+	static dtNavMesh* ReadFile(const std::string& path);
 	~dNavMesh();
 
 	// The zone's crowd: the objects moving on this navmesh avoid each other. Without a loaded navmesh there is none.
@@ -131,6 +135,9 @@ public:
 	 * @return float The height at the point. If the point is not on the navmesh, the height of the point is returned.
 	 */
 	float GetHeightAtPoint(const NiPoint3& location, const float halfExtentsHeight = 32.0f) const;
+	// The height of the walkable ground straight under or over the point (the surface nearest it within
+	// halfExtentsHeight); nothing when no navmesh polygon lies there
+	std::optional<float> GetGroundHeight(const NiPoint3& location, float halfExtentsHeight) const;
 	std::vector<NiPoint3> GetPath(const NiPoint3& startPos, const NiPoint3& endPos, float speed = 10.0f);
 	NiPoint3 NearestPoint(const NiPoint3& location, const float halfExtent = 32.0f) const;
 	bool IsNavmeshLoaded() const { return m_NavMesh != nullptr; }
