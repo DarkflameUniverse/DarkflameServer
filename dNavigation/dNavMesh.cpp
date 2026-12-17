@@ -483,7 +483,12 @@ bool dNavMesh::UpdateTileCache(const int32_t maxTileBuilds) {
 		}
 		bool upToDate = false;
 		// Takes the batch on its first call, then rebuilds one tile a call
-		m_TileCache->update(0.0f, m_NavMesh, &upToDate);
+		const auto status = m_TileCache->update(0.0f, m_NavMesh, &upToDate);
+		// A tile that fails to rebuild (a layer cut into more regions than the builder takes) keeps its old polygons
+		if (dtStatusFailed(status)) {
+			m_FailedTileRebuilds++;
+			LOG("A navmesh tile of zone %u failed to rebuild for its obstacles (status 0x%08x), its old polygons are kept", m_ZoneId, status);
+		}
 		if (upToDate) {
 			m_TileCacheBusy = false;
 			// Rebuilt tiles have new polygons with the plain flags: the doors, gates and quick builds on them close them again

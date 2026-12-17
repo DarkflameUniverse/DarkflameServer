@@ -194,6 +194,8 @@ public:
 	bool UpdateTileCache(int32_t maxTileBuilds = TILE_BUILDS_PER_UPDATE);
 	// Does every queued obstacle change now (load, tests)
 	void FlushTileCache();
+	// Tile rebuilds that failed (logged), each leaving its tile as it was
+	int32_t GetFailedTileRebuilds() const { return m_FailedTileRebuilds; }
 
 	// How long loading took and the tile cache's size (logged on load)
 	struct LoadStats {
@@ -274,4 +276,5 @@ private:
 	std::deque<PendingRemove> m_PendingRemoves;
 	// A batch is with the tile cache and not all its tiles are rebuilt
 	bool m_TileCacheBusy = false;
+	int32_t m_FailedTileRebuilds = 0;
 };

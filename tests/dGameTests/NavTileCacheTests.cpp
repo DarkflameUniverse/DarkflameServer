@@ -348,6 +348,59 @@ TEST(NavTileCacheRegionsTest, ARegionWithMoreThanSixteenNeighboursFailsTheBuild)
 	EXPECT_TRUE(dtStatusDetail(many, DT_BUFFER_TOO_SMALL));
 }
 
+TEST_F(NavTileCacheTest, ATileThatFailsToRebuildKeepsItsOldPolygons) {
+	TestTempDir dir("tilecache");
+	// Obstacles grown by next to nothing, so a thin one cuts a single cell
+	auto set = NavTileCacheTestUtils::BuildFlatSet();
+	set.header.cacheParams.walkableRadius = 0.01f;
+	NavTileCacheTestUtils::WriteSet(set, dir.Path() / (std::to_string(ZONE) + ".tcbin"));
+	auto navMesh = std::make_unique<dNavMesh>(ZONE, dir.Path(), dNavMesh::eTileCacheMode::WHEN_PRESENT);
+	ASSERT_TRUE(navMesh->HasTileCache());
+
+	// Two combs across the middle tile (x and z -4.8 to 4.8): rows of 16 one cell posts 0.6 apart at z -2 and 2. A tile
+	// cache layer is 32 cells wide, so a comb has 16 teeth; the ground between the combs is one region touching all 32
+	const NiPoint3 post{ 0.15f, 0.0f, -2.0f };
+	const NiPoint3 between{ 0.15f, 0.0f, 0.0f };
+	ASSERT_TRUE(IsWalkable(*navMesh, post));
+	const auto before = navMesh->FindPoly(post);
+	const auto beforeBetween = navMesh->FindPoly(between);
+	ASSERT_NE(before, 0u);
+	std::vector<dNavFootprint> posts;
+	for (const float z : { -2.0f, 2.0f }) {
+		for (int32_t i = -8; i < 8; i++) posts.push_back(Box(NiPoint3{ 0.6f * i, 1.0f, z }, NiPoint3{ 0.02f, 1.0f, 0.7f }, 0.0f));
+	}
+	const auto combs = navMesh->AddObstacle(posts);
+	ASSERT_NE(combs, 0u);
+	// And a crate in another tile
+	const NiPoint3 crateAt{ -20.0f, 0.0f, -20.0f };
+	const auto crate = navMesh->AddObstacle(One(Cylinder(crateAt, 1.0f, 1.0f)));
+	navMesh->FlushTileCache();
+
+	// The middle tile's rebuild failed and was logged; it still has its old polygons, uncut
+	EXPECT_EQ(navMesh->GetFailedTileRebuilds(), 1);
+	EXPECT_TRUE(IsWalkable(*navMesh, post));
+	EXPECT_EQ(navMesh->FindPoly(post), before);
+	EXPECT_EQ(navMesh->FindPoly(between), beforeBetween);
+	// The other tile was rebuilt
+	EXPECT_FALSE(IsWalkable(*navMesh, crateAt));
+
+	// Without one comb the tile rebuilds fine, with the other comb cut
+	navMesh->RemoveObstacle(combs);
+	posts.resize(16);
+	const auto comb = navMesh->AddObstacle(posts);
+	navMesh->FlushTileCache();
+	EXPECT_EQ(navMesh->GetFailedTileRebuilds(), 1);
+	EXPECT_FALSE(IsWalkable(*navMesh, post));
+	EXPECT_NE(navMesh->FindPoly(between), beforeBetween);
+
+	navMesh->RemoveObstacle(comb);
+	navMesh->RemoveObstacle(crate);
+	navMesh->FlushTileCache();
+	EXPECT_EQ(navMesh->GetFailedTileRebuilds(), 1);
+	EXPECT_TRUE(IsWalkable(*navMesh, post));
+	EXPECT_TRUE(IsWalkable(*navMesh, crateAt));
+}
+
 // Footprints: placing an asset's shapes with an object
 
 TEST_F(NavFootprintsTest, AssetNamesAreNormalized) {
