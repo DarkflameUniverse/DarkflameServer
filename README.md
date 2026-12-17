@@ -295,6 +295,11 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   standing crate and through the spot once it is smashed, until it respawns. Footprints come from
   `navmeshes/footprints.sqlite` (`navmesh_footprints_path`), which replaces card 156's built-in table; the blocked flags
   of closed doors and walls survive a tile rebuild. `navmesh_obstacles=0`, or no `.tcbin`, loads the `.bin` as before.
+* **Recast tile cache neighbour bound (2026-12-17):** the build compiles a patched copy of Recast's
+  `DetourTileCacheBuilder.cpp` (`thirdparty/patches/`, applied at configure time; the submodule stays untouched) so a
+  tile cache region with more than 16 neighbours fails its build instead of overrunning the neighbour list (upstream
+  recastnavigation issue 452 area, not fixed there). A tile that fails to rebuild for its obstacles keeps its old
+  polygons and is logged.
 * **Property paths on the ground (2026-12-17):** a property path whose points sit more than 3 units off the zone's
   navmesh ground is moved onto it for building bounds; the stock property paths are already on the ground and stay
   as they are.
