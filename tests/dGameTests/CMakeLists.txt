@@ -36,6 +36,7 @@ set(DGAMETEST_SOURCES
 	"ScriptConversion12cTests.cpp"
 	"ScriptConversion12dTests.cpp"
 	"ScriptConversion12eTests.cpp"
+	"DLUVanityZoneTransferTests.cpp"
 	"ScriptConversion12fTests.cpp"
 	"ScriptConversion12fBaseTests.cpp"
 	"SaveLocationTests.cpp"
