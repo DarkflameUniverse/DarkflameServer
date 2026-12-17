@@ -290,6 +290,22 @@ locally. See [docs/UgcServer.md](docs/UgcServer.md).
   player and put them back.
 * **Closed doors and walls block the navmesh (card 156, 2026-12-16):** navmesh polygons under a closed door, gate,
   jail wall or unbuilt quick-build wall are flagged blocked, so enemies path around them until they open.
+* **Runtime navmesh obstacles (card 158, 2026-12-17):** a zone with a Detour TileCache set (`<zone>.tcbin` next to
+  `<zone>.bin`) loads it, and solid smashables and spawned blockers cut their footprint into it: enemies path around a
+  standing crate and through the spot once it is smashed, until it respawns. Footprints come from
+  `navmeshes/footprints.sqlite` (`navmesh_footprints_path`), which replaces card 156's built-in table; the blocked flags
+  of closed doors and walls survive a tile rebuild. `navmesh_obstacles=0`, or no `.tcbin`, loads the `.bin` as before.
+* **Property paths on the ground (2026-12-17):** a property path whose points sit more than 3 units off the zone's
+  navmesh ground is moved onto it for building bounds; the stock property paths are already on the ground and stay
+  as they are.
+* **Generic property zone script (2026-12-17):** `scripts\02_server\DLU\L_ZONE_DLU_PROPERTY.lua`, for property zones
+  the original game has no zone script for: claiming takes the vendor plaque (group `PropertyVendor`) down and shows
+  the management plaque, as the stock property zones do, with no zone missions, maelstrom or spawners. A zone uses it
+  through its ZoneTable script; no shipped zone does.
+* **Vanity zone signs (2026-12-17):** a vanity object with `custom_script_server=scripts\02_server\DLU\DLUVanityZoneTransfer.lua`
+  sends the player who uses it to the zone in its `zoneID` (or `transferZoneID`) config after a short teleport effect.
+* **Saved position on login (2026-12-17):** tests cover that logging in keeps the saved position in its own zone and
+  uses the spawn point when the save is from another zone.
 * **Spaces in the server folder (issue 815, 2026-12-15):** the server builds and starts from a folder with spaces in
   its path (on Windows master now quotes the paths of the servers it starts).
 * **NS concert stage steps move (issue 760, 2026-12-15):** when all four stage quick builds match, the two platforms up to
