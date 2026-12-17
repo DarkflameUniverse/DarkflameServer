@@ -1,5 +1,6 @@
 // A property's boundary path sits on the ground: the client's build ceiling is the path's lowest point plus
 // maxBuildHeight, so the server moves each point to the navmesh ground under it before sending it
+#include "GameDependencies.h"
 #include <gtest/gtest.h>
 
 #include "NavMeshTestUtils.h"
@@ -109,7 +110,14 @@ TEST(PropertyPathGround, GroundPathOnANavMesh) {
 // Every PropertyTemplate path against its zone's real navmesh, when both are around: DLU_NAVMESH_DIR is a navmeshes
 // folder and DLU_CDSERVER_SQLITE a CDServer.sqlite (default: the source tree's build/resServer/CDServer.sqlite).
 // The stock plots are drawn on the ground, so grounding them must not move them (more than the navmesh's own error).
-TEST(PropertyPathGround, StockPathsAlreadyOnTheGround) {
+// Loading a zone's navmesh logs, as a world does
+class PropertyPathGroundZones : public GameDependenciesTest {
+protected:
+	void SetUp() override { SetUpDependencies(); }
+	void TearDown() override { TearDownDependencies(); }
+};
+
+TEST_F(PropertyPathGroundZones, StockPathsAlreadyOnTheGround) {
 	const char* dir = std::getenv("DLU_NAVMESH_DIR");
 	if (!dir) GTEST_SKIP() << "Set DLU_NAVMESH_DIR to a navmeshes folder";
 	std::string sqlitePath = std::string(PROJECT_SOURCE_DIR) + "/build/resServer/CDServer.sqlite";
@@ -131,7 +139,8 @@ TEST(PropertyPathGround, StockPathsAlreadyOnTheGround) {
 		const auto file = std::filesystem::path(dir) / (std::to_string(mapId) + ".bin");
 		if (!std::filesystem::exists(file)) continue;
 		auto& mesh = meshes[mapId];
-		if (!mesh) mesh = std::make_unique<dNavMesh>(dNavMesh::ReadFile(file.string()));
+		// As a world loads it: the tile cache set when there is one, else the plain navmesh
+		if (!mesh) mesh = std::make_unique<dNavMesh>(mapId, std::filesystem::path(dir), dNavMesh::eTileCacheMode::WHEN_PRESENT);
 		if (!mesh->IsNavmeshLoaded()) continue;
 
 		std::vector<float> values;
@@ -168,4 +177,43 @@ TEST(PropertyPathGround, StockPathsAlreadyOnTheGround) {
 			for (size_t i = 0; i < path.size(); i++) EXPECT_EQ(grounded[i].y, path[i].y) << "template " << id << " map " << mapId;
 		}
 	}
+}
+
+// The ground query works on a zone's tile cache set as on its plain navmesh (DLU_TCBIN_DIR: a folder with both, e.g.
+// 1100.bin and 1100.tcbin): every height it gives is a surface there (asking again just above it gives it back). The
+// two are separate bakes, so how often they agree is only printed.
+TEST_F(PropertyPathGroundZones, TileCacheGroundQuery) {
+	const char* dir = std::getenv("DLU_TCBIN_DIR");
+	if (!dir) GTEST_SKIP() << "Set DLU_TCBIN_DIR to a navmeshes folder with .tcbin sets";
+	size_t zones = 0;
+	for (const uint32_t zone : { 1100u, 1200u, 1400u }) {
+		const std::filesystem::path folder(dir);
+		if (!std::filesystem::exists(folder / (std::to_string(zone) + ".tcbin"))) continue;
+		dNavMesh plain(dNavMesh::ReadFile((folder / (std::to_string(zone) + ".bin")).string()));
+		dNavMesh tiled(zone, folder, dNavMesh::eTileCacheMode::WHEN_PRESENT);
+		if (!tiled.IsNavmeshLoaded()) continue;
+		zones++;
+		size_t found = 0;
+		size_t surface = 0;
+		size_t both = 0;
+		size_t agree = 0;
+		for (float x = -1000.0f; x <= 1000.0f; x += 25.0f) {
+			for (float z = -1000.0f; z <= 1000.0f; z += 25.0f) {
+				const auto ground = tiled.GetGroundHeight({ x, 300.0f, z }, 1000.0f);
+				if (!ground) continue;
+				found++;
+				const auto again = tiled.GetGroundHeight({ x, ground.value() + 0.5f, z }, 2.0f);
+				if (again && std::fabs(again.value() - ground.value()) <= 0.5f) surface++;
+				if (const auto other = plain.GetGroundHeight({ x, 300.0f, z }, 1000.0f)) {
+					both++;
+					if (std::fabs(other.value() - ground.value()) <= PropertyBounds::GROUND_TOLERANCE) agree++;
+				}
+			}
+		}
+		std::cout << "zone " << zone << ": tile cache ground at " << found << " points, " << surface << " confirmed; " << both
+			<< " with ground on the plain navmesh too, " << agree << " within " << PropertyBounds::GROUND_TOLERANCE << std::endl;
+		EXPECT_GT(found, 0u) << zone;
+		EXPECT_EQ(surface, found) << zone;
+	}
+	if (zones == 0) GTEST_SKIP() << "No zone with a .tcbin in " << dir;
 }
