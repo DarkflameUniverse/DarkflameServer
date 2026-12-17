@@ -16,5 +16,5 @@ target_include_directories(dPhysics PUBLIC "."
 	"${PROJECT_SOURCE_DIR}/dCommon/dEnums"
 )
 target_link_libraries(dPhysics
-	PUBLIC Recast DetourCrowd Detour glm::glm
+	PUBLIC Recast DetourCrowd DetourTileCache Detour glm::glm
 	INTERFACE dNavigation dCommon)

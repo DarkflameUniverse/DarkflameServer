@@ -1,11 +1,15 @@
 #pragma once
 
 #include <cstdint>
+#include <deque>
+#include <filesystem>
+#include <memory>
 #include <span>
 #include <unordered_map>
 #include <vector>
 
 #include "NiPoint3.h"
+#include "dNavFootprints.h"
 
 class rcHeightfield;
 class rcCompactHeightfield;
@@ -17,6 +21,14 @@ class dtNavMesh;
 class dtNavMeshQuery;
 class dtCrowd;
 class rcContext;
+class dtTileCache;
+struct dtTileCacheParams;
+
+namespace dNavTileCache {
+	struct FastLzCompressor;
+	struct LinearAllocator;
+	struct MeshProcess;
+}
 
 // What a crowd agent is made with: its size from the object's physics, its speeds from its movement
 struct dNavAgentParams {
@@ -66,7 +78,18 @@ struct dNavFootprintPolys {
 
 class dNavMesh {
 public:
-	dNavMesh(uint32_t zoneId);
+	// Whether a zone's tile cache set (<zone>.tcbin) is loaded in place of its plain navmesh (<zone>.bin)
+	enum class eTileCacheMode : uint8_t {
+		// When the set is there (navmesh_obstacles 1, the default)
+		WHEN_PRESENT,
+		// Never: always the plain navmesh, with no obstacles (navmesh_obstacles 0)
+		OFF,
+	};
+
+	// The zone's navmesh from the server's navmeshes folder
+	explicit dNavMesh(uint32_t zoneId, eTileCacheMode mode = eTileCacheMode::WHEN_PRESENT);
+	// The zone's navmesh from this folder
+	dNavMesh(uint32_t zoneId, const std::filesystem::path& directory, eTileCacheMode mode);
 	// Takes a mesh built elsewhere (tests)
 	explicit dNavMesh(dtNavMesh* mesh);
 	~dNavMesh();
@@ -78,7 +101,8 @@ public:
 	bool HasCrowd() const { return m_Crowd != nullptr; }
 	// Tells this crowd from earlier ones (0: none), so an agent index is never used in a crowd it is not in
 	uint32_t GetCrowdId() const { return m_CrowdId; }
-	// Moves every agent one step (the zone's update, before the objects read their agents)
+	// Rebuilds the tiles queued obstacle changes touch (UpdateTileCache), then moves every agent one step (the zone's
+	// update, before the objects read their agents)
 	void UpdateCrowd(float deltaTime);
 	int32_t GetCrowdAgentCount() const;
 
@@ -140,8 +164,46 @@ public:
 	// The polygon nearest the point (within the paths' reach), open or not; 0 when there is none
 	dNavPolyRef FindPoly(const NiPoint3& location, float halfExtent = 32.0f) const;
 
+	/**
+	 * Obstacles: with a tile cache set loaded, an object that comes and goes (a smashable, a moving platform, a
+	 * blocker spawned at run time) cuts its shapes out of the navmesh while it stands, so the paths and the crowd go
+	 * round it. Each shape is grown by the agent radius the layers were eroded with, and lowered by the climb height so
+	 * it reaches the floor it stands on. The tiles are rebuilt a few at a time in UpdateCrowd.
+	 */
+	bool HasTileCache() const { return m_TileCache != nullptr; }
+	const dtTileCacheParams* GetTileCacheParams() const;
+	// The obstacle footprints of the physics assets, loaded with LoadFootprints
+	const dNavFootprints* GetFootprints() const { return m_Footprints.get(); }
+	bool LoadFootprints(const std::filesystem::path& path);
+	void SetFootprints(std::unique_ptr<dNavFootprints> footprints) { m_Footprints = std::move(footprints); }
+
+	// Cuts these shapes out until RemoveObstacle; 0 (nothing) without a tile cache or shapes. Handles are never reused.
+	uint32_t AddObstacle(const std::vector<dNavObstacleShape>& shapes);
+	// Puts the area back (0 and unknown handles do nothing)
+	void RemoveObstacle(uint32_t handle);
+	// Obstacles added and not removed
+	size_t GetObstacleCount() const { return m_Obstacles.size(); }
+	// Tile cache obstacles the obstacles are made of (big ones are split so each touches few enough tiles)
+	size_t GetObstaclePieceCount(uint32_t handle) const;
+
+	// Tile rebuilds per UpdateCrowd
+	static constexpr int32_t TILE_BUILDS_PER_UPDATE = 32;
+	// Hands queued obstacle changes to the tile cache and rebuilds up to maxTileBuilds tiles; true when all are done
+	bool UpdateTileCache(int32_t maxTileBuilds = TILE_BUILDS_PER_UPDATE);
+	// Does every queued obstacle change now (load, tests)
+	void FlushTileCache();
+
+	// How long loading took and the tile cache's size (logged on load)
+	struct LoadStats {
+		double seconds = 0.0;
+		int32_t layers = 0;
+		size_t compressedBytes = 0;
+	};
+	const LoadStats& GetLoadStats() const { return m_LoadStats; }
+
 private:
-	void LoadNavmesh();
+	void LoadNavmesh(const std::filesystem::path& directory, eTileCacheMode mode);
+	bool LoadTileCache(const std::filesystem::path& path);
 	void InitQuery();
 
 	struct PolyUse {
@@ -156,6 +218,21 @@ private:
 	uint32_t m_Id = 0;
 	std::unordered_map<dNavPolyRef, PolyUse> m_PolyUses;
 
+	struct ObstaclePiece {
+		dNavObstacleShape shape;
+		uint32_t ref = 0; // the tile cache's obstacle ref once handed to it
+		int32_t touched = 0; // tiles (layers) it touches
+	};
+	struct PendingRemove {
+		uint32_t ref = 0;
+		int32_t touched = 0;
+	};
+	// Splits a shape until each piece touches at most DT_MAX_TOUCHED_TILES layers
+	void SplitObstacle(const dNavObstacleShape& shape, int32_t depth, std::vector<ObstaclePiece>& out) const;
+	int32_t CountTouchedTiles(const dNavObstacleShape& shape, int32_t* columns = nullptr) const;
+	// Hands the tile cache as many queued changes as it can take in one go; false when there were none
+	bool SubmitObstacleBatch();
+
 	uint32_t m_ZoneId;
 
 	dtNavMesh* m_NavMesh = nullptr;
@@ -164,4 +241,18 @@ private:
 	float m_CrowdMaxRadius = CROWD_MAX_AGENT_RADIUS;
 	uint32_t m_CrowdId = 0;
 	uint8_t m_NavMeshDrawFlags;
+
+	dtTileCache* m_TileCache = nullptr;
+	std::unique_ptr<dNavTileCache::FastLzCompressor> m_TileCacheCompressor;
+	std::unique_ptr<dNavTileCache::LinearAllocator> m_TileCacheAllocator;
+	std::unique_ptr<dNavTileCache::MeshProcess> m_TileCacheMeshProcess;
+	std::unique_ptr<dNavFootprints> m_Footprints;
+	LoadStats m_LoadStats;
+
+	std::unordered_map<uint32_t, std::vector<ObstaclePiece>> m_Obstacles;
+	// Pieces not yet handed to the tile cache (handle, piece index), and obstacles to take out of it
+	std::deque<std::pair<uint32_t, uint32_t>> m_PendingAdds;
+	std::deque<PendingRemove> m_PendingRemoves;
+	// A batch is with the tile cache and not all its tiles are rebuilt
+	bool m_TileCacheBusy = false;
 };

@@ -13,11 +13,17 @@
 #include "DetourExtensions.h"
 #include "ZoneFileLog.h"
 #include "DetourCrowd.h"
+#include "dNavTileCache.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <fstream>
+#include <limits>
 
 namespace {
+	// The scratch memory a tile cache tile is built in
+	constexpr size_t TILE_BUILD_MEMORY = 1024 * 1024;
 	// How far from the navmesh a point may be to still find it (the paths use the same)
 	constexpr float NAVMESH_SEARCH_EXTENT = 32.0f;
 	// How strongly agents keep apart
@@ -53,14 +59,17 @@ namespace {
 	}
 }
 
-dNavMesh::dNavMesh(uint32_t zoneId) {
+dNavMesh::dNavMesh(const uint32_t zoneId, const eTileCacheMode mode)
+	: dNavMesh(zoneId, BinaryPathFinder::GetBinaryDir() / "navmeshes", mode) {
+}
+
+dNavMesh::dNavMesh(const uint32_t zoneId, const std::filesystem::path& directory, const eTileCacheMode mode) {
 	m_ZoneId = zoneId;
 
-	this->LoadNavmesh();
+	this->LoadNavmesh(directory, mode);
 
 	if (m_NavMesh) {
 		InitQuery();
-
 		LOG("Navmesh loaded successfully!");
 	} else {
 		LOG("Navmesh loading failed (This may be intended).");
@@ -82,20 +91,29 @@ void dNavMesh::InitQuery() {
 dNavMesh::~dNavMesh() {
 	// Clean up Recast information
 
-	// The crowd uses the mesh: it goes first
+	// The crowd uses the mesh: it goes first; the tile cache builds into the mesh: it goes before it
 	if (m_Crowd) dtFreeCrowd(m_Crowd);
+	if (m_TileCache) dtFreeTileCache(m_TileCache);
 	if (m_NavMesh) dtFreeNavMesh(m_NavMesh);
 	if (m_NavQuery) dtFreeNavMeshQuery(m_NavQuery);
 }
 
+void dNavMesh::LoadNavmesh(const std::filesystem::path& directory, const eTileCacheMode mode) {
+	// The tile cache set next to the plain navmesh, when there is one
+	if (mode == eTileCacheMode::WHEN_PRESENT) {
+		const auto tileCachePath = directory / (std::to_string(m_ZoneId) + ".tcbin");
+		if (BinaryIO::DoesFileExist(tileCachePath.string())) {
+			if (LoadTileCache(tileCachePath)) return;
+			LOG("Couldn't load the navmesh tile cache %s, using the plain navmesh", tileCachePath.string().c_str());
+		}
+	}
 
-void dNavMesh::LoadNavmesh() {
 	struct FPClose {
 		FILE* fp{};
 		~FPClose() { if (fp) fclose(fp); }
 	} fp;
 
-	std::string path = (BinaryPathFinder::GetBinaryDir() / "navmeshes/" / (std::to_string(m_ZoneId) + ".bin")).string();
+	std::string path = (directory / (std::to_string(m_ZoneId) + ".bin")).string();
 
 	if (!BinaryIO::DoesFileExist(path)) {
 		return;
@@ -163,6 +181,298 @@ void dNavMesh::LoadNavmesh() {
 	}
 
 	m_NavMesh = mesh;
+}
+
+bool dNavMesh::LoadTileCache(const std::filesystem::path& path) {
+	const auto start = std::chrono::steady_clock::now();
+	std::ifstream file(path, std::ios::binary);
+	if (!file) return false;
+	// Master watches the files a world loaded (docs/WorldHotReload.md); a broken one too, so fixing it reloads the world
+	ZoneFileLog::RecordFile(ZoneFileLog::eKind::NAVMESH, path.string());
+
+	dNavTileCache::SetHeader header{};
+	if (!file.read(reinterpret_cast<char*>(&header), sizeof(header))) return false;
+	if (header.magic != dNavTileCache::SET_MAGIC || header.version != dNavTileCache::SET_VERSION || header.numTiles < 0) return false;
+
+	dtNavMesh* mesh = dtAllocNavMesh();
+	if (!mesh) return false;
+	if (dtStatusFailed(mesh->init(&header.meshParams))) {
+		dtFreeNavMesh(mesh);
+		return false;
+	}
+
+	auto compressor = std::make_unique<dNavTileCache::FastLzCompressor>();
+	// Enough for any layer of a tile; a build that needs more fails (and logs)
+	auto allocator = std::make_unique<dNavTileCache::LinearAllocator>(TILE_BUILD_MEMORY);
+	auto meshProcess = std::make_unique<dNavTileCache::MeshProcess>();
+	dtTileCache* cache = dtAllocTileCache();
+	if (!cache || dtStatusFailed(cache->init(&header.cacheParams, allocator.get(), compressor.get(), meshProcess.get()))) {
+		if (cache) dtFreeTileCache(cache);
+		dtFreeNavMesh(mesh);
+		return false;
+	}
+
+	// Every layer first, then every tile built from them
+	LoadStats stats;
+	std::vector<dtCompressedTileRef> tiles;
+	tiles.reserve(header.numTiles);
+	for (int32_t i = 0; i < header.numTiles; ++i) {
+		dNavTileCache::TileHeader tileHeader{};
+		if (!file.read(reinterpret_cast<char*>(&tileHeader), sizeof(tileHeader))) break;
+		if (!tileHeader.tileRef || tileHeader.dataSize <= 0) break;
+
+		auto* const data = static_cast<unsigned char*>(dtAlloc(tileHeader.dataSize, DT_ALLOC_PERM));
+		if (!data) break;
+		if (!file.read(reinterpret_cast<char*>(data), tileHeader.dataSize)) {
+			dtFree(data);
+			break;
+		}
+
+		dtCompressedTileRef tile = 0;
+		if (dtStatusFailed(cache->addTile(data, tileHeader.dataSize, DT_COMPRESSEDTILE_FREE_DATA, &tile))) {
+			dtFree(data);
+			continue;
+		}
+		tiles.push_back(tile);
+		stats.compressedBytes += tileHeader.dataSize;
+	}
+
+	int32_t failed = 0;
+	for (const auto tile : tiles) {
+		if (dtStatusFailed(cache->buildNavMeshTile(tile, mesh))) failed++;
+	}
+	if (failed) LOG("%i of %i navmesh tile cache layers of zone %u didn't build", failed, static_cast<int32_t>(tiles.size()), m_ZoneId);
+
+	m_NavMesh = mesh;
+	m_TileCache = cache;
+	m_TileCacheCompressor = std::move(compressor);
+	m_TileCacheAllocator = std::move(allocator);
+	m_TileCacheMeshProcess = std::move(meshProcess);
+	stats.layers = static_cast<int32_t>(tiles.size());
+	stats.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+	m_LoadStats = stats;
+	LOG("Loaded the navmesh tile cache %s: %i layers (%zu KiB compressed) in %.2f s", path.string().c_str(), stats.layers, stats.compressedBytes / 1024, stats.seconds);
+	return true;
+}
+
+const dtTileCacheParams* dNavMesh::GetTileCacheParams() const {
+	return m_TileCache ? m_TileCache->getParams() : nullptr;
+}
+
+bool dNavMesh::LoadFootprints(const std::filesystem::path& path) {
+	auto footprints = std::make_unique<dNavFootprints>();
+	if (!footprints->Load(path)) return false;
+	LOG("Loaded %zu navmesh obstacle footprints (%zu LOTs) from %s", footprints->GetAssetCount(), footprints->GetLotCount(), path.string().c_str());
+	m_Footprints = std::move(footprints);
+	return true;
+}
+
+namespace {
+	void ObstacleBounds(const dNavObstacleShape& shape, float* bmin, float* bmax) {
+		// As the tile cache bounds them (dtTileCache::getObstacleBounds)
+		if (shape.kind == dNavObstacleShape::eKind::CYLINDER) {
+			bmin[0] = shape.center.x - shape.radius;
+			bmin[1] = shape.center.y;
+			bmin[2] = shape.center.z - shape.radius;
+			bmax[0] = shape.center.x + shape.radius;
+			bmax[1] = shape.center.y + shape.height;
+			bmax[2] = shape.center.z + shape.radius;
+			return;
+		}
+		const float maxr = 1.41f * std::max(shape.halfExtents.x, shape.halfExtents.z);
+		bmin[0] = shape.center.x - maxr;
+		bmin[1] = shape.center.y - shape.halfExtents.y;
+		bmin[2] = shape.center.z - maxr;
+		bmax[0] = shape.center.x + maxr;
+		bmax[1] = shape.center.y + shape.halfExtents.y;
+		bmax[2] = shape.center.z + maxr;
+	}
+
+	// Pieces deeper than this are kept as they are (each split halves a side)
+	constexpr int32_t MAX_SPLIT_DEPTH = 12;
+}
+
+int32_t dNavMesh::CountTouchedTiles(const dNavObstacleShape& shape, int32_t* columns) const {
+	float bmin[3];
+	float bmax[3];
+	ObstacleBounds(shape, bmin, bmax);
+	const auto* const params = m_TileCache->getParams();
+	const float tileWidth = params->width * params->cs;
+	const float tileHeight = params->height * params->cs;
+	if (columns) {
+		const auto tx0 = static_cast<int32_t>(std::floor((bmin[0] - params->orig[0]) / tileWidth));
+		const auto tx1 = static_cast<int32_t>(std::floor((bmax[0] - params->orig[0]) / tileWidth));
+		const auto tz0 = static_cast<int32_t>(std::floor((bmin[2] - params->orig[2]) / tileHeight));
+		const auto tz1 = static_cast<int32_t>(std::floor((bmax[2] - params->orig[2]) / tileHeight));
+		*columns = (tx1 - tx0 + 1) * (tz1 - tz0 + 1);
+	}
+	constexpr int32_t MAX_COUNTED = 512;
+	dtCompressedTileRef results[MAX_COUNTED];
+	int count = 0;
+	m_TileCache->queryTiles(bmin, bmax, results, &count, MAX_COUNTED);
+	return count;
+}
+
+void dNavMesh::SplitObstacle(const dNavObstacleShape& shape, const int32_t depth, std::vector<ObstaclePiece>& out) const {
+	int32_t columns = 0;
+	const auto touched = CountTouchedTiles(shape, &columns);
+	if (touched == 0) return; // over no walkable layer: nothing to cut
+	if (touched <= DT_MAX_TOUCHED_TILES || depth >= MAX_SPLIT_DEPTH) {
+		if (touched > DT_MAX_TOUCHED_TILES) LOG("A navmesh obstacle at %f %f %f touches %i layers; only %i are cut", shape.center.x, shape.center.y, shape.center.z, touched, DT_MAX_TOUCHED_TILES);
+		out.push_back(ObstaclePiece{ shape, 0, std::min(touched, DT_MAX_TOUCHED_TILES) });
+		return;
+	}
+
+	// Over more than one tile column: halved across; in one column: halved in height, so fewer layers overlap each half.
+	// A cylinder halved across becomes the box round it.
+	auto box = shape;
+	if (shape.kind == dNavObstacleShape::eKind::CYLINDER) {
+		if (columns <= 1) {
+			const float half = shape.height * 0.5f;
+			SplitObstacle(dNavObstacleShape::Cylinder(shape.center, shape.radius, half), depth + 1, out);
+			SplitObstacle(dNavObstacleShape::Cylinder(shape.center + NiPoint3{ 0.0f, half, 0.0f }, shape.radius, half), depth + 1, out);
+			return;
+		}
+		const float halfHeight = shape.height * 0.5f;
+		box = dNavObstacleShape::Box(shape.center + NiPoint3{ 0.0f, halfHeight, 0.0f }, NiPoint3{ shape.radius, halfHeight, shape.radius }, 0.0f);
+	}
+
+	auto first = box;
+	auto second = box;
+	if (columns <= 1) {
+		first.halfExtents.y = second.halfExtents.y = box.halfExtents.y * 0.5f;
+		first.center.y -= first.halfExtents.y;
+		second.center.y += second.halfExtents.y;
+	} else {
+		// Along the box's longer side: its own x axis is (cos yaw, 0, -sin yaw), its z axis (sin yaw, 0, cos yaw)
+		const float cosYaw = std::cos(box.yaw);
+		const float sinYaw = std::sin(box.yaw);
+		NiPoint3 offset;
+		if (box.halfExtents.x >= box.halfExtents.z) {
+			first.halfExtents.x = second.halfExtents.x = box.halfExtents.x * 0.5f;
+			offset = NiPoint3{ cosYaw, 0.0f, -sinYaw } * first.halfExtents.x;
+		} else {
+			first.halfExtents.z = second.halfExtents.z = box.halfExtents.z * 0.5f;
+			offset = NiPoint3{ sinYaw, 0.0f, cosYaw } * first.halfExtents.z;
+		}
+		first.center = box.center - offset;
+		second.center = box.center + offset;
+	}
+	SplitObstacle(first, depth + 1, out);
+	SplitObstacle(second, depth + 1, out);
+}
+
+uint32_t dNavMesh::AddObstacle(const std::vector<dNavObstacleShape>& shapes) {
+	if (!m_TileCache || shapes.empty()) return 0;
+	static uint32_t lastHandle = 0;
+
+	// The layers were eroded by the agent radius when baked, obstacles are not: grown by it here. Lowered by the climb
+	// height, so an object standing a little above its floor still cuts it.
+	const auto* const params = m_TileCache->getParams();
+	const float grow = params->walkableRadius;
+	const float lower = params->walkableClimb;
+	std::vector<ObstaclePiece> pieces;
+	for (auto shape : shapes) {
+		if (shape.kind == dNavObstacleShape::eKind::CYLINDER) {
+			if (shape.radius <= 0.0f) continue;
+			shape.radius += grow;
+			shape.center.y -= lower;
+			shape.height = std::max(shape.height, 0.0f) + lower;
+		} else {
+			if (shape.halfExtents.x <= 0.0f && shape.halfExtents.z <= 0.0f) continue;
+			shape.halfExtents.x = std::max(shape.halfExtents.x, 0.0f) + grow;
+			shape.halfExtents.z = std::max(shape.halfExtents.z, 0.0f) + grow;
+			const float halfHeight = std::max(shape.halfExtents.y, 0.0f) + lower * 0.5f;
+			shape.center.y -= lower * 0.5f;
+			shape.halfExtents.y = halfHeight;
+		}
+		SplitObstacle(shape, 0, pieces);
+	}
+	if (pieces.empty()) return 0;
+
+	const uint32_t handle = ++lastHandle;
+	for (uint32_t i = 0; i < pieces.size(); i++) m_PendingAdds.emplace_back(handle, i);
+	m_Obstacles.emplace(handle, std::move(pieces));
+	return handle;
+}
+
+void dNavMesh::RemoveObstacle(const uint32_t handle) {
+	const auto it = m_Obstacles.find(handle);
+	if (it == m_Obstacles.end()) return;
+	for (const auto& piece : it->second) {
+		if (piece.ref) m_PendingRemoves.push_back(PendingRemove{ piece.ref, piece.touched });
+	}
+	// Pieces never handed over need nothing undone
+	std::erase_if(m_PendingAdds, [handle](const auto& pending) { return pending.first == handle; });
+	m_Obstacles.erase(it);
+}
+
+size_t dNavMesh::GetObstaclePieceCount(const uint32_t handle) const {
+	const auto it = m_Obstacles.find(handle);
+	return it == m_Obstacles.end() ? 0 : it->second.size();
+}
+
+bool dNavMesh::SubmitObstacleBatch() {
+	// The tile cache takes MAX_REQUESTS (64) changes at a time and rebuilds at most 64 tiles for them: a change whose
+	// tiles don't fit is left without its rebuild, so a batch stops before that
+	constexpr int32_t MAX_BATCH_REQUESTS = 64;
+	constexpr int32_t MAX_BATCH_TILES = 64;
+	int32_t requests = 0;
+	int32_t tiles = 0;
+	while (!m_PendingRemoves.empty() && requests < MAX_BATCH_REQUESTS) {
+		const auto& pending = m_PendingRemoves.front();
+		if (requests > 0 && tiles + pending.touched > MAX_BATCH_TILES) break;
+		if (dtStatusFailed(m_TileCache->removeObstacle(pending.ref))) break;
+		tiles += pending.touched;
+		requests++;
+		m_PendingRemoves.pop_front();
+	}
+	while (!m_PendingAdds.empty() && requests < MAX_BATCH_REQUESTS) {
+		const auto [handle, index] = m_PendingAdds.front();
+		auto& piece = m_Obstacles.at(handle).at(index);
+		if (requests > 0 && tiles + piece.touched > MAX_BATCH_TILES) break;
+		dtObstacleRef ref = 0;
+		dtStatus status;
+		if (piece.shape.kind == dNavObstacleShape::eKind::CYLINDER) {
+			const float pos[3] = { piece.shape.center.x, piece.shape.center.y, piece.shape.center.z };
+			status = m_TileCache->addObstacle(pos, piece.shape.radius, piece.shape.height, &ref);
+		} else {
+			const float center[3] = { piece.shape.center.x, piece.shape.center.y, piece.shape.center.z };
+			const float half[3] = { piece.shape.halfExtents.x, piece.shape.halfExtents.y, piece.shape.halfExtents.z };
+			status = m_TileCache->addBoxObstacle(center, half, piece.shape.yaw, &ref);
+		}
+		if (dtStatusDetail(status, DT_BUFFER_TOO_SMALL)) break;
+		m_PendingAdds.pop_front();
+		if (dtStatusFailed(status)) {
+			static bool warned = false;
+			if (!warned) LOG("The navmesh tile cache has no room for more obstacles (max %i)", m_TileCache->getParams()->maxObstacles);
+			warned = true;
+			continue;
+		}
+		piece.ref = ref;
+		tiles += piece.touched;
+		requests++;
+	}
+	return requests > 0;
+}
+
+bool dNavMesh::UpdateTileCache(const int32_t maxTileBuilds) {
+	if (!m_TileCache) return true;
+	for (int32_t builds = 0; builds < maxTileBuilds; builds++) {
+		if (!m_TileCacheBusy) {
+			if (!SubmitObstacleBatch()) return true;
+			m_TileCacheBusy = true;
+		}
+		bool upToDate = false;
+		// Takes the batch on its first call, then rebuilds one tile a call
+		m_TileCache->update(0.0f, m_NavMesh, &upToDate);
+		if (upToDate) m_TileCacheBusy = false;
+	}
+	return !m_TileCacheBusy && m_PendingAdds.empty() && m_PendingRemoves.empty();
+}
+
+void dNavMesh::FlushTileCache() {
+	while (!UpdateTileCache(std::numeric_limits<int32_t>::max())) {}
 }
 
 NiPoint3 dNavMesh::NearestPoint(const NiPoint3& location, const float halfExtent) const {
@@ -340,6 +650,7 @@ bool dNavMesh::InitCrowd(const int32_t maxAgents, const float maxAgentRadius) {
 }
 
 void dNavMesh::UpdateCrowd(const float deltaTime) {
+	UpdateTileCache();
 	if (m_Crowd && deltaTime > 0.0f) m_Crowd->update(deltaTime, nullptr);
 }
 
