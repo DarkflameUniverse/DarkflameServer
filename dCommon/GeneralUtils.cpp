@@ -5,7 +5,25 @@
 #include <cassert>
 #include <algorithm>
 #include <filesystem>
+#include <limits>
 #include <map>
+
+// Secure random bytes come from the operating system
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <bcrypt.h> // The Windows SDK header, not libbcrypt's
+#else
+#include <unistd.h>
+#ifdef __APPLE__
+#include <sys/random.h>
+#endif
+#endif
 
 #include "json.hpp"
 
@@ -330,6 +348,34 @@ std::vector<std::string> GeneralUtils::GetSqlFileNamesFromFolder(const std::stri
 	}
 
 	return sortedFiles;
+}
+
+bool GeneralUtils::GenerateSecureRandomBytes(std::span<uint8_t> out) {
+#ifdef _WIN32
+	if (out.size() > std::numeric_limits<ULONG>::max()) return false;
+	return BCRYPT_SUCCESS(BCryptGenRandom(nullptr, out.data(), static_cast<ULONG>(out.size()), BCRYPT_USE_SYSTEM_PREFERRED_RNG));
+#else
+	// getentropy fills at most 256 bytes per call
+	constexpr size_t maxBytesPerCall = 256;
+	for (size_t offset = 0; offset < out.size(); offset += maxBytesPerCall) {
+		const auto chunkSize = std::min(maxBytesPerCall, out.size() - offset);
+		if (getentropy(out.data() + offset, chunkSize) != 0) return false;
+	}
+	return true;
+#endif
+}
+
+bool GeneralUtils::TimingSafeEquals(const std::u16string_view left, const std::u16string_view right) {
+	// The length of a key isn't secret, only its contents
+	if (left.size() != right.size()) return false;
+
+	// volatile so the compiler can't turn this into a loop that stops at the first difference
+	volatile uint32_t difference{};
+	for (size_t i = 0; i < left.size(); ++i) {
+		difference = difference | static_cast<uint32_t>(left[i] ^ right[i]);
+	}
+
+	return difference == 0;
 }
 
 template<>

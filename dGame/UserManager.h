@@ -22,7 +22,7 @@ public:
 	void Initialize();
 	~UserManager();
 
-	User* CreateUser(const SystemAddress& sysAddr, const std::string& username, const std::string& sessionKey);
+	User* CreateUser(const SystemAddress& sysAddr, const std::string& username, const std::u16string& sessionKey);
 	User* GetUser(const SystemAddress& sysAddr);
 	User* GetUser(const std::string& username);
 	bool DeleteUser(const SystemAddress& sysAddr); //Returns true on succesful deletion

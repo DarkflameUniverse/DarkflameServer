@@ -6,14 +6,15 @@
 #include "Logger.h"
 #include "Database.h"
 #include "ZoneInstanceManager.h"
-#include "MD5.h"
 #include "GeneralUtils.h"
 #include "dClient/ClientVersion.h"
 
 #include <bcrypt/BCrypt.hpp>
 
 #include "BitStream.h"
+#include <array>
 #include <future>
+#include <optional>
 
 #include "Game.h"
 #include "dConfig.h"
@@ -26,6 +27,35 @@
 #include "StringifiedEnum.h"
 namespace {
 	std::vector<uint32_t> claimCodes;
+
+	/**
+	 * Makes a session key that uses every bit of the client's 33 character key string: 32 random characters (512 bits)
+	 * and the null terminator.
+	 * @return The session key, or nullopt if the operating system could not provide random bytes
+	 */
+	std::optional<std::u16string> GenerateSessionKey() {
+		constexpr size_t sessionKeyLength = 32;
+
+		std::array<uint8_t, sessionKeyLength * sizeof(char16_t)> randomBytes{};
+		if (!GeneralUtils::GenerateSecureRandomBytes(randomBytes)) return std::nullopt;
+
+		std::u16string sessionKey;
+		sessionKey.reserve(sessionKeyLength);
+		for (size_t i = 0; i < sessionKeyLength; ++i) {
+			auto character = static_cast<char16_t>(randomBytes[i * 2] | (randomBytes[i * 2 + 1] << 8));
+
+			// The key is read as a null terminated string, so a null would cut it short. Roll that character again.
+			while (character == u'\0') {
+				std::array<uint8_t, sizeof(char16_t)> reroll{};
+				if (!GeneralUtils::GenerateSecureRandomBytes(reroll)) return std::nullopt;
+				character = static_cast<char16_t>(reroll[0] | (reroll[1] << 8));
+			}
+
+			sessionKey.push_back(character);
+		}
+
+		return sessionKey;
+	}
 }
 
 void Stamp::Serialize(RakNet::BitStream& outBitStream){
@@ -230,6 +260,19 @@ void AuthPackets::HandleLoginRequest(dServer* server, Packet* packet) {
 
 void AuthPackets::SendLoginResponse(dServer* server, const SystemAddress& sysAddr, eLoginResponse responseCode, const std::string& errorMsg, const std::string& wServerIP, uint16_t wServerPort, std::string username, std::vector<Stamp>& stamps) {
 	stamps.emplace_back(eStamps::PASSPORT_AUTH_IM_LOGIN_START, 1);
+
+	// The client proves who it is to every world with this key, so a login is refused rather than given a weak one.
+	std::u16string sessionKey;
+	if (responseCode == eLoginResponse::SUCCESS) {
+		auto generatedKey = GenerateSessionKey();
+		if (generatedKey) {
+			sessionKey = std::move(*generatedKey);
+		} else {
+			LOG("Failed to generate a session key for user %s, refusing the login", username.c_str());
+			responseCode = eLoginResponse::GENERAL_FAILED;
+		}
+	}
+
 	RakNet::BitStream loginResponse;
 	BitStreamUtils::WriteHeader(loginResponse, ServiceType::CLIENT, MessageType::Client::LOGIN_RESPONSE);
 
@@ -257,10 +300,7 @@ void AuthPackets::SendLoginResponse(dServer* server, const SystemAddress& sysAdd
 	loginResponse.Write(version_minor);
 
 	// Writes the user key
-	uint32_t sessionKey = GeneralUtils::GenerateRandomNumber<uint32_t>();
-	std::string userHash = std::to_string(sessionKey);
-	userHash = md5(userHash);
-	loginResponse.Write(LUWString(userHash));
+	loginResponse.Write(LUWString(sessionKey));
 
 	// World Server IP
 	loginResponse.Write(LUString(wServerIP));
@@ -302,7 +342,7 @@ void AuthPackets::SendLoginResponse(dServer* server, const SystemAddress& sysAdd
 	if (responseCode == eLoginResponse::SUCCESS) {
 		CBITSTREAM;
 		BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::SET_SESSION_KEY);
-		bitStream.Write(sessionKey);
+		bitStream.Write(LUWString(sessionKey));
 		bitStream.Write(LUString(username));
 		server->SendToMaster(bitStream);
 

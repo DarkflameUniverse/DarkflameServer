@@ -13,10 +13,10 @@
 #include <chrono>
 #include <ctime>
 
-User::User(const SystemAddress& sysAddr, const std::string& username, const std::string& sessionKey) {
+User::User(const SystemAddress& sysAddr, const std::string& username, const std::u16string& sessionKey) {
 	m_AccountID = 0;
 	m_Username = "";
-	m_SessionKey = "";
+	m_SessionKey = u"";
 	m_MuteExpire = 0;
 
 	m_MaxGMLevel = eGameMasterLevel::CIVILIAN; //The max GM level this account can assign to it's characters

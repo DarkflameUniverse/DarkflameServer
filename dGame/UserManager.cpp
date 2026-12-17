@@ -116,7 +116,7 @@ UserManager::~UserManager() {
 
 }
 
-User* UserManager::CreateUser(const SystemAddress& sysAddr, const std::string& username, const std::string& sessionKey) {
+User* UserManager::CreateUser(const SystemAddress& sysAddr, const std::string& username, const std::u16string& sessionKey) {
 	User* user = new User(sysAddr, username, sessionKey);
 	if (user && Game::server->IsConnected(sysAddr))
 		m_Users.insert(std::make_pair(sysAddr, user));

@@ -21,7 +21,7 @@ struct BehaviorParams {
 
 class User {
 public:
-	User(const SystemAddress& sysAddr, const std::string& username, const std::string& sessionKey);
+	User(const SystemAddress& sysAddr, const std::string& username, const std::u16string& sessionKey);
 	User(const User& other);
 	~User();
 	User& operator=(const User& other);
@@ -29,7 +29,7 @@ public:
 
 	uint32_t GetAccountID() const noexcept { return m_AccountID; }
 	std::string& GetUsername() { return m_Username; }
-	std::string& GetSessionKey() { return m_SessionKey; }
+	std::u16string& GetSessionKey() { return m_SessionKey; }
 	SystemAddress& GetSystemAddress() { return m_SystemAddress; }
 
 	eGameMasterLevel GetMaxGMLevel() const { return m_MaxGMLevel; }
@@ -61,7 +61,7 @@ public:
 private:
 	uint32_t m_AccountID;
 	std::string m_Username;
-	std::string m_SessionKey;
+	std::u16string m_SessionKey;
 	SystemAddress m_SystemAddress;
 
 	eGameMasterLevel m_MaxGMLevel; //The max GM level this account can assign to it's characters

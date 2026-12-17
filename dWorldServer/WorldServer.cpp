@@ -108,7 +108,7 @@ namespace {
 namespace {
 	struct TempSessionInfo {
 		SystemAddress sysAddr;
-		std::string hash;
+		std::u16string sessionKey;
 	};
 
 	std::map<std::string, TempSessionInfo> g_PendingUsers;
@@ -726,7 +726,7 @@ void HandleMasterPacket(Packet* packet) {
 	case MessageType::Master::SESSION_KEY_RESPONSE: {
 		//Read our session key and to which user it belongs:
 		CINSTREAM_SKIP_HEADER;
-		uint32_t sessionKey = 0;
+		LUWString sessionKey;
 		inStream.Read(sessionKey);
 		LUWString username;
 		inStream.Read(username);
@@ -735,13 +735,9 @@ void HandleMasterPacket(Packet* packet) {
 		auto it = g_PendingUsers.find(username.GetAsString());
 		if (it == g_PendingUsers.end()) return;
 
-		//Convert our key:
-		std::string userHash = std::to_string(sessionKey);
-		userHash = md5(userHash);
-
 		//Verify it:
-		if (userHash != it->second.hash) {
-			LOG("SOMEONE IS TRYING TO HACK? SESSION KEY MISMATCH: ours: %s != master: %s", userHash.c_str(), it->second.hash.c_str());
+		if (sessionKey.string.empty() || !GeneralUtils::TimingSafeEquals(sessionKey.string, it->second.sessionKey)) {
+			LOG("Session key mismatch for user %s at (%s)", username.GetAsString().c_str(), it->second.sysAddr.ToString());
 			Game::server->Disconnect(it->second.sysAddr, eServerDisconnectIdentifiers::INVALID_SESSION_KEY);
 			return;
 		} else {
@@ -750,7 +746,7 @@ void HandleMasterPacket(Packet* packet) {
 			UserManager::Instance()->DeleteUser(packet->systemAddress);
 
 			//Create our user and send them in:
-			UserManager::Instance()->CreateUser(it->second.sysAddr, username.GetAsString(), userHash);
+			UserManager::Instance()->CreateUser(it->second.sysAddr, username.GetAsString(), sessionKey.string);
 
 			if (Game::zoneManager->HasZone()) {
 				float x = 0.0f;
@@ -810,7 +806,7 @@ void HandleMasterPacket(Packet* packet) {
 
 	case MessageType::Master::NEW_SESSION_ALERT: {
 		CINSTREAM_SKIP_HEADER;
-		uint32_t sessionKey{};
+		LUWString sessionKey;
 		inStream.Read(sessionKey);
 
 		LUString username;
@@ -824,7 +820,7 @@ void HandleMasterPacket(Packet* packet) {
 		}
 
 		//Check the key:
-		if (sessionKey != std::atoi(user->GetSessionKey().c_str())) {
+		if (!GeneralUtils::TimingSafeEquals(sessionKey.string, user->GetSessionKey())) {
 			LOG("But the session key is invalid!", username.string.c_str());
 			Game::server->Disconnect(user->GetSystemAddress(), eServerDisconnectIdentifiers::INVALID_SESSION_KEY);
 			return;
@@ -958,7 +954,7 @@ void HandlePacket(Packet* packet) {
 		//Insert info into our pending list
 		TempSessionInfo info;
 		info.sysAddr = packet->systemAddress;
-		info.hash = sessionKey.GetAsString();
+		info.sessionKey = sessionKey.string;
 		g_PendingUsers[username.GetAsString()] = info;
 
 		break;

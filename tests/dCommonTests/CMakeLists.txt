@@ -7,6 +7,7 @@ set(DCOMMONTEST_SOURCES
 	"TestCDFeatureGatingTable.cpp"
 	"TestLDFFormat.cpp"
 	"TestNiPoint3.cpp"
+	"TestSecureRandom.cpp"
 	"TestEncoding.cpp"
 	"TestLUString.cpp"
 	"TestLUWString.cpp"

@@ -69,7 +69,8 @@ bool shutdownSequenceStarted = false;
 int ShutdownSequence(int32_t signal = -1);
 int32_t FinalizeShutdown(int32_t signal = -1);
 void HandlePacket(Packet* packet);
-std::map<uint32_t, std::string> activeSessions;
+// Session keys by username
+std::map<std::string, std::u16string> activeSessions;
 SystemAddress authServerMasterPeerSysAddr;
 SystemAddress chatServerMasterPeerSysAddr;
 
@@ -619,27 +620,22 @@ void HandlePacket(Packet* packet) {
 
 		case MessageType::Master::SET_SESSION_KEY: {
 			CINSTREAM_SKIP_HEADER;
-			uint32_t sessionKey = 0;
+			LUWString sessionKey;
 			inStream.Read(sessionKey);
 			LUString username;
 			inStream.Read(username);
 
-			for (auto it : activeSessions) {
-				if (it.second == username.string) {
-					activeSessions.erase(it.first);
-
-					CBITSTREAM;
-					BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::NEW_SESSION_ALERT);
-					bitStream.Write(sessionKey);
-					bitStream.Write(username);
-					SEND_PACKET_BROADCAST;
-
-					break;
-				}
+			// Let the worlds kick any session this login replaces
+			if (activeSessions.contains(username.string)) {
+				CBITSTREAM;
+				BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::NEW_SESSION_ALERT);
+				bitStream.Write(sessionKey);
+				bitStream.Write(username);
+				SEND_PACKET_BROADCAST;
 			}
 
-			activeSessions.insert(std::make_pair(sessionKey, username.string));
-			LOG("Got sessionKey %i for user %s", sessionKey, username.string.c_str());
+			activeSessions[username.string] = sessionKey.string;
+			LOG("Got session key for user %s", username.string.c_str());
 			break;
 		}
 
@@ -648,15 +644,13 @@ void HandlePacket(Packet* packet) {
 			LUWString username;
 			inStream.Read(username);
 			LOG("Requesting session key for %s", username.GetAsString().c_str());
-			for (auto key : activeSessions) {
-				if (key.second == username.GetAsString()) {
-					CBITSTREAM;
-					BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::SESSION_KEY_RESPONSE);
-					bitStream.Write(key.first);
-					bitStream.Write(username);
-					Game::server->Send(bitStream, packet->systemAddress, false);
-					break;
-				}
+			const auto session = activeSessions.find(username.GetAsString());
+			if (session != activeSessions.end()) {
+				CBITSTREAM;
+				BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::SESSION_KEY_RESPONSE);
+				bitStream.Write(LUWString(session->second));
+				bitStream.Write(username);
+				Game::server->Send(bitStream, packet->systemAddress, false);
 			}
 			break;
 		}
