@@ -117,7 +117,7 @@ void GpDeathPlane::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhant
 	if (!player || player->GetLOT() != 1) return;
 	self->SetVar<LWOOBJID>(DROWNING, player->GetObjectID());
 	PauseControl(*player, true);
-	RenderComponent::PlayAnimation(player, u"drown");
+	RenderComponent::PlayAnimation(player, m_Animation);
 	self->CancelTimer(m_TimerName);
 	self->AddTimer(m_TimerName, DROWN_TIME);
 }

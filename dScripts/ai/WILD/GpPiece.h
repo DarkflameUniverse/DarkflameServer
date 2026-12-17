@@ -1,6 +1,7 @@
 #pragma once
 #include "CppScripts.h"
 #include "ScriptMessages.h"
+#include "GpButtons.h"
 
 /**
  * The modular platformer prototype's pieces (L_GP_pad_01, L_GP_blockers_01, L_GP_climbers_01, L_GP_vine_01,
@@ -66,4 +67,21 @@ class AllSpringpad : public CppScripts::Script {
 public:
 	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
 	void OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg);
+};
+
+/**
+ * The fire and spike traps (L_GP_fire-trap, L_GP_spike-trap): a piece of the traps control that, as their client
+ * scripts (L_GP_fire-trap_client, L_GP_spike-trap_client), holds a player who touches its death volume, burns or
+ * shocks it, and 2 s later puts it on the right bank. The client scripts' check for players never passes in the
+ * client, so the server does it on its own collision with the trap.
+ */
+class GpTrap : public GpPiece {
+public:
+	explicit GpTrap(GpDeathPlane death) : GpPiece("GP_Trap", "TrapNotify", "traploaded"), m_Death{ std::move(death) } {}
+
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnTimerDone(Entity* self, GameMessages::TimerDone& msg);
+	void OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg);
+private:
+	GpDeathPlane m_Death;
 };

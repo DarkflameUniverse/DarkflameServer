@@ -34,8 +34,8 @@ namespace {
 	 * Assets whose collision the server stands in for with a box: the bounds of all the parts of the asset's collision
 	 * shape in the client's physics files (res/physics), by file name in lower case. They are the navmesh carvers of
 	 * Robot City (hedges, greebles, robot statues) and the Ninjago Monastery (benches), the volume of the pet
-	 * bouncers (LOT 7625) the players a bouncer bounces stand in, and the modular platformer's bounce volumes and
-	 * the death planes in its water.
+	 * bouncers (LOT 7625) the players a bouncer bounces stand in, and the modular platformer's bounce volumes, the
+	 * death planes in its water and the death volumes of its fire and spike traps.
 	 * The hedge corner is an L: its box also covers the inside of the corner.
 	 */
 	const std::map<std::string, KnownBox> KNOWN_BOXES = {
@@ -54,6 +54,8 @@ namespace {
 		{ "modplat_chain_phantom.hkx", { { 1.0f, 10.5986f, 3.491f }, { 0.0f, -11.5f, 1.7455f } } },
 		{ "modplat_deathplane_left.hkx", { { 72.0f, 1.4347f, 4.8f }, { 2.4f, -1.1795f, 2.4f } } },
 		{ "modplat_deathplane_right.hkx", { { 72.0f, 1.4347f, 4.8f }, { 74.4f, -1.1795f, 2.4f } } },
+		{ "modplat_fire_death.hkx", { { 3.2f, 3.5694f, 2.9447f }, { 0.0f, 1.4186f, 3.2866f } } },
+		{ "modplat_spike_trap_death.hkx", { { 4.4735f, 0.72f, 4.4735f }, { 0.0f, 1.2221f, 2.4f } } },
 	};
 }
 
