@@ -213,3 +213,42 @@ TEST_F(PlayerStateSaveTests, SessionFlagsAreClearedAtTheNextLogin) {
 	character->SetIsNewLogin();
 	EXPECT_EQ(Print(character->GetXMLDoc()), R"(<obj v="1"><char cc="1"/><flag><f id="0" v="5"/><f id="1" v="abc"/></flag></obj>)");
 }
+
+namespace {
+	// A save made in this world (map 1800, instance 2): where the player stood, facing a quarter turn
+	const std::string SavedHere = std::string(R"(<obj v="1"><char cc="1" gm="0" lzx="12.5" lzy="-3.25" lzz="400" lzrx="0" lzry="0.7071" lzrz="0" lzrw="0.7071" lzid="132872" lwid="1800" tscene=""/></obj>)");
+}
+
+// Logging in again where the save was made starts at the saved position, not the zone's spawn point
+TEST_F(PlayerStateSaveTests, LoginInTheSavedZoneKeepsThePosition) {
+	Game::zoneManager->GetZoneMut()->SetSpawnPos(NiPoint3(100.0f, 200.0f, 300.0f));
+	Load(SavedHere);
+	auto* const physics = player->GetComponent<ControllablePhysicsComponent>();
+	EXPECT_EQ(physics->GetPosition(), NiPoint3(12.5f, -3.25f, 400.0f));
+	EXPECT_FLOAT_EQ(physics->GetRotation().y, 0.7071f);
+	EXPECT_FLOAT_EQ(physics->GetRotation().w, 0.7071f);
+}
+
+// Coming from another zone (a launch, /testmap) starts at the zone's spawn point
+TEST_F(PlayerStateSaveTests, LoginFromAnotherZoneStartsAtTheSpawnPoint) {
+	Game::zoneManager->GetZoneMut()->SetSpawnPos(NiPoint3(100.0f, 200.0f, 300.0f));
+	std::string fromElsewhere = SavedHere;
+	fromElsewhere.replace(fromElsewhere.find(R"(lzid="132872" lwid="1800")"), 25, R"(lzid="132072" lwid="1000")");
+	Load(fromElsewhere);
+	EXPECT_EQ(player->GetComponent<ControllablePhysicsComponent>()->GetPosition(), NiPoint3(100.0f, 200.0f, 300.0f));
+}
+
+// Where the player moved to is saved with this zone, and the next login here starts there
+TEST_F(PlayerStateSaveTests, MovedPositionRoundTrips) {
+	Load(SavedHere);
+	player->GetComponent<ControllablePhysicsComponent>()->SetPosition(NiPoint3(-7.0f, 8.5f, 9.0f));
+	const auto saved = Save();
+	EXPECT_NE(saved.find(R"(lzx="-7" lzy="8.5" lzz="9")"), std::string::npos) << saved;
+	EXPECT_NE(saved.find(R"(lzid="132872")"), std::string::npos) << saved;
+	EXPECT_NE(saved.find(R"(lwid="1800")"), std::string::npos) << saved;
+
+	Game::zoneManager->GetZoneMut()->SetSpawnPos(NiPoint3(100.0f, 200.0f, 300.0f));
+	Load(saved);
+	EXPECT_EQ(player->GetComponent<ControllablePhysicsComponent>()->GetPosition(), NiPoint3(-7.0f, 8.5f, 9.0f));
+	EXPECT_EQ(Save(), saved);
+}
