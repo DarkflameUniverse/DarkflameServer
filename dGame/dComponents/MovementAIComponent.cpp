@@ -386,8 +386,9 @@ void MovementAIComponent::Run(const float deltaTime) {
 		}
 	}
 
-	// A pathing speed of 0 holds it where it is
-	if (m_BaseSpeed <= 0.0f) return;
+	// A pathing speed of 0 holds it where it is, and so does a max speed of 0 (a combat AI with pursuit speed 0, like
+	// the Sentinel camp guards): it used to jump to the first point of the walk before standing still
+	if (m_BaseSpeed <= 0.0f || m_MaxSpeed <= 0.0f) return;
 
 	if (m_CrowdMoving) {
 		const bool arrived = StepCrowdMove(deltaTime);
