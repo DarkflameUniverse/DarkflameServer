@@ -46,6 +46,7 @@
 #include "PossessableComponent.h"
 #include "PossessorComponent.h"
 #include "ModelComponent.h"
+#include "PhysicsComponent.h"
 #include "InventoryComponent.h"
 #include "StatusEffectComponent.h"
 #include "dZoneManager.h"
@@ -270,6 +271,20 @@ void DestroyableComponent::LoadConfigData() {
 }
 
 DestroyableComponent::~DestroyableComponent() {
+	PhysicsComponent::RemoveNavmeshObstacle(m_NavmeshObstacle);
+}
+
+bool DestroyableComponent::CutsNavmesh(const Entity& entity) {
+	if (entity.IsPlayer() || entity.GetVarAs<int32_t>(u"SmashableDoesNotCutNavmesh") != 0) return false;
+	if (!entity.HasComponent(eReplicaComponentType::SIMPLE_PHYSICS)) return false;
+	for (const auto type : { eReplicaComponentType::CONTROLLABLE_PHYSICS, eReplicaComponentType::MOVEMENT_AI, eReplicaComponentType::MOVING_PLATFORM, eReplicaComponentType::QUICK_BUILD }) {
+		if (entity.HasComponent(type)) return false;
+	}
+	return true;
+}
+
+void DestroyableComponent::Startup() {
+	if (!m_IsDead && CutsNavmesh(*m_Parent)) m_NavmeshObstacle = PhysicsComponent::AddNavmeshObstacle(*m_Parent, m_Parent->GetPosition(), m_Parent->GetRotation());
 }
 
 void DestroyableComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) {
@@ -1099,6 +1114,9 @@ void DestroyableComponent::Smash(const LWOOBJID source, const eKillType killType
 
 void DestroyableComponent::Die(Entity* const murderer, const eKillType killType) {
 	m_Parent->RunDieCallbacks();
+
+	// Smashed: the ground it stood on is walkable again
+	PhysicsComponent::RemoveNavmeshObstacle(m_NavmeshObstacle);
 
 	//お前はもう死んでいる
 

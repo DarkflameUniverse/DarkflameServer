@@ -13,6 +13,8 @@
 #include "CDComponentsRegistryTable.h"
 #include "CDPhysicsComponentTable.h"
 
+#include "dNavMesh.h"
+#include "dNavFootprints.h"
 #include "dpEntity.h"
 #include "dpWorld.h"
 #include "dpMovementBlockers.h"
@@ -166,6 +168,34 @@ bool PhysicsComponent::AddLevelMovementBlocker(const LWOOBJID id, const LOT lot,
 		return true;
 	}
 	return false;
+}
+
+std::vector<dNavObstacleShape> PhysicsComponent::GetNavmeshObstacleShapes(const dNavFootprints& footprints, const Entity& entity, const NiPoint3& position, const NiQuaternion& rotation, const float scale) {
+	// Only solid simple physics stands in the way; markedAsPhantom makes it a phantom
+	if (!entity.HasComponent(eReplicaComponentType::SIMPLE_PHYSICS) || entity.GetVarAs<int32_t>(u"markedAsPhantom") != 0) return {};
+
+	// The level can give the object another collision file
+	const auto hkxName = entity.GetVarAsString(u"hkx_name");
+	const std::vector<dNavObstacleShape>* shapes = nullptr;
+	if (!hkxName.empty()) {
+		shapes = footprints.GetAssetShapes(hkxName);
+	} else if (const auto* const lot = footprints.GetLot(entity.GetLOT())) {
+		if (lot->componentType == static_cast<int32_t>(eReplicaComponentType::SIMPLE_PHYSICS)) shapes = footprints.GetAssetShapes(lot->asset);
+	}
+	if (!shapes) return {};
+	return dNavFootprints::Place(*shapes, position, rotation, scale);
+}
+
+uint32_t PhysicsComponent::AddNavmeshObstacle(const Entity& entity, const NiPoint3& position, const NiQuaternion& rotation) {
+	auto* const navMesh = dpWorld::GetNavMesh();
+	if (!navMesh || !navMesh->HasTileCache() || !navMesh->GetFootprints()) return 0;
+	return navMesh->AddObstacle(GetNavmeshObstacleShapes(*navMesh->GetFootprints(), entity, position, rotation, entity.GetDefaultScale()));
+}
+
+void PhysicsComponent::RemoveNavmeshObstacle(uint32_t& handle) {
+	if (!handle) return;
+	if (auto* const navMesh = dpWorld::GetNavMesh()) navMesh->RemoveObstacle(handle);
+	handle = 0;
 }
 
 bool PhysicsComponent::OnGetPosition(GameMessages::GetPosition& msg) {

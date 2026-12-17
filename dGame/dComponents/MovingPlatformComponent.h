@@ -242,7 +242,12 @@ public:
 
 	void LoadDataFromTemplate() override;
 	void LoadConfigData() override;
+	// Where it stands, it cuts its footprint out of the navmesh (with navmesh obstacles); moved when it stops
+	void Startup() override;
 	~MovingPlatformComponent() override;
+
+	// The navmesh obstacle it stands as (0: none, also while it travels)
+	uint32_t GetNavmeshObstacle() const { return m_NavmeshObstacle; }
 
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
 
@@ -374,6 +379,13 @@ private:
 	std::vector<std::unique_ptr<PlatformSubComponent>> m_SubComponents;
 
 	std::vector<std::function<void()>> m_AtLastWaypointCallbacks;
+
+	/**
+	 * The navmesh obstacle the platform stands as: cut where it stops (a waypoint, a warp), taken away when it
+	 * leaves, so the tiles are rebuilt only when it starts and stops, not as it moves.
+	 */
+	uint32_t m_NavmeshObstacle = 0;
+	void PlaceNavmeshObstacle();
 
 	// The object's quick build, looked up when the platform first runs
 	class QuickBuildComponent* m_QuickBuild = nullptr;

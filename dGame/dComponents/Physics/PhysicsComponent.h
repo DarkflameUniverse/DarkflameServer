@@ -6,7 +6,11 @@
 #include "NiQuaternion.h"
 #include "dCommonVars.h"
 
+#include <vector>
+
 struct LwoNameValue;
+struct dNavObstacleShape;
+class dNavFootprints;
 
 namespace GameMessages {
 	struct GetObjectReportInfo;
@@ -70,6 +74,20 @@ public:
 	 * @return whether it blocks movement (its data makes it a wall and the server knows its shape)
 	 */
 	static bool AddLevelMovementBlocker(LWOOBJID id, LOT lot, const LwoNameValue& settings, const NiPoint3& position, const NiQuaternion& rotation, float scale);
+
+	/**
+	 * The shapes an object with solid simple physics cuts out of the navmesh while it stands: its physics asset's
+	 * obstacle footprint (the level's hkx_name, else the LOT's asset), placed at this position, rotation and scale.
+	 * Empty when it has no simple physics, is marked as a phantom, or its asset has no footprint.
+	 */
+	[[nodiscard]] static std::vector<dNavObstacleShape> GetNavmeshObstacleShapes(const dNavFootprints& footprints, const Entity& entity, const NiPoint3& position, const NiQuaternion& rotation, float scale);
+	/**
+	 * Cuts the object's footprint out of the zone's navmesh (with obstacles, dNavMesh::AddObstacle); the component
+	 * that owns the obstacle keeps the handle (0: none) and removes it with RemoveNavmeshObstacle.
+	 */
+	[[nodiscard]] static uint32_t AddNavmeshObstacle(const Entity& entity, const NiPoint3& position, const NiQuaternion& rotation);
+	// Puts the area back and clears the handle
+	static void RemoveNavmeshObstacle(uint32_t& handle);
 protected:
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& msg);
 

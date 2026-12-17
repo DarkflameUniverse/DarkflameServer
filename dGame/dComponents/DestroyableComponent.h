@@ -81,6 +81,18 @@ public:
 
 	void LoadDataFromTemplate() override;
 	void LoadConfigData() override;
+	// A smashable standing in a zone with navmesh obstacles cuts its footprint out of the navmesh until it dies
+	void Startup() override;
+
+	/**
+	 * Whether this destroyable object cuts the navmesh while it stands (LWODestroyableComponent::LoadConfigData reads
+	 * SmashableDoesNotCutNavmesh): the smashables placed with solid simple physics, unless their level config sets
+	 * SmashableDoesNotCutNavmesh. Players, objects that walk (their own movement), moving platforms (their component
+	 * cuts as they stop) and quick builds don't.
+	 */
+	[[nodiscard]] static bool CutsNavmesh(const Entity& entity);
+	// The navmesh obstacle it stands as (0: none)
+	uint32_t GetNavmeshObstacle() const { return m_NavmeshObstacle; }
 
 	void Run(float deltaTime) override;
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
@@ -728,6 +740,9 @@ private:
 
 	// A resurrection has started (Resurrect) and its respawn animation hasn't finished
 	bool m_IsResurrecting = false;
+
+	// The navmesh obstacle the object stands as, removed when it dies (CutsNavmesh)
+	uint32_t m_NavmeshObstacle = 0;
 
 	// The stats before an update, for the trigger checks
 	struct StatsBefore {
