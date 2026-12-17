@@ -15,3 +15,9 @@ target_include_directories(dNavigation PUBLIC "."
 	"${PROJECT_SOURCE_DIR}/thirdparty/recastnavigation/RecastDemo/Contrib/fastlz"
 )
 target_link_libraries(dNavigation PRIVATE DetourCrowd DetourTileCache Detour Recast dCommon sqlite3)
+
+# Recast and Detour are built without RTTI: the tile cache's allocator, compressor and mesh process derive from their
+# classes, so they are built without it too
+if(NOT MSVC)
+	set_source_files_properties("dNavTileCache.cpp" PROPERTIES COMPILE_OPTIONS "-fno-rtti")
+endif()
