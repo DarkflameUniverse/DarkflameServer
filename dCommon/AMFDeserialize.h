@@ -69,4 +69,9 @@ private:
 	 * List of strings read so far saved to be read by reference.
 	 */
 	std::vector<std::string> accessedElements;
+
+	/**
+	 * How many arrays the value currently being read is nested in.
+	 */
+	uint32_t m_ArrayDepth{};
 };
