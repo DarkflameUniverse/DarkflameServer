@@ -303,7 +303,10 @@ void MovementAIComponent::Resume() {
 	m_Paused = false;
 	if (IsKnockedBack()) return;
 	SetVelocity(m_SavedVelocity);
-	SetRotation(QuatUtils::LookAt(m_Parent->GetPosition(), m_NextWaypoint));
+	// Turned to the walk it goes on with; one standing still (a guard after its spawn stun) keeps the way it faces.
+	// Looking at the point it stands on gave a rotation about no axis (w 0.707, x y z 0), its placed turn lost.
+	const auto position = m_Parent->GetPosition();
+	if (!AtFinalWaypoint() && Distance2D(position, m_NextWaypoint) > 0.0f) SetRotation(QuatUtils::LookAt(position, m_NextWaypoint));
 	if (auto* const navMesh = GetCrowdNavMesh(); navMesh && m_CrowdMoving) {
 		if (m_CrowdFinalApproach) navMesh->SetAgentVelocity(m_CrowdAgent, m_CrowdApproachDirection * m_CrowdSpeed);
 		else navMesh->SetAgentTarget(m_CrowdAgent, m_CrowdTarget);
@@ -383,8 +386,9 @@ void MovementAIComponent::Run(const float deltaTime) {
 		}
 	}
 
-	// A pathing speed of 0 holds it where it is
-	if (m_BaseSpeed <= 0.0f) return;
+	// A pathing speed of 0 holds it where it is, and so does a max speed of 0 (a combat AI with pursuit speed 0, like
+	// the Sentinel camp guards): it used to jump to the first point of the walk before standing still
+	if (m_BaseSpeed <= 0.0f || m_MaxSpeed <= 0.0f) return;
 
 	if (m_CrowdMoving) {
 		const bool arrived = StepCrowdMove(deltaTime);
