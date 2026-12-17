@@ -2501,6 +2501,16 @@ void GameMessages::SendUnSmash(Entity* entity, LWOOBJID builderID, float duratio
 void GameMessages::HandleControlBehaviors(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
 	if (!PropertyManagementComponent::Instance()) return;
 
+	auto* const owner = PropertyManagementComponent::Instance()->GetOwner();
+	if (!owner) return;
+
+	// Only the property owner can edit the behaviors of the models on it. Checked before any of the message is parsed.
+	auto* const sender = PlayerManager::GetPlayer(sysAddr);
+	if (sender != owner) {
+		LOG("Player %llu at (%s) sent a control behaviors command on a property they do not own", sender ? sender->GetObjectID() : LWOOBJID_EMPTY, sysAddr.ToString());
+		return;
+	}
+
 	AMFDeserialize reader;
 	std::unique_ptr<AMFArrayValue> amfArguments;
 	try {
@@ -2528,16 +2538,6 @@ void GameMessages::HandleControlBehaviors(RakNet::BitStream& inStream, Entity* e
 		unsigned char character;
 		inStream.Read(character);
 		command.push_back(character);
-	}
-
-	auto* const owner = PropertyManagementComponent::Instance()->GetOwner();
-	if (!owner) return;
-
-	// Only the property owner can edit the behaviors of the models on it.
-	auto* const sender = PlayerManager::GetPlayer(sysAddr);
-	if (sender != owner) {
-		LOG("Player %llu at (%s) sent control behaviors command %s on a property they do not own", sender ? sender->GetObjectID() : LWOOBJID_EMPTY, sysAddr.ToString(), command.c_str());
-		return;
 	}
 
 	// The behavior messages throw if the client sent a missing or invalid argument.
