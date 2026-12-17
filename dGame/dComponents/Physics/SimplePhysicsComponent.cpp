@@ -17,6 +17,9 @@
 #include "GameMessages.h"
 #include "ObjectLoadState.h"
 #include "PhantomPhysicsComponent.h"
+#include "PhysicsFootprints.h"
+#include "CDComponentsRegistryTable.h"
+#include "dNavMesh.h"
 
 SimplePhysicsComponent::SimplePhysicsComponent(Entity* parent, const int32_t componentID) : PhysicsComponent(parent, componentID) {
 	RegisterMsg(&SimplePhysicsComponent::OnGetAngularVelocity);
@@ -49,6 +52,88 @@ void SimplePhysicsComponent::LoadConfigData() {
 }
 
 SimplePhysicsComponent::~SimplePhysicsComponent() {
+	ReleaseNavmesh();
+}
+
+void SimplePhysicsComponent::SetNavmeshSolid(const bool solid) {
+	if (m_NavStarted && m_NavSolid == solid) return;
+	m_NavSolid = solid;
+	UpdateNavmesh();
+}
+
+void SimplePhysicsComponent::SetNavmeshAtRest(const bool atRest) {
+	// Called every frame by a moving platform: only a change, or a platform put somewhere else while still, does work
+	if (m_NavStarted && m_NavAtRest == atRest && (!atRest || !m_NavBlockedPlaced || (m_NavBlockedPosition == m_Position && m_NavBlockedRotation == m_Rotation))) return;
+	m_NavAtRest = atRest;
+	UpdateNavmesh();
+}
+
+void SimplePhysicsComponent::UpdateNavmesh() {
+	auto* const navMesh = dpWorld::GetNavMesh();
+	if (!navMesh || !navMesh->IsNavmeshLoaded()) return;
+
+	if (!m_NavStarted || m_NavMeshId != navMesh->GetId()) {
+		// Polygons found on another navmesh are not this one's
+		m_NavStarted = true;
+		m_NavMeshId = navMesh->GetId();
+		m_NavSurface.clear();
+		m_NavBlocked.clear();
+		m_NavBlockedPlaced = false;
+		m_NavSupporting = false;
+		m_NavShapes = {};
+
+		const auto componentID = CDClientManager::GetTable<CDComponentsRegistryTable>()->GetByIDAndType(m_Parent->GetLOT(), eReplicaComponentType::SIMPLE_PHYSICS);
+		if (const auto* const info = CDClientManager::GetTable<CDPhysicsComponentTable>()->GetByID(componentID)) {
+			m_NavShapes = PhysicsFootprints::Get(info->physicsAsset);
+		}
+		if (m_NavShapes.empty()) return;
+
+		// What it holds up is what the navmesh has on top of it where it was placed
+		m_NavSurface = navMesh->FindFootprintPolys(PhysicsFootprints::Place(m_NavShapes, m_Position, m_Rotation, m_Parent->GetDefaultScale())).surface;
+		m_NavSurfacePosition = m_Position;
+		m_NavSurfaceRotation = m_Rotation;
+		navMesh->AddPolySurface(m_NavSurface);
+		if (!m_NavSurface.empty()) LOG_DEBUG("%llu (LOT %i) holds up %u navmesh polygons", m_Parent->GetObjectID(), m_Parent->GetLOT(), static_cast<uint32_t>(m_NavSurface.size()));
+	}
+	if (m_NavShapes.empty()) return;
+
+	const bool solid = m_NavSolid && m_NavAtRest;
+	const bool moved = m_Position != m_NavSurfacePosition || m_Rotation != m_NavSurfaceRotation;
+	const bool supporting = solid && !moved;
+	if (supporting != m_NavSupporting) {
+		if (supporting) navMesh->AddPolySupport(m_NavSurface);
+		else navMesh->RemovePolySupport(m_NavSurface);
+		m_NavSupporting = supporting;
+	}
+
+	const bool blockedHere = m_NavBlockedPosition == m_Position && m_NavBlockedRotation == m_Rotation;
+	if (m_NavBlockedPlaced && (!solid || !blockedHere)) {
+		navMesh->RemovePolyBlocker(m_NavBlocked);
+		m_NavBlocked.clear();
+		m_NavBlockedPlaced = false;
+	}
+	if (solid && !m_NavBlockedPlaced) {
+		// The shape where the object is now
+		m_NavBlocked = navMesh->FindFootprintPolys(PhysicsFootprints::Place(m_NavShapes, m_Position, m_Rotation, m_Parent->GetDefaultScale())).blocked;
+		m_NavBlockedPosition = m_Position;
+		m_NavBlockedRotation = m_Rotation;
+		m_NavBlockedPlaced = true;
+		navMesh->AddPolyBlocker(m_NavBlocked);
+	}
+}
+
+void SimplePhysicsComponent::ReleaseNavmesh() {
+	if (!m_NavStarted) return;
+	auto* const navMesh = dpWorld::GetNavMesh();
+	if (navMesh && navMesh->GetId() == m_NavMeshId) {
+		navMesh->RemovePolyBlocker(m_NavBlocked);
+		if (m_NavSupporting) navMesh->RemovePolySupport(m_NavSurface);
+		navMesh->RemovePolySurface(m_NavSurface);
+	}
+	m_NavBlocked.clear();
+	m_NavBlockedPlaced = false;
+	m_NavSurface.clear();
+	m_NavSupporting = false;
 }
 
 void SimplePhysicsComponent::Run(const float deltaTime) {

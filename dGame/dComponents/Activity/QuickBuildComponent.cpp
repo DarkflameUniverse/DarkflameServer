@@ -11,6 +11,7 @@
 #include "CombatMessages.h"
 #include "ObjectMessages.h"
 #include "QuickBuildMessages.h"
+#include "SimplePhysicsComponent.h"
 #include "EntityManager.h"
 #include "Game.h"
 #include "Logger.h"
@@ -129,6 +130,16 @@ void QuickBuildComponent::LoadConfigData() {
 	// The level's tmeSmsh and compTime replace the row's whenever they are set, as rebuild_reset_time does
 	if (m_Parent->HasVar(u"tmeSmsh")) SetTimeBeforeSmash(m_Parent->GetVar<float>(u"tmeSmsh"));
 	if (m_Parent->HasVar(u"compTime")) SetCompleteTime(m_Parent->GetVar<float>(u"compTime"));
+}
+
+void QuickBuildComponent::Startup() {
+	UpdateNavmesh();
+}
+
+void QuickBuildComponent::UpdateNavmesh() const {
+	if (auto* const simplePhysics = m_Parent->GetComponent<SimplePhysicsComponent>()) {
+		simplePhysics->SetNavmeshSolid(m_State == eQuickBuildState::COMPLETED);
+	}
 }
 
 bool QuickBuildComponent::IsSingleBuildDoneFor(const Entity& player) const {

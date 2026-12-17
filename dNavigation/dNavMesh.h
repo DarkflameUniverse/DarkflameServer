@@ -1,9 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
+#include <unordered_map>
 #include <vector>
 
-class NiPoint3;
+#include "NiPoint3.h"
+
 class rcHeightfield;
 class rcCompactHeightfield;
 class rcContourSet;
@@ -21,6 +24,44 @@ struct dNavAgentParams {
 	float height = 2.0f;
 	float maxSpeed = 10.0f;
 	float maxAcceleration = 80.0f;
+};
+
+// A navmesh polygon (a Detour dtPolyRef)
+using dNavPolyRef = uint64_t;
+
+/**
+ * Polygon flags. Every polygon of a shipped navmesh has WALK only; the others are set while the server runs, and the
+ * server's paths and crowd leave out the polygons that have one of them (EXCLUDED).
+ */
+namespace dNavPolyFlags {
+	constexpr uint16_t WALK = 0x01;
+	// A solid object stands there: a closed door or gate, a built quick build wall
+	constexpr uint16_t BLOCKED = 0x02;
+	// The polygon is on top of an object that isn't there now: a quick build bridge not built, a platform moved away
+	constexpr uint16_t UNSUPPORTED = 0x04;
+	constexpr uint16_t EXCLUDED = BLOCKED | UNSUPPORTED;
+};
+
+// An upright shape an object stands in, in the world: a box turned about the vertical axis, or a cylinder
+struct dNavFootprint {
+	enum class eShape : uint8_t { BOX, CYLINDER };
+	eShape shape = eShape::BOX;
+	// A box's center, a cylinder's bottom center
+	NiPoint3 center{};
+	// A box's half size along its own axes (x across, y up, z along)
+	NiPoint3 halfExtents{};
+	// A box's turn about the vertical axis, in radians: its x axis is (cos yaw, 0, -sin yaw)
+	float yaw = 0.0f;
+	float radius = 0.0f;
+	float height = 0.0f;
+};
+
+// The polygons an object's shape changes
+struct dNavFootprintPolys {
+	// Ground the object stands on or in, too high to step over and too low to walk under: closed while it is solid
+	std::vector<dNavPolyRef> blocked;
+	// Walked on on top of the object (wholly inside it, above the ground it stands on): open only while it is there
+	std::vector<dNavPolyRef> surface;
 };
 
 class dNavMesh {
@@ -69,9 +110,51 @@ public:
 	std::vector<NiPoint3> GetPath(const NiPoint3& startPos, const NiPoint3& endPos, float speed = 10.0f);
 	NiPoint3 NearestPoint(const NiPoint3& location, const float halfExtent = 32.0f) const;
 	bool IsNavmeshLoaded() const { return m_NavMesh != nullptr; }
+	// Tells this navmesh from earlier ones, so polygons found on one are never changed on another
+	uint32_t GetId() const { return m_Id; }
+
+	/**
+	 * The polygons an object standing in these shapes changes. A polygon is under the object when its middle is inside
+	 * a shape grown by the agent radius the mesh was made for. It is blocked when it lies about the object's base (no
+	 * higher than a step above it), the object stands higher than a step over it, and no walker fits under the object;
+	 * it is the object's surface when it lies higher than a step above the base and no higher than a step above the
+	 * top, wholly inside the grown shape.
+	 */
+	dNavFootprintPolys FindFootprintPolys(std::span<const dNavFootprint> shapes) const;
+
+	/**
+	 * Polygon uses, counted per polygon so objects that share one don't undo each other:
+	 * - a blocker closes the polygon (BLOCKED);
+	 * - a surface is a polygon some object holds up: closed (UNSUPPORTED) unless one of them supports it now.
+	 */
+	void AddPolyBlocker(std::span<const dNavPolyRef> polys);
+	void RemovePolyBlocker(std::span<const dNavPolyRef> polys);
+	void AddPolySurface(std::span<const dNavPolyRef> polys);
+	void RemovePolySurface(std::span<const dNavPolyRef> polys);
+	void AddPolySupport(std::span<const dNavPolyRef> polys);
+	void RemovePolySupport(std::span<const dNavPolyRef> polys);
+	// The polygon's flags, 0 when it isn't one
+	uint16_t GetPolyFlags(dNavPolyRef poly) const;
+	// Whether the server's paths and crowd may use the polygon
+	bool IsPolyOpen(dNavPolyRef poly) const;
+	// The polygon nearest the point (within the paths' reach), open or not; 0 when there is none
+	dNavPolyRef FindPoly(const NiPoint3& location, float halfExtent = 32.0f) const;
 
 private:
 	void LoadNavmesh();
+	void InitQuery();
+
+	struct PolyUse {
+		uint16_t baseFlags = 0;
+		uint16_t blockers = 0;
+		uint16_t surfaces = 0;
+		uint16_t supports = 0;
+	};
+	enum class eUse : uint8_t { BLOCKER, SURFACE, SUPPORT };
+	void ChangePolyUse(std::span<const dNavPolyRef> polys, eUse use, bool add);
+
+	uint32_t m_Id = 0;
+	std::unordered_map<dNavPolyRef, PolyUse> m_PolyUses;
 
 	uint32_t m_ZoneId;
 
