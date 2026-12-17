@@ -3407,11 +3407,15 @@ void GameMessages::HandleClientTradeAccept(RakNet::BitStream& inStream, Entity* 
 }
 
 void GameMessages::HandleClientTradeUpdate(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
+	// Checked first so that nothing is read or logged for a player who isn't trading
+	const auto& trade = TradingManager::Instance()->GetPlayerTrade(entity->GetObjectID());
+
+	if (trade == nullptr) return;
+
 	uint64_t currency;
 	uint32_t itemCount;
 
-	inStream.Read(currency);
-	inStream.Read(itemCount);
+	if (!inStream.Read(currency) || !inStream.Read(itemCount)) return;
 	if (itemCount > MAX_MESSAGE_LENGTH) return;
 
 	LOG("Trade update from (%llu) -> (%llu), (%i)", entity->GetObjectID(), currency, itemCount);
@@ -3422,8 +3426,8 @@ void GameMessages::HandleClientTradeUpdate(RakNet::BitStream& inStream, Entity* 
 		LWOOBJID itemId;
 		LWOOBJID itemId2;
 
-		inStream.Read(itemId);
-		inStream.Read(itemId2);
+		// Stop at the end of the message, no matter how many items it claims to have
+		if (!inStream.Read(itemId) || !inStream.Read(itemId2)) return;
 
 		LOT lot = 0;
 		LWOOBJID unknown1 = 0;
@@ -3475,10 +3479,6 @@ void GameMessages::HandleClientTradeUpdate(RakNet::BitStream& inStream, Entity* 
 
 		LOG("Trade item from (%llu) -> (%llu)/(%llu), (%i), (%llu), (%i), (%i)", entity->GetObjectID(), itemId, itemId2, lot, unknown1, unknown2, unknown3);
 	}
-
-	const auto& trade = TradingManager::Instance()->GetPlayerTrade(entity->GetObjectID());
-
-	if (trade == nullptr) return;
 
 	trade->SetCoins(entity->GetObjectID(), currency);
 	trade->SetItems(entity->GetObjectID(), items);
