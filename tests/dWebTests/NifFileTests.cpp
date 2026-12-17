@@ -498,6 +498,17 @@ namespace {
 		return lvl.data;
 	}
 
+	// A scene file from before chunks: its header (version, type, from 32 the no editor settings byte, after 36 the
+	// revision), then the lighting
+	std::string OldSceneWithLighting(uint16_t version, const Bytes& lighting) {
+		Bytes lvl;
+		lvl.Put<uint16_t>(version).Put<uint16_t>(version);
+		if (version >= 32) lvl.Put<uint8_t>(0);
+		if (version > 36) lvl.Put<uint32_t>(544);
+		lvl.Raw(lighting.data);
+		return lvl.data;
+	}
+
 	Bytes& Floats(Bytes& bytes, std::initializer_list<float> values) {
 		for (const auto value : values) bytes.Put<float>(value);
 		return bytes;
@@ -547,6 +558,46 @@ TEST(WorldSceneTests, ReadsTheLightingOfASceneFile) {
 	const auto whole = SceneWithLighting(48, lighting);
 	EXPECT_FALSE(WorldScene::ReadLighting(whole.substr(0, whole.size() - 8)));
 	EXPECT_FALSE(WorldScene::ReadLighting(""));
+}
+
+// Scenes from before chunks (LUP Station, the shooting galleries, Aura Mar) keep their lighting right after the header
+TEST(WorldSceneTests, ReadsTheLightingOfASceneFileFromBeforeChunks) {
+	Bytes lighting;
+	Floats(lighting, { 0.3f, 0.35f, 0.4f });                   // ambient
+	Floats(lighting, { 1, 1, 1 });                             // specular
+	Floats(lighting, { 0.9f, 0.9f, 1 });                       // upper hemisphere
+	Floats(lighting, { 0, -4, 3 });                            // the way the sun shines
+	Floats(lighting, { 100, 300, 50, 50, 8000, 8000 });        // lowest draw distances
+	Floats(lighting, { 200, 400, 100, 100, 8000, 8000 });      // highest
+	lighting.Put<uint32_t>(0);                                 // no cull groups
+	Floats(lighting, { 0.6f, 0.7f, 0.8f });                    // fog color
+	Floats(lighting, { 0.95f, 0.9f, 0.85f });                  // sun color
+	Floats(lighting, { 1, 2, 3 });                             // the spawn point (before 42), not lighting
+	const auto read = WorldScene::ReadLighting(OldSceneWithLighting(40, lighting));
+	ASSERT_TRUE(read);
+	EXPECT_FLOAT_EQ(read->ambient[0], 0.3f);
+	EXPECT_FLOAT_EQ(read->upperHemi[2], 1.0f);
+	EXPECT_FLOAT_EQ(read->lightVec[1], 0.8f);
+	EXPECT_FLOAT_EQ(read->lightVec[2], -0.6f);
+	EXPECT_FLOAT_EQ(read->fogNear, 200.0f);
+	EXPECT_FLOAT_EQ(read->fogFar, 400.0f);
+	EXPECT_FLOAT_EQ(read->fogColor[1], 0.7f);
+	EXPECT_FLOAT_EQ(read->light[2], 0.85f);
+
+	// Version 31: no editor settings byte, no revision, one fog range, no sun color
+	Bytes old;
+	Floats(old, { 0.5f, 0.5f, 0.5f, 1, 1, 1, 1, 1, 1, 0, -1, 0, 20, 90, 0.1f, 0.2f, 0.3f });
+	const auto older = WorldScene::ReadLighting(OldSceneWithLighting(31, old));
+	ASSERT_TRUE(older);
+	EXPECT_FLOAT_EQ(older->ambient[2], 0.5f);
+	EXPECT_FLOAT_EQ(older->fogFar, 90.0f);
+	EXPECT_FLOAT_EQ(older->fogColor[2], 0.3f);
+	EXPECT_FLOAT_EQ(older->light[0], 0.0f);
+
+	// Cut short, or newer than the client reads
+	const auto whole = OldSceneWithLighting(40, lighting);
+	EXPECT_FALSE(WorldScene::ReadLighting(whole.substr(0, 30)));
+	EXPECT_FALSE(WorldScene::ReadLighting(OldSceneWithLighting(49, lighting)));
 }
 
 TEST(WorldSceneTests, LightsAZoneAsMostOfItsObjectsAre) {
