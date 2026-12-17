@@ -98,3 +98,17 @@ void AllSpringpad::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhant
 	const auto velocity = LinearVelocity(*msg.other);
 	Knockback(*msg.other, { velocity.x, 30.0f, velocity.z });
 }
+
+void GpTrap::RegisterMessages(CppScripts::ScriptRegistrar& registrar) {
+	registrar.Register<&GpTrap::OnTimerDone>();
+	registrar.Register<&GpTrap::OnCollisionPhantom>();
+}
+
+void GpTrap::OnTimerDone(Entity* self, GameMessages::TimerDone& msg) {
+	GpPiece::OnTimerDone(self, msg);
+	m_Death.OnTimerDone(self, msg);
+}
+
+void GpTrap::OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg) {
+	m_Death.OnCollisionPhantom(self, msg);
+}

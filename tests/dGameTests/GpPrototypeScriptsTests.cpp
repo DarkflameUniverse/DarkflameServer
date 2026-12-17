@@ -698,22 +698,30 @@ TEST_F(GpButtonScriptsTest, StopResetAndControlsEndTheEarlierSpeeds) {
 }
 
 // A player who falls in the water is held and drowns, and 2 s later is put back on the plane's bank and let go; other
-// objects fall in for nothing. The death planes have only client scripts, so the server runs them as their server part
+// objects fall in for nothing. The death planes have only client scripts, so the server runs them as their server part.
+// The fire and spike traps' client scripts do the same with burn and shocked; the server runs that in their server
+// scripts, which still tell the traps control they loaded
 TEST_F(GpButtonScriptsTest, DeathPlanesDrownAndPutBack) {
 	struct Case {
 		const char* script;
+		bool clientScript;
+		LOT lot;
 		const char* timer;
 		NiPoint3 bank;
+		const char16_t* animation;
 	};
 	const Case cases[] = {
-		{ "scripts\\client\\ai\\WILD\\L_GP_death-left_client.lua", "LeftDeathTeleport", { -173.5f, 190.0f, -561.74f } },
-		{ "scripts\\client\\ai\\WILD\\L_GP_death-right_client.lua", "RightDeathTeleport", { -106.02f, 189.99f, -561.75f } },
+		{ "scripts\\client\\ai\\WILD\\L_GP_death-left_client.lua", true, 5921, "LeftDeathTeleport", { -173.5f, 190.0f, -561.74f }, u"drown" },
+		{ "scripts\\client\\ai\\WILD\\L_GP_death-right_client.lua", true, 5922, "RightDeathTeleport", { -106.02f, 189.99f, -561.75f }, u"drown" },
+		{ "scripts\\ai\\WILD\\L_GP_fire-trap.lua", false, 5917, "FireDeathTeleport", { -106.02f, 189.99f, -561.75f }, u"burn" },
+		{ "scripts\\ai\\WILD\\L_GP_spike-trap.lua", false, 5918, "SpikeDeathTeleport", { -106.02f, 189.99f, -561.75f }, u"shocked" },
 	};
-	for (const auto& [scriptName, timer, bank] : cases) {
+	for (const auto& [scriptName, clientScript, lot, timer, bank, animation] : cases) {
 		SCOPED_TRACE(scriptName);
-		auto* const script = CppScripts::GetClientScriptServerPart(scriptName);
+		auto* const script = clientScript ? CppScripts::GetClientScriptServerPart(scriptName) : CppScripts::GetScript(nullptr, scriptName);
 		ASSERT_NE(script, nullptr);
-		auto* const plane = Make(5921, script, { -142.04f, 184.23f, -564.19f });
+		ASSERT_NE(script, CppScripts::GetInvalidScript());
+		auto* const plane = Make(lot, script, { -142.04f, 184.23f, -564.19f });
 		auto* const player = MakePlayer(NiPoint3Constant::ZERO);
 		player->AddComponent<RenderComponent>(-1);
 		player->SetPosition({ -150.0f, 184.0f, -561.74f });
@@ -735,7 +743,7 @@ TEST_F(GpButtonScriptsTest, DeathPlanesDrownAndPutBack) {
 		const auto animations = GameMessageTestUtils::SentGameMessages<GameMessages::PlayAnimation>(inSent);
 		ASSERT_EQ(animations.size(), 1u);
 		EXPECT_EQ(animations[0].target, player->GetObjectID());
-		EXPECT_EQ(animations[0].animationID, u"drown");
+		EXPECT_EQ(animations[0].animationID, animation);
 		EXPECT_EQ(plane->GetVar<LWOOBJID>(GpDeathPlane::DROWNING), player->GetObjectID());
 
 		// Another timer does nothing

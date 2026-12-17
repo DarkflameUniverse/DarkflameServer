@@ -90,11 +90,13 @@ public:
 /**
  * The death planes in the water (L_GP_death-left_client and L_GP_death-right_client): a player who falls in is held,
  * drowns, and 2 s later is put back on its side's bank. The scripts' check for players can never pass in the client,
- * so the server does it on its own collision with the plane.
+ * so the server does it on its own collision with the plane. The fire and spike traps do the same with their own
+ * animation (GpTrap).
  */
 class GpDeathPlane : public CppScripts::Script {
 public:
-	GpDeathPlane(std::string timerName, const NiPoint3& bank) : m_TimerName{ std::move(timerName) }, m_Bank{ bank } {}
+	GpDeathPlane(std::string timerName, const NiPoint3& bank, std::u16string animation = u"drown")
+		: m_TimerName{ std::move(timerName) }, m_Bank{ bank }, m_Animation{ std::move(animation) } {}
 
 	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
 	void OnCollisionPhantom(Entity* self, GameMessages::CollisionPhantom& msg);
@@ -105,7 +107,11 @@ public:
 
 	static GpDeathPlane Left() { return { "LeftDeathTeleport", { -173.5f, 190.0f, -561.74f } }; }
 	static GpDeathPlane Right() { return { "RightDeathTeleport", { -106.02f, 189.99f, -561.75f } }; }
+	// L_GP_fire-trap_client and L_GP_spike-trap_client: both put the player on the right bank
+	static GpDeathPlane Fire() { return { "FireDeathTeleport", { -106.02f, 189.99f, -561.75f }, u"burn" }; }
+	static GpDeathPlane Spike() { return { "SpikeDeathTeleport", { -106.02f, 189.99f, -561.75f }, u"shocked" }; }
 private:
 	std::string m_TimerName;
 	NiPoint3 m_Bank;
+	std::u16string m_Animation;
 };
