@@ -176,7 +176,8 @@ namespace WorldScene {
 	/**
 	 * The lighting of a scene file, read as the client's level_read_lighting_info does, gated by the
 	 * file's version; nullopt when the file has none or ends early. Scenes older than version 36 have no sun color
-	 * (the client keeps black there); ones before 31 no fog.
+	 * (the client keeps black there); ones before 31 no fog. A file from before chunks has its lighting right after
+	 * its header, as LevelFile reads it.
 	 */
 	inline std::optional<Lighting> ReadLighting(const std::string& lvl) {
 		std::istringstream stream(lvl);
@@ -188,9 +189,12 @@ namespace WorldScene {
 		}
 		const auto info = level.chunkHeaders.find(LevelFile::FileInfo);
 		const auto environment = level.chunkHeaders.find(LevelFile::SceneEnviroment);
-		if (info == level.chunkHeaders.end() || environment == level.chunkHeaders.end()) return std::nullopt;
+		if (info == level.chunkHeaders.end()) return std::nullopt;
 		const auto version = info->second.fileInfo.version;
-		size_t at = environment->second.startPosition; // the chunk starts with the offset of its lighting
+		const bool chunked = lvl.starts_with("CHNK");
+		if (chunked && environment == level.chunkHeaders.end()) return std::nullopt;
+		if (!chunked && version > 48) return std::nullopt; // refused, as the client does
+		size_t at = chunked ? environment->second.startPosition : 0; // the chunk starts with the offset of its lighting
 		bool ok = true;
 		const auto u32 = [&]() {
 			uint32_t value{};
@@ -209,8 +213,14 @@ namespace WorldScene {
 			return value;
 		};
 		const auto read3 = [&](std::array<float, 3>& out) { for (auto& value : out) value = f32(); };
-		at = u32();
-		if (!ok || at == 0) return std::nullopt;
+		if (chunked) {
+			at = u32();
+			if (!ok || at == 0) return std::nullopt;
+		} else {
+			// The header: version and type (16 bits each), from version 32 a byte for no editor settings, after 36 the
+			// revision
+			at = 4 + (version >= 32 ? 1 : 0) + (version > 36 ? 4 : 0);
+		}
 
 		Lighting lighting;
 		if (version > 44) f32(); // how long the client blends to it
