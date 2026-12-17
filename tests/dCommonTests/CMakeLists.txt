@@ -73,4 +73,10 @@ file(COPY ${LXFMLTESTFILES} DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
 target_compile_definitions(dCommonTests PRIVATE DLU_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
 # Discover the tests
-gtest_discover_tests(dCommonTests)
+# Client zone file tests read the clients in this folder (a local path, never committed); skipped when unset
+set(DLU_CLIENTS_DIR "" CACHE PATH "Folder of LEGO Universe clients for the client file tests")
+if(DLU_CLIENTS_DIR)
+	gtest_discover_tests(dCommonTests PROPERTIES ENVIRONMENT "DLU_CLIENTS_DIR=${DLU_CLIENTS_DIR}")
+else()
+	gtest_discover_tests(dCommonTests)
+endif()

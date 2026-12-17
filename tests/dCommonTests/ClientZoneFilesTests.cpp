@@ -23,13 +23,13 @@
 /**
  * Reads every zone (.luz), scene (.lvl) and terrain (.raw) file of the clients on disk: each must read in full, as it
  * does in the client. The clients are
- * looked for in DLU_CLIENTS_DIR (no default); the tests are skipped when there are none.
+ * looked for in DLU_CLIENTS_DIR (set it in the environment, or configure with -DDLU_CLIENTS_DIR=<folder>); the tests are
+ * skipped when it isn't set or holds no clients.
  */
 
 namespace {
 	std::filesystem::path ClientsDir() {
 		if (const char* dir = std::getenv("DLU_CLIENTS_DIR")) return dir;
-		// No default folder: the tests skip without DLU_CLIENTS_DIR
 		return {};
 	}
 
@@ -176,25 +176,37 @@ TEST_F(ClientZoneFilesTests, EverySceneFileReads) {
 // The checks a set of edited zone files goes through (ZonePublish) must take the files the game itself ships:
 // nothing the clients have reads as damaged, apart from the files that are
 TEST_F(ClientZoneFilesTests, PublishChecksTakeEveryClientFile) {
-	std::set<std::tuple<std::string, uintmax_t>> seen;
+	// The pre-launch builds (the 0.179 client and the alpha leaks) have test maps with commands and events from before
+	// launch that the server doesn't know. A copy of one of their files in another folder is the same pre-launch file,
+	// whichever copy the walk finds first
+	const auto isPreLaunch = [](const std::filesystem::path& path) {
+		const auto text = path.generic_string();
+		return text.find("/0.179.12/") != std::string::npos || text.find("/leaks/") != std::string::npos;
+	};
+	const auto key = [](const std::filesystem::path& path) {
+		std::error_code error;
+		auto name = path.filename().string();
+		std::ranges::transform(name, name.begin(), ::tolower);
+		return std::tuple<std::string, uintmax_t>{ name, std::filesystem::file_size(path, error) };
+	};
+	std::set<std::tuple<std::string, uintmax_t>> seen, preLaunchFiles;
+	for (const auto* extension : { ".luz", ".lvl", ".raw", ".lutriggers" }) {
+		for (const auto& path : FilesWithExtension(extension)) if (isPreLaunch(path)) preLaunchFiles.insert(key(path));
+	}
 	size_t checked = 0;
 	for (const auto* extension : { ".luz", ".lvl", ".raw", ".lutriggers" }) {
 		for (const auto& path : FilesWithExtension(extension)) {
-			std::error_code error;
-			auto name = path.filename().string();
-			std::ranges::transform(name, name.begin(), ::tolower);
-			if (!seen.insert({ name, std::filesystem::file_size(path, error) }).second || IsDamaged(path)) continue;
+			const auto fileKey = key(path);
+			const auto& name = std::get<0>(fileKey);
+			if (!seen.insert(fileKey).second || IsDamaged(path)) continue;
 			checked++;
 			uint32_t version = 0;
 			for (const auto& problem : ZonePublish::CheckContents(name, Contents(path), &version)) {
 				// What must never happen is a file the game ships reading as damaged. Triggers and object settings
 				// the server doesn't know are in shipped files (a misspelt command in one live zone, more in test
 				// maps), and so are test maps' zone files from before launch with bytes after their last part.
-				// Retail files must pass the trigger checks as they are. The pre-launch builds (the 0.179 client and the
-				// alpha leaks) have test maps with commands and events from before launch that the server doesn't know.
-				const auto text = path.generic_string();
-				const bool preLaunch = text.find("/0.179.12/") != std::string::npos || text.find("/leaks/") != std::string::npos;
-				if (problem.code.starts_with("unknown_trigger") && preLaunch) continue;
+				// Retail files must pass the trigger checks as they are; pre-launch ones (above) needn't.
+				if (problem.code.starts_with("unknown_trigger") && preLaunchFiles.contains(fileKey)) continue;
 				if (problem.code != "parse_failed" && !problem.code.starts_with("unknown_trigger")) continue;
 				if (name.ends_with(".luz") && version < static_cast<uint32_t>(ZoneFile::FileFormatVersion::Launch)) continue;
 				ADD_FAILURE() << path << ": " << problem.code << ": " << problem.message << (problem.offset ? " at " + std::to_string(*problem.offset) : "");
