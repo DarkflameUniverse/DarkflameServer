@@ -183,3 +183,45 @@ TEST_F(PhantomShapeOffsetTest, DeathPlanesLieInTheWater) {
 	EXPECT_EQ(Box(*rightPhantom).SquaredDistanceTo({ -100.0f, 184.0f, -561.74f }), 0.0f);
 	EXPECT_GT(Box(*rightPhantom).SquaredDistanceTo({ -106.02f, 189.99f, -561.75f }), 0.0f); // its bank
 }
+
+// The traps' death volumes: the fire over the burner and the spikes' strip, in front of the piece. Spawned by the
+// traps control and moved by place and trash, so they follow the piece's moves and turns
+TEST_F(PhantomShapeOffsetTest, TrapDeathVolumesFollowThePiece) {
+	struct Case {
+		LOT lot;
+		int32_t id;
+		const char* asset;
+		NiPoint3 offset;
+		NiPoint3 size;
+	};
+	const Case cases[] = {
+		{ 5917, 2458, "miscellaneous\\modular\\modplat_fire_death.hkx", { 0.0f, 1.4186f, 3.2866f }, { 3.2f, 3.5694f, 2.9447f } },
+		{ 5918, 2459, "miscellaneous\\modular\\modplat_spike_trap_death.hkx", { 0.0f, 1.2221f, 2.4f }, { 4.4735f, 0.72f, 4.4735f } },
+	};
+	const NiPoint3 spawn{ -104.31f, 185.53f, -470.0f }; // the traps control's first piece
+	LWOOBJID objectID = 310;
+	for (const auto& [lot, id, asset, offset, size] : cases) {
+		SCOPED_TRACE(asset);
+		AddPhantom(lot, id, asset, 1);
+		auto trap = Piece(lot, objectID++, spawn);
+		auto* const phantom = trap->AddComponent<PhantomPhysicsComponent>(id);
+		ASSERT_NE(phantom->GetdpEntity(), nullptr);
+		ExpectNear(phantom->GetdpEntity()->GetPosition(), spawn + offset);
+		EXPECT_NEAR(Box(*phantom).GetWidth() * 2.0f, size.x, 1e-3f);
+		EXPECT_NEAR(Box(*phantom).GetHeight() * 2.0f, size.y, 1e-3f);
+		EXPECT_NEAR(Box(*phantom).GetDepth() * 2.0f, size.z, 1e-3f);
+		const NiPoint3 inside{ 0.0f, offset.y + 0.3f, offset.z };
+		EXPECT_EQ(Box(*phantom).SquaredDistanceTo(spawn + inside), 0.0f);
+		EXPECT_GT(Box(*phantom).SquaredDistanceTo(spawn), 0.0f); // the piece's own spot
+
+		// Placed on the wall
+		trap->SetPosition(wallSpot);
+		ExpectNear(phantom->GetdpEntity()->GetPosition(), wallSpot + offset);
+		EXPECT_EQ(Box(*phantom).SquaredDistanceTo(wallSpot + inside), 0.0f);
+		EXPECT_GT(Box(*phantom).SquaredDistanceTo(spawn + inside), 0.0f);
+
+		// Turned around: the volume is behind the old front
+		phantom->SetRotation(NiQuaternion(0.0f, 0.0f, 1.0f, 0.0f));
+		ExpectNear(phantom->GetdpEntity()->GetPosition(), wallSpot + NiPoint3(-offset.x, offset.y, -offset.z));
+	}
+}
