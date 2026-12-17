@@ -87,8 +87,8 @@ public:
 	/**
 	 * Whether this destroyable object cuts the navmesh while it stands (LWODestroyableComponent::LoadConfigData reads
 	 * SmashableDoesNotCutNavmesh): the smashables placed with solid simple physics, unless their level config sets
-	 * SmashableDoesNotCutNavmesh. Players, objects that walk (their own movement), moving platforms (their component
-	 * cuts as they stop) and quick builds don't.
+	 * SmashableDoesNotCutNavmesh. Players, objects that walk (their own movement), moving platforms and quick builds
+	 * (their simple physics closes the polygons under them) don't.
 	 */
 	[[nodiscard]] static bool CutsNavmesh(const Entity& entity);
 	// The navmesh obstacle it stands as (0: none)

@@ -347,20 +347,7 @@ bool MovingPlatformComponent::SetCurrentPath(const std::string& pathName, const 
 	return mover;
 }
 
-MovingPlatformComponent::~MovingPlatformComponent() {
-	PhysicsComponent::RemoveNavmeshObstacle(m_NavmeshObstacle);
-}
-
-void MovingPlatformComponent::Startup() {
-	// One already on its way cuts where it next stops
-	const auto* const mover = GetMoverSubComponent();
-	if (!mover || !(mover->mState & ePlatformStateFlag::Travelling)) PlaceNavmeshObstacle();
-}
-
-void MovingPlatformComponent::PlaceNavmeshObstacle() {
-	PhysicsComponent::RemoveNavmeshObstacle(m_NavmeshObstacle);
-	m_NavmeshObstacle = PhysicsComponent::AddNavmeshObstacle(*m_Parent, m_Parent->GetPosition(), m_Parent->GetRotation());
-}
+MovingPlatformComponent::~MovingPlatformComponent() = default;
 
 void MovingPlatformComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) {
 	// Live always constructed a simple mover with its starting point (the client builds its path from it), and
@@ -1125,7 +1112,6 @@ void MovingPlatformComponent::PlatformWarpToWaypoint(PlatformSubComponent& platf
 
 	m_Parent->SetPosition(waypoints[index].position);
 	m_Parent->SetRotation(waypoints[index].rotation);
-	PlaceNavmeshObstacle();
 
 	SerializePlatform(platform);
 }
@@ -1156,7 +1142,6 @@ SimpleMoverSubComponent* MovingPlatformComponent::GetSimpleMoverSubComponent() c
 // The client's arrival messages: Arrived, then ArrivedAtDesiredWaypoint at the waypoint it was sent to, then
 // PlatformAtLastWaypoint at the last waypoint of the path
 void MovingPlatformComponent::FireArrivalHooks(const uint32_t index, const bool atDesiredWaypoint, const bool atLastWaypoint) {
-	PlaceNavmeshObstacle();
 	// The object's triggers hear the same messages: OnArrived, OnArrivedAtDesiredWaypoint, OnArrivedAtEndOfPath
 	auto* const script = m_Parent->GetScript();
 	script->OnWaypointReached(m_Parent, index);
@@ -1178,8 +1163,6 @@ void MovingPlatformComponent::FireArrivalHooks(const uint32_t index, const bool 
 }
 
 bool MovingPlatformComponent::FireDeparted(const uint32_t index) {
-	// On its way: no longer standing where it was
-	PhysicsComponent::RemoveNavmeshObstacle(m_NavmeshObstacle);
 	const auto generation = m_SetupGeneration;
 	GameMessages::Departed departed;
 	departed.waypoint = index;
