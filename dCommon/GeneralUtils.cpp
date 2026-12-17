@@ -306,9 +306,10 @@ std::vector<std::string> GeneralUtils::SplitString(const std::string_view str, c
 	return vector;
 }
 
-std::u16string GeneralUtils::ReadWString(RakNet::BitStream& inStream) {
-	uint32_t length;
-	inStream.Read<uint32_t>(length);
+std::optional<std::u16string> GeneralUtils::ReadWString(RakNet::BitStream& inStream) {
+	uint32_t length{};
+	if (!inStream.Read<uint32_t>(length)) return std::nullopt;
+	if (length > inStream.GetNumberOfUnreadBits() / 8 / sizeof(char16_t)) return std::nullopt;
 
 	std::u16string string;
 	for (uint32_t i = 0; i < length; ++i) {

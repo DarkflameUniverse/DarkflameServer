@@ -1675,26 +1675,22 @@ void GameMessages::HandleActivityStateChangeRequest(RakNet::BitStream& inStream,
 	int32_t value2;
 	inStream.Read<int32_t>(value2);
 
-	uint32_t stringValueLength;
-	inStream.Read<uint32_t>(stringValueLength);
-
-	std::u16string stringValue;
-	for (uint32_t i = 0; i < stringValueLength; ++i) {
-		uint16_t character;
-		inStream.Read(character);
-		stringValue.push_back(character);
+	const auto stringValue = GeneralUtils::ReadWString(inStream);
+	if (!stringValue) {
+		LOG("Entity %llu sent a string longer than the message. Ignoring.", entity->GetObjectID());
+		return;
 	}
 
 	auto* assosiate = Game::entityManager->GetEntity(objectID);
 
-	LOG("%s [%i, %i] from %i to %i", GeneralUtils::UTF16ToWTF8(stringValue).c_str(), value1, value2, entity->GetLOT(), assosiate != nullptr ? assosiate->GetLOT() : 0);
+	LOG("%s [%i, %i] from %i to %i", GeneralUtils::UTF16ToWTF8(*stringValue).c_str(), value1, value2, entity->GetLOT(), assosiate != nullptr ? assosiate->GetLOT() : 0);
 
 	std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SHOOTING_GALLERY);
 	for (Entity* scriptEntity : scriptedActs) {
-		scriptEntity->OnActivityStateChangeRequest(objectID, value1, value2, stringValue);
+		scriptEntity->OnActivityStateChangeRequest(objectID, value1, value2, *stringValue);
 	}
 
-	entity->OnActivityStateChangeRequest(objectID, value1, value2, stringValue);
+	entity->OnActivityStateChangeRequest(objectID, value1, value2, *stringValue);
 }
 
 void GameMessages::SendStartCelebrationEffect(Entity* entity, const SystemAddress& sysAddr, int celebrationID) {
@@ -2937,14 +2933,10 @@ void GameMessages::HandleCinematicUpdate(RakNet::BitStream& inStream, Entity* en
 		inStream.Read<float_t>(overallTime);
 	}
 
-	uint32_t pathNameLength;
-	inStream.Read(pathNameLength);
-
-	std::u16string pathName;
-	for (size_t i = 0; i < pathNameLength; i++) {
-		char16_t character;
-		inStream.Read(character);
-		pathName.push_back(character);
+	const auto pathName = GeneralUtils::ReadWString(inStream);
+	if (!pathName) {
+		LOG("Player at (%s) sent a path name longer than the message. Ignoring.", sysAddr.ToString());
+		return;
 	}
 
 	float_t pathTime;
@@ -2967,7 +2959,7 @@ void GameMessages::HandleCinematicUpdate(RakNet::BitStream& inStream, Entity* en
 
 	std::vector<Entity*> scriptedActs = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::SCRIPT);
 	for (Entity* scriptEntity : scriptedActs) {
-		scriptEntity->OnCinematicUpdate(scriptEntity, entity, event, pathName, pathTime, overallTime, waypoint);
+		scriptEntity->OnCinematicUpdate(scriptEntity, entity, event, *pathName, pathTime, overallTime, waypoint);
 	}
 }
 
@@ -4226,7 +4218,6 @@ void GameMessages::HandleRacingClientReady(RakNet::BitStream& inStream, Entity* 
 void GameMessages::HandleRequestDie(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
 	bool bClientDeath;
 	bool bSpawnLoot;
-	std::u16string deathType;
 	float directionRelativeAngleXZ;
 	float directionRelativeAngleY;
 	float directionRelativeForce;
@@ -4237,14 +4228,10 @@ void GameMessages::HandleRequestDie(RakNet::BitStream& inStream, Entity* entity,
 	inStream.Read(bClientDeath);
 	inStream.Read(bSpawnLoot);
 
-	uint32_t deathTypeLength = 0;
-	inStream.Read(deathTypeLength);
-
-	for (size_t i = 0; i < deathTypeLength; i++) {
-		char16_t character;
-		inStream.Read(character);
-
-		deathType.push_back(character);
+	const auto deathType = GeneralUtils::ReadWString(inStream);
+	if (!deathType) {
+		LOG("Player at (%s) sent a death type longer than the message. Ignoring.", sysAddr.ToString());
+		return;
 	}
 
 	inStream.Read(directionRelativeAngleXZ);
@@ -4300,7 +4287,7 @@ void GameMessages::HandleRequestDie(RakNet::BitStream& inStream, Entity* entity,
 		if (!destroyableComponent) return;
 
 		// The killer ID comes from the client, so it is not used. Otherwise a client could give kill credit and loot to anyone.
-		destroyableComponent->Smash(entity->GetObjectID(), killType, deathType);
+		destroyableComponent->Smash(entity->GetObjectID(), killType, *deathType);
 	}
 }
 
@@ -5517,8 +5504,6 @@ void GameMessages::HandleRemoveItemFromInventory(RakNet::BitStream& inStream, En
 	int eInvType = INVENTORY_MAX;
 	bool eLootTypeSourceIsDefault = false;
 	int eLootTypeSource = LOOTTYPE_NONE;
-	int32_t extraInfoLength = 0;
-	std::u16string extraInfo;
 	bool forceDeletion = true;
 	bool iLootTypeSourceIsDefault = false;
 	LWOOBJID iLootTypeSource = LWOOBJID_EMPTY;
@@ -5544,13 +5529,12 @@ void GameMessages::HandleRemoveItemFromInventory(RakNet::BitStream& inStream, En
 	if (eInvTypeIsDefault) inStream.Read(eInvType);
 	inStream.Read(eLootTypeSourceIsDefault);
 	if (eLootTypeSourceIsDefault) inStream.Read(eLootTypeSource);
-	inStream.Read(extraInfoLength);
-	if (extraInfoLength > 0) {
-		for (uint32_t i = 0; i < extraInfoLength; ++i) {
-			uint16_t character;
-			inStream.Read(character);
-			extraInfo.push_back(character);
-		}
+	const auto extraInfo = GeneralUtils::ReadWString(inStream);
+	if (!extraInfo) {
+		LOG("Player at (%s) sent extra info longer than the message. Ignoring.", sysAddr.ToString());
+		return;
+	}
+	if (!extraInfo->empty()) {
 		uint16_t nullTerm;
 		inStream.Read(nullTerm);
 	}
@@ -6192,6 +6176,10 @@ void GameMessages::HandleModifyPlayerZoneStatistic(RakNet::BitStream& inStream, 
 	bool set{};
 	inStream.Read(set);
 	const auto statisticsName = GeneralUtils::ReadWString(inStream);
+	if (!statisticsName) {
+		LOG("Entity %llu sent a statistic name longer than the message. Ignoring.", entity->GetObjectID());
+		return;
+	}
 
 	int32_t value;
 	bool hasValue{};
@@ -6214,7 +6202,7 @@ void GameMessages::HandleModifyPlayerZoneStatistic(RakNet::BitStream& inStream, 
 	// Notify the character component that something's changed
 	auto* characterComponent = entity->GetComponent<CharacterComponent>();
 	if (characterComponent != nullptr) {
-		characterComponent->HandleZoneStatisticsUpdate(zone, statisticsName, value);
+		characterComponent->HandleZoneStatisticsUpdate(zone, *statisticsName, value);
 	}
 }
 
@@ -6247,7 +6235,11 @@ void GameMessages::HandleActivateBubbleBuff(RakNet::BitStream& inStream, Entity*
 	bool specialAnimations;
 	if (!inStream.Read(specialAnimations)) return;
 
-	std::u16string type = GeneralUtils::ReadWString(inStream);
+	const auto type = GeneralUtils::ReadWString(inStream);
+	if (!type) {
+		LOG("Entity %llu sent a bubble type longer than the message. Ignoring.", entity->GetObjectID());
+		return;
+	}
 	auto bubbleType = eBubbleType::DEFAULT;
 	if (type == u"skunk") bubbleType = eBubbleType::SKUNK;
 	else if (type == u"energy") bubbleType = eBubbleType::ENERGY;
@@ -6481,6 +6473,7 @@ void GameMessages::HandleUpdateInventoryGroupContents(RakNet::BitStream& inStrea
 
 	uint32_t size{};
 	if (!inStream.Read(size)) return;
+	if (size > MAX_MESSAGE_LENGTH) return; // Bounds check before resize
 	action.resize(size);
 	if (!inStream.Read(action.data(), size)) return;
 
@@ -6492,6 +6485,7 @@ void GameMessages::HandleUpdateInventoryGroupContents(RakNet::BitStream& inStrea
 	}
 
 	if (!inStream.Read(size)) return;
+	if (size > MAX_MESSAGE_LENGTH) return; // Bounds check before resize
 	groupUpdate.groupId.resize(size);
 	if (!inStream.Read(groupUpdate.groupId.data(), size)) return;
 

@@ -631,21 +631,17 @@ void HandlePacketChat(Packet* packet) {
 				std::string title;
 				std::string msg;
 
-				uint32_t len;
+				uint32_t len{};
 				inStream.Read<uint32_t>(len);
-				for (uint32_t i = 0; len > i; i++) {
-					char character;
-					inStream.Read<char>(character);
-					title += character;
-				}
+				if (len > MAX_MESSAGE_LENGTH) break; // Bounds check before resize
+				title.resize(len);
+				if (!inStream.Read(title.data(), len)) break;
 
 				len = 0;
 				inStream.Read<uint32_t>(len);
-				for (uint32_t i = 0; len > i; i++) {
-					char character;
-					inStream.Read<char>(character);
-					msg += character;
-				}
+				if (len > MAX_MESSAGE_LENGTH) break; // Bounds check before resize
+				msg.resize(len);
+				if (!inStream.Read(msg.data(), len)) break;
 
 				//Send to our clients:
 				AMFArrayValue args;

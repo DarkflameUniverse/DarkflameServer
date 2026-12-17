@@ -131,7 +131,8 @@ namespace GeneralUtils {
 
 	bool ReplaceInString(std::string& str, const std::string_view from, const std::string_view to);
 
-	std::u16string ReadWString(RakNet::BitStream& inStream);
+	// Returns std::nullopt if the string is longer than the rest of the stream
+	[[nodiscard]] std::optional<std::u16string> ReadWString(RakNet::BitStream& inStream);
 
 	std::vector<std::wstring> SplitString(const std::wstring_view str, const wchar_t delimiter);
 
