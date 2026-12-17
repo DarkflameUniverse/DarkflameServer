@@ -41,6 +41,13 @@ namespace GpSpeed {
 	// user used self, whose client script casts skillID at self a moment later: the user may start it, and then the
 	// normal speed at a stop button or reset
 	void AllowCast(Entity& user, const Entity& self, uint32_t skillID);
+
+	/**
+	 * Ends the speeds the user has from earlier uses, on the server and in the user's client (CancelSkillCast ends
+	 * every running duration there). The client only counts the slowest slow while one is on, and the normal speed's
+	 * 500 counts for nothing, so play's slow would otherwise stay after stop and reset.
+	 */
+	void End(Entity& user);
 }
 
 /**
@@ -53,9 +60,15 @@ namespace GpUse {
 	void End(const Entity& user, const Entity& self);
 }
 
-// The cancel button (L_GP_cancel, an empty script) and the stop buttons (L_GP_stop-play_client and _02, client only):
-// the use only ends
+// The cancel button (L_GP_cancel, an empty script): the use only ends
 class GpEndUse : public CppScripts::Script {
+public:
+	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
+	void OnUse(Entity* self, GameMessages::RequestUseEvent& event);
+};
+
+// L_GP_stop-play_client and _02 (stop buttons with no server script): the use ends, and with it the play speed
+class GpStopPlay : public CppScripts::Script {
 public:
 	void RegisterMessages(CppScripts::ScriptRegistrar& registrar) override;
 	void OnUse(Entity* self, GameMessages::RequestUseEvent& event);

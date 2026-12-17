@@ -1,5 +1,8 @@
 // The modular platformer prototype's server scripts (scripts\ai\WILD\L_GP_*.lua)
 #include "GameDependencies.h"
+#include "Behavior.h"
+#include "BehaviorBranchContext.h"
+#include "BehaviorContext.h"
 
 #include "CDClientDatabase.h"
 #include "CombatMessages.h"
@@ -615,4 +618,74 @@ TEST_F(GpButtonScriptsTest, EveryUseEnds) {
 		EXPECT_EQ(ends[0].type, eTerminateType::FROM_INTERACTION);
 		EXPECT_EQ(ends[0].terminator, button->GetObjectID());
 	}
+}
+
+namespace {
+	// The play speed as the client casts it: a run speed of 200 under a duration of 10000 s
+	class PlaySpeed final : public Behavior {
+	public:
+		explicit PlaySpeed(const uint32_t behaviorId) : Behavior(behaviorId) {}
+
+		void Handle(BehaviorContext* context, RakNet::BitStream& bitStream, BehaviorBranchContext branch) override {
+			branch.duration = 10000.0f;
+			auto* const caster = Game::entityManager->GetEntity(context->caster);
+			caster->GetComponent<ControllablePhysicsComponent>()->AddSpeedboost(200.0f);
+			context->RegisterTimerBehavior(this, branch);
+		}
+
+		void Timer(BehaviorContext* context, BehaviorBranchContext branch, LWOOBJID second) override {
+			auto* const caster = Game::entityManager->GetEntity(context->caster);
+			caster->GetComponent<ControllablePhysicsComponent>()->RemoveSpeedboost(200.0f);
+		}
+	};
+}
+
+// Stop, reset and a control's use end the speeds of earlier uses, on the server and in the player's client (which
+// would otherwise keep play's slow: the normal speed's 500 counts for nothing there); cancel, play and place don't
+TEST_F(GpButtonScriptsTest, StopResetAndControlsEndTheEarlierSpeeds) {
+	constexpr uint32_t PLAY_SPEED = 990170;
+	PlaySpeed playSpeed(PLAY_SPEED);
+	const auto server = [](const char* script) { return CppScripts::GetScript(nullptr, script); };
+	const auto client = [](const char* script) { return CppScripts::GetClientScriptServerPart(script); };
+	struct Case {
+		LOT lot;
+		CppScripts::Script* script;
+		bool ends;
+	};
+	const Case cases[] = {
+		{ 5879, client("scripts\\client\\ai\\WILD\\L_GP_stop-play_client.lua"), true },
+		{ 5936, client("scripts\\client\\ai\\WILD\\L_GP_stop-play_client_02.lua"), true },
+		{ 5951, server("scripts\\ai\\WILD\\L_GP_reset.lua"), true },
+		{ 5855, server("scripts\\ai\\WILD\\L_GP_control-console.lua"), true },
+		{ 5899, server("scripts\\ai\\WILD\\L_GP_control-platforms.lua"), true },
+		{ 5856, server("scripts\\ai\\WILD\\L_GP_cancel.lua"), false },
+		{ 5878, client("scripts\\client\\ai\\WILD\\L_GP_play_client.lua"), false },
+		{ 5853, server("scripts\\ai\\WILD\\L_GP_place_01.lua"), false },
+	};
+	for (const auto& [lot, script, ends] : cases) {
+		SCOPED_TRACE(lot);
+		ASSERT_NE(script, nullptr);
+		auto* const button = Make(lot, script);
+		script->OnStartup(button);
+		auto* const player = MakePlayer(NiPoint3Constant::ZERO);
+		auto* const skills = player->AddComponent<SkillComponent>(-1);
+		auto* const physics = player->GetComponent<ControllablePhysicsComponent>();
+		RakNet::BitStream empty;
+		ASSERT_TRUE(skills->CastPlayerSkill(PLAY_SPEED, 1, empty, player->GetObjectID()));
+		ASSERT_FLOAT_EQ(physics->GetSpeedMultiplier(), 0.4f);
+
+		const auto sent = PacketTestUtils::Capture([&] { Use(*button, *player); });
+		const auto cancels = GameMessageTestUtils::SentGameMessages<GameMessages::CancelSkillCast>(sent);
+		if (ends) {
+			EXPECT_FLOAT_EQ(physics->GetSpeedMultiplier(), 1.0f);
+			EXPECT_TRUE(physics->GetActiveSpeedboosts().empty());
+			ASSERT_EQ(cancels.size(), 1u);
+			EXPECT_EQ(cancels[0].target, player->GetObjectID());
+		} else {
+			EXPECT_FLOAT_EQ(physics->GetSpeedMultiplier(), 0.4f);
+			EXPECT_TRUE(cancels.empty());
+		}
+		skills->Reset();
+	}
+	Behavior::Cache.erase(PLAY_SPEED);
 }
