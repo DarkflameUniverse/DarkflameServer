@@ -332,7 +332,9 @@ uniform float sceneSize;
 varying vec2 vUv;
 varying vec3 vNormal;
 void main() {
-	float light = max(0.0, dot(normalize(vNormal), lightDirection)) * 0.75 + 0.4;
+	// Without the zone's lighting: the view's own sun, kept to 0..1 as the game's vertex lighting is (above 1 it
+	// brightened every texel past what the game ever shows)
+	float light = min(max(0.0, dot(normalize(vNormal), lightDirection)) * 0.75 + 0.4, 1.0);
 	vec4 blend = texture2D(blendMap, vUv);
 	vec3 tint = texture2D(colorMap, vUv).rgb * 2.0;
 	if (look == 1) { gl_FragColor = vec4(min(tint * 0.5, 1.0) * light, 1.0); return; }
