@@ -9,6 +9,7 @@
 #include "Game.h"
 #include "Logger.h"
 #include "dConfig.h"
+#include "BinaryPathFinder.h"
 
 #include "dNavMesh.h"
 
@@ -50,7 +51,12 @@ void dpWorld::Initialize(unsigned int zoneID, bool generateNewNavMesh) {
 	}
 
 	if (generateNewNavMesh) {
-		m_NavMesh = new dNavMesh(zoneID);
+		const auto mode = AreNavmeshObstaclesEnabled() ? dNavMesh::eTileCacheMode::WHEN_PRESENT : dNavMesh::eTileCacheMode::OFF;
+		m_NavMesh = new dNavMesh(zoneID, mode);
+		if (m_NavMesh->HasTileCache()) {
+			const auto footprints = GetFootprintsPath();
+			if (!m_NavMesh->LoadFootprints(footprints)) LOG("No navmesh obstacle footprints at %s: only shapes known without them cut the navmesh", footprints.string().c_str());
+		}
 		if (m_NavMesh->IsNavmeshLoaded() && IsCrowdEnabled() && m_NavMesh->InitCrowd()) LOG("Navmesh crowd made");
 	}
 
@@ -140,6 +146,19 @@ bool dpWorld::IsCrowdEnabled() {
 	if (!Game::config) return true;
 	const auto& value = Game::config->GetValue("use_detour_crowd");
 	return value.empty() || value != "0";
+}
+
+bool dpWorld::AreNavmeshObstaclesEnabled() {
+	if (!Game::config) return true;
+	const auto& value = Game::config->GetValue("navmesh_obstacles");
+	return value.empty() || value != "0";
+}
+
+std::filesystem::path dpWorld::GetFootprintsPath() {
+	const auto value = Game::config ? Game::config->GetValue("navmesh_footprints_path") : std::string{};
+	if (value.empty()) return BinaryPathFinder::GetBinaryDir() / "navmeshes" / "footprints.sqlite";
+	const std::filesystem::path path = value;
+	return path.is_absolute() ? path : BinaryPathFinder::GetBinaryDir() / path;
 }
 
 void dpWorld::UpdateCrowd(const float deltaTime) {

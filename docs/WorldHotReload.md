@@ -20,7 +20,7 @@ bytes it read (taken once, from the buffer it already has):
 | `scene` | every `.lvl` | `Level::Level` |
 | `triggers` | every scene's `.lutriggers` | `Zone::LoadLUTriggers` |
 | `terrain` | the `.raw` (only read for scene ghosting, format 30 and up) | `Zone::LoadSceneMap` |
-| `navmesh` | `navmeshes/<zone>.bin` next to the server (hashed from disk after it is opened) | `dNavMesh::LoadNavmesh` |
+| `navmesh` | `navmeshes/<zone>.tcbin` (the tile cache set, when there and `navmesh_obstacles` is on) or `navmeshes/<zone>.bin` next to the server (hashed from disk after it is opened) | `dNavMesh::LoadNavmesh` |
 
 A loose file is reported by its absolute path. A file read from the client's packs is reported by its name in the pack
 and marked `packed`: it is listed, but not watched. Once ready (after `WORLD_READY`) the world sends the list to
