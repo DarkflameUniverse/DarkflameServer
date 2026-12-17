@@ -212,3 +212,53 @@ TEST_F(SkillComponentTests, TimedTemporarySkillRunsOut) {
 	skills->Run(1.0f);
 	EXPECT_FALSE(skills->HasTemporarySkill(428));
 }
+
+namespace {
+	// A behavior that starts a timer for its action, under a duration (as a duration behavior's action does) or not
+	class TimedAction final : public Behavior {
+	public:
+		float duration = 0.0f;
+		int ended = 0;
+
+		explicit TimedAction(const uint32_t behaviorId, const float duration) : Behavior(behaviorId), duration{ duration } {}
+
+		void Handle(BehaviorContext* context, RakNet::BitStream& bitStream, BehaviorBranchContext branch) override {
+			branch.duration = duration;
+			context->RegisterTimerBehavior(this, branch);
+		}
+
+		void Timer(BehaviorContext* context, BehaviorBranchContext branch, LWOOBJID second) override { ++ended; }
+	};
+}
+
+// CancelSkillCast ends every running duration at once (its action undone) and keeps the other timers; the ended
+// skill's context is dropped on the next update
+TEST_F(SkillComponentTests, CancelSkillCastEndsTheDurations) {
+	constexpr uint32_t LASTS = 990002;
+	constexpr uint32_t OTHER = 990003;
+	auto* const lasts = new TimedAction(LASTS, 10000.0f);
+	auto* const other = new TimedAction(OTHER, 0.0f);
+	Entity caster(33, info);
+	auto* const skills = caster.AddComponent<SkillComponent>(-1);
+	RakNet::BitStream empty;
+	ASSERT_TRUE(skills->CastPlayerSkill(LASTS, 1, empty, LWOOBJID_EMPTY));
+	ASSERT_TRUE(skills->CastPlayerSkill(LASTS, 2, empty, LWOOBJID_EMPTY));
+	ASSERT_TRUE(skills->CastPlayerSkill(OTHER, 3, empty, LWOOBJID_EMPTY));
+
+	skills->CancelSkillCast();
+	EXPECT_EQ(lasts->ended, 2);
+	EXPECT_EQ(other->ended, 0);
+	skills->Run(0.01f);
+	EXPECT_FALSE(skills->HasSkill(1));
+	EXPECT_FALSE(skills->HasSkill(2));
+	EXPECT_TRUE(skills->HasSkill(3));
+	// Nothing left to end
+	skills->CancelSkillCast();
+	EXPECT_EQ(lasts->ended, 2);
+
+	Behavior::Cache.erase(LASTS);
+	Behavior::Cache.erase(OTHER);
+	skills->Reset();
+	delete lasts;
+	delete other;
+}
