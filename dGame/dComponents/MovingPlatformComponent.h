@@ -422,6 +422,10 @@ private:
 	void RunRotator(RotatorSubComponent& rotator, float deltaTime);
 	// Whether the platforms of a quick build run yet
 	void UpdateActive();
+	// Moves the platforms one frame (Run)
+	void RunPlatforms(float deltaTime);
+	// Whether the object stands still: no platform moves it, none turns it
+	bool IsAtRest() const;
 	// Whether the object has a rotator on a path: then the object turns at its angular velocity
 	bool HasRotatorOnPath() const;
 	// A mover's turn towards its next waypoint's rotation, as the client's mover gives it when it sets off: put in the

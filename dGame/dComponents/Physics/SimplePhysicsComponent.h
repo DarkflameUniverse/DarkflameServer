@@ -12,6 +12,11 @@
 #include "NiQuaternion.h"
 #include "PhysicsComponent.h"
 #include "eReplicaComponentType.h"
+#include "dNavMesh.h"
+#include "PhysicsFootprints.h"
+
+#include <span>
+#include <vector>
 
 struct ObjectLoadState;
 
@@ -106,7 +111,29 @@ public:
 	 */
 	void SetClimbableType(const eClimbableType& value) { m_ClimbableType = value; }
 
+	/**
+	 * The navmesh under this object, for objects that open, close or come and go: doors, gates, quick builds and
+	 * moving platforms. Where the object is solid and stands still, the ground it stands on closes to the server's
+	 * movers; the polygons on top of it (a bridge's deck, a platform's floor, found where it stands at load, as the
+	 * navmesh was made) are open only while it is there.
+	 * The first call starts it; the object's shape is its physics asset's (PhysicsFootprints), so an asset without one
+	 * changes nothing.
+	 */
+	// The object is there and solid: a quick build that is built (default: solid)
+	void SetNavmeshSolid(bool solid);
+	// The object stands still where it is: a moving platform not moving (default: at rest)
+	void SetNavmeshAtRest(bool atRest);
+	// The polygons the object closes (blocked) and holds up (surface) now
+	const std::vector<dNavPolyRef>& GetNavmeshBlockedPolys() const { return m_NavBlocked; }
+	const std::vector<dNavPolyRef>& GetNavmeshSurfacePolys() const { return m_NavSurface; }
+	bool IsNavmeshSupporting() const { return m_NavSupporting; }
+
 private:
+	// Brings the polygons up to the object's state and place
+	void UpdateNavmesh();
+	// Gives back every polygon change this object made
+	void ReleaseNavmesh();
+
 	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
 	/**
@@ -135,6 +162,25 @@ private:
 	 * Whether or not the entity is climbable
 	 */
 	eClimbableType m_ClimbableType = eClimbableType::CLIMBABLE_TYPE_NOT;
+
+	// The navmesh under the object (SetNavmeshSolid, SetNavmeshAtRest)
+	bool m_NavStarted = false;
+	bool m_NavSolid = true;
+	bool m_NavAtRest = true;
+	// The navmesh the polygons are on (dNavMesh::GetId)
+	uint32_t m_NavMeshId = 0;
+	// Its shape, from its physics asset
+	std::span<const PhysicsFootprints::Shape> m_NavShapes;
+	// The polygons it holds up, from where it stood at load, and whether it holds them up now
+	std::vector<dNavPolyRef> m_NavSurface;
+	NiPoint3 m_NavSurfacePosition{};
+	NiQuaternion m_NavSurfaceRotation = QuatUtils::IDENTITY;
+	bool m_NavSupporting = false;
+	// The polygons it closes, and where it stood when they were found (placed: found for that place)
+	std::vector<dNavPolyRef> m_NavBlocked;
+	bool m_NavBlockedPlaced = false;
+	NiPoint3 m_NavBlockedPosition{};
+	NiQuaternion m_NavBlockedRotation = QuatUtils::IDENTITY;
 };
 
 #endif // SIMPLEPHYSICSCOMPONENT_H

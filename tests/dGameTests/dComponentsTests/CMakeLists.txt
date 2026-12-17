@@ -97,6 +97,7 @@ set(DCOMPONENTS_TESTS
 	"MovementAIPathTests.cpp"
 	"MovementAICrowdTests.cpp"
 	"MovementBlockerScenarioTests.cpp"
+	"NavMeshObjectTests.cpp"
 	"PhantomShapeOffsetTests.cpp"
 	"SavingTests.cpp"
 	"CharacterSaveFieldsTests.cpp"

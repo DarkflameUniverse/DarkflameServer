@@ -41,6 +41,8 @@ public:
 
 	void LoadDataFromTemplate() override;
 	void LoadConfigData() override;
+	// Every component exists: the navmesh under the build follows its state from here
+	void Startup() override;
 	~QuickBuildComponent() override;
 
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
@@ -271,7 +273,11 @@ public:
 		if (m_State == state) return;
 		m_State = state;
 		m_StateDirty = true;
+		UpdateNavmesh();
 	}
+
+	// Only a built quick build is solid: the ground under it closes, a bridge's deck on it opens (SimplePhysicsComponent)
+	void UpdateNavmesh() const;
 
 	void SetShowResetEffect(const bool value) {
 		if (m_ShowResetEffect == value) return;

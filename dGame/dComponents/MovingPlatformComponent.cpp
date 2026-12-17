@@ -29,6 +29,8 @@
 #include "eQuickBuildState.h"
 #include "eTriggerEventType.h"
 
+#include <algorithm>
+
 void PlatformSubComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) {
 	outBitStream.Write<bool>(true);
 
@@ -1014,8 +1016,22 @@ bool MovingPlatformComponent::RunPlatform(PlatformSubComponent& platform, const 
 	return true;
 }
 
-// Every platform of the object runs, in the client's order: a mover or simple mover moves the object, a rotator turns it
+// Every platform of the object runs; then the navmesh under the object follows it: the ground it stands on closes
+// while it stands still there, and opens while it moves (SimplePhysicsComponent)
 void MovingPlatformComponent::Run(const float deltaTime) {
+	RunPlatforms(deltaTime);
+	if (auto* const simplePhysics = m_Parent->GetComponent<SimplePhysicsComponent>()) simplePhysics->SetNavmeshAtRest(IsAtRest());
+}
+
+bool MovingPlatformComponent::IsAtRest() const {
+	if (m_AngularVelocity != NiPoint3Constant::ZERO) return false;
+	return std::ranges::none_of(m_SubComponents, [](const auto& platform) {
+		return platform->GetType() != eMoverSubComponentType::rotater && platform->mActive && platform->mPath != nullptr && platform->mVelocity != NiPoint3Constant::ZERO;
+	});
+}
+
+// Every platform of the object runs, in the client's order: a mover or simple mover moves the object, a rotator turns it
+void MovingPlatformComponent::RunPlatforms(const float deltaTime) {
 	// The client's objects start their scripts as they load, before any platform moves: a platform here waits for its
 	// object's OnStartup (the next frame), so a script that stops it there (the NJ spinners) finds it still waiting at
 	// its first waypoint, however long the frame it was made in took
