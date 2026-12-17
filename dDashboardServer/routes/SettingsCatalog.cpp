@@ -194,6 +194,8 @@ namespace {
 		c.Add(When(Int(WORLD, "phys_sp_tilesize", "Tile size", "Keep tile size / tile count at 205/12 (1:1 with LU's terrain); 102/24 or 154/18 are faster.", "205", 1, 10000, true), WORLD, "phys_spatial_partitioning", { "1" }));
 		c.Add(When(Int(WORLD, "phys_sp_tilecount", "Tile count", "", "12", 1, 1000, true), WORLD, "phys_spatial_partitioning", { "1" }));
 		c.Add(Bool(WORLD, "use_detour_crowd", "Navmesh crowd", "Enemies, pets and NPCs the server moves walk as a crowd on the zone's navmesh and avoid each other. Off: each walks its own path alone.", true, true));
+		c.Add(Bool(WORLD, "navmesh_obstacles", "Navmesh obstacles", "Zones with a TileCache navmesh (<zone>.tcbin next to <zone>.bin) load it, and smashables and solid objects spawned at run time cut the navmesh while they stand, so paths go round them. Off: always the plain .bin.", true, true));
+		c.Add(Format(Text(WORLD, "navmesh_footprints_path", "Navmesh footprints file", "footprints.sqlite from the navmesh tool, from the server's folder. Empty: navmeshes/footprints.sqlite. Without it no object changes the navmesh (no obstacles; doors, gates, quick builds and moving platforms leave it as is).", "", true), eFormat::PATH));
 
 		// ================= Gameplay =================
 		c.AddCategory("gameplay", "Gameplay", "What players can do in game.");
