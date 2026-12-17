@@ -1239,6 +1239,20 @@ void CharacterComponent::SendPlayerReady(const Entity* const zoneControl) const 
 	playerReady.SendToClient(m_SystemAddress);
 }
 
+void CharacterComponent::SendDoneLoading(const NiPoint3& spawnPosition, const NiQuaternion& spawnRotation) const {
+	GameMessages::ServerDoneLoadingAllObjects doneLoading;
+	doneLoading.target = m_Parent->GetObjectID();
+	doneLoading.SendToClient(m_SystemAddress);
+
+	const auto& savedCheckpoint = GetRespawnPoint(Game::zoneManager->GetZone()->GetWorldID());
+	GameMessages::PlayerReachedRespawnCheckpoint checkpoint;
+	checkpoint.target = m_Parent->GetObjectID();
+	const bool hasSavedCheckpoint = savedCheckpoint != NiPoint3Constant::ZERO;
+	checkpoint.pos = hasSavedCheckpoint ? savedCheckpoint : spawnPosition;
+	checkpoint.rot = hasSavedCheckpoint ? QuatUtils::IDENTITY : spawnRotation;
+	checkpoint.SendToClient(m_SystemAddress);
+}
+
 void CharacterComponent::SendToZone(LWOMAPID zoneId, LWOCLONEID cloneId) const {
 	const auto objid = m_Parent->GetObjectID();
 

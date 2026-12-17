@@ -429,6 +429,14 @@ public:
 	 */
 	void SendPlayerReady(const Entity* zoneControl) const;
 
+	/**
+	 * Ends the player's load the way live did: ServerDoneLoadingAllObjects, then PlayerReachedRespawnCheckpoint with
+	 * where the player respawns in this zone (143 of 157 captured loads send the pair back to back, with a rotation).
+	 * That is their saved checkpoint for the zone when they have one (DLU saves no rotation for it, so it goes
+	 * unrotated), otherwise the spot and facing they loaded in at.
+	 */
+	void SendDoneLoading(const NiPoint3& spawnPosition, const NiQuaternion& spawnRotation) const;
+
 	const SystemAddress& GetSystemAddress() const;
 
 	const NiPoint3& GetRespawnPosition() const { return m_respawnPos; };

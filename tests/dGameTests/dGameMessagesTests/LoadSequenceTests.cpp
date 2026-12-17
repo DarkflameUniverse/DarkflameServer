@@ -77,7 +77,7 @@ TEST_F(LoadSequenceTests, PlayerReadyWithoutZoneControlGoesToThePlayerOnly) {
 TEST_F(LoadSequenceTests, RespawnCheckpointFollowsDoneLoading) {
 	const NiPoint3 spawn(35.218f, 365.7804f, -201.3283f);
 	const NiQuaternion facing(0.7015f, 0.0f, -0.7126f, 0.0f);
-	const auto sent = Capture([&] { GameMessages::SendDoneLoading(PLAYER, NiPoint3Constant::ZERO, spawn, facing, ClientAddress()); });
+	const auto sent = Capture([&] { component->SendDoneLoading(spawn, facing); });
 	ASSERT_EQ(sent.size(), 2u);
 	EXPECT_PACKET_EQ(FromHex("53 05 00 0c 00 00 00 00 01 00 00 00 00 00 00 10 6a 06"), FromCapture(sent[0]));
 	EXPECT_PACKET_EQ(FromHex(
@@ -92,7 +92,8 @@ TEST_F(LoadSequenceTests, RespawnCheckpointFollowsDoneLoading) {
 // A saved checkpoint wins over where the player loaded in; DLU keeps no rotation for it.
 TEST_F(LoadSequenceTests, SavedCheckpointIsSentUnrotated) {
 	const NiPoint3 saved(100.0f, 200.0f, 300.0f);
-	const auto sent = Capture([&] { GameMessages::SendDoneLoading(PLAYER, saved, NiPoint3(1.0f, 2.0f, 3.0f), NiQuaternion(0.7015f, 0.0f, -0.7126f, 0.0f), ClientAddress()); });
+	component->SetRespawnPoint(World(), saved);
+	const auto sent = Capture([&] { component->SendDoneLoading(NiPoint3(1.0f, 2.0f, 3.0f), NiQuaternion(0.7015f, 0.0f, -0.7126f, 0.0f)); });
 	const auto checkpoints = SentGameMessages<GameMessages::PlayerReachedRespawnCheckpoint>(sent);
 	ASSERT_EQ(checkpoints.size(), 1u);
 	EXPECT_EQ(checkpoints[0].pos, saved);
@@ -164,6 +165,19 @@ TEST_F(LoadSequenceTests, ZoneTransferCarriesThePropertyClone) {
 	RoundTrip(transfers[0]);
 	RoundTrip(checked[0]);
 	ExpectTruncatedFails(transfers[0]);
+}
+
+// A checkpoint saved for another world is not this one's: the player respawns where they loaded in, facing as they did
+TEST_F(LoadSequenceTests, AnotherWorldsCheckpointIsNotUsed) {
+	component->SetRespawnPoint(World() + 1, NiPoint3(100.0f, 200.0f, 300.0f));
+	const NiPoint3 spawn(1.0f, 2.0f, 3.0f);
+	const NiQuaternion facing(0.7015f, 0.0f, -0.7126f, 0.0f);
+	const auto sent = Capture([&] { component->SendDoneLoading(spawn, facing); });
+	const auto checkpoints = SentGameMessages<GameMessages::PlayerReachedRespawnCheckpoint>(sent);
+	ASSERT_EQ(checkpoints.size(), 1u);
+	EXPECT_EQ(checkpoints[0].pos, spawn);
+	EXPECT_EQ(checkpoints[0].rot, facing);
+	RoundTrip(checkpoints[0]);
 }
 
 // A seamless arrival's fallback hands on the PlayerLoaded the client would send: it reads as one, naming the player

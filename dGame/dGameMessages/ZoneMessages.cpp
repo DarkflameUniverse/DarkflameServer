@@ -41,19 +41,6 @@ namespace GameMessages {
 		return bitStream.Read(playerID);
 	}
 
-	void SendDoneLoading(const LWOOBJID player, const NiPoint3& savedCheckpoint, const NiPoint3& spawnPosition, const NiQuaternion& spawnRotation, const SystemAddress& sysAddr) {
-		ServerDoneLoadingAllObjects doneLoading;
-		doneLoading.target = player;
-		doneLoading.SendToClient(sysAddr);
-
-		PlayerReachedRespawnCheckpoint checkpoint;
-		checkpoint.target = player;
-		const bool hasSavedCheckpoint = savedCheckpoint != NiPoint3Constant::ZERO;
-		checkpoint.pos = hasSavedCheckpoint ? savedCheckpoint : spawnPosition;
-		checkpoint.rot = hasSavedCheckpoint ? QuatUtils::IDENTITY : spawnRotation;
-		checkpoint.SendToClient(sysAddr);
-	}
-
 	void ReadyForUpdates::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(objectID);
 	}
