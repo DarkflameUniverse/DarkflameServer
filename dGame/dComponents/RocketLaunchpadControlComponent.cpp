@@ -190,7 +190,9 @@ bool RocketLaunchpadControlComponent::ZonePlayer(Entity& player, const SystemAdd
 			character->SaveXMLToDatabase();
 		}
 
-		GameMessages::SendZoneTransferNotice(transferred->GetObjectID(), static_cast<LWOMAPID>(zoneID), zoneClone, character ? GeneralUtils::ASCIIToUTF16(character->GetTargetScene()) : u"", sysAddr);
+		if (auto* const characterComponent = transferred->GetComponent<CharacterComponent>()) {
+			characterComponent->SendZoneTransferNotice(static_cast<LWOMAPID>(zoneID), zoneClone);
+		}
 
 		ClientPackets::TransferToWorld transfer;
 		transfer.serverIP = LUString(serverIP);

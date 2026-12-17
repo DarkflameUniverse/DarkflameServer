@@ -1230,6 +1230,59 @@ void CharacterComponent::AwardClaimCodes() {
 	}
 }
 
+void CharacterComponent::SendZoneTransferNotice(const LWOMAPID zoneID, const LWOCLONEID cloneID) const {
+	const auto player = m_Parent->GetObjectID();
+	const auto spawnPoint = m_Character ? GeneralUtils::ASCIIToUTF16(m_Character->GetTargetScene()) : u"";
+
+	GameMessages::NotifyClientFlagChange flag;
+	flag.target = player;
+	flag.iFlagID = static_cast<uint32_t>(ePlayerFlag::BEGINNING_ZONE_SUMMARY_DISPLAYED);
+	flag.bFlag = true;
+	flag.SendToClient(m_SystemAddress);
+
+	GameMessages::TransferToZone transfer;
+	transfer.target = player;
+	transfer.bCheckTransferAllowed = true;
+	transfer.cloneID = cloneID;
+	transfer.spawnPoint = spawnPoint;
+	transfer.zoneID = zoneID;
+	transfer.SendToClient(m_SystemAddress);
+
+	GameMessages::TransferToZoneCheckedIM checked;
+	checked.target = player;
+	checked.bIsThereaQueue = false;
+	checked.cloneID = cloneID;
+	checked.spawnPoint = spawnPoint;
+	checked.zoneID = zoneID;
+	checked.SendToClient(m_SystemAddress);
+
+	flag.bFlag = false;
+	flag.SendToClient(m_SystemAddress);
+}
+
+void CharacterComponent::SendPlayerReady(const Entity* const zoneControl) const {
+	GameMessages::PlayerReady playerReady;
+	playerReady.target = m_Parent->GetObjectID();
+	playerReady.SendToClient(m_SystemAddress);
+	if (!zoneControl) return;
+	playerReady.target = zoneControl->GetObjectID();
+	playerReady.SendToClient(m_SystemAddress);
+}
+
+void CharacterComponent::SendDoneLoading(const NiPoint3& spawnPosition, const NiQuaternion& spawnRotation) const {
+	GameMessages::ServerDoneLoadingAllObjects doneLoading;
+	doneLoading.target = m_Parent->GetObjectID();
+	doneLoading.SendToClient(m_SystemAddress);
+
+	const auto& savedCheckpoint = GetRespawnPoint(Game::zoneManager->GetZone()->GetWorldID());
+	GameMessages::PlayerReachedRespawnCheckpoint checkpoint;
+	checkpoint.target = m_Parent->GetObjectID();
+	const bool hasSavedCheckpoint = savedCheckpoint != NiPoint3Constant::ZERO;
+	checkpoint.pos = hasSavedCheckpoint ? savedCheckpoint : spawnPosition;
+	checkpoint.rot = hasSavedCheckpoint ? QuatUtils::IDENTITY : spawnRotation;
+	checkpoint.SendToClient(m_SystemAddress);
+}
+
 void CharacterComponent::SendToZone(LWOMAPID zoneId, LWOCLONEID cloneId) const {
 	const auto objid = m_Parent->GetObjectID();
 
@@ -1491,7 +1544,7 @@ bool CharacterComponent::MsgPlayerLoaded(GameMessages::NetGameMsgEvent<GameMessa
 	// A client that kept its player across a seamless instance move is ready already; PlayerReady would only put
 	// its camera's pitch back to the default (LWOCharacterComponent::iSendMessage)
 	if (!WorldMigration::ArrivesSeamlessly(entity->GetObjectID())) {
-		GameMessages::SendPlayerReady(entity->GetObjectID(), zoneControlEntity ? zoneControlEntity->GetObjectID() : LWOOBJID_EMPTY, sysAddr);
+		SendPlayerReady(zoneControlEntity);
 	}
 	entity->SetPlayerReadyForUpdates();
 

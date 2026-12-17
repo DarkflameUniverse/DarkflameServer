@@ -1,30 +1,63 @@
 #include "GameDependencies.h"
 #include "GameMessageTestUtils.h"
 
+#include "Character.h"
+#include "CharacterComponent.h"
+#include "Entity.h"
 #include "GameMessageHandler.h"
 #include "Mail.h"
+#include "MissionMessages.h"
 #include "MovementMessages.h"
+#include "User.h"
 #include "WorldMigration.h"
 #include "ZoneMessages.h"
+#include "dZoneManager.h"
 
 #include <gtest/gtest.h>
 
 using namespace GameMessageTestUtils;
 
-// What the world sends while a player loads into a zone, compared with the live captures.
+// What the world sends while a player loads into a zone, compared with the live captures. The player's character
+// component sends them, to its client.
 class LoadSequenceTests : public GameDependenciesTest {
 protected:
-	void SetUp() override { SetUpDependencies(); }
-	void TearDown() override { TearDownDependencies(); }
-
 	static constexpr LWOOBJID PLAYER = 0x1000000000000001LL;
 	static constexpr LWOOBJID ZONE_CONTROL = 0x3FFF'FFFFFFFELL;
+
+	std::unique_ptr<User> user;
+	std::unique_ptr<Character> character;
+	std::unique_ptr<Entity> player;
+	std::unique_ptr<Entity> zoneControl;
+	CharacterComponent* component{};
+
+	void SetUp() override {
+		SetUpDependencies();
+		Game::zoneManager->LoadZone(LWOZONEID(1800, 0, 0));
+		user = std::make_unique<User>(UNASSIGNED_SYSTEM_ADDRESS, "tester", "key");
+		character = std::make_unique<Character>(1, user.get());
+		player = std::make_unique<Entity>(PLAYER, info);
+		player->SetCharacter(character.get());
+		character->SetEntity(player.get());
+		component = player->AddComponent<CharacterComponent>(-1, character.get(), ClientAddress());
+		zoneControl = std::make_unique<Entity>(ZONE_CONTROL, info);
+	}
+
+	void TearDown() override {
+		zoneControl.reset();
+		player->SetCharacter(nullptr);
+		player.reset();
+		character.reset();
+		user.reset();
+		TearDownDependencies();
+	}
+
+	LWOMAPID World() const { return Game::zoneManager->GetZone()->GetWorldID(); }
 };
 
 // Live: PlayerReady to the player, then to the zone control object, both to the loading client only.
 // Bytes: the live pair with the player ID replaced.
 TEST_F(LoadSequenceTests, PlayerReadyGoesToThePlayerThenTheZoneControl) {
-	const auto sent = Capture([&] { GameMessages::SendPlayerReady(PLAYER, ZONE_CONTROL, ClientAddress()); });
+	const auto sent = Capture([&] { component->SendPlayerReady(zoneControl.get()); });
 	ASSERT_EQ(sent.size(), 2u);
 	EXPECT_PACKET_EQ(FromHex("53 05 00 0c 00 00 00 00 01 00 00 00 00 00 00 10 fd 01"), FromCapture(sent[0]));
 	EXPECT_PACKET_EQ(FromHex("53 05 00 0c 00 00 00 00 fe ff ff ff ff 3f 00 00 fd 01"), FromCapture(sent[1]));
@@ -35,7 +68,7 @@ TEST_F(LoadSequenceTests, PlayerReadyGoesToThePlayerThenTheZoneControl) {
 }
 
 TEST_F(LoadSequenceTests, PlayerReadyWithoutZoneControlGoesToThePlayerOnly) {
-	const auto sent = Capture([&] { GameMessages::SendPlayerReady(PLAYER, LWOOBJID_EMPTY, ClientAddress()); });
+	const auto sent = Capture([&] { component->SendPlayerReady(nullptr); });
 	ASSERT_EQ(sent.size(), 1u);
 	EXPECT_PACKET_EQ(FromHex("53 05 00 0c 00 00 00 00 01 00 00 00 00 00 00 10 fd 01"), FromCapture(sent[0]));
 }
@@ -45,7 +78,7 @@ TEST_F(LoadSequenceTests, PlayerReadyWithoutZoneControlGoesToThePlayerOnly) {
 TEST_F(LoadSequenceTests, RespawnCheckpointFollowsDoneLoading) {
 	const NiPoint3 spawn(35.218f, 365.7804f, -201.3283f);
 	const NiQuaternion facing(0.7015f, 0.0f, -0.7126f, 0.0f);
-	const auto sent = Capture([&] { GameMessages::SendDoneLoading(PLAYER, NiPoint3Constant::ZERO, spawn, facing, ClientAddress()); });
+	const auto sent = Capture([&] { component->SendDoneLoading(spawn, facing); });
 	ASSERT_EQ(sent.size(), 2u);
 	EXPECT_PACKET_EQ(FromHex("53 05 00 0c 00 00 00 00 01 00 00 00 00 00 00 10 6a 06"), FromCapture(sent[0]));
 	EXPECT_PACKET_EQ(FromHex(
@@ -60,7 +93,8 @@ TEST_F(LoadSequenceTests, RespawnCheckpointFollowsDoneLoading) {
 // A saved checkpoint wins over where the player loaded in; DLU keeps no rotation for it.
 TEST_F(LoadSequenceTests, SavedCheckpointIsSentUnrotated) {
 	const NiPoint3 saved(100.0f, 200.0f, 300.0f);
-	const auto sent = Capture([&] { GameMessages::SendDoneLoading(PLAYER, saved, NiPoint3(1.0f, 2.0f, 3.0f), NiQuaternion(0.7015f, 0.0f, -0.7126f, 0.0f), ClientAddress()); });
+	component->SetRespawnPoint(World(), saved);
+	const auto sent = Capture([&] { component->SendDoneLoading(NiPoint3(1.0f, 2.0f, 3.0f), NiQuaternion(0.7015f, 0.0f, -0.7126f, 0.0f)); });
 	const auto checkpoints = SentGameMessages<GameMessages::PlayerReachedRespawnCheckpoint>(sent);
 	ASSERT_EQ(checkpoints.size(), 1u);
 	EXPECT_EQ(checkpoints[0].pos, saved);
@@ -101,7 +135,8 @@ TEST_F(LoadSequenceTests, UnreadMailIsAnnouncedOnLoad) {
 // TransferToZone, TransferToZoneCheckedIM, flag 32 off, all to the launching client. Bytes: live with the player ID
 // replaced (the live UpdatePlayerStatistic between the first two is left out).
 TEST_F(LoadSequenceTests, ZoneTransferNoticeMatchesLive) {
-	const auto sent = Capture([&] { GameMessages::SendZoneTransferNotice(PLAYER, 1200, 0, u"MedPropLand", ClientAddress()); });
+	character->SetTargetScene("MedPropLand");
+	const auto sent = Capture([&] { component->SendZoneTransferNotice(1200, 0); });
 	ASSERT_EQ(sent.size(), 4u);
 	EXPECT_PACKET_EQ(FromHex("53 05 00 0c 00 00 00 00 01 00 00 00 00 00 00 10 d8 01 90 00 00 00 00", 177), FromCapture(sent[0]));
 	EXPECT_PACKET_EQ(FromHex(
@@ -119,7 +154,7 @@ TEST_F(LoadSequenceTests, ZoneTransferNoticeMatchesLive) {
 
 // A property launch carries the clone; the messages read back to what was sent.
 TEST_F(LoadSequenceTests, ZoneTransferCarriesThePropertyClone) {
-	const auto sent = Capture([&] { GameMessages::SendZoneTransferNotice(PLAYER, 1250, 545173, u"", ClientAddress()); });
+	const auto sent = Capture([&] { component->SendZoneTransferNotice(1250, 545173); });
 	const auto transfers = SentGameMessages<GameMessages::TransferToZone>(sent);
 	const auto checked = SentGameMessages<GameMessages::TransferToZoneCheckedIM>(sent);
 	ASSERT_EQ(transfers.size(), 1u);
@@ -129,9 +164,44 @@ TEST_F(LoadSequenceTests, ZoneTransferCarriesThePropertyClone) {
 	EXPECT_EQ(transfers[0].zoneID, 1250);
 	EXPECT_FALSE(checked[0].bIsThereaQueue);
 	EXPECT_EQ(checked[0].cloneID, 545173u);
+	EXPECT_TRUE(transfers[0].spawnPoint.empty());
+	EXPECT_TRUE(checked[0].spawnPoint.empty());
 	RoundTrip(transfers[0]);
 	RoundTrip(checked[0]);
 	ExpectTruncatedFails(transfers[0]);
+}
+
+// A checkpoint saved for another world is not this one's: the player respawns where they loaded in, facing as they did
+TEST_F(LoadSequenceTests, AnotherWorldsCheckpointIsNotUsed) {
+	component->SetRespawnPoint(World() + 1, NiPoint3(100.0f, 200.0f, 300.0f));
+	const NiPoint3 spawn(1.0f, 2.0f, 3.0f);
+	const NiQuaternion facing(0.7015f, 0.0f, -0.7126f, 0.0f);
+	const auto sent = Capture([&] { component->SendDoneLoading(spawn, facing); });
+	const auto checkpoints = SentGameMessages<GameMessages::PlayerReachedRespawnCheckpoint>(sent);
+	ASSERT_EQ(checkpoints.size(), 1u);
+	EXPECT_EQ(checkpoints[0].pos, spawn);
+	EXPECT_EQ(checkpoints[0].rot, facing);
+	RoundTrip(checkpoints[0]);
+}
+
+// The spawn point of a launch is the character's target scene, in both transfer messages; they read back as sent
+TEST_F(LoadSequenceTests, ZoneTransferSpawnPointIsTheTargetScene) {
+	character->SetTargetScene("MedPropLand");
+	const auto sent = Capture([&] { component->SendZoneTransferNotice(1200, 0); });
+	const auto flags = SentGameMessages<GameMessages::NotifyClientFlagChange>(sent);
+	const auto transfers = SentGameMessages<GameMessages::TransferToZone>(sent);
+	const auto checked = SentGameMessages<GameMessages::TransferToZoneCheckedIM>(sent);
+	ASSERT_EQ(flags.size(), 2u);
+	ASSERT_EQ(transfers.size(), 1u);
+	ASSERT_EQ(checked.size(), 1u);
+	EXPECT_TRUE(flags[0].bFlag);
+	EXPECT_FALSE(flags[1].bFlag);
+	EXPECT_EQ(transfers[0].spawnPoint, u"MedPropLand");
+	EXPECT_EQ(checked[0].spawnPoint, u"MedPropLand");
+	EXPECT_EQ(transfers[0].target, PLAYER);
+	RoundTrip(flags[0]);
+	RoundTrip(transfers[0]);
+	RoundTrip(checked[0]);
 }
 
 // A seamless arrival's fallback hands on the PlayerLoaded the client would send: it reads as one, naming the player

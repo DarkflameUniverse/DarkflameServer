@@ -54,13 +54,6 @@ namespace GameMessages {
 		LWOMAPID zoneID{ 0 }; // optional
 	};
 
-	/**
-	 * What live sent right before TRANSFER_TO_WORLD when a player launched to another zone (131 captured launches):
-	 * player flag 32 set, TransferToZone (transfer check on), TransferToZoneCheckedIM (no queue), flag 32 cleared.
-	 * No position or rotation; the clone only for properties.
-	 */
-	void SendZoneTransferNotice(LWOOBJID player, LWOMAPID zoneID, LWOCLONEID cloneID, const std::u16string& spawnPoint, const SystemAddress& sysAddr);
-
 	// Client -> server. The client finished loading the zone and its player.
 	struct PlayerLoaded : public NetGameMsg {
 		PlayerLoaded() : NetGameMsg(MessageType::Game::PLAYER_LOADED) {}
@@ -86,10 +79,6 @@ namespace GameMessages {
 		PlayerReady() : NetGameMsg(MessageType::Game::PLAYER_READY) {}
 	};
 
-	// Answers PlayerLoaded the way live did (235 of 237 loads): PlayerReady to the player, then to the zone control
-	// object, whose client scripts wait for it. zoneControl is LWOOBJID_EMPTY when the zone has none.
-	void SendPlayerReady(LWOOBJID player, LWOOBJID zoneControl, const SystemAddress& sysAddr);
-
 	// Server -> client, to one client. No payload.
 	struct RestoreToPostLoadStats : public NetGameMsg {
 		RestoreToPostLoadStats() : NetGameMsg(MessageType::Game::RESTORE_TO_POST_LOAD_STATS) {}
@@ -99,14 +88,6 @@ namespace GameMessages {
 	struct ServerDoneLoadingAllObjects : public NetGameMsg {
 		ServerDoneLoadingAllObjects() : NetGameMsg(MessageType::Game::SERVER_DONE_LOADING_ALL_OBJECTS) {}
 	};
-
-	/**
-	 * Ends a player's load the way live did: ServerDoneLoadingAllObjects, then PlayerReachedRespawnCheckpoint with where
-	 * the player respawns in this zone (143 of 157 captured loads send the pair back to back, with a rotation).
-	 * That is their saved checkpoint for the zone when they have one (DLU saves no rotation for it, so it goes
-	 * unrotated), otherwise the spot and facing they loaded in at.
-	 */
-	void SendDoneLoading(LWOOBJID player, const NiPoint3& savedCheckpoint, const NiPoint3& spawnPosition, const NiQuaternion& spawnRotation, const SystemAddress& sysAddr);
 
 	// Server -> client, to one client.
 	struct InvalidZoneTransferList : public NetGameMsg {

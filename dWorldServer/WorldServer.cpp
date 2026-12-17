@@ -1063,8 +1063,7 @@ void ReloadPlayerInPlace(const SystemAddress& sysAddr, Entity& player, Character
 	if (auto* const ghostComponent = player.GetComponent<GhostComponent>()) ghostComponent->ForgetObservedEntities();
 	Game::entityManager->ConstructAllEntities(sysAddr);
 
-	const auto respawnPoint = characterComponent->GetRespawnPoint(Game::zoneManager->GetZone()->GetWorldID());
-	GameMessages::SendDoneLoading(player.GetObjectID(), respawnPoint, player.GetPosition(), player.GetRotation(), sysAddr);
+	characterComponent->SendDoneLoading(player.GetPosition(), player.GetRotation());
 }
 
 void LoadPlayer(const SystemAddress& sysAddr) {
@@ -1132,7 +1131,6 @@ void LoadPlayer(const SystemAddress& sysAddr) {
 			ClientPackets::ServerStates serverStates;
 			serverStates.Send(sysAddr);
 
-			const auto respawnPoint = characterComponent->GetRespawnPoint(Game::zoneManager->GetZone()->GetWorldID());
 			const auto spawnPosition = player->GetPosition();
 			const auto spawnRotation = player->GetRotation();
 
@@ -1224,7 +1222,7 @@ void LoadPlayer(const SystemAddress& sysAddr) {
 			invalidTransferList.bCustomerFeedbackOnExit = false;
 			invalidTransferList.bCustomerFeedbackOnInvalidMapTransfer = false;
 			invalidTransferList.SendToClient(sysAddr);
-			GameMessages::SendDoneLoading(player->GetObjectID(), respawnPoint, spawnPosition, spawnRotation, sysAddr);
+			characterComponent->SendDoneLoading(spawnPosition, spawnRotation);
 			Mail::NotifyUnreadMailOnLoad(c->GetID(), player->GetObjectID(), sysAddr);
 
 			//Notify chat that a player has loaded:

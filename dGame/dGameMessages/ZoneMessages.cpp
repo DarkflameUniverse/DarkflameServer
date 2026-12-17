@@ -41,28 +41,6 @@ namespace GameMessages {
 		return bitStream.Read(playerID);
 	}
 
-	void SendDoneLoading(const LWOOBJID player, const NiPoint3& savedCheckpoint, const NiPoint3& spawnPosition, const NiQuaternion& spawnRotation, const SystemAddress& sysAddr) {
-		ServerDoneLoadingAllObjects doneLoading;
-		doneLoading.target = player;
-		doneLoading.SendToClient(sysAddr);
-
-		PlayerReachedRespawnCheckpoint checkpoint;
-		checkpoint.target = player;
-		const bool hasSavedCheckpoint = savedCheckpoint != NiPoint3Constant::ZERO;
-		checkpoint.pos = hasSavedCheckpoint ? savedCheckpoint : spawnPosition;
-		checkpoint.rot = hasSavedCheckpoint ? QuatUtils::IDENTITY : spawnRotation;
-		checkpoint.SendToClient(sysAddr);
-	}
-
-	void SendPlayerReady(const LWOOBJID player, const LWOOBJID zoneControl, const SystemAddress& sysAddr) {
-		PlayerReady playerReady;
-		playerReady.target = player;
-		playerReady.SendToClient(sysAddr);
-		if (zoneControl == LWOOBJID_EMPTY) return;
-		playerReady.target = zoneControl;
-		playerReady.SendToClient(sysAddr);
-	}
-
 	void ReadyForUpdates::Serialize(RakNet::BitStream& bitStream) const {
 		bitStream.Write(objectID);
 	}
@@ -120,33 +98,6 @@ namespace GameMessages {
 
 	bool TransferToZoneCheckedIM::Deserialize(RakNet::BitStream& bitStream) {
 		return ReadTransfer(bitStream, *this, bIsThereaQueue);
-	}
-
-	void SendZoneTransferNotice(const LWOOBJID player, const LWOMAPID zoneID, const LWOCLONEID cloneID, const std::u16string& spawnPoint, const SystemAddress& sysAddr) {
-		NotifyClientFlagChange flag;
-		flag.target = player;
-		flag.iFlagID = static_cast<uint32_t>(ePlayerFlag::BEGINNING_ZONE_SUMMARY_DISPLAYED);
-		flag.bFlag = true;
-		flag.SendToClient(sysAddr);
-
-		TransferToZone transfer;
-		transfer.target = player;
-		transfer.bCheckTransferAllowed = true;
-		transfer.cloneID = cloneID;
-		transfer.spawnPoint = spawnPoint;
-		transfer.zoneID = zoneID;
-		transfer.SendToClient(sysAddr);
-
-		TransferToZoneCheckedIM checked;
-		checked.target = player;
-		checked.bIsThereaQueue = false;
-		checked.cloneID = cloneID;
-		checked.spawnPoint = spawnPoint;
-		checked.zoneID = zoneID;
-		checked.SendToClient(sysAddr);
-
-		flag.bFlag = false;
-		flag.SendToClient(sysAddr);
 	}
 
 	void InvalidZoneTransferList::Serialize(RakNet::BitStream& bitStream) const {
