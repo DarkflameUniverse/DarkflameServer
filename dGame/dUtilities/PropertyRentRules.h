@@ -9,7 +9,7 @@
 #include <string_view>
 
 /**
- * Property rent (issue #943), the rules without the game around them so they can be unit tested. Off unless
+ * Property rent (issue 943), the rules without the game around them so they can be unit tested. Off unless
  * property_rent_enabled is on. A property world's rent comes from its PropertyTemplate row (minimumPrice coins every
  * rentDuration x durationType), unless the dashboard's Property Rent page sets another price or period for the world.
  * A price of 0 (Block Yard's) or durationType 0 (forever) means the property is free.
