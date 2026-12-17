@@ -14,6 +14,7 @@ set(DCOMMONTEST_SOURCES
 	"TestLUWString.cpp"
 	"dCommonDependencies.cpp"
 	"LxfmlTests.cpp"
+	"Sd0Tests.cpp"
 )
 
 add_subdirectory(dEnumsTests)

@@ -2648,6 +2648,18 @@ void GameMessages::HandleBBBSaveRequest(RakNet::BitStream& inStream, Entity* ent
 
 	// Uncompress the data, split, and nornmalize the model
 	const auto asStr = sd0.GetAsStringUncompressed();
+	if (asStr.empty()) {
+		LOG("Rejected BBB save from %s: the model failed to decompress or is larger than %zu bytes", sysAddr.ToString(), Sd0::MAX_UNCOMPRESSED_SIZE);
+
+		// An error code keeps the client from deleting the build
+		CBITSTREAM;
+		BitStreamUtils::WriteHeader(bitStream, ServiceType::CLIENT, MessageType::Client::BLUEPRINT_SAVE_RESPONSE);
+		bitStream.Write(localId);
+		bitStream.Write(eBlueprintSaveResponseType::BadInput);
+		bitStream.Write<uint32_t>(0);
+		SEND_PACKET;
+		return;
+	}
 
 	if (Game::config->GetValue("save_lxfmls") == "1") {
 		// save using localId to avoid conflicts

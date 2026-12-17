@@ -21,10 +21,16 @@ public:
 	 */
 	static constexpr inline size_t MAX_UNCOMPRESSED_CHUNK_SIZE = 1024 * 256;
 
+	/**
+	 * @brief Max size of an entire inflated sd0, since a small sd0 from a client can inflate to many gigabytes
+	 */
+	static constexpr inline size_t MAX_UNCOMPRESSED_SIZE = 1024 * 1024 * 30;
+
 	// Read the input buffer into an internal chunk stream to be used later
 	Sd0(std::istream& buffer);
 
 	// Uncompresses the entire Sd0 buffer and returns it as a string
+	// Returns an empty string if it is invalid or larger than MAX_UNCOMPRESSED_SIZE
 	[[nodiscard]] std::string GetAsStringUncompressed() const;
 
 	// Gets the Sd0 buffer as a stream in its raw compressed form

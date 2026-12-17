@@ -130,6 +130,8 @@ void Sd0::FromData(const uint8_t* data, size_t bufferSize) {
 
 std::string Sd0::GetAsStringUncompressed() const {
 	std::string toReturn;
+	// Shared by every chunk so that many tiny chunks don't each cost a full sized one
+	BinaryBuffer uncompressedChunk(MAX_UNCOMPRESSED_CHUNK_SIZE);
 	bool first = true;
 	uint32_t totalSize{};
 	for (const auto& chunk : m_Chunks) {
@@ -143,12 +145,10 @@ std::string Sd0::GetAsStringUncompressed() const {
 			break;
 		}
 
-		auto oldSize = toReturn.size();
-		toReturn.resize(oldSize + MAX_UNCOMPRESSED_CHUNK_SIZE);
 		int32_t error{};
 		const auto uncompressedSize = ZCompression::Decompress(
 			chunk.data() + dataOffset, chunkSize - dataOffset,
-			reinterpret_cast<uint8_t*>(toReturn.data()) + oldSize, MAX_UNCOMPRESSED_CHUNK_SIZE,
+			uncompressedChunk.data(), uncompressedChunk.size(),
 			error);
 
 		if (uncompressedSize == -1) {
@@ -159,9 +159,16 @@ std::string Sd0::GetAsStringUncompressed() const {
 		}
 
 		totalSize += uncompressedSize;
+		if (totalSize > MAX_UNCOMPRESSED_SIZE) {
+			LOG("Uncompressed size is over the limit of %zu bytes, aborting", MAX_UNCOMPRESSED_SIZE);
+			toReturn = "";
+			totalSize = 0;
+			break;
+		}
+
+		toReturn.append(reinterpret_cast<const char*>(uncompressedChunk.data()), uncompressedSize);
 	}
 
-	toReturn.resize(totalSize);
 	return toReturn;
 }
 
