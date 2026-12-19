@@ -310,17 +310,22 @@ void DropRegularLoot(Team& team, GameMessages::DropClientLoot& lootMsg, const bo
 		lootMsg.target = earningPlayer;
 		lootMsg.ownerID = earningPlayer;
 		lootMsg.Send();
+		DistrbuteMsgToTeam(lootMsg, team);
 	} else /* Free for all loot */ {
 		lootMsg.ownerID = LWOOBJID_EMPTY;
 		// By sending the loot with NO owner and to ALL members of the team,
 		// its a first come, first serve with who picks the item up.
 		for (const auto ffaMember : team.members) {
+			// Members in another zone can't see or pick up this drop
+			const auto* const memberEntity = Game::entityManager->GetEntity(ffaMember);
+			if (!memberEntity) continue;
+
 			lootMsg.target = ffaMember;
 			lootMsg.Send();
+			// Aim each client's copy at its own player, since the client ignores drops aimed at objects it doesn't know
+			lootMsg.Send(memberEntity->GetSystemAddress());
 		}
 	}
-
-	DistrbuteMsgToTeam(lootMsg, team);
 }
 
 void DropLoot(Entity* player, const LWOOBJID source, const std::map<LOT, LootDropInfo>& rolledItems, uint32_t minCoins, uint32_t maxCoins, const bool noTeamLootOnDeath) {

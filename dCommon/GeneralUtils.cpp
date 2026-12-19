@@ -352,6 +352,8 @@ std::vector<std::string> GeneralUtils::GetSqlFileNamesFromFolder(const std::stri
 }
 
 bool GeneralUtils::GenerateSecureRandomBytes(std::span<uint8_t> out) {
+	// BCryptGenRandom rejects an empty buffer, but there is nothing to fill
+	if (out.empty()) return true;
 #ifdef _WIN32
 	if (out.size() > std::numeric_limits<ULONG>::max()) return false;
 	return BCRYPT_SUCCESS(BCryptGenRandom(nullptr, out.data(), static_cast<ULONG>(out.size()), BCRYPT_USE_SYSTEM_PREFERRED_RNG));

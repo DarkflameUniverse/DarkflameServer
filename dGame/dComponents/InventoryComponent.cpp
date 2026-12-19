@@ -407,8 +407,10 @@ void InventoryComponent::MoveStack(Item* item, const eInventoryType inventory, c
 	item->SetSlot(slot);
 }
 
-Item* InventoryComponent::FindItemById(const LWOOBJID id) const {
+Item* InventoryComponent::FindItemById(const LWOOBJID id, const bool ignoreTransferInventories) const {
 	for (const auto& inventory : m_Inventories) {
+		if (ignoreTransferInventories && IsTransferInventory(inventory.second->GetType())) continue;
+
 		auto* item = inventory.second->FindItemById(id);
 
 		if (item != nullptr) {

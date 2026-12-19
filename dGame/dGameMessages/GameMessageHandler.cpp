@@ -212,11 +212,13 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 			entity->Smash(entity->GetObjectID());
 		}
 
+		LOG("Player %s (%llu) loaded.", character->GetName().c_str(), entity->GetObjectID());
+
 		/**
 		 * Invoke the OnZoneLoad event on the player character
 		 */
 		character->OnZoneLoad();
-		
+
 		// After we've done our thing, tell the client they're ready
 		GameMessages::SendPlayerReady(Game::zoneManager->GetZoneControlObject(), sysAddr);
 

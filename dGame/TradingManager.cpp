@@ -143,7 +143,7 @@ void Trade::Complete() {
 			return;
 		}
 
-		auto* itemToRemove = inventoryA->FindItemById(tradeItem.itemId);
+		auto* itemToRemove = inventoryA->FindItemById(tradeItem.itemId, true);
 		if (itemToRemove) {
 			if (itemToRemove->GetCount() < tradeItem.itemCount) {
 				LOG("Possible cheating attempt from %s in trading!!! Aborting trade", characterA->GetName().c_str());
@@ -162,7 +162,7 @@ void Trade::Complete() {
 			return;
 		}
 
-		auto* itemToRemove = inventoryB->FindItemById(tradeItem.itemId);
+		auto* itemToRemove = inventoryB->FindItemById(tradeItem.itemId, true);
 		if (itemToRemove) {
 			if (itemToRemove->GetCount() < tradeItem.itemCount) {
 				LOG("Possible cheating attempt from %s in trading!!! Aborting trade", characterB->GetName().c_str());
@@ -180,7 +180,7 @@ void Trade::Complete() {
 
 	// Use the LOT of the item actually being removed. The LOT in the trade item comes from the client.
 	for (const auto& tradeItem : m_ItemsA) {
-		auto* itemToRemove = inventoryA->FindItemById(tradeItem.itemId);
+		auto* itemToRemove = inventoryA->FindItemById(tradeItem.itemId, true);
 		if (!itemToRemove) continue;
 		const auto lot = itemToRemove->GetLot();
 		itemToRemove->SetCount(itemToRemove->GetCount() - tradeItem.itemCount);
@@ -189,7 +189,7 @@ void Trade::Complete() {
 	}
 
 	for (const auto& tradeItem : m_ItemsB) {
-		auto* itemToRemove = inventoryB->FindItemById(tradeItem.itemId);
+		auto* itemToRemove = inventoryB->FindItemById(tradeItem.itemId, true);
 		if (!itemToRemove) continue;
 		const auto lot = itemToRemove->GetLot();
 		itemToRemove->SetCount(itemToRemove->GetCount() - tradeItem.itemCount);
