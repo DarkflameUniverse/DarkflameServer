@@ -87,7 +87,10 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 			}
 		}
 		msg->target = objectID;
-		msg->Deserialize(inStream);
+		if (!msg->Deserialize(inStream)) {
+			LOG("Failed to read GM %4i, %s for (%llu) from account %u, dropping it!", messageID, StringifiedEnum::ToString(messageID).data(), objectID, usr->GetAccountID());
+			return;
+		}
 		msg->Handle(*entity, sysAddr);
 		return;
 	}
