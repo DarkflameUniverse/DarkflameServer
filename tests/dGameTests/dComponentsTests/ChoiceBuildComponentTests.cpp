@@ -3,10 +3,15 @@
 
 #include "BitStream.h"
 #include "CDChoiceBuildComponentTable.h"
+#include "Character.h"
+#include "CharacterComponent.h"
 #include "ChoiceBuildComponent.h"
+#include "DestroyableComponent.h"
 #include "Entity.h"
 #include "GameMessages.h"
+#include "MessageType/Game.h"
 #include "QuickBuildComponent.h"
+#include "SimplePhysicsComponent.h"
 
 #include <memory>
 #include <vector>
@@ -115,4 +120,173 @@ TEST_F(ChoiceBuildQuickBuildTest, ChoiceBuildSerialization) {
 	RakNet::BitStream laterConstruction;
 	choiceBuild->Serialize(laterConstruction, true);
 	EXPECT_EQ(Bytes(laterConstruction), Bytes(building));
+}
+
+// Using a choice build, cancelling, and what a pick from the wrong player or out of range does
+class ChoiceBuildFlowTest : public GameDependenciesTest {
+protected:
+	void SetUp() override {
+		SetUpDependencies();
+
+		auto& rows = CDClientManager::GetEntriesMutable<CDChoiceBuildComponentTable>();
+		rows.clear();
+		rows.push_back(CDChoiceBuildComponent{ .id = 4, .selections = { 7003, 7004, 7005 }, .imaginationOverride = 2 });
+
+		auto playerInfo = info;
+		playerInfo.lot = 1;
+		player = std::make_unique<Entity>(0x1000000000000001LL, playerInfo);
+		character = std::make_unique<Character>(1, nullptr);
+		player->SetCharacter(character.get());
+		character->SetEntity(player.get());
+		SystemAddress address{};
+		address.binaryAddress = 0x0100007F;
+		address.port = 1001;
+		player->AddComponent<CharacterComponent>(-1, character.get(), address);
+		destroyable = player->AddComponent<DestroyableComponent>(-1);
+		destroyable->SetMaxImagination(10.0f);
+		destroyable->SetImagination(10);
+
+		choiceBuildEntity = std::make_unique<Entity>(0x0000400000000100LL, info);
+		physics = choiceBuildEntity->AddComponent<SimplePhysicsComponent>(1);
+		physics->SetPosition(NiPoint3(5.0f, 0.0f, 0.0f));
+		choiceBuild = choiceBuildEntity->AddComponent<ChoiceBuildComponent>(4);
+	}
+
+	void TearDown() override {
+		choiceBuild = nullptr;
+		choiceBuildEntity.reset();
+		player->SetCharacter(nullptr);
+		player.reset();
+		character.reset();
+		TearDownDependencies();
+	}
+
+	// The game message id of the last packet sent, or 0 if none was sent
+	uint16_t LastSentMessageID() {
+		auto* const sent = static_cast<dServerMock*>(Game::server)->GetMostRecentBitStream();
+		if (!sent) return 0;
+		sent->ResetReadPointer();
+		uint8_t packetID{};
+		uint16_t serviceType{};
+		uint32_t messageType{};
+		uint8_t padding{};
+		LWOOBJID target{};
+		uint16_t messageID{};
+		sent->Read(packetID);
+		sent->Read(serviceType);
+		sent->Read(messageType);
+		sent->Read(padding);
+		sent->Read(target);
+		sent->Read(messageID);
+		return messageID;
+	}
+
+	std::unique_ptr<Entity> player;
+	std::unique_ptr<Character> character;
+	DestroyableComponent* destroyable{};
+	std::unique_ptr<Entity> choiceBuildEntity;
+	SimplePhysicsComponent* physics{};
+	ChoiceBuildComponent* choiceBuild{};
+};
+
+TEST_F(ChoiceBuildFlowTest, ReadsItsRowAndTheLevelOverride) {
+	EXPECT_EQ(choiceBuild->GetSelections(), (std::vector<LOT>{ 7003, 7004, 7005 }));
+	EXPECT_EQ(choiceBuild->GetImaginationOverride(), 2);
+
+	auto overrideInfo = info;
+	overrideInfo.settings.Insert<int32_t>(u"imaginationoverride", -1);
+	Entity overridden(0x0000400000000101LL, overrideInfo);
+	EXPECT_EQ(overridden.AddComponent<ChoiceBuildComponent>(4)->GetImaginationOverride(), -1);
+}
+
+// Using it makes the player the user and opens their window
+TEST_F(ChoiceBuildFlowTest, UseOpensTheWindow) {
+	choiceBuild->OnUse(player.get());
+	EXPECT_EQ(choiceBuild->GetUserID(), player->GetObjectID());
+	EXPECT_EQ(choiceBuild->GetState(), ChoiceBuildComponent::eState::WAITING);
+	EXPECT_EQ(LastSentMessageID(), static_cast<uint16_t>(MessageType::Game::ENABLE_ACTIVITY));
+}
+
+TEST_F(ChoiceBuildFlowTest, UseNeedsAPlayer) {
+	Entity notAPlayer(0x0000400000000102LL, info);
+	choiceBuild->OnUse(&notAPlayer);
+	choiceBuild->OnUse(nullptr);
+	EXPECT_EQ(choiceBuild->GetUserID(), LWOOBJID_EMPTY);
+}
+
+TEST_F(ChoiceBuildFlowTest, UseNeedsTheOverridesImagination) {
+	destroyable->SetImagination(1);
+	choiceBuild->OnUse(player.get());
+	EXPECT_EQ(choiceBuild->GetUserID(), LWOOBJID_EMPTY);
+
+	destroyable->SetImagination(2);
+	choiceBuild->OnUse(player.get());
+	EXPECT_EQ(choiceBuild->GetUserID(), player->GetObjectID());
+}
+
+TEST_F(ChoiceBuildFlowTest, UseNeedsToBeInRange) {
+	physics->SetPosition(NiPoint3(ChoiceBuildComponent::INTERACTION_DISTANCE + 0.1f, 0.0f, 0.0f));
+	choiceBuild->OnUse(player.get());
+	EXPECT_EQ(choiceBuild->GetUserID(), LWOOBJID_EMPTY);
+
+	physics->SetPosition(NiPoint3(ChoiceBuildComponent::INTERACTION_DISTANCE, 0.0f, 0.0f));
+	choiceBuild->OnUse(player.get());
+	EXPECT_EQ(choiceBuild->GetUserID(), player->GetObjectID());
+}
+
+// Closing the window lets the user go, but only the user can close it
+TEST_F(ChoiceBuildFlowTest, OnlyTheUserCancels) {
+	choiceBuild->OnUse(player.get());
+	Entity someoneElse(0x1000000000000002LL, info);
+	choiceBuild->OnActivityExit(someoneElse);
+	EXPECT_EQ(choiceBuild->GetUserID(), player->GetObjectID());
+
+	choiceBuild->OnActivityExit(*player);
+	EXPECT_EQ(choiceBuild->GetUserID(), LWOOBJID_EMPTY);
+	EXPECT_EQ(choiceBuild->GetState(), ChoiceBuildComponent::eState::WAITING);
+}
+
+// A pick from someone who isn't choosing, out of range of the selections, or from too far away does nothing
+TEST_F(ChoiceBuildFlowTest, BadPicksDoNothing) {
+	choiceBuild->OnSelectionConfirmed(*player, 0); // nobody used it
+	EXPECT_EQ(choiceBuild->GetChildObject(), LWOOBJID_EMPTY);
+
+	choiceBuild->OnUse(player.get());
+	choiceBuild->OnSelectionConfirmed(*player, 3);
+	choiceBuild->OnSelectionConfirmed(*player, UINT32_MAX);
+	Entity someoneElse(0x1000000000000002LL, info);
+	choiceBuild->OnSelectionConfirmed(someoneElse, 0);
+
+	physics->SetPosition(NiPoint3(ChoiceBuildComponent::INTERACTION_DISTANCE + 1.0f, 0.0f, 0.0f));
+	choiceBuild->OnSelectionConfirmed(*player, 0);
+
+	EXPECT_EQ(choiceBuild->GetState(), ChoiceBuildComponent::eState::WAITING);
+	EXPECT_EQ(choiceBuild->GetChildObject(), LWOOBJID_EMPTY);
+	EXPECT_EQ(choiceBuild->GetUserID(), player->GetObjectID());
+}
+
+// A pick that can't deserialize is dropped before it is handled
+TEST(ChoiceBuildSelectionConfirmedTest, TruncatedPickFailsToRead) {
+	RakNet::BitStream full;
+	full.Write<uint32_t>(2);
+	full.Write<LWOOBJID>(0x1000000000000001LL);
+	GameMessages::ChoiceBuildSelectionConfirmed read{};
+	ASSERT_TRUE(read.Deserialize(full));
+	EXPECT_EQ(read.index, 2u);
+	EXPECT_EQ(read.user, 0x1000000000000001LL);
+
+	RakNet::BitStream truncated;
+	truncated.Write<uint32_t>(1);
+	GameMessages::ChoiceBuildSelectionConfirmed msg{};
+	EXPECT_FALSE(msg.Deserialize(truncated));
+}
+
+// bEnable then bFail, one bit each
+TEST(ChoiceBuildEnableActivityTest, Bits) {
+	GameMessages::EnableActivity enable{};
+	enable.bEnable = true;
+	RakNet::BitStream stream;
+	enable.Serialize(stream);
+	EXPECT_EQ(stream.GetNumberOfBitsUsed(), 2u);
+	EXPECT_EQ(Bytes(stream), (std::vector<uint8_t>{ 0x80 }));
 }

@@ -82,6 +82,7 @@
 #include "DonationVendorComponent.h"
 #include "GhostComponent.h"
 #include "AchievementVendorComponent.h"
+#include "ChoiceBuildComponent.h"
 
 // Message includes:
 #include "dZoneManager.h"
@@ -6341,9 +6342,15 @@ void GameMessages::SendShowBillboardInteractIcon(const SystemAddress& sysAddr, L
 	else SEND_PACKET
 }
 
-void GameMessages::HandleRequestActivityExit(RakNet::BitStream& inStream, Entity* entity) {
+void GameMessages::HandleRequestActivityExit(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
 	bool canceled = false;
 	inStream.Read(canceled);
+
+	// Closing a choice build's window names no user, so the sender is the one leaving
+	auto* const choiceBuild = entity ? entity->GetComponent<ChoiceBuildComponent>() : nullptr;
+	const auto* const sender = PlayerManager::GetPlayer(sysAddr);
+	if (choiceBuild && sender) choiceBuild->OnActivityExit(*sender);
+
 	if (!canceled) return;
 
 	LWOOBJID player_id = LWOOBJID_EMPTY;
@@ -6783,5 +6790,29 @@ namespace GameMessages {
 
 	void ToggleGMInvis::Serialize(RakNet::BitStream& stream) const {
 		stream.Write(bStateOut);
+	}
+
+	void EnableActivity::Serialize(RakNet::BitStream& stream) const {
+		stream.Write(bEnable);
+		stream.Write(bFail);
+	}
+
+	bool ChoiceBuildSelectionConfirmed::Deserialize(RakNet::BitStream& stream) {
+		if (!stream.Read(index)) return false;
+		if (!stream.Read(user)) return false;
+		return true;
+	}
+
+	void ChoiceBuildSelectionConfirmed::Handle(Entity& entity, const SystemAddress& sysAddr) {
+		auto* const sender = PlayerManager::GetPlayer(sysAddr);
+		if (!sender) return;
+
+		auto* const choiceBuild = entity.GetComponent<ChoiceBuildComponent>();
+		if (!choiceBuild) {
+			LOG("Player %llu confirmed a choice build pick on %llu, which is not a choice build", sender->GetObjectID(), entity.GetObjectID());
+			return;
+		}
+
+		choiceBuild->OnSelectionConfirmed(*sender, index);
 	}
 }
