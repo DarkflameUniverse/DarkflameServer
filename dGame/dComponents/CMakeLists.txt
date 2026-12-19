@@ -6,6 +6,7 @@ set(DGAME_DCOMPONENTS_SOURCES
 	"BuffComponent.cpp"
 	"BuildBorderComponent.cpp"
 	"CharacterComponent.cpp"
+	"ChoiceBuildComponent.cpp"
 	"CollectibleComponent.cpp"
 	"ControllablePhysicsComponent.cpp"
 	"DestroyableComponent.cpp"

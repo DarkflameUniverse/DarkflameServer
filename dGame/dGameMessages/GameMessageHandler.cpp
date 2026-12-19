@@ -49,6 +49,7 @@ namespace {
 		{ REQUEST_SERVER_OBJECT_INFO, []() { return std::make_unique<RequestServerObjectInfo>(); } },
 		{ SHOOTING_GALLERY_FIRE, []() { return std::make_unique<ShootingGalleryFire>(); } },
 		{ PICKUP_ITEM, []() { return std::make_unique<PickupItem>(); } },
+		{ CHOICE_BUILD_SELECTION_CONFIRMED, []() { return std::make_unique<ChoiceBuildSelectionConfirmed>(); } },
 	};
 };
 
@@ -87,7 +88,10 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 			}
 		}
 		msg->target = objectID;
-		msg->Deserialize(inStream);
+		if (!msg->Deserialize(inStream)) {
+			LOG("Failed to read GM %4i, %s for (%llu) from account %u, dropping it!", messageID, StringifiedEnum::ToString(messageID).data(), objectID, usr->GetAccountID());
+			return;
+		}
 		msg->Handle(*entity, sysAddr);
 		return;
 	}
@@ -714,7 +718,7 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 		GameMessages::HandleZoneSummaryDismissed(inStream, entity);
 		break;
 	case MessageType::Game::REQUEST_ACTIVITY_EXIT:
-		GameMessages::HandleRequestActivityExit(inStream, entity);
+		GameMessages::HandleRequestActivityExit(inStream, entity, sysAddr);
 		break;
 	case MessageType::Game::ADD_DONATION_ITEM:
 		GameMessages::HandleAddDonationItem(inStream, entity, sysAddr);

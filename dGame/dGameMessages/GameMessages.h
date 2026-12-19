@@ -688,7 +688,7 @@ namespace GameMessages {
 	void SendDeactivateBubbleBuffFromServer(LWOOBJID objectId, const SystemAddress& sysAddr);
 
 	void HandleZoneSummaryDismissed(RakNet::BitStream& inStream, Entity* entity);
-	void HandleRequestActivityExit(RakNet::BitStream& inStream, Entity* entity);
+	void HandleRequestActivityExit(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr);
 
 	// Donation vendor
 	void HandleAddDonationItem(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr);
@@ -1003,6 +1003,37 @@ namespace GameMessages {
 
 		AiState newState{};
 		AiState prevState{};
+	};
+
+	// Opens (bEnable) or closes an object's activity window for one player, such as a choice build's choices
+	struct EnableActivity : public GameMsg {
+		EnableActivity() : GameMsg(MessageType::Game::ENABLE_ACTIVITY) {}
+		void Serialize(RakNet::BitStream& bitStream) const override;
+
+		bool bEnable{};
+		bool bFail{};
+	};
+
+	// The player picked one of a choice build's selections. The target is the choice build.
+	struct ChoiceBuildSelectionConfirmed : public GameMsg {
+		ChoiceBuildSelectionConfirmed() : GameMsg(MessageType::Game::CHOICE_BUILD_SELECTION_CONFIRMED) {}
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
+
+		// The pick's index in the selections
+		uint32_t index{};
+		// The user the client last saw on the choice build. Not trusted: the sender is the one who picked.
+		LWOOBJID user{};
+	};
+
+	// Server only: a choice build's pick was built
+	struct ChoicebuildComplete : public GameMsg {
+		ChoicebuildComplete() : GameMsg(MessageType::Game::CHOICEBUILD_COMPLETE) {}
+
+		// The pick's index in the selections
+		uint32_t index{};
+		// The player who built it
+		LWOOBJID user{};
 	};
 };
 #endif // GAMEMESSAGES_H

@@ -72,6 +72,7 @@
 #include "ShootingGalleryComponent.h"
 #include "RailActivatorComponent.h"
 #include "LUPExhibitComponent.h"
+#include "ChoiceBuildComponent.h"
 #include "RacingSoundTriggerComponent.h"
 #include "TriggerComponent.h"
 #include "eGameMasterLevel.h"
@@ -301,6 +302,11 @@ void Entity::Initialize() {
 	const auto racingControlID = compRegistryTable->GetByIDAndType(m_TemplateID, eReplicaComponentType::RACING_CONTROL);
 	if (racingControlID > 0) {
 		AddComponent<RacingControlComponent>(racingControlID);
+	}
+
+	const auto choiceBuildID = compRegistryTable->GetByIDAndType(m_TemplateID, eReplicaComponentType::CHOICE_BUILD);
+	if (choiceBuildID > 0) {
+		AddComponent<ChoiceBuildComponent>(choiceBuildID);
 	}
 
 	const auto propertyEntranceComponentID = compRegistryTable->GetByIDAndType(m_TemplateID, eReplicaComponentType::PROPERTY_ENTRANCE);
@@ -1248,6 +1254,11 @@ void Entity::WriteComponents(RakNet::BitStream& outBitStream, eReplicaPacketType
 	RacingControlComponent* racingControlComponent;
 	if (TryGetComponent(eReplicaComponentType::RACING_CONTROL, racingControlComponent)) {
 		racingControlComponent->Serialize(outBitStream, bIsInitialUpdate);
+	}
+
+	ChoiceBuildComponent* choiceBuildComponent;
+	if (TryGetComponent(eReplicaComponentType::CHOICE_BUILD, choiceBuildComponent)) {
+		choiceBuildComponent->Serialize(outBitStream, bIsInitialUpdate);
 	}
 
 	LUPExhibitComponent* lupExhibitComponent;
