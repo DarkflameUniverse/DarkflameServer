@@ -92,25 +92,23 @@ void ChoiceBuildComponent::OnSelectionConfirmed(Entity& sender, const uint32_t i
 	if (!pick) return;
 
 	auto* const quickBuild = pick->GetComponent<QuickBuildComponent>();
-	if (!quickBuild) {
-		LOG("Choice build %llu selection %i has no quickbuild", m_Parent->GetObjectID(), info.lot);
-		pick->ScheduleKillAfterUpdate();
-		return;
+	if (quickBuild) {
+		// Looked up again when built, since the choice build may be gone by then
+		const auto choiceBuildID = m_Parent->GetObjectID();
+		quickBuild->AddQuickBuildCompleteCallback([choiceBuildID, index](Entity* builder) {
+			auto* const choiceBuildEntity = Game::entityManager->GetEntity(choiceBuildID);
+			const auto* const choiceBuild = choiceBuildEntity ? choiceBuildEntity->GetComponent<ChoiceBuildComponent>() : nullptr;
+			if (choiceBuild) choiceBuild->OnPickBuilt(index, builder ? builder->GetObjectID() : LWOOBJID_EMPTY);
+		});
 	}
-
-	// Looked up again when built, since the choice build may be gone by then
-	const auto choiceBuildID = m_Parent->GetObjectID();
-	quickBuild->AddQuickBuildCompleteCallback([choiceBuildID, index](Entity* builder) {
-		auto* const choiceBuildEntity = Game::entityManager->GetEntity(choiceBuildID);
-		const auto* const choiceBuild = choiceBuildEntity ? choiceBuildEntity->GetComponent<ChoiceBuildComponent>() : nullptr;
-		if (choiceBuild) choiceBuild->OnPickBuilt(index, builder ? builder->GetObjectID() : LWOOBJID_EMPTY);
-	});
 
 	SetState(eState::BUILDING, pick->GetObjectID(), senderID);
 	Game::entityManager->ConstructEntity(pick);
 	Game::entityManager->SerializeEntity(m_Parent);
 
-	quickBuild->StartQuickBuild(&sender);
+	// A pick with no quickbuild, such as 16205's smashables, is placed already built
+	if (quickBuild) quickBuild->StartQuickBuild(&sender);
+	else OnPickBuilt(index, senderID);
 }
 
 void ChoiceBuildComponent::OnActivityExit(const Entity& sender) {

@@ -15,8 +15,9 @@ namespace GameMessages {
  *
  * A player who uses it and has the imagination override becomes its user, and their choice window opens. Closing
  * the window lets the user go. Confirming a pick spawns it as the choice build's child, where the choice build
- * stands, and starts its quickbuild for the user at once. The choice build is then building until the pick is gone
- * (its quickbuild reset or it was smashed), after which it waits again with no pick and no user.
+ * stands, and starts its quickbuild for the user at once. A pick with no quickbuild is placed already built. The
+ * choice build is then building until the pick is gone (its quickbuild reset or it was smashed), after which it
+ * waits again with no pick and no user.
  */
 class ChoiceBuildComponent final : public Component {
 public:
@@ -46,7 +47,8 @@ public:
 	void OnUse(Entity* originator) override;
 
 	/**
-	 * The user picked one of the selections: spawns it and starts its quickbuild for them
+	 * The user picked one of the selections: spawns it and starts its quickbuild for them, or places it built if
+	 * it has no quickbuild
 	 * @param sender The player who sent the pick
 	 * @param index The pick's index in the selections
 	 */
