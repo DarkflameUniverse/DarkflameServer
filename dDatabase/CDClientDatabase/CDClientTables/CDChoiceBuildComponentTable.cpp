@@ -9,7 +9,7 @@ void CDChoiceBuildComponentTable::LoadValuesFromDatabase() {
 		auto& entry = entries.emplace_back();
 		entry.id = tableData.getIntField("id", -1);
 		entry.selections = ParseSelections(tableData.getStringField("selections", ""));
-		if (!tableData.fieldIsNull("imaginationOverride")) entry.imaginationOverride = tableData.getIntField("imaginationOverride", -1);
+		entry.imaginationOverride = tableData.getIntField("imaginationOverride", -1);
 
 		tableData.nextRow();
 	}

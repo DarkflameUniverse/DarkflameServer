@@ -16,7 +16,7 @@ ChoiceBuildComponent::ChoiceBuildComponent(Entity* const parent, const int32_t c
 	const auto* const row = CDClientManager::GetTable<CDChoiceBuildComponentTable>()->GetByID(static_cast<uint32_t>(componentID));
 	if (row) {
 		m_Selections = row->selections;
-		m_ImaginationOverride = row->imaginationOverride.value_or(-1);
+		m_ImaginationOverride = row->imaginationOverride;
 	}
 
 	// The level's override wins over the row's

@@ -3,7 +3,6 @@
 #include "CDTable.h"
 #include "dCommonVars.h"
 
-#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -11,8 +10,8 @@ struct CDChoiceBuildComponent {
 	uint32_t id{};
 	// The LOTs a player picks from, in order. A pick's index is its position in this list.
 	std::vector<LOT> selections;
-	// The imagination a player needs to use the choice build. No value means no check.
-	std::optional<int32_t> imaginationOverride;
+	// The imagination a player needs to use the choice build. -1 means no check.
+	int32_t imaginationOverride{ -1 };
 };
 
 class CDChoiceBuildComponentTable : public CDTable<CDChoiceBuildComponentTable, std::vector<CDChoiceBuildComponent>> {
