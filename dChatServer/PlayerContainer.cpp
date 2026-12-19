@@ -70,7 +70,7 @@ void PlayerContainer::ScheduleRemovePlayer(Packet* packet) {
 	CINSTREAM_SKIP_HEADER;
 	LWOOBJID playerID{ LWOOBJID_EMPTY };
 	inStream.Read(playerID);
-	constexpr float updatePlayerOnLogoutTime = 20.0f;
+	constexpr float updatePlayerOnLogoutTime = 120.0f;
 	if (playerID != LWOOBJID_EMPTY) m_PlayersToRemove.insert_or_assign(playerID, updatePlayerOnLogoutTime);
 }
 
