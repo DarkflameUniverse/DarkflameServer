@@ -14,7 +14,8 @@ namespace GameMessages {
  * A choice build: a player picks one of its selections (quickbuilds), and the pick is built in its place.
  *
  * A player who uses it and has the imagination override becomes its user, and their choice window opens. Closing
- * the window lets the user go. Confirming a pick spawns it as the choice build's child, where the choice build
+ * the window, or a pick they can no longer make, lets the user go, and another player can take over from a user who
+ * has walked out of range. Confirming a pick spawns it as the choice build's child, where the choice build
  * stands, and starts its quickbuild for the user at once. A pick with no quickbuild is placed already built. The
  * choice build is then building until the pick is gone (its quickbuild reset or it was smashed), after which it
  * waits again with no pick and no user.

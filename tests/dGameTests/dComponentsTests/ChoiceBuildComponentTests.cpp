@@ -246,7 +246,8 @@ TEST_F(ChoiceBuildFlowTest, OnlyTheUserCancels) {
 	EXPECT_EQ(choiceBuild->GetState(), ChoiceBuildComponent::eState::WAITING);
 }
 
-// A pick from someone who isn't choosing, out of range of the selections, or from too far away does nothing
+// A pick from someone who isn't choosing or out of range of the selections does nothing, and one from too far away
+// spawns nothing
 TEST_F(ChoiceBuildFlowTest, BadPicksDoNothing) {
 	choiceBuild->OnSelectionConfirmed(*player, 0); // nobody used it
 	EXPECT_EQ(choiceBuild->GetChildObject(), LWOOBJID_EMPTY);
@@ -257,12 +258,26 @@ TEST_F(ChoiceBuildFlowTest, BadPicksDoNothing) {
 	Entity someoneElse(0x1000000000000002LL, info);
 	choiceBuild->OnSelectionConfirmed(someoneElse, 0);
 
+	EXPECT_EQ(choiceBuild->GetState(), ChoiceBuildComponent::eState::WAITING);
+	EXPECT_EQ(choiceBuild->GetChildObject(), LWOOBJID_EMPTY);
+	EXPECT_EQ(choiceBuild->GetUserID(), player->GetObjectID());
+
+	// A pick the user can no longer make lets them go
 	physics->SetPosition(NiPoint3(ChoiceBuildComponent::INTERACTION_DISTANCE + 1.0f, 0.0f, 0.0f));
 	choiceBuild->OnSelectionConfirmed(*player, 0);
 
 	EXPECT_EQ(choiceBuild->GetState(), ChoiceBuildComponent::eState::WAITING);
 	EXPECT_EQ(choiceBuild->GetChildObject(), LWOOBJID_EMPTY);
-	EXPECT_EQ(choiceBuild->GetUserID(), player->GetObjectID());
+	EXPECT_EQ(choiceBuild->GetUserID(), LWOOBJID_EMPTY);
+}
+
+TEST_F(ChoiceBuildFlowTest, PickWithoutTheImaginationLetsTheUserGo) {
+	choiceBuild->OnUse(player.get());
+	destroyable->SetImagination(1);
+	choiceBuild->OnSelectionConfirmed(*player, 0);
+
+	EXPECT_EQ(choiceBuild->GetChildObject(), LWOOBJID_EMPTY);
+	EXPECT_EQ(choiceBuild->GetUserID(), LWOOBJID_EMPTY);
 }
 
 // A pick that can't deserialize is dropped before it is handled

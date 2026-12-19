@@ -42,9 +42,10 @@ void ChoiceBuildComponent::OnUse(Entity* originator) {
 	// One pick at a time
 	if (m_State != eState::WAITING) return;
 
-	// One player choosing at a time, unless the one choosing has left the world
+	// One player choosing at a time, unless the one choosing has left the world or walked out of range
 	const auto originatorID = originator->GetObjectID();
-	if (m_UserID != LWOOBJID_EMPTY && m_UserID != originatorID && Game::entityManager->GetEntity(m_UserID)) return;
+	const auto* const previousUser = m_UserID != originatorID ? Game::entityManager->GetEntity(m_UserID) : nullptr;
+	if (previousUser && IsInRange(*previousUser)) return;
 
 	if (!IsInRange(*originator)) {
 		LOG("Player %llu tried to use choice build %llu from out of range", originatorID, m_Parent->GetObjectID());
@@ -59,6 +60,14 @@ void ChoiceBuildComponent::OnUse(Entity* originator) {
 
 	SetState(eState::WAITING, LWOOBJID_EMPTY, originatorID);
 	Game::entityManager->SerializeEntity(m_Parent);
+
+	// The player who walked off loses the window
+	if (previousUser) {
+		GameMessages::EnableActivity disable{};
+		disable.target = m_Parent->GetObjectID();
+		disable.bEnable = false;
+		disable.Send(previousUser->GetSystemAddress());
+	}
 
 	GameMessages::EnableActivity enable{};
 	enable.target = m_Parent->GetObjectID();
@@ -78,8 +87,13 @@ void ChoiceBuildComponent::OnSelectionConfirmed(Entity& sender, const uint32_t i
 		return;
 	}
 
-	// The user may have walked off or spent their imagination since the window opened
-	if (!IsInRange(sender) || !CanAfford(sender)) return;
+	// The user may have walked off or spent their imagination since the window opened. Let them go, or the choice
+	// build stays theirs with no pick coming.
+	if (!IsInRange(sender) || !CanAfford(sender)) {
+		SetState(eState::WAITING, LWOOBJID_EMPTY, LWOOBJID_EMPTY);
+		Game::entityManager->SerializeEntity(m_Parent);
+		return;
+	}
 
 	EntityInfo info{};
 	info.lot = m_Selections[index];
