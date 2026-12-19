@@ -63,13 +63,23 @@ namespace Game {
 
 namespace {
 	std::string g_ServiceName;
+
+	struct Session {
+		std::u16string key;
+		std::chrono::steady_clock::time_point expiration{};
+	};
+
+	// How long a session key can be used to enter worlds after logging in
+	constexpr std::chrono::hours g_SessionLifetime{ 24 };
 }
 
 bool shutdownSequenceStarted = false;
 int ShutdownSequence(int32_t signal = -1);
 int32_t FinalizeShutdown(int32_t signal = -1);
 void HandlePacket(Packet* packet);
-std::map<uint32_t, std::string> activeSessions;
+void HandlePackets();
+// Sessions by username. Expired ones are kept so the next login still kicks anyone using them.
+std::map<std::string, Session> activeSessions;
 SystemAddress authServerMasterPeerSysAddr;
 SystemAddress chatServerMasterPeerSysAddr;
 
@@ -382,7 +392,6 @@ int main(int argc, char** argv) {
 	}
 
 	auto t = std::chrono::high_resolution_clock::now();
-	Packet* packet = nullptr;
 	constexpr uint32_t logFlushTime = 15 * masterFramerate;
 	constexpr uint32_t sqlPingTime = 10 * 60 * masterFramerate;
 	constexpr uint32_t shutdownUniverseTime = 10 * 60 * masterFramerate;
@@ -396,12 +405,7 @@ int main(int argc, char** argv) {
 		//In world we'd update our other systems here.
 
 		//Check for packets here:
-		packet = Game::server->Receive();
-		if (packet) {
-			HandlePacket(packet);
-			Game::server->DeallocatePacket(packet);
-			packet = nullptr;
-		}
+		HandlePackets();
 
 		//Push our log every 15s:
 		if (framesSinceLastFlush >= logFlushTime) {
@@ -480,6 +484,25 @@ int main(int argc, char** argv) {
 		std::this_thread::sleep_until(t);
 	}
 	return ShutdownSequence(EXIT_SUCCESS);
+}
+
+// Handles the packets waiting for this frame, up to the same limits as WorldServer
+void HandlePackets() {
+	constexpr float maxPacketProcessingTime = 1.5f;
+	constexpr uint32_t maxPacketsToProcess = 1024;
+	float timeSpent = 0.0f;
+
+	for (uint32_t curPacket = 0; curPacket < maxPacketsToProcess && timeSpent < maxPacketProcessingTime; curPacket++) {
+		auto* const packet = Game::server->Receive();
+		if (!packet) break;
+
+		const auto t1 = std::chrono::high_resolution_clock::now();
+		HandlePacket(packet);
+		const auto t2 = std::chrono::high_resolution_clock::now();
+
+		timeSpent += std::chrono::duration<float>(t2 - t1).count();
+		Game::server->DeallocatePacket(packet);
+	}
 }
 
 void HandlePacket(Packet* packet) {
@@ -619,27 +642,22 @@ void HandlePacket(Packet* packet) {
 
 		case MessageType::Master::SET_SESSION_KEY: {
 			CINSTREAM_SKIP_HEADER;
-			uint32_t sessionKey = 0;
+			LUWString sessionKey;
 			inStream.Read(sessionKey);
 			LUString username;
 			inStream.Read(username);
 
-			for (auto it : activeSessions) {
-				if (it.second == username.string) {
-					activeSessions.erase(it.first);
-
-					CBITSTREAM;
-					BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::NEW_SESSION_ALERT);
-					bitStream.Write(sessionKey);
-					bitStream.Write(username);
-					SEND_PACKET_BROADCAST;
-
-					break;
-				}
+			// Let the worlds kick any session this login replaces
+			if (activeSessions.contains(username.string)) {
+				CBITSTREAM;
+				BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::NEW_SESSION_ALERT);
+				bitStream.Write(sessionKey);
+				bitStream.Write(username);
+				SEND_PACKET_BROADCAST;
 			}
 
-			activeSessions.insert(std::make_pair(sessionKey, username.string));
-			LOG("Got sessionKey %i for user %s", sessionKey, username.string.c_str());
+			activeSessions[username.string] = { sessionKey.string, std::chrono::steady_clock::now() + g_SessionLifetime };
+			LOG("Got session key for user %s", username.string.c_str());
 			break;
 		}
 
@@ -647,17 +665,25 @@ void HandlePacket(Packet* packet) {
 			CINSTREAM_SKIP_HEADER;
 			LUWString username;
 			inStream.Read(username);
-			LOG("Requesting session key for %s", username.GetAsString().c_str());
-			for (auto key : activeSessions) {
-				if (key.second == username.GetAsString()) {
-					CBITSTREAM;
-					BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::SESSION_KEY_RESPONSE);
-					bitStream.Write(key.first);
-					bitStream.Write(username);
-					Game::server->Send(bitStream, packet->systemAddress, false);
-					break;
-				}
+			SystemAddress clientAddress;
+			if (!inStream.Read(clientAddress)) {
+				LOG("Session key request for %s is missing the client's address", username.GetAsString().c_str());
+				break;
 			}
+
+			LOG("Requesting session key for %s", username.GetAsString().c_str());
+
+			// Always answer so the world can let go of the client. An empty key means there is no valid session and is always rejected.
+			const auto session = activeSessions.find(username.GetAsString());
+			const bool isValid = session != activeSessions.end() && std::chrono::steady_clock::now() < session->second.expiration;
+			if (!isValid) LOG("%s has no session or it has expired", username.GetAsString().c_str());
+
+			CBITSTREAM;
+			BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::SESSION_KEY_RESPONSE);
+			bitStream.Write(LUWString(isValid ? session->second.key : u""));
+			bitStream.Write(username);
+			bitStream.Write(clientAddress);
+			Game::server->Send(bitStream, packet->systemAddress, false);
 			break;
 		}
 
@@ -878,14 +904,8 @@ int ShutdownSequence(int32_t signal) {
 	uint32_t framesSinceShutdownStart = 0;
 	constexpr uint32_t maxShutdownTime = 60 * mediumFramerate;
 	bool allInstancesShutdown = false;
-	Packet* packet = nullptr;
 	while (true) {
-		packet = Game::server->Receive();
-		if (packet) {
-			HandlePacket(packet);
-			Game::server->DeallocatePacket(packet);
-			packet = nullptr;
-		}
+		HandlePackets();
 
 		allInstancesShutdown = true;
 

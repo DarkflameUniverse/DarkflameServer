@@ -215,10 +215,16 @@ unsigned HuffmanEncodingTree::DecodeArray( RakNet::BitStream * input, BitSize_t 
 
 	for ( unsigned counter = 0; counter < sizeInBits; counter++ )
 	{
-		if ( input->ReadBit() == false )   // left!
+		// BEGIN CUSTOM CODE
+		bool bit;
+		if ( input->Read( bit ) == false )
+			break;
+
+		if ( bit == false )   // left!
 			currentNode = currentNode->left;
 		else
 			currentNode = currentNode->right;
+		// END CUSTOM CODE
 
 		if ( currentNode->left == 0 && currentNode->right == 0 )   // Leaf
 		{
@@ -250,10 +256,16 @@ void HuffmanEncodingTree::DecodeArray( unsigned char *input, BitSize_t sizeInBit
 	// For each bit, go left if it is a 0 and right if it is a 1.  When we reach a leaf, that gives us the desired value and we restart from the root
 	for ( unsigned counter = 0; counter < sizeInBits; counter++ )
 	{
-		if ( bitStream.ReadBit() == false )   // left!
+		// BEGIN CUSTOM CODE
+		bool bit;
+		if ( bitStream.Read( bit ) == false )
+			break;
+
+		if ( bit == false )   // left!
 			currentNode = currentNode->left;
 		else
 			currentNode = currentNode->right;
+		// END CUSTOM CODE
 
 		if ( currentNode->left == 0 && currentNode->right == 0 )   // Leaf
 		{

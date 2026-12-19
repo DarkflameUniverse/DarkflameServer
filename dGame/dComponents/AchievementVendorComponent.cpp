@@ -63,8 +63,10 @@ void AchievementVendorComponent::Buy(Entity* buyer, LOT lot, uint32_t count) {
 		if (missionComponent->GetMissionState(578) == eMissionState::COMPLETE) costLOT = 8320; // "Paradox Token"
 	}
 
-	const uint32_t altCurrencyCost = itemComp.commendationCost * count;
-	if (inventoryComponent->GetLotCount(costLOT) < altCurrencyCost || !inventoryComponent->RemoveItem(costLOT, altCurrencyCost, eInventoryType::ALL)) {
+	// Calculated in 64 bits so a large client provided count can't wrap the cost to a small (or free) value.
+	const uint64_t altCurrencyCost = static_cast<uint64_t>(itemComp.commendationCost) * count;
+	// The cast is safe since the cost is no more than the lot count once the first check passes.
+	if (count == 0 || inventoryComponent->GetLotCount(costLOT) < altCurrencyCost || !inventoryComponent->RemoveItem(costLOT, static_cast<uint32_t>(altCurrencyCost), eInventoryType::ALL)) {
 		GameMessages::SendVendorTransactionResult(buyer, buyer->GetSystemAddress(), eVendorTransactionResult::PURCHASE_FAIL);
 		return;
 	}

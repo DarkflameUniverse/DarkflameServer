@@ -195,20 +195,23 @@ namespace GMZeroCommands {
 
 		ChatPackets::SendSystemMessage(sysAddr, u"Requesting private map...");
 
-		ZoneInstanceManager::Instance()->RequestPrivateZone(Game::server, false, password, [=](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
+		const auto playerID = entity->GetObjectID();
+		ZoneInstanceManager::Instance()->RequestPrivateZone(Game::server, false, password, [playerID, sysAddr](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
 			LOG("Transferring %s to Zone %i (Instance %i | Clone %i | Mythran Shift: %s) with IP %s and Port %i", sysAddr.ToString(), zoneID, zoneInstance, zoneClone, mythranShift == true ? "true" : "false", serverIP.c_str(), serverPort);
 
-			if (entity->GetCharacter()) {
-				auto* characterComponent = entity->GetComponent<CharacterComponent>();
+			// The player may have been freed by a disconnect while waiting on master, so look them up again.
+			auto* const player = PlayerManager::GetPlayer(playerID);
+			auto* const character = player ? player->GetCharacter() : nullptr;
+			if (character) {
+				auto* characterComponent = player->GetComponent<CharacterComponent>();
 				if (characterComponent) {
 					characterComponent->AddVisitedLevel(LWOZONEID(zoneID, LWOINSTANCEID_INVALID, zoneClone));
 				}
-				entity->GetCharacter()->SetZoneID(zoneID);
-				entity->GetCharacter()->SetZoneInstance(zoneInstance);
-				entity->GetCharacter()->SetZoneClone(zoneClone);
+				character->SetZoneID(zoneID);
+				character->SetZoneInstance(zoneInstance);
+				character->SetZoneClone(zoneClone);
+				character->SaveXMLToDatabase();
 			}
-
-			entity->GetCharacter()->SaveXMLToDatabase();
 
 			WorldPackets::SendTransferToWorld(sysAddr, serverIP, serverPort, mythranShift);
 			});

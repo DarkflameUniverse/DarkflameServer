@@ -1,16 +1,20 @@
 set(DCOMMONTEST_SOURCES
 	"AMFDeserializeTests.cpp"
 	"Amf3Tests.cpp"
+	"CppSQLite3Tests.cpp"
 	"ToUnderlyingTests.cpp"
 	"HeaderSkipTest.cpp"
 	"TestCDFeatureGatingTable.cpp"
 	"TestLDFFormat.cpp"
 	"TestNiPoint3.cpp"
+	"TestReadWString.cpp"
+	"TestSecureRandom.cpp"
 	"TestEncoding.cpp"
 	"TestLUString.cpp"
 	"TestLUWString.cpp"
 	"dCommonDependencies.cpp"
 	"LxfmlTests.cpp"
+	"Sd0Tests.cpp"
 )
 
 add_subdirectory(dEnumsTests)

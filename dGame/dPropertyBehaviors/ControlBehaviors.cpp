@@ -1,9 +1,12 @@
 #include "ControlBehaviors.h"
 
+#include <algorithm>
+
 #include "Amf3.h"
 #include "Entity.h"
 #include "Game.h"
 #include "GameMessages.h"
+#include "GeneralUtils.h"
 #include "ModelComponent.h"
 #include "ObjectIDManager.h"
 #include "Logger.h"
@@ -72,28 +75,29 @@ void ControlBehaviors::SendBehaviorBlocksToClient(ControlBehaviorContext& contex
 	GameMessages::SendUIMessageServerToSingleClient(context.modelOwner, context.modelOwner->GetSystemAddress(), "UpdateBehaviorBlocks", behavior);
 }
 
-void ControlBehaviors::UpdateAction(const AMFArrayValue& arguments) {
-	UpdateActionMessage updateActionMessage{ arguments };
-	auto blockDefinition = GetBlockInfo(updateActionMessage.GetAction().GetType());
+bool ControlBehaviors::IsActionValid(const Action& action) {
+	const auto blockDefinition = GetBlockInfo(action.GetType());
 
 	if (!blockDefinition) {
-		LOG("Received undefined block type %s. Ignoring.", updateActionMessage.GetAction().GetType().data());
-		return;
+		LOG("Received undefined block type %s. Ignoring.", action.GetType().data());
+		return false;
 	}
 
-	if (updateActionMessage.GetAction().GetValueParameterString().size() > 0) {
-		if (updateActionMessage.GetAction().GetValueParameterString().size() < blockDefinition->GetMinimumValue() ||
-			updateActionMessage.GetAction().GetValueParameterString().size() > blockDefinition->GetMaximumValue()) {
-			LOG("Updated block %s is out of range. Ignoring update", updateActionMessage.GetAction().GetType().data());
-			return;
-		}
-	} else {
-		if (updateActionMessage.GetAction().GetValueParameterDouble() < blockDefinition->GetMinimumValue() ||
-			updateActionMessage.GetAction().GetValueParameterDouble() > blockDefinition->GetMaximumValue()) {
-			LOG("Updated block %s is out of range. Ignoring update", updateActionMessage.GetAction().GetType().data());
-			return;
-		}
+	// Compared as a float since the limits are floats, otherwise 0.1 is below a minimum of 0.1f. Written so that NaN is out of range.
+	const auto number = static_cast<float>(action.GetValueParameterDouble());
+	const bool isNumberValid = number >= blockDefinition->GetMinimumValue() && number <= blockDefinition->GetMaximumValue();
+
+	// The client limits the number of characters and not the number of bytes
+	const auto stringLength = GeneralUtils::UTF8ToUTF16(action.GetValueParameterString()).size();
+	const bool isStringValid = stringLength == 0 || (stringLength >= blockDefinition->GetMinimumValue() && stringLength <= blockDefinition->GetMaximumValue());
+
+	// Always check both, otherwise sending a string as well would get any number past the check
+	if (!isNumberValid || !isStringValid) {
+		LOG("Block %s has a value of %f and a string length of %zu which is out of range. Ignoring.", action.GetType().data(), action.GetValueParameterDouble(), stringLength);
+		return false;
 	}
+
+	return true;
 }
 
 void ControlBehaviors::ProcessCommand(Entity* const modelEntity, const AMFArrayValue& arguments, const std::string_view command, Entity* const modelOwner) {
@@ -117,6 +121,8 @@ void ControlBehaviors::ProcessCommand(Entity* const modelEntity, const AMFArrayV
 	} else if (command == "toggleExecutionUpdates") {
 		// TODO
 	} else if (command == "addStrip") {
+		const AddStripMessage msg{ arguments };
+		if (!std::ranges::all_of(msg.GetActionsToAdd(), [this](const Action& action) { return IsActionValid(action); })) return;
 		needsNewBehaviorID = context.modelComponent->HandleControlBehaviorsMsg<AddStripMessage>(context.arguments);
 	} else if (command == "removeStrip") {
 		needsNewBehaviorID = context.modelComponent->HandleControlBehaviorsMsg<RemoveStripMessage>(arguments);
@@ -127,6 +133,7 @@ void ControlBehaviors::ProcessCommand(Entity* const modelEntity, const AMFArrayV
 	} else if (command == "updateStripUI") {
 		needsNewBehaviorID = context.modelComponent->HandleControlBehaviorsMsg<UpdateStripUiMessage>(arguments);
 	} else if (command == "addAction") {
+		if (!IsActionValid(AddActionMessage{ arguments }.GetAction())) return;
 		needsNewBehaviorID = context.modelComponent->HandleControlBehaviorsMsg<AddActionMessage>(arguments);
 	} else if (command == "migrateActions") {
 		needsNewBehaviorID = context.modelComponent->HandleControlBehaviorsMsg<MigrateActionsMessage>(arguments);
@@ -135,6 +142,7 @@ void ControlBehaviors::ProcessCommand(Entity* const modelEntity, const AMFArrayV
 	} else if (command == "removeActions") {
 		needsNewBehaviorID = context.modelComponent->HandleControlBehaviorsMsg<RemoveActionsMessage>(arguments);
 	} else if (command == "updateAction") {
+		if (!IsActionValid(UpdateActionMessage{ arguments }.GetAction())) return;
 		needsNewBehaviorID = context.modelComponent->HandleControlBehaviorsMsg<UpdateActionMessage>(arguments);
 	} else if (command == "rename") {
 		needsNewBehaviorID = context.modelComponent->HandleControlBehaviorsMsg<RenameMessage>(arguments);

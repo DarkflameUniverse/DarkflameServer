@@ -67,6 +67,13 @@ int SplitPacketIndexComp( SplitPacketIndexType const &key, InternalPacket* const
 	return 1;
 }
 
+// BEGIN CUSTOM CODE
+// What a buffered incoming packet costs against MAX_BUFFERED_RECEIVE_BYTES, counting the struct so tiny packets aren't free
+static unsigned int GetBufferedReceiveSize( const InternalPacket *internalPacket )
+{
+	return (unsigned int) BITS_TO_BYTES( internalPacket->dataBitLength ) + (unsigned int) sizeof( InternalPacket );
+}
+// END CUSTOM CODE
 
 //-------------------------------------------------------------------------------------------------------
 // Constructor
@@ -86,6 +93,10 @@ ReliabilityLayer::ReliabilityLayer() : updateBitStream( DEFAULT_MTU_SIZE + 21 ) 
 	maxSendBPS=minExtraPing=extraPingVariance=0;
 #endif
 
+	// BEGIN CUSTOM CODE
+	memset( orderingList, 0, sizeof( orderingList ) );
+	bufferedReceiveBytes = 0;
+	// END CUSTOM CODE
 	InitializeVariables();
 }
 
@@ -230,27 +241,27 @@ void ReliabilityLayer::FreeThreadSafeMemory( void )
 
 	outputQueue.ClearAndForceAllocation( 32 );
 
-	for ( i = 0; i < orderingList.Size(); i++ )
+	// BEGIN CUSTOM CODE
+	for ( i = 0; i < NUMBER_OF_ORDERED_STREAMS; i++ )
 	{
 		if ( orderingList[ i ] )
 		{
-			DataStructures::LinkedList<InternalPacket*>* theList = orderingList[ i ];
-
-			if ( theList )
+			for ( j = 0; j < MAX_ORDERED_PACKET_DISTANCE; j++ )
 			{
-				while ( theList->Size() )
+				if ( orderingList[ i ][ j ] )
 				{
-					internalPacket = orderingList[ i ]->Pop();
-					rakFree(internalPacket->data);
-					//		internalPacketPool.Release( internalPacket );
+					rakFree(orderingList[ i ][ j ]->data);
+					//		internalPacketPool.Release( orderingList[ i ][ j ] );
 				}
-
-				delete theList;
 			}
+
+			rakFree(orderingList[ i ]);
+			orderingList[ i ] = 0;
 		}
 	}
 
-	orderingList.Clear();
+	bufferedReceiveBytes = 0;
+	// END CUSTOM CODE
 
 	//resendList.ForEachData(DeleteInternalPacket);
 	resendList.Clear();
@@ -312,8 +323,9 @@ bool ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer( const char *buffe
 
 	//int numberOfAcksInFrame = 0;
 	RakNetTimeNS time;
-	bool indexFound;
-	int count, size;
+	// BEGIN CUSTOM CODE
+	// indexFound, count and size were only used by the old ordering list drain loop
+	// END CUSTOM CODE
 	MessageNumberType holeCount;
 	unsigned i;
 	bool hasAcks=false;
@@ -358,33 +370,55 @@ bool ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer( const char *buffe
 				return false;
 			}
 
-			for (messageNumber=incomingAcks.ranges[i].minIndex; messageNumber >= incomingAcks.ranges[i].minIndex && messageNumber <= incomingAcks.ranges[i].maxIndex; messageNumber++)
+			// BEGIN CUSTOM CODE
+			// The range comes off the wire, so looping over all of it let one forged range run for billions of iterations,
+			// or forever for [0, 0xFFFFFFFF] since the counter wrapped back to 0. Only messages we sent that are still
+			// awaiting an ack can be acknowledged, so clip the range to that window. Anything outside it was a no-op anyway.
+			// Ignores message number wraparound, which the resend tree's key order doesn't handle either.
+			const DataStructures::Page<MessageNumberType, InternalPacket*, RESEND_TREE_ORDER> *oldestPage = resendList.GetListHead();
+			if ( resendList.IsEmpty() == false && oldestPage != 0 && oldestPage->size > 0 )
 			{
-				hasAcks=true;
+				const MessageNumberType oldestUnacked = oldestPage->keys[ 0 ];
+				const MessageNumberType newestSent = sendMessageNumberIndex - 1;
+				const MessageNumberType lo = incomingAcks.ranges[i].minIndex > oldestUnacked ? incomingAcks.ranges[i].minIndex : oldestUnacked;
+				const MessageNumberType hi = incomingAcks.ranges[i].maxIndex < newestSent ? incomingAcks.ranges[i].maxIndex : newestSent;
 
-				// GOT ACK
+				if ( lo <= hi )
+				{
+					for ( messageNumber = lo; ; messageNumber++ )
+					{
+						// GOT ACK
 
-				// SHOW - ack received
-		//		printf("Got Ack for %i\n",messageNumber);
-				RemovePacketFromResendListAndDeleteOlderReliableSequenced( messageNumber, time );
+						// SHOW - ack received
+				//		printf("Got Ack for %i\n",messageNumber);
+						RemovePacketFromResendListAndDeleteOlderReliableSequenced( messageNumber, time );
 
 #ifdef _DEBUG_LOGGER
-				{
-					char temp[256];
-					sprintf(temp, "%p: Got ack for %i. Resend queue size=%i\n", this, messageNumber, resendQueue.Size());
-					OutputDebugStr(temp);
-				}
+						{
+							char temp[256];
+							sprintf(temp, "%p: Got ack for %i. Resend queue size=%i\n", this, messageNumber, resendQueue.Size());
+							OutputDebugStr(temp);
+						}
 #endif
 
-				if ( resendList.IsEmpty() )
-				{
-					lastAckTime = 0; // Not resending anything so clear this var so we don't drop the connection on not getting any more acks
-				}
-				else
-				{
-					lastAckTime = time; // Just got an ack.  Record when we got it so we know the connection is alive
+						// Stop explicitly so hi == 0xFFFFFFFF can't wrap the counter
+						if ( messageNumber == hi )
+							break;
+					}
 				}
 			}
+
+			// Same as before: any well formed range counts as hearing from the peer, even if none of it was still in flight
+			hasAcks=true;
+			if ( resendList.IsEmpty() )
+			{
+				lastAckTime = 0; // Not resending anything so clear this var so we don't drop the connection on not getting any more acks
+			}
+			else
+			{
+				lastAckTime = time; // Just got an ack.  Record when we got it so we know the connection is alive
+			}
+			// END CUSTOM CODE
 		}
 
 		RakNetTimeNS rst = (RakNetTimeNS) ourSystemTime * (RakNetTimeNS) 1000;
@@ -607,12 +641,20 @@ bool ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer( const char *buffe
 			}
 			else // holeCount>=receivedPackets.Size()
 			{
-				if (holeCount > 1000000)
+				// BEGIN CUSTOM CODE
+				// Was 1000000, which let any peer make us hold up to 16MB per connection
+				if (holeCount > MAX_RECEIVE_HOLE_COUNT)
+				// END CUSTOM CODE
 				{
 #if defined(DEBUG_SPLIT_PACKET_PROBLEMS)
 					if (internalPacket->splitPacketCount>0)
 						printf("High hole count %i for split packet with ID %i\n",holeCount, internalPacket->splitPacketId);
 #endif
+
+					// BEGIN CUSTOM CODE
+					// The message was already acknowledged above, so dropping it would silently lose reliable data. Disconnect instead.
+					deadConnection = true;
+					// END CUSTOM CODE
 
 					// Would crash due to out of memory!
 					rakFree(internalPacket->data);
@@ -685,7 +727,14 @@ bool ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer( const char *buffe
 
 
 						// Check for a rebuilt packet
-						InsertIntoSplitPacketList( internalPacket, time );
+						// BEGIN CUSTOM CODE
+						if ( InsertIntoSplitPacketList( internalPacket, time ) == false )
+						{
+							rakFree(internalPacket->data);
+							internalPacketPool.Release( internalPacket );
+							goto CONTINUE_SOCKET_DATA_PARSE_LOOP;
+						}
+						// END CUSTOM CODE
 
 						// Sequenced
 						internalPacket = BuildPacketFromSplitPacketList( internalPacket->splitPacketId, time );
@@ -734,7 +783,14 @@ bool ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer( const char *buffe
 				if ( internalPacket->reliability != RELIABLE_ORDERED )
 					internalPacket->orderingChannel = 255; // Use 255 to designate not sequenced and not ordered
 
-				InsertIntoSplitPacketList( internalPacket, time );
+				// BEGIN CUSTOM CODE
+				if ( InsertIntoSplitPacketList( internalPacket, time ) == false )
+				{
+					rakFree(internalPacket->data);
+					internalPacketPool.Release( internalPacket );
+					goto CONTINUE_SOCKET_DATA_PARSE_LOOP;
+				}
+				// END CUSTOM CODE
 
 				internalPacket = BuildPacketFromSplitPacketList( internalPacket->splitPacketId, time );
 
@@ -772,8 +828,10 @@ bool ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer( const char *buffe
 
 				if ( waitingForOrderedPacketReadIndex[ internalPacket->orderingChannel ] == internalPacket->orderingIndex )
 				{
-					// Get the list to hold ordered packets for this stream
-					DataStructures::LinkedList<InternalPacket*> *orderingListAtOrderingStream;
+					// BEGIN CUSTOM CODE
+					// Get the ring buffer holding ordered packets for this stream
+					InternalPacket **orderingBuffer;
+					// END CUSTOM CODE
 					unsigned char orderingChannelCopy = internalPacket->orderingChannel;
 
 					statistics.orderedMessagesInOrder++;
@@ -788,43 +846,25 @@ bool ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer( const char *buffe
 					// Wait for the next ordered packet in sequence
 					waitingForOrderedPacketReadIndex[ orderingChannelCopy ] ++; // This wraps
 
-					orderingListAtOrderingStream = GetOrderingListAtOrderingStream( orderingChannelCopy );
+					// BEGIN CUSTOM CODE
+					// Every buffered packet is less than MAX_ORDERED_PACKET_DISTANCE ahead of the read index, so the slot for the
+					// read index can only hold the packet we're waiting for. Release consecutive packets until there's a gap.
+					orderingBuffer = orderingList[ orderingChannelCopy ];
 
-					if ( orderingListAtOrderingStream != 0)
+					if ( orderingBuffer != 0 )
 					{
-						while ( orderingListAtOrderingStream->Size() > 0 )
+						unsigned int slot = waitingForOrderedPacketReadIndex[ orderingChannelCopy ] % MAX_ORDERED_PACKET_DISTANCE;
+
+						while ( orderingBuffer[ slot ] != 0 )
 						{
-							// Cycle through the list until nothing is found
-							orderingListAtOrderingStream->Beginning();
-							indexFound=false;
-							size=orderingListAtOrderingStream->Size();
-							count=0;
-
-							while (count++ < size)
-							{
-								if ( orderingListAtOrderingStream->Peek()->orderingIndex == waitingForOrderedPacketReadIndex[ orderingChannelCopy ] )
-								{
-									/*
-									RakNet::BitStream temp(orderingListAtOrderingStream->Peek()->data, BITS_TO_BYTES(orderingListAtOrderingStream->Peek()->dataBitLength), false);
-									temp.IgnoreBits(8);
-									unsigned int receivedPacketNumber=0;
-									temp.Read(receivedPacketNumber);
-									printf("Receive: receivedPacketNumber=%i orderingIndex=%i waitingFor=%i\n", receivedPacketNumber, orderingListAtOrderingStream->Peek()->orderingIndex, waitingForOrderedPacketReadIndex[ orderingChannelCopy ]);
-									*/
-
-									//printf("Pushing delayed packet %i with ordering index %i. outputQueue.Size()==%i\n", orderingListAtOrderingStream->Peek()->messageNumber, orderingListAtOrderingStream->Peek()->orderingIndex, outputQueue.Size() );
-									outputQueue.Push( orderingListAtOrderingStream->Pop() );
-									waitingForOrderedPacketReadIndex[ orderingChannelCopy ]++;
-									indexFound=true;
-								}
-								else
-									(*orderingListAtOrderingStream)++;
-							}
-
-							if (indexFound==false)
-								break;
+							bufferedReceiveBytes -= GetBufferedReceiveSize( orderingBuffer[ slot ] );
+							outputQueue.Push( orderingBuffer[ slot ] );
+							orderingBuffer[ slot ] = 0;
+							waitingForOrderedPacketReadIndex[ orderingChannelCopy ]++;
+							slot = waitingForOrderedPacketReadIndex[ orderingChannelCopy ] % MAX_ORDERED_PACKET_DISTANCE;
 						}
 					}
+					// END CUSTOM CODE
 
 					internalPacket = 0;
 				}
@@ -2158,6 +2198,14 @@ InternalPacket* ReliabilityLayer::CreateInternalPacketFromBitStream( RakNet::Bit
 			internalPacketPool.Release( internalPacket );
 			return 0;
 		}
+		// BEGIN CUSTOM CODE
+		// A fragment index outside the count can never complete a set, and a count of 0 isn't a split packet
+		if ( internalPacket->splitPacketIndex >= internalPacket->splitPacketCount )
+		{
+			internalPacketPool.Release( internalPacket );
+			return 0;
+		}
+		// END CUSTOM CODE
 	}
 
 	else
@@ -2465,18 +2513,44 @@ void ReliabilityLayer::SplitPacket( InternalPacket *internalPacket, int MTUSize 
 //-------------------------------------------------------------------------------------------------------
 // Insert a packet into the split packet list
 //-------------------------------------------------------------------------------------------------------
-void ReliabilityLayer::InsertIntoSplitPacketList( InternalPacket * internalPacket, RakNetTimeNS time )
+// BEGIN CUSTOM CODE
+bool ReliabilityLayer::InsertIntoSplitPacketList( InternalPacket * internalPacket, RakNetTimeNS time )
 {
 	bool objectExists;
 	unsigned index;
+	const unsigned int bufferedSize = GetBufferedReceiveSize( internalPacket );
+
+	// Too much is already buffered for this connection. Dropping the fragment would leave a reliable set that never completes, so disconnect.
+	if ( bufferedSize > MAX_BUFFERED_RECEIVE_BYTES - bufferedReceiveBytes )
+	{
+		deadConnection = true;
+		return false;
+	}
+
 	index=splitPacketChannelList.GetIndexFromKey(internalPacket->splitPacketId, &objectExists);
 	if (objectExists==false)
 	{
 		SplitPacketChannel *newChannel = new SplitPacketChannel;
 		index=splitPacketChannelList.Insert(internalPacket->splitPacketId, newChannel, true);
 	}
-	splitPacketChannelList[index]->splitPacketList.Insert(internalPacket->splitPacketIndex, internalPacket, true);
+	else
+	{
+		// The rebuilt packet takes its count, reliability and ordering channel from one fragment, so every fragment has to agree.
+		// A set mixing sequenced and unordered fragments would otherwise come out with ordering channel 255 on the sequenced path.
+		const InternalPacket *first = splitPacketChannelList[index]->splitPacketList[0];
+		if ( first->splitPacketCount != internalPacket->splitPacketCount ||
+			first->reliability != internalPacket->reliability ||
+			first->orderingChannel != internalPacket->orderingChannel )
+			return false;
+	}
+
+	// A duplicate fragment index is rejected instead of leaking
+	if ( splitPacketChannelList[index]->splitPacketList.Insert(internalPacket->splitPacketIndex, internalPacket, false) == (unsigned)-1 )
+		return false;
+
+	bufferedReceiveBytes += bufferedSize;
 	splitPacketChannelList[index]->lastUpdateTime=time;
+// END CUSTOM CODE
 
 	if (splitMessageProgressInterval &&
 		splitPacketChannelList[index]->splitPacketList[0]->splitPacketIndex==0 &&
@@ -2509,6 +2583,9 @@ void ReliabilityLayer::InsertIntoSplitPacketList( InternalPacket * internalPacke
 		memcpy(progressIndicator->data+sizeof(MessageID)+sizeof(unsigned int)*3, splitPacketChannelList[index]->splitPacketList[0]->data, (size_t) BITS_TO_BYTES(splitPacketChannelList[index]->splitPacketList[0]->dataBitLength));
 		outputQueue.Push(progressIndicator);
 	}
+	// BEGIN CUSTOM CODE
+	return true;
+	// END CUSTOM CODE
 }
 
 //-------------------------------------------------------------------------------------------------------
@@ -2530,6 +2607,32 @@ InternalPacket * ReliabilityLayer::BuildPacketFromSplitPacketList( SplitPacketId
 
 	if (splitPacketChannelList[i]->splitPacketList.Size()==splitPacketChannelList[i]->splitPacketList[0]->splitPacketCount)
 	{
+		// BEGIN CUSTOM CODE
+		// The allocation below is sized from the summed bit length, but each fragment is copied as whole bytes.
+		// Every fragment except the last must be byte aligned or the copy overruns the buffer, so drop malformed sets.
+		bool malformed = false;
+		for (j=0; j + 1 < splitPacketChannelList[i]->splitPacketList.Size(); j++)
+		{
+			if (splitPacketChannelList[i]->splitPacketList[j]->dataBitLength % 8 != 0)
+			{
+				malformed = true;
+				break;
+			}
+		}
+
+		if (malformed)
+		{
+			for (j=0; j < splitPacketChannelList[i]->splitPacketList.Size(); j++)
+			{
+				bufferedReceiveBytes -= GetBufferedReceiveSize( splitPacketChannelList[i]->splitPacketList[j] );
+				rakFree(splitPacketChannelList[i]->splitPacketList[j]->data);
+				internalPacketPool.Release(splitPacketChannelList[i]->splitPacketList[j]);
+			}
+			delete splitPacketChannelList[i];
+			splitPacketChannelList.RemoveAtIndex(i);
+			return 0;
+		}
+		// END CUSTOM CODE
 		// Reconstruct
 		internalPacket = CreateInternalPacketCopy( splitPacketChannelList[i]->splitPacketList[0], 0, 0, time );
 		internalPacket->dataBitLength=0;
@@ -2547,6 +2650,9 @@ InternalPacket * ReliabilityLayer::BuildPacketFromSplitPacketList( SplitPacketId
 
 		for (j=0; j < splitPacketChannelList[i]->splitPacketList.Size(); j++)
 		{
+			// BEGIN CUSTOM CODE
+			bufferedReceiveBytes -= GetBufferedReceiveSize( splitPacketChannelList[i]->splitPacketList[j] );
+			// END CUSTOM CODE
 			rakFree(splitPacketChannelList[i]->splitPacketList[j]->data);
 			internalPacketPool.Release(splitPacketChannelList[i]->splitPacketList[j]);
 		}
@@ -2559,19 +2665,22 @@ InternalPacket * ReliabilityLayer::BuildPacketFromSplitPacketList( SplitPacketId
 	return 0;
 }
 
-// Delete any unreliable split packets that have long since expired
+// BEGIN CUSTOM CODE
+// Delete any split packets that have long since expired. Reliable sets expire too: a sender that stopped sending fragments
+// for the whole timeout is gone or malicious, and keeping them would let a peer pin memory forever.
 void ReliabilityLayer::DeleteOldUnreliableSplitPackets( RakNetTimeNS time )
 {
 	unsigned i,j;
 	i=0;
 	while (i < splitPacketChannelList.Size())
 	{
-		if (time > splitPacketChannelList[i]->lastUpdateTime + (RakNetTimeNS)timeoutTime*(RakNetTimeNS)1000 &&
-			(splitPacketChannelList[i]->splitPacketList[0]->reliability==UNRELIABLE || splitPacketChannelList[i]->splitPacketList[0]->reliability==UNRELIABLE_SEQUENCED))
+		if (time > splitPacketChannelList[i]->lastUpdateTime + (RakNetTimeNS)timeoutTime*(RakNetTimeNS)1000)
 		{
 			for (j=0; j < splitPacketChannelList[i]->splitPacketList.Size(); j++)
 			{
-				delete [] splitPacketChannelList[i]->splitPacketList[j]->data;
+				bufferedReceiveBytes -= GetBufferedReceiveSize( splitPacketChannelList[i]->splitPacketList[j] );
+				rakFree(splitPacketChannelList[i]->splitPacketList[j]->data);
+				// END CUSTOM CODE
 				internalPacketPool.Release(splitPacketChannelList[i]->splitPacketList[j]);
 			}
 			delete splitPacketChannelList[i];
@@ -2601,7 +2710,9 @@ InternalPacket * ReliabilityLayer::CreateInternalPacketCopy( InternalPacket *ori
 
 	if ( dataByteLength > 0 )
 	{
-		copy->data = (unsigned char*) rakMalloc( BITS_TO_BYTES(dataByteLength ) );
+		// BEGIN CUSTOM CODE
+		copy->data = (unsigned char*) rakMalloc( dataByteLength );
+		// END CUSTOM CODE
 		memcpy( copy->data, original->data + dataByteOffset, dataByteLength );
 	}
 	else
@@ -2625,55 +2736,57 @@ InternalPacket * ReliabilityLayer::CreateInternalPacketCopy( InternalPacket *ori
 	return copy;
 }
 
-//-------------------------------------------------------------------------------------------------------
-// Get the specified ordering list
-//-------------------------------------------------------------------------------------------------------
-DataStructures::LinkedList<InternalPacket*> *ReliabilityLayer::GetOrderingListAtOrderingStream( unsigned char orderingChannel )
-{
-	if ( orderingChannel >= orderingList.Size() )
-		return 0;
-
-	return orderingList[ orderingChannel ];
-}
+// BEGIN CUSTOM CODE
+// GetOrderingListAtOrderingStream was removed along with the linked list it returned.
 
 //-------------------------------------------------------------------------------------------------------
-// Add the internal packet to the ordering list in order based on order index
+// Buffer an out of order RELIABLE_ORDERED packet in its stream's ring buffer until the packets before it arrive.
+// Takes ownership of the packet and frees it if it is rejected.
 //-------------------------------------------------------------------------------------------------------
 void ReliabilityLayer::AddToOrderingList( InternalPacket * internalPacket )
 {
-#ifdef _DEBUG
-	assert( internalPacket->orderingChannel < NUMBER_OF_ORDERED_STREAMS );
-#endif
-
-	if ( internalPacket->orderingChannel >= NUMBER_OF_ORDERED_STREAMS )
+	const unsigned char orderingChannel = internalPacket->orderingChannel;
+	if ( orderingChannel >= NUMBER_OF_ORDERED_STREAMS ||
+		// Already delivered. Reliable duplicates are dropped earlier by message number, so only a forged packet gets here.
+		IsOlderOrderedPacket( internalPacket->orderingIndex, waitingForOrderedPacketReadIndex[ orderingChannel ] ) )
 	{
+		rakFree(internalPacket->data);
+		internalPacketPool.Release( internalPacket );
 		return;
 	}
 
-	DataStructures::LinkedList<InternalPacket*> *theList;
+	// The read index is never buffered (it would have been delivered), so the distance here is at least 1 and wraps correctly
+	const OrderingIndexType distance = internalPacket->orderingIndex - waitingForOrderedPacketReadIndex[ orderingChannel ];
+	const unsigned int bufferedSize = GetBufferedReceiveSize( internalPacket );
 
-	if ( internalPacket->orderingChannel >= orderingList.Size() || orderingList[ internalPacket->orderingChannel ] == 0 )
+	// Too far ahead or too much buffered. The packet was already acknowledged, so dropping it would stall the stream forever. Disconnect instead.
+	if ( distance >= MAX_ORDERED_PACKET_DISTANCE || bufferedSize > MAX_BUFFERED_RECEIVE_BYTES - bufferedReceiveBytes )
 	{
-		// Need a linked list in this index
-		orderingList.Replace( new DataStructures::LinkedList<InternalPacket*>, 0, internalPacket->orderingChannel );
-		theList=orderingList[ internalPacket->orderingChannel ];
-	}
-	else
-	{
-		// Have a linked list in this index
-		if ( orderingList[ internalPacket->orderingChannel ]->Size() == 0 )
-		{
-			theList=orderingList[ internalPacket->orderingChannel ];
-		}
-		else
-		{
-			theList = GetOrderingListAtOrderingStream( internalPacket->orderingChannel );
-		}
+		deadConnection = true;
+		rakFree(internalPacket->data);
+		internalPacketPool.Release( internalPacket );
+		return;
 	}
 
-	theList->End();
-	theList->Add(internalPacket);
+	if ( orderingList[ orderingChannel ] == 0 )
+	{
+		orderingList[ orderingChannel ] = (InternalPacket**) rakMalloc( sizeof( InternalPacket* ) * MAX_ORDERED_PACKET_DISTANCE );
+		memset( orderingList[ orderingChannel ], 0, sizeof( InternalPacket* ) * MAX_ORDERED_PACKET_DISTANCE );
+	}
+
+	// Every buffered packet is within MAX_ORDERED_PACKET_DISTANCE of the read index, so an occupied slot means the same ordering index was sent twice
+	const unsigned int slot = internalPacket->orderingIndex % MAX_ORDERED_PACKET_DISTANCE;
+	if ( orderingList[ orderingChannel ][ slot ] != 0 )
+	{
+		rakFree(internalPacket->data);
+		internalPacketPool.Release( internalPacket );
+		return;
+	}
+
+	orderingList[ orderingChannel ][ slot ] = internalPacket;
+	bufferedReceiveBytes += bufferedSize;
 }
+// END CUSTOM CODE
 
 //-------------------------------------------------------------------------------------------------------
 // Inserts a packet into the resend list in order

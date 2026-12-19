@@ -178,9 +178,10 @@ public:
 	/**
 	 * Returns an item in the inventory by object ID
 	 * @param id the id of the item to find
+	 * @param ignoreTransferInventories whether to skip temporary inventories (vendor buyback, vault, etc)
 	 * @return item in the inventory by object ID
 	 */
-	Item* FindItemById(LWOOBJID id) const;
+	Item* FindItemById(LWOOBJID id, bool ignoreTransferInventories = false) const;
 
 	/**
 	 * Returns an item in the inventory that matches the specified LOT

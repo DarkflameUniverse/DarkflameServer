@@ -253,6 +253,13 @@ bool BitStream::Read( BitStream &bitStream )
 // Read an array or casted stream
 bool BitStream::Read( char* output, const unsigned int numberOfBytes )
 {
+	// BEGIN CUSTOM CODE
+	// numberOfBytes << 3 and readOffset + that can both wrap for huge counts and pass the checks below, so check without
+	// adding first. This also keeps numberOfBytes * 8 in the unaligned path from wrapping.
+	if ( readOffset > numberOfBitsUsed || numberOfBytes > ( numberOfBitsUsed - readOffset ) >> 3 )
+		return false;
+	// END CUSTOM CODE
+
 	// Optimization:
 	if ((readOffset & 7) == 0)
 	{
@@ -310,13 +317,9 @@ void BitStream::Write1( void )
 	numberOfBitsUsed++;
 }
 
-// Returns true if the next data read is a 1, false if it is a 0
-bool BitStream::ReadBit( void )
-{
-	bool result = ( data[ readOffset >> 3 ] & ( 0x80 >> ( readOffset & 7 ) ) ) !=0;
-	readOffset++;
-	return result;
-}
+// BEGIN CUSTOM CODE
+// ReadBit was removed because it read past the end of the buffer without a bounds check. Use Read(bool&) instead.
+// END CUSTOM CODE
 
 // Align the bitstream to the byte boundary and then write the specified number of bits.
 // This is faster than WriteBits but wastes the bits to do the alignment and requires you to call
@@ -361,6 +364,13 @@ bool BitStream::ReadAlignedBytes( unsigned char* output, const unsigned int numb
 	// Byte align
 	AlignReadToByteBoundary();
 
+	// BEGIN CUSTOM CODE
+	// numberOfBytesToRead << 3 and readOffset + that can both wrap for huge counts and pass the check below, so check
+	// without adding first. Aligning can also move readOffset past the end of the stream.
+	if ( readOffset > numberOfBitsUsed || numberOfBytesToRead > ( numberOfBitsUsed - readOffset ) >> 3 )
+		return false;
+	// END CUSTOM CODE
+
 	if ( readOffset + ( numberOfBytesToRead << 3 ) > numberOfBitsUsed )
 		return false;
 
@@ -399,7 +409,10 @@ bool BitStream::ReadAlignedBytesSafeAlloc( char **input, unsigned int &inputLeng
 		inputLength=maxBytesToRead;
 	if (inputLength==0)
 		return true;
-	*input = (char*) rakMalloc( (size_t) BITS_TO_BYTES( inputLength ) );
+	// BEGIN CUSTOM CODE
+	// Changed from BITS_TO_BYTES(inputLength) to inputLength because inputLength is already in bytes, not bits.
+	*input = (char*) rakMalloc( (size_t) inputLength );
+	// END CUSTOM CODE
 	return ReadAlignedBytes((unsigned char*) *input, inputLength);
 }
 // Align the next write and/or read to a byte boundary.  This can be used to 'waste' bits to byte align for efficiency reasons
@@ -545,6 +558,12 @@ bool BitStream::ReadBits( unsigned char *output, BitSize_t numberOfBitsToRead, c
 	if (numberOfBitsToRead<=0)
 	  return false;
 	
+	// BEGIN CUSTOM CODE
+	// readOffset + numberOfBitsToRead can wrap for huge counts and pass the check below, so check without adding first
+	if ( readOffset > numberOfBitsUsed || numberOfBitsToRead > numberOfBitsUsed - readOffset )
+		return false;
+	// END CUSTOM CODE
+
 	if ( readOffset + numberOfBitsToRead > numberOfBitsUsed )
 		return false;
 		
@@ -781,12 +800,24 @@ BitSize_t BitStream::CopyData( unsigned char** _data ) const
 // Ignore data we don't intend to read
 void BitStream::IgnoreBits( const BitSize_t numberOfBits )
 {
-	readOffset += numberOfBits;
+	// BEGIN CUSTOM CODE
+	// Clamp to the end of the stream so an untrusted length can't push readOffset out of bounds or wrap it
+	if ( readOffset >= numberOfBitsUsed || numberOfBits > numberOfBitsUsed - readOffset )
+		readOffset = numberOfBitsUsed;
+	else
+		readOffset += numberOfBits;
+	// END CUSTOM CODE
 }
 
 void BitStream::IgnoreBytes( const unsigned int numberOfBytes )
 {
-	IgnoreBits(BYTES_TO_BITS(numberOfBytes));
+	// BEGIN CUSTOM CODE
+	// BYTES_TO_BITS wraps for counts of 2^29 and up, so clamp those to the end of the stream instead
+	if ( numberOfBytes > ( (BitSize_t) -1 >> 3 ) )
+		readOffset = numberOfBitsUsed;
+	else
+		IgnoreBits(BYTES_TO_BITS(numberOfBytes));
+	// END CUSTOM CODE
 }
 
 // Move the write pointer to a position on the array.  Dangerous if you don't know what you are doing!

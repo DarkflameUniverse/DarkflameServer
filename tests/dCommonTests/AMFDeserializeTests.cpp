@@ -1,5 +1,8 @@
 #include <fstream>
+#include <iterator>
 #include <memory>
+#include <stdexcept>
+#include <string>
 #include <gtest/gtest.h>
 
 #include "AMFDeserialize.h"
@@ -374,6 +377,96 @@ TEST(dCommonTests, AMFBadConversionTest) {
 
 	// Value is out of bounds
 	ASSERT_EQ(result->Get<bool>(1), nullptr);
+}
+
+/**
+ * @brief Cutting a live packet short anywhere inside its AMF must throw instead of hanging or returning made up values.
+ */
+TEST(dCommonTests, AMFDeserializeTruncatedTest) {
+	std::ifstream testFileStream;
+	testFileStream.open("AMFBitStreamTest.bin", std::ios::binary);
+	const std::string data((std::istreambuf_iterator<char>(testFileStream)), std::istreambuf_iterator<char>());
+	testFileStream.close();
+
+	// The capture has the name of the command after the AMF, so find where the AMF ends.
+	RakNet::BitStream fullBitStream;
+	fullBitStream.Write(data.data(), data.size());
+	ASSERT_NO_THROW(ReadFromBitStream(fullBitStream));
+	const size_t amfSize = data.size() - fullBitStream.GetNumberOfUnreadBits() / 8;
+	ASSERT_GT(amfSize, 0);
+
+	for (size_t size = 0; size < amfSize; size++) {
+		RakNet::BitStream bitStream;
+		bitStream.Write(data.data(), size);
+		EXPECT_THROW(ReadFromBitStream(bitStream), std::exception) << "AMF cut to " << size << " bytes";
+	}
+}
+
+/**
+ * @brief An array that ends after a key'd value used to reuse the first key forever.
+ */
+TEST(dCommonTests, AMFDeserializeUnterminatedArrayTest) {
+	for (const uint8_t lastMarker : { 0x00, 0x01, 0x02, 0x03 }) {
+		CBITSTREAM;
+		bitStream.Write<uint8_t>(0x09);
+		bitStream.Write<uint8_t>(0x01);
+		bitStream.Write<uint8_t>(0x03);
+		bitStream.Write<char>('a');
+		bitStream.Write<uint8_t>(lastMarker);
+		EXPECT_THROW(ReadFromBitStream(bitStream), std::invalid_argument);
+	}
+}
+
+/**
+ * @brief A string can't claim to be longer than the data that is left.
+ */
+TEST(dCommonTests, AMFDeserializeOversizedStringTest) {
+	CBITSTREAM;
+	bitStream.Write<uint8_t>(0x06);
+	bitStream.Write<uint8_t>(0xFF);
+	bitStream.Write<uint8_t>(0x7F);
+	bitStream.Write<char>('a');
+	EXPECT_THROW(ReadFromBitStream(bitStream), std::invalid_argument);
+}
+
+/**
+ * @brief Arrays nested too deeply throw instead of overflowing the stack.
+ */
+TEST(dCommonTests, AMFDeserializeNestedArrayTest) {
+	// Each array holds only the next one, and the innermost holds a null.
+	const auto writeNestedArrays = [](RakNet::BitStream& bitStream, const uint32_t depth) {
+		for (uint32_t i = 0; i < depth; i++) {
+			bitStream.Write<uint8_t>(0x09);
+			bitStream.Write<uint8_t>(0x03);
+			bitStream.Write<uint8_t>(0x01);
+		}
+		bitStream.Write<uint8_t>(0x01);
+	};
+
+	{
+		CBITSTREAM;
+		writeNestedArrays(bitStream, 32);
+		EXPECT_NO_THROW(ReadFromBitStream(bitStream));
+	}
+	for (const uint32_t depth : { 33, 1'000'000 }) {
+		CBITSTREAM;
+		writeNestedArrays(bitStream, depth);
+		EXPECT_THROW(ReadFromBitStream(bitStream), std::invalid_argument);
+	}
+	{
+		// Arrays next to each other are not nested, so they don't add to the depth.
+		constexpr uint8_t numArrays = 63;
+		CBITSTREAM;
+		bitStream.Write<uint8_t>(0x09);
+		bitStream.Write<uint8_t>((numArrays << 1) | 1);
+		bitStream.Write<uint8_t>(0x01);
+		for (uint8_t i = 0; i < numArrays; i++) {
+			bitStream.Write<uint8_t>(0x09);
+			bitStream.Write<uint8_t>(0x01);
+			bitStream.Write<uint8_t>(0x01);
+		}
+		EXPECT_NO_THROW(ReadFromBitStream(bitStream));
+	}
 }
 
 /**

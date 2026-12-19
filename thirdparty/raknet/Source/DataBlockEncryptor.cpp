@@ -186,6 +186,12 @@ bool DataBlockEncryptor::Decrypt( unsigned char *input, unsigned int inputLength
 	// Ignore the high 4 bytes
 	paddingBytes = encodedPad & 0x0F;
 
+	// BEGIN CUSTOM CODE
+	// The pad size comes from the sender. If the header and padding don't fit in the input, the length below wraps
+	// to about 4GB and the memmove at the end overflows the buffer.
+	if ( (unsigned int) paddingBytes + sizeof( randomChar ) + sizeof( checkSum ) + sizeof( encodedPad ) > inputLength )
+		return false;
+	// END CUSTOM CODE
 
 	// Get the data length
 	*outputLength = inputLength - sizeof( randomChar ) - sizeof( checkSum ) - sizeof( encodedPad ) - paddingBytes;

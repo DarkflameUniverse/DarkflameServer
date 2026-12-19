@@ -149,6 +149,12 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 	}
 
 	case MessageType::Game::PLAYER_LOADED: {
+		auto* const character = entity->GetCharacter();
+		if (!character) {
+			LOG("Player (%llu) loaded, but has no character!", entity->GetObjectID());
+			return;
+		}
+
 		GameMessages::SendPlayerReady(entity, sysAddr);
 		entity->SetPlayerReadyForUpdates();
 
@@ -206,29 +212,18 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 			entity->Smash(entity->GetObjectID());
 		}
 
-		//if the player has moved significantly, move them back:
-		if ((entity->GetPosition().y - entity->GetCharacter()->GetOriginalPos().y) > 2.0f) {
-			// Disabled until fixed
-			//GameMessages::SendTeleport(entity->GetObjectID(), entity->GetCharacter()->GetOriginalPos(), entity->GetCharacter()->GetOriginalRot(), entity->GetSystemAddress(), true, true);
-		}
+		LOG("Player %s (%llu) loaded.", character->GetName().c_str(), entity->GetObjectID());
 
 		/**
 		 * Invoke the OnZoneLoad event on the player character
 		 */
-		auto* character = entity->GetCharacter();
-
-		if (character != nullptr) {
-			character->OnZoneLoad();
-		}
-
-		LOG("Player %s (%llu) loaded.", entity->GetCharacter()->GetName().c_str(), entity->GetObjectID());
+		character->OnZoneLoad();
 
 		// After we've done our thing, tell the client they're ready
 		GameMessages::SendPlayerReady(Game::zoneManager->GetZoneControlObject(), sysAddr);
 
 		if (Game::config->GetValue("allow_players_to_skip_cinematics") != "1"
-			|| !entity->GetCharacter()
-			|| !entity->GetCharacter()->GetPlayerFlag(ePlayerFlag::DLU_SKIP_CINEMATICS)) return;
+			|| !character->GetPlayerFlag(ePlayerFlag::DLU_SKIP_CINEMATICS)) return;
 		entity->AddCallbackTimer(0.5f, [entity, sysAddr]() {
 			if (!entity) return;
 			GameMessages::SendEndCinematic(entity->GetObjectID(), u"", sysAddr);
@@ -242,7 +237,7 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 	}
 
 	case MessageType::Game::MISSION_DIALOGUE_OK: {
-		GameMessages::HandleMissionDialogOK(inStream, entity);
+		GameMessages::HandleMissionDialogOK(inStream, entity, sysAddr);
 		break;
 	}
 
@@ -414,7 +409,7 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 	} break;
 
 	case MessageType::Game::REQUEST_SMASH_PLAYER:
-		entity->Smash(entity->GetObjectID());
+		if (entity->IsPlayer()) entity->Smash(entity->GetObjectID());
 		break;
 
 	case MessageType::Game::MOVE_ITEM_BETWEEN_INVENTORY_TYPES:
@@ -597,9 +592,12 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 		GameMessages::HandleEnterProperty(inStream, entity, sysAddr);
 		break;
 
-	case MessageType::Game::ZONE_PROPERTY_MODEL_ROTATED:
-		Game::entityManager->GetZoneControlEntity()->OnZonePropertyModelRotated(usr->GetLastUsedChar()->GetEntity());
+	case MessageType::Game::ZONE_PROPERTY_MODEL_ROTATED: {
+		auto* const player = Game::entityManager->GetEntity(usr->GetLoggedInChar());
+		auto* const zoneControl = Game::entityManager->GetZoneControlEntity();
+		if (player && zoneControl) zoneControl->OnZonePropertyModelRotated(player);
 		break;
+	}
 
 	case MessageType::Game::UPDATE_PROPERTY_OR_MODEL_FOR_FILTER_CHECK:
 		GameMessages::HandleUpdatePropertyOrModelForFilterCheck(inStream, entity, sysAddr);

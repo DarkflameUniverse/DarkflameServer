@@ -78,3 +78,9 @@ target_link_libraries(dCommon
 	PUBLIC glm::glm
 	PRIVATE ZLIB::ZLIB bcrypt tinyxml2
 	INTERFACE dDatabase)
+
+# GenerateSecureRandomBytes uses BCryptGenRandom on Windows. The file name is spelled out because
+# a plain "bcrypt" would link the libbcrypt target above instead of the Windows library.
+if (WIN32)
+	target_link_libraries(dCommon PRIVATE bcrypt.lib)
+endif ()

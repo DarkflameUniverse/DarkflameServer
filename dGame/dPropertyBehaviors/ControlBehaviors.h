@@ -10,6 +10,7 @@
 #include "BlockDefinition.h"
 #include "Singleton.h"
 
+class Action;
 class AMFArrayValue;
 class Entity;
 class ModelComponent;
@@ -58,7 +59,16 @@ private:
 	void RequestUpdatedID(ControlBehaviorContext& context);
 	void SendBehaviorListToClient(const ControlBehaviorContext& context);
 	void SendBehaviorBlocksToClient(ControlBehaviorContext& context);
-	void UpdateAction(const AMFArrayValue& arguments);
+
+	/**
+	 * @brief Checks an action from a client against the limits in the blocksdef file
+	 *
+	 * @param action The action to check
+	 *
+	 * @return true if the block exists and its value is within the limits
+	 */
+	[[nodiscard]] bool IsActionValid(const Action& action);
+
 	std::map<BlockName, BlockDefinition, std::less<>> blockTypes{};
 
 	// If false, property behaviors will not be able to be edited.

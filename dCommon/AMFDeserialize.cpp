@@ -10,10 +10,22 @@
  * AMF3 Deserializer written by EmosewaMC
  */
 
+namespace {
+	// A live capture of a client message nests 7 arrays deep. This leaves room for more while keeping the recursion off the end of the stack.
+	constexpr uint32_t g_maxArrayDepth = 32;
+
+	// Throws when the stream has run out, so that truncated data can never be parsed as if it were real.
+	template<typename T>
+	T ReadOrThrow(RakNet::BitStream& inStream) {
+		T value{};
+		if (!inStream.Read(value)) throw std::invalid_argument("AMF3 data ended unexpectedly");
+		return value;
+	}
+}
+
 std::unique_ptr<AMFBaseValue> AMFDeserialize::Read(RakNet::BitStream& inStream) {
 	// Read in the value type from the bitStream
-	eAmf marker;
-	inStream.Read(marker);
+	const auto marker = ReadOrThrow<eAmf>(inStream);
 	// Based on the typing, create the value associated with that and return the base value class
 	switch (marker) {
 	case eAmf::Undefined:
@@ -65,8 +77,7 @@ uint32_t AMFDeserialize::ReadU29(RakNet::BitStream& inStream) {
 	uint32_t actualNumber{};
 	uint8_t numberOfBytesRead{};
 	while (byteFlag && numberOfBytesRead < 4) {
-		uint8_t byte{};
-		inStream.Read(byte);
+		auto byte = ReadOrThrow<uint8_t>(inStream);
 		// Parse the byte
 		if (numberOfBytesRead < 3) {
 			byteFlag = byte & static_cast<uint8_t>(1 << 7);
@@ -94,8 +105,10 @@ const std::string AMFDeserialize::ReadString(RakNet::BitStream& inStream) {
 			LOG("1MB string attempted to be allocated in AMF deserialize, possible spoof, aborting deserialize.");
 			throw std::invalid_argument("1MB string attempted to be allocated in AMF deserialize, possible spoof, aborting deserialize.");
 		}
+		// Checked before allocating so a tiny packet can't claim a large string
+		if (length > inStream.GetNumberOfUnreadBits() / 8) throw std::invalid_argument("AMF3 string is longer than the remaining data");
 		std::string value(length, 0);
-		inStream.Read(&value[0], length);
+		if (length > 0 && !inStream.Read(value.data(), length)) throw std::invalid_argument("AMF3 data ended unexpectedly");
 		// Empty strings are never sent by reference
 		if (!value.empty()) accessedElements.push_back(value);
 		return value;
@@ -106,12 +119,12 @@ const std::string AMFDeserialize::ReadString(RakNet::BitStream& inStream) {
 }
 
 std::unique_ptr<AMFDoubleValue> AMFDeserialize::ReadAmfDouble(RakNet::BitStream& inStream) {
-	double value;
-	inStream.Read<double>(value);
-	return std::make_unique<AMFDoubleValue>(value);
+	return std::make_unique<AMFDoubleValue>(ReadOrThrow<double>(inStream));
 }
 
 std::unique_ptr<AMFArrayValue> AMFDeserialize::ReadAmfArray(RakNet::BitStream& inStream) {
+	if (++m_ArrayDepth > g_maxArrayDepth) throw std::invalid_argument("AMF3 arrays are nested too deeply");
+
 	auto arrayValue = std::make_unique<AMFArrayValue>();
 
 	// Read size of dense array
@@ -133,6 +146,8 @@ std::unique_ptr<AMFArrayValue> AMFDeserialize::ReadAmfArray(RakNet::BitStream& i
 	for (uint32_t i = 0; i < sizeOfDenseArray; i++) {
 		arrayValue->Insert(i, Read(inStream));
 	}
+
+	--m_ArrayDepth;
 	return arrayValue;
 }
 

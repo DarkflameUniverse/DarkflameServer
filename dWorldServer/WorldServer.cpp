@@ -106,12 +106,13 @@ namespace {
 }
 
 namespace {
-	struct TempSessionInfo {
-		SystemAddress sysAddr;
-		std::string hash;
+	struct PendingValidation {
+		std::string username;
+		std::u16string sessionKey;
 	};
 
-	std::map<std::string, TempSessionInfo> g_PendingUsers;
+	// One entry per connection that is waiting on master to confirm its session key
+	std::map<SystemAddress, PendingValidation> g_PendingValidations;
 	uint32_t g_InstanceID = 0;
 	uint32_t g_CloneID = 0;
 	std::string g_DatabaseChecksum = "";
@@ -119,6 +120,36 @@ namespace {
 	bool g_ChatDisabled = false;
 	bool g_ChatConnected = false;
 	bool g_WorldShutdownSequenceComplete = false;
+
+	/**
+	 * Checks whether a client is allowed to route a chat message to the chat server.
+	 * Messages are rejected by default. Only messages a client sends on its own behalf are allowed.
+	 * @param chatMessageID The chat message the client wants routed
+	 * @return true if the message may be routed
+	 */
+	[[nodiscard]] bool IsRoutableChatMessage(const MessageType::Chat chatMessageID) {
+		switch (chatMessageID) {
+		case MessageType::Chat::GENERAL_CHAT_MESSAGE:
+		case MessageType::Chat::PRIVATE_CHAT_MESSAGE:
+		case MessageType::Chat::ADD_FRIEND_REQUEST:
+		case MessageType::Chat::ADD_FRIEND_RESPONSE:
+		case MessageType::Chat::REMOVE_FRIEND:
+		case MessageType::Chat::GET_FRIENDS_LIST:
+		case MessageType::Chat::ADD_IGNORE:
+		case MessageType::Chat::REMOVE_IGNORE:
+		case MessageType::Chat::GET_IGNORE_LIST:
+		case MessageType::Chat::TEAM_INVITE:
+		case MessageType::Chat::TEAM_INVITE_RESPONSE:
+		case MessageType::Chat::TEAM_KICK:
+		case MessageType::Chat::TEAM_LEAVE:
+		case MessageType::Chat::TEAM_SET_LOOT:
+		case MessageType::Chat::TEAM_SET_LEADER:
+		case MessageType::Chat::TEAM_GET_STATUS:
+			return true;
+		default:
+			return false;
+		}
+	}
 }; // namespace anonymous
 
 void WorldShutdownSequence();
@@ -600,21 +631,17 @@ void HandlePacketChat(Packet* packet) {
 				std::string title;
 				std::string msg;
 
-				uint32_t len;
+				uint32_t len{};
 				inStream.Read<uint32_t>(len);
-				for (uint32_t i = 0; len > i; i++) {
-					char character;
-					inStream.Read<char>(character);
-					title += character;
-				}
+				if (len > MAX_MESSAGE_LENGTH) break; // Bounds check before resize
+				title.resize(len);
+				if (!inStream.Read(title.data(), len)) break;
 
 				len = 0;
 				inStream.Read<uint32_t>(len);
-				for (uint32_t i = 0; len > i; i++) {
-					char character;
-					inStream.Read<char>(character);
-					msg += character;
-				}
+				if (len > MAX_MESSAGE_LENGTH) break; // Bounds check before resize
+				msg.resize(len);
+				if (!inStream.Read(msg.data(), len)) break;
 
 				//Send to our clients:
 				AMFArrayValue args;
@@ -655,7 +682,8 @@ void HandlePacketChat(Packet* packet) {
 				std::vector<LWOOBJID> members;
 
 				inStream.Read(teamID);
-				bool deleteTeam = inStream.ReadBit();
+				bool deleteTeam{};
+				inStream.Read(deleteTeam);
 
 				if (deleteTeam) {
 					TeamManager::Instance()->DeleteTeam(teamID);
@@ -695,31 +723,36 @@ void HandleMasterPacket(Packet* packet) {
 	case MessageType::Master::SESSION_KEY_RESPONSE: {
 		//Read our session key and to which user it belongs:
 		CINSTREAM_SKIP_HEADER;
-		uint32_t sessionKey = 0;
+		LUWString sessionKey;
 		inStream.Read(sessionKey);
 		LUWString username;
 		inStream.Read(username);
+		SystemAddress clientAddress;
+		if (!inStream.Read(clientAddress)) {
+			LOG("Session key response for user %s is missing the client's address", username.GetAsString().c_str());
+			return;
+		}
 
 		//Find them:
-		auto it = g_PendingUsers.find(username.GetAsString());
-		if (it == g_PendingUsers.end()) return;
+		const auto pending = g_PendingValidations.find(clientAddress);
+		if (pending == g_PendingValidations.end()) return; // The client disconnected while master was answering
 
-		//Convert our key:
-		std::string userHash = std::to_string(sessionKey);
-		userHash = md5(userHash);
+		// Take the entry out first so every path below, including the rejections, leaves nothing behind
+		const auto validation = std::move(pending->second);
+		g_PendingValidations.erase(pending);
 
 		//Verify it:
-		if (userHash != it->second.hash) {
-			LOG("SOMEONE IS TRYING TO HACK? SESSION KEY MISMATCH: ours: %s != master: %s", userHash.c_str(), it->second.hash.c_str());
-			Game::server->Disconnect(it->second.sysAddr, eServerDisconnectIdentifiers::INVALID_SESSION_KEY);
+		if (validation.username != username.GetAsString() || sessionKey.string.empty() || !GeneralUtils::TimingSafeEquals(sessionKey.string, validation.sessionKey)) {
+			LOG("Session key mismatch for user %s at (%s)", validation.username.c_str(), clientAddress.ToString());
+			Game::server->Disconnect(clientAddress, eServerDisconnectIdentifiers::INVALID_SESSION_KEY);
 			return;
 		} else {
 			LOG("User %s authenticated with correct key.", username.GetAsString().c_str());
 
-			UserManager::Instance()->DeleteUser(packet->systemAddress);
+			UserManager::Instance()->DeleteUser(clientAddress);
 
 			//Create our user and send them in:
-			UserManager::Instance()->CreateUser(it->second.sysAddr, username.GetAsString(), userHash);
+			UserManager::Instance()->CreateUser(clientAddress, username.GetAsString(), sessionKey.string);
 
 			if (Game::zoneManager->HasZone()) {
 				float x = 0.0f;
@@ -734,15 +767,13 @@ void HandleMasterPacket(Packet* packet) {
 					z = pos.z;
 				}
 
-				WorldPackets::SendLoadStaticZone(it->second.sysAddr, x, y, z, zone->GetChecksum(), Game::zoneManager->GetZoneID());
+				WorldPackets::SendLoadStaticZone(clientAddress, x, y, z, zone->GetChecksum(), Game::zoneManager->GetZoneID());
 			}
 
 			if (Game::server->GetZoneID() == 0) {
 				//Since doing this reroute breaks the client's request, we have to call this manually.
-				UserManager::Instance()->RequestCharacterList(it->second.sysAddr);
+				UserManager::Instance()->RequestCharacterList(clientAddress);
 			}
-
-			g_PendingUsers.erase(username.GetAsString());
 
 			//Notify master:
 			{
@@ -779,7 +810,7 @@ void HandleMasterPacket(Packet* packet) {
 
 	case MessageType::Master::NEW_SESSION_ALERT: {
 		CINSTREAM_SKIP_HEADER;
-		uint32_t sessionKey{};
+		LUWString sessionKey;
 		inStream.Read(sessionKey);
 
 		LUString username;
@@ -793,7 +824,7 @@ void HandleMasterPacket(Packet* packet) {
 		}
 
 		//Check the key:
-		if (sessionKey != std::atoi(user->GetSessionKey().c_str())) {
+		if (!GeneralUtils::TimingSafeEquals(sessionKey.string, user->GetSessionKey())) {
 			LOG("But the session key is invalid!", username.string.c_str());
 			Game::server->Disconnect(user->GetSystemAddress(), eServerDisconnectIdentifiers::INVALID_SESSION_KEY);
 			return;
@@ -808,6 +839,9 @@ void HandleMasterPacket(Packet* packet) {
 void HandlePacket(Packet* packet) {
 	if (packet->length < 1) return;
 	if (packet->data[0] == ID_DISCONNECTION_NOTIFICATION || packet->data[0] == ID_CONNECTION_LOST) {
+		// Before the user check, since a connection that never finished validating has no user
+		g_PendingValidations.erase(packet->systemAddress);
+
 		auto user = UserManager::Instance()->GetUser(packet->systemAddress);
 		if (!user) return;
 
@@ -873,6 +907,12 @@ void HandlePacket(Packet* packet) {
 	LOG_DEBUG("Got world packet %s", StringifiedEnum::ToString(static_cast<MessageType::World>(luBitStream.internalPacketID)).data());
 	switch (static_cast<MessageType::World>(luBitStream.internalPacketID)) {
 	case MessageType::World::VALIDATION: {
+		// A connection validates once. More is a client trying to flood master or swap accounts.
+		if (g_PendingValidations.contains(packet->systemAddress) || UserManager::Instance()->GetUser(packet->systemAddress)) {
+			LOG("Ignoring a repeated validation from (%s)", packet->systemAddress.ToString());
+			return;
+		}
+
 		CINSTREAM_SKIP_HEADER;
 		LUWString username;
 		inStream.Read(username);
@@ -922,13 +962,14 @@ void HandlePacket(Packet* packet) {
 		CBITSTREAM;
 		BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::REQUEST_SESSION_KEY);
 		bitStream.Write(username);
+		bitStream.Write(packet->systemAddress);
 		Game::server->SendToMaster(bitStream);
 
 		//Insert info into our pending list
-		TempSessionInfo info;
-		info.sysAddr = packet->systemAddress;
-		info.hash = sessionKey.GetAsString();
-		g_PendingUsers[username.GetAsString()] = info;
+		g_PendingValidations[packet->systemAddress] = PendingValidation{
+			.username = username.GetAsString(),
+			.sessionKey = sessionKey.string
+		};
 
 		break;
 	}
@@ -943,13 +984,7 @@ void HandlePacket(Packet* packet) {
 
 		//This loops prevents users who aren't authenticated to double-request the char list, which
 		//would make the login screen freeze sometimes.
-		if (g_PendingUsers.size() > 0) {
-			for (const auto& it : g_PendingUsers) {
-				if (it.second.sysAddr == packet->systemAddress) {
-					return;
-				}
-			}
-		}
+		if (g_PendingValidations.contains(packet->systemAddress)) return;
 
 		UserManager::Instance()->RequestCharacterList(packet->systemAddress);
 		break;
@@ -1314,16 +1349,33 @@ void HandlePacket(Packet* packet) {
 			return;
 		}
 
+		if (packet->length < 23) {
+			LOG("Tried to route a packet with a length < 23, so likely a false packet.");
+			return;
+		}
+
 		CBITSTREAM;
 
 		BitStreamUtils::WriteHeader(bitStream, ServiceType::CHAT, packet->data[14]);
 
 		//We need to insert the player's objectID so the chat server can find who originated this request:
-		LWOOBJID objectID = 0;
+		LWOOBJID objectID = LWOOBJID_EMPTY;
 		auto user = UserManager::Instance()->GetUser(packet->systemAddress);
 		if (user) {
 			const auto* const lastChar = user->GetLastUsedChar();
 			if (lastChar) objectID = lastChar->GetObjectID();
+		}
+
+		if (objectID == LWOOBJID_EMPTY) {
+			LOG("Unable to find objectID for routing packet %i", packet->data[14]);
+			break;
+		}
+
+		const auto chatMessageID = static_cast<MessageType::Chat>(packet->data[14]);
+		if (!IsRoutableChatMessage(chatMessageID)) {
+			LOG("ERROR: Player %llu at (%s) tried to route chat message %u (%s), which is not allowed to be routed.",
+				objectID, packet->systemAddress.ToString(), GeneralUtils::ToUnderlying(chatMessageID), StringifiedEnum::ToString(chatMessageID).data());
+			break;
 		}
 
 		bitStream.Write(objectID);

@@ -291,6 +291,10 @@ void CppSQLite3Binary::clear()
 
 CppSQLite3Query::CppSQLite3Query()
 {
+	// BEGIN CUSTOM CODE
+	// mpDB was left uninitialized and later passed to sqlite3_errmsg on error paths.
+	mpDB = 0;
+	// END CUSTOM CODE
 	mpVM = 0;
 	mbEof = true;
 	mnCols = 0;
@@ -300,6 +304,10 @@ CppSQLite3Query::CppSQLite3Query()
 
 CppSQLite3Query::CppSQLite3Query(const CppSQLite3Query& rQuery)
 {
+	// BEGIN CUSTOM CODE
+	// mpDB was not copied, leaving it uninitialized in the new object.
+	mpDB = rQuery.mpDB;
+	// END CUSTOM CODE
 	mpVM = rQuery.mpVM;
 	// Only one object can own the VM
 	const_cast<CppSQLite3Query&>(rQuery).mpVM = 0;
@@ -343,6 +351,10 @@ CppSQLite3Query& CppSQLite3Query::operator=(const CppSQLite3Query& rQuery)
 	catch (...)
 	{
 	}
+	// BEGIN CUSTOM CODE
+	// mpDB was not copied, leaving the target with a stale or uninitialized handle.
+	mpDB = rQuery.mpDB;
+	// END CUSTOM CODE
 	mpVM = rQuery.mpVM;
 	// Only one object can own the VM
 	const_cast<CppSQLite3Query&>(rQuery).mpVM = 0;
@@ -593,7 +605,19 @@ bool CppSQLite3Query::nextRow()
 	else
 	{
 		bRet = false;
-		nRet = sqlite3_finalize(mpVM);
+		// BEGIN CUSTOM CODE
+		// Only finalize a VM this query owns. A VM borrowed from a
+		// CppSQLite3Statement is finalized again by the statement, which
+		// was a double free. Reset it instead and leave it to the owner.
+		if (mbOwnVM)
+		{
+			nRet = sqlite3_finalize(mpVM);
+		}
+		else
+		{
+			nRet = sqlite3_reset(mpVM);
+		}
+		// END CUSTOM CODE
 		mpVM = 0;
 		const char* szError = sqlite3_errmsg(mpDB);
 		throw CppSQLite3Exception(nRet,

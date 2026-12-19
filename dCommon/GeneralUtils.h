@@ -131,7 +131,8 @@ namespace GeneralUtils {
 
 	bool ReplaceInString(std::string& str, const std::string_view from, const std::string_view to);
 
-	std::u16string ReadWString(RakNet::BitStream& inStream);
+	// Returns std::nullopt if the string is longer than the rest of the stream
+	[[nodiscard]] std::optional<std::u16string> ReadWString(RakNet::BitStream& inStream);
 
 	std::vector<std::wstring> SplitString(const std::wstring_view str, const wchar_t delimiter);
 
@@ -303,6 +304,22 @@ namespace GeneralUtils {
 	}
 
 	// MARK: Random Number Generation
+
+	/**
+	 * Fills a buffer with cryptographically secure random bytes from the operating system.
+	 * Use this for anything an attacker must not be able to guess, such as session keys, never GenerateRandomNumber.
+	 * @param out The buffer to fill
+	 * @return false if the operating system could not provide the bytes
+	 */
+	[[nodiscard]] bool GenerateSecureRandomBytes(std::span<uint8_t> out);
+
+	/**
+	 * Compares two strings in a time that depends only on their length, so a mismatch doesn't reveal how much of a secret was right.
+	 * @param left The first string
+	 * @param right The second string
+	 * @return Whether the strings are equal
+	 */
+	[[nodiscard]] bool TimingSafeEquals(const std::u16string_view left, const std::u16string_view right);
 
 	//! Generates a random number
 	/*!

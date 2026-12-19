@@ -233,8 +233,8 @@ namespace Mail {
 		const auto mailData = Database::Get()->GetMail(mailID);
 		response.status = eDeleteResponse::NotFound;
 		if (mailData) {
-			if (mailData->receiverId != playerID) {
-				LOG("Player %llu attempted to delete mail owned by %llu. Possible spoof?", playerID, mailData->receiverId);
+			if (mailData->receiverId != player->GetObjectID()) {
+				LOG("Player %llu (claimed %llu) attempted to delete mail owned by %llu. Possible spoof?", player->GetObjectID(), playerID, mailData->receiverId);
 			} else {
 				if (!(mailData->itemLOT > 0 && mailData->itemCount > 0)) {
 					Database::Get()->DeleteMail(mailID);

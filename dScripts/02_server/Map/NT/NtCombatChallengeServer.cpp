@@ -38,6 +38,8 @@ void NtCombatChallengeServer::OnHitOrHealResult(Entity* self, Entity* attacker, 
 
 void NtCombatChallengeServer::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1,
 	int32_t param2, int32_t param3) {
+	if (!sender) return;
+
 	GameMessages::SendNotifyClientObject(self->GetObjectID(), u"UI_Close", 0, 0, sender->GetObjectID(), "", sender->GetSystemAddress());
 }
 
