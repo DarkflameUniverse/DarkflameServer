@@ -83,9 +83,12 @@ const char *SystemAddress::ToString(bool writePort) const
 	thread_local unsigned char strIndex=0;
 	thread_local char str[8][22];
 	// END CUSTOM CODE
-	in_addr in;
-	in.s_addr = binaryAddress;
-	strcpy(str[strIndex], inet_ntoa( in ));
+	// BEGIN CUSTOM CODE
+	// inet_ntoa returns one buffer shared by every thread on macOS, so another thread's address could be copied
+	// here. binaryAddress is in network order, so its bytes in memory are the address in order.
+	const unsigned char *bytes = (const unsigned char *) &binaryAddress;
+	snprintf(str[strIndex], sizeof(str[strIndex]), "%u.%u.%u.%u", bytes[0], bytes[1], bytes[2], bytes[3]);
+	// END CUSTOM CODE
 	if (writePort)
 	{
 		strcat(str[strIndex], ":");
