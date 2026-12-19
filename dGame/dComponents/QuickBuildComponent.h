@@ -219,6 +219,19 @@ public:
 	 */
 	void CancelQuickBuild(Entity* const builder, const eQuickBuildFailReason failReason, const bool skipChecks = false);
 
+	/**
+	 * Starts the quickbuild for a certain entity
+	 * @param user the entity to start the quickbuild
+	 */
+	void StartQuickBuild(Entity* const user);
+
+	/**
+	 * Returns whether a choice build spawned this quickbuild (the is_ChoiceBuild config). Such a quickbuild has no
+	 * activator: its choice build starts it for the player who picked it.
+	 * @return whether a choice build spawned this quickbuild
+	 */
+	[[nodiscard]] bool IsChoiceBuild() const noexcept { return m_IsChoiceBuild; }
+
 	void SetState(const eQuickBuildState state) {
 		if (m_State == state) return;
 		m_State = state;
@@ -379,6 +392,11 @@ private:
 	bool m_RepositionPlayer = true;
 
 	/**
+	 * Whether a choice build spawned this quickbuild. Sent in the construction, followed by the reset time.
+	 */
+	bool m_IsChoiceBuild = false;
+
+	/**
 	 * Currently unused
 	 */
 	int32_t m_SoftTimer = 0;
@@ -392,12 +410,6 @@ private:
 	 * Preconditions to be met before being able to start the quickbuild
 	 */
 	PreconditionExpression* m_Precondition = nullptr;
-
-	/**
-	 * Starts the quickbuild for a certain entity
-	 * @param user the entity to start the quickbuild
-	 */
-	void StartQuickBuild(Entity* const user);
 
 	/**
 	 * Completes the quickbuild for an entity, dropping loot and despawning the activator

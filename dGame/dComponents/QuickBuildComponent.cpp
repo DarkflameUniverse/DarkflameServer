@@ -43,6 +43,8 @@ QuickBuildComponent::QuickBuildComponent(Entity* const entity, const int32_t com
 		m_ActivatorPosition = m_Parent->GetPosition();
 	}
 
+	m_IsChoiceBuild = m_Parent->GetVar<bool>(u"is_ChoiceBuild");
+
 	SpawnActivator();
 	RegisterMsg(&QuickBuildComponent::OnGetObjectReportInfo);
 }
@@ -97,7 +99,9 @@ void QuickBuildComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsIni
 		outBitStream.Write(m_TimerIncomplete);
 
 		if (bIsInitialUpdate) {
-			outBitStream.Write(false); // IsChoiceBuild
+			// The client reads the reset time only after a true choice build flag
+			outBitStream.Write(m_IsChoiceBuild);
+			if (m_IsChoiceBuild) outBitStream.Write(m_ResetTime);
 			outBitStream.Write(m_ActivatorPosition);
 			outBitStream.Write(m_RepositionPlayer);
 		}
@@ -237,6 +241,7 @@ void QuickBuildComponent::OnUse(Entity* originator) {
 }
 
 void QuickBuildComponent::SpawnActivator() {
+	if (m_IsChoiceBuild) return;
 	if (!m_SelfActivator || m_ActivatorPosition != NiPoint3Constant::ZERO) {
 		if (!m_Activator) {
 			EntityInfo info;
