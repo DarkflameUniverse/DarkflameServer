@@ -82,17 +82,19 @@ public:
 	~Web();
 	// Handle incoming messages, waiting at most timeoutMs for one
 	void ReceiveRequests(const int32_t timeoutMs = 15);
-	// Start the web server
-	// Returns true if the server started successfully
-	bool Startup(const std::string& listen_ip, const uint32_t listen_port);
+	/**
+	 * Start the web server
+	 * @param pathHandlersOnly Serve nothing but the path handlers: no routes, WebSockets or WebSocket events can be registered
+	 * or reached, and anything the handlers don't answer is an empty 404 that tells nothing about the server
+	 * @return Whether the server started successfully
+	 */
+	bool Startup(const std::string& listen_ip, const uint32_t listen_port, const bool pathHandlersOnly = false);
 	// Register HTTP route to be handled by the server
 	void RegisterHTTPRoute(HTTPRoute route);
 	// Register a handler for the requests of a method whose paths no route matches exactly
 	void RegisterHTTPPathHandler(const eHTTPMethod method, HTTPPathHandler handler);
 	// Limits the connections of a server anyone can reach
 	void SetConnectionLimits(const WebConnectionLimits& limits);
-	// Whether GET /ws upgrades to a WebSocket, which it does unless turned off
-	void SetWebSocketsEnabled(const bool webSocketsEnabled);
 	// Register WebSocket event to be handled by the server
 	void RegisterWSEvent(WSEvent event);
 	// Register WebSocket subscription to be handled by the server

@@ -13,7 +13,7 @@ struct SystemAddress;
  *
  * Icons are made when a client first asks for one: its world finds no icon and tells the master (UGC_ICON_REQUEST).
  * The master renders them one at a time on a worker thread, running the renderer on the CPU against the client at client_location.
- * Each icon is stored as UgcFileServer serves it, <ugc_output_dir>/modular/<combination id % 1000>/<combination id>/icon.dds.sd0,
+ * Each icon is stored where UgcIconStore says, <ugc_output_dir>/modular/<combination id % 1000>/<combination id>/icon.dds.sd0,
  * and its checksum is recorded in ugc_file_checksums. The world is then told (UGC_ICON_RESPONSE) and answers the client.
  * A combination that fails is not tried again for an hour.
  */

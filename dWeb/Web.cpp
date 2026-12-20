@@ -9,6 +9,7 @@
 #include "TokenBucket.h"
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstring>
 #include <ranges>
 
@@ -25,7 +26,8 @@ namespace {
 	std::vector<std::pair<eHTTPMethod, HTTPPathHandler>> g_HTTPPathHandlers;
 	std::vector<std::string> g_WSSubscriptions;
 	WebConnectionLimits g_Limits{};
-	bool g_WebSocketsEnabled = true;
+	// Set by Startup, see its pathHandlersOnly
+	bool g_PathHandlersOnly{};
 
 	// When each connection last sent or received anything, by its id. Not in its data, which holds its WebSocket subscriptions.
 	std::map<decltype(mg_connection::id), uint64_t> g_LastActive;
@@ -86,7 +88,39 @@ bool ValidateAuthentication(const mg_http_message* http_msg) {
 	return true;
 }
 
+// Sends a reply that isn't JSON as it is
+void SendRawReply(mg_connection* connection, const HTTPReply& reply) {
+	// mongoose's printf has no %zu
+	mg_printf(connection, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %llu\r\n\r\n",
+		static_cast<int>(reply.status), reply.status == eHTTPStatusCode::OK ? "OK" : "Error", reply.contentType.c_str(), static_cast<uint64_t>(reply.message.size()));
+	mg_send(connection, reply.message.data(), reply.message.size());
+	// Mark the response done like mg_http_reply does, or mongoose never reads the next request on a kept-alive connection
+	connection->is_resp = 0;
+}
+
+// A server of path handlers only answers what they answer, and anything else with an empty 404
+void HandlePathHandlerMessage(mg_connection* connection, const mg_http_message& http_msg) {
+	const std::string methodString(http_msg.method.buf, http_msg.method.len);
+	const auto method = magic_enum::enum_cast<eHTTPMethod>(methodString).value_or(eHTTPMethod::INVALID);
+	std::string uri(http_msg.uri.buf, http_msg.uri.len);
+	std::ranges::transform(uri, uri.begin(), [](const unsigned char c) { return static_cast<char>(std::tolower(c)); });
+
+	const HTTPReply notFound{ .status = eHTTPStatusCode::NOT_FOUND, .message = "", .contentType = "text/plain" };
+	HTTPReply reply = notFound;
+	const auto handled = std::ranges::any_of(g_HTTPPathHandlers, [&](const auto& pathHandler) {
+		return pathHandler.first == method && pathHandler.second(reply, uri);
+	});
+	// A handler that declined may have changed it
+	if (!handled) reply = notFound;
+	SendRawReply(connection, reply);
+}
+
 void HandleHTTPMessage(mg_connection* connection, const mg_http_message* http_msg) {
+	if (g_PathHandlersOnly) {
+		if (http_msg) HandlePathHandlerMessage(connection, *http_msg);
+		return;
+	}
+
 	if (g_HTTPRoutes.empty() && g_HTTPPathHandlers.empty()) return;
 
 	HTTPReply reply;
@@ -109,7 +143,7 @@ void HandleHTTPMessage(mg_connection* connection, const mg_http_message* http_ms
 		std::string body(http_msg->body.buf, http_msg->body.len);
 
 		// Special case for websocket
-		if (g_WebSocketsEnabled && uri == "/ws" && method == eHTTPMethod::GET) {
+		if (uri == "/ws" && method == eHTTPMethod::GET) {
 			mg_ws_upgrade(connection, const_cast<mg_http_message*>(http_msg), NULL);
 			LOG_DEBUG("Upgraded connection to websocket: %d.%d.%d.%d:%i", MG_IPADDR_PARTS(&connection->rem.ip), connection->rem.port);
 			// return cause they are now a websocket
@@ -135,12 +169,7 @@ void HandleHTTPMessage(mg_connection* connection, const mg_http_message* http_ms
 		reply.message = "{\"error\":\"Unauthorized\"}";
 	}
 	if (reply.contentType != "application/json") {
-		// mongoose's printf has no %zu
-		mg_printf(connection, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %llu\r\n\r\n",
-			static_cast<int>(reply.status), reply.status == eHTTPStatusCode::OK ? "OK" : "Error", reply.contentType.c_str(), static_cast<uint64_t>(reply.message.size()));
-		mg_send(connection, reply.message.data(), reply.message.size());
-		// Mark the response done like mg_http_reply does, or mongoose never reads the next request on a kept-alive connection
-		connection->is_resp = 0;
+		SendRawReply(connection, reply);
 		return;
 	}
 	mg_http_reply(connection, static_cast<int>(reply.status), jsonContentType, reply.message.c_str());
@@ -284,6 +313,7 @@ void HandleMessages(mg_connection* connection, int message, void* message_data) 
 			HandleHTTPMessage(connection, static_cast<mg_http_message*>(message_data));
 			break;
 		case MG_EV_WS_MSG:
+			if (g_PathHandlersOnly) break;
 			HandleWSMessage(connection, static_cast<mg_ws_message*>(message_data));
 			break;
 		default:
@@ -305,6 +335,10 @@ static void DLOG(char ch, void *param) {
 void Web::RegisterHTTPRoute(HTTPRoute route) {
 	if (!Game::web.enabled) {
 		LOG_DEBUG("Failed to register HTTP route %s: web server not enabled", route.path.c_str());
+		return;
+	}
+	if (g_PathHandlersOnly) {
+		LOG("Refused to register HTTP route %s: this web server only serves its path handlers", route.path.c_str());
 		return;
 	}
 
@@ -329,13 +363,13 @@ void Web::SetConnectionLimits(const WebConnectionLimits& limits) {
 	g_Limits = limits;
 }
 
-void Web::SetWebSocketsEnabled(const bool webSocketsEnabled) {
-	g_WebSocketsEnabled = webSocketsEnabled;
-}
-
 void Web::RegisterWSEvent(WSEvent event) {
 	if (!Game::web.enabled) {
 		LOG_DEBUG("Failed to register WS event %s: web server not enabled", event.name.c_str());
+		return;
+	}
+	if (g_PathHandlersOnly) {
+		LOG("Refused to register WS event %s: this web server only serves its path handlers", event.name.c_str());
 		return;
 	}
 
@@ -350,6 +384,10 @@ void Web::RegisterWSEvent(WSEvent event) {
 void Web::RegisterWSSubscription(const std::string& subscription) {
 	if (!Game::web.enabled) {
 		LOG_DEBUG("Failed to register WS subscription %s: web server not enabled", subscription.c_str());
+		return;
+	}
+	if (g_PathHandlersOnly) {
+		LOG("Refused to register WS subscription %s: this web server only serves its path handlers", subscription.c_str());
 		return;
 	}
 
@@ -370,10 +408,14 @@ Web::Web() {
 }
 
 Web::~Web() {
+	// Destroyed at exit, after the logger may be deleted and after this file's other globals are destroyed:
+	// mongoose's last log and the close events of its connections must reach neither
+	enabled = false;
+	mg_log_set(MG_LL_NONE);
 	mg_mgr_free(&mgr);
 }
 
-bool Web::Startup(const std::string& listen_ip, const uint32_t listen_port) {
+bool Web::Startup(const std::string& listen_ip, const uint32_t listen_port, const bool pathHandlersOnly) {
 
 	// Make listen address
 	const std::string listen_address = "http://" + listen_ip + ":" + std::to_string(listen_port);
@@ -387,7 +429,9 @@ bool Web::Startup(const std::string& listen_ip, const uint32_t listen_port) {
 
 	// Set enabled flag
 	Game::web.enabled = true;
-	
+	g_PathHandlersOnly = pathHandlersOnly;
+	if (g_PathHandlersOnly) return true;
+
 	// Core WebSocket Events
 	Game::web.RegisterWSEvent({
 		.name = "subscribe",

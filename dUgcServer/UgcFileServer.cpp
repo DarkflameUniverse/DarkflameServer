@@ -1,11 +1,11 @@
 #include "UgcFileServer.h"
 
 #include <chrono>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <string>
 
-#include "BinaryPathFinder.h"
 #include "Database.h"
 #include "dConfig.h"
 #include "eHTTPMethod.h"
@@ -13,6 +13,7 @@
 #include "Game.h"
 #include "GeneralUtils.h"
 #include "Logger.h"
+#include "UgcIconStore.h"
 #include "Web.h"
 
 namespace {
@@ -22,10 +23,9 @@ namespace {
 	constexpr size_t ID_DIGITS = 20;
 	// An icon is 16 KiB, anything this big is not one
 	constexpr std::uintmax_t MAX_FILE_SIZE = 4 * 1024 * 1024;
-	// Used when masterconfig.ini doesn't set them
+	// Used when ugcconfig.ini doesn't set them
 	constexpr uint16_t DEFAULT_PORT = 2008;
 	constexpr const char* DEFAULT_IP = "0.0.0.0";
-	constexpr const char* DEFAULT_OUTPUT_DIR = "ugc";
 	// Anyone can reach this server: a client downloads one icon at a time over one connection,
 	// and its request is a single GET. Several players may share an address, each downloading the icons they lack once.
 	constexpr WebConnectionLimits LIMITS{
@@ -73,7 +73,8 @@ namespace {
 	void Reply(HTTPReply& reply, const eHTTPStatusCode status, std::string message = "") {
 		reply.status = status;
 		reply.message = std::move(message);
-		reply.contentType = "application/octet-stream";
+		// Errors look like the web server's own 404, so they tell nothing about which paths are icons
+		reply.contentType = status == eHTTPStatusCode::OK ? "application/octet-stream" : "text/plain";
 	}
 
 	bool HandleDownload(HTTPReply& reply, const std::string_view uri) {
@@ -93,7 +94,7 @@ namespace {
 			return true;
 		}
 
-		const auto path = UgcFileServer::IconPath(g_OutputDir, checksum->owner == IUgc::eFileOwner::COMBINATION, checksum->storageId);
+		const auto path = UgcIconStore::IconPath(g_OutputDir, checksum->owner == IUgc::eFileOwner::COMBINATION, checksum->storageId);
 		std::error_code error;
 		const auto size = std::filesystem::file_size(path, error);
 		if (error || size > MAX_FILE_SIZE) {
@@ -144,28 +145,22 @@ std::optional<UgcFileServer::Request> UgcFileServer::ParseRequest(const std::str
 	return Request{ .blueprintId = *id, .extension = extension };
 }
 
-std::filesystem::path UgcFileServer::IconPath(const std::filesystem::path& outputDir, const bool isCombination, const LWOOBJID storageId) {
-	return outputDir / (isCombination ? "modular" : "models") / std::to_string(storageId % 1000) / std::to_string(storageId) / "icon.dds.sd0";
-}
-
-std::filesystem::path UgcFileServer::OutputDir() {
-	const std::filesystem::path outputDir = Game::config->GetValue("ugc_output_dir", DEFAULT_OUTPUT_DIR);
-	return outputDir.is_absolute() ? outputDir : BinaryPathFinder::GetBinaryDir() / outputDir;
+bool UgcFileServer::IsOn() {
+	// Only 0 turns it off
+	return Game::config->GetValue<uint16_t>("ugc_http_port", DEFAULT_PORT) != 0;
 }
 
 bool UgcFileServer::Startup() {
-	// Only 0 turns it off
 	const auto port = Game::config->GetValue<uint16_t>("ugc_http_port", DEFAULT_PORT);
 	if (port == 0) return false;
 
-	g_OutputDir = OutputDir();
+	g_OutputDir = UgcIconStore::OutputDir();
 
 	const auto ip = Game::config->GetValue("ugc_http_ip", DEFAULT_IP);
-	if (!Game::web.Startup(ip, port)) return false;
+	// Nothing but icon downloads is served to the internet
+	if (!Game::web.Startup(ip, port, true)) return false;
 
-	// Nothing but downloads is served to the internet
 	Game::web.SetConnectionLimits(LIMITS);
-	Game::web.SetWebSocketsEnabled(false);
 	Game::web.RegisterHTTPPathHandler(eHTTPMethod::GET, HandleDownload);
 	LOG("Serving UGC icons from %s", g_OutputDir.string().c_str());
 	return true;

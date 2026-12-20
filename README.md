@@ -33,7 +33,7 @@ Darkflame Universe is a server emulator and does not distribute any LEGO® Unive
 * When shutting down the server, it is highly recommended to click the `MasterServer.exe` window and hold `ctrl` while pressing `c` to stop the server.
 * We are working on a way to make it so when you close the game, the server stops automatically alongside when you open the game, the server starts automatically.
 * If you are not setting a server up on mac, you can ignore this note
-* Note: you'll need to allow through System Preferences `AuthServer`, `ChatServer`, `MasterServer`, `WorldServer` and `libmariadbcpp.dylib` to run.  The initial pop-up will block it due to the binaries being unsigned, after allowing them to run the servers will run as normal.
+* Note: you'll need to allow through System Preferences `AuthServer`, `ChatServer`, `MasterServer`, `UgcServer`, `WorldServer` and `libmariadbcpp.dylib` to run.  The initial pop-up will block it due to the binaries being unsigned, after allowing them to run the servers will run as normal.
 
 <font size="32">**If you are not planning on hosting a server for others, working in the codebase or wanting to use MariaDB for a database, you can stop reading here.**</font>
 
@@ -230,11 +230,12 @@ Navigate to `build/sharedconfig.ini` and fill in the following fields:
 	* Ideally the path to the client should not contain any spaces.
 
 ### Optional Configuration
-* After the server has been built there should be five `ini` files in the build directory: `sharedconfig.ini`, `authconfig.ini`, `chatconfig.ini`, `masterconfig.ini`, and `worldconfig.ini`.
+* After the server has been built there should be six `ini` files in the build directory: `sharedconfig.ini`, `authconfig.ini`, `chatconfig.ini`, `masterconfig.ini`, `ugcconfig.ini`, and `worldconfig.ini`.
 * `authconfig.ini` contains an option to enable or disable play keys on your server. Do not change the default port for auth.
 * `chatconfig.ini` contains a port option.
 * `masterconfig.ini` contains options related to permissions you want to run your servers with.
 * `sharedconfig.ini` contains several options that are shared across all servers
+* `ugcconfig.ini` contains the port of the server that serves car, rocket and model icons to clients.
 * `worldconfig.ini` contains several options to turn on Quality of Life improvements should you want them. If you would like the most vanilla experience possible, you will need to turn some of these settings off.
 * To give players' cars and rockets icons in their inventory, see [Car and rocket icons](docs/UgcIcons.md).
 
@@ -250,6 +251,8 @@ All listed files are required for a server to start.
 * chatconfig.ini
 * MasterServer(.exe)
 * masterconfig.ini
+* UgcServer(.exe)
+* ugcconfig.ini
 * WorldServer(.exe)
 * worldconfig.ini
 * blocklist.dcf

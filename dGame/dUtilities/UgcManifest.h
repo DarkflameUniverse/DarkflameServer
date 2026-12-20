@@ -16,6 +16,7 @@ namespace WorldPackets {
  * The answer is the checksum stored in ugc_file_checksums by whatever made the icon. An icon not made yet is asked of the master
  * (UgcRenderer makes car and rocket icons on demand), which answers with UGC_ICON_RESPONSE once it is made or at once when it won't be.
  * Nothing is answered unless ugc_manifest is 1: a client that can't connect to its UGC server when downloading is logged out.
+ * For the same reason the answers are held while the master says the UGC server doesn't serve icons, and sent once it does.
  * The other files (LXFML, NIF, HKX) are of placed models, which the client builds itself from the LXFML it is sent, so they are not answered.
  */
 namespace UgcManifest {
@@ -27,7 +28,13 @@ namespace UgcManifest {
 	 */
 	void OnIconResponse(const LWOOBJID blueprintId, const bool made);
 
-	// Forgets the requests the master never answered
+	/**
+	 * The master tells whether the UGC server serves icons. Until it first does, it is taken not to.
+	 * @param isUp Whether it does: the answers held until it did are sent
+	 */
+	void OnUgcServerStatus(const bool isUp);
+
+	// Forgets the requests nobody answered
 	void Update();
 
 	// The client left or went back to character select: its waiting requests and its request limit are dropped

@@ -817,6 +817,17 @@ void HandleMasterPacket(Packet* packet) {
 		break;
 	}
 
+	case MessageType::Master::UGC_SERVER_STATUS: {
+		CINSTREAM_SKIP_HEADER;
+		uint8_t isUp{};
+		if (!inStream.Read(isUp)) {
+			LOG("Failed to read UGC_SERVER_STATUS");
+			return;
+		}
+		UgcManifest::OnUgcServerStatus(isUp != 0);
+		break;
+	}
+
 	case MessageType::Master::SHUTDOWN: {
 		Game::lastSignal = -1;
 		LOG("Got shutdown request from master, zone (%i), instance (%i)", Game::server->GetZoneID(), Game::server->GetInstanceID());

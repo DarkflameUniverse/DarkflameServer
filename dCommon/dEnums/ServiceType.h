@@ -8,7 +8,9 @@ enum class ServiceType : uint16_t {
 	WORLD = 4,
 	CLIENT,
 	MASTER,
-	UNKNOWN
+	UNKNOWN,
+	// The UgcServer, which serves UGC icons over HTTP. Only between servers, never sent to the client
+	UGC
 };
 
 #endif //!__SERVICETYPE__H__

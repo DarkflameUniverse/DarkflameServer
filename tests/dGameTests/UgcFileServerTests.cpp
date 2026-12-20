@@ -1,4 +1,5 @@
 #include "UgcFileServer.h"
+#include "UgcIconStore.h"
 
 #include <gtest/gtest.h>
 
@@ -32,6 +33,6 @@ TEST(UgcFileServerTests, RejectsMalformedPaths) {
 }
 
 TEST(UgcFileServerTests, IconPath) {
-	EXPECT_EQ(UgcFileServer::IconPath("ugc", true, 4123456789), std::filesystem::path("ugc") / "modular" / "789" / "4123456789" / "icon.dds.sd0");
-	EXPECT_EQ(UgcFileServer::IconPath("ugc", false, 1152921504623590333), std::filesystem::path("ugc") / "models" / "333" / "1152921504623590333" / "icon.dds.sd0");
+	EXPECT_EQ(UgcIconStore::IconPath("ugc", true, 4123456789), std::filesystem::path("ugc") / "modular" / "789" / "4123456789" / "icon.dds.sd0");
+	EXPECT_EQ(UgcIconStore::IconPath("ugc", false, 1152921504623590333), std::filesystem::path("ugc") / "models" / "333" / "1152921504623590333" / "icon.dds.sd0");
 }

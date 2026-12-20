@@ -42,7 +42,7 @@
 #include "Logger.h"
 #include "MessageType/Master.h"
 #include "Sd0.h"
-#include "UgcFileServer.h"
+#include "UgcIconStore.h"
 #include "UgcModularKey.h"
 
 namespace {
@@ -419,7 +419,7 @@ namespace {
 	}
 
 	/**
-	 * Stores a combination's icon where UgcFileServer serves it. Main thread.
+	 * Stores a combination's icon where the UgcServer serves it. Main thread.
 	 * @return Why it couldn't be stored, nothing when it was
 	 */
 	std::optional<std::string> StoreIcon(const LWOOBJID combinationId, const std::string& icon) {
@@ -431,7 +431,7 @@ namespace {
 		if (sd0.GetAsStringUncompressed() != icon) return "failed to compress it";
 		const auto compressed = sd0.GetAsStream().str();
 
-		const auto iconPath = UgcFileServer::IconPath(g_OutputDir, true, combinationId);
+		const auto iconPath = UgcIconStore::IconPath(g_OutputDir, true, combinationId);
 		std::error_code error;
 		std::filesystem::create_directories(iconPath.parent_path(), error);
 		if (error) return "failed to create " + iconPath.parent_path().string() + ": " + error.message();
@@ -506,7 +506,7 @@ bool UgcRenderer::Startup() {
 	}
 	g_ClientPath = FromConfig(clientPath);
 
-	g_OutputDir = UgcFileServer::OutputDir();
+	g_OutputDir = UgcIconStore::OutputDir();
 	g_RenderingDir = g_OutputDir / "rendering";
 	std::error_code error;
 	std::filesystem::create_directories(g_RenderingDir, error);

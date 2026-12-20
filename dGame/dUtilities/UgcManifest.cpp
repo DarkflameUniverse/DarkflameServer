@@ -21,8 +21,8 @@
 #include "WorldPackets.h"
 
 namespace {
-	// How often requests the master never answered are looked for, how long they wait at most and how many there can be.
-	// The master answers every request, so these only matter when it can't.
+	// How often requests nobody answered are looked for, how long they wait at most and how many there can be.
+	// The master answers every request and the UGC server is soon started again, so these only matter when they can't.
 	constexpr auto EXPIRY_INTERVAL = std::chrono::seconds(5);
 	constexpr auto MAX_WAIT = std::chrono::minutes(15);
 	constexpr size_t MAX_WAITING = 4096;
@@ -38,9 +38,13 @@ namespace {
 		SystemAddress sysAddr;
 		LWOOBJID blueprintId{};
 		std::chrono::steady_clock::time_point since{};
+		// Known once the icon is made: it then only waits for the UGC server to serve icons
+		std::optional<IUgc::FileChecksum> checksum;
 	};
 
 	std::vector<Waiting> g_Waiting;
+	// As the master told it last. A client sent to download an icon while the UGC server can't be reached is logged out.
+	bool g_IsUgcServerUp{};
 	std::chrono::steady_clock::time_point g_NextExpiry{};
 	// Only of clients with a user, which are forgotten when they disconnect
 	std::map<SystemAddress, TokenBucket> g_RequestLimits;
@@ -103,26 +107,27 @@ void UgcManifest::OnRequest(const SystemAddress& sysAddr, const LWOOBJID bluepri
 		return;
 	}
 
-	// Already waiting: answered when the master answers
+	// Already waiting: answered when the master answers or the UGC server serves icons
 	const auto isSame = [&sysAddr, blueprintId](const Waiting& waiting) { return waiting.sysAddr == sysAddr && waiting.blueprintId == blueprintId; };
 	if (std::ranges::any_of(g_Waiting, isSame)) return;
 
-	if (const auto checksum = Database::Get()->GetUgcFileChecksum(blueprintId, ICON_FILE)) {
+	auto checksum = Database::Get()->GetUgcFileChecksum(blueprintId, ICON_FILE);
+	if (checksum && g_IsUgcServerUp) {
 		Answer(sysAddr, blueprintId, *checksum);
 		return;
 	}
 
-	// Not made yet: answered once it is. Nothing is pushed out to make room, so no client can drop the requests of others.
+	// Not made yet, or not served: answered once it is. Nothing is pushed out to make room, so no client can drop the requests of others.
 	const auto isClients = [&sysAddr](const Waiting& waiting) { return waiting.sysAddr == sysAddr; };
 	if (g_Waiting.size() >= MAX_WAITING || static_cast<size_t>(std::ranges::count_if(g_Waiting, isClients)) >= MAX_WAITING_PER_CLIENT) {
 		LOG_DEBUG("Too many icons are waiting, %s is not waiting for the icon of blueprint %llu", sysAddr.ToString(), blueprintId);
 		return;
 	}
 
-	// The master is asked once for every client waiting for the same icon
-	const auto isBlueprints = [blueprintId](const Waiting& waiting) { return waiting.blueprintId == blueprintId; };
-	const bool isAsked = std::ranges::any_of(g_Waiting, isBlueprints);
-	g_Waiting.push_back({ .sysAddr = sysAddr, .blueprintId = blueprintId, .since = std::chrono::steady_clock::now() });
+	// The master is asked once for every client waiting for the same icon to be made
+	const auto isAskedOf = [blueprintId](const Waiting& waiting) { return waiting.blueprintId == blueprintId && !waiting.checksum; };
+	const bool isAsked = checksum || std::ranges::any_of(g_Waiting, isAskedOf);
+	g_Waiting.push_back({ .sysAddr = sysAddr, .blueprintId = blueprintId, .since = std::chrono::steady_clock::now(), .checksum = std::move(checksum) });
 	if (isAsked) return;
 
 	// The master makes it if it can
@@ -134,17 +139,37 @@ void UgcManifest::OnRequest(const SystemAddress& sysAddr, const LWOOBJID bluepri
 }
 
 void UgcManifest::OnIconResponse(const LWOOBJID blueprintId, const bool made) {
-	const auto isBlueprints = [blueprintId](const Waiting& waiting) { return waiting.blueprintId == blueprintId; };
-	if (!std::ranges::any_of(g_Waiting, isBlueprints)) return;
+	const auto isAskedOf = [blueprintId](const Waiting& waiting) { return waiting.blueprintId == blueprintId && !waiting.checksum; };
+	if (!std::ranges::any_of(g_Waiting, isAskedOf)) return;
 
 	// Looked up once for all of its clients
 	const auto checksum = made ? Database::Get()->GetUgcFileChecksum(blueprintId, ICON_FILE) : std::nullopt;
 	if (made && !checksum) LOG("The master made the icon of blueprint %llu, but its checksum is not stored", blueprintId);
 
-	std::erase_if(g_Waiting, [&](const Waiting& waiting) {
-		if (!isBlueprints(waiting)) return false;
+	std::erase_if(g_Waiting, [&](Waiting& waiting) {
+		if (!isAskedOf(waiting)) return false;
 		// Without an icon nothing is answered: the client goes without
-		if (checksum) Answer(waiting.sysAddr, blueprintId, *checksum);
+		if (!checksum) return true;
+		if (g_IsUgcServerUp) {
+			Answer(waiting.sysAddr, blueprintId, *checksum);
+			return true;
+		}
+
+		waiting.checksum = checksum;
+		return false;
+	});
+}
+
+void UgcManifest::OnUgcServerStatus(const bool isUp) {
+	if (isUp == g_IsUgcServerUp) return;
+
+	g_IsUgcServerUp = isUp;
+	LOG_DEBUG("The UGC server %s", isUp ? "serves icons" : "does not serve icons, holding icon answers until it does");
+	if (!isUp) return;
+
+	std::erase_if(g_Waiting, [](const Waiting& waiting) {
+		if (!waiting.checksum) return false;
+		Answer(waiting.sysAddr, waiting.blueprintId, *waiting.checksum);
 		return true;
 	});
 }

@@ -21,6 +21,7 @@ set(DCOMMON_SOURCES
 		"Sd0.cpp"
 		"Lxfml.cpp"
 		"LxfmlBugged.cpp"
+		"UgcIconStore.cpp"
 )
 
 # Workaround for compiler bug where the optimized code could result in a memcpy of 0 bytes, even though that isnt possible.

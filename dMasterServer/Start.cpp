@@ -30,9 +30,21 @@ namespace {
 		.hStdOutput = INVALID_HANDLE_VALUE,
 		.hStdError = INVALID_HANDLE_VALUE,
 	};
+
+	// The UGC server started last, kept open so the master can tell at once when it stops and can stop it
+	HANDLE g_UgcServerProcess{};
 }
 #else
+#include <csignal>
+
+#include <sys/types.h>
+#include <sys/wait.h>
 #include <unistd.h>
+
+namespace {
+	// The UGC server started last, or 0 once it is reaped
+	pid_t g_UgcServerPid{};
+}
 #endif
 
 uint32_t StartChatServer() {
@@ -69,6 +81,85 @@ uint32_t StartChatServer() {
 #endif
 	LOG("ChatServer PID is %d", chat_pid);
 	return chat_pid;
+}
+
+uint32_t StartUgcServer() {
+	if (Game::ShouldShutdown()) {
+		LOG("Currently shutting down.  UGC server will not be restarted.");
+		return 0;
+	}
+	// Only one can serve the port, and the master watches only the one it started last
+	StopUgcServer();
+
+	auto ugc_path = BinaryPathFinder::GetBinaryDir() / "UgcServer";
+#ifdef _WIN32
+	if (g_UgcServerProcess) {
+		CloseHandle(g_UgcServerProcess);
+		g_UgcServerProcess = nullptr;
+	}
+
+	ugc_path.replace_extension(".exe");
+	auto ugc_startup = startup;
+	auto ugc_info = PROCESS_INFORMATION{};
+	if (!CreateProcessW(ugc_path.wstring().data(), ugc_path.wstring().data(),
+						nullptr, nullptr, false, 0, nullptr, nullptr,
+						&ugc_startup, &ugc_info))
+	{
+		LOG("Failed to launch UgcServer");
+		return 0;
+	}
+
+	// get pid and keep the process handle to watch it
+	auto ugc_pid = ugc_info.dwProcessId;
+	g_UgcServerProcess = ugc_info.hProcess;
+	CloseHandle(ugc_info.hThread);
+#else // *nix systems
+	// The one stopped above is reaped by ReapStoppedServers like any other
+	g_UgcServerPid = 0;
+	const auto ugc_pid = fork();
+	if (ugc_pid < 0) {
+		LOG("Failed to launch UgcServer");
+		return 0;
+	} else if (ugc_pid == 0) {
+		// We are the child process
+		execl(ugc_path.string().c_str(), ugc_path.string().c_str(), nullptr);
+		_exit(EXIT_FAILURE);
+	}
+	g_UgcServerPid = ugc_pid;
+#endif
+	LOG("UgcServer PID is %d", ugc_pid);
+	return ugc_pid;
+}
+
+void StopUgcServer() {
+#ifdef _WIN32
+	// Fails harmlessly when it already stopped. The handle stays open until it is reaped or another is started.
+	if (g_UgcServerProcess) TerminateProcess(g_UgcServerProcess, EXIT_FAILURE);
+#else
+	// Not reaped yet, so the pid is still its own
+	if (g_UgcServerPid > 0) kill(g_UgcServerPid, SIGKILL);
+#endif
+}
+
+bool ReapStoppedServers() {
+#ifdef _WIN32
+	if (!g_UgcServerProcess || WaitForSingleObject(g_UgcServerProcess, 0) != WAIT_OBJECT_0) return false;
+
+	CloseHandle(g_UgcServerProcess);
+	g_UgcServerProcess = nullptr;
+	return true;
+#else
+	bool isUgcServer = false;
+	int status{};
+	pid_t pid{};
+	while ((pid = waitpid(static_cast<pid_t>(-1), &status, WNOHANG)) > 0) {
+		if (pid != g_UgcServerPid) continue;
+
+		g_UgcServerPid = 0;
+		isUgcServer = true;
+	}
+	return isUgcServer;
+#endif
 }
 
 uint32_t StartAuthServer() {
