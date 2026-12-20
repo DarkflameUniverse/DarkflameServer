@@ -236,6 +236,7 @@ Navigate to `build/sharedconfig.ini` and fill in the following fields:
 * `masterconfig.ini` contains options related to permissions you want to run your servers with.
 * `sharedconfig.ini` contains several options that are shared across all servers
 * `worldconfig.ini` contains several options to turn on Quality of Life improvements should you want them. If you would like the most vanilla experience possible, you will need to turn some of these settings off.
+* To give players' cars and rockets icons in their inventory, see [Car and rocket icons](docs/UgcIcons.md).
 
 ## Verify your setup
 Your build directory should contain at a minimum all of the following files.
