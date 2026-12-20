@@ -805,6 +805,18 @@ void HandleMasterPacket(Packet* packet) {
 		break;
 	}
 
+	case MessageType::Master::UGC_ICON_RESPONSE: {
+		CINSTREAM_SKIP_HEADER;
+		LWOOBJID blueprintId{};
+		uint8_t made{};
+		if (!inStream.Read(blueprintId) || !inStream.Read(made)) {
+			LOG("Failed to read UGC_ICON_RESPONSE");
+			return;
+		}
+		UgcManifest::OnIconResponse(blueprintId, made != 0);
+		break;
+	}
+
 	case MessageType::Master::SHUTDOWN: {
 		Game::lastSignal = -1;
 		LOG("Got shutdown request from master, zone (%i), instance (%i)", Game::server->GetZoneID(), Game::server->GetInstanceID());

@@ -374,9 +374,6 @@ int main(int argc, char** argv) {
 	//Create additional objects here:
 	Game::im = new InstanceManager(Game::server->GetIP());
 
-	UgcFileServer::Startup();
-	UgcRenderer::Startup();
-
 	//Get CDClient initial information
 	try {
 		CDClientManager::LoadValuesFromDatabase();
@@ -387,6 +384,10 @@ int main(int argc, char** argv) {
 		LOG("Error Code: %i", e.errorCode());
 		return EXIT_FAILURE;
 	}
+
+	// After every early return above, so the renderer's thread is always stopped by FinalizeShutdown
+	UgcFileServer::Startup();
+	UgcRenderer::Startup();
 
 	//Depending on the config, start up servers:
 	if (Game::config->GetValue("prestart_servers") != "0") {
@@ -823,7 +824,7 @@ void HandlePacket(Packet* packet) {
 				LOG("Failed to read UGC_ICON_REQUEST");
 				break;
 			}
-			UgcRenderer::OnIconRequested(blueprintId);
+			UgcRenderer::OnIconRequested(packet->systemAddress, blueprintId);
 			break;
 		}
 

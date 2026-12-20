@@ -7,6 +7,7 @@
 #include "GeneralUtils.h"
 #include "JSONUtils.h"
 #include <algorithm>
+#include <cstring>
 #include <ranges>
 
 namespace Game {
@@ -21,6 +22,23 @@ namespace {
 	std::map<std::string, WSEvent> g_WSEvents;
 	std::vector<std::pair<eHTTPMethod, HTTPPathHandler>> g_HTTPPathHandlers;
 	std::vector<std::string> g_WSSubscriptions;
+	uint32_t g_MaxConnections{};
+	uint64_t g_IdleTimeoutMs{};
+	bool g_WebSocketsEnabled = true;
+
+	// When a connection last sent or received anything, kept at the start of its data (mongoose only uses the end of it, to serve files)
+	static_assert(sizeof(mg_connection::data) >= 2 * sizeof(uint64_t));
+
+	void MarkActive(mg_connection* connection) {
+		const uint64_t now = mg_millis();
+		memcpy(connection->data, &now, sizeof(now));
+	}
+
+	uint64_t LastActive(const mg_connection* connection) {
+		uint64_t lastActive{};
+		memcpy(&lastActive, connection->data, sizeof(lastActive));
+		return lastActive;
+	}
 }
 
 using json = nlohmann::json;
@@ -55,7 +73,7 @@ void HandleHTTPMessage(mg_connection* connection, const mg_http_message* http_ms
 		std::string body(http_msg->body.buf, http_msg->body.len);
 
 		// Special case for websocket
-		if (uri == "/ws" && method == eHTTPMethod::GET) {
+		if (g_WebSocketsEnabled && uri == "/ws" && method == eHTTPMethod::GET) {
 			mg_ws_upgrade(connection, const_cast<mg_http_message*>(http_msg), NULL);
 			LOG_DEBUG("Upgraded connection to websocket: %d.%d.%d.%d:%i", MG_IPADDR_PARTS(&connection->rem.ip), connection->rem.port);
 			// return cause they are now a websocket
@@ -183,6 +201,30 @@ void HandleWSGetSubscriptions(mg_connection* connection, json data) {
 void HandleMessages(mg_connection* connection, int message, void* message_data) {
 	if (!Game::web.IsEnabled()) return;
 	switch (message) {
+		case MG_EV_ACCEPT: {
+			MarkActive(connection);
+			if (g_MaxConnections == 0) break;
+
+			// Counting this one
+			uint32_t accepted = 0;
+			for (const auto* other = connection->mgr->conns; other; other = other->next) {
+				if (other->is_accepted && !other->is_closing) accepted++;
+			}
+			if (accepted > g_MaxConnections) {
+				LOG_DEBUG("Closing a web connection from %d.%d.%d.%d: %u are open", MG_IPADDR_PARTS(&connection->rem.ip), accepted - 1);
+				connection->is_closing = 1;
+			}
+			break;
+		}
+		case MG_EV_READ:
+		case MG_EV_WRITE:
+			MarkActive(connection);
+			break;
+		case MG_EV_POLL:
+			if (g_IdleTimeoutMs != 0 && connection->is_accepted && !connection->is_websocket && mg_millis() - LastActive(connection) > g_IdleTimeoutMs) {
+				connection->is_closing = 1;
+			}
+			break;
 		case MG_EV_HTTP_MSG:
 			HandleHTTPMessage(connection, static_cast<mg_http_message*>(message_data));
 			break;
@@ -226,6 +268,15 @@ void Web::RegisterHTTPPathHandler(const eHTTPMethod method, HTTPPathHandler hand
 	}
 
 	g_HTTPPathHandlers.emplace_back(method, std::move(handler));
+}
+
+void Web::SetConnectionLimits(const uint32_t maxConnections, const uint64_t idleTimeoutMs) {
+	g_MaxConnections = maxConnections;
+	g_IdleTimeoutMs = idleTimeoutMs;
+}
+
+void Web::SetWebSocketsEnabled(const bool webSocketsEnabled) {
+	g_WebSocketsEnabled = webSocketsEnabled;
 }
 
 void Web::RegisterWSEvent(WSEvent event) {

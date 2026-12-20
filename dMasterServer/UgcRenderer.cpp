@@ -10,7 +10,6 @@
 #include <map>
 #include <mutex>
 #include <optional>
-#include <set>
 #include <sstream>
 #include <thread>
 
@@ -29,14 +28,19 @@
 #include <unistd.h>
 #endif
 
+#include "BitStream.h"
 #include "MD5.h"
+#include "RakNetTypes.h"
 
 #include "BinaryPathFinder.h"
+#include "BitStreamUtils.h"
 #include "Database.h"
 #include "dConfig.h"
+#include "dServer.h"
 #include "Game.h"
 #include "GeneralUtils.h"
 #include "Logger.h"
+#include "MessageType/Master.h"
 #include "Sd0.h"
 #include "UgcFileServer.h"
 #include "UgcModularKey.h"
@@ -45,8 +49,10 @@ namespace {
 	using Clock = std::chrono::steady_clock;
 
 	constexpr auto RETRY_FAILED_AFTER = std::chrono::hours(1);
-	// Icons waiting to be made at most. An icon takes cop2 about a tenth of a second.
+	// Combinations waiting to be made at most. An icon takes cop2 about a tenth of a second.
 	constexpr size_t MAX_QUEUED = 256;
+	// Requests waiting for one combination at most. Each world asks once per blueprint.
+	constexpr size_t MAX_WAITERS = 1024;
 	constexpr auto RENDER_TIMEOUT = std::chrono::seconds(60);
 	constexpr uint32_t DEFAULT_THREADS = 2;
 	// cop2's report is kept to say why a render failed
@@ -59,11 +65,12 @@ namespace {
 		std::string modules;
 	};
 
+	// Made on the worker. The icon is stored on the main thread, which may log.
 	struct Result {
 		LWOOBJID combinationId{};
 		bool success{};
+		std::string icon; // The DDS
 		std::string md5;
-		uint32_t size{};
 		std::string error;
 	};
 
@@ -73,9 +80,17 @@ namespace {
 		std::string output;
 	};
 
+	// A world waiting for the icon of a combination
+	struct Waiter {
+		SystemAddress world;
+		LWOOBJID blueprintId{};
+	};
+
 	std::filesystem::path g_RendererPath;
 	std::filesystem::path g_ClientPath;
 	std::filesystem::path g_OutputDir;
+	// Where cop2 renders, so a combination's folder is only made once its icon is
+	std::filesystem::path g_RenderingDir;
 	std::filesystem::path g_ConfigPath;
 
 	// Shared with the worker
@@ -88,12 +103,21 @@ namespace {
 
 	// Main thread only
 	bool g_Running{};
-	std::set<LWOOBJID> g_Queued;
+	// The combinations being made and who waits for them
+	std::map<LWOOBJID, std::vector<Waiter>> g_Waiters;
 	std::map<LWOOBJID, Clock::time_point> g_FailedUntil;
 
 	std::filesystem::path FromConfig(const std::string& value) {
 		const std::filesystem::path path = value;
 		return path.is_absolute() ? path : BinaryPathFinder::GetBinaryDir() / path;
+	}
+
+	void SendIconResponse(const SystemAddress& world, const LWOOBJID blueprintId, const bool made) {
+		RakNet::BitStream bitStream;
+		BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::UGC_ICON_RESPONSE);
+		bitStream.Write(blueprintId);
+		bitStream.Write<uint8_t>(made);
+		Game::server->Send(bitStream, world, false);
 	}
 
 	void AppendOutput(ProcessResult& result, const char* data, const size_t size) {
@@ -105,11 +129,10 @@ namespace {
 	ProcessResult RunProcess(const std::vector<std::string>& arguments) {
 		ProcessResult result;
 
-		// Every argument quoted: the paths may have spaces, and none of them has quotes
 		std::string commandLine;
 		for (const auto& argument : arguments) {
 			if (!commandLine.empty()) commandLine += ' ';
-			commandLine += '"' + argument + '"';
+			commandLine += UgcRenderer::QuoteWindowsArgument(argument);
 		}
 
 		SECURITY_ATTRIBUTES attributes{ .nLength = sizeof(SECURITY_ATTRIBUTES), .lpSecurityDescriptor = nullptr, .bInheritHandle = TRUE };
@@ -121,14 +144,31 @@ namespace {
 		}
 		SetHandleInformation(readPipe, HANDLE_FLAG_INHERIT, 0);
 
-		STARTUPINFOA startup{};
-		startup.cb = sizeof(startup);
-		startup.dwFlags = STARTF_USESTDHANDLES;
-		startup.hStdInput = nullptr;
-		startup.hStdOutput = writePipe;
-		startup.hStdError = writePipe;
+		// cop2 inherits its output and nothing else of the master's, such as its sockets
+		SIZE_T attributeListSize = 0;
+		InitializeProcThreadAttributeList(nullptr, 1, 0, &attributeListSize);
+		std::vector<uint8_t> attributeListBuffer(attributeListSize);
+		auto* const attributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attributeListBuffer.data());
+		HANDLE inheritedHandles[] = { writePipe };
+		if (!InitializeProcThreadAttributeList(attributeList, 1, 0, &attributeListSize)) {
+			CloseHandle(readPipe);
+			CloseHandle(writePipe);
+			result.output = "failed to create the process attributes";
+			return result;
+		}
+		const bool hasHandleList = UpdateProcThreadAttribute(attributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inheritedHandles, sizeof(inheritedHandles), nullptr, nullptr);
+
+		STARTUPINFOEXA startup{};
+		startup.StartupInfo.cb = sizeof(startup);
+		startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+		startup.StartupInfo.hStdInput = nullptr;
+		startup.StartupInfo.hStdOutput = writePipe;
+		startup.StartupInfo.hStdError = writePipe;
+		startup.lpAttributeList = attributeList;
 		PROCESS_INFORMATION process{};
-		const bool started = CreateProcessA(nullptr, commandLine.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process);
+		const bool started = hasHandleList && CreateProcessA(arguments.front().c_str(), commandLine.data(), nullptr, nullptr, TRUE,
+			CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr, &startup.StartupInfo, &process);
+		DeleteProcThreadAttributeList(attributeList);
 		CloseHandle(writePipe);
 		if (!started) {
 			CloseHandle(readPipe);
@@ -137,8 +177,15 @@ namespace {
 		}
 
 		const auto deadline = Clock::now() + RENDER_TIMEOUT;
-		char buffer[4096];
+		char buffer[4096]{};
 		while (true) {
+			// Checked first, so output that never stops can't keep it running
+			if (g_Stop || Clock::now() >= deadline) {
+				TerminateProcess(process.hProcess, 1);
+				WaitForSingleObject(process.hProcess, INFINITE);
+				break;
+			}
+
 			DWORD available = 0;
 			if (PeekNamedPipe(readPipe, nullptr, 0, nullptr, &available, nullptr) && available > 0) {
 				DWORD count = 0;
@@ -156,12 +203,6 @@ namespace {
 				DWORD exitCode = 0;
 				if (GetExitCodeProcess(process.hProcess, &exitCode)) result.exitCode = static_cast<int32_t>(exitCode);
 				result.finished = true;
-				break;
-			}
-
-			if (g_Stop || Clock::now() >= deadline) {
-				TerminateProcess(process.hProcess, 1);
-				WaitForSingleObject(process.hProcess, INFINITE);
 				break;
 			}
 		}
@@ -185,17 +226,28 @@ namespace {
 		for (auto& buffer : argumentBuffers) argv.push_back(buffer.data());
 		argv.push_back(nullptr);
 
+		// Closed on exec, so the servers the master starts don't keep its write end open
 		int pipeFds[2]{};
+#ifdef __linux__
+		if (pipe2(pipeFds, O_CLOEXEC) != 0) {
+			result.output = "failed to create a pipe";
+			return result;
+		}
+#else
 		if (pipe(pipeFds) != 0) {
 			result.output = "failed to create a pipe";
 			return result;
 		}
+		// Not atomic here: a server started in between keeps the write end, and this render then runs to its timeout
 		fcntl(pipeFds[0], F_SETFD, FD_CLOEXEC);
 		fcntl(pipeFds[1], F_SETFD, FD_CLOEXEC);
+#endif
 		const int devNull = open("/dev/null", O_RDONLY | O_CLOEXEC);
 
 		const pid_t pid = fork();
 		if (pid == 0) {
+			// Its own process group, so it and anything it starts are stopped together
+			setpgid(0, 0);
 			if (devNull >= 0) dup2(devNull, STDIN_FILENO);
 			dup2(pipeFds[1], STDOUT_FILENO);
 			dup2(pipeFds[1], STDERR_FILENO);
@@ -210,16 +262,22 @@ namespace {
 			result.output = "failed to start " + arguments.front();
 			return result;
 		}
+		// Also here, so the group exists whichever of the two runs first
+		setpgid(pid, pid);
 
-		// The master reaps every child each frame, so the end of the render is when it closes its output
+		// The master reaps every child each frame, so the end of the render is when its output closes
 		const auto deadline = Clock::now() + RENDER_TIMEOUT;
-		char buffer[4096];
+		char buffer[4096]{};
 		bool killed = false;
+		const auto killGroup = [pid, &killed]() {
+			// The group, never the pid alone: cop2 may have exited and been reaped, and its pid reused.
+			// A group's id isn't reused while any process is in it, and once none is this finds nothing.
+			kill(-pid, SIGKILL);
+			killed = true;
+		};
 		while (true) {
-			// It still has its output open, so it hasn't exited and pid is still its
 			if (g_Stop || Clock::now() >= deadline) {
-				kill(pid, SIGKILL);
-				killed = true;
+				killGroup();
 				break;
 			}
 
@@ -227,8 +285,7 @@ namespace {
 			const auto ready = poll(&readable, 1, 100);
 			if (ready == 0 || (ready < 0 && errno == EINTR)) continue;
 			if (ready < 0) {
-				kill(pid, SIGKILL);
-				killed = true;
+				killGroup();
 				break;
 			}
 
@@ -263,53 +320,38 @@ namespace {
 		return output.substr(start == std::string::npos ? 0 : start + 1, end - (start == std::string::npos ? 0 : start + 1) + 1);
 	}
 
-	void Render(const Job& job, Result& result) {
-		const auto iconPath = UgcFileServer::IconPath(g_OutputDir, true, job.combinationId);
-		const auto folder = iconPath.parent_path();
-		std::error_code error;
-		std::filesystem::create_directories(folder, error);
-		if (error) {
-			result.error = "failed to create " + folder.string() + ": " + error.message();
-			return;
-		}
-
-		const auto renderedPath = folder / "icon.rendering.dds";
+	// Runs cop2 to render a combination's icon to renderedPath and reads it back. Worker thread: nothing here logs.
+	void RenderTo(const Job& job, const std::filesystem::path& renderedPath, Result& result) {
 		auto arguments = UgcRenderer::RenderArguments(job.modules, g_ClientPath.string(), renderedPath.string(), g_ConfigPath.string());
 		if (arguments.empty()) {
 			result.error = "its modules can't be read: " + job.modules;
 			return;
 		}
 		arguments.insert(arguments.begin(), g_RendererPath.string());
-		std::filesystem::remove(renderedPath, error);
 
 		const auto process = RunProcess(arguments);
 		if (!process.finished) {
 			result.error = g_Stop ? "stopped" : "cop2 timed out";
-			std::filesystem::remove(renderedPath, error);
 			return;
 		}
 		if (process.exitCode && *process.exitCode != 0) {
 			result.error = "cop2 exited with " + std::to_string(*process.exitCode) + ": " + LastLine(process.output);
-			std::filesystem::remove(renderedPath, error);
 			return;
 		}
 
+		std::error_code error;
 		const auto size = std::filesystem::file_size(renderedPath, error);
 		if (error || size <= DDS_MAGIC.size() || size > MAX_ICON_SIZE) {
 			result.error = "cop2 made no icon: " + LastLine(process.output);
-			std::filesystem::remove(renderedPath, error);
 			return;
 		}
 
 		std::string icon(size, '\0');
-		{
-			std::ifstream file(renderedPath, std::ios::binary);
-			if (!file.read(icon.data(), static_cast<std::streamsize>(icon.size()))) {
-				result.error = "failed to read " + renderedPath.string();
-				return;
-			}
+		std::ifstream file(renderedPath, std::ios::binary);
+		if (!file.read(icon.data(), static_cast<std::streamsize>(icon.size()))) {
+			result.error = "failed to read " + renderedPath.string();
+			return;
 		}
-		std::filesystem::remove(renderedPath, error);
 		if (!icon.starts_with(DDS_MAGIC)) {
 			result.error = "cop2 made something that isn't a DDS";
 			return;
@@ -319,30 +361,17 @@ namespace {
 		md5.update(icon.data(), static_cast<MD5::size_type>(icon.size()));
 		md5.finalize();
 
-		// Written beside it and renamed, so a half written icon is never served
-		// Started from an empty sd0, which reads without logging (this isn't the main thread)
-		std::istringstream empty(std::string(Sd0::SD0_HEADER, std::char_traits<char>::length(Sd0::SD0_HEADER)));
-		Sd0 sd0(empty);
-		sd0.FromData(reinterpret_cast<const uint8_t*>(icon.data()), icon.size());
-		const auto compressed = sd0.GetAsStream().str();
-		auto writingPath = iconPath;
-		writingPath += ".writing";
-		{
-			std::ofstream file(writingPath, std::ios::binary | std::ios::trunc);
-			if (!file.write(compressed.data(), static_cast<std::streamsize>(compressed.size()))) {
-				result.error = "failed to write " + writingPath.string();
-				return;
-			}
-		}
-		std::filesystem::rename(writingPath, iconPath, error);
-		if (error) {
-			result.error = "failed to move the icon to " + iconPath.string() + ": " + error.message();
-			return;
-		}
-
 		result.success = true;
 		result.md5 = md5.hexdigest();
-		result.size = static_cast<uint32_t>(icon.size());
+		result.icon = std::move(icon);
+	}
+
+	void Render(const Job& job, Result& result) {
+		const auto renderedPath = g_RenderingDir / (std::to_string(job.combinationId) + ".dds");
+		std::error_code error;
+		std::filesystem::remove(renderedPath, error);
+		RenderTo(job, renderedPath, result);
+		std::filesystem::remove(renderedPath, error);
 	}
 
 	void WorkerLoop() {
@@ -368,23 +397,76 @@ namespace {
 			g_Results.push_back(std::move(result));
 		}
 	}
+
+	/**
+	 * Stores a combination's icon where UgcFileServer serves it. Main thread.
+	 * @return Why it couldn't be stored, nothing when it was
+	 */
+	std::optional<std::string> StoreIcon(const LWOOBJID combinationId, const std::string& icon) {
+		// Started from an empty sd0
+		std::istringstream empty(std::string(Sd0::SD0_HEADER, std::char_traits<char>::length(Sd0::SD0_HEADER)));
+		Sd0 sd0(empty);
+		sd0.FromData(reinterpret_cast<const uint8_t*>(icon.data()), icon.size());
+		// FromData stops at a chunk it fails to compress, so the whole icon has to be in it
+		if (sd0.GetAsStringUncompressed() != icon) return "failed to compress it";
+		const auto compressed = sd0.GetAsStream().str();
+
+		const auto iconPath = UgcFileServer::IconPath(g_OutputDir, true, combinationId);
+		std::error_code error;
+		std::filesystem::create_directories(iconPath.parent_path(), error);
+		if (error) return "failed to create " + iconPath.parent_path().string() + ": " + error.message();
+
+		// Written beside it and renamed, so a half written icon is never served
+		auto writingPath = iconPath;
+		writingPath += ".writing";
+		{
+			std::ofstream file(writingPath, std::ios::binary | std::ios::trunc);
+			if (!file.write(compressed.data(), static_cast<std::streamsize>(compressed.size()))) return "failed to write " + writingPath.string();
+		}
+		std::filesystem::rename(writingPath, iconPath, error);
+		if (error) return "failed to move it to " + iconPath.string() + ": " + error.message();
+
+		return std::nullopt;
+	}
 }
 
 std::vector<std::string> UgcRenderer::RenderArguments(const std::string& modules, const std::string& clientPath, const std::string& outputPath, const std::string& configPath) {
 	// Rebuilt from the LOTs, so nothing but numbers from the database reaches cop2. cop2 doesn't mind their order.
 	auto lots = UgcModularKey::Lots(modules);
-	std::ranges::sort(lots);
-	const auto duplicates = std::ranges::unique(lots);
-	lots.erase(duplicates.begin(), duplicates.end());
-	if (lots.empty()) return {};
+	if (!lots || lots->empty()) return {};
+	std::ranges::sort(*lots);
 
 	std::string modulesArgument;
-	for (const auto lot : lots) {
+	for (const auto lot : *lots) {
 		if (!modulesArgument.empty()) modulesArgument += '+';
 		modulesArgument += "1:" + std::to_string(lot);
 	}
 
 	return { "render", "--modules", modulesArgument, "--client", clientPath, "--output", outputPath, "--config", configPath, "--replace" };
+}
+
+std::string UgcRenderer::QuoteWindowsArgument(const std::string& argument) {
+	// Backslashes are only special before a quote: there they are doubled, and a quote of the argument gets one more
+	std::string quoted = "\"";
+	size_t backslashes = 0;
+	for (const char c : argument) {
+		if (c == '\\') {
+			backslashes++;
+			continue;
+		}
+
+		if (c == '"') {
+			quoted.append(backslashes * 2 + 1, '\\');
+		} else {
+			quoted.append(backslashes, '\\');
+		}
+		quoted += c;
+		backslashes = 0;
+	}
+	// Before the closing quote
+	quoted.append(backslashes * 2, '\\');
+	quoted += '"';
+	return quoted;
 }
 
 bool UgcRenderer::Startup() {
@@ -405,10 +487,11 @@ bool UgcRenderer::Startup() {
 	g_ClientPath = FromConfig(clientPath);
 
 	g_OutputDir = UgcFileServer::OutputDir();
+	g_RenderingDir = g_OutputDir / "rendering";
 	std::error_code error;
-	std::filesystem::create_directories(g_OutputDir, error);
+	std::filesystem::create_directories(g_RenderingDir, error);
 	if (error) {
-		LOG("Failed to create %s, car and rocket icons will not be made: %s", g_OutputDir.string().c_str(), error.message().c_str());
+		LOG("Failed to create %s, car and rocket icons will not be made: %s", g_RenderingDir.string().c_str(), error.message().c_str());
 		return false;
 	}
 
@@ -431,12 +514,18 @@ bool UgcRenderer::Startup() {
 	return true;
 }
 
-void UgcRenderer::OnIconRequested(const LWOOBJID blueprintId) {
-	if (!g_Running) return;
+void UgcRenderer::OnIconRequested(const SystemAddress& world, const LWOOBJID blueprintId) {
+	if (!g_Running) {
+		SendIconResponse(world, blueprintId, false);
+		return;
+	}
 
 	// Only cars and rockets are made here
 	const auto build = Database::Get()->GetUgcBuild(blueprintId);
-	if (!build) return;
+	if (!build) {
+		SendIconResponse(world, blueprintId, false);
+		return;
+	}
 
 	auto combinationId = build->combinationId;
 	if (combinationId == 0) {
@@ -444,23 +533,43 @@ void UgcRenderer::OnIconRequested(const LWOOBJID blueprintId) {
 		combinationId = UgcModularKey::CombinationId(build->modules);
 		Database::Get()->SetModularBuildCombination(blueprintId, combinationId);
 	}
-	if (combinationId == UgcModularKey::NO_COMBINATION || g_Queued.contains(combinationId)) return;
+	if (combinationId == UgcModularKey::NO_COMBINATION) {
+		SendIconResponse(world, blueprintId, false);
+		return;
+	}
+
+	// Already being made: answered with the others
+	if (const auto waiting = g_Waiters.find(combinationId); waiting != g_Waiters.end()) {
+		if (waiting->second.size() >= MAX_WAITERS) {
+			SendIconResponse(world, blueprintId, false);
+			return;
+		}
+		waiting->second.push_back({ .world = world, .blueprintId = blueprintId });
+		return;
+	}
 
 	const auto now = Clock::now();
 	if (const auto failed = g_FailedUntil.find(combinationId); failed != g_FailedUntil.end()) {
-		if (now < failed->second) return;
+		if (now < failed->second) {
+			SendIconResponse(world, blueprintId, false);
+			return;
+		}
 		g_FailedUntil.erase(failed);
 	}
 
 	// Another build of the same modules may have had it made already
-	if (Database::Get()->GetUgcFileChecksum(blueprintId, "icon.dds")) return;
-
-	if (g_Queued.size() >= MAX_QUEUED) {
-		LOG("Too many icons are waiting to be made, not making the icon of build %llu", blueprintId);
+	if (Database::Get()->GetUgcFileChecksum(blueprintId, "icon.dds")) {
+		SendIconResponse(world, blueprintId, true);
 		return;
 	}
 
-	g_Queued.insert(combinationId);
+	if (g_Waiters.size() >= MAX_QUEUED) {
+		LOG("Too many icons are waiting to be made, not making the icon of build %llu", blueprintId);
+		SendIconResponse(world, blueprintId, false);
+		return;
+	}
+
+	g_Waiters[combinationId].push_back({ .world = world, .blueprintId = blueprintId });
 	{
 		std::scoped_lock lock(g_Mutex);
 		g_Jobs.push_back({ .combinationId = combinationId, .modules = build->modules });
@@ -480,14 +589,23 @@ void UgcRenderer::Update() {
 
 	const auto now = Clock::now();
 	for (const auto& result : results) {
-		g_Queued.erase(result.combinationId);
-		if (result.success) {
-			Database::Get()->SetUgcFileChecksum(IUgc::eFileOwner::COMBINATION, result.combinationId, "icon.dds", result.md5, result.size);
-			LOG_DEBUG("Made the icon of combination %llu: %s, %u bytes", result.combinationId, result.md5.c_str(), result.size);
-		} else {
-			g_FailedUntil[result.combinationId] = now + RETRY_FAILED_AFTER;
+		bool made = false;
+		if (!result.success) {
 			LOG("Failed to make the icon of combination %llu: %s", result.combinationId, result.error.c_str());
+		} else if (const auto error = StoreIcon(result.combinationId, result.icon)) {
+			LOG("Failed to store the icon of combination %llu: %s", result.combinationId, error->c_str());
+		} else {
+			const auto size = static_cast<uint32_t>(result.icon.size());
+			Database::Get()->SetUgcFileChecksum(IUgc::eFileOwner::COMBINATION, result.combinationId, "icon.dds", result.md5, size);
+			LOG_DEBUG("Made the icon of combination %llu: %s, %u bytes", result.combinationId, result.md5.c_str(), size);
+			made = true;
 		}
+		if (!made) g_FailedUntil[result.combinationId] = now + RETRY_FAILED_AFTER;
+
+		const auto waiting = g_Waiters.find(result.combinationId);
+		if (waiting == g_Waiters.end()) continue;
+		for (const auto& waiter : waiting->second) SendIconResponse(waiter.world, waiter.blueprintId, made);
+		g_Waiters.erase(waiting);
 	}
 }
 

@@ -97,5 +97,5 @@ std::optional<IUgc::FileChecksum> MySQLDatabase::GetUgcFileChecksum(const LWOOBJ
 
 void MySQLDatabase::SetUgcFileChecksum(const IUgc::eFileOwner owner, const LWOOBJID storageId, const std::string_view file, const std::string_view md5, const uint32_t size) {
 	ExecuteInsert("INSERT INTO ugc_file_checksums (kind, storage_id, file, md5, size) VALUES (?, ?, ?, ?, ?) "
-		"ON DUPLICATE KEY UPDATE md5 = VALUES(md5), size = VALUES(size);", static_cast<int32_t>(owner), storageId, file, md5, size);
+		"ON DUPLICATE KEY UPDATE md5 = ?, size = ?;", static_cast<int32_t>(owner), storageId, file, md5, size, md5, size);
 }

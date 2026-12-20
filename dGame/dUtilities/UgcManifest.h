@@ -14,14 +14,20 @@ namespace WorldPackets {
  * (BrickModels/UserMade/<id % 1000>/<id>.dds.sd0).
  *
  * The answer is the checksum stored in ugc_file_checksums by whatever made the icon. An icon not made yet is asked of the master
- * (UgcRenderer makes car and rocket icons on demand) and answered once it is made, with Update looking again every few seconds for a while.
+ * (UgcRenderer makes car and rocket icons on demand), which answers with UGC_ICON_RESPONSE once it is made or at once when it won't be.
  * Nothing is answered unless ugc_manifest is 1: a client that can't connect to its UGC server when downloading is logged out.
  * The other files (LXFML, NIF, HKX) are of placed models, which the client builds itself from the LXFML it is sent, so they are not answered.
  */
 namespace UgcManifest {
 	void OnRequest(const SystemAddress& sysAddr, const LWOOBJID blueprintId, const WorldPackets::eUgcResourceType resourceType);
 
-	// Answers the waiting requests whose icons have been made since and forgets the ones that waited too long
+	/**
+	 * The master's answer to the request for a blueprint's icon: the clients waiting for it are answered when it was made
+	 * @param made Whether the icon was made
+	 */
+	void OnIconResponse(const LWOOBJID blueprintId, const bool made);
+
+	// Forgets the requests the master never answered
 	void Update();
 
 	// The client left or went back to character select: its waiting requests are dropped

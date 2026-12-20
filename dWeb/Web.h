@@ -73,6 +73,14 @@ public:
 	void RegisterHTTPRoute(HTTPRoute route);
 	// Register a handler for the requests of a method whose paths no route matches exactly
 	void RegisterHTTPPathHandler(const eHTTPMethod method, HTTPPathHandler handler);
+	/**
+	 * Limits the connections of a server anyone can reach
+	 * @param maxConnections The most connections open at once, 0 for no limit. Any more are closed when accepted.
+	 * @param idleTimeoutMs How long a connection may send and receive nothing before it is closed, 0 to keep it open. WebSockets are kept open.
+	 */
+	void SetConnectionLimits(const uint32_t maxConnections, const uint64_t idleTimeoutMs);
+	// Whether GET /ws upgrades to a WebSocket, which it does unless turned off
+	void SetWebSocketsEnabled(const bool webSocketsEnabled);
 	// Register WebSocket event to be handled by the server
 	void RegisterWSEvent(WSEvent event);
 	// Register WebSocket subscription to be handled by the server

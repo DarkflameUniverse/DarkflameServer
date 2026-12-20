@@ -1,5 +1,6 @@
 #include "ModularBuildIdMigration.h"
 
+#include <exception>
 #include <optional>
 #include <string_view>
 
@@ -75,11 +76,22 @@ void ModularBuildIdMigration::Run() {
 		const auto builds = AssignIds(document, [&ids]() { return ids.Next(); });
 		if (builds.empty()) continue;
 
-		for (const auto& build : builds) Database::Get()->InsertUgcBuild(build.modules, build.id, characterId, UgcModularKey::CombinationId(build.modules));
+		// No transaction: the rows inserted are deleted again if the character can't be saved with their ids, so it's tried again next start
+		std::vector<LWOOBJID> inserted;
+		try {
+			for (const auto& build : builds) {
+				Database::Get()->InsertUgcBuild(build.modules, build.id, characterId, UgcModularKey::CombinationId(build.modules));
+				inserted.push_back(build.id);
+			}
 
-		tinyxml2::XMLPrinter printer(nullptr, true, 0);
-		document.Print(&printer);
-		Database::Get()->UpdateCharacterXml(characterId, printer.CStr());
+			tinyxml2::XMLPrinter printer(nullptr, true, 0);
+			document.Print(&printer);
+			Database::Get()->UpdateCharacterXml(characterId, printer.CStr());
+		} catch (const std::exception& exception) {
+			LOG("Failed to give the cars and rockets of character %llu a build id: %s", characterId, exception.what());
+			for (const auto id : inserted) Database::Get()->DeleteUgcBuild(id);
+			continue;
+		}
 		buildCount += static_cast<uint32_t>(builds.size());
 		characterCount++;
 	}

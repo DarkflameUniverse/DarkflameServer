@@ -505,7 +505,8 @@ namespace {
 	/**
 	 * Gives a car or rocket built before builds were recorded what a new build gets (see ModularBuildFinish and
 	 * ModularBuildIdMigration): a persistent id as its subkey, which the client asks for its icon with, and a
-	 * ugc_modular_build row with its modules. The next save keeps the subkey.
+	 * ugc_modular_build row with its modules. The world saves a player right after loading them, which keeps the subkey,
+	 * so a row is only left without its item if the world stops in between.
 	 */
 	void AssignModularBuildId(Item& item, const Character& character) {
 		if (item.GetSubKey() != LWOOBJID_EMPTY) return;

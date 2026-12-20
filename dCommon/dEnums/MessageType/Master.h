@@ -30,6 +30,9 @@ namespace MessageType {
 		NEW_SESSION_ALERT,
 
 		// A world was asked for the icon of a blueprint that has none: the master makes it if it can
-		UGC_ICON_REQUEST
+		UGC_ICON_REQUEST,
+
+		// The master's answer to UGC_ICON_REQUEST: whether the blueprint's icon was made
+		UGC_ICON_RESPONSE
 	};
 }

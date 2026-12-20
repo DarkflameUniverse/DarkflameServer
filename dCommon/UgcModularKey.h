@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,39 +20,40 @@ namespace UgcModularKey {
 
 	/**
 	 * The module LOTs of a ugc_modular_build.ldf_config, such as "1:4713+1:4714+1:4715"
-	 * @return The LOTs, without the ones that can't be read
+	 * @return The LOTs in their order, or nothing when any module can't be read. Empty items, such as after a trailing '+', are skipped.
 	 */
-	inline std::vector<LOT> Lots(const std::string_view ldf) {
+	inline std::optional<std::vector<LOT>> Lots(const std::string_view ldf) {
 		std::vector<LOT> lots;
 		size_t start = 0;
 		while (start <= ldf.size()) {
 			auto end = ldf.find('+', start);
 			if (end == std::string_view::npos) end = ldf.size();
 			auto item = ldf.substr(start, end - start);
+			start = end + 1;
+			if (item.empty()) continue;
 			if (const auto colon = item.find(':'); colon != std::string_view::npos) item.remove_prefix(colon + 1);
 
 			// At most 9 digits, so it fits in a LOT
 			const bool isLot = !item.empty() && item.size() <= 9 && std::ranges::all_of(item, [](const char c) { return c >= '0' && c <= '9'; });
-			if (isLot) {
-				LOT lot = 0;
-				for (const char c : item) lot = lot * 10 + (c - '0');
-				if (lot != 0) lots.push_back(lot);
-			}
-			start = end + 1;
+			if (!isLot) return std::nullopt;
+
+			LOT lot = 0;
+			for (const char c : item) lot = lot * 10 + (c - '0');
+			if (lot == 0) return std::nullopt;
+			lots.push_back(lot);
 		}
 
 		return lots;
 	}
 
-	// The sorted LOTs of a build's modules joined by '-', such as "4713-4714-4715". Empty when there are none.
+	// The sorted LOTs of a build's modules joined by '-', such as "4713-4714-4715". A module used twice is in it twice. Empty when they can't be read.
 	inline std::string Normalize(const std::string_view ldf) {
 		auto lots = Lots(ldf);
-		std::ranges::sort(lots);
-		const auto duplicates = std::ranges::unique(lots);
-		lots.erase(duplicates.begin(), duplicates.end());
+		if (!lots) return "";
+		std::ranges::sort(*lots);
 
 		std::string key;
-		for (const auto lot : lots) {
+		for (const auto lot : *lots) {
 			if (!key.empty()) key += '-';
 			key += std::to_string(lot);
 		}

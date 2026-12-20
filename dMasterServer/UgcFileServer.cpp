@@ -1,6 +1,8 @@
 #include "UgcFileServer.h"
 
+#include <chrono>
 #include <fstream>
+#include <map>
 #include <string>
 
 #include "BinaryPathFinder.h"
@@ -20,8 +22,38 @@ namespace {
 	constexpr size_t ID_DIGITS = 20;
 	// An icon is 16 KiB, anything this big is not one
 	constexpr std::uintmax_t MAX_FILE_SIZE = 4 * 1024 * 1024;
+	// Anyone can reach this server: a client downloads one icon at a time over one connection
+	constexpr uint32_t MAX_CONNECTIONS = 512;
+	constexpr uint64_t IDLE_TIMEOUT_MS = 30 * 1000;
+
+	// Where blueprints' icons are, so repeated downloads don't each ask the database.
+	// Icons that aren't made yet are looked up again soon, since they may be made at any time.
+	constexpr auto FOUND_LIFETIME = std::chrono::minutes(10);
+	constexpr auto NOT_FOUND_LIFETIME = std::chrono::seconds(10);
+	constexpr size_t MAX_CACHED = 8192;
+
+	struct CachedIcon {
+		std::optional<IUgc::FileChecksum> checksum;
+		std::chrono::steady_clock::time_point expires{};
+	};
 
 	std::filesystem::path g_OutputDir;
+	std::map<LWOOBJID, CachedIcon> g_IconCache;
+
+	std::optional<IUgc::FileChecksum> FindIcon(const LWOOBJID blueprintId) {
+		const auto now = std::chrono::steady_clock::now();
+		if (const auto cached = g_IconCache.find(blueprintId); cached != g_IconCache.end() && now < cached->second.expires) return cached->second.checksum;
+
+		if (g_IconCache.size() >= MAX_CACHED) {
+			std::erase_if(g_IconCache, [now](const auto& entry) { return now >= entry.second.expires; });
+			if (g_IconCache.size() >= MAX_CACHED) g_IconCache.clear();
+		}
+
+		auto checksum = Database::Get()->GetUgcFileChecksum(blueprintId, "icon.dds");
+		const auto lifetime = checksum ? std::chrono::steady_clock::duration(FOUND_LIFETIME) : std::chrono::steady_clock::duration(NOT_FOUND_LIFETIME);
+		g_IconCache[blueprintId] = { .checksum = checksum, .expires = now + lifetime };
+		return checksum;
+	}
 
 	bool IsDigits(const std::string_view text) {
 		return !text.empty() && std::ranges::all_of(text, [](const char c) { return c >= '0' && c <= '9'; });
@@ -43,7 +75,7 @@ namespace {
 			return true;
 		}
 
-		const auto checksum = Database::Get()->GetUgcFileChecksum(request->blueprintId, "icon.dds");
+		const auto checksum = FindIcon(request->blueprintId);
 		if (!checksum) {
 			LOG_DEBUG("UGC download %.*s: blueprint %llu has no icon", static_cast<int>(uri.size()), uri.data(), request->blueprintId);
 			Reply(reply, eHTTPStatusCode::NOT_FOUND);
@@ -121,6 +153,9 @@ bool UgcFileServer::Startup() {
 	if (ip.empty()) ip = "0.0.0.0";
 	if (!Game::web.Startup(ip, port)) return false;
 
+	// Nothing but downloads is served to the internet
+	Game::web.SetConnectionLimits(MAX_CONNECTIONS, IDLE_TIMEOUT_MS);
+	Game::web.SetWebSocketsEnabled(false);
 	Game::web.RegisterHTTPPathHandler(eHTTPMethod::GET, HandleDownload);
 	LOG("Serving UGC icons from %s", g_OutputDir.string().c_str());
 	return true;
