@@ -1,0 +1,127 @@
+#include "UgcFileServer.h"
+
+#include <fstream>
+#include <string>
+
+#include "BinaryPathFinder.h"
+#include "Database.h"
+#include "dConfig.h"
+#include "eHTTPMethod.h"
+#include "eHTTPStatusCode.h"
+#include "Game.h"
+#include "GeneralUtils.h"
+#include "Logger.h"
+#include "Web.h"
+
+namespace {
+	constexpr std::string_view USER_MADE_FOLDER = "/brickmodels/usermade/";
+	constexpr std::string_view SD0_EXTENSION = ".sd0";
+	constexpr size_t BUCKET_DIGITS = 3;
+	constexpr size_t ID_DIGITS = 20;
+	// An icon is 16 KiB, anything this big is not one
+	constexpr std::uintmax_t MAX_FILE_SIZE = 4 * 1024 * 1024;
+
+	std::filesystem::path g_OutputDir;
+
+	bool IsDigits(const std::string_view text) {
+		return !text.empty() && std::ranges::all_of(text, [](const char c) { return c >= '0' && c <= '9'; });
+	}
+
+	void Reply(HTTPReply& reply, const eHTTPStatusCode status, std::string message = "") {
+		reply.status = status;
+		reply.message = std::move(message);
+		reply.contentType = "application/octet-stream";
+	}
+
+	bool HandleDownload(HTTPReply& reply, const std::string_view uri) {
+		const auto request = UgcFileServer::ParseRequest(uri);
+		if (!request) return false;
+
+		if (request->extension != "dds") {
+			LOG_DEBUG("UGC download %.*s: only icons are served", static_cast<int>(uri.size()), uri.data());
+			Reply(reply, eHTTPStatusCode::NOT_FOUND);
+			return true;
+		}
+
+		const auto checksum = Database::Get()->GetUgcFileChecksum(request->blueprintId, "icon.dds");
+		if (!checksum) {
+			LOG_DEBUG("UGC download %.*s: blueprint %llu has no icon", static_cast<int>(uri.size()), uri.data(), request->blueprintId);
+			Reply(reply, eHTTPStatusCode::NOT_FOUND);
+			return true;
+		}
+
+		const auto path = UgcFileServer::IconPath(g_OutputDir, checksum->owner == IUgc::eFileOwner::COMBINATION, checksum->storageId);
+		std::error_code error;
+		const auto size = std::filesystem::file_size(path, error);
+		if (error || size > MAX_FILE_SIZE) {
+			LOG("The icon of blueprint %llu is not at %s", request->blueprintId, path.string().c_str());
+			Reply(reply, eHTTPStatusCode::NOT_FOUND);
+			return true;
+		}
+
+		std::ifstream file(path, std::ios::binary);
+		std::string data(size, '\0');
+		if (!file.read(data.data(), static_cast<std::streamsize>(data.size()))) {
+			LOG("Failed to read the icon of blueprint %llu from %s", request->blueprintId, path.string().c_str());
+			Reply(reply, eHTTPStatusCode::NOT_FOUND);
+			return true;
+		}
+
+		LOG_DEBUG("UGC download %.*s: sent %zu bytes", static_cast<int>(uri.size()), uri.data(), data.size());
+		Reply(reply, eHTTPStatusCode::OK, std::move(data));
+		return true;
+	}
+}
+
+std::optional<UgcFileServer::Request> UgcFileServer::ParseRequest(const std::string_view uri) {
+	// Whatever folder UGCSERVERDIR names comes before this
+	const auto folder = uri.find(USER_MADE_FOLDER);
+	if (folder == std::string_view::npos) return std::nullopt;
+
+	auto rest = uri.substr(folder + USER_MADE_FOLDER.size());
+	if (!rest.ends_with(SD0_EXTENSION)) return std::nullopt;
+	rest.remove_suffix(SD0_EXTENSION.size());
+
+	// <bucket>/<id>.<extension>
+	const auto slash = rest.find('/');
+	if (slash != BUCKET_DIGITS) return std::nullopt;
+	const auto bucketText = rest.substr(0, slash);
+	const auto fileName = rest.substr(slash + 1);
+	const auto dot = fileName.find('.');
+	if (dot != ID_DIGITS) return std::nullopt;
+	const auto idText = fileName.substr(0, dot);
+	const auto extension = fileName.substr(dot + 1);
+	if (!IsDigits(bucketText) || !IsDigits(idText)) return std::nullopt;
+	if (extension != "lxfml" && extension != "nif" && extension != "hkx" && extension != "dds") return std::nullopt;
+
+	const auto bucket = GeneralUtils::TryParse<uint32_t>(bucketText);
+	const auto id = GeneralUtils::TryParse<LWOOBJID>(idText);
+	if (!bucket || !id || *id <= 0 || *id % 1000 != *bucket) return std::nullopt;
+
+	return Request{ .blueprintId = *id, .extension = extension };
+}
+
+std::filesystem::path UgcFileServer::IconPath(const std::filesystem::path& outputDir, const bool isCombination, const LWOOBJID storageId) {
+	return outputDir / (isCombination ? "modular" : "models") / std::to_string(storageId % 1000) / std::to_string(storageId) / "icon.dds.sd0";
+}
+
+std::filesystem::path UgcFileServer::OutputDir() {
+	std::filesystem::path outputDir = Game::config->GetValue("ugc_output_dir");
+	if (outputDir.empty()) outputDir = "ugc";
+	return outputDir.is_absolute() ? outputDir : BinaryPathFinder::GetBinaryDir() / outputDir;
+}
+
+bool UgcFileServer::Startup() {
+	const auto port = GeneralUtils::TryParse<uint16_t>(Game::config->GetValue("ugc_http_port")).value_or(0);
+	if (port == 0) return false;
+
+	g_OutputDir = OutputDir();
+
+	auto ip = Game::config->GetValue("ugc_http_ip");
+	if (ip.empty()) ip = "0.0.0.0";
+	if (!Game::web.Startup(ip, port)) return false;
+
+	Game::web.RegisterHTTPPathHandler(eHTTPMethod::GET, HandleDownload);
+	LOG("Serving UGC icons from %s", g_OutputDir.string().c_str());
+	return true;
+}

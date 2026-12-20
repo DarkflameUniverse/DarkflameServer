@@ -1,6 +1,8 @@
 set(DMASTERSERVER_SOURCES
 	"InstanceManager.cpp"
 	"Start.cpp"
+	"UgcFileServer.cpp"
+	"UgcRenderer.cpp"
 )
 
 add_library(dMasterServer ${DMASTERSERVER_SOURCES})
@@ -11,7 +13,7 @@ target_include_directories(dMasterServer PUBLIC "."
 	${PROJECT_SOURCE_DIR}/dServer/ # BinaryPathFinder.h
 )
 
-target_link_libraries(dMasterServer ${COMMON_LIBRARIES})
+target_link_libraries(dMasterServer ${COMMON_LIBRARIES} dWeb MD5)
 target_link_libraries(MasterServer ${COMMON_LIBRARIES} bcrypt dMasterServer dServer)
 
 if(WIN32)

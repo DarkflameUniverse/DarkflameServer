@@ -42,6 +42,9 @@
 #include "CDZoneTableTable.h"
 #include "eGameMasterLevel.h"
 #include "StringifiedEnum.h"
+#include "UgcFileServer.h"
+#include "UgcRenderer.h"
+#include "Web.h"
 
 #ifdef DARKFLAME_PLATFORM_UNIX
 
@@ -371,6 +374,9 @@ int main(int argc, char** argv) {
 	//Create additional objects here:
 	Game::im = new InstanceManager(Game::server->GetIP());
 
+	UgcFileServer::Startup();
+	UgcRenderer::Startup();
+
 	//Get CDClient initial information
 	try {
 		CDClientManager::LoadValuesFromDatabase();
@@ -406,6 +412,10 @@ int main(int argc, char** argv) {
 
 		//Check for packets here:
 		HandlePackets();
+
+		// The master's frames are timed below, so this doesn't wait for requests
+		if (Game::web.IsEnabled()) Game::web.ReceiveRequests(0);
+		UgcRenderer::Update();
 
 		//Push our log every 15s:
 		if (framesSinceLastFlush >= logFlushTime) {
@@ -806,6 +816,17 @@ void HandlePacket(Packet* packet) {
 			break;
 		}
 
+		case MessageType::Master::UGC_ICON_REQUEST: {
+			CINSTREAM_SKIP_HEADER;
+			LWOOBJID blueprintId{};
+			if (!inStream.Read(blueprintId)) {
+				LOG("Failed to read UGC_ICON_REQUEST");
+				break;
+			}
+			UgcRenderer::OnIconRequested(blueprintId);
+			break;
+		}
+
 		case MessageType::Master::PREP_ZONE: {
 			CINSTREAM_SKIP_HEADER;
 
@@ -939,6 +960,9 @@ int ShutdownSequence(int32_t signal) {
 }
 
 int32_t FinalizeShutdown(int32_t signal) {
+	// Before anything it uses is deleted
+	UgcRenderer::Shutdown();
+
 	//Delete our objects here:
 	Database::Destroy(g_ServiceName);
 	if (Game::config) delete Game::config;

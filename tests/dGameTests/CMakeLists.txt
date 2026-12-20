@@ -1,5 +1,9 @@
 set(DGAMETEST_SOURCES
 	"GameDependencies.cpp"
+	"ModularBuildIdMigrationTests.cpp"
+	"UgcFileServerTests.cpp"
+	"UgcRendererTests.cpp"
+	"UgcManifestPacketTests.cpp"
 )
 
 add_subdirectory(dComponentsTests)
@@ -25,7 +29,7 @@ if(APPLE)
 endif()
 
 target_link_libraries(dGameTests ${COMMON_LIBRARIES} GTest::gtest_main
-	dGame dScripts dPhysics Detour Recast tinyxml2 dWorldServer dZoneManager dChatFilter dNavigation)
+	dGame dScripts dPhysics Detour Recast tinyxml2 dWorldServer dZoneManager dChatFilter dNavigation dMasterServer)
 
 # Discover the tests
 gtest_discover_tests(dGameTests)

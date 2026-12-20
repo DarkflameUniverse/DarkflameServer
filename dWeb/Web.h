@@ -3,6 +3,7 @@
 
 #include <functional>
 #include <string>
+#include <string_view>
 #include <optional>
 #include "mongoose.h"
 #include "json_fwd.hpp"
@@ -24,7 +25,13 @@ typedef struct mg_mgr mg_mgr;
 struct HTTPReply {
 	eHTTPStatusCode status = eHTTPStatusCode::NOT_FOUND;
 	std::string message = "{\"error\":\"Not Found\"}";
+	// Anything but JSON is sent as it is, so message may hold binary data
+	std::string contentType = "application/json";
 };
+
+// Handles requests whose paths no route matches exactly, such as paths with ids in them.
+// Returns false when the path is not one it handles.
+using HTTPPathHandler = std::function<bool(HTTPReply&, std::string_view uri)>;
 
 // HTTP route structure
 // This structure is used to register HTTP routes
@@ -57,13 +64,15 @@ public:
 	Web();
 	// Destructor
 	~Web();
-	// Handle incoming messages
-	void ReceiveRequests();
+	// Handle incoming messages, waiting at most timeoutMs for one
+	void ReceiveRequests(const int32_t timeoutMs = 15);
 	// Start the web server
 	// Returns true if the server started successfully
 	bool Startup(const std::string& listen_ip, const uint32_t listen_port);
 	// Register HTTP route to be handled by the server
 	void RegisterHTTPRoute(HTTPRoute route);
+	// Register a handler for the requests of a method whose paths no route matches exactly
+	void RegisterHTTPPathHandler(const eHTTPMethod method, HTTPPathHandler handler);
 	// Register WebSocket event to be handled by the server
 	void RegisterWSEvent(WSEvent event);
 	// Register WebSocket subscription to be handled by the server

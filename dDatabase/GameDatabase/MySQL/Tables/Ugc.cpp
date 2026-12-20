@@ -80,3 +80,22 @@ std::optional<IUgc::Model> MySQLDatabase::GetUgcModel(const LWOOBJID ugcId) {
 
 	return toReturn;
 }
+
+std::optional<IUgc::FileChecksum> MySQLDatabase::GetUgcFileChecksum(const LWOOBJID blueprintId, const std::string_view file) {
+	auto result = ExecuteSelect("SELECT kind, storage_id, md5, size FROM ugc_file_checksums WHERE kind = 0 AND storage_id = ? AND file = ? "
+		"UNION ALL SELECT f.kind, f.storage_id, f.md5, f.size FROM ugc_modular_build AS b JOIN ugc_file_checksums AS f ON f.kind = 1 AND f.storage_id = b.combination_id AND f.file = ? "
+		"WHERE b.ugc_id = ? AND b.combination_id != 0 LIMIT 1;", blueprintId, file, file, blueprintId);
+	if (!result->next()) return std::nullopt;
+
+	return IUgc::FileChecksum{
+		.md5 = result->getString("md5").c_str(),
+		.size = result->getUInt("size"),
+		.owner = static_cast<IUgc::eFileOwner>(result->getInt("kind")),
+		.storageId = result->getInt64("storage_id")
+	};
+}
+
+void MySQLDatabase::SetUgcFileChecksum(const IUgc::eFileOwner owner, const LWOOBJID storageId, const std::string_view file, const std::string_view md5, const uint32_t size) {
+	ExecuteInsert("INSERT INTO ugc_file_checksums (kind, storage_id, file, md5, size) VALUES (?, ?, ?, ?, ?) "
+		"ON DUPLICATE KEY UPDATE md5 = VALUES(md5), size = VALUES(size);", static_cast<int32_t>(owner), storageId, file, md5, size);
+}

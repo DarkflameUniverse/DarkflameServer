@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 class ICharXml {
 public:
@@ -15,6 +16,9 @@ public:
 
 	// Insert the character xml for the given character id.
 	virtual void InsertCharacterXml(const LWOOBJID characterId, const std::string_view lxfml) = 0;
+
+	// Get the ids of the characters whose xml contains the given text.
+	virtual std::vector<LWOOBJID> GetCharacterIdsWithXmlContaining(const std::string_view text) = 0;
 };
 
 #endif  //!__ICHARXML__H__

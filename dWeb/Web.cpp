@@ -6,6 +6,7 @@
 #include "eHTTPMethod.h"
 #include "GeneralUtils.h"
 #include "JSONUtils.h"
+#include <algorithm>
 #include <ranges>
 
 namespace Game {
@@ -18,6 +19,7 @@ namespace {
 	const std::string wsUnsubscribed = "{\"status\":\"unsubscribed\"}";
 	std::map<std::pair<eHTTPMethod, std::string>, HTTPRoute> g_HTTPRoutes;
 	std::map<std::string, WSEvent> g_WSEvents;
+	std::vector<std::pair<eHTTPMethod, HTTPPathHandler>> g_HTTPPathHandlers;
 	std::vector<std::string> g_WSSubscriptions;
 }
 
@@ -31,7 +33,7 @@ bool ValidateAuthentication(const mg_http_message* http_msg) {
 }
 
 void HandleHTTPMessage(mg_connection* connection, const mg_http_message* http_msg) {
-	if (g_HTTPRoutes.empty()) return;
+	if (g_HTTPRoutes.empty() && g_HTTPPathHandlers.empty()) return;
 
 	HTTPReply reply;
 	
@@ -66,12 +68,26 @@ void HandleHTTPMessage(mg_connection* connection, const mg_http_message* http_ms
 			const auto& [_, route] = *routeItr;
 			route.handle(reply, body);
 		} else {
-			reply.status = eHTTPStatusCode::NOT_FOUND;
-			reply.message = "{\"error\":\"Not Found\"}";
+			const auto handled = std::ranges::any_of(g_HTTPPathHandlers, [&](const auto& pathHandler) {
+				return pathHandler.first == method && pathHandler.second(reply, uri);
+			});
+			if (!handled) {
+				reply.status = eHTTPStatusCode::NOT_FOUND;
+				reply.message = "{\"error\":\"Not Found\"}";
+			}
 		}
 	} else {
 		reply.status = eHTTPStatusCode::UNAUTHORIZED;
 		reply.message = "{\"error\":\"Unauthorized\"}";
+	}
+	if (reply.contentType != "application/json") {
+		// mongoose's printf has no %zu
+		mg_printf(connection, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %llu\r\n\r\n",
+			static_cast<int>(reply.status), reply.status == eHTTPStatusCode::OK ? "OK" : "Error", reply.contentType.c_str(), static_cast<uint64_t>(reply.message.size()));
+		mg_send(connection, reply.message.data(), reply.message.size());
+		// Mark the response done like mg_http_reply does, or mongoose never reads the next request on a kept-alive connection
+		connection->is_resp = 0;
+		return;
 	}
 	mg_http_reply(connection, static_cast<int>(reply.status), jsonContentType, reply.message.c_str());
 }
@@ -203,6 +219,15 @@ void Web::RegisterHTTPRoute(HTTPRoute route) {
 	}
 }
 
+void Web::RegisterHTTPPathHandler(const eHTTPMethod method, HTTPPathHandler handler) {
+	if (!Game::web.enabled) {
+		LOG_DEBUG("Failed to register an HTTP path handler: web server not enabled");
+		return;
+	}
+
+	g_HTTPPathHandlers.emplace_back(method, std::move(handler));
+}
+
 void Web::RegisterWSEvent(WSEvent event) {
 	if (!Game::web.enabled) {
 		LOG_DEBUG("Failed to register WS event %s: web server not enabled", event.name.c_str());
@@ -277,8 +302,8 @@ bool Web::Startup(const std::string& listen_ip, const uint32_t listen_port) {
 	return true;
 }
 
-void Web::ReceiveRequests() {
-	mg_mgr_poll(&mgr, 15);
+void Web::ReceiveRequests(const int32_t timeoutMs) {
+	mg_mgr_poll(&mgr, timeoutMs);
 }
 
 void Web::SendWSMessage(const std::string subscription, json& data) {

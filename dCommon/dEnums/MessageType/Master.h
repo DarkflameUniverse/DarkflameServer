@@ -27,6 +27,9 @@ namespace MessageType {
 		AFFIRM_TRANSFER_REQUEST,
 		AFFIRM_TRANSFER_RESPONSE,
 
-		NEW_SESSION_ALERT
+		NEW_SESSION_ALERT,
+
+		// A world was asked for the icon of a blueprint that has none: the master makes it if it can
+		UGC_ICON_REQUEST
 	};
 }
