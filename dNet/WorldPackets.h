@@ -42,14 +42,15 @@ namespace WorldPackets {
 		eUgcResourceType resourceType{};
 	};
 
-	// Client -> world, for every UGC file download that didn't end with HTTP status 200.
-	// The client logs itself out when the downloads keep failing to connect.
+	// Client -> world, each time the client finishes loading a UGC file without downloading it with HTTP status 200
+	// (FinishResourceRequest), including when it loads a copy it already has, which it reports as status 0.
+	// The client logs itself out when a download fails to connect.
 	struct UgcDownloadFailed {
 		bool Deserialize(RakNet::BitStream& bitStream);
 
 		uint32_t resourceType{}; // eUgcResourceType, as a uint32_t
 		LWOOBJID blueprintId{};
-		uint32_t statusCode{}; // 0 when it couldn't connect
+		uint32_t statusCode{}; // The HTTP status, or 0 when nothing was downloaded or it couldn't connect
 		LWOOBJID characterId{};
 	};
 

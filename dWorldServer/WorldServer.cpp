@@ -1661,9 +1661,12 @@ void HandlePacket(Packet* packet) {
 			return;
 		}
 
+		// Status 0 is sent each time the client loads a UGC file it already has, such as when an item's icon is shown again,
+		// and also when it couldn't connect, which logs the player out. Neither tells anything worth logging.
+		if (failed.statusCode == 0) break;
+
 		// Nothing is sent back: the client uses the file it has, or goes without
-		LOG_DEBUG("Account %u failed to download file type %u of blueprint %llu: HTTP status %u%s", user->GetAccountID(), failed.resourceType, failed.blueprintId,
-			failed.statusCode, failed.statusCode == 0 ? " (could not connect to its UGCSERVERIP and UGCSERVERPORT)" : "");
+		LOG_DEBUG("Account %u failed to download file type %u of blueprint %llu: HTTP status %u", user->GetAccountID(), failed.resourceType, failed.blueprintId, failed.statusCode);
 		break;
 	}
 
