@@ -9,7 +9,7 @@
 
 /**
  * Serves the UGC files the game client downloads when its UGCUSE3DSERVICES is off (its default), over HTTP on
- * ugc_http_port. The client asks its world for a file's MD5 and size (UgcManifest), then downloads
+ * ugc_http_port (2008 unless set). The client asks its world for a file's MD5 and size (UgcManifest), then downloads
  * <UGCSERVERDIR>/BrickModels/UserMade/<id % 1000, 3 digits>/<id, 20 digits>.<ext>.sd0 from UGCSERVERIP and UGCSERVERPORT.
  *
  * Only icons (dds) are served. A blueprint's icon is found through ugc_file_checksums: a player model's is stored at
@@ -42,6 +42,6 @@ namespace UgcFileServer {
 	// The ugc_output_dir folder, relative to the server binaries unless absolute
 	std::filesystem::path OutputDir();
 
-	// Starts the HTTP server when ugc_http_port is set. Returns whether it is running.
+	// Starts the HTTP server unless ugc_http_port is 0. Returns whether it is running.
 	bool Startup();
 };

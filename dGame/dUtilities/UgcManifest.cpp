@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <map>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "Game.h"
 #include "Logger.h"
 #include "MessageType/Master.h"
+#include "TokenBucket.h"
 #include "WorldPackets.h"
 
 namespace {
@@ -25,6 +27,10 @@ namespace {
 	constexpr auto MAX_WAIT = std::chrono::minutes(15);
 	constexpr size_t MAX_WAITING = 4096;
 	constexpr size_t MAX_WAITING_PER_CLIENT = 256;
+
+	// How many icons a client may ask for at once, and how fast once it has. A client asks once for each build and model it sees.
+	constexpr float REQUEST_BURST = 1024.0f;
+	constexpr float REQUESTS_PER_SECOND = 32.0f;
 
 	constexpr std::string_view ICON_FILE = "icon.dds";
 
@@ -36,6 +42,8 @@ namespace {
 
 	std::vector<Waiting> g_Waiting;
 	std::chrono::steady_clock::time_point g_NextExpiry{};
+	// Only of clients with a user, which are forgotten when they disconnect
+	std::map<SystemAddress, TokenBucket> g_RequestLimits;
 
 	bool IsManifestOn() {
 		return Game::config && Game::config->GetValue("ugc_manifest") == "1";
@@ -85,6 +93,15 @@ namespace {
 
 void UgcManifest::OnRequest(const SystemAddress& sysAddr, const LWOOBJID blueprintId, const WorldPackets::eUgcResourceType resourceType) {
 	if (sysAddr == UNASSIGNED_SYSTEM_ADDRESS || !IsManifestOn() || resourceType != WorldPackets::eUgcResourceType::DDS) return;
+
+	// Before anything is looked up. Every client gets the same limit, so each request is just dropped past it.
+	const auto now = TokenBucket::Clock::now();
+	auto limit = g_RequestLimits.find(sysAddr);
+	if (limit == g_RequestLimits.end()) limit = g_RequestLimits.emplace(sysAddr, TokenBucket(REQUEST_BURST, REQUESTS_PER_SECOND, now)).first;
+	if (!limit->second.TryTake(now)) {
+		LOG_DEBUG("%s asks for too many icons, not answering it for blueprint %llu", sysAddr.ToString(), blueprintId);
+		return;
+	}
 
 	// Already waiting: answered when the master answers
 	const auto isSame = [&sysAddr, blueprintId](const Waiting& waiting) { return waiting.sysAddr == sysAddr && waiting.blueprintId == blueprintId; };
@@ -144,4 +161,5 @@ void UgcManifest::Update() {
 
 void UgcManifest::OnDisconnect(const SystemAddress& sysAddr) {
 	std::erase_if(g_Waiting, [&sysAddr](const Waiting& waiting) { return waiting.sysAddr == sysAddr; });
+	g_RequestLimits.erase(sysAddr);
 }

@@ -22,9 +22,20 @@ namespace {
 	constexpr size_t ID_DIGITS = 20;
 	// An icon is 16 KiB, anything this big is not one
 	constexpr std::uintmax_t MAX_FILE_SIZE = 4 * 1024 * 1024;
-	// Anyone can reach this server: a client downloads one icon at a time over one connection
-	constexpr uint32_t MAX_CONNECTIONS = 512;
-	constexpr uint64_t IDLE_TIMEOUT_MS = 30 * 1000;
+	// Used when masterconfig.ini doesn't set them
+	constexpr uint16_t DEFAULT_PORT = 2008;
+	constexpr const char* DEFAULT_IP = "0.0.0.0";
+	constexpr const char* DEFAULT_OUTPUT_DIR = "ugc";
+	// Anyone can reach this server: a client downloads one icon at a time over one connection,
+	// and its request is a single GET. Several players may share an address, each downloading the icons they lack once.
+	constexpr WebConnectionLimits LIMITS{
+		.maxConnections = 512,
+		.maxConnectionsPerAddress = 32,
+		.idleTimeoutMs = 30 * 1000,
+		.maxRequestSize = 16 * 1024,
+		.requestBurstPerAddress = 2048,
+		.requestsPerSecondPerAddress = 64
+	};
 
 	// Where blueprints' icons are, so repeated downloads don't each ask the database.
 	// Icons that aren't made yet are looked up again soon, since they may be made at any time.
@@ -138,23 +149,22 @@ std::filesystem::path UgcFileServer::IconPath(const std::filesystem::path& outpu
 }
 
 std::filesystem::path UgcFileServer::OutputDir() {
-	std::filesystem::path outputDir = Game::config->GetValue("ugc_output_dir");
-	if (outputDir.empty()) outputDir = "ugc";
+	const std::filesystem::path outputDir = Game::config->GetValue("ugc_output_dir", DEFAULT_OUTPUT_DIR);
 	return outputDir.is_absolute() ? outputDir : BinaryPathFinder::GetBinaryDir() / outputDir;
 }
 
 bool UgcFileServer::Startup() {
-	const auto port = GeneralUtils::TryParse<uint16_t>(Game::config->GetValue("ugc_http_port")).value_or(0);
+	// Only 0 turns it off
+	const auto port = Game::config->GetValue<uint16_t>("ugc_http_port", DEFAULT_PORT);
 	if (port == 0) return false;
 
 	g_OutputDir = OutputDir();
 
-	auto ip = Game::config->GetValue("ugc_http_ip");
-	if (ip.empty()) ip = "0.0.0.0";
+	const auto ip = Game::config->GetValue("ugc_http_ip", DEFAULT_IP);
 	if (!Game::web.Startup(ip, port)) return false;
 
 	// Nothing but downloads is served to the internet
-	Game::web.SetConnectionLimits(MAX_CONNECTIONS, IDLE_TIMEOUT_MS);
+	Game::web.SetConnectionLimits(LIMITS);
 	Game::web.SetWebSocketsEnabled(false);
 	Game::web.RegisterHTTPPathHandler(eHTTPMethod::GET, HandleDownload);
 	LOG("Serving UGC icons from %s", g_OutputDir.string().c_str());

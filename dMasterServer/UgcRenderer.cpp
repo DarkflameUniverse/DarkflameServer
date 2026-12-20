@@ -49,13 +49,13 @@ namespace {
 	using Clock = std::chrono::steady_clock;
 
 	constexpr auto RETRY_FAILED_AFTER = std::chrono::hours(1);
-	// Combinations waiting to be made at most. An icon takes cop2 about a tenth of a second.
+	// Combinations waiting to be made at most. An icon takes about a tenth of a second.
 	constexpr size_t MAX_QUEUED = 256;
 	// Requests waiting for one combination at most. Each world asks once per blueprint.
 	constexpr size_t MAX_WAITERS = 1024;
 	constexpr auto RENDER_TIMEOUT = std::chrono::seconds(60);
 	constexpr uint32_t DEFAULT_THREADS = 2;
-	// cop2's report is kept to say why a render failed
+	// The renderer's report is kept to say why a render failed
 	constexpr size_t MAX_PROCESS_OUTPUT = 16 * 1024;
 	constexpr std::uintmax_t MAX_ICON_SIZE = 4 * 1024 * 1024;
 	constexpr std::string_view DDS_MAGIC = "DDS ";
@@ -89,7 +89,7 @@ namespace {
 	std::filesystem::path g_RendererPath;
 	std::filesystem::path g_ClientPath;
 	std::filesystem::path g_OutputDir;
-	// Where cop2 renders, so a combination's folder is only made once its icon is
+	// Where the renderer renders, so a combination's folder is only made once its icon is
 	std::filesystem::path g_RenderingDir;
 	std::filesystem::path g_ConfigPath;
 
@@ -144,7 +144,7 @@ namespace {
 		}
 		SetHandleInformation(readPipe, HANDLE_FLAG_INHERIT, 0);
 
-		// cop2 inherits its output and nothing else of the master's, such as its sockets
+		// The renderer inherits its output and nothing else of the master's, such as its sockets
 		SIZE_T attributeListSize = 0;
 		InitializeProcThreadAttributeList(nullptr, 1, 0, &attributeListSize);
 		std::vector<uint8_t> attributeListBuffer(attributeListSize);
@@ -166,8 +166,9 @@ namespace {
 		startup.StartupInfo.hStdError = writePipe;
 		startup.lpAttributeList = attributeList;
 		PROCESS_INFORMATION process{};
+		// Started suspended, so it is in its job before it can start anything
 		const bool started = hasHandleList && CreateProcessA(arguments.front().c_str(), commandLine.data(), nullptr, nullptr, TRUE,
-			CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr, &startup.StartupInfo, &process);
+			CREATE_NO_WINDOW | CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr, &startup.StartupInfo, &process);
 		DeleteProcThreadAttributeList(attributeList);
 		CloseHandle(writePipe);
 		if (!started) {
@@ -176,12 +177,30 @@ namespace {
 			return result;
 		}
 
+		// Its job holds it and anything it starts, so they are stopped together, as its process group is on Linux.
+		// Closing the job stops whatever is left in it.
+		HANDLE job = CreateJobObjectA(nullptr, nullptr);
+		JOBOBJECT_EXTENDED_LIMIT_INFORMATION jobLimits{};
+		jobLimits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+		if (!job || !SetInformationJobObject(job, JobObjectExtendedLimitInformation, &jobLimits, sizeof(jobLimits))
+			|| !AssignProcessToJobObject(job, process.hProcess)) {
+			TerminateProcess(process.hProcess, 1);
+			WaitForSingleObject(process.hProcess, INFINITE);
+			if (job) CloseHandle(job);
+			CloseHandle(readPipe);
+			CloseHandle(process.hProcess);
+			CloseHandle(process.hThread);
+			result.output = "failed to put " + arguments.front() + " in a job";
+			return result;
+		}
+		ResumeThread(process.hThread);
+
 		const auto deadline = Clock::now() + RENDER_TIMEOUT;
 		char buffer[4096]{};
 		while (true) {
 			// Checked first, so output that never stops can't keep it running
 			if (g_Stop || Clock::now() >= deadline) {
-				TerminateProcess(process.hProcess, 1);
+				TerminateJobObject(job, 1);
 				WaitForSingleObject(process.hProcess, INFINITE);
 				break;
 			}
@@ -207,6 +226,7 @@ namespace {
 			}
 		}
 
+		CloseHandle(job);
 		CloseHandle(readPipe);
 		CloseHandle(process.hProcess);
 		CloseHandle(process.hThread);
@@ -270,7 +290,7 @@ namespace {
 		char buffer[4096]{};
 		bool killed = false;
 		const auto killGroup = [pid, &killed]() {
-			// The group, never the pid alone: cop2 may have exited and been reaped, and its pid reused.
+			// The group, never the pid alone: the renderer may have exited and been reaped, and its pid reused.
 			// A group's id isn't reused while any process is in it, and once none is this finds nothing.
 			kill(-pid, SIGKILL);
 			killed = true;
@@ -320,7 +340,7 @@ namespace {
 		return output.substr(start == std::string::npos ? 0 : start + 1, end - (start == std::string::npos ? 0 : start + 1) + 1);
 	}
 
-	// Runs cop2 to render a combination's icon to renderedPath and reads it back. Worker thread: nothing here logs.
+	// Runs the renderer to render a combination's icon to renderedPath and reads it back. Worker thread: nothing here logs.
 	void RenderTo(const Job& job, const std::filesystem::path& renderedPath, Result& result) {
 		auto arguments = UgcRenderer::RenderArguments(job.modules, g_ClientPath.string(), renderedPath.string(), g_ConfigPath.string());
 		if (arguments.empty()) {
@@ -331,18 +351,18 @@ namespace {
 
 		const auto process = RunProcess(arguments);
 		if (!process.finished) {
-			result.error = g_Stop ? "stopped" : "cop2 timed out";
+			result.error = g_Stop ? "stopped" : "the renderer timed out";
 			return;
 		}
 		if (process.exitCode && *process.exitCode != 0) {
-			result.error = "cop2 exited with " + std::to_string(*process.exitCode) + ": " + LastLine(process.output);
+			result.error = "the renderer exited with " + std::to_string(*process.exitCode) + ": " + LastLine(process.output);
 			return;
 		}
 
 		std::error_code error;
 		const auto size = std::filesystem::file_size(renderedPath, error);
 		if (error || size <= DDS_MAGIC.size() || size > MAX_ICON_SIZE) {
-			result.error = "cop2 made no icon: " + LastLine(process.output);
+			result.error = "the renderer made no icon: " + LastLine(process.output);
 			return;
 		}
 
@@ -353,7 +373,7 @@ namespace {
 			return;
 		}
 		if (!icon.starts_with(DDS_MAGIC)) {
-			result.error = "cop2 made something that isn't a DDS";
+			result.error = "the renderer made something that isn't a DDS";
 			return;
 		}
 
@@ -431,7 +451,7 @@ namespace {
 }
 
 std::vector<std::string> UgcRenderer::RenderArguments(const std::string& modules, const std::string& clientPath, const std::string& outputPath, const std::string& configPath) {
-	// Rebuilt from the LOTs, so nothing but numbers from the database reaches cop2. cop2 doesn't mind their order.
+	// Rebuilt from the LOTs, so nothing but numbers from the database reaches the renderer. Sorted, so a combination is always rendered the same way.
 	auto lots = UgcModularKey::Lots(modules);
 	if (!lots || lots->empty()) return {};
 	std::ranges::sort(*lots);
@@ -495,9 +515,9 @@ bool UgcRenderer::Startup() {
 		return false;
 	}
 
-	// The icon renderer always runs on the CPU. This keeps the rest of cop2 there too.
+	// The icon renderer always runs on the CPU. This keeps the rest of the renderer there too.
 	const auto threads = GeneralUtils::TryParse<uint32_t>(Game::config->GetValue("ugc_renderer_threads")).value_or(DEFAULT_THREADS);
-	g_ConfigPath = g_OutputDir / "cop2.toml";
+	g_ConfigPath = g_OutputDir / "renderer.toml";
 	{
 		std::ofstream config(g_ConfigPath, std::ios::trunc);
 		config << "backend = \"cpu\"\nthreads = " << threads << '\n';

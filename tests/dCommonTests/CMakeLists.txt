@@ -15,6 +15,7 @@ set(DCOMMONTEST_SOURCES
 	"dCommonDependencies.cpp"
 	"LxfmlTests.cpp"
 	"Sd0Tests.cpp"
+	"TokenBucketTests.cpp"
 )
 
 add_subdirectory(dEnumsTests)

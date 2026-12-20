@@ -28,16 +28,16 @@ TEST(UgcModularKeyTests, RepeatedModulesAreKept) {
 }
 
 TEST(UgcRendererTests, RenderArgumentsRebuildTheModules) {
-	const auto arguments = UgcRenderer::RenderArguments("1:4715+1:4713+1:4714", "/client", "/out/icon.rendering.dds", "/out/cop2.toml");
-	const std::vector<std::string> expected{ "render", "--modules", "1:4713+1:4714+1:4715", "--client", "/client", "--output", "/out/icon.rendering.dds", "--config", "/out/cop2.toml", "--replace" };
+	const auto arguments = UgcRenderer::RenderArguments("1:4715+1:4713+1:4714", "/client", "/out/icon.rendering.dds", "/out/renderer.toml");
+	const std::vector<std::string> expected{ "render", "--modules", "1:4713+1:4714+1:4715", "--client", "/client", "--output", "/out/icon.rendering.dds", "--config", "/out/renderer.toml", "--replace" };
 	EXPECT_EQ(arguments, expected);
 
-	// Anything but numbers never reaches cop2
-	EXPECT_TRUE(UgcRenderer::RenderArguments("1:4713+1:4714 --output /etc/passwd", "/client", "/out/a.dds", "/out/cop2.toml").empty());
-	EXPECT_TRUE(UgcRenderer::RenderArguments("--help", "/client", "/out/a.dds", "/out/cop2.toml").empty());
+	// Anything but numbers never reaches the renderer
+	EXPECT_TRUE(UgcRenderer::RenderArguments("1:4713+1:4714 --output /etc/passwd", "/client", "/out/a.dds", "/out/renderer.toml").empty());
+	EXPECT_TRUE(UgcRenderer::RenderArguments("--help", "/client", "/out/a.dds", "/out/renderer.toml").empty());
 
 	// A module used twice is rendered twice
-	EXPECT_EQ(UgcRenderer::RenderArguments("1:8129+1:4713+1:8129", "/client", "/out/a.dds", "/out/cop2.toml")[2], "1:4713+1:8129+1:8129");
+	EXPECT_EQ(UgcRenderer::RenderArguments("1:8129+1:4713+1:8129", "/client", "/out/a.dds", "/out/renderer.toml")[2], "1:4713+1:8129+1:8129");
 }
 
 TEST(UgcRendererTests, QuoteWindowsArgument) {

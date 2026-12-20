@@ -30,6 +30,6 @@ namespace UgcManifest {
 	// Forgets the requests the master never answered
 	void Update();
 
-	// The client left or went back to character select: its waiting requests are dropped
+	// The client left or went back to character select: its waiting requests and its request limit are dropped
 	void OnDisconnect(const SystemAddress& sysAddr);
 };

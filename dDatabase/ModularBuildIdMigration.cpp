@@ -76,7 +76,8 @@ void ModularBuildIdMigration::Run() {
 		const auto builds = AssignIds(document, [&ids]() { return ids.Next(); });
 		if (builds.empty()) continue;
 
-		// No transaction: the rows inserted are deleted again if the character can't be saved with their ids, so it's tried again next start
+		// No transaction: the rows inserted are deleted again if the character can't be saved with their ids.
+		// Its builds then get their ids when it next loads in a world (InventoryComponent's AssignModularBuildId).
 		std::vector<LWOOBJID> inserted;
 		try {
 			for (const auto& build : builds) {

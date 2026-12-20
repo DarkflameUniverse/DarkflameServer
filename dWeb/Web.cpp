@@ -6,7 +6,9 @@
 #include "eHTTPMethod.h"
 #include "GeneralUtils.h"
 #include "JSONUtils.h"
+#include "TokenBucket.h"
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <ranges>
 
@@ -22,22 +24,56 @@ namespace {
 	std::map<std::string, WSEvent> g_WSEvents;
 	std::vector<std::pair<eHTTPMethod, HTTPPathHandler>> g_HTTPPathHandlers;
 	std::vector<std::string> g_WSSubscriptions;
-	uint32_t g_MaxConnections{};
-	uint64_t g_IdleTimeoutMs{};
+	WebConnectionLimits g_Limits{};
 	bool g_WebSocketsEnabled = true;
 
-	// When a connection last sent or received anything, kept at the start of its data (mongoose only uses the end of it, to serve files)
-	static_assert(sizeof(mg_connection::data) >= 2 * sizeof(uint64_t));
+	// When each connection last sent or received anything, by its id. Not in its data, which holds its WebSocket subscriptions.
+	std::map<decltype(mg_connection::id), uint64_t> g_LastActive;
 
-	void MarkActive(mg_connection* connection) {
-		const uint64_t now = mg_millis();
-		memcpy(connection->data, &now, sizeof(now));
+	// The request limit of each address, by its bytes and whether it is IPv6
+	using AddressKey = std::array<uint8_t, sizeof(mg_addr::ip) + 1>;
+	std::map<AddressKey, TokenBucket> g_RequestLimits;
+	// Addresses whose limits are kept at most. Past it the limits that have refilled are forgotten.
+	constexpr size_t MAX_LIMITED_ADDRESSES = 4096;
+
+	void MarkActive(const mg_connection* connection) {
+		if (g_Limits.idleTimeoutMs != 0) g_LastActive[connection->id] = mg_millis();
 	}
 
-	uint64_t LastActive(const mg_connection* connection) {
-		uint64_t lastActive{};
-		memcpy(&lastActive, connection->data, sizeof(lastActive));
-		return lastActive;
+	bool IsIdle(const mg_connection* connection) {
+		const auto lastActive = g_LastActive.find(connection->id);
+		return lastActive != g_LastActive.end() && mg_millis() - lastActive->second > g_Limits.idleTimeoutMs;
+	}
+
+	bool IsSameAddress(const mg_addr& left, const mg_addr& right) {
+		return left.is_ip6 == right.is_ip6 && memcmp(left.ip, right.ip, left.is_ip6 ? sizeof(left.ip) : 4) == 0;
+	}
+
+	AddressKey ToKey(const mg_addr& address) {
+		AddressKey key{};
+		memcpy(key.data(), address.ip, address.is_ip6 ? sizeof(address.ip) : 4);
+		key.back() = address.is_ip6;
+		return key;
+	}
+
+	// Takes one of the address's requests. Returns false when it made too many.
+	bool TakeRequest(const mg_connection* connection) {
+		if (g_Limits.requestBurstPerAddress == 0) return true;
+
+		const auto now = TokenBucket::Clock::now();
+		const auto key = ToKey(connection->rem);
+		auto limit = g_RequestLimits.find(key);
+		if (limit == g_RequestLimits.end()) {
+			if (g_RequestLimits.size() >= MAX_LIMITED_ADDRESSES) {
+				std::erase_if(g_RequestLimits, [now](const auto& entry) { return entry.second.IsFull(now); });
+				// Every one is in use, so this address isn't limited until some refill
+				if (g_RequestLimits.size() >= MAX_LIMITED_ADDRESSES) return true;
+			}
+			const TokenBucket bucket(static_cast<float>(g_Limits.requestBurstPerAddress), static_cast<float>(g_Limits.requestsPerSecondPerAddress), now);
+			limit = g_RequestLimits.emplace(key, bucket).first;
+		}
+
+		return limit->second.TryTake(now);
 	}
 }
 
@@ -203,29 +239,48 @@ void HandleMessages(mg_connection* connection, int message, void* message_data) 
 	switch (message) {
 		case MG_EV_ACCEPT: {
 			MarkActive(connection);
-			if (g_MaxConnections == 0) break;
+			if (g_Limits.maxConnections == 0 && g_Limits.maxConnectionsPerAddress == 0) break;
 
 			// Counting this one
 			uint32_t accepted = 0;
+			uint32_t fromAddress = 0;
 			for (const auto* other = connection->mgr->conns; other; other = other->next) {
-				if (other->is_accepted && !other->is_closing) accepted++;
+				if (!other->is_accepted || other->is_closing) continue;
+				accepted++;
+				if (IsSameAddress(other->rem, connection->rem)) fromAddress++;
 			}
-			if (accepted > g_MaxConnections) {
-				LOG_DEBUG("Closing a web connection from %d.%d.%d.%d: %u are open", MG_IPADDR_PARTS(&connection->rem.ip), accepted - 1);
+			if ((g_Limits.maxConnections != 0 && accepted > g_Limits.maxConnections)
+				|| (g_Limits.maxConnectionsPerAddress != 0 && fromAddress > g_Limits.maxConnectionsPerAddress)) {
+				LOG_DEBUG("Closing a web connection from %d.%d.%d.%d: %u are open, %u from it", MG_IPADDR_PARTS(&connection->rem.ip), accepted - 1, fromAddress - 1);
 				connection->is_closing = 1;
 			}
 			break;
 		}
 		case MG_EV_READ:
+			MarkActive(connection);
+			// After mongoose took the whole requests out, so this is what it holds of unfinished ones
+			if (g_Limits.maxRequestSize != 0 && connection->recv.len > g_Limits.maxRequestSize) {
+				LOG_DEBUG("Closing a web connection from %d.%d.%d.%d: it sent %llu bytes of requests", MG_IPADDR_PARTS(&connection->rem.ip), static_cast<uint64_t>(connection->recv.len));
+				connection->is_closing = 1;
+			}
+			break;
 		case MG_EV_WRITE:
 			MarkActive(connection);
 			break;
 		case MG_EV_POLL:
-			if (g_IdleTimeoutMs != 0 && connection->is_accepted && !connection->is_websocket && mg_millis() - LastActive(connection) > g_IdleTimeoutMs) {
+			if (g_Limits.idleTimeoutMs != 0 && connection->is_accepted && !connection->is_websocket && IsIdle(connection)) {
 				connection->is_closing = 1;
 			}
 			break;
+		case MG_EV_CLOSE:
+			g_LastActive.erase(connection->id);
+			break;
 		case MG_EV_HTTP_MSG:
+			if (!TakeRequest(connection)) {
+				LOG_DEBUG("Too many web requests from %d.%d.%d.%d", MG_IPADDR_PARTS(&connection->rem.ip));
+				mg_http_reply(connection, static_cast<int>(eHTTPStatusCode::TOO_MANY_REQUESTS), "", "");
+				break;
+			}
 			HandleHTTPMessage(connection, static_cast<mg_http_message*>(message_data));
 			break;
 		case MG_EV_WS_MSG:
@@ -270,9 +325,8 @@ void Web::RegisterHTTPPathHandler(const eHTTPMethod method, HTTPPathHandler hand
 	g_HTTPPathHandlers.emplace_back(method, std::move(handler));
 }
 
-void Web::SetConnectionLimits(const uint32_t maxConnections, const uint64_t idleTimeoutMs) {
-	g_MaxConnections = maxConnections;
-	g_IdleTimeoutMs = idleTimeoutMs;
+void Web::SetConnectionLimits(const WebConnectionLimits& limits) {
+	g_Limits = limits;
 }
 
 void Web::SetWebSocketsEnabled(const bool webSocketsEnabled) {

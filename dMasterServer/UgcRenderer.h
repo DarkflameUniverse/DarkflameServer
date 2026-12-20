@@ -8,18 +8,21 @@
 struct SystemAddress;
 
 /**
- * Makes the icons of car and rocket builds with cop2 (https://github.com/LU-Rebuilt/cop2), an external program set by
- * ugc_renderer_path. Every build of the same modules shares the icon of its combination (UgcModularKey).
+ * Makes the icons of car and rocket builds with an external renderer set by ugc_renderer_path, run with RenderArguments.
+ * Every build of the same modules shares the icon of its combination (UgcModularKey).
  *
  * Icons are made when a client first asks for one: its world finds no icon and tells the master (UGC_ICON_REQUEST).
- * The master renders them one at a time on a worker thread, running cop2 on the CPU against the client at client_location.
+ * The master renders them one at a time on a worker thread, running the renderer on the CPU against the client at client_location.
  * Each icon is stored as UgcFileServer serves it, <ugc_output_dir>/modular/<combination id % 1000>/<combination id>/icon.dds.sd0,
  * and its checksum is recorded in ugc_file_checksums. The world is then told (UGC_ICON_RESPONSE) and answers the client.
  * A combination that fails is not tried again for an hour.
  */
 namespace UgcRenderer {
 	/**
-	 * The arguments cop2 is run with to render a combination's icon
+	 * The arguments the renderer is run with to render a combination's icon:
+	 * render --modules 1:<LOT>+1:<LOT>... --client <clientPath> --output <outputPath> --config <configPath> --replace
+	 * The renderer writes the icon, a DDS, to outputPath, replacing any file there, and exits with 0.
+	 * configPath is a TOML file of backend = "cpu" and threads = <ugc_renderer_threads>.
 	 * @param modules The modules of one of the combination's builds, as ugc_modular_build.ldf_config
 	 * @return The arguments, or nothing when the modules can't be read. The modules are rebuilt from their LOTs.
 	 */

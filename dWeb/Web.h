@@ -29,6 +29,22 @@ struct HTTPReply {
 	std::string contentType = "application/json";
 };
 
+// Limits for a web server anyone can reach. 0 for no limit
+struct WebConnectionLimits {
+	// The most connections open at once. Any more are closed when accepted.
+	uint32_t maxConnections{};
+	// The most connections open at once from one address, so one client can't take all of them
+	uint32_t maxConnectionsPerAddress{};
+	// How long a connection may send and receive nothing before it is closed. WebSockets are kept open.
+	uint64_t idleTimeoutMs{};
+	// The most bytes of unanswered requests a connection may send. It is closed when it sends more.
+	size_t maxRequestSize{};
+	// The requests one address may make at once, answered with 429 Too Many Requests past it
+	uint32_t requestBurstPerAddress{};
+	// How fast an address may make requests once it used its burst
+	uint32_t requestsPerSecondPerAddress{};
+};
+
 // Handles requests whose paths no route matches exactly, such as paths with ids in them.
 // Returns false when the path is not one it handles.
 using HTTPPathHandler = std::function<bool(HTTPReply&, std::string_view uri)>;
@@ -73,12 +89,8 @@ public:
 	void RegisterHTTPRoute(HTTPRoute route);
 	// Register a handler for the requests of a method whose paths no route matches exactly
 	void RegisterHTTPPathHandler(const eHTTPMethod method, HTTPPathHandler handler);
-	/**
-	 * Limits the connections of a server anyone can reach
-	 * @param maxConnections The most connections open at once, 0 for no limit. Any more are closed when accepted.
-	 * @param idleTimeoutMs How long a connection may send and receive nothing before it is closed, 0 to keep it open. WebSockets are kept open.
-	 */
-	void SetConnectionLimits(const uint32_t maxConnections, const uint64_t idleTimeoutMs);
+	// Limits the connections of a server anyone can reach
+	void SetConnectionLimits(const WebConnectionLimits& limits);
 	// Whether GET /ws upgrades to a WebSocket, which it does unless turned off
 	void SetWebSocketsEnabled(const bool webSocketsEnabled);
 	// Register WebSocket event to be handled by the server
