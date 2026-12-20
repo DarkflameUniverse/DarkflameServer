@@ -152,7 +152,7 @@ Without `UGCSERVERIP` and `UGCSERVERPORT`, the client tries to download icons fr
 
 1. Log in with a character that has a car or rocket, or build one.
 2. The first time, the icon may take a moment to appear while it renders.
-3. The icon is stored at `<ugc_output_dir>/modular/<combination id % 1000>/<combination id>/icon.dds.sd0`, and a row is added to `ugc_file_checksums`.
+3. The icon is stored at `<ugc_output_dir>/modular/<combination id % 1000>/<combination id>/icon.dds.sd0`, the `% 1000` folder with 3 digits (such as `007`), and a row is added to `ugc_file_checksums`.
 
 To see each step in the logs, set `log_debug_statements=1` in `sharedconfig.ini`. The world logs each icon request and answer, the master logs each icon it makes, and the UGC server logs each download.
 

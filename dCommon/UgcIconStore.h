@@ -7,7 +7,7 @@
 /**
  * Where UGC icons are stored, shared by what makes them (the master's UgcRenderer) and what serves them (the UgcServer).
  * A player model's icon is at <ugc_output_dir>/models/<ugc id % 1000>/<ugc id>/icon.dds.sd0 and a car or rocket's at
- * <ugc_output_dir>/modular/<combination id % 1000>/<combination id>/icon.dds.sd0.
+ * <ugc_output_dir>/modular/<combination id % 1000>/<combination id>/icon.dds.sd0, the % 1000 folder with 3 digits (such as 007).
  */
 namespace UgcIconStore {
 	/**

@@ -8,10 +8,14 @@
 
 namespace {
 	constexpr const char* DEFAULT_OUTPUT_DIR = "ugc";
+	constexpr size_t BUCKET_DIGITS = 3;
 }
 
 std::filesystem::path UgcIconStore::IconPath(const std::filesystem::path& outputDir, const bool isCombination, const LWOOBJID storageId) {
-	return outputDir / (isCombination ? "modular" : "models") / std::to_string(storageId % 1000) / std::to_string(storageId) / "icon.dds.sd0";
+	// With leading zeros, like the client's own folders
+	auto bucket = std::to_string(storageId % 1000);
+	if (bucket.size() < BUCKET_DIGITS) bucket.insert(0, BUCKET_DIGITS - bucket.size(), '0');
+	return outputDir / (isCombination ? "modular" : "models") / bucket / std::to_string(storageId) / "icon.dds.sd0";
 }
 
 std::filesystem::path UgcIconStore::OutputDir() {

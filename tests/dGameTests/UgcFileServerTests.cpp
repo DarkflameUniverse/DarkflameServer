@@ -35,4 +35,7 @@ TEST(UgcFileServerTests, RejectsMalformedPaths) {
 TEST(UgcFileServerTests, IconPath) {
 	EXPECT_EQ(UgcIconStore::IconPath("ugc", true, 4123456789), std::filesystem::path("ugc") / "modular" / "789" / "4123456789" / "icon.dds.sd0");
 	EXPECT_EQ(UgcIconStore::IconPath("ugc", false, 1152921504623590333), std::filesystem::path("ugc") / "models" / "333" / "1152921504623590333" / "icon.dds.sd0");
+	EXPECT_EQ(UgcIconStore::IconPath("ugc", true, 4123456007), std::filesystem::path("ugc") / "modular" / "007" / "4123456007" / "icon.dds.sd0");
+	EXPECT_EQ(UgcIconStore::IconPath("ugc", true, 4123456030), std::filesystem::path("ugc") / "modular" / "030" / "4123456030" / "icon.dds.sd0");
+	EXPECT_EQ(UgcIconStore::IconPath("ugc", true, 4123456000), std::filesystem::path("ugc") / "modular" / "000" / "4123456000" / "icon.dds.sd0");
 }
