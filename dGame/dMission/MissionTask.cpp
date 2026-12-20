@@ -161,6 +161,11 @@ bool MissionTask::InParameters(const uint32_t value) const {
 
 bool MissionTask::IsComplete() const {
 	if (mission->GetTestedMissions().contains(mission->GetMissionId())) LOG("uid: %i target: %i", info->uid, info->targetValue);
+	// Like the client's InteractTask, a talk to NPC task is always complete: turning the mission in to its NPC is the talk.
+	// Its target is never checked, so missions like 1797 whose target is not the NPC still complete.
+	if (GetType() == eMissionTaskType::TALK_TO_NPC) return true;
+	// Its progress is set to 1 instead of the target score once the score is reached
+	if (IsShootingGalleryScoreMissionTask()) return progress >= 1;
 	// Mission 668 has task uid 984 which is a bit mask.  Its completion value is 3.
 	if (info->uid == 984) {
 		return progress >= 3;
@@ -180,6 +185,10 @@ void MissionTask::CheckCompletion() const {
 	if (IsComplete()) {
 		mission->CheckCompletion();
 	}
+}
+
+bool MissionTask::IsShootingGalleryScoreMissionTask() const {
+	return GetType() == eMissionTaskType::PERFORM_ACTIVITY && mission->IsMission() && info->target == 1864 && info->targetGroup == "performact_score";
 }
 
 
@@ -318,7 +327,7 @@ void MissionTask::Progress(int32_t value, LWOOBJID associate, const std::string&
 		}
 		// This special case is for shooting gallery missions that want their
 		// progress value set to 1 instead of being set to the target value.
-		if (info->targetGroup == targets && value >= info->targetValue && GetMission()->IsMission() && info->target == 1864 && info->targetGroup == "performact_score") {
+		if (info->targetGroup == targets && value >= info->targetValue && IsShootingGalleryScoreMissionTask()) {
 			SetProgress(1);
 			break;
 		}

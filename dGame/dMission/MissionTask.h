@@ -182,6 +182,11 @@ private:
 	 * Checks if the task is complete, and if so checks if the parent mission is complete
 	 */
 	void CheckCompletion() const;
+
+	/**
+	 * Whether this is a shooting gallery score mission task, whose progress is 1 once the score is reached (what the client expects)
+	 */
+	bool IsShootingGalleryScoreMissionTask() const;
 };
 
 #endif
