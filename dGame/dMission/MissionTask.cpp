@@ -161,6 +161,9 @@ bool MissionTask::InParameters(const uint32_t value) const {
 
 bool MissionTask::IsComplete() const {
 	if (mission->GetTestedMissions().contains(mission->GetMissionId())) LOG("uid: %i target: %i", info->uid, info->targetValue);
+	// Like the client's InteractTask, a talk to NPC task is always complete: turning the mission in to its NPC is the talk.
+	// Its target is never checked, so missions like 1797 whose target is not the NPC still complete.
+	if (GetType() == eMissionTaskType::TALK_TO_NPC) return true;
 	// Mission 668 has task uid 984 which is a bit mask.  Its completion value is 3.
 	if (info->uid == 984) {
 		return progress >= 3;
