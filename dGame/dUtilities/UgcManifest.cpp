@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <filesystem>
 #include <map>
 #include <optional>
 #include <string_view>
@@ -18,6 +19,7 @@
 #include "Logger.h"
 #include "MessageType/Master.h"
 #include "TokenBucket.h"
+#include "UgcIconStore.h"
 #include "WorldPackets.h"
 
 namespace {
@@ -72,6 +74,12 @@ namespace {
 
 		const auto lifetime = checksum ? std::chrono::steady_clock::duration(FOUND_LIFETIME) : std::chrono::steady_clock::duration(NO_ICON_LIFETIME);
 		g_IconCache[blueprintId] = { .checksum = checksum, .expires = now + lifetime };
+	}
+
+	// Whether the icon's file is there to be downloaded
+	bool IsStored(const IUgc::FileChecksum& checksum) {
+		std::error_code error;
+		return std::filesystem::is_regular_file(UgcIconStore::IconPath(UgcIconStore::OutputDir(), checksum.owner == IUgc::eFileOwner::COMBINATION, checksum.storageId), error);
 	}
 
 	bool IsManifestOn() {
@@ -137,13 +145,23 @@ void UgcManifest::OnRequest(const SystemAddress& sysAddr, const LWOOBJID bluepri
 	if (std::ranges::any_of(g_Waiting, isSame)) return;
 
 	std::optional<IUgc::FileChecksum> checksum;
+	bool isCached = false;
 	if (const auto cached = g_IconCache.find(blueprintId); cached != g_IconCache.end() && now < cached->second.expires) {
 		// The master said it has no icon: the client goes without, as it did then
 		if (!cached->second.checksum) return;
 		checksum = cached->second.checksum;
+		isCached = true;
 	} else {
 		checksum = Database::Get()->GetUgcFileChecksum(blueprintId, ICON_FILE);
-		if (checksum) Cache(blueprintId, checksum);
+	}
+
+	// Checked every time, cached or not. Its file was deleted: asked of the master as if it was never made, which makes it again.
+	if (checksum && !IsStored(*checksum)) {
+		LOG_DEBUG("The icon of blueprint %llu was deleted, asking for it again", blueprintId);
+		g_IconCache.erase(blueprintId);
+		checksum.reset();
+	} else if (checksum && !isCached) {
+		Cache(blueprintId, checksum);
 	}
 
 	if (checksum && g_IsUgcServerUp) {

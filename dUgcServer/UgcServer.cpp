@@ -86,7 +86,16 @@ int main(int argc, char** argv) {
 	// Before connecting to the master: one that can't start, such as a second one on the same port, exits without the master knowing of it
 	bool isServing = !isOn;
 	for (uint32_t attempt = 1; !isServing && attempt <= STARTUP_ATTEMPTS && !Game::ShouldShutdown(); attempt++) {
-		isServing = UgcFileServer::Startup();
+		isServing = UgcFileServer::Startup([](const LWOOBJID blueprintId) {
+			// The master makes it again. Its answer isn't needed: the client's next download finds the icon.
+			if (!Game::server || !Game::server->GetIsConnectedToMaster()) return;
+
+			CBITSTREAM;
+			BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::UGC_ICON_REQUEST);
+			bitStream.Write(blueprintId);
+			Game::server->SendToMaster(bitStream);
+			LOG("The icon of blueprint %llu was deleted, asked the master to make it again", blueprintId);
+		});
 		if (isServing) break;
 		LOG("Failed to start the UGC web server, attempt %u of %u", attempt, STARTUP_ATTEMPTS);
 		std::this_thread::sleep_for(STARTUP_RETRY_DELAY);
@@ -128,7 +137,7 @@ int main(int argc, char** argv) {
 			break;
 		}
 
-		// The master sends it nothing it handles
+		// The master sends it nothing it handles: the answers to its icon requests aren't needed
 		if (auto* const packet = Game::server->ReceiveFromMaster()) Game::server->DeallocateMasterPacket(packet);
 		// Nothing should reach its own port, but whatever does is dropped
 		while (auto* const packet = Game::server->Receive()) Game::server->DeallocatePacket(packet);

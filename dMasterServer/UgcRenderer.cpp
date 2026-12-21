@@ -577,10 +577,14 @@ void UgcRenderer::OnIconRequested(const SystemAddress& world, const LWOOBJID blu
 		g_FailedUntil.erase(failed);
 	}
 
-	// Another build of the same modules may have had it made already
-	if (Database::Get()->GetUgcFileChecksum(blueprintId, "icon.dds")) {
-		SendIconResponse(world, blueprintId, true);
-		return;
+	// Another build of the same modules may have had it made already. One whose file was deleted is made again.
+	if (const auto checksum = Database::Get()->GetUgcFileChecksum(blueprintId, "icon.dds")) {
+		std::error_code error;
+		if (std::filesystem::is_regular_file(UgcIconStore::IconPath(g_OutputDir, checksum->owner == IUgc::eFileOwner::COMBINATION, checksum->storageId), error)) {
+			SendIconResponse(world, blueprintId, true);
+			return;
+		}
+		LOG("The icon of combination %llu was deleted, making it again", combinationId);
 	}
 
 	if (g_Waiters.size() >= MAX_QUEUED) {

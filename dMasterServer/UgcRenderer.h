@@ -39,9 +39,9 @@ namespace UgcRenderer {
 	bool Startup();
 
 	/**
-	 * A world was asked for the icon of a blueprint that has none. Main thread.
+	 * A world was asked for the icon of a blueprint that has none, or the UGC server found its file deleted. Main thread.
 	 * The world is answered with UGC_ICON_RESPONSE once the icon of the blueprint's combination is made, or at once when it won't be.
-	 * @param world The world that asked
+	 * @param world The world or UGC server that asked
 	 */
 	void OnIconRequested(const SystemAddress& world, const LWOOBJID blueprintId);
 

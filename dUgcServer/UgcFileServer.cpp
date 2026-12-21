@@ -48,8 +48,14 @@ namespace {
 		std::chrono::steady_clock::time_point expires{};
 	};
 
+	// A deleted icon is reported again after this, in case it couldn't be made
+	constexpr auto REPORT_INTERVAL = std::chrono::seconds(30);
+
 	std::filesystem::path g_OutputDir;
 	std::map<LWOOBJID, CachedIcon> g_IconCache;
+	UgcFileServer::IconMissingHandler g_OnIconMissing;
+	// When each deleted icon may be reported again, so it is asked for once while it is made
+	std::map<LWOOBJID, std::chrono::steady_clock::time_point> g_NextReport;
 
 	std::optional<IUgc::FileChecksum> FindIcon(const LWOOBJID blueprintId) {
 		const auto now = std::chrono::steady_clock::now();
@@ -64,6 +70,21 @@ namespace {
 		const auto lifetime = checksum ? std::chrono::steady_clock::duration(FOUND_LIFETIME) : std::chrono::steady_clock::duration(NOT_FOUND_LIFETIME);
 		g_IconCache[blueprintId] = { .checksum = checksum, .expires = now + lifetime };
 		return checksum;
+	}
+
+	// Asks for a deleted icon to be made again
+	void ReportMissing(const LWOOBJID blueprintId) {
+		if (!g_OnIconMissing) return;
+
+		const auto now = std::chrono::steady_clock::now();
+		if (const auto next = g_NextReport.find(blueprintId); next != g_NextReport.end() && now < next->second) return;
+
+		if (g_NextReport.size() >= MAX_CACHED && !g_NextReport.contains(blueprintId)) {
+			std::erase_if(g_NextReport, [now](const auto& entry) { return now >= entry.second; });
+			if (g_NextReport.size() >= MAX_CACHED) g_NextReport.clear();
+		}
+		g_NextReport[blueprintId] = now + REPORT_INTERVAL;
+		g_OnIconMissing(blueprintId);
 	}
 
 	bool IsDigits(const std::string_view text) {
@@ -99,6 +120,8 @@ namespace {
 		const auto size = std::filesystem::file_size(path, error);
 		if (error || size > MAX_FILE_SIZE) {
 			LOG("The icon of blueprint %llu is not at %s", request->blueprintId, path.string().c_str());
+			// Deleted: made again, for the client's next download
+			if (error) ReportMissing(request->blueprintId);
 			Reply(reply, eHTTPStatusCode::NOT_FOUND);
 			return true;
 		}
@@ -150,11 +173,12 @@ bool UgcFileServer::IsOn() {
 	return Game::config->GetValue<uint16_t>("ugc_http_port", DEFAULT_PORT) != 0;
 }
 
-bool UgcFileServer::Startup() {
+bool UgcFileServer::Startup(IconMissingHandler onIconMissing) {
 	const auto port = Game::config->GetValue<uint16_t>("ugc_http_port", DEFAULT_PORT);
 	if (port == 0) return false;
 
 	g_OutputDir = UgcIconStore::OutputDir();
+	g_OnIconMissing = std::move(onIconMissing);
 
 	const auto ip = Game::config->GetValue("ugc_http_ip", DEFAULT_IP);
 	// Nothing but icon downloads is served to the internet
