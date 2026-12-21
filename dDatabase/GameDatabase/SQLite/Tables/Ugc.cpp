@@ -41,8 +41,7 @@ std::vector<IUgc::Model> SQLiteDatabase::GetAllUgcModels() {
 
 void SQLiteDatabase::RemoveUnreferencedUgcModels() {
 	ExecuteDelete("DELETE FROM ugc WHERE id NOT IN (SELECT ugc_id FROM properties_contents WHERE ugc_id IS NOT NULL);");
-	// An unsplit save is kept while any model split from it is
-	ExecuteDelete("DELETE FROM ugc_unsplit WHERE id NOT IN (SELECT unsplit_id FROM ugc WHERE unsplit_id IS NOT NULL);");
+	ExecuteDelete(REMOVE_UNREFERENCED_UNSPLIT_SQL);
 }
 
 void SQLiteDatabase::InsertNewUgcModel(
@@ -71,9 +70,9 @@ void SQLiteDatabase::InsertUnsplitUgcModel(std::stringstream& sd0Data, const LWO
 }
 
 void SQLiteDatabase::DeleteUgcModelData(const LWOOBJID& modelId) {
+	ExecuteDelete(DELETE_MODEL_UNSPLIT_SQL, modelId, modelId);
 	ExecuteDelete("DELETE FROM ugc WHERE id = ?;", modelId);
 	ExecuteDelete("DELETE FROM properties_contents WHERE ugc_id = ?;", modelId);
-	ExecuteDelete("DELETE FROM ugc_unsplit WHERE id NOT IN (SELECT unsplit_id FROM ugc WHERE unsplit_id IS NOT NULL);");
 }
 
 void SQLiteDatabase::UpdateUgcModelData(const LWOOBJID& modelId, std::stringstream& lxfml) {

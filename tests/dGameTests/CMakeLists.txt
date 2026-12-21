@@ -1,5 +1,6 @@
 set(DGAMETEST_SOURCES
 	"GameDependencies.cpp"
+	"UgcUnsplitTests.cpp"
 )
 
 add_subdirectory(dComponentsTests)

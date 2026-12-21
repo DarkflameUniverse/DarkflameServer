@@ -7,3 +7,4 @@ CREATE TABLE IF NOT EXISTS ugc_unsplit (
 );
 
 ALTER TABLE ugc ADD COLUMN unsplit_id BIGINT NULL DEFAULT NULL;
+CREATE INDEX ugc_unsplit_id ON ugc(unsplit_id);

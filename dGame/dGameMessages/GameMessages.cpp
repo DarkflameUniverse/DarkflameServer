@@ -2678,12 +2678,6 @@ void GameMessages::HandleBBBSaveRequest(RakNet::BitStream& inStream, Entity* ent
 		outFile << asStr;
 	}
 
-	// Keep the save as the client sent it before splitting it; every model made from it points back to it
-	const auto accountId = entity->GetCharacter()->GetParentUser()->GetAccountID();
-	const LWOOBJID unsplitId = ObjectIDManager::GetPersistentID();
-	std::stringstream unsplitData(str);
-	Database::Get()->InsertUnsplitUgcModel(unsplitData, unsplitId, accountId, entity->GetCharacter()->GetID());
-
 	auto splitLxfmls = Lxfml::Split(asStr);
 	LOG_DEBUG("Split into %zu models", splitLxfmls.size());
 
@@ -2700,6 +2694,16 @@ void GameMessages::HandleBBBSaveRequest(RakNet::BitStream& inStream, Entity* ent
 		LOG("ERROR: Using the unsplit lxfml with a center of 0, 0, 0 for model from character %llu", entity->GetObjectID());
 		SaveInvalidLxfml(asStr, entity->GetObjectID(), localId);
 		splitLxfmls = { Lxfml::Result{ .lxfml = asStr, .center = NiPoint3Constant::ZERO } };
+	}
+
+	// Keep the save as the client sent it when it was split; every model made from it points back to it. A save
+	// that fell back to the unsplit model above is already stored as it was sent, so it gets no copy.
+	const auto accountId = entity->GetCharacter()->GetParentUser()->GetAccountID();
+	std::optional<LWOOBJID> unsplitId;
+	if (!hasInvalidModel) {
+		unsplitId = ObjectIDManager::GetPersistentID();
+		std::stringstream unsplitData(str);
+		Database::Get()->InsertUnsplitUgcModel(unsplitData, *unsplitId, accountId, entity->GetCharacter()->GetID());
 	}
 
 	CBITSTREAM;
