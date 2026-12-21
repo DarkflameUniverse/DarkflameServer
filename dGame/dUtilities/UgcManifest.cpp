@@ -34,6 +34,18 @@ namespace {
 
 	constexpr std::string_view ICON_FILE = "icon.dds";
 
+	// Icons' checksums, so requests don't each ask the database and the master. A made icon doesn't change.
+	// The master's no is kept briefly, since it may make the icon soon: it can be busy or have failed before.
+	constexpr auto FOUND_LIFETIME = std::chrono::minutes(10);
+	constexpr auto NO_ICON_LIFETIME = std::chrono::seconds(10);
+	constexpr size_t MAX_CACHED = 8192;
+
+	struct CachedIcon {
+		// Not set when the master said it has no icon
+		std::optional<IUgc::FileChecksum> checksum;
+		std::chrono::steady_clock::time_point expires{};
+	};
+
 	struct Waiting {
 		SystemAddress sysAddr;
 		LWOOBJID blueprintId{};
@@ -48,6 +60,19 @@ namespace {
 	std::chrono::steady_clock::time_point g_NextExpiry{};
 	// Only of clients with a user, which are forgotten when they disconnect
 	std::map<SystemAddress, TokenBucket> g_RequestLimits;
+	std::map<LWOOBJID, CachedIcon> g_IconCache;
+
+	// Keeps a blueprint's checksum, or that it has no icon when checksum isn't set
+	void Cache(const LWOOBJID blueprintId, const std::optional<IUgc::FileChecksum>& checksum) {
+		const auto now = std::chrono::steady_clock::now();
+		if (g_IconCache.size() >= MAX_CACHED && !g_IconCache.contains(blueprintId)) {
+			std::erase_if(g_IconCache, [now](const auto& entry) { return now >= entry.second.expires; });
+			if (g_IconCache.size() >= MAX_CACHED) g_IconCache.clear();
+		}
+
+		const auto lifetime = checksum ? std::chrono::steady_clock::duration(FOUND_LIFETIME) : std::chrono::steady_clock::duration(NO_ICON_LIFETIME);
+		g_IconCache[blueprintId] = { .checksum = checksum, .expires = now + lifetime };
+	}
 
 	bool IsManifestOn() {
 		return Game::config && Game::config->GetValue("ugc_manifest") == "1";
@@ -111,7 +136,16 @@ void UgcManifest::OnRequest(const SystemAddress& sysAddr, const LWOOBJID bluepri
 	const auto isSame = [&sysAddr, blueprintId](const Waiting& waiting) { return waiting.sysAddr == sysAddr && waiting.blueprintId == blueprintId; };
 	if (std::ranges::any_of(g_Waiting, isSame)) return;
 
-	auto checksum = Database::Get()->GetUgcFileChecksum(blueprintId, ICON_FILE);
+	std::optional<IUgc::FileChecksum> checksum;
+	if (const auto cached = g_IconCache.find(blueprintId); cached != g_IconCache.end() && now < cached->second.expires) {
+		// The master said it has no icon: the client goes without, as it did then
+		if (!cached->second.checksum) return;
+		checksum = cached->second.checksum;
+	} else {
+		checksum = Database::Get()->GetUgcFileChecksum(blueprintId, ICON_FILE);
+		if (checksum) Cache(blueprintId, checksum);
+	}
+
 	if (checksum && g_IsUgcServerUp) {
 		Answer(sysAddr, blueprintId, *checksum);
 		return;
@@ -145,6 +179,7 @@ void UgcManifest::OnIconResponse(const LWOOBJID blueprintId, const bool made) {
 	// Looked up once for all of its clients
 	const auto checksum = made ? Database::Get()->GetUgcFileChecksum(blueprintId, ICON_FILE) : std::nullopt;
 	if (made && !checksum) LOG("The master made the icon of blueprint %llu, but its checksum is not stored", blueprintId);
+	Cache(blueprintId, checksum);
 
 	std::erase_if(g_Waiting, [&](Waiting& waiting) {
 		if (!isAskedOf(waiting)) return false;

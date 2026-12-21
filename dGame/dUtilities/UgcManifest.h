@@ -15,6 +15,7 @@ namespace WorldPackets {
  *
  * The answer is the checksum stored in ugc_file_checksums by whatever made the icon. An icon not made yet is asked of the master
  * (UgcRenderer makes car and rocket icons on demand), which answers with UGC_ICON_RESPONSE once it is made or at once when it won't be.
+ * Checksums are kept for 10 minutes and the master's no for 10 seconds, so the models a client sees don't each cost a query and a master round trip.
  * Nothing is answered unless ugc_manifest is 1: a client that can't connect to its UGC server when downloading is logged out.
  * For the same reason the answers are held while the master says the UGC server doesn't serve icons, and sent once it does.
  * The other files (LXFML, NIF, HKX) are of placed models, which the client builds itself from the LXFML it is sent, so they are not answered.
