@@ -34,7 +34,7 @@
 #endif
 
 RacingControlComponent::RacingControlComponent(Entity* parent, const int32_t componentID)
-	: ActivityComponent(parent, componentID) {
+	: BaseRacingControlComponent(parent, componentID) {
 	m_PathName = u"MainPath";
 	m_NumberOfLaps = 3;
 	m_RemainingLaps = m_NumberOfLaps;
@@ -318,9 +318,7 @@ void RacingControlComponent::OnRequestDie(Entity* player, const std::u16string& 
 			// Respawn the player in 2 seconds, as was done in live.  Not sure if this value is in a setting somewhere else...
 			vehicle->AddCallbackTimer(2.0f, [=, this]() {
 				if (!vehicle || !this->m_Parent) return;
-				GameMessages::SendRacingResetPlayerToLastReset(
-					m_Parent->GetObjectID(), racingPlayer.playerID,
-					UNASSIGNED_SYSTEM_ADDRESS);
+				MoveToLastReset(racingPlayer, *vehicle);
 
 				GameMessages::SendVehicleStopBoost(vehicle, player->GetSystemAddress(), true);
 
@@ -352,6 +350,10 @@ void RacingControlComponent::OnRequestDie(Entity* player, const std::u16string& 
 				UNASSIGNED_SYSTEM_ADDRESS);
 		}
 	}
+}
+
+void RacingControlComponent::MoveToLastReset(const RacingPlayerInfo& player, Entity&) {
+	GameMessages::SendRacingResetPlayerToLastReset(m_Parent->GetObjectID(), player.playerID, UNASSIGNED_SYSTEM_ADDRESS);
 }
 
 void RacingControlComponent::OnRacingPlayerInfoResetFinished(Entity* player) {
@@ -421,6 +423,32 @@ void RacingControlComponent::HandleMessageBoxResponse(Entity* player, int32_t bu
 }
 
 void RacingControlComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) {
+	WriteRaceBase(outBitStream, bIsInitialUpdate);
+
+	outBitStream.Write(bIsInitialUpdate);
+	if (bIsInitialUpdate) {
+		outBitStream.Write(m_RemainingLaps);
+		outBitStream.Write<uint16_t>(m_PathName.size());
+		for (const auto character : m_PathName) {
+			outBitStream.Write(character);
+		}
+	}
+
+	outBitStream.Write(!m_RacingPlayers.empty());
+	if (!m_RacingPlayers.empty()) {
+		for (const auto& player : m_RacingPlayers) {
+			if (player.finished == 0) continue;
+			outBitStream.Write1(); // Has more data
+			outBitStream.Write(player.playerID);
+			outBitStream.Write<float>(player.bestLapTime.count() / 1000.0f);
+			outBitStream.Write<float>(player.raceTime.count() / 1000.0f);
+		}
+
+		outBitStream.Write0(); // No more data
+	}
+}
+
+void RacingControlComponent::WriteRaceBase(RakNet::BitStream& outBitStream, const bool bIsInitialUpdate) {
 	// BEGIN Scripted Activity
 	outBitStream.Write1();
 
@@ -472,28 +500,6 @@ void RacingControlComponent::Serialize(RakNet::BitStream& outBitStream, bool bIs
 
 			outBitStream.Write(player.playerID);
 			outBitStream.Write(player.finished);
-		}
-
-		outBitStream.Write0(); // No more data
-	}
-
-	outBitStream.Write(bIsInitialUpdate);
-	if (bIsInitialUpdate) {
-		outBitStream.Write(m_RemainingLaps);
-		outBitStream.Write<uint16_t>(m_PathName.size());
-		for (const auto character : m_PathName) {
-			outBitStream.Write(character);
-		}
-	}
-
-	outBitStream.Write(!m_RacingPlayers.empty());
-	if (!m_RacingPlayers.empty()) {
-		for (const auto& player : m_RacingPlayers) {
-			if (player.finished == 0) continue;
-			outBitStream.Write1(); // Has more data
-			outBitStream.Write(player.playerID);
-			outBitStream.Write<float>(player.bestLapTime.count() / 1000.0f);
-			outBitStream.Write<float>(player.raceTime.count() / 1000.0f);
 		}
 
 		outBitStream.Write0(); // No more data
@@ -680,6 +686,8 @@ void RacingControlComponent::Update(float deltaTime) {
 
 					OnRequestDie(playerEntity);
 				}
+
+				OnCountdownStart();
 			}
 			// This 6 seconds seems to be hardcoded in the client, start race
 			// after that amount of time
@@ -720,7 +728,23 @@ void RacingControlComponent::Update(float deltaTime) {
 		return;
 	}
 
-	// Race routines
+	RunRace(deltaTime);
+}
+
+bool RacingControlComponent::SmashIfBelowMap(Entity& playerEntity, Entity& vehicle) {
+	// If the player is this far below the map, safe to assume they should
+	// be smashed by death plane
+	if (vehicle.GetPosition().y >= -500) return false;
+
+	GameMessages::SendDie(&vehicle, m_Parent->GetObjectID(),
+		LWOOBJID_EMPTY, true, eKillType::VIOLENT, u"", 0, 0, 0,
+		true, false, 0);
+
+	OnRequestDie(&playerEntity);
+	return true;
+}
+
+void RacingControlComponent::RunRace(const float deltaTime) {
 	auto* path = Game::zoneManager->GetZone()->GetPath(
 		GeneralUtils::UTF16ToWTF8(m_PathName));
 
@@ -733,69 +757,14 @@ void RacingControlComponent::Update(float deltaTime) {
 			continue;
 		}
 
-		const auto vehiclePosition = vehicle->GetPosition();
-
-		// If the player is this far below the map, safe to assume they should
-		// be smashed by death plane
-		if (vehiclePosition.y < -500) {
-			GameMessages::SendDie(vehicle, m_Parent->GetObjectID(),
-				LWOOBJID_EMPTY, true, eKillType::VIOLENT, u"", 0, 0, 0,
-				true, false, 0);
-
-			OnRequestDie(playerEntity);
-
-			continue;
-		}
+		if (SmashIfBelowMap(*playerEntity, *vehicle)) continue;
 
 		if (m_Finished != 0) Game::entityManager->SerializeEntity(m_Parent);
 
-		// Loop through all the waypoints and see if the player has reached a
-		// new checkpoint
-		uint32_t respawnIndex = 0;
-		for (const auto& waypoint : path->pathWaypoints) {
-			if (player.lap == m_NumberOfLaps) {
-				break;
-			}
+		if (!path || player.lap == m_NumberOfLaps) continue;
 
-			if (player.respawnIndex == respawnIndex) {
-				++respawnIndex;
-
-				continue;
-			}
-
-			const auto& position = waypoint.position;
-
-			if (std::abs(static_cast<int>(respawnIndex) - static_cast<int>(player.respawnIndex)) > 10 &&
-				player.respawnIndex != path->pathWaypoints.size() - 1) {
-				++respawnIndex;
-
-				continue;
-			}
-
-			if (Vector3::DistanceSquared(position, vehiclePosition) > 50 * 50) {
-				++respawnIndex;
-
-				continue;
-			}
-
-			// Only go upwards, except if we've lapped
-			// Not sure how we are supposed to check if they've reach a
-			// checkpoint, within 50 units seems safe
-			if (!(respawnIndex > player.respawnIndex ||
-				player.respawnIndex == path->pathWaypoints.size() - 1)) {
-				++respawnIndex;
-
-				continue;
-			}
-
-			// Some offset up to make they don't fall through the terrain on a
-			// respawn, seems to fix itself to the track anyhow
-			if (waypoint.racing.isResetNode) {
-				player.respawnPosition = position + NiPoint3Constant::UNIT_Y * 5;
-				player.respawnRotation = vehicle->GetRotation();
-			}
-			player.respawnIndex = respawnIndex;
-
+		// The reset points the car reaches; reaching the start point is a lap
+		ScanResetPoints(player, *vehicle, *path, [&](const uint32_t respawnIndex) {
 			// Reached the start point, lapped
 			if (respawnIndex == 0) {
 				const auto now = std::chrono::high_resolution_clock::now();
@@ -803,7 +772,7 @@ void RacingControlComponent::Update(float deltaTime) {
 
 				// Cheating check
 				if (lapTime.count() < 40000) {
-					continue;
+					return false;
 				}
 
 				player.lapTime = now;
@@ -835,28 +804,7 @@ void RacingControlComponent::Update(float deltaTime) {
 						LOG("Completed time %llums %fs", raceTime.count(), raceTime.count() / 1000.0f);
 
 						LeaderboardManager::SaveScore(playerEntity->GetObjectID(), m_ActivityID, static_cast<float>(player.raceTime.count()) / 1000, static_cast<float>(player.bestLapTime.count()) / 1000, static_cast<float>(player.finished == 1));
-						// Entire race time
-						missionComponent->Progress(eMissionTaskType::RACING, player.raceTime.count(), static_cast<LWOOBJID>(eRacingTaskParam::TOTAL_TRACK_TIME));
-
-						missionComponent->Progress(eMissionTaskType::RACING, 0, static_cast<LWOOBJID>(eRacingTaskParam::COMPETED_IN_RACE)); // Progress task for competing in a race
-						missionComponent->Progress(eMissionTaskType::RACING, player.smashedTimes, static_cast<LWOOBJID>(eRacingTaskParam::SAFE_DRIVER)); // Finish a race without being smashed.
-
-						// If solo racing is enabled OR if there are 3 players in the race, progress placement tasks.
-						if (m_SoloRacing || m_RacingPlayers.size() > 2) {
-							missionComponent->Progress(eMissionTaskType::RACING, player.finished, static_cast<LWOOBJID>(eRacingTaskParam::FINISH_WITH_PLACEMENT)); // Finish in 1st place on a race
-							if (player.finished == 1) {
-								missionComponent->Progress(eMissionTaskType::RACING, Game::zoneManager->GetZone()->GetWorldID(), static_cast<LWOOBJID>(eRacingTaskParam::FIRST_PLACE_MULTIPLE_TRACKS)); // Finish in 1st place on multiple tracks.
-								missionComponent->Progress(eMissionTaskType::RACING, Game::zoneManager->GetZone()->GetWorldID(), static_cast<LWOOBJID>(eRacingTaskParam::WIN_RACE_IN_WORLD)); // Finished first place in specific world.
-							}
-							if (player.finished == m_RacingPlayers.size()) {
-								missionComponent->Progress(eMissionTaskType::RACING, Game::zoneManager->GetZone()->GetWorldID(), static_cast<LWOOBJID>(eRacingTaskParam::LAST_PLACE_FINISH)); // Finished first place in specific world.
-							}
-						}
-
-						auto* characterComponent = playerEntity->GetComponent<CharacterComponent>();
-						if (characterComponent != nullptr) {
-							characterComponent->TrackRaceCompleted(m_Finished == 1);
-						}
+						ProgressFinishedRace(player, *playerEntity);
 					}
 				}
 
@@ -867,8 +815,86 @@ void RacingControlComponent::Update(float deltaTime) {
 			LOG("Reached point (%i)/(%i)", player.respawnIndex,
 				path->pathWaypoints.size());
 
-			break;
+			return true;
+		});
+	}
+}
+
+void RacingControlComponent::ScanResetPoints(RacingPlayerInfo& player, const Entity& vehicle, const Path& path, const std::function<bool(uint32_t)>& onReached) {
+	const auto vehiclePosition = vehicle.GetPosition();
+
+	// Loop through all the waypoints and see if the player has reached a
+	// new checkpoint
+	uint32_t respawnIndex = 0;
+	for (const auto& waypoint : path.pathWaypoints) {
+		if (player.respawnIndex == respawnIndex) {
+			++respawnIndex;
+
+			continue;
 		}
+
+		const auto& position = waypoint.position;
+
+		if (std::abs(static_cast<int>(respawnIndex) - static_cast<int>(player.respawnIndex)) > 10 &&
+			player.respawnIndex != path.pathWaypoints.size() - 1) {
+			++respawnIndex;
+
+			continue;
+		}
+
+		if (Vector3::DistanceSquared(position, vehiclePosition) > 50 * 50) {
+			++respawnIndex;
+
+			continue;
+		}
+
+		// Only go upwards, except if we've lapped
+		// Not sure how we are supposed to check if they've reach a
+		// checkpoint, within 50 units seems safe
+		if (!(respawnIndex > player.respawnIndex ||
+			player.respawnIndex == path.pathWaypoints.size() - 1)) {
+			++respawnIndex;
+
+			continue;
+		}
+
+		// Some offset up to make they don't fall through the terrain on a
+		// respawn, seems to fix itself to the track anyhow
+		if (waypoint.racing.isResetNode) {
+			player.respawnPosition = position + NiPoint3Constant::UNIT_Y * 5;
+			player.respawnRotation = vehicle.GetRotation();
+		}
+		player.respawnIndex = respawnIndex;
+
+		if (!onReached || onReached(respawnIndex)) break;
+	}
+}
+
+void RacingControlComponent::ProgressFinishedRace(const RacingPlayerInfo& player, Entity& playerEntity) {
+	auto* const missionComponent = playerEntity.GetComponent<MissionComponent>();
+	if (missionComponent != nullptr) {
+		// Entire race time
+		missionComponent->Progress(eMissionTaskType::RACING, player.raceTime.count(), static_cast<LWOOBJID>(eRacingTaskParam::TOTAL_TRACK_TIME));
+
+		missionComponent->Progress(eMissionTaskType::RACING, 0, static_cast<LWOOBJID>(eRacingTaskParam::COMPETED_IN_RACE)); // Progress task for competing in a race
+		missionComponent->Progress(eMissionTaskType::RACING, player.smashedTimes, static_cast<LWOOBJID>(eRacingTaskParam::SAFE_DRIVER)); // Finish a race without being smashed.
+
+		// If solo racing is enabled OR if there are 3 players in the race, progress placement tasks.
+		if (m_SoloRacing || m_RacingPlayers.size() > 2) {
+			missionComponent->Progress(eMissionTaskType::RACING, player.finished, static_cast<LWOOBJID>(eRacingTaskParam::FINISH_WITH_PLACEMENT)); // Finish in 1st place on a race
+			if (player.finished == 1) {
+				missionComponent->Progress(eMissionTaskType::RACING, Game::zoneManager->GetZone()->GetWorldID(), static_cast<LWOOBJID>(eRacingTaskParam::FIRST_PLACE_MULTIPLE_TRACKS)); // Finish in 1st place on multiple tracks.
+				missionComponent->Progress(eMissionTaskType::RACING, Game::zoneManager->GetZone()->GetWorldID(), static_cast<LWOOBJID>(eRacingTaskParam::WIN_RACE_IN_WORLD)); // Finished first place in specific world.
+			}
+			if (player.finished == m_RacingPlayers.size()) {
+				missionComponent->Progress(eMissionTaskType::RACING, Game::zoneManager->GetZone()->GetWorldID(), static_cast<LWOOBJID>(eRacingTaskParam::LAST_PLACE_FINISH)); // Finished first place in specific world.
+			}
+		}
+	}
+
+	auto* const characterComponent = playerEntity.GetComponent<CharacterComponent>();
+	if (characterComponent != nullptr) {
+		characterComponent->TrackRaceCompleted(player.finished == 1);
 	}
 }
 

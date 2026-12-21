@@ -6,9 +6,12 @@
 
 #include "BitStream.h"
 #include "Entity.h"
-#include "ActivityComponent.h"
+#include "BaseRacingControlComponent.h"
 #include "eReplicaComponentType.h"
 #include <chrono>
+#include <functional>
+
+struct Path;
 
  /**
   * Information for each player in the race
@@ -104,7 +107,7 @@ struct RacingPlayerInfo {
 /**
  * Component that's attached to a manager entity in each race zone that loads player vehicles, keep scores, etc.
  */
-class RacingControlComponent final : public ActivityComponent {
+class RacingControlComponent : public BaseRacingControlComponent {
 public:
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::RACING_CONTROL;
 
@@ -115,9 +118,46 @@ public:
 	void Update(float deltaTime) override;
 
 	/**
+	 * Writes what every race writes (the racing base): the activity's players, the players loading count, the loading
+	 * players and the post-race ranks
+	 */
+	void WriteRaceBase(RakNet::BitStream& outBitStream, bool bIsInitialUpdate);
+
+	/**
+	 * The race's own part of a running race (Update's, once it has started): the racers' laps along the race's path
+	 */
+	virtual void RunRace(float deltaTime);
+
+	/**
+	 * The countdown starts: every racer is on their start marker
+	 */
+	virtual void OnCountdownStart() {}
+
+	/**
+	 * Smashes the racer's car when it is far below the map (a death plane); true when it did
+	 */
+	bool SmashIfBelowMap(Entity& playerEntity, Entity& vehicle);
+
+	/**
+	 * Moves the racer's reset point along the path as their car drives it (the last reset point passed is where a
+	 * smashed car comes back). onReached is told each path point the car reaches, in order; it returns true to stop.
+	 */
+	static void ScanResetPoints(RacingPlayerInfo& player, const Entity& vehicle, const Path& path, const std::function<bool(uint32_t)>& onReached = {});
+
+	/**
+	 * A smashed car comes back: racing tells the clients to reset the player to their last reset point
+	 */
+	virtual void MoveToLastReset(const RacingPlayerInfo& player, Entity& vehicle);
+
+	/**
+	 * What a racer who finished counts for in the missions and statistics (not the lap times)
+	 */
+	void ProgressFinishedRace(const RacingPlayerInfo& player, Entity& playerEntity);
+
+	/**
 	 * Invoked when a player loads into the zone.
 	 */
-	void OnPlayerLoaded(Entity* player);
+	virtual void OnPlayerLoaded(Entity* player);
 
 	/**
 	 * Initalize the player's vehicle.
@@ -154,7 +194,8 @@ public:
 
 	bool MsgConfigureRacingControl(const GameMessages::ConfigureRacingControl& msg);
 
-private:
+protected:
+	friend class RacingControlTests;
 
 	/**
 	 * The players that are currently racing
