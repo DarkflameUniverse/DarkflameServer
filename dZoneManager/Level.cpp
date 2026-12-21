@@ -426,7 +426,7 @@ void Level::ReadSceneObjectDataChunk(std::istream& file) {
 }
 
 void Level::ReadSounds(std::istream& file) {
-	// SceneLoader::LoadSounds (0x0103c110), only in files from before chunks
+	// SceneLoader::LoadSounds, only in files from before chunks
 	if (m_Version < 5) return;
 	uint32_t count = 0;
 	BinaryIO::BinaryRead(file, count);
@@ -448,7 +448,7 @@ void Level::ReadSounds(std::istream& file) {
 }
 
 void Level::ReadParticles(std::istream& file) {
-	// SceneLoader::LoadParticles (0x01048320); before version 44 a file may end before them
+	// SceneLoader::LoadParticles; before version 44 a file may end before them
 	if (m_Version < 5) return;
 	if (m_Version < 44 && file.peek() == std::char_traits<char>::eof()) {
 		file.clear();
