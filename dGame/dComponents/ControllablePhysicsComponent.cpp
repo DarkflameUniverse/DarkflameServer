@@ -360,15 +360,15 @@ void ControllablePhysicsComponent::SetStunImmunity(
 }
 
 bool ControllablePhysicsComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
-	PhysicsComponent::OnGetObjectReportInfo(reportInfo);
+	PhysicsComponent::OnGetObjectReportInfo(reportInfo, "(Physics) Controllable");
 	auto& info = reportInfo.subCategory->PushDebug("Controllable Physics");
 
-	info.PushDebug("Velocity").PushDebug(m_Velocity);
+	info.PushDebug("Linear Velocity (Component)").PushDebug(m_Velocity);
 
-	info.PushDebug("Angular Velocity").PushDebug(m_AngularVelocity);
+	info.PushDebug("Angular Velocity (Component)").PushDebug(m_AngularVelocity);
 
-	info.PushDebug<AMFBoolValue>("Is On Ground") = m_IsOnGround;
-	info.PushDebug<AMFBoolValue>("Is On Rail") = m_IsOnRail;
+	info.PushDebug<AMFBoolValue>("Is Supported") = m_IsOnGround;
+	info.PushDebug<AMFBoolValue>("On Rail") = m_IsOnRail;
 	info.PushDebug<AMFBoolValue>("Is In Jetpack Mode") = m_InJetpackMode;
 	info.PushDebug<AMFBoolValue>("Is Jetpack Flying") = m_JetpackFlying;
 	info.PushDebug<AMFBoolValue>("Is Bypassing Jetpack Checks") = m_JetpackBypassChecks;
@@ -401,7 +401,7 @@ bool ControllablePhysicsComponent::OnGetObjectReportInfo(GameMessages::GetObject
 	immunity.PushDebug<AMFBoolValue>("Immune to Stun Move") = m_ImmuneToStunMoveCount != 0;
 	immunity.PushDebug<AMFBoolValue>("Immune to Stun Turn") = m_ImmuneToStunTurnCount != 0;
 	immunity.PushDebug<AMFBoolValue>("Immune to Stun Attack") = m_ImmuneToStunAttackCount != 0;
-	immunity.PushDebug<AMFBoolValue>("Immune to Stun Use Item") = m_ImmuneToStunUseItemCount != 0;
+	immunity.PushDebug<AMFBoolValue>("Immune to Stun UseItem") = m_ImmuneToStunUseItemCount != 0;
 	immunity.PushDebug<AMFBoolValue>("Immune to Stun Equip") = m_ImmuneToStunEquipCount != 0;
 	immunity.PushDebug<AMFBoolValue>("Immune to Stun Interact") = m_ImmuneToStunInteractCount != 0;
 	immunity.PushDebug<AMFBoolValue>("Immune to Stun Jump") = m_ImmuneToStunJumpCount != 0;

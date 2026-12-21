@@ -56,8 +56,9 @@ void ScriptComponent::SetScript(const std::string& scriptName) {
 bool ScriptComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
 
 	auto& scriptInfo = reportInfo.info->PushDebug("Script");
+	scriptInfo.PushDebug<AMFIntValue>("Component ID") = GetComponentID();
 	scriptInfo.PushDebug<AMFStringValue>("Script Name") = m_ScriptName.empty() ? "None" : m_ScriptName;
-	auto& networkSettings = scriptInfo.PushDebug("Network Settings");
+	auto& networkSettings = scriptInfo.PushDebug("Client Networked Variables");
 	for (const auto& setting : m_Parent->GetNetworkSettings().values | std::views::values) {
 		networkSettings.PushDebug<AMFStringValue>(GeneralUtils::UTF16ToWTF8(setting->GetKey())) = setting->GetValueAsString();
 	}

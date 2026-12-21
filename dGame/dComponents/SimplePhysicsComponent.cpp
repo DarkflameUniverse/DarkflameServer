@@ -84,11 +84,11 @@ void SimplePhysicsComponent::SetPhysicsMotionState(uint32_t value) {
 }
 
 bool SimplePhysicsComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
-	PhysicsComponent::OnGetObjectReportInfo(reportInfo);
-	auto& info = reportInfo.subCategory->PushDebug("Simple Physics Info");
-	info.PushDebug("Velocity").PushDebug(m_Velocity);
-	info.PushDebug("Angular Velocity").PushDebug(m_AngularVelocity);
-	info.PushDebug<AMFIntValue>("Physics Motion State") = m_PhysicsMotionState;
+	PhysicsComponent::OnGetObjectReportInfo(reportInfo, "(Physics) Simple");
+	auto& info = reportInfo.subCategory->PushDebug("Simple Physics");
+	info.PushDebug("Linear Velocity (Component)").PushDebug(m_Velocity);
+	info.PushDebug("Angular Velocity (Component)").PushDebug(m_AngularVelocity);
+	info.PushDebug<AMFIntValue>("Motion State") = m_PhysicsMotionState;
 	info.PushDebug<AMFStringValue>("Climbable Type") = StringifiedEnum::ToString(m_ClimbableType).data();
 	return true;
 }

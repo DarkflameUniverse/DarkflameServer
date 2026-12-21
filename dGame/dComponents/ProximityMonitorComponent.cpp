@@ -6,6 +6,11 @@
 #include "SimplePhysicsComponent.h"
 #include "Amf3.h"
 #include "dpShapeSphere.h"
+#include "Character.h"
+#include "CDClientManager.h"
+#include "CDObjectsTable.h"
+
+#include <cstdio>
 
 const std::unordered_set<LWOOBJID> ProximityMonitorComponent::m_EmptyObjectSet = {};
 
@@ -65,26 +70,41 @@ bool ProximityMonitorComponent::IsInProximity(const std::string& name, LWOOBJID 
 
 bool ProximityMonitorComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
 	auto& proxInfo = reportInfo.info->PushDebug("Proximity Monitor");
+	proxInfo.PushDebug<AMFIntValue>("Component ID") = GetComponentID();
 	for (const auto& [name, entity] : m_ProximitiesData) {
 		if (!entity) continue;
-		auto& proxAmf = proxInfo.PushDebug(name);
+		float radius{};
 		const auto* const shape = entity->GetShape();
 		if (shape && shape->GetShapeType() == dpShapeType::Sphere) {
-			const auto* const sphere = static_cast<const dpShapeSphere*>(shape);
-			proxAmf.PushDebug<AMFDoubleValue>("Radius") = sphere->GetRadius();
+			radius = static_cast<const dpShapeSphere*>(shape)->GetRadius();
 		}
+		char radiusLabel[64]{};
+		std::snprintf(radiusLabel, sizeof(radiusLabel), "Radius of %g units", radius);
+		auto& radiusAmf = proxInfo.PushDebug(radiusLabel);
+		auto& proxAmf = radiusAmf.PushDebug(name);
 		proxAmf.PushDebug<AMFBoolValue>("Sleeping") = entity->GetSleeping();
 		proxAmf.PushDebug<AMFDoubleValue>("Scale") = entity->GetScale();
 		proxAmf.PushDebug<AMFBoolValue>("Gargantuan") = entity->GetIsGargantuan();
 		proxAmf.PushDebug<AMFBoolValue>("Static") = entity->GetIsStatic();
 		proxAmf.PushDebug("Position").PushDebug(entity->GetPosition());
 		proxAmf.PushDebug("Rotation").PushDebug(entity->GetRotation());
-		auto& collidingAmf = proxAmf.PushDebug("Colliding Objects");
-		int i = 1;
-		for (const auto& colliding : entity->GetCurrentlyCollidingObjects()) {
-			collidingAmf.PushDebug<AMFStringValue>(std::to_string(i++), "LWOOBJID") = std::to_string(colliding);
+		const auto& collidingObjects = entity->GetCurrentlyCollidingObjects();
+		if (collidingObjects.empty()) {
+			proxInfo.PushDebug("No objects in this radius");
+		} else {
+			for (const auto colliding : collidingObjects) {
+				std::string objectName;
+				const auto* const collidingEntity = Game::entityManager->GetEntity(colliding);
+				if (collidingEntity) {
+					const auto* const character = collidingEntity->GetCharacter();
+					objectName = character ? character->GetName() : CDClientManager::GetTable<CDObjectsTable>()->GetByID(collidingEntity->GetLOT()).name;
+				}
+				radiusAmf.PushDebug<AMFStringValue>("Object ID: " + std::to_string(colliding) + ", Name") = objectName;
+			}
 		}
 	}
+
+	if (m_ProximitiesData.empty()) proxInfo.PushDebug("Proximity Monitor is idle, no proximity radii active");
 
 	return true;
 }

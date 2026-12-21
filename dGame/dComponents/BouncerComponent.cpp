@@ -124,7 +124,7 @@ bool BouncerComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo&
 	if (m_Speed == -1.0f) {
 		cmptType.PushDebug("<font color=\'#FF0000\'>WARNING:</font> Bouncer has no speed value, is likely missing config data");
 	} else {
-		cmptType.PushDebug<AMFDoubleValue>("Bounce Speed") = m_Speed;
+		cmptType.PushDebug<AMFDoubleValue>("Bounce speed") = m_Speed;
 	}
 	cmptType.PushDebug<AMFStringValue>("Bounce trajectory arc") = m_UsesHighArc ? "High Arc" : "Low Arc";
 	cmptType.PushDebug<AMFBoolValue>("Collision Enabled") = m_IgnoreCollision;
@@ -133,7 +133,7 @@ bool BouncerComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo&
 	if (!m_CinematicPath.empty()) cmptType.PushDebug<AMFStringValue>("Cinematic Camera Path (plays during bounce)") = m_CinematicPath;
 
 	auto* switchComponent = m_Parent->GetComponent<SwitchComponent>();
-	auto& respondsToFactions = cmptType.PushDebug("Responds to Factions");
+	auto& respondsToFactions = cmptType.PushDebug("Responds to factions");
 	if (!switchComponent || switchComponent->GetFactionsToRespondTo().empty()) respondsToFactions.PushDebug("Faction 1");
 	else {
 		for (const auto faction : switchComponent->GetFactionsToRespondTo()) {
@@ -148,11 +148,11 @@ bool BouncerComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo&
 		}
 
 		if (!m_GroupName.empty()) {
-			cmptType.PushDebug("<font color=\'#FF0000\'>WARNING:</font> Has a group name for interactions , but is marked to not use that name.");
+			cmptType.PushDebug("<font color=\'#FF0000\'>WARNING:</font> Has a group name for interactions, but is marked to not use that name.");
 		}
 	} else {
 		if (m_GroupName.empty()) {
-			cmptType.PushDebug("<font color=\'#FF0000\'>WARNING:</font> Set to use a group name for inter actions, but no group name is assigned");
+			cmptType.PushDebug("<font color=\'#FF0000\'>WARNING:</font> Set to use a group name for interactions, but no group name is assigned");
 		}
 		cmptType.PushDebug<AMFIntValue>("Number of interactions to activate bouncer") = m_MinNumTargets;
 	}

@@ -882,7 +882,7 @@ bool BaseCombatAIComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReport
 		// if (!nameMsg.msg.name.empty()) targetInfo.PushDebug("Name") = nameMsg.msg.name;
 	// }
 
-	auto& roundInfo = cmptType.PushDebug("Round Info");
+	auto& roundInfo = cmptType.PushDebug("Round Time Info");
 	// roundInfo.PushDebug<AMFDoubleValue>("Combat Round Time") = m_CombatRoundLength;
 	// roundInfo.PushDebug<AMFDoubleValue>("Minimum Time") = m_MinRoundLength;
 	// roundInfo.PushDebug<AMFDoubleValue>("Maximum Time") = m_MaxRoundLength;
@@ -921,7 +921,7 @@ bool BaseCombatAIComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReport
 	cmptType.PushDebug<AMFDoubleValue>("Soft Tether Radius") = m_SoftTetherRadius;
 	cmptType.PushDebug<AMFDoubleValue>("Aggro Radius") = m_AggroRadius;
 	cmptType.PushDebug<AMFDoubleValue>("Tether Speed") = m_TetherSpeed;
-	cmptType.PushDebug<AMFDoubleValue>("Aggro Speed") = m_TetherSpeed;
+	cmptType.PushDebug<AMFDoubleValue>("Aggro Speed") = m_PursuitSpeed;
 	// cmptType.PushDebug<AMFDoubleValue>("Specified Min Range") = m_SpecificMinRange;
 	// cmptType.PushDebug<AMFDoubleValue>("Specified Max Range") = m_SpecificMaxRange;
 	auto& threats = cmptType.PushDebug("Target Threats");
