@@ -37,6 +37,9 @@ namespace UgcManifest {
 	// Forgets the requests nobody answered
 	void Update();
 
-	// The client left or went back to character select: its waiting requests and its request limit are dropped
+	// The client went back to character select: its waiting requests are dropped. Its request limit is kept, so going back can't refill it.
+	void OnCharacterSelect(const SystemAddress& sysAddr);
+
+	// The client left: its waiting requests and its request limit are dropped
 	void OnDisconnect(const SystemAddress& sysAddr);
 };

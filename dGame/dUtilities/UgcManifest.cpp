@@ -184,7 +184,11 @@ void UgcManifest::Update() {
 	std::erase_if(g_Waiting, [now](const Waiting& waiting) { return now - waiting.since > MAX_WAIT; });
 }
 
-void UgcManifest::OnDisconnect(const SystemAddress& sysAddr) {
+void UgcManifest::OnCharacterSelect(const SystemAddress& sysAddr) {
 	std::erase_if(g_Waiting, [&sysAddr](const Waiting& waiting) { return waiting.sysAddr == sysAddr; });
+}
+
+void UgcManifest::OnDisconnect(const SystemAddress& sysAddr) {
+	OnCharacterSelect(sysAddr);
 	g_RequestLimits.erase(sysAddr);
 }

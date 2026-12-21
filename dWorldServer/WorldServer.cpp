@@ -1008,7 +1008,7 @@ void HandlePacket(Packet* packet) {
 			if (!user || !user->GetLastUsedChar()) return;
 			Game::entityManager->DestroyEntity(user->GetLastUsedChar()->GetEntity());
 			// Back at character select on the same connection
-			UgcManifest::OnDisconnect(packet->systemAddress);
+			UgcManifest::OnCharacterSelect(packet->systemAddress);
 		}
 
 		//This loops prevents users who aren't authenticated to double-request the char list, which
