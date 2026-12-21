@@ -1,5 +1,6 @@
 #include "DonationVendorComponent.h"
 #include "Database.h"
+#include "Amf3.h"
 
 DonationVendorComponent::DonationVendorComponent(Entity* parent, const int32_t componentID) : VendorComponent(parent, componentID) {
 	//LoadConfigData
@@ -45,4 +46,16 @@ void DonationVendorComponent::Serialize(RakNet::BitStream& outBitStream, bool bI
 		outBitStream.Write(m_TotalRemaining);
 		if (!bIsInitialUpdate) m_DirtyDonationVendor = false;
 	}
+}
+
+bool DonationVendorComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
+	auto& donationInfo = reportInfo.info->PushDebug("DonationVendor");
+	donationInfo.PushDebug<AMFIntValue>("Component ID") = GetComponentID();
+	donationInfo.PushDebug<AMFDoubleValue>("Percentage complete") = m_PercentComplete;
+	donationInfo.PushDebug<AMFIntValue>("Total donated") = m_TotalDonated;
+	donationInfo.PushDebug<AMFIntValue>("Total remaining") = m_TotalRemaining;
+	donationInfo.PushDebug<AMFIntValue>("Activity ID") = m_ActivityId;
+	donationInfo.PushDebug<AMFIntValue>("Donation goal") = m_Goal;
+
+	return true;
 }

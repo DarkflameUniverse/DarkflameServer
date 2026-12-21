@@ -18,6 +18,10 @@
 
 class Path;
 
+namespace GameMessages {
+	struct GetObjectReportInfo;
+};
+
  /**
   * Different types of available platforms
   */
@@ -110,6 +114,13 @@ public:
 
 	MovingPlatformComponent(Entity* parent, const int32_t componentID, const std::string& pathName);
 	~MovingPlatformComponent() override;
+
+	/**
+	 * Pushes this component's info to an object report
+	 * @param reportInfo The report to fill
+	 * @return Whether the report was filled
+	 */
+	bool MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
 

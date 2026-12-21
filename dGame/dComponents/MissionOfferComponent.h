@@ -14,6 +14,10 @@
 
 class Entity;
 
+namespace GameMessages {
+	struct GetObjectReportInfo;
+};
+
 /**
  * Light wrapper around missions that may be offered by an entity
  */
@@ -78,6 +82,13 @@ public:
 	 * @param specifiedMissionId optional mission ID if you wish to offer a specific mission
 	 */
 	void OfferMissions(Entity* entity, uint32_t specifiedMissionId = 0);
+
+	/**
+	 * Pushes this component's info to an object report
+	 * @param reportInfo The report to fill
+	 * @return Whether the report was filled
+	 */
+	bool MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
 private:
 

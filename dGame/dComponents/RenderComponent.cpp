@@ -17,6 +17,7 @@
 std::unordered_map<int32_t, float> RenderComponent::m_DurationCache{};
 
 RenderComponent::RenderComponent(Entity* const parentEntity, const int32_t componentID) : Component{ parentEntity, componentID } {
+	RegisterMsg(&RenderComponent::MsgGetObjectReportInfo);
 	m_LastAnimationName = "";
 	if (componentID == -1) return;
 
@@ -178,4 +179,25 @@ float RenderComponent::DoAnimation(Entity* self, const std::string& animation, b
 	if (sendAnimation) GameMessages::SendPlayAnimation(self, GeneralUtils::ASCIIToUTF16(animation), priority, scale);
 	if (returnlength == 0.0f) LOG("WARNING: Unable to find animation %s for lot %i in any group.", animation.c_str(), self->GetLOT());
 	return returnlength;
+}
+
+bool RenderComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
+	auto& renderInfo = reportInfo.info->PushDebug("(Render) Non-skinned");
+	renderInfo.PushDebug<AMFIntValue>("Component ID") = GetComponentID();
+	if (!m_LastAnimationName.empty()) renderInfo.PushDebug<AMFStringValue>("Last animation name") = m_LastAnimationName;
+
+	auto& animationGroups = renderInfo.PushDebug("Animation Group IDs");
+	for (const auto groupID : m_animationGroupIds) {
+		animationGroups.PushDebug("Group " + std::to_string(groupID));
+	}
+
+	auto& effects = renderInfo.PushDebug("Active Effects");
+	for (const auto& effect : m_Effects) {
+		auto& effectInfo = effects.PushDebug(effect.name);
+		effectInfo.PushDebug<AMFIntValue>("Effect ID") = effect.effectID;
+		effectInfo.PushDebug<AMFStringValue>("Effect Type") = GeneralUtils::UTF16ToWTF8(effect.type);
+		effectInfo.PushDebug<AMFDoubleValue>("Priority") = effect.priority;
+	}
+
+	return true;
 }

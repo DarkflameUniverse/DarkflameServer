@@ -37,6 +37,7 @@
 #include "dNavMesh.h"
 #include "eGameActivity.h"
 #include "eStateChangeType.h"
+#include "Amf3.h"
 
 std::unordered_map<LWOOBJID, LWOOBJID> PetComponent::currentActivities{};
 std::unordered_map<LWOOBJID, LWOOBJID> PetComponent::activePets{};
@@ -47,6 +48,7 @@ std::unordered_map<LWOOBJID, LWOOBJID> PetComponent::activePets{};
  */
 
 PetComponent::PetComponent(Entity* parentEntity, const int32_t componentID) : Component{ parentEntity, componentID } {
+	RegisterMsg(&PetComponent::MsgGetObjectReportInfo);
 	m_PetInfo = CDClientManager::GetTable<CDPetComponentTable>()->GetByID(componentID); // TODO: Make reference when safe
 
 	m_Interaction = LWOOBJID_EMPTY;
@@ -1070,4 +1072,52 @@ void PetComponent::LoadPetNameFromModeration() {
 
 void PetComponent::SetPreconditions(const std::string& preconditions) {
 	m_Preconditions = std::make_optional<PreconditionExpression>(preconditions);
+}
+
+bool PetComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
+	auto& petInfo = reportInfo.info->PushDebug("Pet");
+	petInfo.PushDebug<AMFIntValue>("Component ID") = GetComponentID();
+	petInfo.PushDebug<AMFIntValue>("Pet State") = m_Status;
+	petInfo.PushDebug<AMFBoolValue>("PET_STATE_NONE") = m_Status == 0;
+	petInfo.PushDebug<AMFBoolValue>("PET_STATE_IDLE") = (m_Status & 0x1) != 0;
+	petInfo.PushDebug<AMFBoolValue>("PET_STATE_WANDERING") = (m_Status & 0x2) != 0;
+	petInfo.PushDebug<AMFBoolValue>("PET_STATE_FOLLOWING") = (m_Status & 0x4) != 0;
+	petInfo.PushDebug<AMFBoolValue>("PET_STATE_STAY") = (m_Status & 0x40) != 0;
+	petInfo.PushDebug<AMFBoolValue>("PET_STATE_USING_ABILITY") = (m_Status & 0x100) != 0;
+	petInfo.PushDebug<AMFBoolValue>("PET_STATE_SIGNALING") = (m_Status & 0x20) != 0;
+	petInfo.PushDebug<AMFBoolValue>("PET_STATE_ENROUTE") = (m_Status & 0x400) != 0;
+
+	switch (m_Ability) {
+	case ePetAbilityType::Invalid:
+		petInfo.PushDebug<AMFStringValue>("PET_ABILITY") = "PET_ABILITY_INVALID";
+		break;
+	case ePetAbilityType::GoToObject:
+		petInfo.PushDebug<AMFStringValue>("PET_ABILITY") = "PET_ABILITY_GO_TO_OBJECT";
+		break;
+	case ePetAbilityType::JumpOnObject:
+		petInfo.PushDebug<AMFStringValue>("PET_ABILITY") = "PET_ABILITY_JUMP_ON_OBJECT";
+		break;
+	case ePetAbilityType::DigAtPosition:
+		petInfo.PushDebug<AMFStringValue>("PET_ABILITY") = "PET_ABILITY_DIG_AT_POSITION";
+		break;
+	default:
+		break;
+	}
+
+	const bool hasInteraction = m_Interaction != LWOOBJID_EMPTY;
+	petInfo.PushDebug<AMFBoolValue>("Has Interaction") = hasInteraction;
+	if (hasInteraction) petInfo.PushDebug<AMFStringValue>("Interaction Object ID", "LWOOBJID") = std::to_string(m_Interaction);
+
+	const bool isWild = m_Owner == LWOOBJID_EMPTY;
+	petInfo.PushDebug<AMFBoolValue>("Is Wild") = isWild;
+	if (!isWild) {
+		const auto ownerLabel = m_OwnerName.empty() ? "Owner Object ID" : "Owner: " + m_OwnerName + ", Object ID";
+		petInfo.PushDebug<AMFStringValue>(ownerLabel, "LWOOBJID") = std::to_string(m_Owner);
+	}
+
+	petInfo.PushDebug<AMFBoolValue>("In Pet Taming Mode") = m_Tamer != LWOOBJID_EMPTY;
+	if (m_Tamer != LWOOBJID_EMPTY) petInfo.PushDebug<AMFStringValue>("Tamer Object ID", "LWOOBJID") = std::to_string(m_Tamer);
+	if (!m_Name.empty()) petInfo.PushDebug<AMFStringValue>("Pet Name") = m_Name;
+
+	return true;
 }

@@ -13,8 +13,10 @@
 #include "eVendorTransactionResult.h"
 #include "UserManager.h"
 #include "CheatDetection.h"
+#include "Amf3.h"
 
 VendorComponent::VendorComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
+	RegisterMsg(&VendorComponent::OnGetObjectReportInfo);
 	m_HasStandardCostItems = false;
 	m_HasMultiCostItems = false;
 	SetupConstants();
@@ -228,3 +230,20 @@ bool VendorComponent::SetupItem(LOT item) {
 	return true;
 }
 
+
+bool VendorComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
+	auto& vendorInfo = reportInfo.info->PushDebug("Vendor");
+	vendorInfo.PushDebug<AMFIntValue>("Component ID") = GetComponentID();
+	vendorInfo.PushDebug<AMFDoubleValue>("Buy Scalar") = m_BuyScalar;
+	vendorInfo.PushDebug<AMFDoubleValue>("Sell Scalar") = m_SellScalar;
+	vendorInfo.PushDebug<AMFDoubleValue>("Refresh Time (seconds)") = m_RefreshTimeSeconds;
+	vendorInfo.PushDebug<AMFIntValue>("Loot Matrix ID") = m_LootMatrixID;
+	vendorInfo.PushDebug<AMFBoolValue>("Has standard cost items") = m_HasStandardCostItems;
+	vendorInfo.PushDebug<AMFBoolValue>("Has multi-cost items") = m_HasMultiCostItems;
+	auto& itemsForSale = vendorInfo.PushDebug("Items for sale");
+	for (const auto& item : m_Inventory) {
+		itemsForSale.PushDebug<AMFIntValue>("%[Objects_" + std::to_string(item.lot) + "_name], LOT", "LOT") = item.lot;
+	}
+
+	return true;
+}
