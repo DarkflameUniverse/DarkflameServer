@@ -27,7 +27,7 @@ bool CollectibleComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportI
 	if (localCharEntity) {
 		auto* missionComponent = localCharEntity->GetComponent<MissionComponent>();
 
-		if (m_CollectibleId != 0) {
+		if (missionComponent && m_CollectibleId != 0) {
 			collected = missionComponent->HasCollectible(collectibleID);
 		}
 	}
