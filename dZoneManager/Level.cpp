@@ -201,7 +201,7 @@ namespace {
 		return GeneralUtils::UTF16ToWTF8(value);
 	}
 
-	// LwoNameValue::FromString (0x010fa220): entries are split at every comma and line break, empty ones and ones
+	// LwoNameValue::FromString: entries are split at every comma and line break, empty ones and ones
 	// without a '=' are left out
 	void ParseConfig(LwoNameValue& config, const std::string& text) {
 		size_t start = 0;
