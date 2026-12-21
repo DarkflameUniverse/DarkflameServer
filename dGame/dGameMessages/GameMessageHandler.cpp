@@ -191,13 +191,7 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 		if (destroyable) destroyable->SetImagination(destroyable->GetImagination());
 		Game::entityManager->SerializeEntity(entity);
 
-		std::vector<Entity*> racingControllers = Game::entityManager->GetEntitiesByComponent(eReplicaComponentType::RACING_CONTROL);
-		for (Entity* racingController : racingControllers) {
-			auto* racingComponent = racingController->GetComponent<RacingControlComponent>();
-			if (racingComponent != nullptr) {
-				racingComponent->OnPlayerLoaded(entity);
-			}
-		}
+		for (auto* const race : RacingControlComponent::All()) race->OnPlayerLoaded(entity);
 
 		Entity* zoneControl = Game::entityManager->GetZoneControlEntity();
 		if (zoneControl) {
