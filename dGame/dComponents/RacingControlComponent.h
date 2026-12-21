@@ -194,6 +194,17 @@ public:
 
 	bool MsgConfigureRacingControl(const GameMessages::ConfigureRacingControl& msg);
 
+	/**
+	 * The race of an object: its racing control, or its gate rush (a gate rush answers as a racing control to
+	 * whatever asks for one)
+	 */
+	static RacingControlComponent* Of(const Entity* entity);
+
+	/**
+	 * Every race of the world (racing controls and gate rushes)
+	 */
+	static std::vector<RacingControlComponent*> All();
+
 protected:
 	friend class RacingControlTests;
 

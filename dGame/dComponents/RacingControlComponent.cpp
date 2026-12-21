@@ -898,6 +898,22 @@ void RacingControlComponent::ProgressFinishedRace(const RacingPlayerInfo& player
 	}
 }
 
+RacingControlComponent* RacingControlComponent::Of(const Entity* const entity) {
+	if (!entity) return nullptr;
+	if (auto* const race = entity->GetComponent<RacingControlComponent>()) return race;
+	return dynamic_cast<RacingControlComponent*>(entity->GetComponent(eReplicaComponentType::GATE_RUSH_CONTROL));
+}
+
+std::vector<RacingControlComponent*> RacingControlComponent::All() {
+	std::vector<RacingControlComponent*> races;
+	for (const auto type : { eReplicaComponentType::RACING_CONTROL, eReplicaComponentType::GATE_RUSH_CONTROL }) {
+		for (auto* const entity : Game::entityManager->GetEntitiesByComponent(type)) {
+			if (auto* const race = Of(entity)) races.push_back(race);
+		}
+	}
+	return races;
+}
+
 bool RacingControlComponent::MsgConfigureRacingControl(const GameMessages::ConfigureRacingControl& msg) {
 	for (const auto& dataUnique : msg.racingSettings | std::views::values) {
 		if (!dataUnique) continue;

@@ -3977,7 +3977,7 @@ void GameMessages::HandleMessageBoxResponse(RakNet::BitStream& inStream, Entity*
 		scriptedActivityComponent->HandleMessageBoxResponse(userEntity, GeneralUtils::UTF16ToWTF8(identifier));
 	}
 
-	auto* racingControlComponent = entity->GetComponent<RacingControlComponent>();
+	auto* racingControlComponent = RacingControlComponent::Of(entity);
 
 	if (racingControlComponent != nullptr) {
 		racingControlComponent->HandleMessageBoxResponse(userEntity, iButton, GeneralUtils::UTF16ToWTF8(identifier));
@@ -4238,7 +4238,7 @@ void GameMessages::HandleRacingClientReady(RakNet::BitStream& inStream, Entity* 
 		return;
 	}
 
-	auto* racingControlComponent = Game::zoneManager->GetZoneControlObject()->GetComponent<RacingControlComponent>();
+	auto* racingControlComponent = RacingControlComponent::Of(Game::zoneManager->GetZoneControlObject());
 
 	if (racingControlComponent == nullptr) {
 		return;
@@ -4298,7 +4298,7 @@ void GameMessages::HandleRequestDie(RakNet::BitStream& inStream, Entity* entity,
 
 	auto* zoneController = Game::zoneManager->GetZoneControlObject();
 
-	auto* racingControlComponent = zoneController->GetComponent<RacingControlComponent>();
+	auto* racingControlComponent = RacingControlComponent::Of(zoneController);
 
 	LOG("Got die request: %i", entity->GetLOT());
 
@@ -4348,7 +4348,7 @@ void GameMessages::HandleRacingPlayerInfoResetFinished(RakNet::BitStream& inStre
 
 	auto* zoneController = Game::zoneManager->GetZoneControlObject();
 
-	auto* racingControlComponent = zoneController->GetComponent<RacingControlComponent>();
+	auto* racingControlComponent = RacingControlComponent::Of(zoneController);
 
 	LOG("Got finished: %i", entity->GetLOT());
 

@@ -164,3 +164,11 @@ TEST_F(RacingControlTests, ASmashedCarIsResetByTheClients) {
 	ASSERT_TRUE(sent[0].data->Read(player));
 	EXPECT_EQ(player, RACER);
 }
+
+// Whatever asks for the race of an object finds its racing control; an object without one has no race
+TEST_F(RacingControlTests, TheRaceOfAnObjectIsItsRacingControl) {
+	EXPECT_EQ(RacingControlComponent::Of(raceEntity.get()), race);
+	Entity none(RACE + 1, info);
+	EXPECT_EQ(RacingControlComponent::Of(&none), nullptr);
+	EXPECT_EQ(RacingControlComponent::Of(nullptr), nullptr);
+}
