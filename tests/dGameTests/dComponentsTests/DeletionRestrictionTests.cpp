@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 
-// DeletionRestrictions rows as the client's LWOInventoryComponent_Common::CheckDeletionRestrictionIndex (0x00c94c20)
+// DeletionRestrictions rows as the client's LWOInventoryComponent_Common::CheckDeletionRestrictionIndex
 // reads them. The test zone is map 1.
 class DeletionRestrictionTests : public GameDependenciesTest {
 protected:
