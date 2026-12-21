@@ -274,7 +274,7 @@ void Level::ReadChunks(std::istream& file) {
 }
 
 Level::Header Level::ReadChunkHeader(std::istream& file, uint32_t start) {
-	// No check of the magic, as in the client (0x01063a00)
+	// No check of the magic, as in the client
 	file.seekg(start);
 	uint32_t magic = 0;
 	Header header;
@@ -296,7 +296,7 @@ void Level::ReadFileInfoChunk(std::istream& file, Header& header) {
 }
 
 void Level::ReadLightingInfo(std::istream& file) {
-	// SceneLoader::ReadLightingInfo (0x0102f8f0)
+	// SceneLoader::ReadLightingInfo
 	m_HasLighting = true;
 	if (m_Version >= 45) BinaryIO::BinaryRead(file, m_Lighting.blendTime);
 	BinaryIO::BinaryRead(file, m_Lighting.ambient);
@@ -351,7 +351,7 @@ void Level::ReadLightingInfo(std::istream& file) {
 }
 
 void Level::ReadSkydomeInfo(std::istream& file) {
-	// SceneLoader::ReadSkydomeInfo (0x0102f550)
+	// SceneLoader::ReadSkydomeInfo
 	BinaryIO::ReadString<uint32_t>(file, m_Skydome.filename, BinaryIO::ReadType::String);
 	if (m_Version >= 34) {
 		for (auto& filename : m_Skydome.extraFilenames) BinaryIO::ReadString<uint32_t>(file, filename, BinaryIO::ReadType::String);
@@ -359,7 +359,7 @@ void Level::ReadSkydomeInfo(std::istream& file) {
 }
 
 void Level::ReadEditorSettings(std::istream& file) {
-	// SceneLoader::ReadEditorSettings (0x0101b090): their size, then a count of colours; the client keeps the first 32
+	// SceneLoader::ReadEditorSettings: their size, then a count of colours; the client keeps the first 32
 	if (m_Version < 37 || m_NoEditorSettings != 0) return;
 	uint32_t size = 0;
 	BinaryIO::BinaryRead(file, size);
@@ -381,7 +381,7 @@ void Level::ReadSceneObjectDataChunk(std::istream& file) {
 	BinaryIO::BinaryRead(file, objectsCount);
 
 	for (uint32_t i = 0; i < objectsCount; ++i) {
-		// SceneLoader::ReadLvlObjectData (0x0103ba20)
+		// SceneLoader::ReadLvlObjectData
 		SceneObject obj;
 		BinaryIO::BinaryRead(file, obj.id);
 		BinaryIO::BinaryRead(file, obj.lot);
