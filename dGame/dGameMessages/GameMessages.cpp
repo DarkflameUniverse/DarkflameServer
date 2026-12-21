@@ -2696,6 +2696,16 @@ void GameMessages::HandleBBBSaveRequest(RakNet::BitStream& inStream, Entity* ent
 		splitLxfmls = { Lxfml::Result{ .lxfml = asStr, .center = NiPoint3Constant::ZERO } };
 	}
 
+	// Keep the save as the client sent it when it was split; every model made from it points back to it. A save
+	// that fell back to the unsplit model above is already stored as it was sent, so it gets no copy.
+	const auto accountId = entity->GetCharacter()->GetParentUser()->GetAccountID();
+	std::optional<LWOOBJID> unsplitId;
+	if (!hasInvalidModel) {
+		unsplitId = ObjectIDManager::GetPersistentID();
+		std::stringstream unsplitData(str);
+		Database::Get()->InsertUnsplitUgcModel(unsplitData, *unsplitId, accountId, entity->GetCharacter()->GetID());
+	}
+
 	CBITSTREAM;
 	BitStreamUtils::WriteHeader(bitStream, ServiceType::CLIENT, MessageType::Client::BLUEPRINT_SAVE_RESPONSE);
 	bitStream.Write(localId);
@@ -2730,7 +2740,7 @@ void GameMessages::HandleBBBSaveRequest(RakNet::BitStream& inStream, Entity* ent
 		// Save each model to the database
 		sd0.FromData(reinterpret_cast<const uint8_t*>(splitLxfmls[i].lxfml.data()), splitLxfmls[i].lxfml.size());
 		auto sd0AsStream = sd0.GetAsStream();
-		Database::Get()->InsertNewUgcModel(sd0AsStream, blueprintID, entity->GetCharacter()->GetParentUser()->GetAccountID(), entity->GetCharacter()->GetID());
+		Database::Get()->InsertNewUgcModel(sd0AsStream, blueprintID, accountId, entity->GetCharacter()->GetID(), unsplitId);
 
 		// Insert the new property model
 		IPropertyContents::Model model;

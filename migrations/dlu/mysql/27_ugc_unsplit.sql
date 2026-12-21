@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS ugc_unsplit (
+	id BIGINT NOT NULL PRIMARY KEY,
+	account_id INT NOT NULL REFERENCES accounts(id),
+	character_id BIGINT NOT NULL REFERENCES charinfo(id),
+	lxfml MEDIUMBLOB NOT NULL,
+	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE ugc ADD COLUMN unsplit_id BIGINT NULL DEFAULT NULL;
+CREATE INDEX ugc_unsplit_id ON ugc(unsplit_id);
