@@ -87,7 +87,8 @@ g_Env = dict(os.environ)
 
 class Config:
 	def __init__(self, buildDir, fileName):
-		configDir = Path(g_Env.get("DLU_CONFIG_DIR", buildDir))
+		# Relative to the binary folder like dConfig, where an absolute one replaces it
+		configDir = Path(buildDir) / g_Env.get("DLU_CONFIG_DIR", "")
 		self.configDir = configDir
 		self.values = {}
 		for name in ("sharedconfig.ini", fileName):
