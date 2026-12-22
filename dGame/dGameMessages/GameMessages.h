@@ -872,6 +872,15 @@ namespace GameMessages {
 		NiPoint3 pos{};
 	};
 
+	// Server-local only. Clients knock back their own character from the echoed skill.
+	struct Knockback : public GameMsg {
+		Knockback() : GameMsg(MessageType::Game::KNOCKBACK) {}
+
+		LWOOBJID caster{ LWOOBJID_EMPTY };
+		LWOOBJID originator{ LWOOBJID_EMPTY };
+		NiPoint3 vector{};
+	};
+
 	struct SetFaction : public GameMsg {
 		SetFaction() : GameMsg(MessageType::Game::SET_FACTION) {}
 
