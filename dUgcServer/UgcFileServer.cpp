@@ -34,7 +34,9 @@ namespace {
 		.idleTimeoutMs = 30 * 1000,
 		.maxRequestSize = 16 * 1024,
 		.requestBurstPerAddress = 2048,
-		.requestsPerSecondPerAddress = 64
+		.requestsPerSecondPerAddress = 64,
+		// Far more than an icon, which a client reads before asking for another
+		.maxQueuedReplySize = 256 * 1024
 	};
 
 	// Where blueprints' icons are, so repeated downloads don't each ask the database.

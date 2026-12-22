@@ -43,6 +43,9 @@ struct WebConnectionLimits {
 	uint32_t requestBurstPerAddress{};
 	// How fast an address may make requests once it used its burst
 	uint32_t requestsPerSecondPerAddress{};
+	// The most bytes of replies a connection may have waiting to be sent when it makes another request.
+	// It is closed when it has more, since it is sending requests without reading the replies.
+	size_t maxQueuedReplySize{};
 };
 
 // Handles requests whose paths no route matches exactly, such as paths with ids in them.

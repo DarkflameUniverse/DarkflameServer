@@ -305,6 +305,12 @@ void HandleMessages(mg_connection* connection, int message, void* message_data) 
 			g_LastActive.erase(connection->id);
 			break;
 		case MG_EV_HTTP_MSG:
+			// Checked before answering, so the replies it can make pile up stay bounded. Not replying stops mongoose from handling its other requests.
+			if (g_Limits.maxQueuedReplySize != 0 && connection->send.len > g_Limits.maxQueuedReplySize) {
+				LOG_DEBUG("Closing a web connection from %d.%d.%d.%d: it isn't reading %llu bytes of replies", MG_IPADDR_PARTS(&connection->rem.ip), static_cast<uint64_t>(connection->send.len));
+				connection->is_closing = 1;
+				break;
+			}
 			if (!TakeRequest(connection)) {
 				LOG_DEBUG("Too many web requests from %d.%d.%d.%d", MG_IPADDR_PARTS(&connection->rem.ip));
 				mg_http_reply(connection, static_cast<int>(eHTTPStatusCode::TOO_MANY_REQUESTS), "", "");
