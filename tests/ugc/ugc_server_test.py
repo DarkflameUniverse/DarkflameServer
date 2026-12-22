@@ -535,6 +535,18 @@ def PhaseLimits(ctx):
 	finally:
 		connection.Close()
 
+	# Ends in the read that takes it past the limit, so mongoose finishes it before the size check on reads
+	connection = Connection(host, port)
+	try:
+		connection.Send(b"GET / HTTP/1.1\r\nX-Pad: " + b"a" * (15 * 1024))
+		time.sleep(0.5)
+		connection.Send(b"a" * (5 * 1024) + b"\r\n\r\n")
+		Check(connection.IsClosed(3), "over 16 KiB finished request: closed unanswered")
+	except OSError:
+		Check(True, "over 16 KiB finished request: closed (reset)")
+	finally:
+		connection.Close()
+
 	Section("Limits: connections per address (plan 26)")
 	connections = []
 	try:

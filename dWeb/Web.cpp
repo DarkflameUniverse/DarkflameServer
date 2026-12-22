@@ -304,7 +304,14 @@ void HandleMessages(mg_connection* connection, int message, void* message_data) 
 		case MG_EV_CLOSE:
 			g_LastActive.erase(connection->id);
 			break;
-		case MG_EV_HTTP_MSG:
+		case MG_EV_HTTP_MSG: {
+			// A request that ends in the read that crossed the limit is handled before MG_EV_READ sees it
+			const auto* const request = static_cast<mg_http_message*>(message_data);
+			if (g_Limits.maxRequestSize != 0 && request->message.len > g_Limits.maxRequestSize) {
+				LOG_DEBUG("Closing a web connection from %d.%d.%d.%d: it sent a %llu byte request", MG_IPADDR_PARTS(&connection->rem.ip), static_cast<uint64_t>(request->message.len));
+				connection->is_closing = 1;
+				break;
+			}
 			// Checked before answering, so the replies it can make pile up stay bounded. Not replying stops mongoose from handling its other requests.
 			if (g_Limits.maxQueuedReplySize != 0 && connection->send.len > g_Limits.maxQueuedReplySize) {
 				LOG_DEBUG("Closing a web connection from %d.%d.%d.%d: it isn't reading %llu bytes of replies", MG_IPADDR_PARTS(&connection->rem.ip), static_cast<uint64_t>(connection->send.len));
@@ -318,6 +325,7 @@ void HandleMessages(mg_connection* connection, int message, void* message_data) 
 			}
 			HandleHTTPMessage(connection, static_cast<mg_http_message*>(message_data));
 			break;
+		}
 		case MG_EV_WS_MSG:
 			if (g_PathHandlersOnly) break;
 			HandleWSMessage(connection, static_cast<mg_ws_message*>(message_data));
