@@ -603,7 +603,12 @@ def PhaseLimits(ctx):
 		thread.start()
 	for thread in threads:
 		thread.join()
-	for name, (closed, seconds) in results.items():
+	# A worker that failed before it got a result recorded nothing, and its exception doesn't reach join
+	for name in ("silent", "half a request", "after a request"):
+		if name not in results:
+			Check(False, f"idle {name}: closed at ~30 s", "its connection failed before it could wait")
+			continue
+		closed, seconds = results[name]
 		Check(closed and 28 <= seconds <= 36, f"idle {name}: closed at ~30 s", f"closed={closed} after {seconds:.1f} s")
 
 	Section("Limits: 429 past the burst (plan 27)")
