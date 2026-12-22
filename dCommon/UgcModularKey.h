@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "dCommonVars.h"
+#include "GeneralUtils.h"
 
 /**
  * Cars and rockets are made of a fixed set of modules, so every build of the same modules shares one icon: the icon of
@@ -33,14 +34,9 @@ namespace UgcModularKey {
 			if (item.empty()) continue;
 			if (const auto colon = item.find(':'); colon != std::string_view::npos) item.remove_prefix(colon + 1);
 
-			// At most 9 digits, so it fits in a LOT
-			const bool isLot = !item.empty() && item.size() <= 9 && std::ranges::all_of(item, [](const char c) { return c >= '0' && c <= '9'; });
-			if (!isLot) return std::nullopt;
-
-			LOT lot = 0;
-			for (const char c : item) lot = lot * 10 + (c - '0');
-			if (lot == 0) return std::nullopt;
-			lots.push_back(lot);
+			const auto lot = GeneralUtils::TryParse<LOT>(item);
+			if (!lot || *lot <= 0) return std::nullopt;
+			lots.push_back(*lot);
 		}
 
 		return lots;

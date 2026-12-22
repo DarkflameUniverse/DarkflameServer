@@ -15,7 +15,7 @@ TEST(UgcModularKeyTests, UnreadableModulesHaveNoCombination) {
 	EXPECT_EQ(UgcModularKey::CombinationId(""), UgcModularKey::NO_COMBINATION);
 	EXPECT_EQ(UgcModularKey::CombinationId("1:abc+1:0"), UgcModularKey::NO_COMBINATION);
 	// One unreadable module is enough: the others alone are another combination's
-	EXPECT_EQ(UgcModularKey::Normalize("1:4713+1:1234567890"), "");
+	EXPECT_EQ(UgcModularKey::Normalize("1:4713+1:2147483648"), "");
 	EXPECT_EQ(UgcModularKey::Normalize("1:4713+1:-5"), "");
 	EXPECT_EQ(UgcModularKey::CombinationId("1:4713+1:0"), UgcModularKey::NO_COMBINATION);
 	// Empty items are not modules
