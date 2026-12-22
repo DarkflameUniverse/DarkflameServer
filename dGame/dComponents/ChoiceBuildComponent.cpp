@@ -28,11 +28,26 @@ ChoiceBuildComponent::ChoiceBuildComponent(Entity* const parent, const int32_t c
 void ChoiceBuildComponent::Serialize(RakNet::BitStream& outBitStream, bool isConstruction) {
 	outBitStream.Write(isConstruction || m_Dirty);
 	if (isConstruction || m_Dirty) {
-		outBitStream.Write(m_State);
+		// A construction has no preview to clear
+		const auto clearingPreviews = !isConstruction && m_ClearingPreviews;
+		outBitStream.Write(clearingPreviews ? eState::BUILDING : m_State);
 		outBitStream.Write(m_ChildObject);
 		outBitStream.Write(m_UserID);
-		if (!isConstruction) m_Dirty = false;
+		if (!isConstruction) {
+			// After clearing the previews, the real state is still to be sent
+			m_Dirty = clearingPreviews;
+			m_SendRealState = clearingPreviews;
+			m_ClearingPreviews = false;
+		}
 	}
+}
+
+void ChoiceBuildComponent::Update(float deltaTime) {
+	// Updates go out after every entity's Update, so this is the frame after the previews were cleared
+	if (!m_SendRealState) return;
+
+	m_SendRealState = false;
+	Game::entityManager->SerializeEntity(m_Parent);
 }
 
 void ChoiceBuildComponent::OnUse(Entity* originator) {
@@ -59,6 +74,7 @@ void ChoiceBuildComponent::OnUse(Entity* originator) {
 	}
 
 	SetState(eState::WAITING, LWOOBJID_EMPTY, originatorID);
+	if (previousUser) ClearPreviews();
 	Game::entityManager->SerializeEntity(m_Parent);
 
 	// The player who walked off loses the window
@@ -129,6 +145,7 @@ void ChoiceBuildComponent::OnActivityExit(const Entity& sender) {
 	if (sender.GetObjectID() != m_UserID || m_State != eState::WAITING) return;
 
 	SetState(eState::WAITING, LWOOBJID_EMPTY, LWOOBJID_EMPTY);
+	ClearPreviews();
 	Game::entityManager->SerializeEntity(m_Parent);
 }
 
@@ -136,6 +153,11 @@ void ChoiceBuildComponent::SetState(const eState state, const LWOOBJID childObje
 	m_State = state;
 	m_ChildObject = childObject;
 	m_UserID = userID;
+	m_Dirty = true;
+}
+
+void ChoiceBuildComponent::ClearPreviews() {
+	m_ClearingPreviews = true;
 	m_Dirty = true;
 }
 
