@@ -76,7 +76,7 @@ namespace {
 
 	struct ProcessResult {
 		bool finished{}; // False when it was stopped or timed out
-		std::optional<int32_t> exitCode; // Not always known: the master reaps its children every frame
+		std::optional<int32_t> exitCode; // Unknown when it can't be waited for
 		std::string output;
 	};
 
@@ -100,6 +100,12 @@ namespace {
 	std::deque<Job> g_Jobs;
 	std::vector<Result> g_Results;
 	std::atomic_bool g_Stop{};
+
+#ifndef _WIN32
+	// The renderer running and, once the master reaped it, its status. Shared with the main thread, which reaps every child.
+	std::mutex g_ChildMutex;
+	std::map<pid_t, std::optional<int32_t>> g_RendererStatuses;
+#endif
 
 	// Main thread only
 	bool g_Running{};
@@ -264,15 +270,22 @@ namespace {
 #endif
 		const int devNull = open("/dev/null", O_RDONLY | O_CLOEXEC);
 
-		const pid_t pid = fork();
-		if (pid == 0) {
-			// Its own process group, so it and anything it starts are stopped together
-			setpgid(0, 0);
-			if (devNull >= 0) dup2(devNull, STDIN_FILENO);
-			dup2(pipeFds[1], STDOUT_FILENO);
-			dup2(pipeFds[1], STDERR_FILENO);
-			execv(argv.front(), argv.data());
-			_exit(127);
+		pid_t pid{};
+		{
+			// Held until the renderer is recorded. The master's reaper looks a child up under it after reaping it, so it
+			// keeps the status of a renderer it reaps at once.
+			std::scoped_lock lock(g_ChildMutex);
+			pid = fork();
+			if (pid == 0) {
+				// Its own process group, so it and anything it starts are stopped together
+				setpgid(0, 0);
+				if (devNull >= 0) dup2(devNull, STDIN_FILENO);
+				dup2(pipeFds[1], STDOUT_FILENO);
+				dup2(pipeFds[1], STDERR_FILENO);
+				execv(argv.front(), argv.data());
+				_exit(127);
+			}
+			if (pid > 0) g_RendererStatuses.emplace(pid, std::nullopt);
 		}
 
 		close(pipeFds[1]);
@@ -285,7 +298,7 @@ namespace {
 		// Also here, so the group exists whichever of the two runs first
 		setpgid(pid, pid);
 
-		// The master reaps every child each frame, so the end of the render is when its output closes
+		// Its output is read until it closes, then it is waited for
 		const auto deadline = Clock::now() + RENDER_TIMEOUT;
 		char buffer[4096]{};
 		bool killed = false;
@@ -316,18 +329,35 @@ namespace {
 		}
 		close(pipeFds[0]);
 
-		// Its exit code, unless the master's frame reaped it first
-		for (int32_t attempt = 0; attempt < 20; attempt++) {
-			int status = 0;
-			const auto reaped = waitpid(pid, &status, WNOHANG);
+		// Its status, from here or from the master's reaper if that got it first. Its output closing doesn't mean it
+		// exited, so it is still stopped at the deadline.
+		std::optional<int32_t> status;
+		while (!status) {
+			int32_t reapedStatus = 0;
+			const auto reaped = waitpid(pid, &reapedStatus, WNOHANG);
 			if (reaped == pid) {
-				if (WIFEXITED(status)) result.exitCode = WEXITSTATUS(status);
+				status = reapedStatus;
 				break;
 			}
-			if (reaped < 0) break;
+			if (reaped < 0) {
+				std::scoped_lock lock(g_ChildMutex);
+				status = g_RendererStatuses[pid];
+				// Reaped by the master, which records it right after
+				if (status) break;
+			}
+			if (!killed && (g_Stop || Clock::now() >= deadline)) killGroup();
+			if (killed && Clock::now() >= deadline + std::chrono::seconds(1)) break;
 			std::this_thread::sleep_for(std::chrono::milliseconds(50));
 		}
+		{
+			std::scoped_lock lock(g_ChildMutex);
+			g_RendererStatuses.erase(pid);
+		}
 
+		if (status) {
+			if (WIFEXITED(*status)) result.exitCode = WEXITSTATUS(*status);
+			else if (WIFSIGNALED(*status)) result.exitCode = 128 + WTERMSIG(*status);
+		}
 		result.finished = !killed;
 		return result;
 	}
@@ -354,7 +384,12 @@ namespace {
 			result.error = g_Stop ? "stopped" : "the renderer timed out";
 			return;
 		}
-		if (process.exitCode && *process.exitCode != 0) {
+		// Only a renderer known to have succeeded is trusted with its file, which a failed one may have left half written
+		if (!process.exitCode) {
+			result.error = "the renderer's exit is unknown: " + LastLine(process.output);
+			return;
+		}
+		if (*process.exitCode != 0) {
 			result.error = "the renderer exited with " + std::to_string(*process.exitCode) + ": " + LastLine(process.output);
 			return;
 		}
@@ -645,3 +680,12 @@ void UgcRenderer::Shutdown() {
 	if (g_Worker.joinable()) g_Worker.join();
 	g_Running = false;
 }
+
+#ifndef _WIN32
+void UgcRenderer::OnChildReaped(const int32_t pid, const int32_t status) {
+	std::scoped_lock lock(g_ChildMutex);
+	const auto renderer = g_RendererStatuses.find(pid);
+	// Only its first: the pid of a renderer reaped and not yet erased may already be another child's
+	if (renderer != g_RendererStatuses.end() && !renderer->second) renderer->second = status;
+}
+#endif

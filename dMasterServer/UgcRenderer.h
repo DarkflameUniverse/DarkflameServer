@@ -50,4 +50,13 @@ namespace UgcRenderer {
 
 	// Stops the worker, stopping a render in progress
 	void Shutdown();
+
+#ifndef _WIN32
+	/**
+	 * The master reaped a child. A renderer's exit is kept for the worker, which can't wait for it once it is reaped. Main thread.
+	 * @param pid The child, as waitpid returned it
+	 * @param status Its status from waitpid
+	 */
+	void OnChildReaped(const int32_t pid, const int32_t status);
+#endif
 };

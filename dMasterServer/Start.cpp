@@ -3,6 +3,7 @@
 #include "dConfig.h"
 #include "Game.h"
 #include "BinaryPathFinder.h"
+#include "UgcRenderer.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -153,6 +154,8 @@ bool ReapStoppedServers() {
 	int status{};
 	pid_t pid{};
 	while ((pid = waitpid(static_cast<pid_t>(-1), &status, WNOHANG)) > 0) {
+		// A renderer's worker can't wait for it once it is reaped here
+		UgcRenderer::OnChildReaped(pid, status);
 		if (pid != g_UgcServerPid) continue;
 
 		g_UgcServerPid = 0;
