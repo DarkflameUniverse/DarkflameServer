@@ -23,7 +23,23 @@
 #include "eReplicaPacketType.h"
 #include "PlayerManager.h"
 #include "GhostComponent.h"
+#include "ControllablePhysicsComponent.h"
+#include "PossessableComponent.h"
 #include <ranges>
+
+namespace {
+	// The client which moves this entity: the rider of a mount, or the player themselves.
+	SystemAddress GetControllingClient(const Entity& entity) {
+		const auto* const possessable = entity.GetComponent<PossessableComponent>();
+		const auto* const controller = possessable ? Game::entityManager->GetEntity(possessable->GetPossessor()) : &entity;
+		return controller ? controller->GetSystemAddress() : UNASSIGNED_SYSTEM_ADDRESS;
+	}
+
+	void HideSpeedMultiplier(const Entity& entity, RakNet::BitStream& stream) {
+		const auto* const physics = entity.GetComponent<ControllablePhysicsComponent>();
+		if (physics) physics->HideSpeedMultiplier(stream);
+	}
+}
 
 // Configure which zones have ghosting disabled, mostly small worlds.
 std::vector<LWOMAPID> EntityManager::m_GhostingExcludedZones = {
@@ -214,15 +230,21 @@ void EntityManager::SerializeEntities() {
 		entity->WriteBaseReplicaData(stream, eReplicaPacketType::SERIALIZATION);
 		entity->WriteComponents(stream, eReplicaPacketType::SERIALIZATION);
 
+		// The controlling client gets the real speed multiplier, and then everyone else gets the same packet without it.
+		const auto controllingClient = GetControllingClient(*entity);
+		if (controllingClient != UNASSIGNED_SYSTEM_ADDRESS) Game::server->Send(stream, controllingClient, false);
+		HideSpeedMultiplier(*entity, stream);
+
 		if (entity->GetIsGhostingCandidate()) {
 			for (auto* player : PlayerManager::GetAllPlayers()) {
+				if (player->GetSystemAddress() == controllingClient) continue;
 				auto* ghostComponent = player->GetComponent<GhostComponent>();
 				if (ghostComponent && ghostComponent->IsObserved(toSerialize)) {
 					Game::server->Send(stream, player->GetSystemAddress(), false);
 				}
 			}
 		} else {
-			Game::server->Send(stream, UNASSIGNED_SYSTEM_ADDRESS, true);
+			Game::server->Send(stream, controllingClient, true); // sends to everyone except this client
 		}
 	}
 	m_EntitiesToSerialize.clear();
@@ -402,6 +424,7 @@ void EntityManager::ConstructEntity(Entity* entity, const SystemAddress& sysAddr
 
 	entity->WriteBaseReplicaData(stream, eReplicaPacketType::CONSTRUCTION);
 	entity->WriteComponents(stream, eReplicaPacketType::CONSTRUCTION);
+	if (sysAddr == UNASSIGNED_SYSTEM_ADDRESS || sysAddr != GetControllingClient(*entity)) HideSpeedMultiplier(*entity, stream);
 
 	if (sysAddr == UNASSIGNED_SYSTEM_ADDRESS) {
 		for (auto* player : PlayerManager::GetAllPlayers()) {
