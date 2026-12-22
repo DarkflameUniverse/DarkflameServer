@@ -1870,9 +1870,9 @@ bool InventoryComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo
 			if (item->GetSubKey() != LWOOBJID_EMPTY) slot.PushDebug<AMFStringValue>("subkey", "LWOOBJID") = std::to_string(item->GetSubKey());
 			slot.PushDebug<AMFIntValue>("location") = item->GetSlot();
 			slot.PushDebug<AMFIntValue>("stackSize") = item->GetCount();
-			slot.PushDebug<AMFBoolValue>("Bind on pickup") = item->GetInfo().isBOP;
-			slot.PushDebug<AMFBoolValue>("Bind on equip") = item->GetInfo().isBOE;
-			slot.PushDebug<AMFBoolValue>("Is currently bound") = item->GetBound();
+			slot.PushDebug<AMFBoolValue>("BOP") = item->GetInfo().isBOP;
+			slot.PushDebug<AMFBoolValue>("BOE") = item->GetInfo().isBOE;
+			slot.PushDebug<AMFBoolValue>("isBound") = item->GetBound();
 			auto& extra = slot.PushDebug("extraInfo");
 			for (const auto& setting : item->GetConfig().values | std::views::values) {
 				if (setting) extra.PushDebug<AMFStringValue>(GeneralUtils::UTF16ToWTF8(setting->GetKey())) = setting->GetString(false);
