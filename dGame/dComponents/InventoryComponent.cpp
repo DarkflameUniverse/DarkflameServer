@@ -1860,7 +1860,8 @@ bool InventoryComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo
 			if (!item) continue;
 
 			std::stringstream ss;
-			ss << "Slot " << item->GetSlot() << ": %[Objects_" << item->GetLot() << "_name]";
+			// The client only localizes text that starts with a %[] token
+			ss << "%[Objects_" << item->GetLot() << "_name], Slot: " << item->GetSlot();
 			auto& slot = curInv.PushDebug(ss.str());
 			if (!reportInfo.bVerbose || id == eInventoryType::BRICKS) continue;
 
