@@ -707,7 +707,7 @@ def PhaseSecond(ctx):
 		return
 	masterLog = LogWatcher(buildDir / "logs" / "MasterServer")
 	start = time.monotonic()
-	process = subprocess.Popen([str(buildDir / "UgcServer")], cwd=buildDir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+	process = subprocess.Popen([str(buildDir / "UgcServer")], cwd=buildDir, env=g_Env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 	try:
 		code = process.wait(timeout=40)
 	except subprocess.TimeoutExpired:
