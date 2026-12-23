@@ -246,6 +246,50 @@ TEST_F(ChoiceBuildFlowTest, OnlyTheUserCancels) {
 	EXPECT_EQ(choiceBuild->GetState(), ChoiceBuildComponent::eState::WAITING);
 }
 
+// Closing the window tells clients the choice build is building for one update, so they remove the user's preview, then
+// sends the real state
+TEST_F(ChoiceBuildFlowTest, ExitClearsThePreview) {
+	choiceBuild->OnUse(player.get());
+	RakNet::BitStream opened;
+	choiceBuild->Serialize(opened, false);
+
+	choiceBuild->OnActivityExit(*player);
+	RakNet::BitStream expected;
+	expected.Write(true);
+	expected.Write<uint32_t>(1);
+	expected.Write<LWOOBJID>(LWOOBJID_EMPTY);
+	expected.Write<LWOOBJID>(LWOOBJID_EMPTY);
+
+	// A construction gets the real state
+	RakNet::BitStream waiting;
+	waiting.Write(true);
+	waiting.Write<uint32_t>(0);
+	waiting.Write<LWOOBJID>(LWOOBJID_EMPTY);
+	waiting.Write<LWOOBJID>(LWOOBJID_EMPTY);
+	RakNet::BitStream construction;
+	choiceBuild->Serialize(construction, true);
+	EXPECT_EQ(Bytes(construction), Bytes(waiting));
+
+	RakNet::BitStream clearing;
+	choiceBuild->Serialize(clearing, false);
+	EXPECT_EQ(Bytes(clearing), Bytes(expected));
+	EXPECT_EQ(choiceBuild->GetState(), ChoiceBuildComponent::eState::WAITING);
+
+	choiceBuild->Update(0.0f);
+	RakNet::BitStream real;
+	choiceBuild->Serialize(real, false);
+	EXPECT_EQ(Bytes(real), Bytes(waiting));
+
+	choiceBuild->Update(0.0f);
+	RakNet::BitStream after;
+	choiceBuild->Serialize(after, false);
+	EXPECT_EQ(after.GetNumberOfBitsUsed(), 1u);
+
+	// The choice build can be used again at once
+	choiceBuild->OnUse(player.get());
+	EXPECT_EQ(choiceBuild->GetUserID(), player->GetObjectID());
+}
+
 // A pick from someone who isn't choosing or out of range of the selections does nothing, and one from too far away
 // spawns nothing
 TEST_F(ChoiceBuildFlowTest, BadPicksDoNothing) {
