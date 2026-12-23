@@ -6,6 +6,7 @@
 #include "eAnimationFlags.h"
 #include "EntityInfo.h"
 #include "RenderComponent.h"
+#include "eStateChangeType.h"
 
 void FvMaelstromDragon::OnStartup(Entity* self) {
 	self->SetVar<int32_t>(u"weakspot", 0);
@@ -15,6 +16,10 @@ void FvMaelstromDragon::OnStartup(Entity* self) {
 	if (baseCombatAIComponent != nullptr) {
 		baseCombatAIComponent->SetStunImmune(true);
 	}
+
+	// Immune to knockbacks and pulls
+	auto* destroyableComponent = self->GetComponent<DestroyableComponent>();
+	if (destroyableComponent) destroyableComponent->SetStatusImmunity(eStateChangeType::PUSH, false, false, true, false, false, false, false, false, true);
 }
 
 void FvMaelstromDragon::OnDie(Entity* self, Entity* killer) {
