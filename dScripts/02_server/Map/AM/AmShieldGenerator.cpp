@@ -17,10 +17,32 @@ void AmShieldGenerator::OnStartup(Entity* self) {
 void AmShieldGenerator::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
 	auto* destroyableComponent = entering->GetComponent<DestroyableComponent>();
 
-	if (status == "ENTER" && name == "shield") {
-		if (destroyableComponent->HasFaction(4)) {
-			EnemyEnteredShield(self, entering);
+	if (name == "shield") {
+		if (!destroyableComponent || !destroyableComponent->HasFaction(4) || entering->IsPlayer()) {
+			return;
 		}
+
+		// The proximity sees an enemy by its aggro sphere, so it enters well before it reaches the shield.
+		// Track it so RefreshEnemies knocks it back once it is actually inside.
+		auto enemiesInProximity = self->GetVar<std::vector<LWOOBJID>>(u"Enemies");
+
+		if (status == "ENTER") {
+			EnemyEnteredShield(self, entering);
+
+			const auto& iter = std::find(enemiesInProximity.begin(), enemiesInProximity.end(), entering->GetObjectID());
+
+			if (iter == enemiesInProximity.end()) {
+				enemiesInProximity.push_back(entering->GetObjectID());
+			}
+		} else if (status == "LEAVE") {
+			const auto& iter = std::find(enemiesInProximity.begin(), enemiesInProximity.end(), entering->GetObjectID());
+
+			if (iter != enemiesInProximity.end()) {
+				enemiesInProximity.erase(iter);
+			}
+		}
+
+		self->SetVar<std::vector<LWOOBJID>>(u"Enemies", enemiesInProximity);
 	}
 
 	if (name != "buffer" || !entering->IsPlayer()) {
