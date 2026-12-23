@@ -1,6 +1,8 @@
 #include "WaveBossHorsemen.h"
 #include "BaseCombatAIComponent.h"
+#include "DestroyableComponent.h"
 #include "Entity.h"
+#include "eStateChangeType.h"
 
 void WaveBossHorsemen::OnStartup(Entity* self) {
 	BaseWavesGenericEnemy::OnStartup(self);
@@ -10,6 +12,10 @@ void WaveBossHorsemen::OnStartup(Entity* self) {
 		combatAIComponent->SetDisabled(true);
 		combatAIComponent->SetStunImmune(true);
 	}
+
+	// Immune to knockbacks, interrupts and pulls
+	auto* destroyableComponent = self->GetComponent<DestroyableComponent>();
+	if (destroyableComponent) destroyableComponent->SetStatusImmunity(eStateChangeType::PUSH, false, false, true, true, false, false, false, false, true);
 
 	self->AddToGroup("boss");
 }

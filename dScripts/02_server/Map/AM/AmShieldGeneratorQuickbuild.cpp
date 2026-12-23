@@ -187,17 +187,20 @@ void AmShieldGeneratorQuickbuild::EnemyEnteredShield(Entity* self, Entity* intru
 		return;
 	}
 
-	auto dir = QuatUtils::Forward(intruder->GetRotation()) * -1;
-	dir.y += 15;
-	dir.x *= 50;
-	dir.z *= 50;
-
-	// TODO: Figure out how todo knockback, I'll stun them for now
-
 	if (NiPoint3::DistanceSquared(self->GetPosition(), intruder->GetPosition()) < 20 * 20) {
-		baseCombatAIComponent->Stun(2.0f);
-		movementAIComponent->SetDestination(baseCombatAIComponent->GetStartPosition());
+		// Knock the enemy back the way it came
+		auto vector = QuatUtils::Forward(intruder->GetRotation()) * -1.0f;
+		vector.y += 15.0f;
+		vector.x *= 50.0f;
+		vector.z *= 50.0f;
+
+		GameMessages::Knockback knockback{};
+		knockback.caster = self->GetObjectID();
+		knockback.originator = self->GetObjectID();
+		knockback.vector = vector;
+		knockback.Send(intruder->GetObjectID());
 	}
 
+	// Clear the threat list so it doesn't keep running into the shield
 	baseCombatAIComponent->ClearThreat();
 }

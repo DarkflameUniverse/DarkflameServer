@@ -8,6 +8,7 @@
 #include "EntityInfo.h"
 #include "eAnimationFlags.h"
 #include "RenderComponent.h"
+#include "eStateChangeType.h"
 
 void AmDarklingDragon::OnStartup(Entity* self) {
 	self->SetVar<int32_t>(u"weakspot", 0);
@@ -17,6 +18,10 @@ void AmDarklingDragon::OnStartup(Entity* self) {
 	if (baseCombatAIComponent != nullptr) {
 		baseCombatAIComponent->SetStunImmune(true);
 	}
+
+	// Immune to knockbacks and pulls
+	auto* destroyableComponent = self->GetComponent<DestroyableComponent>();
+	if (destroyableComponent) destroyableComponent->SetStatusImmunity(eStateChangeType::PUSH, false, false, true, false, false, false, false, false, true);
 }
 
 void AmDarklingDragon::OnDie(Entity* self, Entity* killer) {

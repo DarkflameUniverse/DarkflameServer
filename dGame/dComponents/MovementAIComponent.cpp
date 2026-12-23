@@ -25,12 +25,21 @@
 #include "GeneralUtils.h"
 #include "RenderComponent.h"
 #include "InventoryComponent.h"
+#include "WorldConfig.h"
 
 namespace {
 	/**
 	 * Cache of all lots and their respective speeds
 	 */
 	std::map<LOT, float> m_PhysicsSpeedCache;
+
+	// From LWOControllablePhysComponent::msgKnockback in the 1.10.64 client.
+	// Slower knockbacks move the entity instantly instead of launching it.
+	constexpr float g_MinLaunchSpeedSquared = 25.0f;
+	constexpr float g_KnockbackLift = 0.5f;
+
+	// Lands an entity that never reaches the ground, e.g. one knocked off the map
+	constexpr float g_MaxKnockbackTime = 5.0f;
 }
 
 MovementAIComponent::MovementAIComponent(Entity* parent, const int32_t componentID, MovementAIInfo info) : Component(parent, componentID) {
@@ -63,6 +72,7 @@ MovementAIComponent::MovementAIComponent(Entity* parent, const int32_t component
 	m_IsBounced = false;
 
 	RegisterMsg(&MovementAIComponent::OnGetObjectReportInfo);
+	RegisterMsg(&MovementAIComponent::OnKnockback);
 
 	SetPath(m_Parent->GetVarAsString(u"attached_path"));
 }
@@ -95,6 +105,12 @@ void MovementAIComponent::Resume() {
 }
 
 void MovementAIComponent::Update(const float deltaTime) {
+	// Being stunned doesn't stop a knockback
+	if (m_IsKnockedBack) {
+		UpdateKnockback(deltaTime);
+		return;
+	}
+
 	if (m_Paused) return;
 
 	auto* const quickBuildComponent = m_Parent->GetComponent<QuickBuildComponent>();
@@ -302,6 +318,58 @@ void MovementAIComponent::PullToPoint(const NiPoint3& point) {
 	m_PullPoint = point;
 }
 
+bool MovementAIComponent::OnKnockback(GameMessages::Knockback& msg) {
+	Stop();
+	m_PullingToPoint = false;
+
+	auto position = m_Parent->GetPosition();
+	m_KnockbackStartHeight = position.y;
+
+	if (msg.vector.SquaredLength() <= g_MinLaunchSpeedSquared) {
+		position += msg.vector;
+		position.y = GetKnockbackGroundHeight(position);
+		SetPosition(position);
+		Game::entityManager->SerializeEntity(m_Parent);
+		return true;
+	}
+
+	m_IsKnockedBack = true;
+	m_KnockbackVelocity = msg.vector;
+	m_KnockbackTime = 0.0f;
+
+	position.y += g_KnockbackLift;
+	SetPosition(position);
+	SetVelocity(m_KnockbackVelocity);
+	Game::entityManager->SerializeEntity(m_Parent);
+	return true;
+}
+
+void MovementAIComponent::UpdateKnockback(const float deltaTime) {
+	m_KnockbackTime += deltaTime;
+	m_KnockbackVelocity.y -= Game::zoneManager->GetWorldConfig().peGravityValue * deltaTime;
+
+	auto position = m_Parent->GetPosition() + m_KnockbackVelocity * deltaTime;
+	const float groundHeight = GetKnockbackGroundHeight(position);
+	const bool isFalling = m_KnockbackVelocity.y <= 0.0f;
+
+	if ((isFalling && position.y <= groundHeight) || m_KnockbackTime >= g_MaxKnockbackTime) {
+		position.y = groundHeight;
+		m_IsKnockedBack = false;
+		m_KnockbackVelocity = NiPoint3Constant::ZERO;
+
+		// A stun during the knockback saved the knockback velocity, don't resume with it
+		m_SavedVelocity = NiPoint3Constant::ZERO;
+	}
+
+	SetPosition(position);
+	SetVelocity(m_KnockbackVelocity);
+	Game::entityManager->SerializeEntity(m_Parent);
+}
+
+float MovementAIComponent::GetKnockbackGroundHeight(const NiPoint3& point) const {
+	return dpWorld::IsLoaded() ? dpWorld::GetNavMesh()->GetHeightAtPoint(point) : m_KnockbackStartHeight;
+}
+
 void MovementAIComponent::SetPath(std::vector<PathWaypoint> path) {
 	if (path.empty()) return;
 	while (!m_CurrentPath.empty()) m_CurrentPath.pop();
@@ -401,7 +469,7 @@ void MovementAIComponent::SetVelocity(const NiPoint3& value) {
 }
 
 void MovementAIComponent::SetDestination(const NiPoint3 destination) {
-	if (m_PullingToPoint) return;
+	if (m_PullingToPoint || m_IsKnockedBack) return;
 
 	const auto location = ApproximateLocation();
 
@@ -551,6 +619,7 @@ bool MovementAIComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInf
 	movementInfo.PushDebug<AMFBoolValue>("Lock Rotation") = m_LockRotation;
 	movementInfo.PushDebug<AMFBoolValue>("Paused") = m_Paused;
 	movementInfo.PushDebug<AMFDoubleValue>("Pulling To Point") = m_PullingToPoint;
+	movementInfo.PushDebug<AMFBoolValue>("Knocked Back") = m_IsKnockedBack;
 	movementInfo.PushDebug<AMFBoolValue>("At Final Waypoint") = m_AtFinalWaypoint;
 
 	auto& pullPointInfo = movementInfo.PushDebug("Pull Point").PushDebug(m_PullPoint);

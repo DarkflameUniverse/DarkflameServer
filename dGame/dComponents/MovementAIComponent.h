@@ -191,6 +191,13 @@ public:
 	void PullToPoint(const NiPoint3& point);
 
 	/**
+	 * Knocks this entity back the way the client knocks back its own character
+	 * @param msg The knockback, with the launch velocity
+	 * @return Whether the knockback was handled
+	 */
+	bool OnKnockback(GameMessages::Knockback& msg);
+
+	/**
 	 * Sets a path to follow for the AI
 	 * @param path the path to follow
 	 */
@@ -230,6 +237,17 @@ private:
 	 * Runs the commands on a waypoint if a path exists
 	 */
 	void RunWaypointCommands(uint32_t waypointNum);
+
+	/**
+	 * Moves this entity along its knockback arc until it lands
+	 * @param deltaTime Time since the last update
+	 */
+	void UpdateKnockback(const float deltaTime);
+
+	/**
+	 * @return The ground height under the given point while knocked back
+	 */
+	float GetKnockbackGroundHeight(const NiPoint3& point) const;
 
 	/**
 	 * Sets the current position of the entity
@@ -348,6 +366,15 @@ private:
 	uint32_t m_CurrentPathWaypointCount{ 0 };
 
 	LWOOBJID m_FollowedTarget{ LWOOBJID_EMPTY };
+
+	bool m_IsKnockedBack{};
+
+	NiPoint3 m_KnockbackVelocity{};
+
+	// Ground height to land on when the zone has no navmesh
+	float m_KnockbackStartHeight{};
+
+	float m_KnockbackTime{};
 };
 
 #endif // MOVEMENTAICOMPONENT_H

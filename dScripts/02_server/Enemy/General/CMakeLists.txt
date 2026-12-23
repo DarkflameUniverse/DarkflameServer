@@ -5,4 +5,5 @@ set(DSCRIPTS_SOURCES_02_SERVER_ENEMY_GENERAL
 	"GfApeSmashingQB.cpp"
 	"TreasureChestDragonServer.cpp"
 	"EnemyNjBuff.cpp"
+	"BaseEnemySpiderling.cpp"
 	PARENT_SCOPE)
