@@ -3,6 +3,7 @@
 
 #include <functional>
 #include <string>
+#include <string_view>
 #include <optional>
 #include "mongoose.h"
 #include "json_fwd.hpp"
@@ -24,7 +25,32 @@ typedef struct mg_mgr mg_mgr;
 struct HTTPReply {
 	eHTTPStatusCode status = eHTTPStatusCode::NOT_FOUND;
 	std::string message = "{\"error\":\"Not Found\"}";
+	// Anything but JSON is sent as it is, so message may hold binary data
+	std::string contentType = "application/json";
 };
+
+// Limits for a web server anyone can reach. 0 for no limit
+struct WebConnectionLimits {
+	// The most connections open at once. Any more are closed when accepted.
+	uint32_t maxConnections{};
+	// The most connections open at once from one address, so one client can't take all of them
+	uint32_t maxConnectionsPerAddress{};
+	// How long a connection may send and receive nothing before it is closed. WebSockets are kept open.
+	uint64_t idleTimeoutMs{};
+	// The most bytes of unanswered requests a connection may send. It is closed when it sends more.
+	size_t maxRequestSize{};
+	// The requests one address may make at once, answered with 429 Too Many Requests past it
+	uint32_t requestBurstPerAddress{};
+	// How fast an address may make requests once it used its burst
+	uint32_t requestsPerSecondPerAddress{};
+	// The most bytes of replies a connection may have waiting to be sent when it makes another request.
+	// It is closed when it has more, since it is sending requests without reading the replies.
+	size_t maxQueuedReplySize{};
+};
+
+// Handles requests whose paths no route matches exactly, such as paths with ids in them.
+// Returns false when the path is not one it handles.
+using HTTPPathHandler = std::function<bool(HTTPReply&, std::string_view uri)>;
 
 // HTTP route structure
 // This structure is used to register HTTP routes
@@ -57,13 +83,21 @@ public:
 	Web();
 	// Destructor
 	~Web();
-	// Handle incoming messages
-	void ReceiveRequests();
-	// Start the web server
-	// Returns true if the server started successfully
-	bool Startup(const std::string& listen_ip, const uint32_t listen_port);
+	// Handle incoming messages, waiting at most timeoutMs for one
+	void ReceiveRequests(const int32_t timeoutMs = 15);
+	/**
+	 * Start the web server
+	 * @param pathHandlersOnly Serve nothing but the path handlers: no routes, WebSockets or WebSocket events can be registered
+	 * or reached, and anything the handlers don't answer is an empty 404 that tells nothing about the server
+	 * @return Whether the server started successfully
+	 */
+	bool Startup(const std::string& listen_ip, const uint32_t listen_port, const bool pathHandlersOnly = false);
 	// Register HTTP route to be handled by the server
 	void RegisterHTTPRoute(HTTPRoute route);
+	// Register a handler for the requests of a method whose paths no route matches exactly
+	void RegisterHTTPPathHandler(const eHTTPMethod method, HTTPPathHandler handler);
+	// Limits the connections of a server anyone can reach
+	void SetConnectionLimits(const WebConnectionLimits& limits);
 	// Register WebSocket event to be handled by the server
 	void RegisterWSEvent(WSEvent event);
 	// Register WebSocket subscription to be handled by the server

@@ -6,6 +6,11 @@
 #include "eHTTPMethod.h"
 #include "GeneralUtils.h"
 #include "JSONUtils.h"
+#include "TokenBucket.h"
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cstring>
 #include <ranges>
 
 namespace Game {
@@ -18,7 +23,60 @@ namespace {
 	const std::string wsUnsubscribed = "{\"status\":\"unsubscribed\"}";
 	std::map<std::pair<eHTTPMethod, std::string>, HTTPRoute> g_HTTPRoutes;
 	std::map<std::string, WSEvent> g_WSEvents;
+	std::vector<std::pair<eHTTPMethod, HTTPPathHandler>> g_HTTPPathHandlers;
 	std::vector<std::string> g_WSSubscriptions;
+	WebConnectionLimits g_Limits{};
+	// Set by Startup, see its pathHandlersOnly
+	bool g_PathHandlersOnly{};
+
+	// When each connection last sent or received anything, by its id. Not in its data, which holds its WebSocket subscriptions.
+	std::map<decltype(mg_connection::id), uint64_t> g_LastActive;
+
+	// The request limit of each address, by its bytes and whether it is IPv6
+	using AddressKey = std::array<uint8_t, sizeof(mg_addr::ip) + 1>;
+	std::map<AddressKey, TokenBucket> g_RequestLimits;
+	// Addresses whose limits are kept at most. Past it the limits that have refilled are forgotten.
+	constexpr size_t MAX_LIMITED_ADDRESSES = 4096;
+
+	void MarkActive(const mg_connection* connection) {
+		if (g_Limits.idleTimeoutMs != 0) g_LastActive[connection->id] = mg_millis();
+	}
+
+	bool IsIdle(const mg_connection* connection) {
+		const auto lastActive = g_LastActive.find(connection->id);
+		return lastActive != g_LastActive.end() && mg_millis() - lastActive->second > g_Limits.idleTimeoutMs;
+	}
+
+	bool IsSameAddress(const mg_addr& left, const mg_addr& right) {
+		return left.is_ip6 == right.is_ip6 && memcmp(left.ip, right.ip, left.is_ip6 ? sizeof(left.ip) : 4) == 0;
+	}
+
+	AddressKey ToKey(const mg_addr& address) {
+		AddressKey key{};
+		memcpy(key.data(), address.ip, address.is_ip6 ? sizeof(address.ip) : 4);
+		key.back() = address.is_ip6;
+		return key;
+	}
+
+	// Takes one of the address's requests. Returns false when it made too many.
+	bool TakeRequest(const mg_connection* connection) {
+		if (g_Limits.requestBurstPerAddress == 0) return true;
+
+		const auto now = TokenBucket::Clock::now();
+		const auto key = ToKey(connection->rem);
+		auto limit = g_RequestLimits.find(key);
+		if (limit == g_RequestLimits.end()) {
+			if (g_RequestLimits.size() >= MAX_LIMITED_ADDRESSES) {
+				std::erase_if(g_RequestLimits, [now](const auto& entry) { return entry.second.IsFull(now); });
+				// Every one is in use, so this address isn't limited until some refill
+				if (g_RequestLimits.size() >= MAX_LIMITED_ADDRESSES) return true;
+			}
+			const TokenBucket bucket(static_cast<float>(g_Limits.requestBurstPerAddress), static_cast<float>(g_Limits.requestsPerSecondPerAddress), now);
+			limit = g_RequestLimits.emplace(key, bucket).first;
+		}
+
+		return limit->second.TryTake(now);
+	}
 }
 
 using json = nlohmann::json;
@@ -30,8 +88,40 @@ bool ValidateAuthentication(const mg_http_message* http_msg) {
 	return true;
 }
 
+// Sends a reply that isn't JSON as it is
+void SendRawReply(mg_connection* connection, const HTTPReply& reply) {
+	// mongoose's printf has no %zu
+	mg_printf(connection, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %llu\r\n\r\n",
+		static_cast<int>(reply.status), reply.status == eHTTPStatusCode::OK ? "OK" : "Error", reply.contentType.c_str(), static_cast<uint64_t>(reply.message.size()));
+	mg_send(connection, reply.message.data(), reply.message.size());
+	// Mark the response done like mg_http_reply does, or mongoose never reads the next request on a kept-alive connection
+	connection->is_resp = 0;
+}
+
+// A server of path handlers only answers what they answer, and anything else with an empty 404
+void HandlePathHandlerMessage(mg_connection* connection, const mg_http_message& http_msg) {
+	const std::string methodString(http_msg.method.buf, http_msg.method.len);
+	const auto method = magic_enum::enum_cast<eHTTPMethod>(methodString).value_or(eHTTPMethod::INVALID);
+	std::string uri(http_msg.uri.buf, http_msg.uri.len);
+	std::ranges::transform(uri, uri.begin(), [](const unsigned char c) { return static_cast<char>(std::tolower(c)); });
+
+	const HTTPReply notFound{ .status = eHTTPStatusCode::NOT_FOUND, .message = "", .contentType = "text/plain" };
+	HTTPReply reply = notFound;
+	const auto handled = std::ranges::any_of(g_HTTPPathHandlers, [&](const auto& pathHandler) {
+		return pathHandler.first == method && pathHandler.second(reply, uri);
+	});
+	// A handler that declined may have changed it
+	if (!handled) reply = notFound;
+	SendRawReply(connection, reply);
+}
+
 void HandleHTTPMessage(mg_connection* connection, const mg_http_message* http_msg) {
-	if (g_HTTPRoutes.empty()) return;
+	if (g_PathHandlersOnly) {
+		if (http_msg) HandlePathHandlerMessage(connection, *http_msg);
+		return;
+	}
+
+	if (g_HTTPRoutes.empty() && g_HTTPPathHandlers.empty()) return;
 
 	HTTPReply reply;
 	
@@ -66,12 +156,21 @@ void HandleHTTPMessage(mg_connection* connection, const mg_http_message* http_ms
 			const auto& [_, route] = *routeItr;
 			route.handle(reply, body);
 		} else {
-			reply.status = eHTTPStatusCode::NOT_FOUND;
-			reply.message = "{\"error\":\"Not Found\"}";
+			const auto handled = std::ranges::any_of(g_HTTPPathHandlers, [&](const auto& pathHandler) {
+				return pathHandler.first == method && pathHandler.second(reply, uri);
+			});
+			if (!handled) {
+				reply.status = eHTTPStatusCode::NOT_FOUND;
+				reply.message = "{\"error\":\"Not Found\"}";
+			}
 		}
 	} else {
 		reply.status = eHTTPStatusCode::UNAUTHORIZED;
 		reply.message = "{\"error\":\"Unauthorized\"}";
+	}
+	if (reply.contentType != "application/json") {
+		SendRawReply(connection, reply);
+		return;
 	}
 	mg_http_reply(connection, static_cast<int>(reply.status), jsonContentType, reply.message.c_str());
 }
@@ -167,10 +266,68 @@ void HandleWSGetSubscriptions(mg_connection* connection, json data) {
 void HandleMessages(mg_connection* connection, int message, void* message_data) {
 	if (!Game::web.IsEnabled()) return;
 	switch (message) {
-		case MG_EV_HTTP_MSG:
+		case MG_EV_ACCEPT: {
+			MarkActive(connection);
+			if (g_Limits.maxConnections == 0 && g_Limits.maxConnectionsPerAddress == 0) break;
+
+			// Counting this one
+			uint32_t accepted = 0;
+			uint32_t fromAddress = 0;
+			for (const auto* other = connection->mgr->conns; other; other = other->next) {
+				if (!other->is_accepted || other->is_closing) continue;
+				accepted++;
+				if (IsSameAddress(other->rem, connection->rem)) fromAddress++;
+			}
+			if ((g_Limits.maxConnections != 0 && accepted > g_Limits.maxConnections)
+				|| (g_Limits.maxConnectionsPerAddress != 0 && fromAddress > g_Limits.maxConnectionsPerAddress)) {
+				LOG_DEBUG("Closing a web connection from %d.%d.%d.%d: %u are open, %u from it", MG_IPADDR_PARTS(&connection->rem.ip), accepted - 1, fromAddress - 1);
+				connection->is_closing = 1;
+			}
+			break;
+		}
+		case MG_EV_READ:
+			MarkActive(connection);
+			// After mongoose took the whole requests out, so this is what it holds of unfinished ones
+			if (g_Limits.maxRequestSize != 0 && connection->recv.len > g_Limits.maxRequestSize) {
+				LOG_DEBUG("Closing a web connection from %d.%d.%d.%d: it sent %llu bytes of requests", MG_IPADDR_PARTS(&connection->rem.ip), static_cast<uint64_t>(connection->recv.len));
+				connection->is_closing = 1;
+			}
+			break;
+		case MG_EV_WRITE:
+			MarkActive(connection);
+			break;
+		case MG_EV_POLL:
+			if (g_Limits.idleTimeoutMs != 0 && connection->is_accepted && !connection->is_websocket && IsIdle(connection)) {
+				connection->is_closing = 1;
+			}
+			break;
+		case MG_EV_CLOSE:
+			g_LastActive.erase(connection->id);
+			break;
+		case MG_EV_HTTP_MSG: {
+			// A request that ends in the read that crossed the limit is handled before MG_EV_READ sees it
+			const auto* const request = static_cast<mg_http_message*>(message_data);
+			if (g_Limits.maxRequestSize != 0 && request->message.len > g_Limits.maxRequestSize) {
+				LOG_DEBUG("Closing a web connection from %d.%d.%d.%d: it sent a %llu byte request", MG_IPADDR_PARTS(&connection->rem.ip), static_cast<uint64_t>(request->message.len));
+				connection->is_closing = 1;
+				break;
+			}
+			// Checked before answering, so the replies it can make pile up stay bounded. Not replying stops mongoose from handling its other requests.
+			if (g_Limits.maxQueuedReplySize != 0 && connection->send.len > g_Limits.maxQueuedReplySize) {
+				LOG_DEBUG("Closing a web connection from %d.%d.%d.%d: it isn't reading %llu bytes of replies", MG_IPADDR_PARTS(&connection->rem.ip), static_cast<uint64_t>(connection->send.len));
+				connection->is_closing = 1;
+				break;
+			}
+			if (!TakeRequest(connection)) {
+				LOG_DEBUG("Too many web requests from %d.%d.%d.%d", MG_IPADDR_PARTS(&connection->rem.ip));
+				mg_http_reply(connection, static_cast<int>(eHTTPStatusCode::TOO_MANY_REQUESTS), "", "");
+				break;
+			}
 			HandleHTTPMessage(connection, static_cast<mg_http_message*>(message_data));
 			break;
+		}
 		case MG_EV_WS_MSG:
+			if (g_PathHandlersOnly) break;
 			HandleWSMessage(connection, static_cast<mg_ws_message*>(message_data));
 			break;
 		default:
@@ -194,6 +351,10 @@ void Web::RegisterHTTPRoute(HTTPRoute route) {
 		LOG_DEBUG("Failed to register HTTP route %s: web server not enabled", route.path.c_str());
 		return;
 	}
+	if (g_PathHandlersOnly) {
+		LOG("Refused to register HTTP route %s: this web server only serves its path handlers", route.path.c_str());
+		return;
+	}
 
 	auto [_, success] = g_HTTPRoutes.try_emplace({ route.method, route.path }, route);
 	if (!success) {
@@ -203,9 +364,26 @@ void Web::RegisterHTTPRoute(HTTPRoute route) {
 	}
 }
 
+void Web::RegisterHTTPPathHandler(const eHTTPMethod method, HTTPPathHandler handler) {
+	if (!Game::web.enabled) {
+		LOG_DEBUG("Failed to register an HTTP path handler: web server not enabled");
+		return;
+	}
+
+	g_HTTPPathHandlers.emplace_back(method, std::move(handler));
+}
+
+void Web::SetConnectionLimits(const WebConnectionLimits& limits) {
+	g_Limits = limits;
+}
+
 void Web::RegisterWSEvent(WSEvent event) {
 	if (!Game::web.enabled) {
 		LOG_DEBUG("Failed to register WS event %s: web server not enabled", event.name.c_str());
+		return;
+	}
+	if (g_PathHandlersOnly) {
+		LOG("Refused to register WS event %s: this web server only serves its path handlers", event.name.c_str());
 		return;
 	}
 
@@ -220,6 +398,10 @@ void Web::RegisterWSEvent(WSEvent event) {
 void Web::RegisterWSSubscription(const std::string& subscription) {
 	if (!Game::web.enabled) {
 		LOG_DEBUG("Failed to register WS subscription %s: web server not enabled", subscription.c_str());
+		return;
+	}
+	if (g_PathHandlersOnly) {
+		LOG("Refused to register WS subscription %s: this web server only serves its path handlers", subscription.c_str());
 		return;
 	}
 
@@ -240,10 +422,14 @@ Web::Web() {
 }
 
 Web::~Web() {
+	// Destroyed at exit, after the logger may be deleted and after this file's other globals are destroyed:
+	// mongoose's last log and the close events of its connections must reach neither
+	enabled = false;
+	mg_log_set(MG_LL_NONE);
 	mg_mgr_free(&mgr);
 }
 
-bool Web::Startup(const std::string& listen_ip, const uint32_t listen_port) {
+bool Web::Startup(const std::string& listen_ip, const uint32_t listen_port, const bool pathHandlersOnly) {
 
 	// Make listen address
 	const std::string listen_address = "http://" + listen_ip + ":" + std::to_string(listen_port);
@@ -257,7 +443,9 @@ bool Web::Startup(const std::string& listen_ip, const uint32_t listen_port) {
 
 	// Set enabled flag
 	Game::web.enabled = true;
-	
+	g_PathHandlersOnly = pathHandlersOnly;
+	if (g_PathHandlersOnly) return true;
+
 	// Core WebSocket Events
 	Game::web.RegisterWSEvent({
 		.name = "subscribe",
@@ -277,8 +465,8 @@ bool Web::Startup(const std::string& listen_ip, const uint32_t listen_port) {
 	return true;
 }
 
-void Web::ReceiveRequests() {
-	mg_mgr_poll(&mgr, 15);
+void Web::ReceiveRequests(const int32_t timeoutMs) {
+	mg_mgr_poll(&mgr, timeoutMs);
 }
 
 void Web::SendWSMessage(const std::string subscription, json& data) {

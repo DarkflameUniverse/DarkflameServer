@@ -85,6 +85,7 @@
 #include "InventoryComponent.h"
 #include "Item.h"
 #include "eFunnessTypes.h"
+#include "UgcManifest.h"
 
 namespace Game {
 	Logger* logger = nullptr;
@@ -453,6 +454,8 @@ int main(int argc, char** argv) {
 			Game::entityManager->UpdateEntities(deltaTime);
 			Metrics::EndMeasurement(MetricVariable::UpdateEntities);
 
+			UgcManifest::Update();
+
 			Metrics::StartMeasurement(MetricVariable::Physics);
 			dpWorld::StepWorld(deltaTime);
 			Metrics::EndMeasurement(MetricVariable::Physics);
@@ -802,6 +805,29 @@ void HandleMasterPacket(Packet* packet) {
 		break;
 	}
 
+	case MessageType::Master::UGC_ICON_RESPONSE: {
+		CINSTREAM_SKIP_HEADER;
+		LWOOBJID blueprintId{};
+		uint8_t made{};
+		if (!inStream.Read(blueprintId) || !inStream.Read(made)) {
+			LOG("Failed to read UGC_ICON_RESPONSE");
+			return;
+		}
+		UgcManifest::OnIconResponse(blueprintId, made != 0);
+		break;
+	}
+
+	case MessageType::Master::UGC_SERVER_STATUS: {
+		CINSTREAM_SKIP_HEADER;
+		uint8_t isUp{};
+		if (!inStream.Read(isUp)) {
+			LOG("Failed to read UGC_SERVER_STATUS");
+			return;
+		}
+		UgcManifest::OnUgcServerStatus(isUp != 0);
+		break;
+	}
+
 	case MessageType::Master::SHUTDOWN: {
 		Game::lastSignal = -1;
 		LOG("Got shutdown request from master, zone (%i), instance (%i)", Game::server->GetZoneID(), Game::server->GetInstanceID());
@@ -841,6 +867,7 @@ void HandlePacket(Packet* packet) {
 	if (packet->data[0] == ID_DISCONNECTION_NOTIFICATION || packet->data[0] == ID_CONNECTION_LOST) {
 		// Before the user check, since a connection that never finished validating has no user
 		g_PendingValidations.erase(packet->systemAddress);
+		UgcManifest::OnDisconnect(packet->systemAddress);
 
 		auto user = UserManager::Instance()->GetUser(packet->systemAddress);
 		if (!user) return;
@@ -980,6 +1007,8 @@ void HandlePacket(Packet* packet) {
 			auto user = UserManager::Instance()->GetUser(packet->systemAddress);
 			if (!user || !user->GetLastUsedChar()) return;
 			Game::entityManager->DestroyEntity(user->GetLastUsedChar()->GetEntity());
+			// Back at character select on the same connection
+			UgcManifest::OnCharacterSelect(packet->systemAddress);
 		}
 
 		//This loops prevents users who aren't authenticated to double-request the char list, which
@@ -1597,6 +1626,47 @@ void HandlePacket(Packet* packet) {
 		data.Insert("Description4", Game::config->GetValue("help_4_description"));
 
 		GameMessages::SendUIMessageServerToSingleClient(entity, packet->systemAddress, "UIHelpTop5", data);
+		break;
+	}
+
+	case MessageType::World::REQUEST_UGC_MANIFEST_INFO: {
+		const auto* const user = UserManager::Instance()->GetUser(packet->systemAddress);
+		if (!user) return;
+
+		CINSTREAM_SKIP_HEADER;
+		WorldPackets::RequestUgcManifestInfo request;
+		if (!request.Deserialize(inStream)) {
+			LOG("Failed to read REQUEST_UGC_MANIFEST_INFO from account %u, dropping it!", user->GetAccountID());
+			return;
+		}
+
+		if (request.resourceType > WorldPackets::eUgcResourceType::DDS) {
+			LOG("Account %u requested the UGC manifest of blueprint %llu with invalid resource type %u", user->GetAccountID(), request.blueprintId, GeneralUtils::ToUnderlying(request.resourceType));
+			return;
+		}
+
+		LOG_DEBUG("Account %u requested the UGC manifest of blueprint %llu, resource type %s", user->GetAccountID(), request.blueprintId, StringifiedEnum::ToString(request.resourceType).data());
+		UgcManifest::OnRequest(packet->systemAddress, request.blueprintId, request.resourceType);
+		break;
+	}
+
+	case MessageType::World::UGC_DOWNLOAD_FAILED: {
+		const auto* const user = UserManager::Instance()->GetUser(packet->systemAddress);
+		if (!user) return;
+
+		CINSTREAM_SKIP_HEADER;
+		WorldPackets::UgcDownloadFailed failed;
+		if (!failed.Deserialize(inStream)) {
+			LOG("Failed to read UGC_DOWNLOAD_FAILED from account %u, dropping it!", user->GetAccountID());
+			return;
+		}
+
+		// Status 0 is sent each time the client loads a UGC file it already has, such as when an item's icon is shown again,
+		// and also when it couldn't connect, which logs the player out. Neither tells anything worth logging.
+		if (failed.statusCode == 0) break;
+
+		// Nothing is sent back: the client uses the file it has, or goes without
+		LOG_DEBUG("Account %u failed to download file type %u of blueprint %llu: HTTP status %u", user->GetAccountID(), failed.resourceType, failed.blueprintId, failed.statusCode);
 		break;
 	}
 
