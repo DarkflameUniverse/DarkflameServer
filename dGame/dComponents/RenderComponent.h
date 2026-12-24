@@ -149,6 +149,9 @@ private:
 
 	std::vector<int32_t> m_animationGroupIds;
 
+	// Whether the client makes a skinned render component for this entity, which it decides once when loading it
+	bool m_IsSkinned{};
+
 	// The last animationName that was played
 	std::string m_LastAnimationName;
 
