@@ -1,4 +1,6 @@
 #include "NtCombatChallengeServer.h"
+#include "DestroyableComponent.h"
+#include "eStateChangeType.h"
 #include "GameMessages.h"
 #include "EntityManager.h"
 #include "EntityInfo.h"
@@ -111,6 +113,10 @@ void NtCombatChallengeServer::OnChildLoaded(Entity& self, GameMessages::ChildLoa
 
 	if (child) {
 		child->SetRotation(QuatUtils::FromEuler(QuatUtils::Euler(child->GetRotation()) += NiPoint3(0, PI, 0))); // rotate 180 degrees
+
+		// Immune to knockbacks and pulls
+		auto* const destroyableComponent = child->GetComponent<DestroyableComponent>();
+		if (destroyableComponent) destroyableComponent->SetStatusImmunity(eStateChangeType::PUSH, false, false, true, false, false, false, false, false, true);
 	}
 
 	self.SetVar(u"currentTargetID", child->GetObjectID());

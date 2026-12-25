@@ -12,6 +12,10 @@
 void BaseEnemyApe::OnStartup(Entity* self) {
 	self->SetVar<uint32_t>(u"timesStunned", 2);
 	self->SetVar<bool>(u"knockedOut", false);
+
+	// Immune to knockbacks, interrupts and pulls
+	auto* destroyableComponent = self->GetComponent<DestroyableComponent>();
+	if (destroyableComponent) destroyableComponent->SetStatusImmunity(eStateChangeType::PUSH, false, false, true, true, false, false, false, false, true);
 }
 
 void BaseEnemyApe::OnDie(Entity* self, Entity* killer) {

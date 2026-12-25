@@ -17,10 +17,32 @@ void AmShieldGenerator::OnStartup(Entity* self) {
 void AmShieldGenerator::OnProximityUpdate(Entity* self, Entity* entering, std::string name, std::string status) {
 	auto* destroyableComponent = entering->GetComponent<DestroyableComponent>();
 
-	if (status == "ENTER" && name == "shield") {
-		if (destroyableComponent->HasFaction(4)) {
-			EnemyEnteredShield(self, entering);
+	if (name == "shield") {
+		if (!destroyableComponent || !destroyableComponent->HasFaction(4) || entering->IsPlayer()) {
+			return;
 		}
+
+		// The proximity sees an enemy by its aggro sphere, so it enters well before it reaches the shield.
+		// Track it so RefreshEnemies knocks it back once it is actually inside.
+		auto enemiesInProximity = self->GetVar<std::vector<LWOOBJID>>(u"Enemies");
+
+		if (status == "ENTER") {
+			EnemyEnteredShield(self, entering);
+
+			const auto& iter = std::find(enemiesInProximity.begin(), enemiesInProximity.end(), entering->GetObjectID());
+
+			if (iter == enemiesInProximity.end()) {
+				enemiesInProximity.push_back(entering->GetObjectID());
+			}
+		} else if (status == "LEAVE") {
+			const auto& iter = std::find(enemiesInProximity.begin(), enemiesInProximity.end(), entering->GetObjectID());
+
+			if (iter != enemiesInProximity.end()) {
+				enemiesInProximity.erase(iter);
+			}
+		}
+
+		self->SetVar<std::vector<LWOOBJID>>(u"Enemies", enemiesInProximity);
 	}
 
 	if (name != "buffer" || !entering->IsPlayer()) {
@@ -129,17 +151,20 @@ void AmShieldGenerator::EnemyEnteredShield(Entity* self, Entity* intruder) {
 		return;
 	}
 
-	auto dir = QuatUtils::Forward(intruder->GetRotation()) * -1;
-	dir.y += 15;
-	dir.x *= 50;
-	dir.z *= 50;
-
-	// TODO: Figure out how todo knockback, I'll stun them for now
-
 	if (NiPoint3::DistanceSquared(self->GetPosition(), intruder->GetPosition()) < 20 * 20) {
-		baseCombatAIComponent->Stun(2.0f);
-		movementAIComponent->SetDestination(baseCombatAIComponent->GetStartPosition());
+		// Knock the enemy back the way it came
+		auto vector = QuatUtils::Forward(intruder->GetRotation()) * -1.0f;
+		vector.y += 15.0f;
+		vector.x *= 50.0f;
+		vector.z *= 50.0f;
+
+		GameMessages::Knockback knockback{};
+		knockback.caster = self->GetObjectID();
+		knockback.originator = self->GetObjectID();
+		knockback.vector = vector;
+		knockback.Send(intruder->GetObjectID());
 	}
 
+	// Clear the threat list so it doesn't keep running into the shield
 	baseCombatAIComponent->ClearThreat();
 }

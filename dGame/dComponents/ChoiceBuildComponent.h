@@ -42,6 +42,11 @@ public:
 	void Serialize(RakNet::BitStream& outBitStream, bool isConstruction) override;
 
 	/**
+	 * Sends the real state once clients have been told the choice build is building to clear their previews
+	 */
+	void Update(float deltaTime) override;
+
+	/**
 	 * A player used the choice build: makes them its user and opens their choice window
 	 * @param originator The entity that used it
 	 */
@@ -84,6 +89,13 @@ private:
 	// The pick was built: the choice build's handlers hear ChoicebuildComplete
 	void OnPickBuilt(const uint32_t index, const LWOOBJID builder) const;
 
+	/**
+	 * Clicking a selection shows its preview to the user, but closing the window doesn't remove it. Clients remove it
+	 * only when the choice build goes from building to waiting, so the next update says it is building and the one
+	 * after it has the real state.
+	 */
+	void ClearPreviews();
+
 	[[nodiscard]] bool IsInRange(const Entity& player) const;
 
 	// Whether the player has the imagination the override asks for
@@ -103,4 +115,10 @@ private:
 	LWOOBJID m_UserID{ LWOOBJID_EMPTY };
 
 	bool m_Dirty{};
+
+	// The next update says the choice build is building, so clients remove their previews
+	bool m_ClearingPreviews{};
+
+	// The update that cleared the previews went out, and the real state is still to be sent
+	bool m_SendRealState{};
 };

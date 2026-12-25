@@ -244,6 +244,7 @@
 #include "AmScrollReaderServer.h"
 #include "AmTemplateSkillVolume.h"
 #include "EnemyNjBuff.h"
+#include "BaseEnemySpiderling.h"
 #include "AmSkeletonEngineer.h"
 #include "AmSkullkinDrill.h"
 #include "AmSkullkinDrillStand.h"
@@ -300,6 +301,8 @@
 #include "ShardArmor.h"
 #include "TeslaPack.h"
 #include "StunImmunity.h"
+#include "NinjagoPlayerBattlePetStunImmunity.h"
+#include "EquipmentTurret.h"
 #include "GfRaceServer.h"
 #include "FvRaceServer.h"
 #include "VehicleDeathTriggerWaterServer.h"
@@ -667,6 +670,9 @@ namespace {
 		{"scripts\\equipmenttriggers\\shardarmor.lua", []() {return new ShardArmor();}},
 		{"scripts\\equipmenttriggers\\coilbackpack.lua", []() {return new TeslaPack();}},
 		{"scripts\\EquipmentScripts\\stunImmunity.lua", []() {return new StunImmunity();}},
+		{"scripts\\EquipmentScripts\\NinjagoPlayerBattlePetStunImmunity.lua", []() {return new NinjagoPlayerBattlePetStunImmunity();}},
+		{"scripts\\EquipmentScripts\\TURRET.lua", []() {return new EquipmentTurret();}},
+		{"scripts\\02_server\\Enemy\\General\\L_BASE_ENEMY_SPIDERLING.lua", []() {return new BaseEnemySpiderling();}},
 
 		//FB
 		{"scripts\\ai\\NS\\WH\\L_ROCKHYDRANT_BROKEN.lua", []() {return new RockHydrantBroken();}},
@@ -727,7 +733,6 @@ namespace {
 
 	std::set<std::string> g_ExcludedScripts = {
 		"scripts\\02_server\\Enemy\\General\\L_SUSPEND_LUA_AI.lua",
-		"scripts\\02_server\\Enemy\\General\\L_BASE_ENEMY_SPIDERLING.lua",
 		"scripts\\ai\\AG\\L_AG_SENTINEL_GUARD.lua",
 		"scripts\\ai\\FV\\L_ACT_NINJA_STUDENT.lua",
 		"scripts\\ai\\WILD\\L_WILD_GF_FROG.lua",
