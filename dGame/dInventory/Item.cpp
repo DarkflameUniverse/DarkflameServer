@@ -283,10 +283,11 @@ bool Item::Consume() {
 	GameMessages::SendUseItemResult(inventory->GetComponent()->GetParent(), lot, success);
 
 	const auto myLot = this->lot;
-	if (success && inventory->GetComponent()->RemoveItem(lot, 1, eInventoryType::ALL)) {
-		// Save this because if this is the last item in the inventory
-		// we may delete ourself (lol)
-		auto* missionComponent = inventory->GetComponent()->GetParent()->GetComponent<MissionComponent>();
+	// Save this because if this is the last item in the inventory
+	// we may delete ourself (lol)
+	auto* const inventoryComponent = inventory->GetComponent();
+	if (success && inventoryComponent->RemoveItem(lot, 1, eInventoryType::ALL)) {
+		auto* missionComponent = inventoryComponent->GetParent()->GetComponent<MissionComponent>();
 		if (missionComponent) missionComponent->Progress(eMissionTaskType::GATHER, myLot, LWOOBJID_EMPTY, "", -1);
 	}
 
