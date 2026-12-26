@@ -1,3 +1,4 @@
+#include <array>
 #include <iostream>
 #include <string>
 #include <ctime>
@@ -121,6 +122,20 @@ namespace {
 	bool g_ChatConnected = false;
 	bool g_WorldShutdownSequenceComplete = false;
 
+	std::string g_ChatIP;
+	uint16_t g_ChatPort{};
+	// RakNet starts a second attempt instead of refusing one while an attempt is in progress, so only one is made at a time
+	bool g_IsConnectingToChat{};
+	std::chrono::steady_clock::time_point g_ChatConnectStartedAt{};
+	// Every attempt ends in a packet saying how it went. This is only a safety net in case one never comes.
+	constexpr std::chrono::seconds CHAT_CONNECT_ATTEMPT_TIMEOUT{ 60 };
+	// The first retry comes quickly, since chat refuses a world that took the port of one it still thinks is connected
+	// until that connection times out. The delay doubles after each failure, so a chat server that is down isn't asked over and over.
+	constexpr std::chrono::seconds CHAT_RETRY_DELAY_MIN{ 1 };
+	constexpr std::chrono::seconds CHAT_RETRY_DELAY_MAX{ 30 };
+	std::chrono::seconds g_ChatRetryDelay = CHAT_RETRY_DELAY_MIN;
+	std::chrono::steady_clock::time_point g_NextChatConnectAt{};
+
 	/**
 	 * Checks whether a client is allowed to route a chat message to the chat server.
 	 * Messages are rejected by default. Only messages a client sends on its own behalf are allowed.
@@ -148,6 +163,92 @@ namespace {
 			return true;
 		default:
 			return false;
+		}
+	}
+
+	/**
+	 * Waits before the next attempt to connect to chat, doubling the wait each time up to the cap
+	 * @param reason Why the last attempt failed, for the log
+	 */
+	void ScheduleChatReconnect(const char* reason) {
+		g_IsConnectingToChat = false;
+		g_NextChatConnectAt = std::chrono::steady_clock::now() + g_ChatRetryDelay;
+		LOG("Not connected to chat (%s), connecting again in %lld seconds", reason, static_cast<int64_t>(g_ChatRetryDelay.count()));
+		g_ChatRetryDelay = std::min(g_ChatRetryDelay * 2, CHAT_RETRY_DELAY_MAX);
+	}
+
+	/**
+	 * Starts connecting to chat, unless connected, already trying, or waiting to try again
+	 */
+	void ConnectToChat() {
+		if (g_ChatConnected) return;
+
+		const auto now = std::chrono::steady_clock::now();
+		if (g_IsConnectingToChat) {
+			if (now - g_ChatConnectStartedAt >= CHAT_CONNECT_ATTEMPT_TIMEOUT) ScheduleChatReconnect("the attempt never finished");
+			return;
+		}
+
+		if (now < g_NextChatConnectAt) return;
+
+		g_ChatConnectStartedAt = now;
+		g_IsConnectingToChat = Game::chatServer->Connect(g_ChatIP.c_str(), g_ChatPort, NET_PASSWORD_EXTERNAL, strnlen(NET_PASSWORD_EXTERNAL, sizeof(NET_PASSWORD_EXTERNAL)));
+		if (!g_IsConnectingToChat) ScheduleChatReconnect("the attempt could not be started");
+	}
+
+	/**
+	 * Tells chat that a player is in this world.
+	 * Sent ordered on the same channel as the requests clients route to chat, so chat knows the player before handling them.
+	 * @param player The player
+	 */
+	void SendLoginSessionNotify(Entity& player) {
+		auto* const character = player.GetCharacter();
+		auto* const user = character != nullptr ? character->GetParentUser() : nullptr;
+		if (!user) return;
+
+		const auto& playerName = character->GetName();
+
+		CBITSTREAM;
+		BitStreamUtils::WriteHeader(bitStream, ServiceType::CHAT, MessageType::Chat::LOGIN_SESSION_NOTIFY);
+		bitStream.Write(player.GetObjectID());
+		bitStream.Write<uint32_t>(playerName.size());
+		for (size_t i = 0; i < playerName.size(); i++) {
+			bitStream.Write(playerName[i]);
+		}
+
+		const auto zone = Game::zoneManager->GetZone()->GetZoneID();
+		bitStream.Write(zone.GetMapID());
+		bitStream.Write(zone.GetInstanceID());
+		bitStream.Write(zone.GetCloneID());
+		bitStream.Write(user->GetMuteExpire());
+		bitStream.Write(player.GetGMLevel());
+
+		Game::chatServer->Send(&bitStream, SYSTEM_PRIORITY, RELIABLE_ORDERED, 0, Game::chatSysAddr, false);
+	}
+
+	/**
+	 * Tells chat again about every player in this world after connecting to it. Anything sent to chat while not connected is lost,
+	 * including what a client asks for once when it loads in. Without this its friends list stays empty, it can't chat, and its team is out of date.
+	 */
+	void ReregisterPlayersWithChat() {
+		constexpr std::array REQUESTS_MADE_ON_LOAD{
+			MessageType::Chat::GET_FRIENDS_LIST,
+			MessageType::Chat::GET_IGNORE_LIST,
+			MessageType::Chat::TEAM_GET_STATUS,
+		};
+
+		for (auto* const player : PlayerManager::GetAllPlayers()) {
+			if (!player) continue;
+
+			SendLoginSessionNotify(*player);
+
+			// Chat sends the answers to the client, which takes them even when it didn't just ask
+			for (const auto request : REQUESTS_MADE_ON_LOAD) {
+				CBITSTREAM;
+				BitStreamUtils::WriteHeader(bitStream, ServiceType::CHAT, request);
+				bitStream.Write(player->GetObjectID());
+				Game::chatServer->Send(&bitStream, SYSTEM_PRIORITY, RELIABLE_ORDERED, 0, Game::chatSysAddr, false);
+			}
 		}
 	}
 }; // namespace anonymous
@@ -290,12 +391,13 @@ int main(int argc, char** argv) {
 		zoneID);
 
 	//Connect to the chat server:
-	uint32_t chatPort = GeneralUtils::TryParse<uint32_t>(Game::config->GetValue("chat_server_port")).value_or(1501);
+	g_ChatIP = masterIP;
+	g_ChatPort = GeneralUtils::TryParse<uint16_t>(Game::config->GetValue("chat_server_port")).value_or(1501);
 
 	auto chatSock = SocketDescriptor(static_cast<uint16_t>(ourPort + 2), NULL);
 	Game::chatServer = RakNetworkFactory::GetRakPeerInterface();
 	Game::chatServer->Startup(1, 30, &chatSock, 1);
-	Game::chatServer->Connect(masterIP.c_str(), chatPort, NET_PASSWORD_EXTERNAL, strnlen(NET_PASSWORD_EXTERNAL, sizeof(NET_PASSWORD_EXTERNAL)));
+	ConnectToChat();
 
 	//Set up other things:
 	Game::randomEngine = std::mt19937(time(0));
@@ -307,7 +409,6 @@ int main(int argc, char** argv) {
 	Packet* packet = nullptr;
 	uint32_t framesSinceLastFlush = 0;
 	uint32_t framesSinceMasterDisconnect = 0;
-	uint32_t framesSinceChatDisconnect = 0;
 	uint32_t framesSinceLastUsersSave = 0;
 	uint32_t framesSinceLastSQLPing = 0;
 	uint32_t framesSinceLastUser = 0;
@@ -370,7 +471,6 @@ int main(int argc, char** argv) {
 	uint32_t logFlushTime = 15 * currentFramerate; // 15 seconds in frames
 	uint32_t shutdownTimeout = 10 * 60 * currentFramerate; // 10 minutes in frames
 	uint32_t noMasterConnectionTimeout = 5 * currentFramerate; // 5 seconds in frames
-	uint32_t chatReconnectionTime = 30 * currentFramerate; // 30 seconds in frames
 	uint32_t saveTime = 10 * 60 * currentFramerate; // 10 minutes in frames
 	uint32_t sqlPingTime = 10 * 60 * currentFramerate; // 10 minutes in frames
 	uint32_t emptyShutdownTime = (cloneID == 0 ? 30 : 5) * 60 * currentFramerate; // 30 minutes for main worlds, 5 for all others.
@@ -410,8 +510,6 @@ int main(int argc, char** argv) {
 			framesSinceLastUser *= ratioBeforeToAfter;
 			noMasterConnectionTimeout = 5 * currentFramerate; // 5 seconds in frames
 			framesSinceMasterDisconnect *= ratioBeforeToAfter;
-			chatReconnectionTime = 30 * currentFramerate; // 30 seconds in frames
-			framesSinceChatDisconnect *= ratioBeforeToAfter;
 			saveTime = 10 * 60 * currentFramerate; // 10 minutes in frames
 			framesSinceLastUsersSave *= ratioBeforeToAfter;
 			sqlPingTime = 10 * 60 * currentFramerate; // 10 minutes in frames
@@ -435,16 +533,8 @@ int main(int argc, char** argv) {
 			}
 		} else framesSinceMasterDisconnect = 0;
 
-		// Check if we're still connected to chat:
-		if (!g_ChatConnected) {
-			framesSinceChatDisconnect++;
-
-			if (framesSinceChatDisconnect >= chatReconnectionTime) {
-				framesSinceChatDisconnect = 0;
-
-				Game::chatServer->Connect(masterIP.c_str(), chatPort, NET_PASSWORD_EXTERNAL, strnlen(NET_PASSWORD_EXTERNAL, sizeof(NET_PASSWORD_EXTERNAL)));
-			}
-		} else framesSinceChatDisconnect = 0;
+		// Reconnect to chat if we aren't connected:
+		ConnectToChat();
 
 		//In world we'd update our other systems here.
 
@@ -588,17 +678,42 @@ int main(int argc, char** argv) {
 
 void HandlePacketChat(Packet* packet) {
 	if (packet->length < 1) return;
-	if (packet->data[0] == ID_DISCONNECTION_NOTIFICATION || packet->data[0] == ID_CONNECTION_LOST) {
+	switch (packet->data[0]) {
+	case ID_DISCONNECTION_NOTIFICATION:
+	case ID_CONNECTION_LOST:
 		LOG("Lost our connection to chat, zone(%i), instance(%i)", Game::server->GetZoneID(), Game::server->GetInstanceID());
 
 		g_ChatConnected = false;
-	}
-
-	if (packet->data[0] == ID_CONNECTION_REQUEST_ACCEPTED) {
+		ScheduleChatReconnect("the connection was lost");
+		break;
+	// Chat refuses a connection from an address it still thinks is connected, which happens when this world took the port
+	// of one that stopped without chat noticing yet
+	case ID_ALREADY_CONNECTED:
+		ScheduleChatReconnect("chat still has a connection from this address");
+		break;
+	case ID_CONNECTION_ATTEMPT_FAILED:
+		ScheduleChatReconnect("no answer");
+		break;
+	case ID_NO_FREE_INCOMING_CONNECTIONS:
+		ScheduleChatReconnect("chat is full");
+		break;
+	case ID_CONNECTION_BANNED:
+		ScheduleChatReconnect("banned");
+		break;
+	case ID_INVALID_PASSWORD:
+		ScheduleChatReconnect("wrong password");
+		break;
+	case ID_CONNECTION_REQUEST_ACCEPTED:
 		LOG("Established connection to chat, zone(%i), instance (%i)", Game::server->GetZoneID(), Game::server->GetInstanceID());
 		Game::chatSysAddr = packet->systemAddress;
 
 		g_ChatConnected = true;
+		g_IsConnectingToChat = false;
+		g_ChatRetryDelay = CHAT_RETRY_DELAY_MIN;
+		ReregisterPlayersWithChat();
+		break;
+	default:
+		break;
 	}
 
 	if (packet->data[0] == ID_USER_PACKET_ENUM && packet->length >= 4) {
@@ -1278,28 +1393,7 @@ void HandlePacket(Packet* packet) {
 				//Mail::HandleNotificationRequest(packet->systemAddress, player->GetObjectID());
 
 				//Notify chat that a player has loaded:
-				auto* character = player->GetCharacter();
-				auto* user = character != nullptr ? character->GetParentUser() : nullptr;
-				if (user) {
-					const auto& playerName = character->GetName();
-
-					CBITSTREAM;
-					BitStreamUtils::WriteHeader(bitStream, ServiceType::CHAT, MessageType::Chat::LOGIN_SESSION_NOTIFY);
-					bitStream.Write(player->GetObjectID());
-					bitStream.Write<uint32_t>(playerName.size());
-					for (size_t i = 0; i < playerName.size(); i++) {
-						bitStream.Write(playerName[i]);
-					}
-
-					auto zone = Game::zoneManager->GetZone()->GetZoneID();
-					bitStream.Write(zone.GetMapID());
-					bitStream.Write(zone.GetInstanceID());
-					bitStream.Write(zone.GetCloneID());
-					bitStream.Write(user->GetMuteExpire());
-					bitStream.Write(player->GetGMLevel());
-
-					Game::chatServer->Send(&bitStream, SYSTEM_PRIORITY, RELIABLE, 0, Game::chatSysAddr, false);
-				}
+				SendLoginSessionNotify(*player);
 			} else {
 				LOG("Couldn't find character to log in with for user %s (%i)!", user->GetUsername().c_str(), user->GetAccountID());
 				Game::server->Disconnect(packet->systemAddress, eServerDisconnectIdentifiers::CHARACTER_NOT_FOUND);
@@ -1675,6 +1769,13 @@ void FinalizeShutdown() {
 	Game::config = nullptr;
 	if (Game::entityManager) delete Game::entityManager;
 	Game::entityManager = nullptr;
+	// Tells chat this world is gone. Otherwise chat keeps the connection until it times out, and refuses
+	// a new world that is given this world's port until then.
+	if (Game::chatServer) {
+		Game::chatServer->Shutdown(1000);
+		RakNetworkFactory::DestroyRakPeerInterface(Game::chatServer);
+		Game::chatServer = nullptr;
+	}
 	if (Game::logger) delete Game::logger;
 	Game::logger = nullptr;
 

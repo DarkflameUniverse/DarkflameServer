@@ -30,6 +30,10 @@ void ChatPacketHandler::HandleFriendlistRequest(Packet* packet) {
 	auto& player = Game::playerContainer.GetPlayerDataMutable(playerID);
 	if (!player) return;
 
+	// The list can be requested more than once, so start over instead of adding every friend again
+	player.friends.clear();
+	player.countOfBestFriends = 0;
+
 	auto friendsList = Database::Get()->GetFriendsList(playerID);
 	for (const auto& friendData : friendsList) {
 		FriendData fd;
