@@ -36,7 +36,12 @@ void PlayerContainer::InsertPlayer(Packet* packet) {
 
 	auto isLogin = !m_Players.contains(playerId);
 	auto& data = m_Players[playerId];
+	// A popup stays open through a zone change, so what it answers has to be kept
+	const auto pendingFriendRequests = data.pendingFriendRequests;
+	const auto pendingTeamInvites = data.pendingTeamInvites;
 	data = PlayerData();
+	data.pendingFriendRequests = pendingFriendRequests;
+	data.pendingTeamInvites = pendingTeamInvites;
 	data.isLogin = isLogin;
 	data.playerID = playerId;
 

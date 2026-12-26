@@ -1,5 +1,6 @@
 #pragma once
 #include <map>
+#include <set>
 #include "dCommonVars.h"
 #include "RakString.h"
 #include <vector>
@@ -46,6 +47,8 @@ struct PlayerData {
 	std::string playerName;
 	std::vector<FriendData> friends;
 	std::vector<IgnoreData> ignoredPlayers;
+	std::set<LWOOBJID> pendingFriendRequests; // Players whose friend request this player hasn't answered yet
+	std::set<LWOOBJID> pendingTeamInvites; // Players whose team invite this player hasn't answered yet
 	eGameMasterLevel gmLevel = static_cast<eGameMasterLevel>(0); // CIVILLIAN
 	bool isFTP = false;
 	bool isLogin = false;
