@@ -497,11 +497,11 @@ void Item::DisassembleModel(uint32_t numToDismantle) {
 		const char* const designID = currentBrick->Attribute("designID");
 		if (designID) {
 			const auto designId = GeneralUtils::TryParse<uint32_t>(designID);
-			if (!designId) {
+			if (designId) {
+				parts[designId.value()]++;
+			} else {
 				LOG("Failed to parse designID %s", designID);
-				continue;
 			}
-			parts[designId.value()]++;
 		}
 
 		currentBrick = currentBrick->NextSiblingElement(searchTerm.c_str());
