@@ -154,6 +154,24 @@ namespace {
 			LOG("ERROR: Failed to save pre-split lxfml that produced an invalid model to %s", badLxfmlPath.string().c_str());
 		}
 	}
+
+	/**
+	 * Checks if a message was sent by the owner of the property in this world, and logs it if it wasn't.
+	 * @param sysAddr The address of the client that sent the message
+	 * @param action The name of the message, for the log
+	 * @return true if this world has a property and the sender owns it
+	 */
+	[[nodiscard]] bool IsSentByPropertyOwner(const SystemAddress& sysAddr, const char* const action) {
+		const auto* const property = PropertyManagementComponent::Instance();
+		if (!property) return false;
+
+		const auto* const sender = PlayerManager::GetPlayer(sysAddr);
+		const auto senderId = sender ? sender->GetObjectID() : LWOOBJID_EMPTY;
+		if (senderId != LWOOBJID_EMPTY && senderId == property->GetOwnerId()) return true;
+
+		LOG("Player %llu at (%s) sent %s on a property they do not own", senderId, sysAddr.ToString(), action);
+		return false;
+	}
 }
 
 void GameMessages::SendFireEventClientSide(const LWOOBJID& objectID, const SystemAddress& sysAddr, std::u16string args, const LWOOBJID& object, int64_t param1, int param2, const LWOOBJID& sender) {
@@ -2134,6 +2152,8 @@ void GameMessages::SendUGCEquipPostDeleteBasedOnEditMode(LWOOBJID objectId, cons
 }
 
 void GameMessages::HandleSetPropertyAccess(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
+	if (!IsSentByPropertyOwner(sysAddr, "SetPropertyAccess")) return;
+
 	uint8_t accessType{};
 	int32_t renew{};
 
@@ -2146,8 +2166,6 @@ void GameMessages::HandleSetPropertyAccess(RakNet::BitStream& inStream, Entity* 
 	if (renewIsDefault != 0) inStream.Read(renew);
 
 	LOG("Set privacy option to: %i", accessType);
-
-	if (PropertyManagementComponent::Instance() == nullptr) return;
 
 	PropertyManagementComponent::Instance()->SetPrivacyOption(static_cast<PropertyPrivacyOption>(accessType));
 }
@@ -2179,7 +2197,7 @@ void GameMessages::HandleUnUseModel(RakNet::BitStream& inStream, Entity* entity,
 }
 
 void GameMessages::HandleUpdatePropertyOrModelForFilterCheck(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	if (!PropertyManagementComponent::Instance()) return;
+	if (!IsSentByPropertyOwner(sysAddr, "UpdatePropertyOrModelForFilterCheck")) return;
 
 	bool isProperty{};
 	LWOOBJID objectId{};
@@ -2354,7 +2372,7 @@ void GameMessages::HandleStartBuildingWithItem(RakNet::BitStream& inStream, Enti
 }
 
 void GameMessages::HandlePropertyEditorBegin(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	if (!PropertyManagementComponent::Instance()) return;
+	if (!IsSentByPropertyOwner(sysAddr, "PropertyEditorBegin")) return;
 
 	PropertyManagementComponent::Instance()->OnStartBuilding();
 
@@ -2362,7 +2380,7 @@ void GameMessages::HandlePropertyEditorBegin(RakNet::BitStream& inStream, Entity
 }
 
 void GameMessages::HandlePropertyEditorEnd(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	if (!PropertyManagementComponent::Instance()) return;
+	if (!IsSentByPropertyOwner(sysAddr, "PropertyEditorEnd")) return;
 
 	PropertyManagementComponent::Instance()->OnFinishBuilding();
 
@@ -2386,7 +2404,7 @@ void GameMessages::HandlePropertyModelEquipped(RakNet::BitStream& inStream, Enti
 }
 
 void GameMessages::HandlePlacePropertyModel(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	if (!PropertyManagementComponent::Instance()) return;
+	if (!IsSentByPropertyOwner(sysAddr, "PlacePropertyModel")) return;
 
 	LWOOBJID model;
 
@@ -2396,7 +2414,7 @@ void GameMessages::HandlePlacePropertyModel(RakNet::BitStream& inStream, Entity*
 }
 
 void GameMessages::HandleUpdatePropertyModel(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	if (!PropertyManagementComponent::Instance()) return;
+	if (!IsSentByPropertyOwner(sysAddr, "UpdateModelFromClient")) return;
 
 	LWOOBJID model;
 	NiPoint3 position;
@@ -2415,7 +2433,7 @@ void GameMessages::HandleUpdatePropertyModel(RakNet::BitStream& inStream, Entity
 }
 
 void GameMessages::HandleDeletePropertyModel(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	if (!PropertyManagementComponent::Instance()) return;
+	if (!IsSentByPropertyOwner(sysAddr, "DeleteModelFromClient")) return;
 
 	LWOOBJID model = LWOOBJID_EMPTY;
 	int deleteReason = 0;
