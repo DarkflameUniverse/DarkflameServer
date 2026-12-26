@@ -5,6 +5,7 @@ set(DCOMPONENTS_TESTS
 	"PetComponentTests.cpp"
 	"SimplePhysicsComponentTests.cpp"
 	"ChoiceBuildComponentTests.cpp"
+	"ControllablePhysicsComponentTests.cpp"
 	"SavingTests.cpp"
 )
 

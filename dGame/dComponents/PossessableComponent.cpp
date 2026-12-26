@@ -1,5 +1,6 @@
 #include "PossessableComponent.h"
 #include "PossessorComponent.h"
+#include "ControllablePhysicsComponent.h"
 #include "EntityManager.h"
 #include "Inventory.h"
 #include "Item.h"
@@ -41,6 +42,15 @@ void PossessableComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsIn
 		outBitStream.Write(m_ImmediatelyDepossess);
 		m_ImmediatelyDepossess = false; // reset flag
 	}
+}
+
+void PossessableComponent::SetPossessor(LWOOBJID value) {
+	m_Possessor = value;
+	m_DirtyPossessable = true;
+
+	// Only the client controlling us is sent our real speed, and that client has just changed.
+	auto* const controllablePhysicsComponent = m_Parent->GetComponent<ControllablePhysicsComponent>();
+	if (controllablePhysicsComponent) controllablePhysicsComponent->ResendCheats();
 }
 
 void PossessableComponent::Dismount() {

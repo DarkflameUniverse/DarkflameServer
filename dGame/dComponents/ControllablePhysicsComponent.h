@@ -165,6 +165,19 @@ public:
 	const float GetSpeedMultiplier() const { return m_SpeedMultiplier; }
 
 	/**
+	 * Serializes the speed multiplier and gravity scale again, for when a different client starts controlling this entity
+	 */
+	void ResendCheats() { m_DirtyCheats = true; }
+
+	/**
+	 * Overwrites the speed multiplier in the stream we were last serialized to with 1, if it has one. Only the client controlling
+	 * this entity needs the real one. Clients multiply the velocity of remote entities by it every frame, and that velocity is
+	 * already boosted.
+	 * @param bitStream the stream to overwrite the speed multiplier in
+	 */
+	void HideSpeedMultiplier(RakNet::BitStream& bitStream) const;
+
+	/**
 	 * Sets the current gravity scale, allowing the entity to move using altered gravity
 	 * @param value the gravity value to set
 	 */
@@ -334,6 +347,11 @@ private:
 	 * The current speed multiplier, allowing an entity to run faster
 	 */
 	float m_SpeedMultiplier;
+
+	/**
+	 * The bit the speed multiplier starts at in the stream we were last serialized to, or 0 if it was not written
+	 */
+	uint32_t m_SpeedMultiplierOffset{};
 
 	/**
 	 * The current gravity scale, allowing an entity to move at an altered gravity

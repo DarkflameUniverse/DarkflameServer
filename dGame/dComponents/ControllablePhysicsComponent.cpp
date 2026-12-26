@@ -95,9 +95,11 @@ void ControllablePhysicsComponent::Serialize(RakNet::BitStream& outBitStream, bo
 		outBitStream.Write(m_ImmuneToStunInteractCount);
 	}
 
+	m_SpeedMultiplierOffset = 0;
 	outBitStream.Write(m_DirtyCheats || bIsInitialUpdate);
 	if (m_DirtyCheats || bIsInitialUpdate) {
 		outBitStream.Write(m_GravityScale);
+		m_SpeedMultiplierOffset = outBitStream.GetNumberOfBitsUsed();
 		outBitStream.Write(m_SpeedMultiplier);
 
 		if (!bIsInitialUpdate) m_DirtyCheats = false;
@@ -271,6 +273,22 @@ void ControllablePhysicsComponent::RemovePickupRadiusScale(float value) {
 		if (m_PickupRadius < candidateRadius) m_PickupRadius = candidateRadius;
 	}
 	Game::entityManager->SerializeEntity(m_Parent);
+}
+
+void ControllablePhysicsComponent::HideSpeedMultiplier(RakNet::BitStream& bitStream) const {
+	if (m_SpeedMultiplierOffset == 0) return;
+
+	// The multiplier isn't byte aligned, so it has to be overwritten bit by bit
+	RakNet::BitStream hidden;
+	hidden.Write(1.0f);
+	for (uint32_t i = 0; i < hidden.GetNumberOfBitsUsed(); i++) {
+		bool bit{};
+		hidden.Read(bit);
+		const uint32_t position = m_SpeedMultiplierOffset + i;
+		const uint8_t mask = 0x80 >> (position % 8);
+		auto& byte = bitStream.GetData()[position / 8];
+		byte = bit ? (byte | mask) : (byte & ~mask);
+	}
 }
 
 void ControllablePhysicsComponent::AddSpeedboost(float value) {
