@@ -440,7 +440,9 @@ int main(int argc, char** argv) {
 
 		const auto& instances = Game::im->GetInstances();
 
-		for (const auto& instance : instances) {
+		// RedirectPendingRequests may add an instance, so don't hold on to iterators
+		for (size_t i = 0; i < instances.size(); i++) {
+			const auto& instance = instances[i];
 			if (instance == nullptr) {
 				break;
 			}
@@ -464,13 +466,16 @@ int main(int argc, char** argv) {
 		}
 
 		//Remove dead instances
-		for (const auto& instance : instances) {
+		for (size_t i = 0; i < instances.size();) {
+			const auto& instance = instances[i];
 			if (instance == nullptr) {
 				break;
 			}
 
 			if (instance->GetShutdownComplete()) {
 				Game::im->RemoveInstance(instance);
+			} else {
+				i++;
 			}
 		}
 
