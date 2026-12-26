@@ -66,3 +66,18 @@ TEST_F(EncodingTest, TestEncodingEmoji) {
 
 	EXPECT_EQ(GeneralUtils::UTF8ToUTF16("👨‍⚖️"), u"👨‍⚖️");
 };
+
+TEST_F(EncodingTest, ToValidUTF8KeepsValidText) {
+	EXPECT_EQ(GeneralUtils::ToValidUTF8(""), "");
+	EXPECT_EQ(GeneralUtils::ToValidUTF8("Hello world!"), "Hello world!");
+	EXPECT_EQ(GeneralUtils::ToValidUTF8("\xD0\x9F"), "\xD0\x9F"); // Cyrillic
+	EXPECT_EQ(GeneralUtils::ToValidUTF8("\xE4\xB8\xAD"), "\xE4\xB8\xAD"); // Chinese
+	EXPECT_EQ(GeneralUtils::ToValidUTF8("\xF0\x9F\x91\xA8"), "\xF0\x9F\x91\xA8"); // Emoji
+}
+
+TEST_F(EncodingTest, ToValidUTF8ReplacesInvalidText) {
+	EXPECT_EQ(GeneralUtils::ToValidUTF8("a\xFF" "b"), "a\xEF\xBF\xBD" "b");
+	EXPECT_EQ(GeneralUtils::ToValidUTF8("a\xD0"), "a\xEF\xBF\xBD"); // Cut off in the middle of a character
+	EXPECT_EQ(GeneralUtils::ToValidUTF8("\xF4\x90\x80\x80"), "\xEF\xBF\xBD"); // Above U+10FFFF
+	EXPECT_EQ(GeneralUtils::ToValidUTF8(GeneralUtils::UTF16ToWTF8(std::u16string{ u'a', char16_t{ 0xD800 }, u'b' })), "a\xEF\xBF\xBD" "b"); // Lone surrogate
+}

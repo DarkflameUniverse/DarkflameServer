@@ -226,6 +226,19 @@ std::string GeneralUtils::UTF16ToWTF8(const std::u16string_view string, const si
 	return ret;
 }
 
+std::string GeneralUtils::ToValidUTF8(std::string_view string) {
+	std::string ret;
+	ret.reserve(string.size());
+
+	uint32_t c{};
+	while (details::_NextUTF8Char(string, c)) {
+		const bool isSurrogate = 0xD800 <= c && c <= 0xDFFF;
+		PushUTF8CodePoint(ret, isSurrogate || c > 0x10FFFF ? REPLACEMENT_CHARACTER : static_cast<char32_t>(c));
+	}
+
+	return ret;
+}
+
 bool GeneralUtils::CaseInsensitiveStringCompare(const std::string_view a, const std::string_view b) {
 	return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](char a, char b) { return tolower(a) == tolower(b); });
 }
