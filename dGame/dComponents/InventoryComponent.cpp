@@ -375,6 +375,7 @@ void InventoryComponent::MoveItemToInventory(Item* item, const eInventoryType in
 			AddItem(lot, delta, eLootSourceType::NONE, inventory, {}, LWOOBJID_EMPTY, showFlyingLot, isModMoveAndEquip, LWOOBJID_EMPTY, origin->GetType(), 0, false, preferredSlot);
 
 			item->SetCount(item->GetCount() - delta, false, false);
+			item = nullptr; // SetCount deletes the item if the whole stack moved, so look up the next one
 
 			isModMoveAndEquip = false;
 		}
