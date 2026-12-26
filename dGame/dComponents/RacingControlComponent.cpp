@@ -26,6 +26,9 @@
 #include "dZoneManager.h"
 #include "CDActivitiesTable.h"
 #include "eStateChangeType.h"
+#include "Zone.h"
+#include "Character.h"
+#include "Amf3.h"
 #include <ranges>
 #include <ctime>
 
@@ -35,6 +38,7 @@
 
 RacingControlComponent::RacingControlComponent(Entity* parent, const int32_t componentID)
 	: ActivityComponent(parent, componentID) {
+	RegisterMsg(&RacingControlComponent::MsgGetObjectReportInfo);
 	m_PathName = u"MainPath";
 	m_NumberOfLaps = 3;
 	m_RemainingLaps = m_NumberOfLaps;
@@ -887,5 +891,38 @@ bool RacingControlComponent::MsgConfigureRacingControl(const GameMessages::Confi
 			m_MinimumPlayersForGroupAchievements = static_cast<const LDFData<int32_t>*>(data)->GetValue();
 		}
 	}
+	return true;
+}
+
+bool RacingControlComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
+	auto& racingInfo = reportInfo.info->PushDebug("Racing Control");
+	racingInfo.PushDebug<AMFIntValue>("Component ID") = GetComponentID();
+	const auto pathName = GeneralUtils::UTF16ToWTF8(m_PathName);
+	racingInfo.PushDebug<AMFStringValue>("Track Path Name") = pathName;
+	const auto* const zone = Game::zoneManager->GetZone();
+	racingInfo.PushDebug<AMFBoolValue>("Is Path Loaded?") = zone && zone->GetPath(pathName) != nullptr;
+
+	if (m_RacingPlayers.empty()) {
+		racingInfo.PushDebug("No players currently in race");
+		return true;
+	}
+
+	auto& players = racingInfo.PushDebug("Players In Race");
+	for (const auto& player : m_RacingPlayers) {
+		std::string playerName;
+		const auto* const playerEntity = Game::entityManager->GetEntity(player.playerID);
+		const auto* const character = playerEntity ? playerEntity->GetCharacter() : nullptr;
+		if (character) playerName = character->GetName();
+
+		auto& playerInfo = players.PushDebug(playerName + ": " + std::to_string(player.playerID));
+		playerInfo.PushDebug<AMFStringValue>("Vehicle ID", "LWOOBJID") = std::to_string(player.vehicleID);
+		playerInfo.PushDebug<AMFIntValue>("Current lap") = player.lap;
+		playerInfo.PushDebug<AMFIntValue>("Player Index") = player.playerIndex;
+		playerInfo.PushDebug<AMFBoolValue>("Player Loaded") = player.playerLoaded;
+		playerInfo.PushDebug<AMFIntValue>("Respawn Index") = player.respawnIndex;
+		playerInfo.PushDebug<AMFIntValue>("Finished Position") = player.finished;
+		playerInfo.PushDebug<AMFIntValue>("Times Smashed") = player.smashedTimes;
+	}
+
 	return true;
 }

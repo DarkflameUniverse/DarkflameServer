@@ -228,22 +228,34 @@ void PhantomPhysicsComponent::SetRotation(const NiQuaternion& rot) {
 }
 
 bool PhantomPhysicsComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
-	PhysicsComponent::OnGetObjectReportInfo(reportInfo);
+	PhysicsComponent::OnGetObjectReportInfo(reportInfo, "(Physics) Phantom");
 	if (!reportInfo.subCategory) {
 		return false;
 	}
-	auto& info = reportInfo.subCategory->PushDebug("Phantom Physics Info");
+	auto& info = reportInfo.subCategory->PushDebug("Phantom Physics");
 	info.PushDebug<AMFDoubleValue>("Scale") = m_Scale;
 	info.PushDebug<AMFBoolValue>("Is Physics Effect Active") = m_IsPhysicsEffectActive;
-	info.PushDebug<AMFIntValue>("Effect Type") = static_cast<int>(m_EffectType);
-	info.PushDebug<AMFDoubleValue>("Directional Multiplier") = m_DirectionalMultiplier;
 	info.PushDebug<AMFBoolValue>("Is Directional") = m_IsDirectional;
-	auto& direction = info.PushDebug("Direction").PushDebug(m_Direction);
 
-	if (m_MinMax) {
-		auto& minMaxInfo = info.PushDebug("Min Max Info");
-		minMaxInfo.PushDebug<AMFIntValue>("Min") = m_Min;
-		minMaxInfo.PushDebug<AMFIntValue>("Max") = m_Max;
+	if (m_IsPhysicsEffectActive) {
+		auto& physicsEffectInfo = info.PushDebug("Physics Effect Info");
+		std::string effectType;
+		switch (m_EffectType) {
+		case ePhysicsEffectType::PUSH: effectType = "Push Effect"; break;
+		case ePhysicsEffectType::ATTRACT: effectType = "Attract Effect"; break;
+		case ePhysicsEffectType::REPULSE: effectType = "Repulse Effect"; break;
+		case ePhysicsEffectType::GRAVITY_SCALE: effectType = "Gravity Effect"; break;
+		case ePhysicsEffectType::FRICTION: effectType = "Friction Effect"; break;
+		default: effectType = "Invalid Physics Effect Type"; break;
+		}
+		physicsEffectInfo.PushDebug<AMFStringValue>("Effect Type") = effectType;
+		physicsEffectInfo.PushDebug<AMFDoubleValue>("Amount") = m_DirectionalMultiplier;
+		physicsEffectInfo.PushDebug("Impulse Velocity").PushDebug(m_Direction);
+		physicsEffectInfo.PushDebug<AMFBoolValue>("Distance Effect distance based") = m_MinMax;
+		if (m_MinMax) {
+			physicsEffectInfo.PushDebug<AMFIntValue>("Minimum Distance for Effect") = m_Min;
+			physicsEffectInfo.PushDebug<AMFIntValue>("Maximum Distance for Effect") = m_Max;
+		}
 	}
 
 	if (m_IsRespawnVolume) {

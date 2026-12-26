@@ -9,6 +9,10 @@
 #include "eReplicaComponentType.h"
 #include "CDPetComponentTable.h"
 
+namespace GameMessages {
+	struct GetObjectReportInfo;
+};
+
 /**
  * Represents an entity that is a pet. This pet can be tamed and consequently follows the tamer around, allowing it
  * to dig for treasure and activate pet bouncers.
@@ -20,6 +24,13 @@ public:
 
 	explicit PetComponent(Entity* parentEntity, const int32_t componentID);
 	~PetComponent() override;
+
+	/**
+	 * Pushes this component's info to an object report
+	 * @param reportInfo The report to fill
+	 * @return Whether the report was filled
+	 */
+	bool MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
 	void Update(float deltaTime) override;

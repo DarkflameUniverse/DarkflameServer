@@ -12,6 +12,10 @@
 
 class Entity;
 
+namespace GameMessages {
+	struct GetObjectReportInfo;
+};
+
 /**
  * An effect that plays for an entity. This might seem a bit abstract so digging through the CDClient is recommended
  * here.
@@ -64,6 +68,13 @@ public:
 	static constexpr eReplicaComponentType ComponentType = eReplicaComponentType::RENDER;
 
 	RenderComponent(Entity* const parentEntity, const int32_t componentID);
+
+	/**
+	 * Pushes this component's info to an object report
+	 * @param reportInfo The report to fill
+	 * @return Whether the report was filled
+	 */
+	bool MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
 	void Update(float deltaTime) override;
@@ -137,6 +148,9 @@ private:
 	std::vector<Effect> m_Effects;
 
 	std::vector<int32_t> m_animationGroupIds;
+
+	// Whether the client makes a skinned render component for this entity, which it decides once when loading it
+	bool m_IsSkinned{};
 
 	// The last animationName that was played
 	std::string m_LastAnimationName;

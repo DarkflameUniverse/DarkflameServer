@@ -13,36 +13,37 @@
 #include "Game.h"
 #include "Logger.h"
 #include "CDAnimationsTable.h"
+#include "CDRenderComponentTable.h"
+
+namespace {
+	// The server has one render component for both kinds, but the client makes a skinned one if the asset, or the asset
+	// it wraps the object in, is a kfm. This follows the client's ObjectLoader2::CreateRenderComponent, except for the
+	// wrapper it gives property models that have a modelType of 0.
+	bool IsSkinned(const Entity& entity, const CDRenderComponent& renderEntry) {
+		// Like the client, only look at the last letter
+		if (!entity.GetVar<bool>(u"renderUserGen")) {
+			const auto nifName = entity.GetVarAsString(u"nif_name");
+			if ((nifName.empty() ? renderEntry.renderAsset : nifName).ends_with('m')) return true;
+		}
+
+		return renderEntry.defaultWrapperAsset.ends_with('m') && !entity.GetVar<bool>(u"preventRenderWrapping");
+	}
+}
 
 std::unordered_map<int32_t, float> RenderComponent::m_DurationCache{};
 
 RenderComponent::RenderComponent(Entity* const parentEntity, const int32_t componentID) : Component{ parentEntity, componentID } {
+	RegisterMsg(&RenderComponent::MsgGetObjectReportInfo);
 	m_LastAnimationName = "";
 	if (componentID == -1) return;
 
-	auto query = CDClientDatabase::CreatePreppedStmt("SELECT * FROM RenderComponent WHERE id = ?;");
-	query.bind(1, componentID);
-	auto result = query.execQuery();
+	const auto& renderEntry = CDClientManager::GetTable<CDRenderComponentTable>()->GetByID(componentID);
+	m_IsSkinned = IsSkinned(*m_Parent, renderEntry);
+	m_animationGroupIds = renderEntry.animationGroupIDs;
+	if (m_animationGroupIds.empty()) return;
 
-	if (!result.eof()) {
-		auto animationGroupIDs = std::string(result.getStringField("animationGroupIDs", ""));
-		if (!animationGroupIDs.empty()) {
-			auto* animationsTable = CDClientManager::GetTable<CDAnimationsTable>();
-			auto groupIdsSplit = GeneralUtils::SplitString(animationGroupIDs, ',');
-			for (auto& groupId : groupIdsSplit) {
-				const auto groupIdInt = GeneralUtils::TryParse<int32_t>(groupId);
-
-				if (!groupIdInt) {
-					LOG("bad animation group Id %s", groupId.c_str());
-					continue;
-				}
-				
-				m_animationGroupIds.push_back(groupIdInt.value());
-				animationsTable->CacheAnimationGroup(groupIdInt.value());
-			}
-		}
-	}
-	result.finalize();
+	auto* animationsTable = CDClientManager::GetTable<CDAnimationsTable>();
+	for (const auto groupId : m_animationGroupIds) animationsTable->CacheAnimationGroup(groupId);
 }
 
 void RenderComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) {
@@ -178,4 +179,43 @@ float RenderComponent::DoAnimation(Entity* self, const std::string& animation, b
 	if (sendAnimation) GameMessages::SendPlayAnimation(self, GeneralUtils::ASCIIToUTF16(animation), priority, scale);
 	if (returnlength == 0.0f) LOG("WARNING: Unable to find animation %s for lot %i in any group.", animation.c_str(), self->GetLOT());
 	return returnlength;
+}
+
+bool RenderComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
+	// These names have to match the client's for the two reports to be merged
+	auto& renderInfo = reportInfo.info->PushDebug(m_IsSkinned ? "(Render) Skinned" : "(Render) Non-skinned");
+	renderInfo.PushDebug<AMFIntValue>("Component ID") = GeneralUtils::ToUnderlying(m_IsSkinned ? eReplicaComponentType::SKINNED_RENDER : ComponentType);
+	renderInfo.PushDebug<AMFIntValue>("RenderComponent DB Table Template ID") = GetComponentID();
+
+	const auto& renderAsset = CDClientManager::GetTable<CDRenderComponentTable>()->GetByID(GetComponentID()).renderAsset;
+	if (!renderAsset.empty()) renderInfo.PushDebug<AMFStringValue>("Render asset name") = renderAsset;
+
+	// The client's FX component is what reads the effects this component serializes, so they go in its section
+	auto& fxInfo = reportInfo.info->PushDebug("FX");
+	fxInfo.PushDebug<AMFIntValue>("Component ID") = GeneralUtils::ToUnderlying(eReplicaComponentType::FX);
+	if (!m_Effects.empty()) {
+		auto& effects = fxInfo.PushDebug("Active Effects");
+		for (const auto& effect : m_Effects) {
+			auto& effectInfo = effects.PushDebug(effect.name.empty() ? "Effect Info" : "Effect Info: " + effect.name);
+			effectInfo.PushDebug<AMFStringValue>("Name") = effect.name;
+			effectInfo.PushDebug<AMFIntValue>("ID") = effect.effectID;
+			effectInfo.PushDebug<AMFStringValue>("Effect Type") = GeneralUtils::UTF16ToWTF8(effect.type);
+			effectInfo.PushDebug<AMFDoubleValue>("Priority") = effect.priority;
+		}
+	}
+
+	// The server also animates objects the client does not consider skinned if they have animation groups
+	if (!m_animationGroupIds.empty() || !m_LastAnimationName.empty()) {
+		auto& skinnedInfo = renderInfo.PushDebug("Skinned Info");
+		if (!m_LastAnimationName.empty()) skinnedInfo.PushDebug<AMFStringValue>("Last animation name") = m_LastAnimationName;
+
+		if (!m_animationGroupIds.empty()) {
+			auto& animationGroups = skinnedInfo.PushDebug("Animation Group IDs");
+			for (const auto groupID : m_animationGroupIds) {
+				animationGroups.PushDebug("Group " + std::to_string(groupID));
+			}
+		}
+	}
+
+	return true;
 }

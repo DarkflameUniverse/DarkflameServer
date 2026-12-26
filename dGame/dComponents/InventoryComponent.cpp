@@ -1802,20 +1802,20 @@ void InventoryComponent::RegenerateItemIDs() {
 	}
 }
 
-std::string DebugInvToString(const eInventoryType inv, bool verbose) {
+std::string DebugInvToString(const eInventoryType inv) {
 	switch (inv) {
 	case ITEMS:
 		return "Backpack";
 	case VAULT_ITEMS:
 		return "Bank";
 	case BRICKS:
-		return verbose ? "Bricks" : "Bricks (contents only shown in high-detail report)";
+		return "Bricks";
 	case MODELS_IN_BBB:
 		return "Models in BBB";
 	case TEMP_ITEMS:
 		return "Temp Equip";
 	case MODELS:
-		return verbose ? "Model" : "Model (contents only shown in high-detail report)";
+		return "Model";
 	case TEMP_MODELS:
 		return "Module";
 	case BEHAVIORS:
@@ -1836,13 +1836,11 @@ std::string DebugInvToString(const eInventoryType inv, bool verbose) {
 		return "Bank Model";
 	case ITEM_SETS:
 		return "Bank Behavior";
-	case INVALID:
-		return "Invalid";
-	case ALL:
-		return "All";
+	default:
+		break;
 	}
 
-	return "";
+	return std::to_string(inv);
 }
 
 bool InventoryComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
@@ -1856,42 +1854,36 @@ bool InventoryComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo
 	for (const auto& [id, inventoryMut] : m_Inventories) {
 		if (!inventoryMut) continue;
 		const auto* const inventory = inventoryMut;
-		auto& curInv = itemsInBags.PushDebug(DebugInvToString(id, reportInfo.bVerbose) + " - " + std::to_string(id));
+		auto& curInv = itemsInBags.PushDebug(DebugInvToString(id));
 		for (uint32_t i = 0; i < inventory->GetSize(); i++) {
 			const auto* const item = inventory->FindItemBySlot(i);
 			if (!item) continue;
 
 			std::stringstream ss;
-			ss << "%[Objects_" << item->GetLot() << "_name] Slot " << item->GetSlot();
+			// The client only localizes text that starts with a %[] token
+			ss << "%[Objects_" << item->GetLot() << "_name], Slot: " << item->GetSlot();
 			auto& slot = curInv.PushDebug(ss.str());
-			slot.PushDebug<AMFStringValue>("Object ID", "LWOOBJID") = std::to_string(item->GetId());
-			slot.PushDebug<AMFIntValue>("LOT", "LOT") = item->GetLot();
-			if (item->GetSubKey() != LWOOBJID_EMPTY) slot.PushDebug<AMFStringValue>("Subkey", "LWOOBJID") = std::to_string(item->GetSubKey());
-			slot.PushDebug<AMFIntValue>("Count") = item->GetCount();
-			slot.PushDebug<AMFIntValue>("Slot") = item->GetSlot();
-			slot.PushDebug<AMFBoolValue>("Bind on pickup") = item->GetInfo().isBOP;
-			slot.PushDebug<AMFBoolValue>("Bind on equip") = item->GetInfo().isBOE;
-			slot.PushDebug<AMFBoolValue>("Is currently bound") = item->GetBound();
-			auto& extra = slot.PushDebug("Extra Info");
+			if (!reportInfo.bVerbose || id == eInventoryType::BRICKS) continue;
+
+			slot.PushDebug<AMFStringValue>("id", "LWOOBJID") = std::to_string(item->GetId());
+			slot.PushDebug<AMFIntValue>("templateID", "LOT") = item->GetLot();
+			if (item->GetSubKey() != LWOOBJID_EMPTY) slot.PushDebug<AMFStringValue>("subkey", "LWOOBJID") = std::to_string(item->GetSubKey());
+			slot.PushDebug<AMFIntValue>("location") = item->GetSlot();
+			slot.PushDebug<AMFIntValue>("stackSize") = item->GetCount();
+			slot.PushDebug<AMFBoolValue>("BOP") = item->GetInfo().isBOP;
+			slot.PushDebug<AMFBoolValue>("BOE") = item->GetInfo().isBOE;
+			slot.PushDebug<AMFBoolValue>("isBound") = item->GetBound();
+			auto& extra = slot.PushDebug("extraInfo");
 			for (const auto& setting : item->GetConfig().values | std::views::values) {
-				if (setting) extra.PushDebug<AMFStringValue>(GeneralUtils::UTF16ToWTF8(setting->GetKey())) = setting->GetValueAsString();
+				if (setting) extra.PushDebug<AMFStringValue>(GeneralUtils::UTF16ToWTF8(setting->GetKey())) = setting->GetString(false);
 			}
 		}
 	}
 
-	auto& equipped = cmpt.PushDebug("Equipped Items");
-	for (const auto& [location, info] : GetEquippedItems()) {
-		std::stringstream ss;
-		ss << "%[Objects_" << info.lot << "_name]";
-		auto& equipSlot = equipped.PushDebug(ss.str());
-		equipSlot.PushDebug<AMFStringValue>("Location") = location;
-		equipSlot.PushDebug<AMFStringValue>("Object ID", "LWOOBJID") = std::to_string(info.id);
-		equipSlot.PushDebug<AMFIntValue>("LOT", "LOT") = info.lot;
-		equipSlot.PushDebug<AMFIntValue>("Slot") = info.slot;
-		equipSlot.PushDebug<AMFIntValue>("Count") = info.count;
-		auto& extra = equipSlot.PushDebug("Extra Info");
-		for (const auto& setting : info.config.values | std::views::values) {
-			if (setting) extra.PushDebug<AMFStringValue>(GeneralUtils::UTF16ToWTF8(setting->GetKey())) = setting->GetValueAsString();
+	if (!GetEquippedItems().empty()) {
+		auto& equipped = cmpt.PushDebug("Equipped Items");
+		for (const auto& [location, info] : GetEquippedItems()) {
+			equipped.PushDebug<AMFStringValue>("Name: " + location + ", Object ID", "LWOOBJID") = std::to_string(info.id);
 		}
 	}
 

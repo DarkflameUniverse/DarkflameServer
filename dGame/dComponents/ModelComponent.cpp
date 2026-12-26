@@ -436,7 +436,7 @@ void ModelComponent::RemoveAttack() {
 
 bool ModelComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
 	if (!reportInfo.info) return false;
-	auto& cmptInfo = reportInfo.info->PushDebug("Model Behaviors (Mutable)");
+	auto& cmptInfo = reportInfo.info->PushDebug("Mutable Model Behavior");
 	cmptInfo.PushDebug<AMFIntValue>("Component ID") = GetComponentID();
 
 	cmptInfo.PushDebug<AMFStringValue>("Name") = "Objects_" + std::to_string(m_Parent->GetLOT()) + "_name";

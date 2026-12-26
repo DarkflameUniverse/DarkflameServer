@@ -21,6 +21,13 @@ public:
 	SwitchComponent(Entity* parent, const int32_t componentID);
 	~SwitchComponent() override;
 
+	/**
+	 * Pushes this component's info to an object report
+	 * @param reportInfo The report to fill
+	 * @return Whether the report was filled
+	 */
+	bool MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
+
 	void Update(float deltaTime) override;
 	void OnUse(Entity* originator) override;
 

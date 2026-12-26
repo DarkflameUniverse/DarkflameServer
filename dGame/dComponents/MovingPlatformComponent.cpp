@@ -13,6 +13,9 @@
 #include "CppScripts.h"
 #include "SimplePhysicsComponent.h"
 #include "Zone.h"
+#include "CDClientManager.h"
+#include "CDComponentsRegistryTable.h"
+#include "Amf3.h"
 
 MoverSubComponent::MoverSubComponent(const NiPoint3& startPos) {
 	mPosition = {};
@@ -56,6 +59,7 @@ void MoverSubComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsIniti
 //------------- MovingPlatformComponent below --------------
 
 MovingPlatformComponent::MovingPlatformComponent(Entity* parent, const int32_t componentID, const std::string& pathName) : Component(parent, componentID) {
+	RegisterMsg(&MovingPlatformComponent::MsgGetObjectReportInfo);
 	m_MoverSubComponentType = eMoverSubComponentType::mover;
 	m_MoverSubComponent = new MoverSubComponent(m_Parent->GetDefaultPosition());
 	m_PathName = GeneralUtils::ASCIIToUTF16(pathName);
@@ -346,4 +350,61 @@ size_t MovingPlatformComponent::GetLastWaypointIndex() const {
 
 MoverSubComponent* MovingPlatformComponent::GetMoverSubComponent() const {
 	return static_cast<MoverSubComponent*>(m_MoverSubComponent);
+}
+
+bool MovingPlatformComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
+	auto* const registryTable = CDClientManager::GetTable<CDComponentsRegistryTable>();
+	const bool hasBoundary = registryTable->GetByIDAndType(m_Parent->GetLOT(), eReplicaComponentType::PLATFORM_BOUNDARY, -1) != -1;
+	auto& platformInfo = reportInfo.info->PushDebug(hasBoundary ? "Moving Platform" : "Moving Obstacle");
+	platformInfo.PushDebug<AMFIntValue>("Component ID") = GetComponentID();
+
+	const auto* const mover = GetMoverSubComponent();
+	if (!mover) return true;
+
+	const auto getWaypoint = [this](const uint32_t index) -> const PathWaypoint* {
+		if (!m_Path || index >= m_Path->pathWaypoints.size()) return nullptr;
+		return &m_Path->pathWaypoints[index];
+	};
+	const auto* const currentWaypoint = getWaypoint(mover->mCurrentWaypointIndex);
+	const auto* const upcomingWaypoint = getWaypoint(mover->mNextWaypointIndex);
+
+	auto& waypointInfo = platformInfo.PushDebug("Waypoint Info");
+	waypointInfo.PushDebug<AMFDoubleValue>("Current percent between waypoints") = mover->mPercentBetweenPoints;
+	waypointInfo.PushDebug<AMFIntValue>("Current waypoint index") = mover->mCurrentWaypointIndex;
+	waypointInfo.PushDebug<AMFIntValue>("Next waypoint index") = mover->mNextWaypointIndex;
+
+	auto& positionInfo = waypointInfo.PushDebug("Position info");
+	if (currentWaypoint) positionInfo.PushDebug("Current Waypoint").PushDebug(currentWaypoint->position);
+	if (upcomingWaypoint) positionInfo.PushDebug("Upcoming Waypoint").PushDebug(upcomingWaypoint->position);
+
+	auto& rotationInfo = waypointInfo.PushDebug("Rotation info");
+	if (currentWaypoint) rotationInfo.PushDebug("Current Waypoint").PushDebug(currentWaypoint->rotation);
+	if (upcomingWaypoint) rotationInfo.PushDebug("Upcoming Waypoint").PushDebug(upcomingWaypoint->rotation);
+
+	auto& speedInfo = waypointInfo.PushDebug("Speed info");
+	if (currentWaypoint) speedInfo.PushDebug<AMFDoubleValue>("Current Waypoint Speed") = currentWaypoint->speed;
+	if (upcomingWaypoint) speedInfo.PushDebug<AMFDoubleValue>("Upcoming Waypoint Speed") = upcomingWaypoint->speed;
+
+	auto& waitTimeInfo = waypointInfo.PushDebug("Wait time info");
+	if (m_Path) {
+		if (currentWaypoint) waitTimeInfo.PushDebug<AMFDoubleValue>("Current Waypoint Wait Time") = currentWaypoint->movingPlatform.wait;
+		if (upcomingWaypoint) waitTimeInfo.PushDebug<AMFDoubleValue>("Upcoming Waypoint Wait Time") = upcomingWaypoint->movingPlatform.wait;
+	} else {
+		waitTimeInfo.PushDebug<AMFStringValue>("WARNING", "", 1) = "Platform not attached to a path!";
+	}
+
+	auto& pathInfo = platformInfo.PushDebug("Path Info");
+	pathInfo.PushDebug<AMFStringValue>("Path name") = GeneralUtils::UTF16ToWTF8(m_PathName);
+	pathInfo.PushDebug<AMFBoolValue>("Path loaded") = m_Path != nullptr;
+
+	// The platform state is a bitmap: 0x2 is travelling, 0x4 is stopped and 0x10 is at the final destination.
+	const auto state = GeneralUtils::ToUnderlying(mover->mState);
+	platformInfo.PushDebug<AMFDoubleValue>("Speed") = mover->mSpeed;
+	platformInfo.PushDebug<AMFBoolValue>("Currently pathing") = (state & 0x2) != 0;
+	platformInfo.PushDebug<AMFBoolValue>("At end-point") = (state & 0x10) != 0;
+	platformInfo.PushDebug<AMFBoolValue>("Stopped") = (state & 0x4) != 0;
+	platformInfo.PushDebug<AMFStringValue>("Pathing direction") = mover->mInReverse ? "Reverse" : "Forward";
+	platformInfo.PushDebug<AMFIntValue>("Desired waypoint index") = mover->mDesiredWaypointIndex;
+
+	return true;
 }

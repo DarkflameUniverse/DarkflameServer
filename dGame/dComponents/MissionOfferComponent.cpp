@@ -17,6 +17,9 @@
 #include "eMissionState.h"
 
 #include "CDComponentsRegistryTable.h"
+#include "EntityManager.h"
+#include "Mission.h"
+#include "Amf3.h"
 
 OfferedMission::OfferedMission(const uint32_t missionId, const bool offersMission, const bool acceptsMission) {
 	this->missionId = missionId;
@@ -40,6 +43,7 @@ bool OfferedMission::GetAcceptsMission() const {
 //------------------------ MissionOfferComponent below ------------------------
 
 MissionOfferComponent::MissionOfferComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
+	RegisterMsg(&MissionOfferComponent::MsgGetObjectReportInfo);
 	if (componentID != -1) {
 		// Now lookup the missions in the MissionNPCComponent table
 		auto* missionNpcComponentTable = CDClientManager::GetTable<CDMissionNPCComponentTable>();
@@ -174,4 +178,47 @@ void MissionOfferComponent::OfferMissions(Entity* entity, const uint32_t specifi
 			GameMessages::SendOfferMission(entity->GetObjectID(), entity->GetSystemAddress(), missionId, m_Parent->GetObjectID());
 		}
 	}
+}
+
+bool MissionOfferComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
+	auto& offerInfo = reportInfo.info->PushDebug("Mission Offer");
+	const auto* const reportingEntity = Game::entityManager->GetEntity(reportInfo.clientID);
+	const auto* const reportingMissions = reportingEntity ? reportingEntity->GetComponent<MissionComponent>() : nullptr;
+	auto* const missionsTable = CDClientManager::GetTable<CDMissionsTable>();
+
+	auto& allMissions = offerInfo.PushDebug("All Missions Offered");
+	for (const auto& offeredMission : offeredMissions) {
+		const auto missionID = offeredMission.GetMissionId();
+		const auto* const missionInfo = missionsTable->GetPtrByMissionID(missionID);
+		if (!missionInfo) {
+			allMissions.PushDebug("Mission ID: " + std::to_string(missionID));
+			continue;
+		}
+
+		auto& missionNode = allMissions.PushDebug("%[Missions_" + std::to_string(missionID) + "_name], Mission ID: " + std::to_string(missionID));
+		missionNode.PushDebug<AMFBoolValue>("Offers mission") = offeredMission.GetOffersMission();
+		missionNode.PushDebug<AMFBoolValue>("Accepts mission") = offeredMission.GetAcceptsMission();
+
+		if (reportingMissions) {
+			auto& status = missionNode.PushDebug("Mission Information").PushDebug("Mission status for local player");
+			const auto* const mission = reportingMissions->GetMission(missionID);
+			if (!mission) {
+				status.PushDebug("Not yet available");
+			} else {
+				if (mission->IsAvalible()) status.PushDebug("Available");
+				if (mission->IsActive()) status.PushDebug("Active");
+				if (mission->IsReadyToComplete()) status.PushDebug("ReadyToComplete");
+				if (mission->IsComplete()) status.PushDebug("Completed");
+				if (mission->IsFailed()) status.PushDebug("Failed");
+			}
+		}
+
+		if (missionInfo->time_limit > 0) missionNode.PushDebug<AMFIntValue>("Time Limit") = missionInfo->time_limit;
+		if (missionInfo->offer_objectID != -1) missionNode.PushDebug<AMFIntValue>("Offer Object LOT") = missionInfo->offer_objectID;
+		if (missionInfo->target_objectID != -1) missionNode.PushDebug<AMFIntValue>("Complete Object LOT") = missionInfo->target_objectID;
+		if (!missionInfo->prereqMissionID.empty()) missionNode.PushDebug<AMFStringValue>("Requirement Mission ID") = missionInfo->prereqMissionID;
+		missionNode.PushDebug<AMFBoolValue>("Is Repeatable") = missionInfo->repeatable;
+	}
+
+	return true;
 }
