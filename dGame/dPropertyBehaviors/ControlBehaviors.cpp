@@ -224,9 +224,8 @@ ControlBehaviors::ControlBehaviors() {
 	// The client does these checks, but a bad actor can bypass the client checks
 	auto* blockSections = blockLibrary->FirstChildElement();
 	while (blockSections) {
-		auto* block = blockSections->FirstChildElement();
 		std::string blockName{};
-		while (block) {
+		for (auto* block = blockSections->FirstChildElement(); block; block = block->NextSiblingElement()) {
 			blockName = block->Name();
 
 			auto& blockDefinition = blockTypes[blockName];
@@ -291,7 +290,6 @@ ControlBehaviors::ControlBehaviors() {
 					continue;
 				}
 			}
-			block = block->NextSiblingElement();
 		}
 		blockSections = blockSections->NextSiblingElement();
 	}
