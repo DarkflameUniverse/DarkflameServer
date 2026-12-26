@@ -90,7 +90,7 @@ bool ProximityMonitorComponent::OnGetObjectReportInfo(GameMessages::GetObjectRep
 		proxAmf.PushDebug("Rotation").PushDebug(entity->GetRotation());
 		const auto& collidingObjects = entity->GetCurrentlyCollidingObjects();
 		if (collidingObjects.empty()) {
-			proxInfo.PushDebug("No objects in this radius");
+			radiusAmf.PushDebug("No objects in this radius");
 		} else {
 			for (const auto colliding : collidingObjects) {
 				std::string objectName;
