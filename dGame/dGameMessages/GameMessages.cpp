@@ -3553,18 +3553,10 @@ void GameMessages::HandleClientTradeUpdate(RakNet::BitStream& inStream, Entity* 
 		}
 		bool hasLdfSize{};
 		inStream.Read(hasLdfSize);
-		if (hasLdfSize) // No
-		{
+		if (hasLdfSize) {
+			// The size covers the whole config, including its compression header
 			inStream.Read(ldfSize);
-			bool compressed{};
-			inStream.Read(compressed);
-			if (compressed) {
-				uint32_t ldfCompressedSize = 0;
-				inStream.Read(ldfCompressedSize);
-				inStream.IgnoreBytes(ldfCompressedSize);
-			} else {
-				inStream.IgnoreBytes(ldfSize);
-			}
+			inStream.IgnoreBytes(ldfSize);
 		}
 		inStream.Read(unknown4);
 
