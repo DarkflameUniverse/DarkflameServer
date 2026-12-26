@@ -59,6 +59,8 @@ void Trade::SetCoins(LWOOBJID participant, uint64_t coins) {
 	} else if (participant == m_ParticipantB) {
 		m_CoinsB = coins;
 	}
+
+	ResetAccepted();
 }
 
 void Trade::SetItems(LWOOBJID participant, std::vector<TradeItem> items) {
@@ -67,28 +69,46 @@ void Trade::SetItems(LWOOBJID participant, std::vector<TradeItem> items) {
 	} else if (participant == m_ParticipantB) {
 		m_ItemsB = items;
 	}
+
+	ResetAccepted();
 }
 
-void Trade::SetAccepted(LWOOBJID participant, bool value) {
-	if (participant == m_ParticipantA) {
-		m_AcceptedA = !value;
+void Trade::ResetAccepted() {
+	m_FirstAcceptedA = false;
+	m_FirstAcceptedB = false;
+	m_AcceptedA = false;
+	m_AcceptedB = false;
+}
 
-		LOG("Accepted from A (%d), B: (%d)", value, m_AcceptedB);
+void Trade::SetAccepted(LWOOBJID participant, bool first) {
+	// The client only offers the second accept once both players accepted the current offers. One that arrives earlier
+	// was either sent before the other player changed their offer, or is forged to skip the first accept.
+	if (!first && (!m_FirstAcceptedA || !m_FirstAcceptedB)) {
+		LOG("Ignoring second trade accept from (%llu), the current offers were not accepted by both players", participant);
+		return;
+	}
+
+	if (participant == m_ParticipantA) {
+		if (first) m_FirstAcceptedA = true;
+		m_AcceptedA = !first;
+
+		LOG("Accepted from A (%d), B: (%d)", first, m_AcceptedB);
 
 		auto* entityB = GetParticipantBEntity();
 
 		if (entityB != nullptr) {
-			GameMessages::SendServerTradeAccept(m_ParticipantB, value, entityB->GetSystemAddress());
+			GameMessages::SendServerTradeAccept(m_ParticipantB, first, entityB->GetSystemAddress());
 		}
 	} else if (participant == m_ParticipantB) {
-		m_AcceptedB = !value;
+		if (first) m_FirstAcceptedB = true;
+		m_AcceptedB = !first;
 
-		LOG("Accepted from B (%d), A: (%d)", value, m_AcceptedA);
+		LOG("Accepted from B (%d), A: (%d)", first, m_AcceptedA);
 
 		auto* entityA = GetParticipantAEntity();
 
 		if (entityA != nullptr) {
-			GameMessages::SendServerTradeAccept(m_ParticipantA, value, entityA->GetSystemAddress());
+			GameMessages::SendServerTradeAccept(m_ParticipantA, first, entityA->GetSystemAddress());
 		}
 	}
 
@@ -212,7 +232,7 @@ void Trade::Cancel(const LWOOBJID canceller) {
 	if (entityB->GetObjectID() != canceller || canceller == LWOOBJID_EMPTY) GameMessages::SendServerTradeCancel(entityB->GetObjectID(), entityB->GetSystemAddress());
 }
 
-void Trade::SendUpdateToOther(LWOOBJID participant) {
+bool Trade::SendUpdateToOther(LWOOBJID participant) {
 	Entity* other = nullptr;
 	Entity* self = nullptr;
 	uint64_t coins;
@@ -231,30 +251,33 @@ void Trade::SendUpdateToOther(LWOOBJID participant) {
 		coins = m_CoinsB;
 		itemIds = m_ItemsB;
 	} else {
-		return;
+		return false;
 	}
 
-	if (other == nullptr || self == nullptr) return;
+	if (other == nullptr || self == nullptr) return false;
 
 	std::vector<TradeItem> items{};
 
 	auto* inventoryComponent = self->GetComponent<InventoryComponent>();
 
-	if (inventoryComponent == nullptr) return;
+	if (inventoryComponent == nullptr) return false;
 
-	for (const auto tradeItem : itemIds) {
-		auto* item = inventoryComponent->FindItemById(tradeItem.itemId);
+	for (const auto& tradeItem : itemIds) {
+		// The same lookup as Complete, so an offer that can't be completed isn't shown
+		const auto* const item = inventoryComponent->FindItemById(tradeItem.itemId, true);
 
-		if (item == nullptr) return;
+		if (item == nullptr) return false;
 
-		if (tradeItem.itemCount > item->GetCount()) return;
+		if (tradeItem.itemCount == 0 || tradeItem.itemCount > item->GetCount()) return false;
 
-		items.push_back(tradeItem);
+		// Show the LOT of the item that will be given. The LOT in the trade item comes from the client.
+		items.push_back({ tradeItem.itemId, item->GetLot(), tradeItem.itemCount });
 	}
 
 	LOG("Sending trade update");
 
 	GameMessages::SendServerTradeUpdate(other->GetObjectID(), coins, items, other->GetSystemAddress());
+	return true;
 }
 
 const std::unique_ptr<Trade>& TradingManager::GetTrade(LWOOBJID tradeId) const {

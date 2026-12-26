@@ -3515,7 +3515,12 @@ void GameMessages::HandleClientTradeUpdate(RakNet::BitStream& inStream, Entity* 
 
 	trade->SetCoins(entity->GetObjectID(), currency);
 	trade->SetItems(entity->GetObjectID(), items);
-	trade->SendUpdateToOther(entity->GetObjectID());
+
+	// The other player still sees the previous offer if this one couldn't be shown, so don't let them accept it
+	if (!trade->SendUpdateToOther(entity->GetObjectID())) {
+		LOG("Player %llu at (%s) offered something in a trade that they can't give, canceling the trade", entity->GetObjectID(), sysAddr.ToString());
+		TradingManager::Instance()->CancelTrade(LWOOBJID_EMPTY, trade->GetTradeId());
+	}
 }
 
 //Pets:
