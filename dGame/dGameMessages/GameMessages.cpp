@@ -4960,6 +4960,14 @@ void GameMessages::HandleBuyFromVendor(RakNet::BitStream& inStream, Entity* enti
 	Entity* player = Game::entityManager->GetEntity(user->GetLoggedInChar());
 	if (!player) return;
 
+	// The most the client lets a player buy at once. Property vendors don't use the count.
+	constexpr int32_t maxPurchaseCount = 999;
+	if ((count < 1 || count > maxPurchaseCount) && !entity->HasComponent(eReplicaComponentType::PROPERTY_VENDOR)) {
+		LOG("Player %llu at (%s) tried to buy %i of item %i at once. Ignoring.", player->GetObjectID(), sysAddr.ToString(), count, item);
+		SendVendorTransactionResult(player, sysAddr, eVendorTransactionResult::PURCHASE_FAIL);
+		return;
+	}
+
 	// handle buying normal items
 	auto* vendorComponent = entity->GetComponent<VendorComponent>();
 	if (vendorComponent) {
