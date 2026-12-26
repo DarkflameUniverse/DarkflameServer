@@ -390,7 +390,7 @@ bool MovingPlatformComponent::MsgGetObjectReportInfo(GameMessages::GetObjectRepo
 		if (currentWaypoint) waitTimeInfo.PushDebug<AMFDoubleValue>("Current Waypoint Wait Time") = currentWaypoint->movingPlatform.wait;
 		if (upcomingWaypoint) waitTimeInfo.PushDebug<AMFDoubleValue>("Upcoming Waypoint Wait Time") = upcomingWaypoint->movingPlatform.wait;
 	} else {
-		waitTimeInfo.PushDebug<AMFStringValue>("<font color='#FF0000'>WARNING</font>") = "Platform not attached to a path!";
+		waitTimeInfo.PushDebug<AMFStringValue>("WARNING", "", 1) = "Platform not attached to a path!";
 	}
 
 	auto& pathInfo = platformInfo.PushDebug("Path Info");

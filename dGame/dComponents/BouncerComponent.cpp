@@ -122,12 +122,12 @@ bool BouncerComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo&
 	if (m_Destination != NO_DESTINATION) {
 		destPos.PushDebug(m_Destination);
 	} else {
-		destPos.PushDebug("<font color=\'#FF0000\'>WARNING:</font> Bouncer has no target position, is likely missing config data");
+		destPos.PushDebug("Bouncer has no target position, is likely missing config data", "", 1);
 	}
 
 
 	if (m_Speed == -1.0f) {
-		cmptType.PushDebug("<font color=\'#FF0000\'>WARNING:</font> Bouncer has no speed value, is likely missing config data");
+		cmptType.PushDebug("Bouncer has no speed value, is likely missing config data", "", 1);
 	} else {
 		cmptType.PushDebug<AMFDoubleValue>("Bounce speed") = m_Speed;
 	}
@@ -149,15 +149,15 @@ bool BouncerComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo&
 	cmptType.PushDebug<AMFBoolValue>("Uses a group name for interactions") = m_UsesGroupName;
 	if (!m_UsesGroupName) {
 		if (m_MinNumTargets > 1) {
-			cmptType.PushDebug("<font color=\'#FF0000\'>WARNING:</font> Bouncer has a required number of objects to activate, but no group for interactions.");
+			cmptType.PushDebug("Bouncer has a required number of objects to activate, but no group for interactions.", "", 1);
 		}
 
 		if (!m_GroupName.empty()) {
-			cmptType.PushDebug("<font color=\'#FF0000\'>WARNING:</font> Has a group name for interactions, but is marked to not use that name.");
+			cmptType.PushDebug("Has a group name for interactions, but is marked to not use that name.", "", 1);
 		}
 	} else {
 		if (m_GroupName.empty()) {
-			cmptType.PushDebug("<font color=\'#FF0000\'>WARNING:</font> Set to use a group name for interactions, but no group name is assigned");
+			cmptType.PushDebug("Set to use a group name for interactions, but no group name is assigned", "", 1);
 		}
 		cmptType.PushDebug<AMFIntValue>("Number of interactions to activate bouncer") = m_MinNumTargets;
 	}
