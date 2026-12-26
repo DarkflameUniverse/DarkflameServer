@@ -178,14 +178,14 @@ void CatchUnhandled(int sig) {
 
 #else // INCLUDE_BACKTRACE
 
-	struct backtrace_state* state = backtrace_create_state(
+	struct bt_ctx ctx = { nullptr, 0 };
+	ctx.state = backtrace_create_state(
 		Diagnostics::GetProcessFileName().c_str(),
 		BACKTRACE_SUPPORTS_THREADS,
 		ErrorCallback,
-		nullptr);
+		&ctx);
 
-	struct bt_ctx ctx = { state, 0 };
-	Bt(state);
+	Bt(ctx.state);
 
 #endif // INCLUDE_BACKTRACE
 
