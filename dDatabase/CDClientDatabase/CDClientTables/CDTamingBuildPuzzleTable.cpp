@@ -18,7 +18,7 @@ void CDTamingBuildPuzzleTable::LoadValuesFromDatabase() {
 	while (!tableData.eof()) {
 		const auto lot = static_cast<LOT>(tableData.getIntField("NPCLot", LOT_NULL));
 		entries.emplace(lot, CDTamingBuildPuzzle{
-			.puzzleModelLot = lot,
+			.puzzleModelLot = tableData.getIntField("PuzzleModelLot", LOT_NULL),
 			.validPieces{ tableData.getStringField("ValidPiecesLXF") },
 			.timeLimit = static_cast<float>(tableData.getFloatField("Timelimit", 30.0f)),
 			.numValidPieces = tableData.getIntField("NumValidPieces", 6),
