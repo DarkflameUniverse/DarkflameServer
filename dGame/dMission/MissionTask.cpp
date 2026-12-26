@@ -12,6 +12,7 @@
 #include "GameMessages.h"
 #include "dZoneManager.h"
 #include "InventoryComponent.h"
+#include "QuickBuildComponent.h"
 #include "MissionComponent.h"
 #include "eMissionTaskType.h"
 #include "eReplicaComponentType.h"
@@ -223,7 +224,6 @@ void MissionTask::Progress(int32_t value, LWOOBJID associate, const std::string&
 	}
 
 	Entity* entity;
-	ScriptedActivityComponent* activity;
 	uint32_t activityId;
 	uint32_t lot;
 	uint32_t collectionId;
@@ -247,12 +247,12 @@ void MissionTask::Progress(int32_t value, LWOOBJID associate, const std::string&
 			break;
 		}
 
-		activity = static_cast<ScriptedActivityComponent*>(entity->GetComponent(eReplicaComponentType::QUICK_BUILD));
-		if (activity == nullptr) {
+		const auto* const quickBuild = entity->GetComponent<QuickBuildComponent>();
+		if (quickBuild == nullptr) {
 			break;
 		}
 
-		activityId = activity->GetActivityID();
+		activityId = quickBuild->GetActivityId();
 
 		const auto activityIdOverride = entity->GetVar<int32_t>(u"activityID");
 
