@@ -44,7 +44,10 @@
 #include "ePlayerFlag.h"
 #include "ModelComponent.h"
 
+#include <algorithm>
+#include <array>
 #include <sstream>
+#include <string_view>
 #include <ctime>
 #include <fstream>
 #include <future>
@@ -171,6 +174,37 @@ namespace {
 
 		LOG("Player %llu at (%s) sent %s on a property they do not own", senderId, sysAddr.ToString(), action);
 		return false;
+	}
+
+	// Every server event the scripts and components of the client can fire. An empty one is sent by the first aid kit.
+	constexpr std::array CLIENT_SERVER_EVENTS = std::to_array<std::string_view>({
+		"", "AbortWBLZone", "CancelLaunch", "CannonStored", "CheckPlayerCount", "ChestDead", "ChestOpened", "ChestReady",
+		"ClearLauncher", "DoorReady", "Foot_Race_Completed", "PlayerEntered", "PlayerMoved", "PlayerOffPillar", "PlayerOnPillar",
+		"QueryZoneScript", "Slow", "ToggleBank", "Unslow", "ZonePlayer", "achieve", "add_Player", "attemptCollection",
+		"breakHydrant", "cleanPlayer", "cleanPlayers", "exit", "loadEquippables", "physicsReady", "playInstrumentAnim",
+		"playSmashAnim", "reequipItem", "remove_Player", "renderReady", "repairHydrant", "reset", "setupActivity", "start",
+		"startFX", "startMusic", "stopMusic", "stopPlaying", "summaryComplete", "superShotCheck", "swapEquippables",
+		"toggleMail", "unlockEmote", "updateMission", "zonePlayer",
+	});
+
+	// Foot race events the client fires with the ID of its own player after the name
+	constexpr std::array CLIENT_FOOT_RACE_EVENTS = std::to_array<std::string_view>({
+		"updatePlayer_", "updatePlayerTrue_", "initialActivityScore_", "PlayerWon_",
+	});
+
+	/**
+	 * Checks whether a client is allowed to fire a server event.
+	 * Events are rejected by default, since scripts also use them between objects on the server.
+	 * @param eventName The name of the event
+	 * @param playerId The player that fired the event
+	 * @return true if the event may be fired
+	 */
+	[[nodiscard]] bool IsClientServerEvent(const std::string_view eventName, const LWOOBJID playerId) {
+		if (std::ranges::find(CLIENT_SERVER_EVENTS, eventName) != CLIENT_SERVER_EVENTS.end()) return true;
+
+		return std::ranges::any_of(CLIENT_FOOT_RACE_EVENTS, [eventName, playerId](const std::string_view prefix) {
+			return eventName.starts_with(prefix) && GeneralUtils::TryParse<LWOOBJID>(eventName.substr(prefix.size())) == playerId;
+		});
 	}
 }
 
@@ -5125,40 +5159,39 @@ void GameMessages::HandleFireEventServerSide(RakNet::BitStream& inStream, Entity
 		return;
 	}
 
+	const auto playerID = player->GetObjectID();
+	const auto eventName = GeneralUtils::UTF16ToWTF8(args);
+	if (!IsClientServerEvent(eventName, playerID)) {
+		LOG("Player %llu at (%s) tried to fire server event %.100s, which clients are not allowed to fire", playerID, sysAddr.ToString(), eventName.c_str());
+		return;
+	}
+
+	// The sender is the player or an object, but never someone else
+	if (sender && sender->IsPlayer() && sender != player) {
+		LOG("Player %llu at (%s) tried to fire server event %s as player %llu", playerID, sysAddr.ToString(), eventName.c_str(), senderID);
+		return;
+	}
+
 	// This should probably get it's own "ServerEvents" system or something at some point
 	if (args == u"ZonePlayer") {
-		// Should probably check to make sure they're using a launcher at some point before someone makes a hack that lets you testmap
-
-		LWOCLONEID cloneId = 0;
-		LWOMAPID mapId = 0;
-
 		auto* rocketPad = entity->GetComponent<RocketLaunchpadControlComponent>();
 
 		if (rocketPad == nullptr) return;
 
-		cloneId = rocketPad->GetSelectedCloneId(player->GetObjectID());
-
-		if (param2) {
-			mapId = rocketPad->GetDefaultZone();
-		} else {
-			mapId = param3;
-		}
-
+		// The client only asks for this after the server launched the player, which is what selects the map.
+		// The map the client asks for (param3) is ignored, otherwise it could go to any zone.
+		LWOMAPID mapId = rocketPad->GetSelectedMapId(playerID);
 		if (mapId == 0) {
-			mapId = rocketPad->GetSelectedMapId(player->GetObjectID());
-		}
-
-		if (mapId == 0) {
-			mapId = Game::zoneManager->GetZoneID().GetMapID(); // Fallback to sending the player back to the same zone.
-		}
-
-		LOG("Player %llu has requested zone transfer to (%i, %i).", sender ? sender->GetObjectID() : LWOOBJID_EMPTY, static_cast<int>(mapId), static_cast<int>(cloneId));
-
-		if (mapId <= 0) {
+			LOG("Player %llu at (%s) requested a zone transfer from %llu without launching from it", playerID, sysAddr.ToString(), entity->GetObjectID());
 			return;
 		}
 
-		const auto playerID = player->GetObjectID();
+		if (param2 && rocketPad->GetDefaultZone() != 0) mapId = rocketPad->GetDefaultZone();
+
+		const LWOCLONEID cloneId = rocketPad->GetSelectedCloneId(playerID);
+
+		LOG("Player %llu has requested zone transfer to (%i, %i).", playerID, static_cast<int>(mapId), static_cast<int>(cloneId));
+
 		ZoneInstanceManager::Instance()->RequestZoneTransfer(Game::server, mapId, cloneId, false, [playerID, sysAddr](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
 			// The player may have been freed by a disconnect while waiting on master, so look them up again.
 			auto* const player = PlayerManager::GetPlayer(playerID);
@@ -5181,7 +5214,7 @@ void GameMessages::HandleFireEventServerSide(RakNet::BitStream& inStream, Entity
 			});
 	}
 
-	entity->OnFireEventServerSide(sender, GeneralUtils::UTF16ToWTF8(args), param1, param2, param3);
+	entity->OnFireEventServerSide(sender, eventName, param1, param2, param3);
 }
 
 void GameMessages::HandleRequestPlatformResync(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
