@@ -190,11 +190,15 @@ bool RenderComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& 
 	const auto& renderAsset = CDClientManager::GetTable<CDRenderComponentTable>()->GetByID(GetComponentID()).renderAsset;
 	if (!renderAsset.empty()) renderInfo.PushDebug<AMFStringValue>("Render asset name") = renderAsset;
 
+	// The client's FX component is what reads the effects this component serializes, so they go in its section
+	auto& fxInfo = reportInfo.info->PushDebug("FX");
+	fxInfo.PushDebug<AMFIntValue>("Component ID") = GeneralUtils::ToUnderlying(eReplicaComponentType::FX);
 	if (!m_Effects.empty()) {
-		auto& effects = renderInfo.PushDebug("Active Effects");
+		auto& effects = fxInfo.PushDebug("Active Effects");
 		for (const auto& effect : m_Effects) {
-			auto& effectInfo = effects.PushDebug(effect.name);
-			effectInfo.PushDebug<AMFIntValue>("Effect ID") = effect.effectID;
+			auto& effectInfo = effects.PushDebug(effect.name.empty() ? "Effect Info" : "Effect Info: " + effect.name);
+			effectInfo.PushDebug<AMFStringValue>("Name") = effect.name;
+			effectInfo.PushDebug<AMFIntValue>("ID") = effect.effectID;
 			effectInfo.PushDebug<AMFStringValue>("Effect Type") = GeneralUtils::UTF16ToWTF8(effect.type);
 			effectInfo.PushDebug<AMFDoubleValue>("Priority") = effect.priority;
 		}
