@@ -40,6 +40,8 @@
 #include "CDSkillBehaviorTable.h"
 #include "StringifiedEnum.h"
 #include "Amf3.h"
+#include "Database.h"
+#include "UgcModularKey.h"
 
 #include <ranges>
 
@@ -499,6 +501,31 @@ bool InventoryComponent::HasSpaceForLoot(const Loot::Return& loot) {
 	return true;
 }
 
+namespace {
+	/**
+	 * Gives a car or rocket built before builds were recorded what a new build gets (see ModularBuildFinish and
+	 * ModularBuildIdMigration): a persistent id as its subkey, which the client asks for its icon with, and a
+	 * ugc_modular_build row with its modules. The world saves a player right after loading them, which keeps the subkey,
+	 * so a row is only left without its item if the world stops in between.
+	 */
+	void AssignModularBuildId(Item& item, const Character& character) {
+		if (item.GetSubKey() != LWOOBJID_EMPTY) return;
+
+		// Only modular builds have modules
+		const auto& config = item.GetConfig().values;
+		const auto modules = config.find(u"assemblyPartLOTs");
+		if (modules == config.end() || !modules->second) return;
+
+		const auto modulesText = modules->second->GetValueAsString();
+		if (modulesText.empty()) return;
+
+		const auto id = ObjectIDManager::GetPersistentID();
+		Database::Get()->InsertUgcBuild(modulesText, id, character.GetID(), UgcModularKey::CombinationId(modulesText));
+		item.SetSubKey(id);
+		LOG("Gave the %i build %llu of character %llu the build id %llu", item.GetLot(), item.GetId(), character.GetID(), id);
+	}
+}
+
 void InventoryComponent::LoadXml(const tinyxml2::XMLDocument& document) {
 	LoadPetXml(document);
 
@@ -592,6 +619,9 @@ void InventoryComponent::LoadXml(const tinyxml2::XMLDocument& document) {
 			auto* item = new Item(id, lot, inventory, slot, count, bound, {}, parent, subKey);
 
 			item->LoadConfigXml(*itemElement);
+
+			const auto* const character = m_Parent->GetCharacter();
+			if (character) AssignModularBuildId(*item, *character);
 
 			if (equipped) {
 				const auto info = Inventory::FindItemComponent(lot);

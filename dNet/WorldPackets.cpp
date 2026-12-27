@@ -22,6 +22,28 @@ void HTTPMonitorInfo::Serialize(RakNet::BitStream& bitStream) const {
 	bitStream.Write<uint8_t>(supportsObjects);
 }
 
+bool WorldPackets::RequestUgcManifestInfo::Deserialize(RakNet::BitStream& bitStream) {
+	if (!bitStream.Read(blueprintId)) return false;
+	if (!bitStream.Read(resourceType)) return false;
+	return true;
+}
+
+bool WorldPackets::UgcDownloadFailed::Deserialize(RakNet::BitStream& bitStream) {
+	if (!bitStream.Read(resourceType)) return false;
+	if (!bitStream.Read(blueprintId)) return false;
+	if (!bitStream.Read(statusCode)) return false;
+	if (!bitStream.Read(characterId)) return false;
+	return true;
+}
+
+void WorldPackets::UgcManifestResponse::Serialize(RakNet::BitStream& bitStream) const {
+	bitStream.Write(blueprintId);
+	bitStream.Write(resourceType);
+	bitStream.Write<uint8_t>(valid);
+	bitStream.Write(fileSize);
+	for (const auto byte : md5) bitStream.Write(byte);
+}
+
 void WorldPackets::SendLoadStaticZone(const SystemAddress& sysAddr, float x, float y, float z, uint32_t checksum, LWOZONEID zone) {
 	RakNet::BitStream bitStream;
 	BitStreamUtils::WriteHeader(bitStream, ServiceType::CLIENT, MessageType::Client::LOAD_STATIC_ZONE);
@@ -176,5 +198,12 @@ void WorldPackets::SendDebugOuput(const SystemAddress& sysAddr, const std::strin
 	BitStreamUtils::WriteHeader(bitStream, ServiceType::CLIENT, MessageType::Client::DEBUG_OUTPUT);
 	bitStream.Write<uint32_t>(data.size());
 	bitStream.Write(data);
+	SEND_PACKET;
+}
+
+void WorldPackets::SendUgcManifestResponse(const SystemAddress& sysAddr, const UgcManifestResponse& response) {
+	RakNet::BitStream bitStream;
+	BitStreamUtils::WriteHeader(bitStream, ServiceType::CLIENT, MessageType::Client::UGC_MANIFEST_RESPONSE);
+	response.Serialize(bitStream);
 	SEND_PACKET;
 }

@@ -17,3 +17,15 @@ void SQLiteDatabase::UpdateCharacterXml(const LWOOBJID charId, const std::string
 void SQLiteDatabase::InsertCharacterXml(const LWOOBJID characterId, const std::string_view lxfml) {
 	ExecuteInsert("INSERT INTO `charxml` (`id`, `xml_data`) VALUES (?,?)", characterId, lxfml);
 }
+
+std::vector<LWOOBJID> SQLiteDatabase::GetCharacterIdsWithXmlContaining(const std::string_view text) {
+	auto [_, result] = ExecuteSelect("SELECT id FROM charxml WHERE INSTR(xml_data, ?) > 0;", text);
+
+	std::vector<LWOOBJID> toReturn;
+	while (!result.eof()) {
+		toReturn.push_back(result.getInt64Field("id"));
+		result.nextRow();
+	}
+
+	return toReturn;
+}

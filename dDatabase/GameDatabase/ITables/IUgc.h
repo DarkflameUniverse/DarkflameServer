@@ -15,6 +15,20 @@ public:
 		LWOOBJID modelID{};
 	};
 
+	// Whose files a ugc_file_checksums row is of
+	enum class eFileOwner : int32_t {
+		MODEL = 0, // A player model, stored under its ugc id
+		COMBINATION = 1 // A combination of car or rocket modules, stored under its combination id
+	};
+
+	// The MD5 and size of a UGC file as the client has it once downloaded and inflated, and where it is stored
+	struct FileChecksum {
+		std::string md5; // 32 lowercase hex digits
+		uint32_t size{};
+		eFileOwner owner{};
+		LWOOBJID storageId{};
+	};
+
 	// Gets all UGC models for the given property id.
 	virtual std::vector<IUgc::Model> GetUgcModels(const LWOOBJID& propertyId) = 0;
 
@@ -31,5 +45,11 @@ public:
 	virtual void UpdateUgcModelData(const LWOOBJID& modelId, std::stringstream& lxfml) = 0;
 
 	virtual std::optional<IUgc::Model> GetUgcModel(const LWOOBJID ugcId) = 0;
+
+	// Gets the checksum of a blueprint's file (such as icon.dds), looking it up as a player model first and then as a car or rocket build through its combination of modules.
+	virtual std::optional<IUgc::FileChecksum> GetUgcFileChecksum(const LWOOBJID blueprintId, const std::string_view file) = 0;
+
+	// Records the checksum of a file made for a model or a combination of modules.
+	virtual void SetUgcFileChecksum(const IUgc::eFileOwner owner, const LWOOBJID storageId, const std::string_view file, const std::string_view md5, const uint32_t size) = 0;
 };
 #endif  //!__IUGC__H__

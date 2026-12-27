@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <ctime>
@@ -42,13 +43,7 @@
 #include "CDZoneTableTable.h"
 #include "eGameMasterLevel.h"
 #include "StringifiedEnum.h"
-
-#ifdef DARKFLAME_PLATFORM_UNIX
-
-#include <sys/types.h>
-#include <sys/wait.h>
-
-#endif
+#include "UgcRenderer.h"
 
 namespace Game {
 	Logger* logger = nullptr;
@@ -82,6 +77,99 @@ void HandlePackets();
 std::map<std::string, Session> activeSessions;
 SystemAddress authServerMasterPeerSysAddr;
 SystemAddress chatServerMasterPeerSysAddr;
+// Unassigned until it connects. A SystemAddress is zero, not unassigned, unless set.
+SystemAddress ugcServerMasterPeerSysAddr = UNASSIGNED_SYSTEM_ADDRESS;
+
+namespace {
+	// The UGC server serves the internet, so the master keeps it running whatever happens to it. It is started again as soon as
+	// it stops, when its connection is lost, when it stops responding, and when it never connects, such as when it fails to start.
+	bool g_IsUgcServerSupervised{};
+	std::chrono::steady_clock::time_point g_UgcServerLaunchedAt{};
+	constexpr std::chrono::seconds UGC_SERVER_CONNECT_TIMEOUT{ 30 };
+	constexpr std::chrono::seconds UGC_SERVER_MAX_RETRY_DELAY{ 5 * 60 };
+	// Doubles each time it doesn't connect, so a server that can't start isn't started over and over
+	std::chrono::seconds g_UgcServerRetryDelay = UGC_SERVER_CONNECT_TIMEOUT;
+
+	// It sends a heartbeat every second. Without one for a few seconds the worlds stop sending clients to download icons,
+	// since a client that can't reach it is logged out, and without one for longer it is stuck, so it is started again.
+	constexpr std::chrono::seconds UGC_SERVER_HEARTBEAT_TIMEOUT{ 3 };
+	constexpr std::chrono::seconds UGC_SERVER_HANG_TIMEOUT{ 10 };
+	std::chrono::steady_clock::time_point g_UgcServerHeartbeatAt{};
+	bool g_IsUgcServerServing{};
+	// What the worlds were told last
+	bool g_IsUgcServerUp{};
+
+	void LaunchUgcServer() {
+		g_IsUgcServerSupervised = true;
+		g_UgcServerLaunchedAt = std::chrono::steady_clock::now();
+		StartUgcServer();
+	}
+
+	void SendUgcServerStatus(const SystemAddress& sysAddr) {
+		CBITSTREAM;
+		BitStreamUtils::WriteHeader(bitStream, ServiceType::MASTER, MessageType::Master::UGC_SERVER_STATUS);
+		bitStream.Write<uint8_t>(g_IsUgcServerUp);
+		Game::server->Send(bitStream, sysAddr, false);
+	}
+
+	// Tells every world when the UGC server starts or stops serving icons
+	void UpdateUgcServerStatus() {
+		const bool isUp = ugcServerMasterPeerSysAddr != UNASSIGNED_SYSTEM_ADDRESS && g_IsUgcServerServing
+			&& std::chrono::steady_clock::now() - g_UgcServerHeartbeatAt < UGC_SERVER_HEARTBEAT_TIMEOUT;
+		if (isUp == g_IsUgcServerUp) return;
+
+		g_IsUgcServerUp = isUp;
+		LOG("The UGC server %s", isUp ? "serves icons" : "does not serve icons, the worlds hold their icon answers until it does");
+		if (!Game::im) return;
+
+		for (const auto& instance : Game::im->GetInstances()) {
+			if (!instance) continue;
+
+			// Not connected yet: told when it connects
+			const auto& sysAddr = instance->GetSysAddr();
+			if (sysAddr == SystemAddress{} || sysAddr == UNASSIGNED_SYSTEM_ADDRESS) continue;
+			SendUgcServerStatus(sysAddr);
+		}
+	}
+
+	// It stopped, such as when it crashed. Started again at once when it had connected, or else when it is due.
+	void OnUgcServerStopped() {
+		const bool wasConnected = ugcServerMasterPeerSysAddr != UNASSIGNED_SYSTEM_ADDRESS;
+		// Its lost connection is noticed later, and is then not taken for the new one's
+		ugcServerMasterPeerSysAddr = UNASSIGNED_SYSTEM_ADDRESS;
+		UpdateUgcServerStatus();
+		if (!wasConnected) {
+			LOG("The UGC server stopped before it connected");
+			return;
+		}
+
+		LOG("The UGC server stopped, starting it again");
+		LaunchUgcServer();
+	}
+
+	// Starts the UGC server again when it stopped responding, or when the one launched last never connected
+	void SuperviseUgcServer() {
+		UpdateUgcServerStatus();
+
+		const auto now = std::chrono::steady_clock::now();
+		if (ugcServerMasterPeerSysAddr != UNASSIGNED_SYSTEM_ADDRESS) {
+			if (now - g_UgcServerHeartbeatAt < UGC_SERVER_HANG_TIMEOUT) return;
+
+			LOG("The UGC server did not respond for %lld seconds, starting it again", static_cast<int64_t>(UGC_SERVER_HANG_TIMEOUT.count()));
+			ugcServerMasterPeerSysAddr = UNASSIGNED_SYSTEM_ADDRESS;
+			UpdateUgcServerStatus();
+			// Stops the stuck one first
+			LaunchUgcServer();
+			return;
+		}
+
+		if (!g_IsUgcServerSupervised || now - g_UgcServerLaunchedAt < g_UgcServerRetryDelay) return;
+
+		LOG("The UGC server did not connect within %lld seconds, starting it again", static_cast<int64_t>(g_UgcServerRetryDelay.count()));
+		g_UgcServerRetryDelay = std::min(g_UgcServerRetryDelay * 2, UGC_SERVER_MAX_RETRY_DELAY);
+		LaunchUgcServer();
+	}
+}
 
 int GenerateBCryptPassword(const std::string& password, const int workFactor, char salt[BCRYPT_HASHSIZE], char hash[BCRYPT_HASHSIZE]) {
 	int32_t bcryptState = ::bcrypt_gensalt(workFactor, salt);
@@ -138,6 +226,7 @@ int main(int argc, char** argv) {
 	if (!dConfig::Exists("chatconfig.ini")) LOG("Could not find chatconfig.ini, using default settings");
 	if (!dConfig::Exists("masterconfig.ini")) LOG("Could not find masterconfig.ini, using default settings");
 	if (!dConfig::Exists("sharedconfig.ini")) LOG("Could not find sharedconfig.ini, using default settings");
+	if (!dConfig::Exists("ugcconfig.ini")) LOG("Could not find ugcconfig.ini, using default settings");
 	if (!dConfig::Exists("worldconfig.ini")) LOG("Could not find worldconfig.ini, using default settings");
 
 
@@ -382,9 +471,14 @@ int main(int argc, char** argv) {
 		return EXIT_FAILURE;
 	}
 
+	// After every early return above, so the renderer's thread is always stopped by FinalizeShutdown
+	UgcRenderer::Startup();
+
 	//Depending on the config, start up servers:
 	if (Game::config->GetValue("prestart_servers") != "0") {
 		StartChatServer();
+		// Serves UGC icons to the internet in its own process, so nothing that goes wrong there can take the master down
+		LaunchUgcServer();
 
 		Game::im->GetInstance(0, false, 0);
 		Game::im->GetInstance(1000, false, 0);
@@ -406,6 +500,9 @@ int main(int argc, char** argv) {
 
 		//Check for packets here:
 		HandlePackets();
+
+		UgcRenderer::Update();
+		SuperviseUgcServer();
 
 		//Push our log every 15s:
 		if (framesSinceLastFlush >= logFlushTime) {
@@ -474,11 +571,8 @@ int main(int argc, char** argv) {
 			}
 		}
 
-#ifdef DARKFLAME_PLATFORM_UNIX
-		// kill off dead zombie instances
-		int status{};
-		waitpid(static_cast<pid_t>(-1), &status, WNOHANG);
-#endif
+		// Also kills off dead zombie instances
+		if (ReapStoppedServers()) OnUgcServerStopped();
 
 		t += std::chrono::milliseconds(masterFrameDelta);
 		std::this_thread::sleep_until(t);
@@ -528,6 +622,11 @@ void HandlePacket(Packet* packet) {
 			authServerMasterPeerSysAddr = UNASSIGNED_SYSTEM_ADDRESS;
 			StartAuthServer();
 		}
+
+		if (packet->systemAddress == ugcServerMasterPeerSysAddr) {
+			ugcServerMasterPeerSysAddr = UNASSIGNED_SYSTEM_ADDRESS;
+			LaunchUgcServer();
+		}
 	}
 
 	if (packet->data[0] == ID_CONNECTION_LOST) {
@@ -548,6 +647,12 @@ void HandlePacket(Packet* packet) {
 		if (packet->systemAddress == authServerMasterPeerSysAddr) {
 			authServerMasterPeerSysAddr = UNASSIGNED_SYSTEM_ADDRESS;
 			StartAuthServer();
+		}
+
+		// Such as when it crashed
+		if (packet->systemAddress == ugcServerMasterPeerSysAddr) {
+			ugcServerMasterPeerSysAddr = UNASSIGNED_SYSTEM_ADDRESS;
+			LaunchUgcServer();
 		}
 	}
 
@@ -623,12 +728,21 @@ void HandlePacket(Packet* packet) {
 						instance->SetSysAddr(packet->systemAddress);
 					}
 				}
+				// It holds its icon answers until it is told the UGC server serves icons
+				SendUgcServerStatus(packet->systemAddress);
 				break;
 			case ServiceType::CHAT:
 				chatServerMasterPeerSysAddr = packet->systemAddress;
 				break;
 			case ServiceType::AUTH:
 				authServerMasterPeerSysAddr = packet->systemAddress;
+				break;
+			case ServiceType::UGC:
+				ugcServerMasterPeerSysAddr = packet->systemAddress;
+				g_UgcServerRetryDelay = UGC_SERVER_CONNECT_TIMEOUT;
+				// Not serving until its first heartbeat says so, which it has until the hang timeout to send
+				g_UgcServerHeartbeatAt = std::chrono::steady_clock::now();
+				g_IsUgcServerServing = false;
 				break;
 			default:
 				// We just ignore any other server type
@@ -806,6 +920,34 @@ void HandlePacket(Packet* packet) {
 			break;
 		}
 
+		case MessageType::Master::UGC_ICON_REQUEST: {
+			CINSTREAM_SKIP_HEADER;
+			LWOOBJID blueprintId{};
+			if (!inStream.Read(blueprintId)) {
+				LOG("Failed to read UGC_ICON_REQUEST");
+				break;
+			}
+			UgcRenderer::OnIconRequested(packet->systemAddress, blueprintId);
+			break;
+		}
+
+		case MessageType::Master::UGC_SERVER_HEARTBEAT: {
+			// Only of the UGC server the master knows of: one it stopped waiting for is ignored
+			if (packet->systemAddress != ugcServerMasterPeerSysAddr) break;
+
+			CINSTREAM_SKIP_HEADER;
+			uint8_t isServing{};
+			if (!inStream.Read(isServing)) {
+				LOG("Failed to read UGC_SERVER_HEARTBEAT");
+				break;
+			}
+
+			g_UgcServerHeartbeatAt = std::chrono::steady_clock::now();
+			g_IsUgcServerServing = isServing != 0;
+			UpdateUgcServerStatus();
+			break;
+		}
+
 		case MessageType::Master::PREP_ZONE: {
 			CINSTREAM_SKIP_HEADER;
 
@@ -919,7 +1061,8 @@ int ShutdownSequence(int32_t signal) {
 			}
 		}
 
-		if (allInstancesShutdown && authServerMasterPeerSysAddr == UNASSIGNED_SYSTEM_ADDRESS && chatServerMasterPeerSysAddr == UNASSIGNED_SYSTEM_ADDRESS) {
+		if (allInstancesShutdown && authServerMasterPeerSysAddr == UNASSIGNED_SYSTEM_ADDRESS && chatServerMasterPeerSysAddr == UNASSIGNED_SYSTEM_ADDRESS
+			&& ugcServerMasterPeerSysAddr == UNASSIGNED_SYSTEM_ADDRESS) {
 			LOG("Finished shutting down MasterServer!");
 			break;
 		}
@@ -939,6 +1082,9 @@ int ShutdownSequence(int32_t signal) {
 }
 
 int32_t FinalizeShutdown(int32_t signal) {
+	// Before anything it uses is deleted
+	UgcRenderer::Shutdown();
+
 	//Delete our objects here:
 	Database::Destroy(g_ServiceName);
 	if (Game::config) delete Game::config;

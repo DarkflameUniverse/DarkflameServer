@@ -263,7 +263,8 @@ void dServer::Shutdown() {
 }
 
 void dServer::SetupForMasterConnection() {
-	mMasterSocketDescriptor = SocketDescriptor(uint16_t(mPort + 1), 0);
+	// A server on any free port (0) reaches the master from any free port too, not from port 1
+	mMasterSocketDescriptor = SocketDescriptor(mPort == 0 ? 0 : uint16_t(mPort + 1), 0);
 	mMasterPeer = RakNetworkFactory::GetRakPeerInterface();
 	bool ret = mMasterPeer->Startup(1, 30, &mMasterSocketDescriptor, 1);
 	if (!ret) LOG("Failed MasterPeer Startup!");

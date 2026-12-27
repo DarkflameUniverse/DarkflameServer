@@ -111,6 +111,7 @@
 #include "eItemType.h"
 #include "Lxfml.h"
 #include "Sd0.h"
+#include "UgcModularKey.h"
 
 namespace {
 	constexpr std::string_view INVALID_LXFML_PREFIX = "invalid_lxfml_";
@@ -5789,7 +5790,8 @@ void GameMessages::HandleModularBuildFinish(RakNet::BitStream& inStream, Entity*
 		}
 
 		auto* pCharacter = character->GetCharacter();
-		Database::Get()->InsertUgcBuild(GeneralUtils::UTF16ToWTF8(modules), newID, pCharacter ? std::optional(character->GetCharacter()->GetID()) : std::nullopt);
+		const auto modulesText = GeneralUtils::UTF16ToWTF8(modules);
+		Database::Get()->InsertUgcBuild(modulesText, newID, pCharacter ? std::optional(character->GetCharacter()->GetID()) : std::nullopt, UgcModularKey::CombinationId(modulesText));
 
 		auto* missionComponent = character->GetComponent<MissionComponent>();
 
