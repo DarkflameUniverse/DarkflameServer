@@ -7,6 +7,7 @@ set(DCOMPONENTS_TESTS
 	"ChoiceBuildComponentTests.cpp"
 	"ControllablePhysicsComponentTests.cpp"
 	"SavingTests.cpp"
+	"RacingControlComponentTests.cpp"
 )
 
 # Get the folder name and prepend it to the files above
