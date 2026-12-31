@@ -225,7 +225,7 @@ ControlBehaviors::ControlBehaviors() {
 	auto* blockSections = blockLibrary->FirstChildElement();
 	while (blockSections) {
 		std::string blockName{};
-		for (auto* block = blockSections->FirstChildElement(); block; block = block->NextSiblingElement()) {
+		for (const auto* block = blockSections->FirstChildElement(); block; block = block->NextSiblingElement()) {
 			blockName = block->Name();
 
 			auto& blockDefinition = blockTypes[blockName];
