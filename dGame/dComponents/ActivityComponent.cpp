@@ -388,6 +388,7 @@ bool ActivityComponent::PlayerHasActivityData(LWOOBJID playerID) const {
 void ActivityComponent::RemoveActivityPlayerData(LWOOBJID playerID) {
 	m_ActivityPlayers.erase(playerID);
 	m_DirtyActivityInfo = true;
+	Game::entityManager->SerializeEntity(m_Parent);
 }
 
 float_t ActivityComponent::GetActivityValue(LWOOBJID playerID, uint32_t index) const {
