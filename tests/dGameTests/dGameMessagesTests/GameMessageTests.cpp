@@ -304,3 +304,48 @@ TEST_F(GameMessageTests, ControlBehaviorUpdateAction) {
 	ASSERT_EQ(updateAction.GetActionContext().GetStripId(), 0);
 	ASSERT_EQ(static_cast<uint32_t>(updateAction.GetActionContext().GetStateId()), 0);
 }
+
+namespace {
+	void WriteFireEvent(RakNet::BitStream& stream, const std::u16string& args) {
+		stream.Write<uint32_t>(args.size());
+		for (const auto character : args) stream.Write<uint16_t>(character);
+		stream.Write(true);
+		stream.Write<int32_t>(5);
+		stream.Write(false);
+		stream.Write(true);
+		stream.Write<int32_t>(-7);
+		stream.Write<LWOOBJID>(1152921510000000001);
+	}
+}
+
+TEST_F(GameMessageTests, FireEventServerSideDeserialize) {
+	RakNet::BitStream stream;
+	WriteFireEvent(stream, u"ZonePlayer");
+
+	GameMessages::FireEventServerSide event;
+	ASSERT_TRUE(event.Deserialize(stream));
+	ASSERT_EQ(event.args, "ZonePlayer");
+	ASSERT_EQ(event.param1, 5);
+	ASSERT_EQ(event.param2, -1);
+	ASSERT_EQ(event.param3, -7);
+	ASSERT_EQ(event.senderID, 1152921510000000001);
+}
+
+TEST_F(GameMessageTests, FireEventServerSideRejectsCutOffMessages) {
+	RakNet::BitStream whole;
+	WriteFireEvent(whole, u"start");
+
+	for (uint32_t bytes = 0; bytes < whole.GetNumberOfBytesUsed() - 1; bytes++) {
+		RakNet::BitStream cutOff(whole.GetData(), bytes, true);
+		GameMessages::FireEventServerSide event;
+		ASSERT_FALSE(event.Deserialize(cutOff)) << bytes;
+	}
+}
+
+TEST_F(GameMessageTests, FireEventServerSideRejectsLongArgs) {
+	RakNet::BitStream stream;
+	WriteFireEvent(stream, std::u16string(MAX_MESSAGE_LENGTH + 1, u'a'));
+
+	GameMessages::FireEventServerSide event;
+	ASSERT_FALSE(event.Deserialize(stream));
+}

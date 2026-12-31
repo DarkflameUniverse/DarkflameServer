@@ -7,7 +7,7 @@
 void PropertyDevice::OnStartup(Entity* self) {
 	auto* zoneControl = Game::entityManager->GetZoneControlEntity();
 	if (zoneControl != nullptr) {
-		zoneControl->OnFireEventServerSide(self, "CheckForPropertyOwner");
+		zoneControl->OnFireEvent(self, "CheckForPropertyOwner");
 	}
 }
 

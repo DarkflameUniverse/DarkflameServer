@@ -15,12 +15,3 @@ void ZoneSGServer::OnActivityStateChangeRequest(Entity* self, const LWOOBJID sen
 		cannon->OnActivityStateChangeRequest(senderID, value1, value2, stringValue);
 	}
 }
-
-void ZoneSGServer::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-	int32_t param3) {
-
-	auto* cannon = Game::entityManager->GetEntity(self->GetVar<LWOOBJID>(CannonIDVariable));
-	if (cannon != nullptr) {
-		cannon->OnFireEventServerSide(sender, args, param1, param2, param3);
-	}
-}

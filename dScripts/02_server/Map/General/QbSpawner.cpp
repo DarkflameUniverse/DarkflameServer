@@ -21,7 +21,7 @@ void QbSpawner::OnStartup(Entity* self) {
 	self->SetVar<std::vector<LWOOBJID>>(u"mobTable", mobTable);
 }
 
-void QbSpawner::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void QbSpawner::OnFireEvent(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
 	if (!sender) return;
 
 	auto gateObjID = sender->GetObjectID();

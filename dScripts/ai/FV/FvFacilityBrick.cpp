@@ -95,14 +95,13 @@ void FvFacilityBrick::OnNotifyObject(Entity* self, Entity* sender, const std::st
 	}
 }
 
-void FvFacilityBrick::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-	int32_t param3) {
-	if (args != "PlayFX") {
+void FvFacilityBrick::OnFireEventServerSide(Entity& self, Entity& player, const GameMessages::FireEventServerSide& event) {
+	if (event.args != "PlayFX") {
 		return;
 	}
 
-	GameMessages::SendPlayFXEffect(self->GetObjectID(), 2774, u"create", "LeftPipeOff");
-	GameMessages::SendPlayFXEffect(self->GetObjectID(), 2777, u"create", "RightPipeOff");
-	GameMessages::SendPlayFXEffect(self->GetObjectID(), 2750, u"create", "imagination_canister");
-	GameMessages::SendPlayFXEffect(self->GetObjectID(), 2751, u"create", "canister_light_filler");
+	GameMessages::SendPlayFXEffect(self.GetObjectID(), 2774, u"create", "LeftPipeOff");
+	GameMessages::SendPlayFXEffect(self.GetObjectID(), 2777, u"create", "RightPipeOff");
+	GameMessages::SendPlayFXEffect(self.GetObjectID(), 2750, u"create", "imagination_canister");
+	GameMessages::SendPlayFXEffect(self.GetObjectID(), 2751, u"create", "canister_light_filler");
 }

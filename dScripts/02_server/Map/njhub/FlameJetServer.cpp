@@ -36,7 +36,7 @@ void FlameJetServer::OnCollisionPhantom(Entity* self, Entity* target) {
 	GameMessages::SendKnockback(target->GetObjectID(), self->GetObjectID(), self->GetObjectID(), 1000, dir);
 }
 
-void FlameJetServer::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void FlameJetServer::OnFireEvent(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
 	LOG("Event: %s", args.c_str());
 
 	if (args == "OnActivated") {

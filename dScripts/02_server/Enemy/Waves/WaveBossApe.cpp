@@ -27,7 +27,7 @@ void WaveBossApe::OnDie(Entity* self, Entity* killer) {
 	BaseEnemyApe::OnDie(self, killer);
 }
 
-void WaveBossApe::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
+void WaveBossApe::OnFireEvent(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
 	int32_t param3) {
 	if (args == "startAI") {
 		auto* combatAIComponent = self->GetComponent<BaseCombatAIComponent>();
@@ -36,6 +36,6 @@ void WaveBossApe::OnFireEventServerSide(Entity* self, Entity* sender, std::strin
 			combatAIComponent->SetStunImmune(false);
 		}
 	} else {
-		BaseEnemyApe::OnFireEventServerSide(self, sender, args, param1, param2, param3);
+		BaseEnemyApe::OnFireEvent(self, sender, args, param1, param2, param3);
 	}
 }

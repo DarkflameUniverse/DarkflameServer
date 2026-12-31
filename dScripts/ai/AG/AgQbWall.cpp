@@ -8,7 +8,7 @@ void AgQbWall::OnQuickBuildComplete(Entity* self, Entity* player) {
 		for (auto* obj : groupObjs) {
 			if (obj) {
 				obj->SetVar(u"player", player->GetObjectID());
-				obj->OnFireEventServerSide(self, "spawnMobs");
+				obj->OnFireEvent(self, "spawnMobs");
 			}
 		}
 	}

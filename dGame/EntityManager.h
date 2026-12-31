@@ -67,7 +67,7 @@ public:
 
 	void ScheduleForDeletion(LWOOBJID entity);
 
-	void FireEventServerSide(Entity* origin, std::string args);
+	void FireEvent(Entity* origin, std::string args);
 
 	static bool IsExcludedFromGhosting(LOT lot);
 

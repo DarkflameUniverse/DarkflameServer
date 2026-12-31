@@ -11,6 +11,10 @@ enum class eMissionState : int32_t;
 enum class ePetTamingNotifyType : uint32_t;
 enum class eQuickBuildState : uint32_t;
 
+namespace GameMessages {
+	struct FireEventServerSide;
+};
+
 namespace CppScripts {
 	/**
 	 * Base class for all scripts. Includes virtual methods to be overridden to handle LUA equivelent events.
@@ -58,11 +62,24 @@ namespace CppScripts {
 		virtual void OnMissionDialogueOK(Entity* self, Entity* target, int missionID, eMissionState missionState) {};
 
 		/**
-		 * Invoked when the client or the server invoked an event server-side.
+		 * Invoked when something on the server fired an event. Clients can't invoke this.
+		 *
+		 * Equivalent to 'function onFireEvent(self, msg)'
+		 */
+		virtual void OnFireEvent(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {};
+
+		/**
+		 * Invoked when a client fired an event. Nothing on the server fires these, use OnFireEvent for that.
+		 *
+		 * A client can send any event to any object at any time and as often as it wants, so check that the player can do what the event does.
 		 *
 		 * Equivalent to 'function onFireEventServerSide(self, msg)'
+		 *
+		 * @param self The object the event was fired on
+		 * @param player The player whose client fired the event
+		 * @param event The event. Everything in it was chosen by the client.
 		 */
-		virtual void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {};
+		virtual void OnFireEventServerSide(Entity& self, Entity& player, const GameMessages::FireEventServerSide& event) {};
 
 		/**
 		 * Invoked upon sending a object notification.

@@ -20,7 +20,7 @@ void WaveBossHammerling::OnStartup(Entity* self) {
 	self->AddToGroup("boss");
 }
 
-void WaveBossHammerling::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1,
+void WaveBossHammerling::OnFireEvent(Entity* self, Entity* sender, std::string args, int32_t param1,
 	int32_t param2, int32_t param3) {
 	if (args == "startAI") {
 		auto* combatAIComponent = self->GetComponent<BaseCombatAIComponent>();

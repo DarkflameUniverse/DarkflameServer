@@ -38,6 +38,13 @@ public:
 	void OnUse(Entity* originator) override;
 
 	/**
+	 * Handles the client asking to change zones, which it does once the launch started by Launch has played
+	 * @param player the player whose client fired the event
+	 * @param event the event the client fired
+	 */
+	void OnFireEventServerSide(Entity& player, const GameMessages::FireEventServerSide& event);
+
+	/**
 	 * Currently unused
 	 */
 	void OnProximityUpdate(Entity* entering, std::string name, std::string status);

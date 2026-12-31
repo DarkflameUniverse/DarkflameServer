@@ -5,13 +5,13 @@ void WildGfGlowbug::OnStartup(Entity* self){
 	self->SetVar(u"switch", false);
 }
 
-void WildGfGlowbug::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
-	if (args == "physicsReady") {
-		auto switchState = self->GetVar<bool>(u"switch");
+void WildGfGlowbug::OnFireEventServerSide(Entity& self, Entity& player, const GameMessages::FireEventServerSide& event) {
+	if (event.args == "physicsReady") {
+		auto switchState = self.GetVar<bool>(u"switch");
 		if (!switchState) {
-			GameMessages::SendStopFXEffect(self, true, "glowlight");
+			GameMessages::SendStopFXEffect(&self, true, "glowlight");
 		} else if (switchState) {
-			GameMessages::SendPlayFXEffect(self, -1, u"light", "glowlight", LWOOBJID_EMPTY);
+			GameMessages::SendPlayFXEffect(&self, -1, u"light", "glowlight", LWOOBJID_EMPTY);
 		}
 	}
 }

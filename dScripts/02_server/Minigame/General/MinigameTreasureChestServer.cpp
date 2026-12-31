@@ -27,7 +27,7 @@ void MinigameTreasureChestServer::OnUse(Entity* self, Entity* user) {
 
 	auto* zoneControl = Game::zoneManager->GetZoneControlObject();
 	if (zoneControl != nullptr) {
-		zoneControl->OnFireEventServerSide(self, "Survival_Update", 0);
+		zoneControl->OnFireEvent(self, "Survival_Update", 0);
 	}
 
 	self->Smash(self->GetObjectID());

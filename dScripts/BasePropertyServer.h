@@ -9,7 +9,7 @@ public:
 	virtual void PropGuardCheck(Entity* self, Entity* player);
 
 	void OnStartup(Entity* self) override;
-	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
+	void OnFireEvent(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
 		int32_t param3) override;
 	void OnPlayerLoaded(Entity* self, Entity* player) override { BasePlayerLoaded(self, player); };
 	void OnPlayerExit(Entity* self, Entity* player) override { BasePlayerExit(self, player); };

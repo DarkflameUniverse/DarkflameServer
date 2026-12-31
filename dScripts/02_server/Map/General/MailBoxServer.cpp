@@ -11,12 +11,10 @@ void MailBoxServer::OnUse(Entity* self, Entity* user) {
 	GameMessages::SendUIMessageServerToSingleClient(user, user->GetSystemAddress(), "pushGameState", args);
 }
 
-void MailBoxServer::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
-	if (!sender) return;
-
-	if (args == "toggleMail") {
+void MailBoxServer::OnFireEventServerSide(Entity& self, Entity& player, const GameMessages::FireEventServerSide& event) {
+	if (event.args == "toggleMail") {
 		AMFArrayValue args;
 		args.Insert("visible", false);
-		GameMessages::SendUIMessageServerToSingleClient(sender, sender->GetSystemAddress(), "ToggleMail", args);
+		GameMessages::SendUIMessageServerToSingleClient(&player, player.GetSystemAddress(), "ToggleMail", args);
 	}
 }

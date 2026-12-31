@@ -24,7 +24,7 @@ void MonCoreNookDoors::SpawnDoor(Entity* self) {
 	spawner->Activate();
 }
 
-void MonCoreNookDoors::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void MonCoreNookDoors::OnFireEvent(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
 	if (args == "DoorSmashed") {
 		self->AddTimer("RespawnDoor", 30);
 	}

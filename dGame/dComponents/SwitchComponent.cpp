@@ -71,7 +71,7 @@ void SwitchComponent::EntityEnter(Entity* entity) {
 			const auto entities = Game::entityManager->GetEntitiesInGroup(grpName);
 
 			for (auto* entity : entities) {
-				entity->OnFireEventServerSide(entity, "OnActivated");
+				entity->OnFireEvent(entity, "OnActivated");
 			}
 		}
 
@@ -107,7 +107,7 @@ void SwitchComponent::Update(float deltaTime) {
 				const auto entities = Game::entityManager->GetEntitiesInGroup(grpName);
 
 				for (auto* entity : entities) {
-					entity->OnFireEventServerSide(entity, "OnDectivated");
+					entity->OnFireEvent(entity, "OnDectivated");
 				}
 			}
 

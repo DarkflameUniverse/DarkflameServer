@@ -45,7 +45,7 @@ void PropertyVendorComponent::OnBuyFromVendor(Entity* originator, const bool con
 
 	auto* controller = Game::zoneManager->GetZoneControlObject();
 
-	controller->OnFireEventServerSide(m_Parent, "propertyRented");
+	controller->OnFireEvent(m_Parent, "propertyRented");
 
 	PropertyManagementComponent::Instance()->SetOwner(originator);
 

@@ -637,10 +637,10 @@ void EntityManager::ScheduleForDeletion(LWOOBJID entity) {
 }
 
 
-void EntityManager::FireEventServerSide(Entity* origin, std::string args) {
+void EntityManager::FireEvent(Entity* origin, std::string args) {
 	for (const auto entity : m_Entities | std::views::values) {
 		if (entity) {
-			entity->OnFireEventServerSide(origin, args);
+			entity->OnFireEvent(origin, args);
 		}
 	}
 }

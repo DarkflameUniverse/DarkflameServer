@@ -26,6 +26,7 @@ namespace GameMessages {
 	struct GetFactionTokenType;
 	struct PickupItem;
 	struct ChildRemoved;
+	struct FireEventServerSide;
 };
 
 namespace MessageType {
@@ -225,7 +226,10 @@ public:
 	void OnCollisionPhantom(LWOOBJID otherEntity);
 	void OnCollisionLeavePhantom(LWOOBJID otherEntity);
 
-	void OnFireEventServerSide(Entity* sender, std::string args, int32_t param1 = -1, int32_t param2 = -1, int32_t param3 = -1);
+	// An event fired by something on the server
+	void OnFireEvent(Entity* sender, std::string args, int32_t param1 = -1, int32_t param2 = -1, int32_t param3 = -1);
+	// An event fired by the client of player
+	void OnFireEventServerSide(Entity& player, const GameMessages::FireEventServerSide& event);
 	void OnActivityStateChangeRequest(const LWOOBJID senderID, const int32_t value1, const int32_t value2,
 		const std::u16string& stringValue);
 	void OnCinematicUpdate(Entity* self, Entity* sender, eCinematicEvent event, const std::u16string& pathName,

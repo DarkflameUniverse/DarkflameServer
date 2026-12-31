@@ -42,10 +42,9 @@ void NsConcertInstrument::OnQuickBuildComplete(Entity* self, Entity* target) {
 	}
 }
 
-void NsConcertInstrument::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1,
-	int32_t param2, int32_t param3) {
-	if (args == "stopPlaying") {
-		const auto activePlayerID = self->GetVar<LWOOBJID>(u"activePlayer");
+void NsConcertInstrument::OnFireEventServerSide(Entity& self, Entity& player, const GameMessages::FireEventServerSide& event) {
+	if (event.args == "stopPlaying") {
+		const auto activePlayerID = self.GetVar<LWOOBJID>(u"activePlayer");
 		if (activePlayerID == LWOOBJID_EMPTY)
 			return;
 
@@ -53,7 +52,7 @@ void NsConcertInstrument::OnFireEventServerSide(Entity* self, Entity* sender, st
 		if (activePlayer == nullptr)
 			return;
 
-		StopPlayingInstrument(self, activePlayer);
+		StopPlayingInstrument(&self, activePlayer);
 	}
 }
 
