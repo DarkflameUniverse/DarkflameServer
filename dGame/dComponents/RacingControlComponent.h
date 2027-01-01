@@ -10,6 +10,10 @@
 #include "eReplicaComponentType.h"
 #include <chrono>
 
+namespace GameMessages {
+	struct GetObjectReportInfo;
+};
+
  /**
   * Information for each player in the race
   */
@@ -110,6 +114,13 @@ public:
 
 	RacingControlComponent(Entity* parentEntity, const int32_t componentID);
 	~RacingControlComponent();
+
+	/**
+	 * Pushes this component's info to an object report
+	 * @param reportInfo The report to fill
+	 * @return Whether the report was filled
+	 */
+	bool MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
 	void Update(float deltaTime) override;

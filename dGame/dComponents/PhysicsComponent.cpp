@@ -245,15 +245,17 @@ void PhysicsComponent::SpawnVertices(dpEntity* entity) const {
 	}
 }
 
-bool PhysicsComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
-	auto& info = reportInfo.info->PushDebug("Physics");
+bool PhysicsComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo, const std::string_view name) {
+	auto& info = reportInfo.info->PushDebug(name);
 	reportInfo.subCategory = &info;
+
+	info.PushDebug<AMFIntValue>("Component ID") = GetComponentID();
 
 	auto& pos = info.PushDebug("Position").PushDebug(m_Position);
 
-	auto& rot = info.PushDebug("Rotation").PushDebug(m_Rotation);
+	auto& rot = info.PushDebug("Rotation (Quaternion)").PushDebug(m_Rotation);
 
-	info.PushDebug<AMFIntValue>("Collision Group") = m_CollisionGroup;
+	info.PushDebug("Collision Info").PushDebug<AMFIntValue>("Group") = m_CollisionGroup;
 
 	return true;
 }

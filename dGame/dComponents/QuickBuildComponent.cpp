@@ -578,28 +578,33 @@ void QuickBuildComponent::AddQuickBuildStateCallback(const std::function<void(eQ
 }
 
 bool QuickBuildComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
-	auto& quickbuild = reportInfo.info->PushDebug("Quick Build");
-	quickbuild.PushDebug<AMFStringValue>("State") = StringifiedEnum::ToString(m_State).data();
+	auto& quickbuild = reportInfo.info->PushDebug("Quickbuild");
+	quickbuild.PushDebug<AMFIntValue>("Component ID") = GetComponentID();
+	quickbuild.PushDebug<AMFBoolValue>("Has an activator") = m_ActivatorId != LWOOBJID_EMPTY;
+	if (m_ActivatorId != LWOOBJID_EMPTY) {
+		quickbuild.PushDebug<AMFStringValue>("Activator Object ID", "LWOOBJID") = std::to_string(m_ActivatorId);
+		quickbuild.PushDebug("Activator Position").PushDebug(m_ActivatorPosition);
+	}
+	quickbuild.PushDebug<AMFIntValue>("Current State ID") = GeneralUtils::ToUnderlying(m_State);
 	quickbuild.PushDebug<AMFDoubleValue>("Timer") = m_Timer;
-	quickbuild.PushDebug<AMFDoubleValue>("Timer Incomplete") = m_TimerIncomplete;
-	quickbuild.PushDebug("Activator Position").PushDebug(m_ActivatorPosition);
-	quickbuild.PushDebug<AMFStringValue>("Activator ID", "LWOOBJID") = std::to_string(m_ActivatorId);
+	quickbuild.PushDebug<AMFDoubleValue>("Total time quickbuild has been incomplete") = m_TimerIncomplete;
 	quickbuild.PushDebug<AMFBoolValue>("Show Reset Effect") = m_ShowResetEffect;
 	quickbuild.PushDebug<AMFDoubleValue>("Taken") = m_Taken;
 	quickbuild.PushDebug<AMFDoubleValue>("Reset Time") = m_ResetTime;
 	quickbuild.PushDebug<AMFDoubleValue>("Complete Time") = m_CompleteTime;
-	quickbuild.PushDebug<AMFIntValue>("Take Imagination") = m_TakeImagination;
+	quickbuild.PushDebug<AMFIntValue>("Amount of imagination quickbuild takes") = m_TakeImagination;
 	quickbuild.PushDebug<AMFBoolValue>("Interruptible") = m_Interruptible;
 	quickbuild.PushDebug<AMFBoolValue>("Self Activator") = m_SelfActivator;
 	auto& modules = quickbuild.PushDebug("Custom Modules");
 	for (const auto cmodule : m_CustomModules) modules.PushDebug<AMFIntValue>("Module") = cmodule;
 	quickbuild.PushDebug<AMFIntValue>("Activity Id") = m_ActivityId;
-	quickbuild.PushDebug<AMFIntValue>("Post Imagination Cost") = m_PostImaginationCost;
-	quickbuild.PushDebug<AMFDoubleValue>("Time Before Smash") = m_TimeBeforeSmash;
+	quickbuild.PushDebug<AMFIntValue>("Amount of imagination to use after build") = m_PostImaginationCost;
+	quickbuild.PushDebug<AMFDoubleValue>("Incomplete Time Before Smash") = m_TimeBeforeSmash;
 	quickbuild.PushDebug<AMFDoubleValue>("Time Before Drain") = m_TimeBeforeDrain;
 	quickbuild.PushDebug<AMFIntValue>("Drained Imagination") = m_DrainedImagination;
 	quickbuild.PushDebug<AMFBoolValue>("Reposition Player") = m_RepositionPlayer;
 	quickbuild.PushDebug<AMFDoubleValue>("Soft Timer") = m_SoftTimer;
-	quickbuild.PushDebug<AMFStringValue>("Builder", "LWOOBJID") = std::to_string(m_Builder);
+	quickbuild.PushDebug<AMFBoolValue>("Has a user") = m_Builder != LWOOBJID_EMPTY;
+	if (m_Builder != LWOOBJID_EMPTY) quickbuild.PushDebug<AMFStringValue>("Current User", "LWOOBJID") = std::to_string(m_Builder);
 	return true;
 }

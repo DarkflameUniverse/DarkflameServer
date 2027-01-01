@@ -5,6 +5,8 @@
 #include "NiPoint3.h"
 #include "NiQuaternion.h"
 
+#include <string_view>
+
 namespace GameMessages {
 	struct GetObjectReportInfo;
 	struct GetPosition;
@@ -34,7 +36,13 @@ public:
 	int32_t GetCollisionGroup() const noexcept { return m_CollisionGroup; }
 	void SetCollisionGroup(int32_t group) noexcept { m_CollisionGroup = group; }
 protected:
-	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& msg);
+	/**
+	 * Pushes the report info shared by all physics components
+	 * @param msg The report to fill
+	 * @param name The name of this physics component's report section
+	 * @return Whether the report was filled
+	 */
+	bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& msg, const std::string_view name);
 
 	dpEntity* CreatePhysicsEntity(eReplicaComponentType type);
 

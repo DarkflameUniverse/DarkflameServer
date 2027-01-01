@@ -60,8 +60,8 @@ void RigidbodyPhantomPhysicsComponent::SpawnVertices() const {
 }
 
 bool RigidbodyPhantomPhysicsComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
-	PhysicsComponent::OnGetObjectReportInfo(reportInfo);
-	auto& info = reportInfo.subCategory->PushDebug("Rigidbody Phantom Info");
+	PhysicsComponent::OnGetObjectReportInfo(reportInfo, "(Physics) Rigid Body Phantom");
+	auto& info = reportInfo.subCategory->PushDebug("Rigid Body Phantom Physics");
 	info.PushDebug<AMFDoubleValue>("Scale") = m_Scale;
 	return true;
 }

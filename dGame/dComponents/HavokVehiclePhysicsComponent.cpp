@@ -103,19 +103,19 @@ void HavokVehiclePhysicsComponent::Serialize(RakNet::BitStream& outBitStream, bo
 }
 
 bool HavokVehiclePhysicsComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
-	PhysicsComponent::OnGetObjectReportInfo(reportInfo);
+	PhysicsComponent::OnGetObjectReportInfo(reportInfo, "(Physics) Havok Vehicle");
 	if (!reportInfo.subCategory) {
 		return false;
 	}
 
-	auto& info = reportInfo.subCategory->PushDebug("Havok Vehicle Physics Info");
+	auto& info = reportInfo.subCategory->PushDebug("Havok Vehicle Physics");
 
-	auto& velocity = info.PushDebug("Velocity").PushDebug(m_Velocity);
+	auto& velocity = info.PushDebug("Linear Velocity (Component)").PushDebug(m_Velocity);
 
-	auto& angularVelocity = info.PushDebug("Angular Velocity").PushDebug(m_AngularVelocity);
+	auto& angularVelocity = info.PushDebug("Angular Velocity (Component)").PushDebug(m_AngularVelocity);
 
-	info.PushDebug<AMFBoolValue>("Is On Ground") = m_IsOnGround;
-	info.PushDebug<AMFBoolValue>("Is On Rail") = m_IsOnRail;
+	info.PushDebug<AMFBoolValue>("Is Supported") = m_IsOnGround;
+	info.PushDebug<AMFBoolValue>("On Rail") = m_IsOnRail;
 	info.PushDebug<AMFIntValue>("End Behavior") = m_EndBehavior;
 
 	auto& remoteInputInfo = info.PushDebug("Remote Input Info");

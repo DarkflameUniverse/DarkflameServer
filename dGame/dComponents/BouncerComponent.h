@@ -81,8 +81,8 @@ private:
 	// Lock controls when bouncing
 	bool m_LockControls{};
 	
-	// Ignore collision when bouncing
-	bool m_IgnoreCollision{};
+	// Whether collision stays enabled when bouncing
+	bool m_CollisionEnabled{};
 
 	// Stick the landing afterwards or let the player slide
 	bool m_StickLanding{};

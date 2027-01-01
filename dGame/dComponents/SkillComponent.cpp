@@ -5,6 +5,7 @@
 
 #include "SkillComponent.h"
 
+#include <ranges>
 #include <sstream>
 #include <vector>
 
@@ -25,6 +26,8 @@
 #include "CDSkillBehaviorTable.h"
 #include "ServiceType.h"
 #include "MessageType/Client.h"
+#include "GameMessages.h"
+#include "Amf3.h"
 
 ProjectileSyncEntry::ProjectileSyncEntry() {
 }
@@ -490,6 +493,7 @@ void SkillComponent::HandleUnCast(const uint32_t behaviorId, const LWOOBJID targ
 
 SkillComponent::SkillComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	this->m_skillUid = 0;
+	RegisterMsg(&SkillComponent::MsgGetObjectReportInfo);
 }
 
 SkillComponent::~SkillComponent() {
@@ -506,4 +510,18 @@ void SkillComponent::Serialize(RakNet::BitStream& outBitStream, bool bIsInitialU
 /// <returns>Unique skill ID</returns>
 uint32_t SkillComponent::GetUniqueSkillId() {
 	return ++this->m_skillUid;
+}
+
+bool SkillComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
+	auto& skillInfo = reportInfo.info->PushDebug("Skill");
+	skillInfo.PushDebug<AMFIntValue>("Component ID") = GetComponentID();
+	if (!m_managedBehaviors.empty()) {
+		auto& activeSkills = skillInfo.PushDebug("Active Skills Info");
+		for (const auto* const context : m_managedBehaviors | std::views::values) {
+			if (context) activeSkills.PushDebug("Skill: " + std::to_string(context->skillID));
+		}
+	}
+	skillInfo.PushDebug<AMFIntValue>("Projectiles in flight") = static_cast<int32_t>(m_managedProjectiles.size());
+
+	return true;
 }

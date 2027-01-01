@@ -15,6 +15,10 @@
 #include "Logger.h"
 #include "eReplicaComponentType.h"
 
+namespace GameMessages {
+	struct GetObjectReportInfo;
+};
+
 struct ProjectileSyncEntry {
 	LWOOBJID id = LWOOBJID_EMPTY;
 
@@ -65,6 +69,13 @@ public:
 
 	explicit SkillComponent(Entity* parent, const int32_t componentID);
 	~SkillComponent() override;
+
+	/**
+	 * Pushes this component's info to an object report
+	 * @param reportInfo The report to fill
+	 * @return Whether the report was filled
+	 */
+	bool MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
 
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
 

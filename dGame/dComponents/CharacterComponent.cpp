@@ -59,25 +59,24 @@ bool CharacterComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo
 
 	cmptType.PushDebug<AMFIntValue>("Component ID") = GeneralUtils::ToUnderlying(ComponentType);
 	cmptType.PushDebug<AMFIntValue>("Character's account ID") = m_Character->GetParentUser()->GetAccountID();
-	cmptType.PushDebug<AMFBoolValue>("Last log out time") = m_Character->GetLastLogin();
+	cmptType.PushDebug<AMFStringValue>("Last log out time") = std::to_string(m_Character->GetLastLogin());
 	cmptType.PushDebug<AMFDoubleValue>("Seconds played this session") = 0;
 	cmptType.PushDebug<AMFBoolValue>("Editor enabled") = false;
 	cmptType.PushDebug<AMFDoubleValue>("Total number of seconds played") = m_TotalTimePlayed;
 	cmptType.PushDebug<AMFStringValue>("Total currency") = std::to_string(m_Character->GetCoins());
 	cmptType.PushDebug<AMFStringValue>("Currency able to be picked up") = std::to_string(m_DroppedCoins);
 	cmptType.PushDebug<AMFStringValue>("Tooltip flags value") = "0";
-	auto& vl = cmptType.PushDebug("Visited Levels");
-	for (const auto zoneID : m_VisitedLevels) {
-		std::stringstream sstream;
-		sstream << "MapID: " << zoneID.GetMapID() << " CloneID: " << zoneID.GetCloneID();
-		vl.PushDebug(sstream.str());
+	if (!m_VisitedLevels.empty()) {
+		auto& visitedLocations = cmptType.PushDebug("Visited Locations");
+		for (const auto zoneID : m_VisitedLevels) {
+			visitedLocations.PushDebug(std::to_string(zoneID.GetMapID()) + ":" + std::to_string(zoneID.GetCloneID()));
+		}
 	}
 
-	// visited locations
-	cmptType.PushDebug<AMFBoolValue>("is a GM") = m_GMLevel > eGameMasterLevel::CIVILIAN;
+	cmptType.PushDebug<AMFBoolValue>("Is a GM") = m_GMLevel > eGameMasterLevel::CIVILIAN;
 	cmptType.PushDebug<AMFBoolValue>("Has PVP flag turned on") = m_PvpEnabled;
 	cmptType.PushDebug<AMFIntValue>("GM Level") = GeneralUtils::ToUnderlying(m_GMLevel);
-	cmptType.PushDebug<AMFIntValue>("Editor level") = GeneralUtils::ToUnderlying(m_EditorLevel);
+	cmptType.PushDebug<AMFIntValue>("Editor Level") = GeneralUtils::ToUnderlying(m_EditorLevel);
 	cmptType.PushDebug<AMFStringValue>("Guild ID") = "0";
 	cmptType.PushDebug<AMFStringValue>("Guild Name") = "";
 	cmptType.PushDebug<AMFDoubleValue>("Reputation") = m_Reputation;
@@ -85,19 +84,23 @@ bool CharacterComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo
 	cmptType.PushDebug<AMFDoubleValue>("Property Clone ID") = m_Character->GetPropertyCloneID();
 
 	auto& flagCmptType = reportInfo.info->PushDebug("Player Flag");
-	auto& allFlags = flagCmptType.PushDebug("All flags");
-
-	for (const auto& [id, flagChunk] : m_Character->GetPlayerFlags()) {
-		const auto base = id * 64;
-		auto flagChunkCopy = flagChunk;
-		for (int i = 0; i < 64; i++) {
-			if (static_cast<bool>(flagChunkCopy & 1)) {
-				const int32_t flagId = base + i;
-				std::stringstream stream;
-				stream << "Flag: " << flagId;
-				allFlags.PushDebug(stream.str());
+	const auto& playerFlags = m_Character->GetPlayerFlags();
+	if (playerFlags.empty()) {
+		flagCmptType.PushDebug("Player has no flags currently set");
+	} else {
+		auto& allFlags = flagCmptType.PushDebug("All set flags");
+		for (const auto& [id, flagChunk] : playerFlags) {
+			const auto base = id * 64;
+			auto flagChunkCopy = flagChunk;
+			for (int i = 0; i < 64; i++) {
+				if (static_cast<bool>(flagChunkCopy & 1)) {
+					const int32_t flagId = base + i;
+					std::stringstream stream;
+					stream << "Flag: " << flagId;
+					allFlags.PushDebug(stream.str());
+				}
+				flagChunkCopy >>= 1;
 			}
-			flagChunkCopy >>= 1;
 		}
 	}
 

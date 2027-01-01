@@ -3,10 +3,12 @@
 #include "eTriggerEventType.h"
 #include "RenderComponent.h"
 #include "DestroyableComponent.h"
+#include "Amf3.h"
 
 std::vector<SwitchComponent*> SwitchComponent::petSwitches;
 
 SwitchComponent::SwitchComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
+	RegisterMsg(&SwitchComponent::MsgGetObjectReportInfo);
 	m_Active = false;
 
 	m_ResetTime = m_Parent->GetVarAs<int32_t>(u"switch_reset_time");
@@ -152,4 +154,19 @@ void SwitchComponent::SetPetBouncer(BouncerComponent* value) {
 
 BouncerComponent* SwitchComponent::GetPetBouncer() const {
 	return m_PetBouncer;
+}
+
+bool SwitchComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
+	auto& switchInfo = reportInfo.info->PushDebug("Switch");
+	switchInfo.PushDebug<AMFIntValue>("Component ID") = GetComponentID();
+	switchInfo.PushDebug<AMFBoolValue>("Is Active") = m_Active;
+	switchInfo.PushDebug<AMFIntValue>("Number of objects on switch") = m_EntitiesOnSwitch;
+	if (m_ResetTime != INT_MAX) switchInfo.PushDebug<AMFIntValue>("Reset Time") = m_ResetTime;
+	switchInfo.PushDebug<AMFDoubleValue>("Timer") = m_Timer;
+	auto& respondsToFactions = switchInfo.PushDebug("Responds to factions");
+	for (const auto faction : m_FactionsToRespondTo) {
+		respondsToFactions.PushDebug("Faction " + std::to_string(faction));
+	}
+
+	return true;
 }
