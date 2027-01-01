@@ -283,10 +283,11 @@ bool Item::Consume() {
 	GameMessages::SendUseItemResult(inventory->GetComponent()->GetParent(), lot, success);
 
 	const auto myLot = this->lot;
-	if (success && inventory->GetComponent()->RemoveItem(lot, 1, eInventoryType::ALL)) {
-		// Save this because if this is the last item in the inventory
-		// we may delete ourself (lol)
-		auto* missionComponent = inventory->GetComponent()->GetParent()->GetComponent<MissionComponent>();
+	// Save this because if this is the last item in the inventory
+	// we may delete ourself (lol)
+	auto* const inventoryComponent = inventory->GetComponent();
+	if (success && inventoryComponent->RemoveItem(lot, 1, eInventoryType::ALL)) {
+		auto* missionComponent = inventoryComponent->GetParent()->GetComponent<MissionComponent>();
 		if (missionComponent) missionComponent->Progress(eMissionTaskType::GATHER, myLot, LWOOBJID_EMPTY, "", -1);
 	}
 
@@ -496,11 +497,11 @@ void Item::DisassembleModel(uint32_t numToDismantle) {
 		const char* const designID = currentBrick->Attribute("designID");
 		if (designID) {
 			const auto designId = GeneralUtils::TryParse<uint32_t>(designID);
-			if (!designId) {
+			if (designId) {
+				parts[designId.value()]++;
+			} else {
 				LOG("Failed to parse designID %s", designID);
-				continue;
 			}
-			parts[designId.value()]++;
 		}
 
 		currentBrick = currentBrick->NextSiblingElement(searchTerm.c_str());

@@ -1,7 +1,11 @@
 #include "TriggerGas.h"
+
+#include <algorithm>
+
 #include "InventoryComponent.h"
 #include "SkillComponent.h"
 #include "Entity.h"
+#include "EntityManager.h"
 #include "Logger.h"
 
 
@@ -11,28 +15,29 @@ void TriggerGas::OnStartup(Entity* self) {
 
 void TriggerGas::OnCollisionPhantom(Entity* self, Entity* target) {
 	if (!target->IsPlayer()) return;
-	auto players = self->GetVar<std::vector<Entity*>>(u"players");
-	players.push_back(target);
+	auto players = self->GetVar<std::vector<LWOOBJID>>(u"players");
+	players.push_back(target->GetObjectID());
 	self->SetVar(u"players", players);
 }
 
 void TriggerGas::OnOffCollisionPhantom(Entity* self, Entity* target) {
-	auto players = self->GetVar<std::vector<Entity*>>(u"players");
+	auto players = self->GetVar<std::vector<LWOOBJID>>(u"players");
 	if (!target->IsPlayer() || players.empty()) return;
-	auto position = std::find(players.begin(), players.end(), target);
+	const auto position = std::ranges::find(players, target->GetObjectID());
 	if (position != players.end()) players.erase(position);
 	self->SetVar(u"players", players);
 }
 
 void TriggerGas::OnTimerDone(Entity* self, std::string timerName) {
 	if (timerName != this->m_TimerName) return;
-	auto players = self->GetVar<std::vector<Entity*>>(u"players");
-	for (auto player : players) {
-		if (player->GetIsDead() || !player){
-			auto position = std::find(players.begin(), players.end(), player);
-			if (position != players.end()) players.erase(position);
-			continue;
-		}
+	auto players = self->GetVar<std::vector<LWOOBJID>>(u"players");
+	std::erase_if(players, [](const LWOOBJID playerID) {
+		const auto* const player = Game::entityManager->GetEntity(playerID);
+		return !player || player->GetIsDead();
+		});
+	for (const auto playerID : players) {
+		auto* const player = Game::entityManager->GetEntity(playerID);
+		if (!player) continue;
 		auto inventoryComponent = player->GetComponent<InventoryComponent>();
 		if (inventoryComponent) {
 			if (!inventoryComponent->IsEquipped(this->m_MaelstromHelmet)) {

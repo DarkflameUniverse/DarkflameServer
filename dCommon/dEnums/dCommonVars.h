@@ -133,9 +133,8 @@ public:
 
 		uint32_t maxSize = 33;
 		uint32_t size = static_cast<uint32_t>(friendName.length());
-		uint32_t remSize = static_cast<uint32_t>(maxSize - size);
-
 		if (size > maxSize) size = maxSize;
+		uint32_t remSize = static_cast<uint32_t>(maxSize - size);
 
 		for (uint32_t i = 0; i < size; ++i) {
 			bitStream.Write<uint16_t>(friendName[i]);

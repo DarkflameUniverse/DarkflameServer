@@ -124,8 +124,10 @@ void BaseRandomServer::NotifySpawnerOfDeath(Entity* self, Spawner* spawner) {
 		return;
 	}
 
-	if (spawnerName.size() >= 7) {
-		const auto& sectionName = spawnerName.substr(0, spawnerName.size() - 7);
+	// Remove the enemy type from the name, such as "_type1"
+	constexpr size_t typeLength = 6;
+	if (spawnerName.size() > typeLength) {
+		const auto sectionName = spawnerName.substr(0, spawnerName.size() - typeLength);
 
 		const auto variableName = u"mobsDead" + GeneralUtils::ASCIIToUTF16(sectionName);
 
@@ -134,6 +136,8 @@ void BaseRandomServer::NotifySpawnerOfDeath(Entity* self, Spawner* spawner) {
 		mobDeathCount++;
 
 		if (mobDeathCount >= mobDeathResetNumber) {
+			mobDeathCount = 0;
+
 			const auto& zoneInfo = GeneralUtils::SplitString(sectionName, '_');
 
 			SpawnSection(self, sectionName, sectionMultipliers[zoneInfo[sectionIDConst - 1]]);
