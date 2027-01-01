@@ -59,6 +59,6 @@ void NsLupTeleport::OnTimerDone(Entity* self, std::string timerName) {
 	BaseOnTimerDone(self, timerName);
 }
 
-void NsLupTeleport::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
-	BaseOnFireEventServerSide(self, sender, args, param1, param2, param3);
+void NsLupTeleport::OnFireEventServerSide(Entity& self, Entity& player, const GameMessages::FireEventServerSide& event) {
+	BaseOnFireEventServerSide(self, player, event);
 }

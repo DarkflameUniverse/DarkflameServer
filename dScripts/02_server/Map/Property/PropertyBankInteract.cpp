@@ -7,14 +7,14 @@
 void PropertyBankInteract::OnStartup(Entity* self) {
 	auto* zoneControl = Game::entityManager->GetZoneControlEntity();
 	if (zoneControl != nullptr) {
-		zoneControl->OnFireEventServerSide(self, "CheckForPropertyOwner");
+		zoneControl->OnFireEvent(self, "CheckForPropertyOwner");
 	}
 }
 
 void PropertyBankInteract::OnPlayerLoaded(Entity* self, Entity* player) {
 	auto* zoneControl = Game::entityManager->GetZoneControlEntity();
 	if (zoneControl != nullptr) {
-		zoneControl->OnFireEventServerSide(self, "CheckForPropertyOwner");
+		zoneControl->OnFireEvent(self, "CheckForPropertyOwner");
 	}
 }
 
@@ -30,18 +30,15 @@ void PropertyBankInteract::OnUse(Entity* self, Entity* user) {
 		"", user->GetSystemAddress());
 }
 
-void PropertyBankInteract::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1,
-	int32_t param2, int32_t param3) {
-	if (!sender) return;
-
-	if (args == "ToggleBank") {
+void PropertyBankInteract::OnFireEventServerSide(Entity& self, Entity& player, const GameMessages::FireEventServerSide& event) {
+	if (event.args == "ToggleBank") {
 		AMFArrayValue amfArgs;
 
 		amfArgs.Insert("visible", false);
 
-		GameMessages::SendUIMessageServerToSingleClient(sender, sender->GetSystemAddress(), "ToggleBank", amfArgs);
+		GameMessages::SendUIMessageServerToSingleClient(&player, player.GetSystemAddress(), "ToggleBank", amfArgs);
 
-		GameMessages::SendNotifyClientObject(self->GetObjectID(), u"CloseBank", 0, 0, LWOOBJID_EMPTY,
-			"", sender->GetSystemAddress());
+		GameMessages::SendNotifyClientObject(self.GetObjectID(), u"CloseBank", 0, 0, LWOOBJID_EMPTY,
+			"", player.GetSystemAddress());
 	}
 }

@@ -114,7 +114,7 @@ void BaseEnemyApe::OnTimerDone(Entity* self, std::string timerName) {
 	}
 }
 
-void BaseEnemyApe::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
+void BaseEnemyApe::OnFireEvent(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
 	int32_t param3) {
 	if (args == "rebuildDone" && sender != nullptr) {
 		self->SetVar<LWOOBJID>(u"smasher", sender->GetObjectID());

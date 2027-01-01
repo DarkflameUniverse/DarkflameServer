@@ -70,11 +70,6 @@ void SGCannon::OnPlayerLoaded(Entity* self, Entity* player) {
 	self->SetVar<LWOOBJID>(PlayerIDVariable, player->GetObjectID());
 }
 
-void SGCannon::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
-	int32_t param3) {
-	Script::OnFireEventServerSide(self, sender, args, param1, param2, param3);
-}
-
 void SGCannon::OnActivityStateChangeRequest(Entity* self, LWOOBJID senderID, int32_t value1, int32_t value2,
 	const std::u16string& stringValue) {
 	LOG("Got activity state change request: %s", GeneralUtils::UTF16ToWTF8(stringValue).c_str());

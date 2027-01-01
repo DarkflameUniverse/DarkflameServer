@@ -5,7 +5,7 @@ class WhFans : public CppScripts::Script
 public:
 	void OnStartup(Entity* self) override;
 	void OnDie(Entity* self, Entity* killer) override;
-	void OnFireEventServerSide(
+	void OnFireEvent(
 		Entity* self,
 		Entity* sender,
 		std::string args,

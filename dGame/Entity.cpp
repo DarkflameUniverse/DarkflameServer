@@ -1461,8 +1461,15 @@ void Entity::OnCollisionLeavePhantom(const LWOOBJID otherEntity) {
 	m_TargetsInPhantom.erase(index);
 }
 
-void Entity::OnFireEventServerSide(Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
-	GetScript()->OnFireEventServerSide(this, sender, args, param1, param2, param3);
+void Entity::OnFireEvent(Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+	GetScript()->OnFireEvent(this, sender, args, param1, param2, param3);
+}
+
+void Entity::OnFireEventServerSide(Entity& player, const GameMessages::FireEventServerSide& event) {
+	auto* const rocketPad = GetComponent<RocketLaunchpadControlComponent>();
+	if (rocketPad) rocketPad->OnFireEventServerSide(player, event);
+
+	GetScript()->OnFireEventServerSide(*this, player, event);
 }
 
 void Entity::OnActivityStateChangeRequest(LWOOBJID senderID, int32_t value1, int32_t value2, const std::u16string& stringValue) {

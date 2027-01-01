@@ -27,7 +27,7 @@ void FvHorsemenTrigger::OnProximityUpdate(Entity* self, Entity* entering, std::s
 }
 
 void
-FvHorsemenTrigger::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
+FvHorsemenTrigger::OnFireEvent(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
 	int32_t param3) {
 	auto players = self->GetVar<std::vector<LWOOBJID>>(u"players");
 

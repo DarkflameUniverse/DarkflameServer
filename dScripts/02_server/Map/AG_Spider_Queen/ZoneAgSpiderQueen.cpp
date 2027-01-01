@@ -41,14 +41,14 @@ void ZoneAgSpiderQueen::BasePlayerLoaded(Entity* self, Entity* player) {
 }
 
 void
-ZoneAgSpiderQueen::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
+ZoneAgSpiderQueen::OnFireEvent(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
 	int32_t param3) {
 	if (args == "ClearProperty") {
 		GameMessages::SendNotifyClientObject(self->GetObjectID(), u"PlayCinematic", 0, 0,
 			LWOOBJID_EMPTY, destroyedCinematic, UNASSIGNED_SYSTEM_ADDRESS);
 		self->AddTimer("tornadoOff", 0.5f);
 	} else {
-		ZoneAgProperty::BaseOnFireEventServerSide(self, sender, args);
+		ZoneAgProperty::BaseOnFireEvent(self, sender, args);
 	}
 }
 

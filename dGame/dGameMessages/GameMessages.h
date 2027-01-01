@@ -637,7 +637,6 @@ namespace GameMessages {
 	void HandleParseChatMessage(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr);
 	void HandleToggleGhostReffrenceOverride(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr);
 	void HandleSetGhostReffrenceOverride(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr);
-	void HandleFireEventServerSide(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr);
 	void HandleRequestPlatformResync(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr);
 	void HandleQuickBuildCancel(RakNet::BitStream& inStream, Entity* entity);
 	void HandlePlayEmote(RakNet::BitStream& inStream, Entity* entity);
@@ -1033,6 +1032,20 @@ namespace GameMessages {
 		uint32_t index{};
 		// The user the client last saw on the choice build. Not trusted: the sender is the one who picked.
 		LWOOBJID user{};
+	};
+
+	// The client fired an event on the target. Objects on the server use Entity::OnFireEvent instead.
+	struct FireEventServerSide : public GameMsg {
+		FireEventServerSide() : GameMsg(MessageType::Game::FIRE_EVENT_SERVER_SIDE) {}
+		bool Deserialize(RakNet::BitStream& bitStream) override;
+		void Handle(Entity& entity, const SystemAddress& sysAddr) override;
+
+		std::string args{};
+		int32_t param1{ -1 };
+		int32_t param2{ -1 };
+		int32_t param3{ -1 };
+		// The object the client says fired the event. Not trusted: it may not exist, or have nothing to do with the player.
+		LWOOBJID senderID{};
 	};
 
 	// Server only: a choice build's pick was built

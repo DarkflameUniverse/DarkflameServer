@@ -72,6 +72,13 @@ namespace GeneralUtils {
 	std::string UTF16ToWTF8(const std::u16string_view string, const size_t size = SIZE_MAX);
 
 	/**
+	 * Replaces everything in a string that isn't valid UTF-8 with U+FFFD, including the lone surrogates UTF16ToWTF8 keeps
+	 * @param string The string to make valid
+	 * @return The string as valid UTF-8
+	 */
+	std::string ToValidUTF8(std::string_view string);
+
+	/**
 	 * Compares two basic strings but does so ignoring case sensitivity
 	 * \param a the first string to compare against the second string
 	 * \param b the second string to compare against the first string

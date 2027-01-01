@@ -19,6 +19,10 @@
 #include "eObjectWorldState.h"
 #include "ServiceType.h"
 #include "MessageType/Master.h"
+#include "Character.h"
+#include "PlayerManager.h"
+#include "WorldPackets.h"
+#include "ZoneInstanceManager.h"
 
 RocketLaunchpadControlComponent::RocketLaunchpadControlComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
 	auto query = CDClientDatabase::CreatePreppedStmt(
@@ -105,6 +109,46 @@ void RocketLaunchpadControlComponent::OnUse(Entity* originator) {
 		return;
 	}
 	Launch(originator);
+}
+
+void RocketLaunchpadControlComponent::OnFireEventServerSide(Entity& player, const GameMessages::FireEventServerSide& event) {
+	if (event.args != "ZonePlayer") return;
+
+	const auto playerID = player.GetObjectID();
+	const auto& sysAddr = player.GetSystemAddress();
+
+	// The launch selected the map. The map the client asks for (param3) is ignored, otherwise it could go to any zone.
+	LWOMAPID mapId = GetSelectedMapId(playerID);
+	if (mapId == 0) {
+		LOG("Player %llu at (%s) requested a zone transfer from %llu without launching from it", playerID, sysAddr.ToString(), m_Parent->GetObjectID());
+		return;
+	}
+
+	if (event.param2 && m_DefaultZone != 0) mapId = m_DefaultZone;
+
+	const LWOCLONEID cloneId = GetSelectedCloneId(playerID);
+
+	LOG("Player %llu has requested zone transfer to (%i, %i).", playerID, static_cast<int>(mapId), static_cast<int>(cloneId));
+
+	ZoneInstanceManager::Instance()->RequestZoneTransfer(Game::server, mapId, cloneId, false, [playerID, sysAddr](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
+		// The player may have been freed by a disconnect while waiting on master, so look them up again.
+		auto* const player = PlayerManager::GetPlayer(playerID);
+		auto* const character = player ? player->GetCharacter() : nullptr;
+		LOG("Transferring %s to Zone %i (Instance %i | Clone %i | Mythran Shift: %s) with IP %s and Port %i", character ? character->GetName().c_str() : sysAddr.ToString(), zoneID, zoneInstance, zoneClone, mythranShift == true ? "true" : "false", serverIP.c_str(), serverPort);
+
+		if (character) {
+			auto* characterComponent = player->GetComponent<CharacterComponent>();
+			if (characterComponent) {
+				characterComponent->AddVisitedLevel(LWOZONEID(zoneID, LWOINSTANCEID_INVALID, zoneClone));
+			}
+
+			character->SetZoneID(zoneID);
+			character->SetZoneInstance(zoneInstance);
+			character->SetZoneClone(zoneClone);
+		}
+
+		WorldPackets::SendTransferToWorld(sysAddr, serverIP, serverPort, mythranShift);
+		});
 }
 
 void RocketLaunchpadControlComponent::OnProximityUpdate(Entity* entering, std::string name, std::string status) {

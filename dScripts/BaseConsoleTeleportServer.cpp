@@ -74,9 +74,9 @@ bool BaseConsoleTeleportServer::CheckPlayerTable(Entity* self, Entity* player) {
 	return iter != m_Players.end();
 }
 
-void BaseConsoleTeleportServer::BaseOnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
-	if (args == "summaryComplete") {
-		TransferPlayer(self, sender, 0);
+void BaseConsoleTeleportServer::BaseOnFireEventServerSide(Entity& self, Entity& player, const GameMessages::FireEventServerSide& event) {
+	if (event.args == "summaryComplete") {
+		TransferPlayer(&self, &player, 0);
 	}
 }
 

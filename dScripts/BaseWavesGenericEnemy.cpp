@@ -8,6 +8,6 @@ void BaseWavesGenericEnemy::OnStartup(Entity* self) {
 void BaseWavesGenericEnemy::OnDie(Entity* self, Entity* killer) {
 	auto* zoneControlObject = Game::zoneManager->GetZoneControlObject();
 	if (zoneControlObject != nullptr) {
-		zoneControlObject->OnFireEventServerSide(killer, "Survival_Update", GetPoints());
+		zoneControlObject->OnFireEvent(killer, "Survival_Update", GetPoints());
 	}
 }

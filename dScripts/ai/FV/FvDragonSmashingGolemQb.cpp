@@ -24,7 +24,7 @@ void FvDragonSmashingGolemQb::OnQuickBuildNotifyState(Entity* self, eQuickBuildS
 		auto* dragon = Game::entityManager->GetEntity(dragonId);
 
 		if (dragon != nullptr) {
-			dragon->OnFireEventServerSide(self, "rebuildDone");
+			dragon->OnFireEvent(self, "rebuildDone");
 		}
 
 		self->CancelTimer("GolemBreakTimer");

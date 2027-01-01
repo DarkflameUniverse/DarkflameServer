@@ -8,7 +8,7 @@ void FvMaelstromCavalry::OnStartup(Entity* self) {
 		for (auto* obj : objects) {
 			if (obj->GetLOT() != 8551) continue;
 
-			obj->OnFireEventServerSide(self, "ISpawned");
+			obj->OnFireEvent(self, "ISpawned");
 		}
 	}
 }
@@ -25,6 +25,6 @@ void FvMaelstromCavalry::OnDie(Entity* self, Entity* killer) {
 	const auto& triggers = Game::entityManager->GetEntitiesInGroup("HorsemenTrigger");
 
 	for (auto* trigger : triggers) {
-		trigger->OnFireEventServerSide(self, "HorsemenDeath");
+		trigger->OnFireEvent(self, "HorsemenDeath");
 	}
 }

@@ -28,14 +28,27 @@ public:
 
 	void SetCoins(LWOOBJID participant, uint64_t coins);
 	void SetItems(LWOOBJID participant, std::vector<TradeItem> items);
-	void SetAccepted(LWOOBJID participant, bool value);
+	/**
+	 * Accepts the trade for a participant. The trade completes once both participants sent their second accept.
+	 * @param participant The participant that accepted
+	 * @param first Whether this is the first of the two accepts, or the second one that confirms the trade
+	 */
+	void SetAccepted(LWOOBJID participant, bool first);
 
 	void Complete();
 	void Cancel(const LWOOBJID canceller);
 
-	void SendUpdateToOther(LWOOBJID participant);
+	/**
+	 * Shows the offer of a participant to the other participant
+	 * @param participant The participant whose offer to show
+	 * @return false if the offer is not something the participant can give, in which case nothing is sent
+	 */
+	[[nodiscard]] bool SendUpdateToOther(LWOOBJID participant);
 
 private:
+	// What was accepted is no longer what is being offered, so both participants have to accept again
+	void ResetAccepted();
+
 	LWOOBJID m_TradeId = LWOOBJID_EMPTY;
 	LWOOBJID m_ParticipantA = LWOOBJID_EMPTY;
 	LWOOBJID m_ParticipantB = LWOOBJID_EMPTY;
@@ -45,6 +58,9 @@ private:
 
 	std::vector<TradeItem> m_ItemsA{};
 	std::vector<TradeItem> m_ItemsB{};
+
+	bool m_FirstAcceptedA = false;
+	bool m_FirstAcceptedB = false;
 
 	bool m_AcceptedA = false;
 	bool m_AcceptedB = false;

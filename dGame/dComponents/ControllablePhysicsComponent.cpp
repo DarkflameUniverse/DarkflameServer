@@ -13,6 +13,7 @@
 #include "Character.h"
 #include "dZoneManager.h"
 #include "LevelProgressionComponent.h"
+#include "PossessableComponent.h"
 #include "eStateChangeType.h"
 #include "StringifiedEnum.h"
 #include "Amf3.h"
@@ -307,9 +308,12 @@ void ControllablePhysicsComponent::RemoveSpeedboost(float value) {
 	}
 
 	// Recalculate speedboost since we removed one
-	m_SpeedBoost = 0.0f;
+	m_SpeedBoost = 500.0f;
 	if (m_ActiveSpeedBoosts.empty()) { // no active speed boosts left, so return to base speed
-		auto* levelProgressionComponent = m_Parent->GetComponent<LevelProgressionComponent>();
+		// A mount has no level of its own, so it uses its rider's
+		const auto* const possessable = m_Parent->GetComponent<PossessableComponent>();
+		const auto* const possessor = possessable ? Game::entityManager->GetEntity(possessable->GetPossessor()) : nullptr;
+		const auto* const levelProgressionComponent = (possessor ? possessor : m_Parent)->GetComponent<LevelProgressionComponent>();
 		if (levelProgressionComponent) m_SpeedBoost = levelProgressionComponent->GetSpeedBase();
 	} else { // Used the last applied speedboost
 		m_SpeedBoost = m_ActiveSpeedBoosts.back();

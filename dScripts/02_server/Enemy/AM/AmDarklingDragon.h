@@ -44,5 +44,5 @@ public:
 	 * @param param2 Unused in this script.
 	 * @param param3 Unused in this script.
 	 */
-	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) override;
+	void OnFireEvent(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) override;
 };

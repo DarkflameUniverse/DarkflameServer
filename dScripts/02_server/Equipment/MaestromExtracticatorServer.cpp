@@ -5,6 +5,7 @@
 #include "MissionComponent.h"
 #include "eMissionTaskType.h"
 #include "RenderComponent.h"
+#include "Logger.h"
 
 void MaestromExtracticatorServer::OnStartup(Entity* self) {
 	float animTime = RenderComponent::PlayAnimation(self, failAnim);
@@ -14,18 +15,25 @@ void MaestromExtracticatorServer::OnStartup(Entity* self) {
 	self->AddTimer("RemoveSample", destroyAfterNoSampleTime);
 }
 
-void MaestromExtracticatorServer::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2, int32_t param3) {
+void MaestromExtracticatorServer::OnFireEventServerSide(Entity& self, Entity& player, const GameMessages::FireEventServerSide& event) {
+	auto* const sender = Game::entityManager->GetEntity(event.senderID);
 	if (sender == nullptr) return;
 
-	if (args == "attemptCollection") {
-		Entity* player = Game::entityManager->GetEntity(self->GetSpawnerID());
-		if (!player) return;
+	if (event.args == "attemptCollection") {
+		// The sender comes from the client and is about to be killed, so it has to be a sample
+		if (sender->GetLOT() != sampleLOT) {
+			LOG("Extracticator %llu was told to collect %llu (LOT %i), which is not a maelstrom sample", self.GetObjectID(), sender->GetObjectID(), sender->GetLOT());
+			return;
+		}
 
-		auto missionComponent = player->GetComponent<MissionComponent>();
+		Entity* owner = Game::entityManager->GetEntity(self.GetSpawnerID());
+		if (!owner) return;
+
+		auto missionComponent = owner->GetComponent<MissionComponent>();
 		if (missionComponent == nullptr) return;
 
-		missionComponent->Progress(eMissionTaskType::SMASH, 14718);
-		CollectSample(self, sender->GetObjectID());
+		missionComponent->Progress(eMissionTaskType::SMASH, sampleLOT);
+		CollectSample(&self, sender->GetObjectID());
 		sender->ScheduleKillAfterUpdate();
 	}
 }

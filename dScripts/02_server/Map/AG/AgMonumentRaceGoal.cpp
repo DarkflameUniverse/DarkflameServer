@@ -10,6 +10,6 @@ void AgMonumentRaceGoal::OnProximityUpdate(Entity* self, Entity* entering, std::
 	if (name == "RaceGoal" && entering && entering->IsPlayer() && status == "ENTER") {
 		auto managers = Game::entityManager->GetEntitiesInGroup("race_manager");
 		if (managers.empty() || !managers.at(0)) return;
-		managers.at(0)->OnFireEventServerSide(entering, "course_finish");
+		managers.at(0)->OnFireEvent(entering, "course_finish");
 	}
 }

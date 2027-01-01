@@ -49,7 +49,7 @@ void TeamContainer::HandleTeamInvite(Packet* packet) {
 		team = CreateTeam(playerID);
 	}
 
-	const auto& other = Game::playerContainer.GetPlayerData(invitedPlayer.GetAsString());
+	auto& other = Game::playerContainer.GetPlayerDataMutable(invitedPlayer.GetAsString());
 
 	if (!other) return;
 
@@ -64,6 +64,7 @@ void TeamContainer::HandleTeamInvite(Packet* packet) {
 		return;
 	}
 
+	other.pendingTeamInvites.insert(player.playerID);
 	SendTeamInvite(other, player);
 
 	LOG("Got team invite: %llu -> %s", playerID, invitedPlayer.GetAsString().c_str());
@@ -94,6 +95,15 @@ void TeamContainer::HandleTeamInviteResponse(Packet* packet) {
 	inStream.Read(leaderID);
 
 	LOG("Invite reponse received: %llu -> %llu (%d)", playerID, leaderID, declined);
+
+	auto& player = Game::playerContainer.GetPlayerDataMutable(playerID);
+	if (!player) return;
+
+	// Only an invite that was really sent can be answered, and only once
+	if (player.pendingTeamInvites.erase(leaderID) == 0) {
+		LOG("Player %llu answered a team invite that %llu never sent them", playerID, leaderID);
+		return;
+	}
 
 	if (declined) {
 		return;

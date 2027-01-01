@@ -61,7 +61,7 @@ void BasePropertyServer::OnStartup(Entity* self) {
 	SetGameVariables(self);
 }
 
-void BasePropertyServer::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1,
+void BasePropertyServer::OnFireEvent(Entity* self, Entity* sender, std::string args, int32_t param1,
 	int32_t param2, int32_t param3) {
 	if (args == CheckForPropertyOwnerEvent) {
 		if (!sender) return;
@@ -76,7 +76,7 @@ void BasePropertyServer::BasePlayerLoaded(Entity* self, Entity* player) {
 	auto rented = false;
 	auto propertyOwner = PropertyManagementComponent::Instance()->GetOwnerId();
 
-	self->OnFireEventServerSide(self, CheckForPropertyOwnerEvent);
+	self->OnFireEvent(self, CheckForPropertyOwnerEvent);
 
 	if (propertyOwner > 0) {
 		rented = true;

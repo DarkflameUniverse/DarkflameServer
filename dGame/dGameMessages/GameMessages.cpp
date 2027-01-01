@@ -16,7 +16,6 @@
 #include "ObjectIDManager.h"
 #include "CppScripts.h"
 #include "UserManager.h"
-#include "ZoneInstanceManager.h"
 #include "WorldPackets.h"
 #include "Item.h"
 #include "ZCompression.h"
@@ -67,7 +66,6 @@
 #include "QuickBuildComponent.h"
 #include "VendorComponent.h"
 #include "InventoryComponent.h"
-#include "RocketLaunchpadControlComponent.h"
 #include "PropertyEntranceComponent.h"
 #include "MovingPlatformComponent.h"
 #include "PetComponent.h"
@@ -153,6 +151,24 @@ namespace {
 		} else {
 			LOG("ERROR: Failed to save pre-split lxfml that produced an invalid model to %s", badLxfmlPath.string().c_str());
 		}
+	}
+
+	/**
+	 * Checks if a message was sent by the owner of the property in this world, and logs it if it wasn't.
+	 * @param sysAddr The address of the client that sent the message
+	 * @param action The name of the message, for the log
+	 * @return true if this world has a property and the sender owns it
+	 */
+	[[nodiscard]] bool IsSentByPropertyOwner(const SystemAddress& sysAddr, const char* const action) {
+		const auto* const property = PropertyManagementComponent::Instance();
+		if (!property) return false;
+
+		const auto* const sender = PlayerManager::GetPlayer(sysAddr);
+		const auto senderId = sender ? sender->GetObjectID() : LWOOBJID_EMPTY;
+		if (senderId != LWOOBJID_EMPTY && senderId == property->GetOwnerId()) return true;
+
+		LOG("Player %llu at (%s) sent %s on a property they do not own", senderId, sysAddr.ToString(), action);
+		return false;
 	}
 }
 
@@ -2134,6 +2150,8 @@ void GameMessages::SendUGCEquipPostDeleteBasedOnEditMode(LWOOBJID objectId, cons
 }
 
 void GameMessages::HandleSetPropertyAccess(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
+	if (!IsSentByPropertyOwner(sysAddr, "SetPropertyAccess")) return;
+
 	uint8_t accessType{};
 	int32_t renew{};
 
@@ -2146,8 +2164,6 @@ void GameMessages::HandleSetPropertyAccess(RakNet::BitStream& inStream, Entity* 
 	if (renewIsDefault != 0) inStream.Read(renew);
 
 	LOG("Set privacy option to: %i", accessType);
-
-	if (PropertyManagementComponent::Instance() == nullptr) return;
 
 	PropertyManagementComponent::Instance()->SetPrivacyOption(static_cast<PropertyPrivacyOption>(accessType));
 }
@@ -2179,7 +2195,7 @@ void GameMessages::HandleUnUseModel(RakNet::BitStream& inStream, Entity* entity,
 }
 
 void GameMessages::HandleUpdatePropertyOrModelForFilterCheck(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	if (!PropertyManagementComponent::Instance()) return;
+	if (!IsSentByPropertyOwner(sysAddr, "UpdatePropertyOrModelForFilterCheck")) return;
 
 	bool isProperty{};
 	LWOOBJID objectId{};
@@ -2214,6 +2230,14 @@ void GameMessages::HandleUpdatePropertyOrModelForFilterCheck(RakNet::BitStream& 
 	// A model's name and description (the property editor's model info window,
 	// LWOPropertyEditorComponent::OnUpdateModelDescription 0x00cc42e0) aren't stored yet; they must not rename the property
 	if (!isProperty) return;
+
+	// The most characters the client lets a player enter
+	constexpr size_t maxNameLength = 24;
+	constexpr size_t maxDescriptionLength = 160;
+	if (name.size() > maxNameLength || description.size() > maxDescriptionLength) {
+		LOG("Player at (%s) sent a property name of %zu and description of %zu characters. Ignoring.", sysAddr.ToString(), name.size(), description.size());
+		return;
+	}
 
 	PropertyManagementComponent::Instance()->UpdatePropertyDetails(GeneralUtils::UTF16ToWTF8(name), GeneralUtils::UTF16ToWTF8(description));
 }
@@ -2354,7 +2378,7 @@ void GameMessages::HandleStartBuildingWithItem(RakNet::BitStream& inStream, Enti
 }
 
 void GameMessages::HandlePropertyEditorBegin(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	if (!PropertyManagementComponent::Instance()) return;
+	if (!IsSentByPropertyOwner(sysAddr, "PropertyEditorBegin")) return;
 
 	PropertyManagementComponent::Instance()->OnStartBuilding();
 
@@ -2362,7 +2386,7 @@ void GameMessages::HandlePropertyEditorBegin(RakNet::BitStream& inStream, Entity
 }
 
 void GameMessages::HandlePropertyEditorEnd(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	if (!PropertyManagementComponent::Instance()) return;
+	if (!IsSentByPropertyOwner(sysAddr, "PropertyEditorEnd")) return;
 
 	PropertyManagementComponent::Instance()->OnFinishBuilding();
 
@@ -2386,7 +2410,7 @@ void GameMessages::HandlePropertyModelEquipped(RakNet::BitStream& inStream, Enti
 }
 
 void GameMessages::HandlePlacePropertyModel(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	if (!PropertyManagementComponent::Instance()) return;
+	if (!IsSentByPropertyOwner(sysAddr, "PlacePropertyModel")) return;
 
 	LWOOBJID model;
 
@@ -2396,7 +2420,7 @@ void GameMessages::HandlePlacePropertyModel(RakNet::BitStream& inStream, Entity*
 }
 
 void GameMessages::HandleUpdatePropertyModel(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	if (!PropertyManagementComponent::Instance()) return;
+	if (!IsSentByPropertyOwner(sysAddr, "UpdateModelFromClient")) return;
 
 	LWOOBJID model;
 	NiPoint3 position;
@@ -2415,7 +2439,7 @@ void GameMessages::HandleUpdatePropertyModel(RakNet::BitStream& inStream, Entity
 }
 
 void GameMessages::HandleDeletePropertyModel(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	if (!PropertyManagementComponent::Instance()) return;
+	if (!IsSentByPropertyOwner(sysAddr, "DeleteModelFromClient")) return;
 
 	LWOOBJID model = LWOOBJID_EMPTY;
 	int deleteReason = 0;
@@ -3493,18 +3517,10 @@ void GameMessages::HandleClientTradeUpdate(RakNet::BitStream& inStream, Entity* 
 		}
 		bool hasLdfSize{};
 		inStream.Read(hasLdfSize);
-		if (hasLdfSize) // No
-		{
+		if (hasLdfSize) {
+			// The size covers the whole config, including its compression header
 			inStream.Read(ldfSize);
-			bool compressed{};
-			inStream.Read(compressed);
-			if (compressed) {
-				uint32_t ldfCompressedSize = 0;
-				inStream.Read(ldfCompressedSize);
-				inStream.IgnoreBytes(ldfCompressedSize);
-			} else {
-				inStream.IgnoreBytes(ldfSize);
-			}
+			inStream.IgnoreBytes(ldfSize);
 		}
 		inStream.Read(unknown4);
 
@@ -3515,7 +3531,12 @@ void GameMessages::HandleClientTradeUpdate(RakNet::BitStream& inStream, Entity* 
 
 	trade->SetCoins(entity->GetObjectID(), currency);
 	trade->SetItems(entity->GetObjectID(), items);
-	trade->SendUpdateToOther(entity->GetObjectID());
+
+	// The other player still sees the previous offer if this one couldn't be shown, so don't let them accept it
+	if (!trade->SendUpdateToOther(entity->GetObjectID())) {
+		LOG("Player %llu at (%s) offered something in a trade that they can't give, canceling the trade", entity->GetObjectID(), sysAddr.ToString());
+		TradingManager::Instance()->CancelTrade(LWOOBJID_EMPTY, trade->GetTradeId());
+	}
 }
 
 //Pets:
@@ -3865,12 +3886,17 @@ void GameMessages::HandleNotifyTamingBuildSuccess(RakNet::BitStream& inStream, E
 }
 
 void GameMessages::HandleRequestSetPetName(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	uint32_t nameLength;
+	// The most characters the client lets a player enter
+	constexpr uint32_t maxNameLength = 24;
+	uint32_t nameLength{};
 	std::u16string name;
 
 	inStream.Read(nameLength);
 
-	if (nameLength > MAX_MESSAGE_LENGTH) return;
+	if (nameLength > maxNameLength) {
+		LOG("Player %llu at (%s) sent a pet name of %u characters. Ignoring.", entity->GetObjectID(), sysAddr.ToString(), nameLength);
+		return;
+	}
 	for (size_t i = 0; i < nameLength; i++) {
 		char16_t character;
 		inStream.Read(character);
@@ -4433,7 +4459,7 @@ void GameMessages::HandleVehicleNotifyHitImaginationServer(RakNet::BitStream& in
 		characterComponent->UpdatePlayerStatistic(RacingImaginationPowerUpsCollected);
 	}
 
-	pickup->OnFireEventServerSide(entity, "powerup");
+	pickup->OnFireEvent(entity, "powerup");
 
 	pickup->Kill(entity);
 }
@@ -4903,6 +4929,14 @@ void GameMessages::HandleBuyFromVendor(RakNet::BitStream& inStream, Entity* enti
 	Entity* player = Game::entityManager->GetEntity(user->GetLoggedInChar());
 	if (!player) return;
 
+	// The most the client lets a player buy at once. Property vendors don't use the count.
+	constexpr int32_t maxPurchaseCount = 999;
+	if ((count < 1 || count > maxPurchaseCount) && !entity->HasComponent(eReplicaComponentType::PROPERTY_VENDOR)) {
+		LOG("Player %llu at (%s) tried to buy %i of item %i at once. Ignoring.", player->GetObjectID(), sysAddr.ToString(), count, item);
+		SendVendorTransactionResult(player, sysAddr, eVendorTransactionResult::PURCHASE_FAIL);
+		return;
+	}
+
 	// handle buying normal items
 	auto* vendorComponent = entity->GetComponent<VendorComponent>();
 	if (vendorComponent) {
@@ -5067,98 +5101,6 @@ void GameMessages::HandleParseChatMessage(RakNet::BitStream& inStream, Entity* e
 	if (!wsString.empty() && wsString[0] == L'/') {
 		SlashCommandHandler::HandleChatCommand(wsString, entity, sysAddr);
 	}
-}
-
-void GameMessages::HandleFireEventServerSide(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
-	uint32_t argsLength{};
-	std::u16string args{};
-	bool param1IsDefault{};
-	int param1 = -1;
-	bool param2IsDefault{};
-	int param2 = -1;
-	bool param3IsDefault{};
-	int param3 = -1;
-	LWOOBJID senderID{};
-
-	inStream.Read(argsLength);
-	if (argsLength > MAX_MESSAGE_LENGTH) return;
-	for (uint32_t i = 0; i < argsLength; ++i) {
-		uint16_t character;
-		inStream.Read(character);
-		args.push_back(character);
-	}
-	inStream.Read(param1IsDefault);
-	if (param1IsDefault) inStream.Read(param1);
-	inStream.Read(param2IsDefault);
-	if (param2IsDefault) inStream.Read(param2);
-	inStream.Read(param3IsDefault);
-	if (param3IsDefault) inStream.Read(param3);
-	inStream.Read(senderID);
-
-	auto* sender = Game::entityManager->GetEntity(senderID);
-	auto* player = PlayerManager::GetPlayer(sysAddr);
-
-	if (!player) {
-		return;
-	}
-
-	// This should probably get it's own "ServerEvents" system or something at some point
-	if (args == u"ZonePlayer") {
-		// Should probably check to make sure they're using a launcher at some point before someone makes a hack that lets you testmap
-
-		LWOCLONEID cloneId = 0;
-		LWOMAPID mapId = 0;
-
-		auto* rocketPad = entity->GetComponent<RocketLaunchpadControlComponent>();
-
-		if (rocketPad == nullptr) return;
-
-		cloneId = rocketPad->GetSelectedCloneId(player->GetObjectID());
-
-		if (param2) {
-			mapId = rocketPad->GetDefaultZone();
-		} else {
-			mapId = param3;
-		}
-
-		if (mapId == 0) {
-			mapId = rocketPad->GetSelectedMapId(player->GetObjectID());
-		}
-
-		if (mapId == 0) {
-			mapId = Game::zoneManager->GetZoneID().GetMapID(); // Fallback to sending the player back to the same zone.
-		}
-
-		LOG("Player %llu has requested zone transfer to (%i, %i).", sender ? sender->GetObjectID() : LWOOBJID_EMPTY, static_cast<int>(mapId), static_cast<int>(cloneId));
-
-		if (mapId <= 0) {
-			return;
-		}
-
-		const auto playerID = player->GetObjectID();
-		ZoneInstanceManager::Instance()->RequestZoneTransfer(Game::server, mapId, cloneId, false, [playerID, sysAddr](bool mythranShift, uint32_t zoneID, uint32_t zoneInstance, uint32_t zoneClone, std::string serverIP, uint16_t serverPort) {
-			// The player may have been freed by a disconnect while waiting on master, so look them up again.
-			auto* const player = PlayerManager::GetPlayer(playerID);
-			auto* const character = player ? player->GetCharacter() : nullptr;
-			LOG("Transferring %s to Zone %i (Instance %i | Clone %i | Mythran Shift: %s) with IP %s and Port %i", character ? character->GetName().c_str() : sysAddr.ToString(), zoneID, zoneInstance, zoneClone, mythranShift == true ? "true" : "false", serverIP.c_str(), serverPort);
-
-			if (character) {
-				auto* characterComponent = player->GetComponent<CharacterComponent>();
-				if (characterComponent) {
-					characterComponent->AddVisitedLevel(LWOZONEID(zoneID, LWOINSTANCEID_INVALID, zoneClone));
-				}
-
-				character->SetZoneID(zoneID);
-				character->SetZoneInstance(zoneInstance);
-				character->SetZoneClone(zoneClone);
-			}
-
-			WorldPackets::SendTransferToWorld(sysAddr, serverIP, serverPort, mythranShift);
-			return;
-			});
-	}
-
-	entity->OnFireEventServerSide(sender, GeneralUtils::UTF16ToWTF8(args), param1, param2, param3);
 }
 
 void GameMessages::HandleRequestPlatformResync(RakNet::BitStream& inStream, Entity* entity, const SystemAddress& sysAddr) {
@@ -6118,24 +6060,35 @@ void GameMessages::HandleReportBug(RakNet::BitStream& inStream, Entity* entity) 
 	//Definitely not stolen from autogenerated code, no sir:
 	IBugReports::Info reportInfo;
 
+	// Each field is stored in a column of 65535 bytes, which MySQL throws for if it doesn't fit. A character takes 3 bytes at most.
+	constexpr uint32_t maxFieldLength = 20'000;
+
 	//Reading:
 	uint32_t messageLength;
 	inStream.Read(messageLength);
 
-	if (messageLength > MAX_MESSAGE_LENGTH) return;
-
-	for (uint32_t i = 0; i < (messageLength); ++i) {
-		uint16_t character;
-		inStream.Read(character);
-		reportInfo.body.push_back(static_cast<char>(character));
+	if (messageLength > maxFieldLength) {
+		LOG("Player %llu sent a bug report with a body of %u characters. Ignoring.", entity->GetObjectID(), messageLength);
+		return;
 	}
+
+	std::u16string body;
+	for (uint32_t i = 0; i < (messageLength); ++i) {
+		uint16_t character{};
+		inStream.Read(character);
+		body.push_back(character);
+	}
+	reportInfo.body = GeneralUtils::UTF16ToWTF8(body);
 
 	auto character = entity->GetCharacter();
 	if (character) reportInfo.characterId = character->GetID();
 
 	uint32_t clientVersionLength;
 	inStream.Read(clientVersionLength);
-	if (clientVersionLength > MAX_MESSAGE_LENGTH) return;
+	if (clientVersionLength > maxFieldLength) {
+		LOG("Player %llu sent a bug report with a client version of %u characters. Ignoring.", entity->GetObjectID(), clientVersionLength);
+		return;
+	}
 	for (unsigned int k = 0; k < clientVersionLength; k++) {
 		unsigned char character;
 		inStream.Read(character);
@@ -6144,7 +6097,10 @@ void GameMessages::HandleReportBug(RakNet::BitStream& inStream, Entity* entity) 
 
 	uint32_t nOtherPlayerIDLength;
 	inStream.Read(nOtherPlayerIDLength);
-	if (nOtherPlayerIDLength > MAX_MESSAGE_LENGTH) return;
+	if (nOtherPlayerIDLength > maxFieldLength) {
+		LOG("Player %llu sent a bug report with an other player ID of %u characters. Ignoring.", entity->GetObjectID(), nOtherPlayerIDLength);
+		return;
+	}
 	for (unsigned int k = 0; k < nOtherPlayerIDLength; k++) {
 		unsigned char character;
 		inStream.Read(character);
@@ -6153,7 +6109,10 @@ void GameMessages::HandleReportBug(RakNet::BitStream& inStream, Entity* entity) 
 
 	uint32_t selectionLength;
 	inStream.Read(selectionLength);
-	if (selectionLength > MAX_MESSAGE_LENGTH) return;
+	if (selectionLength > maxFieldLength) {
+		LOG("Player %llu sent a bug report with a selection of %u characters. Ignoring.", entity->GetObjectID(), selectionLength);
+		return;
+	}
 	for (unsigned int k = 0; k < selectionLength; k++) {
 		unsigned char character;
 		inStream.Read(character);
@@ -6814,5 +6773,41 @@ namespace GameMessages {
 		}
 
 		choiceBuild->OnSelectionConfirmed(*sender, index);
+	}
+
+	bool FireEventServerSide::Deserialize(RakNet::BitStream& stream) {
+		uint32_t argsLength{};
+		if (!stream.Read(argsLength) || argsLength > MAX_MESSAGE_LENGTH) return false;
+
+		std::u16string eventArgs{};
+		for (uint32_t i = 0; i < argsLength; i++) {
+			uint16_t character{};
+			if (!stream.Read(character)) return false;
+			eventArgs.push_back(character);
+		}
+		args = GeneralUtils::UTF16ToWTF8(eventArgs);
+
+		// The parameters are only sent when they aren't the default of -1
+		for (auto* const param : { &param1, &param2, &param3 }) {
+			bool isSent{};
+			if (!stream.Read(isSent)) return false;
+			if (isSent && !stream.Read(*param)) return false;
+		}
+
+		return stream.Read(senderID);
+	}
+
+	void FireEventServerSide::Handle(Entity& entity, const SystemAddress& sysAddr) {
+		auto* const player = PlayerManager::GetPlayer(sysAddr);
+		if (!player) return;
+
+		// The sender is the player or an object, but never someone else
+		const auto* const sender = Game::entityManager->GetEntity(senderID);
+		if (sender && sender->IsPlayer() && sender != player) {
+			LOG("Player %llu at (%s) tried to fire server event %s as player %llu", player->GetObjectID(), sysAddr.ToString(), args.c_str(), senderID);
+			return;
+		}
+
+		entity.OnFireEventServerSide(*player, *this);
 	}
 }

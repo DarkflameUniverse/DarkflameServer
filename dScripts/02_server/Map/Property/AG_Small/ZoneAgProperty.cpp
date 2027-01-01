@@ -380,7 +380,7 @@ void ZoneAgProperty::RemovePlayerRef(Entity* self) {
 	// TODO: Destroy stuff
 }
 
-void ZoneAgProperty::BaseOnFireEventServerSide(Entity* self, Entity* sender, std::string args) {
+void ZoneAgProperty::BaseOnFireEvent(Entity* self, Entity* sender, std::string args) {
 	if (args == "propertyRented") {
 		const auto playerId = self->GetVar<LWOOBJID>(u"playerID");
 		auto* player = Game::entityManager->GetEntity(playerId);

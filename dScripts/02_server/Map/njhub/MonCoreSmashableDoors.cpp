@@ -16,6 +16,6 @@ void MonCoreSmashableDoors::OnDie(Entity* self, Entity* killer) {
 	}
 
 	for (auto trigger : triggers) {
-		trigger->OnFireEventServerSide(self, "DoorSmashed");
+		trigger->OnFireEvent(self, "DoorSmashed");
 	}
 }

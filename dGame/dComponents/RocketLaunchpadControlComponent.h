@@ -38,6 +38,13 @@ public:
 	void OnUse(Entity* originator) override;
 
 	/**
+	 * Handles the client asking to change zones, which it does once the launch started by Launch has played
+	 * @param player the player whose client fired the event
+	 * @param event the event the client fired
+	 */
+	void OnFireEventServerSide(Entity& player, const GameMessages::FireEventServerSide& event);
+
+	/**
 	 * Currently unused
 	 */
 	void OnProximityUpdate(Entity* entering, std::string name, std::string status);
@@ -91,12 +98,12 @@ private:
 	/**
 	 * The map that the launchpad goes to
 	 */
-	LWOMAPID m_TargetZone;
+	LWOMAPID m_TargetZone{};
 
 	/**
 	 * Currently unused
 	 */
-	LWOMAPID m_DefaultZone;
+	LWOMAPID m_DefaultZone{};
 
 	/**
 	 * The clone IDs selected for each player to go to (for properies)
@@ -121,7 +128,7 @@ private:
 	/**
 	 * Some precondition that needs to be met to trigger the alternative landing scene
 	 */
-	PreconditionExpression* m_AltPrecondition;
+	PreconditionExpression* m_AltPrecondition{};
 
 	/**
 	 * Notifies the master server to prepare some world for a player to be able to travel to it

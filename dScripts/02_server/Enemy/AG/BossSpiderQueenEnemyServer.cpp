@@ -94,7 +94,7 @@ void BossSpiderQueenEnemyServer::OnDie(Entity* self, Entity* killer) {
 	Game::entityManager->SerializeEntity(self);
 	ToggleAttacking(*self, false);
 
-	controller->OnFireEventServerSide(self, "ClearProperty");
+	controller->OnFireEvent(self, "ClearProperty");
 }
 
 void BossSpiderQueenEnemyServer::WithdrawSpider(Entity* self, const bool withdraw) {
@@ -233,7 +233,7 @@ void BossSpiderQueenEnemyServer::SpiderWaveManager(Entity* self) {
 				}
 
 				// Prep the selected spider egg
-				eggEntity->OnFireEventServerSide(self, "prepEgg");
+				eggEntity->OnFireEvent(self, "prepEgg");
 
 				// Add the prepped egg to our hatchList
 				hatchList.push_back(eggEntity->GetObjectID());
@@ -265,7 +265,7 @@ void BossSpiderQueenEnemyServer::SpiderWaveManager(Entity* self) {
 				continue;
 			}
 
-			eggEntity->OnFireEventServerSide(self, "hatchEgg");
+			eggEntity->OnFireEvent(self, "hatchEgg");
 
 			auto time = PlayAnimAndReturnTime(self, spiderWithdrawIdle);
 			combat->SetStunImmune(false);
@@ -575,7 +575,7 @@ void BossSpiderQueenEnemyServer::OnTimerDone(Entity* self, const std::string tim
 		Game::entityManager->SerializeEntity(self);
 
 	} else if (timerName == "Clear") {
-		Game::entityManager->FireEventServerSide(self, "ClearProperty");
+		Game::entityManager->FireEvent(self, "ClearProperty");
 		self->CancelAllTimers();
 	} else if (timerName == "UnlockSpecials") {
 		//We no longer need to lock specials

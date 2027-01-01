@@ -235,7 +235,7 @@ void Character::SetBuildMode(bool buildMode) {
 
 	auto* controller = Game::zoneManager->GetZoneControlObject();
 
-	controller->OnFireEventServerSide(m_OurEntity, buildMode ? "OnBuildModeEnter" : "OnBuildModeLeave");
+	controller->OnFireEvent(m_OurEntity, buildMode ? "OnBuildModeEnter" : "OnBuildModeLeave");
 }
 
 void Character::SaveXMLToDatabase() {

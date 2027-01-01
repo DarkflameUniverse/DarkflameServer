@@ -17,11 +17,11 @@ public:
 	void OnZonePropertyModelEquipped(Entity* self) override;
 	void OnZonePropertyEditEnd(Entity* self) override;
 	void OnPlayerExit(Entity* self);
-	void OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
+	void OnFireEvent(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
 		int32_t param3) override {
-		BaseOnFireEventServerSide(self, sender, args);
+		BaseOnFireEvent(self, sender, args);
 	}
-	virtual void BaseOnFireEventServerSide(Entity* self, Entity* sender, std::string args);
+	virtual void BaseOnFireEvent(Entity* self, Entity* sender, std::string args);
 	void OnTimerDone(Entity* self, std::string timerName) override;
 
 	void BaseTimerDone(Entity* self, const std::string& timerName) override;

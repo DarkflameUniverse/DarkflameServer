@@ -217,7 +217,7 @@ void BaseWavesServer::OnActivityTimerDone(Entity* self, const std::string& name)
 		GameOver(self, true);
 	} else if (name == CinematicDoneTimer) {
 		for (auto* boss : Game::entityManager->GetEntitiesInGroup("boss")) {
-			boss->OnFireEventServerSide(self, "startAI");
+			boss->OnFireEvent(self, "startAI");
 		}
 	}
 }

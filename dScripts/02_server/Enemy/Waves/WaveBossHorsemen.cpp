@@ -21,7 +21,7 @@ void WaveBossHorsemen::OnStartup(Entity* self) {
 }
 
 void
-WaveBossHorsemen::OnFireEventServerSide(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
+WaveBossHorsemen::OnFireEvent(Entity* self, Entity* sender, std::string args, int32_t param1, int32_t param2,
 	int32_t param3) {
 	if (args == "startAI") {
 		auto* combatAIComponent = self->GetComponent<BaseCombatAIComponent>();

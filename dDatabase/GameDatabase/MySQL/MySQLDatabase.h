@@ -5,6 +5,7 @@
 #include <memory>
 
 #include "GameDatabase.h"
+#include "GeneralUtils.h"
 
 typedef std::unique_ptr<sql::PreparedStatement>& UniquePreppedStmtRef;
 typedef std::unique_ptr<sql::ResultSet> UniqueResultSet;
@@ -184,23 +185,23 @@ private:
 };
 
 // Below are each of the definitions of SetParam for each supported type.
+// MySQL throws on text that isn't valid UTF-8, and text can come from a client, so all of it is made valid here.
 
 template<>
 inline void SetParam(UniquePreppedStmtRef stmt, const int index, const std::string_view param) {
-	LOG_DEBUG("%s", param.data());
-	stmt->setString(index, param.data());
+	const auto validParam = GeneralUtils::ToValidUTF8(param);
+	LOG_DEBUG("%s", validParam.c_str());
+	stmt->setString(index, validParam.c_str());
 }
 
 template<>
 inline void SetParam(UniquePreppedStmtRef stmt, const int index, const char* param) {
-	LOG_DEBUG("%s", param);
-	stmt->setString(index, param);
+	SetParam(stmt, index, std::string_view(param));
 }
 
 template<>
 inline void SetParam(UniquePreppedStmtRef stmt, const int index, const std::string param) {
-	LOG_DEBUG("%s", param.c_str());
-	stmt->setString(index, param.c_str());
+	SetParam(stmt, index, std::string_view(param));
 }
 
 template<>

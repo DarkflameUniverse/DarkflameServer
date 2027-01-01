@@ -17,7 +17,7 @@ void GfApeSmashingQB::OnTimerDone(Entity* self, std::string timerName) {
 void GfApeSmashingQB::OnQuickBuildComplete(Entity* self, Entity* target) {
 	auto* ape = Game::entityManager->GetEntity(self->GetVar<LWOOBJID>(u"ape"));
 	if (ape != nullptr) {
-		ape->OnFireEventServerSide(target, "rebuildDone");
+		ape->OnFireEvent(target, "rebuildDone");
 		RenderComponent::PlayAnimation(self, u"smash", 1.7f);
 		self->AddTimer("anchorBreakTime", 1.0f);
 	}

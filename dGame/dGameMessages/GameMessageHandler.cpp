@@ -50,6 +50,7 @@ namespace {
 		{ SHOOTING_GALLERY_FIRE, []() { return std::make_unique<ShootingGalleryFire>(); } },
 		{ PICKUP_ITEM, []() { return std::make_unique<PickupItem>(); } },
 		{ CHOICE_BUILD_SELECTION_CONFIRMED, []() { return std::make_unique<ChoiceBuildSelectionConfirmed>(); } },
+		{ FIRE_EVENT_SERVER_SIDE, []() { return std::make_unique<FireEventServerSide>(); } },
 	};
 };
 
@@ -253,11 +254,6 @@ void GameMessageHandler::HandleMessage(RakNet::BitStream& inStream, const System
 
 	case MessageType::Game::REQUEST_PLATFORM_RESYNC: {
 		GameMessages::HandleRequestPlatformResync(inStream, entity, sysAddr);
-		break;
-	}
-
-	case MessageType::Game::FIRE_EVENT_SERVER_SIDE: {
-		GameMessages::HandleFireEventServerSide(inStream, entity, sysAddr);
 		break;
 	}
 

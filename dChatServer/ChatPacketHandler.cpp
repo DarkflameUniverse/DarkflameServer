@@ -223,6 +223,8 @@ void ChatPacketHandler::HandleFriendRequest(Packet* packet) {
 			SendFriendResponse(requestor, requestee, eAddFriendResponseType::YOURFRIENDSLISTFULL, false);
 		} else {
 			// Do not send this if we are requesting to be a best friend.
+			// requestee is a copy, so the request has to be stored on the real data
+			Game::playerContainer.GetPlayerDataMutable(requestee.playerID).pendingFriendRequests.insert(requestor.playerID);
 			SendFriendRequest(requestee, requestor);
 		}
 	}
@@ -244,6 +246,12 @@ void ChatPacketHandler::HandleFriendResponse(Packet* packet) {
 	auto& requestor = Game::playerContainer.GetPlayerDataMutable(playerID);
 	auto& requestee = Game::playerContainer.GetPlayerDataMutable(friendName.GetAsString());
 	if (!requestor || !requestee) return;
+
+	// Only a request that was really sent can be answered, and only once
+	if (requestor.pendingFriendRequests.erase(requestee.playerID) == 0) {
+		LOG("Player %llu answered a friend request that %llu never sent them", requestor.playerID, requestee.playerID);
+		return;
+	}
 
 	eAddFriendResponseType serverResponseCode{};
 	uint8_t isAlreadyBestFriends = 0U;

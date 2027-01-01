@@ -82,8 +82,8 @@ bool GeneralUtils::details::_NextUTF8Char(std::string_view& slice, uint32_t& out
 			out = static_cast<uint32_t>(first & 0x7F);
 			slice.remove_prefix(1);
 			return true;
-		} else if (first < 0xC0) {
-			// middle byte, not valid at start, fall through
+		} else if (first < 0xC2) {
+			// middle byte or the start of an overlong 1 byte character, not valid at start, fall through
 		} else if (first < 0xE0) { // two byte character
 			if (rem > 1) {
 				const uint8_t second = bytes[1];
@@ -102,8 +102,10 @@ bool GeneralUtils::details::_NextUTF8Char(std::string_view& slice, uint32_t& out
 					out = (static_cast<uint32_t>(first & 0x0F) << 12)
 						+ (static_cast<uint32_t>(second & 0x3F) << 6)
 						+ static_cast<uint32_t>(third & 0x3F);
-					slice.remove_prefix(3);
-					return true;
+					if (out >= 0x800) { // Anything lower is overlong
+						slice.remove_prefix(3);
+						return true;
+					}
 				}
 			}
 		} else if (first < 0xF8) { // four byte character
@@ -116,8 +118,10 @@ bool GeneralUtils::details::_NextUTF8Char(std::string_view& slice, uint32_t& out
 						+ (static_cast<uint32_t>(second & 0x3F) << 12)
 						+ (static_cast<uint32_t>(third & 0x3F) << 6)
 						+ static_cast<uint32_t>(fourth & 0x3F);
-					slice.remove_prefix(4);
-					return true;
+					if (out >= 0x10000) { // Anything lower is overlong
+						slice.remove_prefix(4);
+						return true;
+					}
 				}
 			}
 		}
@@ -221,6 +225,19 @@ std::string GeneralUtils::UTF16ToWTF8(const std::u16string_view string, const si
 		} else {
 			PushUTF8CodePoint(ret, u);
 		}
+	}
+
+	return ret;
+}
+
+std::string GeneralUtils::ToValidUTF8(std::string_view string) {
+	std::string ret;
+	ret.reserve(string.size());
+
+	uint32_t c{};
+	while (details::_NextUTF8Char(string, c)) {
+		const bool isSurrogate = 0xD800 <= c && c <= 0xDFFF;
+		PushUTF8CodePoint(ret, isSurrogate || c > 0x10FFFF ? REPLACEMENT_CHARACTER : static_cast<char32_t>(c));
 	}
 
 	return ret;
