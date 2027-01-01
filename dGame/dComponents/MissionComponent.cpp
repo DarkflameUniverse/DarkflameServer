@@ -580,42 +580,40 @@ void PushMissions(const std::map<uint32_t, Mission*>& missions, AMFArrayValue& V
 			ss << "Mission ID: " << id;
 			V.PushDebug(ss.str());
 		} else if (!verbose) {
-			ss << "%[Missions_" << id << "_name]" << ", Mission ID";
-			V.PushDebug<AMFIntValue>(ss.str()) = id;
+			ss << "%[Missions_" << id << "_name]" << ", Mission ID: " << id;
+			V.PushDebug(ss.str());
 		} else {
 			ss << "%[Missions_" << id << "_name]" << ", Mission ID: " << id;
 			auto& missionV = V.PushDebug(ss.str());
 			auto& missionInformation = missionV.PushDebug("Mission Information");
-
-			if (mission->IsComplete()) {
-				missionInformation.PushDebug<AMFStringValue>("Time mission last completed") = std::to_string(mission->GetTimestamp());
-				missionInformation.PushDebug<AMFIntValue>("Number of times completed") = mission->GetCompletions();
-			}
+			const bool isComplete = mission->IsComplete();
 			// Expensive to network this especially when its read from the client anyways
 			// missionInformation.PushDebug("Description").PushDebug("None");
 			// missionInformation.PushDebug("Text").PushDebug("None");
 
-			auto& statusInfo = missionInformation.PushDebug("Mission statuses for local player");
+			auto& statusInfo = missionInformation.PushDebug(isComplete ? "Mission status for local player" : "Mission statuses for local player");
 			if (mission->IsAvalible()) statusInfo.PushDebug("Available");
 			if (mission->IsActive()) statusInfo.PushDebug("Active");
-			if (mission->IsReadyToComplete()) statusInfo.PushDebug("Ready To Complete");
-			if (mission->IsComplete()) statusInfo.PushDebug("Completed");
+			if (mission->IsReadyToComplete()) statusInfo.PushDebug("ReadyToComplete");
+			if (isComplete) statusInfo.PushDebug("Completed");
 			if (mission->IsFailed()) statusInfo.PushDebug("Failed");
 			const auto& clientInfo = mission->GetClientInfo();
 
-			statusInfo.PushDebug<AMFBoolValue>("Is an achievement mission") = mission->IsAchievement();
-			statusInfo.PushDebug<AMFBoolValue>("Is an timed mission") = clientInfo.time_limit > 0;
-			auto& taskInfo = statusInfo.PushDebug("Task Info");
-			taskInfo.PushDebug<AMFIntValue>("Number of tasks in this mission") = mission->GetTasks().size();
-			int32_t i = 0;
-			for (const auto* task : mission->GetTasks()) {
-				auto& thisTask = taskInfo.PushDebug("Task " + std::to_string(i));
-				// Expensive to network this especially when its read from the client anyways
-				// thisTask.PushDebug("Description").PushDebug("%[MissionTasks_" + taskUidStr + "_description]");
-				thisTask.PushDebug<AMFIntValue>("Number done") = std::min(task->GetProgress(), static_cast<uint32_t>(task->GetClientInfo().targetValue));
-				thisTask.PushDebug<AMFIntValue>("Number total needed") = task->GetClientInfo().targetValue;
-				thisTask.PushDebug<AMFIntValue>("Task Type") = task->GetClientInfo().taskType;
-				i++;
+			missionInformation.PushDebug<AMFBoolValue>("Is an achievement mission") = mission->IsAchievement();
+			missionInformation.PushDebug<AMFBoolValue>("Is a timed mission") = clientInfo.time_limit > 0;
+			missionInformation.PushDebug<AMFIntValue>("Number of tasks in this mission") = mission->GetTasks().size();
+			if (!mission->GetTasks().empty()) {
+				auto& taskInfo = missionInformation.PushDebug("Task Info");
+				int32_t i = 0;
+				for (const auto* task : mission->GetTasks()) {
+					auto& thisTask = taskInfo.PushDebug("Task " + std::to_string(i));
+					// Expensive to network this especially when its read from the client anyways
+					// thisTask.PushDebug("Description").PushDebug("%[MissionTasks_" + taskUidStr + "_description]");
+					thisTask.PushDebug<AMFIntValue>("Number done") = std::min(task->GetProgress(), static_cast<uint32_t>(task->GetClientInfo().targetValue));
+					thisTask.PushDebug<AMFIntValue>("Number total needed") = task->GetClientInfo().targetValue;
+					thisTask.PushDebug<AMFIntValue>("Task Type") = task->GetClientInfo().taskType;
+					i++;
+				}
 			}
 
 
@@ -627,26 +625,31 @@ void PushMissions(const std::map<uint32_t, Mission*>& missions, AMFArrayValue& V
 			// chatText.PushDebug("Complete Text").PushDebug("%[MissionText_" + idStr + "_chat_state_4]");
 
 			if (clientInfo.time_limit > 0) {
-				missionInformation.PushDebug<AMFIntValue>("Time Limit") = clientInfo.time_limit;
-				missionInformation.PushDebug<AMFDoubleValue>("Time Remaining") = 0;
+				missionV.PushDebug<AMFIntValue>("Time Limit") = clientInfo.time_limit;
+				if (!isComplete) missionV.PushDebug<AMFDoubleValue>("Time Remaining") = 0;
 			}
 
 			if (clientInfo.offer_objectID != -1) {
-				missionInformation.PushDebug<AMFIntValue>("Offer Object LOT") = clientInfo.offer_objectID;
+				missionV.PushDebug<AMFIntValue>("Offer Object LOT") = clientInfo.offer_objectID;
 			}
 
 			if (clientInfo.target_objectID != -1) {
-				missionInformation.PushDebug<AMFIntValue>("Complete Object LOT") = clientInfo.target_objectID;
+				missionV.PushDebug<AMFIntValue>("Complete Object LOT") = clientInfo.target_objectID;
 			}
 
 			if (!clientInfo.prereqMissionID.empty()) {
-				missionInformation.PushDebug<AMFStringValue>("Requirement Mission IDs") = clientInfo.prereqMissionID;
+				missionV.PushDebug<AMFStringValue>(isComplete ? "Requirement Mission ID" : "Requirement Mission IDs") = clientInfo.prereqMissionID;
 			}
 
-			missionInformation.PushDebug<AMFBoolValue>("Is Repeatable") = clientInfo.repeatable;
-			const bool hasNoOfferer = clientInfo.offer_objectID == -1 || clientInfo.offer_objectID == 0;
-			const bool hasNoCompleter = clientInfo.target_objectID == -1 || clientInfo.target_objectID == 0;
-			missionInformation.PushDebug<AMFBoolValue>("Is Achievement") = hasNoOfferer && hasNoCompleter;
+			missionV.PushDebug<AMFBoolValue>("Is Repeatable") = clientInfo.repeatable;
+			if (isComplete) {
+				missionV.PushDebug<AMFStringValue>("Time mission last completed") = std::to_string(mission->GetTimestamp());
+				missionV.PushDebug<AMFIntValue>("Number of times completed") = mission->GetCompletions();
+			} else {
+				const bool hasNoOfferer = clientInfo.offer_objectID == -1 || clientInfo.offer_objectID == 0;
+				const bool hasNoCompleter = clientInfo.target_objectID == -1 || clientInfo.target_objectID == 0;
+				missionV.PushDebug<AMFBoolValue>("Is Achievement") = hasNoOfferer && hasNoCompleter;
+			}
 		}
 	}
 }
@@ -666,12 +669,15 @@ bool MissionComponent::OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& 
 	}
 
 	// None of these should be empty, but if they are dont print the field
-	if (!achievements.empty() || !missions.empty()) {
+	const bool hasIncomplete = !achievements.empty() || !missions.empty();
+	missionInfo.PushDebug<AMFBoolValue>("Has at least one incomplete mission") = hasIncomplete;
+	if (hasIncomplete) {
 		auto& incompleteMissions = missionInfo.PushDebug("Incomplete Missions");
 		PushMissions(achievements, incompleteMissions, reportInfo.bVerbose);
 		PushMissions(missions, incompleteMissions, reportInfo.bVerbose);
 	}
 
+	missionInfo.PushDebug<AMFBoolValue>("Has completed at least one mission") = !doneMissions.empty();
 	if (!doneMissions.empty()) {
 		auto& completeMissions = missionInfo.PushDebug("Completed Missions");
 		PushMissions(doneMissions, completeMissions, reportInfo.bVerbose);

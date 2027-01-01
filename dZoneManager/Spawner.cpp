@@ -179,8 +179,7 @@ void Spawner::Update(const float deltaTime) {
 	if (m_Start && m_Active) {
 		m_Start = false;
 
-		const auto toSpawn = m_Info.amountMaintained - m_AmountSpawned;
-		for (auto i = 0; i < toSpawn; ++i) {
+		for (size_t i = m_Entities.size(); i < m_Info.amountMaintained; ++i) {
 			Spawn();
 		}
 

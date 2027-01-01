@@ -1,6 +1,31 @@
 #include "SoundTriggerComponent.h"
+
+#include <cstdio>
+
 #include "Game.h"
 #include "Logger.h"
+#include "GameMessages.h"
+#include "Amf3.h"
+
+namespace {
+	// Formats a GUID as {XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}, the way the client shows it.
+	std::string GUIDToString(const GUID& guid) {
+		const auto data4 = guid.GetData4();
+		char buffer[0x27]{};
+		std::snprintf(buffer, sizeof(buffer), "{%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}",
+			static_cast<uint32_t>(guid.GetData1()), static_cast<uint32_t>(guid.GetData2()), static_cast<uint32_t>(guid.GetData3()),
+			static_cast<uint32_t>(data4[0]), static_cast<uint32_t>(data4[1]), static_cast<uint32_t>(data4[2]), static_cast<uint32_t>(data4[3]),
+			static_cast<uint32_t>(data4[4]), static_cast<uint32_t>(data4[5]), static_cast<uint32_t>(data4[6]), static_cast<uint32_t>(data4[7]));
+		return buffer;
+	}
+
+	void PushAmbientSoundStates(AMFArrayValue& parent, const std::string_view name, const std::vector<GUIDResults>& sounds) {
+		auto& states = parent.PushDebug(name);
+		for (const auto& sound : sounds) {
+			states.PushDebug(GUIDToString(sound.guid)).PushDebug<AMFIntValue>("Ref Count") = sound.result;
+		}
+	}
+}
 
 void MusicCue::Serialize(RakNet::BitStream& outBitStream){
 	outBitStream.Write<uint8_t>(name.size());
@@ -26,6 +51,7 @@ void MixerProgram::Serialize(RakNet::BitStream& outBitStream){
 	outBitStream.Write(result);
 }
 SoundTriggerComponent::SoundTriggerComponent(Entity* parent, const int32_t componentID) : Component(parent, componentID) {
+	RegisterMsg(&SoundTriggerComponent::MsgGetObjectReportInfo);
 
 	const auto musicCueName = parent->GetVar<std::string>(u"NDAudioMusicCue_Name");
 	if (!musicCueName.empty()) {
@@ -111,4 +137,53 @@ void SoundTriggerComponent::DeactivateMusicCue(const std::string& name) {
 		this->m_Dirty = true;
 		Game::entityManager->SerializeEntity(m_Parent);
 	}
+}
+
+bool SoundTriggerComponent::MsgGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo) {
+	auto& soundInfo = reportInfo.info->PushDebug("Sound Trigger");
+	soundInfo.PushDebug<AMFIntValue>("Component ID") = GetComponentID();
+
+	if (!m_MusicCues.empty()) {
+		auto& cueStates = soundInfo.PushDebug("Music Cue States Info");
+		for (const auto& cue : m_MusicCues) {
+			auto& cueInfo = cueStates.PushDebug(cue.name);
+			cueInfo.PushDebug<AMFIntValue>("Ref Count") = cue.result;
+			cueInfo.PushDebug<AMFDoubleValue>("Boredom Time") = cue.boredomTime;
+		}
+	} else {
+		soundInfo.PushDebug("No music cue states");
+	}
+
+	if (!m_MusicParameters.empty()) {
+		auto& paramStates = soundInfo.PushDebug("Music Param States Info");
+		for (const auto& parameter : m_MusicParameters) {
+			paramStates.PushDebug(parameter.name).PushDebug<AMFDoubleValue>("Value") = parameter.value;
+		}
+	} else {
+		soundInfo.PushDebug("No music param states");
+	}
+
+	if (!m_2DAmbientSounds.empty()) {
+		PushAmbientSoundStates(soundInfo, "Ambient 2D Sound State Info", m_2DAmbientSounds);
+	} else {
+		soundInfo.PushDebug("No ambient 2D sound states");
+	}
+
+	// The client labels the 3D sound states "Ambient 2D Sound State Info" as well.
+	if (!m_3DAmbientSounds.empty()) {
+		PushAmbientSoundStates(soundInfo, "Ambient 2D Sound State Info", m_3DAmbientSounds);
+	} else {
+		soundInfo.PushDebug("No ambient 3D sound states");
+	}
+
+	if (!m_MixerPrograms.empty()) {
+		auto& mixerInfo = soundInfo.PushDebug("Mixer Program Info");
+		for (const auto& program : m_MixerPrograms) {
+			mixerInfo.PushDebug(program.name).PushDebug<AMFIntValue>("Ref Count") = program.result;
+		}
+	} else {
+		soundInfo.PushDebug("No mixer program info");
+	}
+
+	return true;
 }

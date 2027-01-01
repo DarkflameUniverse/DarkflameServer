@@ -223,8 +223,6 @@ void MissionTask::Progress(int32_t value, LWOOBJID associate, const std::string&
 	}
 
 	Entity* entity;
-	ScriptedActivityComponent* activity;
-	uint32_t activityId;
 	uint32_t lot;
 	uint32_t collectionId;
 
@@ -234,33 +232,7 @@ void MissionTask::Progress(int32_t value, LWOOBJID associate, const std::string&
 
 	case eMissionTaskType::ACTIVITY:
 	{
-		if (InAllTargets(value)) {
-			AddProgress(count);
-			break;
-		}
-
-		entity = Game::entityManager->GetEntity(associate);
-		if (entity == nullptr) {
-			if (associate != LWOOBJID_EMPTY) {
-				if (mission->GetTestedMissions().contains(mission->GetMissionId())) LOG("Failed to find associated entity (%llu)!", associate);
-			}
-			break;
-		}
-
-		activity = static_cast<ScriptedActivityComponent*>(entity->GetComponent(eReplicaComponentType::QUICK_BUILD));
-		if (activity == nullptr) {
-			break;
-		}
-
-		activityId = activity->GetActivityID();
-
-		const auto activityIdOverride = entity->GetVar<int32_t>(u"activityID");
-
-		if (activityIdOverride != 0) {
-			activityId = activityIdOverride;
-		}
-
-		if (!InAllTargets(activityId)) break;
+		if (!InAllTargets(value)) break;
 
 		AddProgress(count);
 

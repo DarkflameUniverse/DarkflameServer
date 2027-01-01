@@ -73,7 +73,7 @@ void HandleHTTPMessage(mg_connection* connection, const mg_http_message* http_ms
 		reply.status = eHTTPStatusCode::UNAUTHORIZED;
 		reply.message = "{\"error\":\"Unauthorized\"}";
 	}
-	mg_http_reply(connection, static_cast<int>(reply.status), jsonContentType, reply.message.c_str());
+	mg_http_reply(connection, static_cast<int>(reply.status), jsonContentType, "%s", reply.message.c_str());
 }
 
 

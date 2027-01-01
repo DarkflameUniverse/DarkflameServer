@@ -117,9 +117,10 @@ void PlayerContainer::RemovePlayer(const LWOOBJID playerID) {
 
 	m_PlayerCount--;
 	LOG("Removed user: %llu", playerID);
-	m_Players.erase(playerID);
-
 	Database::Get()->UpdateActivityLog(playerID, eActivityType::PlayerLoggedOut, player.zoneID.GetMapID());
+
+	// player refers to this entry, so erase it last
+	m_Players.erase(playerID);
 }
 
 void PlayerContainer::MuteUpdate(Packet* packet) {

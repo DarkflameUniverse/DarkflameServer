@@ -103,12 +103,14 @@ void Level::MakeSpawner(const SceneObject& obj) {
 void Level::ReadChunks(std::istream& file) {
 	const uint32_t CHNK_HEADER = ('C' + ('H' << 8) + ('N' << 16) + ('K' << 24));
 
+	FileInfoChunk fileInfo{}; // Applies to the chunks after it
+
 	while (!file.eof()) {
 		uint32_t initPos = uint32_t(file.tellg());
 		uint32_t header = 0;
 		BinaryIO::BinaryRead(file, header);
 		if (header == CHNK_HEADER) { //Make sure we're reading a valid CHNK
-			Header header;
+			Header header{};
 			BinaryIO::BinaryRead(file, header.id);
 			BinaryIO::BinaryRead(file, header.chunkVersion);
 			BinaryIO::BinaryRead(file, header.chunkType);
@@ -121,7 +123,9 @@ void Level::ReadChunks(std::istream& file) {
 			//We're currently not loading env or particle data
 			if (header.id == ChunkTypeID::FileInfo) {
 				ReadFileInfoChunk(file, header);
+				fileInfo = header.fileInfo;
 			} else if (header.id == ChunkTypeID::SceneObjectData) {
+				header.fileInfo = fileInfo;
 				ReadSceneObjectDataChunk(file, header);
 			}
 
@@ -130,7 +134,7 @@ void Level::ReadChunks(std::istream& file) {
 		} else {
 			if (initPos == std::streamoff(0)) { //Really old chunk version
 				file.seekg(0);
-				Header header;
+				Header header{};
 				header.id = ChunkTypeID::FileInfo;
 				BinaryIO::BinaryRead(file, header.chunkVersion);
 				BinaryIO::BinaryRead(file, header.chunkType);

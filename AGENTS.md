@@ -66,6 +66,7 @@ The rules below come from [CONTRIBUTING.md](CONTRIBUTING.md), [.editorconfig](.e
 - **Never assume a pointer is valid.** Null-check it. After the check, later accesses don't need re-checking.
 - Watch for TOCTOU issues (for example, entities or components that may be destroyed between a lookup and a use).
 - Global variables and free functions that are file-local go in an anonymous namespace. Prefix globals with `g_`.
+- **Anonymous namespaces are always at the top of the `.cpp`, directly after the includes.** Never open one between function definitions. Use a single `namespace { ... }` block per file, and add to it if the file already has one.
 - Keep headers compact. Prefer forward declarations to includes.
 
 ### Types

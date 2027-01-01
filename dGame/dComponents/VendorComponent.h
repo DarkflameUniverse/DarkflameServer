@@ -25,6 +25,13 @@ public:
 
 	void Serialize(RakNet::BitStream& outBitStream, bool bIsInitialUpdate) override;
 
+	/**
+	 * Pushes this component's info to an object report
+	 * @param reportInfo The report to fill
+	 * @return Whether the report was filled
+	 */
+	virtual bool OnGetObjectReportInfo(GameMessages::GetObjectReportInfo& reportInfo);
+
 	void OnUse(Entity* originator) override;
 	virtual void RefreshInventory(bool isCreation = false);
 	void SetupConstants();

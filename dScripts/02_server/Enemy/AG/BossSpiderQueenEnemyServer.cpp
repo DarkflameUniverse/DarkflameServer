@@ -220,8 +220,8 @@ void BossSpiderQueenEnemyServer::SpiderWaveManager(Entity* self) {
 			//Just a quick check to try and prevent dupes:
 			for (auto en : hatchList) {
 				if (en == randomEgg) {
-					randomEggLoc++;
-					randomEgg = spiderEggs.at(randomEggLoc % spiderEggs.size());
+					randomEggLoc = (randomEggLoc + 1) % spiderEggs.size();
+					randomEgg = spiderEggs[randomEggLoc];
 				}
 			}
 

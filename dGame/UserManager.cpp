@@ -3,6 +3,7 @@
 #include <future>
 #include <sstream>
 #include <algorithm>
+#include <limits>
 
 #include "Database.h"
 #include "Game.h"
@@ -32,6 +33,7 @@
 #include "CharacterComponent.h"
 #include "dConfig.h"
 #include "eCharacterVersion.h"
+#include "dZoneManager.h"
 
 UserManager* UserManager::m_Address = nullptr;
 
@@ -232,6 +234,17 @@ void UserManager::RequestCharacterList(const SystemAddress& sysAddr) {
 		Character* character = new Character(characterId, u);
 		character->UpdateFromDatabase();
 		character->SetIsNewLogin();
+
+		// A character saved in a zone this server can't load would be stuck, so send them to Nimbus Station instead.
+		// Zone 0 is a new character and is sent to Venture Explorer when they log in.
+		const uint32_t zoneID = character->GetZoneID();
+		constexpr LWOMAPID fallbackZoneID = 1200; // Nimbus Station
+		if (Game::zoneManager && zoneID != LWOZONEID_INVALID && (zoneID > std::numeric_limits<LWOMAPID>::max() || !Game::zoneManager->CheckIfAccessibleZone(zoneID))) {
+			LOG("Character %s (%llu) is saved in zone %u which does not exist, moving them to zone %u", character->GetName().c_str(), character->GetObjectID(), zoneID, fallbackZoneID);
+			character->SetZoneID(fallbackZoneID);
+			character->SetZoneInstance(0);
+			character->SetZoneClone(0);
+		}
 		chars.push_back(character);
 	}
 
