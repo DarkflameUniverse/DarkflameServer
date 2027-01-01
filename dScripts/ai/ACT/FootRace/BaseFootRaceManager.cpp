@@ -1,8 +1,21 @@
 #include "BaseFootRaceManager.h"
+
+#include <map>
+
 #include "EntityManager.h"
 #include "Character.h"
 #include "Entity.h"
 #include "GameMessages.h"
+
+namespace {
+	// The flag each foot race sets when it is finished, completedSetFlagNum in the client scripts. Most races have none.
+	// not done in the live servers but done here because otherwise you could always set your own flags from the client.
+	const std::map<LOT, uint32_t> g_completionFlags{
+		{ 9983, 85 }, // Nimbus Station
+		{ 12055, 116 }, // Frostburgh
+		{ 12347, 117 }, // Venture Explorer
+	};
+}
 
 void BaseFootRaceManager::OnStartup(Entity* self) {
 	// TODO: Add to FootRaceStarter group
@@ -39,8 +52,9 @@ void BaseFootRaceManager::OnFireEventServerSide(Entity& self, Entity& player, co
 					auto* character = player.GetCharacter();
 					if (character != nullptr) {
 						character->SetPlayerFlag(115, false);
-						if (event.param2 != -1) // Certain footraces set a flag
-							character->SetPlayerFlag(event.param2, true);
+						const auto completionFlag = g_completionFlags.find(self.GetLOT());
+						if (completionFlag != g_completionFlags.end()) // Certain footraces set a flag
+							character->SetPlayerFlag(completionFlag->second, true);
 					}
 
 					StopActivity(&self, player.GetObjectID(), 0, event.param1);

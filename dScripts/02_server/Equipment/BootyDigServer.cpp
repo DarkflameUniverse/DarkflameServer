@@ -28,6 +28,9 @@ void BootyDigServer::OnFireEventServerSide(Entity& self, Entity& player, const G
 	if (owner == nullptr)
 		return;
 
+	// Other players see the chest too, but only the one who dug it up can use it
+	if (owner != &player) return;
+
 	if (event.args == "ChestReady" && (propertyOwner == std::to_string(LWOOBJID_EMPTY) || owner->GetVar<bool>(u"bootyDug"))) {
 		self.Smash(self.GetObjectID(), eKillType::SILENT);
 	} else if (event.args == "ChestOpened") {

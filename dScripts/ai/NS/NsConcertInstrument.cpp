@@ -45,14 +45,11 @@ void NsConcertInstrument::OnQuickBuildComplete(Entity* self, Entity* target) {
 void NsConcertInstrument::OnFireEventServerSide(Entity& self, Entity& player, const GameMessages::FireEventServerSide& event) {
 	if (event.args == "stopPlaying") {
 		const auto activePlayerID = self.GetVar<LWOOBJID>(u"activePlayer");
-		if (activePlayerID == LWOOBJID_EMPTY)
+		// Only the player on the instrument can stop playing it
+		if (activePlayerID != player.GetObjectID())
 			return;
 
-		const auto activePlayer = Game::entityManager->GetEntity(activePlayerID);
-		if (activePlayer == nullptr)
-			return;
-
-		StopPlayingInstrument(&self, activePlayer);
+		StopPlayingInstrument(&self, &player);
 	}
 }
 
